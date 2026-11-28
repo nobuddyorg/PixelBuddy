@@ -60,16 +60,11 @@ to get notified.
 ### Google developer verification
 
 Google is rolling out [developer verification](https://developer.android.com/developer-verification) for apps on
-certified Android devices. Since 30 September 2026 it applies to apps from participating stores (Google Play, Galaxy
-Store and other device makers' stores) in Brazil, Indonesia, Singapore and Thailand. Direct downloads like PixelBuddy's
-are not covered yet; global rollout is planned for 2027. PixelBuddy will be registered before then
-([#18](https://github.com/nobuddyorg/PixelBuddy/issues/18)), so installs and updates keep working as above.
-
-If your device ever refuses the APK as coming from an unverified developer:
-
-- **ADB** stays exempt: `adb install -r PixelBuddy-vX.Y.Z.apk` (`-r` keeps your settings when updating).
-- Or use Android's one-time *advanced flow*: enable developer options, restart, wait the one-day protection period,
-  then allow apps from unverified developers. Keep it enabled, otherwise updates to unregistered apps fail.
+certified Android devices: since 30 September 2026 in Brazil, Indonesia, Singapore and Thailand, worldwide from 2027.
+PixelBuddy is registered ([#18](https://github.com/nobuddyorg/PixelBuddy/issues/18)): the package
+`io.github.nobuddyorg.pixelbuddy` and the release signing certificate above, so installs and updates from GitHub
+Releases keep working as described. Only APKs signed with that certificate count; a build you sign yourself is
+unregistered and needs ADB (`adb install -r`) or Android's advanced flow for unverified developers.
 
 ## Using it
 
