@@ -45,8 +45,8 @@ jobs:
       - name: Build the app and its tests
         run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
 
-      # The pictures are pulled before Gradle's run ends, since it uninstalls the app afterwards; they are in
-      # /data/local/tmp, which the uninstall leaves alone.
+      # The pictures are in /data/local/tmp, which Gradle's uninstall after the run leaves alone. Animations stay on:
+      # without them the rail has no wave.
       - name: Capture
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -55,7 +55,7 @@ jobs:
           target: google_apis_playstore
           arch: x86_64
           profile: pixel_6
-          disable-animations: true
+          disable-animations: false
           script: |
             ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.nobuddyorg.pixelbuddy.ReadmeScreenshots -Pandroid.testInstrumentationRunnerArguments.readmeScreenshots=true
             mkdir -p build/readme-screenshots

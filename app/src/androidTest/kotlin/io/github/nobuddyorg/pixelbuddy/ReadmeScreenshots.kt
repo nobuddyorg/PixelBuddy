@@ -88,6 +88,7 @@ class ReadmeScreenshots {
     fun restore() {
         if (InstrumentationRegistry.getArguments().getString(ARGUMENT) != "true") return
         demo("exit")
+        shell("cmd uimode night no")
         shell("dumpsys battery reset")
         shell("wm density reset")
         shell("wm size reset")
@@ -126,10 +127,12 @@ class ReadmeScreenshots {
         device.pressBack()
     }
 
-    /** A screen like a Galaxy S24, Fri 6 Nov 21:45 in Berlin, 58 % battery and a tidy status bar. */
+    /** A screen like a Galaxy S24 in dark mode, Fri 6 Nov 21:45 in Berlin, 58 % battery and a tidy status bar. */
     private fun fixDevice() {
         shell("wm size 1080x2340")
         shell("wm density 450")
+        // Light status bar icons on the dark sky.
+        shell("cmd uimode night yes")
         shell("settings put global auto_time 0")
         shell("settings put global auto_time_zone 0")
         shell("settings put system time_12_24 24")
@@ -138,6 +141,7 @@ class ReadmeScreenshots {
         val clock = shell("date +%H:%M").trim()
         if (clock != "21:45") Log.w(TAG, "The time couldn't be set, the screenshots show $clock")
         shell("dumpsys battery unplug")
+        shell("dumpsys battery set status $BATTERY_DISCHARGING")
         shell("dumpsys battery set level $BATTERY")
         shell("settings put global sysui_demo_allowed 1")
         demo("enter")
@@ -213,11 +217,26 @@ class ReadmeScreenshots {
         device.swipe(x, y, x, y, LONG_PRESS_STEPS)
     }
 
-    /** Lets icons render and animations end, then saves the screen as [name].png. */
+    /** Saves the screen as [name].png once it stops changing: icons rendered, animations over. */
     private fun snap(name: String) {
         device.waitForIdle()
-        SystemClock.sleep(SETTLE_MS)
+        waitUntilStill()
         shell("screencap -p $OUTPUT_DIR/$name.png")
+    }
+
+    /** Neon icons take a while in a debug build on an emulator; a blinking text cursor never settles, hence the cap. */
+    private fun waitUntilStill() {
+        val deadline = SystemClock.uptimeMillis() + STILL_TIMEOUT_MS
+        var previous = instrumentation.uiAutomation.takeScreenshot()
+        while (SystemClock.uptimeMillis() < deadline) {
+            SystemClock.sleep(STILL_INTERVAL_MS)
+            val current = instrumentation.uiAutomation.takeScreenshot()
+            val still = previous != null && current != null && previous.sameAs(current)
+            previous?.recycle()
+            previous = current
+            if (still) break
+        }
+        previous?.recycle()
     }
 
     private fun demo(
@@ -238,9 +257,11 @@ class ReadmeScreenshots {
         const val RAIL_ENTRIES = 28
         const val FAVORITES = 7
         const val BATTERY = 58
+        const val BATTERY_DISCHARGING = 3
         const val CLEAR_SKY = 0
         const val TIMEOUT_MS = 10_000L
-        const val SETTLE_MS = 3_000L
+        const val STILL_TIMEOUT_MS = 20_000L
+        const val STILL_INTERVAL_MS = 1_500L
         const val DRAG_STEPS = 10
         const val DRAG_STEP_MS = 30L
 
