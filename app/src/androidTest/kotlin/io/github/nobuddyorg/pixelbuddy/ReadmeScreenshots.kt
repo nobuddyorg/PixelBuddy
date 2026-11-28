@@ -22,6 +22,7 @@ import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import io.github.nobuddyorg.pixelbuddy.core.weather.Coordinates
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherCache
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherReport
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assume.assumeTrue
@@ -98,6 +99,7 @@ class ReadmeScreenshots {
     @Test
     fun captureTheReadmeScreens() {
         assertNotNull(device.wait(Until.findObject(By.desc(RAIL)), TIMEOUT_MS), "home didn't show")
+        renderIcons()
         snap("home")
 
         holdOnRail(letter = 'C') { snap("rail") }
@@ -115,6 +117,7 @@ class ReadmeScreenshots {
         runBlocking {
             context.appContainer.settings.update { it.copy(iconStyle = IconStyleSetting(IconPreset.NeonLines.name)) }
         }
+        renderIcons()
         snap("home-neon")
 
         longPressEmptySpace()
@@ -129,7 +132,7 @@ class ReadmeScreenshots {
     /** A screen like a Galaxy S24, Fri 6 Nov 21:45 in Berlin, 58 % battery and a tidy status bar. */
     private fun fixDevice() {
         shell("wm size 1080x2340")
-        shell("wm density 450")
+        shell("wm density $DENSITY")
         shell("settings put global auto_time 0")
         shell("settings put global auto_time_zone 0")
         shell("settings put system time_12_24 24")
@@ -214,6 +217,28 @@ class ReadmeScreenshots {
         device.swipe(x, y, x, y, LONG_PRESS_STEPS)
     }
 
+    /**
+     * Renders every app's icon in the style now set, into the cache home reads, and waits for it. Waiting for the
+     * screen to stop changing isn't enough: neon icons render in the background for a while before the first shows.
+     */
+    private fun renderIcons() =
+        runBlocking {
+            val container = context.appContainer
+            container.iconRepository.prewarm(
+                apps =
+                    container.appRepository.home
+                        .first()
+                        .apps
+                        .map { it.app },
+                styles = container.settings.iconStyles.first(),
+                densityDpi = DENSITY,
+                iconDp =
+                    container.settings.appearance
+                        .first()
+                        .iconSize.dp,
+            )
+        }
+
     /** Saves the screen as [name].png once it stops changing: icons rendered, animations over. */
     private fun snap(name: String) {
         device.waitForIdle()
@@ -253,6 +278,7 @@ class ReadmeScreenshots {
         const val RAIL = "Alphabet"
         const val RAIL_ENTRIES = 28
         const val FAVORITES = 7
+        const val DENSITY = 450
         const val BATTERY = 58
         const val BATTERY_DISCHARGING = 3
         const val CLEAR_SKY = 0
