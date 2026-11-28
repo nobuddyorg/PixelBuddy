@@ -304,6 +304,10 @@
     <string name="backup_text">Speichert Favoriten, ausgeblendete Apps, Aussehen, Symbole (mit deinen Bildern), Gesten und Wettereinstellungen in einer Datei. Importiere sie auf einem anderen Telefon für denselben Startbildschirm.</string>
     <string name="backup_export">Einstellungen exportieren</string>
     <string name="backup_import">Einstellungen importieren</string>
+    <string name="backup_export_drive">In Google Drive exportieren</string>
+    <string name="backup_import_drive">Aus Google Drive importieren</string>
+    <string name="backup_drive_hint">Beim ersten Mal Google Drive im Menü (☰) der Dateiauswahl wählen. Danach öffnet sie sich dort.</string>
+    <string name="backup_switch_versions">Wechsel zwischen der GitHub- und der Google-Play-Version: exportieren, PixelBuddy deinstallieren, die andere Version installieren, importieren.</string>
     <string name="backup_exported">Einstellungen exportiert</string>
     <string name="backup_export_failed">Die Datei konnte nicht geschrieben werden</string>
     <string name="backup_imported">Einstellungen importiert</string>

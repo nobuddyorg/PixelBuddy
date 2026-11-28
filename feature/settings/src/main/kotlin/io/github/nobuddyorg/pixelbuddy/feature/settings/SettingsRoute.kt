@@ -58,7 +58,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
-import java.time.LocalDate
 
 /**
  * Settings with state. [settings] are changed through [onUpdate] and apply on home at once. [favoriteApps] and
@@ -156,22 +155,26 @@ fun SettingsRoute(
     var backupMessage by remember { mutableStateOf<Int?>(null) }
     // A read archive waiting for "Replace"; a configuration change forgets it, so it is picked again.
     var pendingImport by remember { mutableStateOf<SettingsArchive.Archive?>(null) }
+    val hasGoogleDrive = remember(context) { GoogleDrive.isInstalled(context) }
+    val driveLocation = remember(context) { DriveLocation(context) }
     val exporter =
-        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ZIP_TYPE)) { uri ->
+        rememberLauncherForActivityResult(SaveSettingsFile()) { uri ->
             val settingsNow = stored
             if (uri != null && settingsNow != null && customIcons != null) {
                 scope.launch {
                     val written = withContext(ioDispatcher) { context.exportTo(uri, settingsNow, customIcons) }
+                    if (written) driveLocation.remember(uri)
                     backupMessage = if (written) R.string.backup_exported else R.string.backup_export_failed
                 }
             }
         }
     val importer =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        rememberLauncherForActivityResult(OpenSettingsFile()) { uri ->
             if (uri != null) {
                 scope.launch {
                     when (val result = withContext(ioDispatcher) { context.readArchive(uri) }) {
                         is SettingsArchive.ReadResult.Read -> {
+                            driveLocation.remember(uri)
                             backupMessage = null
                             pendingImport = result.archive
                         }
@@ -436,6 +439,7 @@ fun SettingsRoute(
             canRunSetup = onRunSetup != null,
             apps = allApps,
             backupMessage = backupMessage,
+            hasGoogleDrive = hasGoogleDrive,
             lockServiceOn = if (screenLock != null) lockServiceOn else null,
             neonTimings = if (page == SettingsPage.About) icons?.timings?.summary(neonStyle = true) else null,
             pixelTimings = if (page == SettingsPage.About) icons?.timings?.summary(neonStyle = false) else null,
@@ -509,12 +513,22 @@ fun SettingsRoute(
 
                     SettingsAction.ExportSettings -> {
                         backupMessage = null
-                        exporter.launchSafely("pixelbuddy-settings-${LocalDate.now()}.zip")
+                        exporter.launchSafely(SaveSettingsFile.Input(settingsFileName()))
                     }
 
                     SettingsAction.ImportSettings -> {
                         backupMessage = null
-                        importer.launchSafely(arrayOf(ZIP_TYPE, "application/octet-stream"))
+                        importer.launchSafely(OpenSettingsFile.Input())
+                    }
+
+                    SettingsAction.ExportToDrive -> {
+                        backupMessage = null
+                        exporter.launchSafely(SaveSettingsFile.Input(settingsFileName(), at = driveLocation.last))
+                    }
+
+                    SettingsAction.ImportFromDrive -> {
+                        backupMessage = null
+                        importer.launchSafely(OpenSettingsFile.Input(at = driveLocation.last))
                     }
 
                     is SettingsAction.AddWidget -> {
@@ -630,8 +644,6 @@ private const val SOURCE_URL = "https://github.com/nobuddyorg/PixelBuddy"
 
 /** Bundled by the design system together with the font. */
 private const val FONT_LICENSE_ASSET = "licenses/departure_mono_OFL.txt"
-
-private const val ZIP_TYPE = "application/zip"
 
 private val SettingsArchive.Problem.message: Int
     get() =

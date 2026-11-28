@@ -157,7 +157,11 @@ screen needs PixelBuddy's lock service, an accessibility service that does nothi
 </details>
 
 The first-start setup can be run again from the settings. **Settings → Back up & move** exports everything to one
-file, handy for a new phone.
+file, handy for a new phone. With the Google Drive app installed, *Export to Google Drive* and *Import from Google
+Drive* save it there through the normal file picker (the first time, pick Drive in the picker's ☰ menu).
+
+**Moving between the GitHub and the Google Play version:** they are signed differently, so one can't update the
+other. Export your settings (e.g. to Google Drive), uninstall PixelBuddy, install the other version, import.
 
 ## Going back to your old home screen
 

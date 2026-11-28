@@ -5,4 +5,9 @@
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <!-- With it, the wallpaper size the home app wants: the screen, so Android doesn't scale (blur) the sky. -->
     <uses-permission android:name="android.permission.SET_WALLPAPER_HINTS" />
+
+    <!-- Settings export and import with Google Drive (#80): whether the Drive app is there to offer it. -->
+    <queries>
+        <provider android:authorities="com.google.android.apps.docs.storage" />
+    </queries>
 </manifest>

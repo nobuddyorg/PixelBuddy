@@ -93,6 +93,8 @@ data class SettingsState(
     val apps: List<LauncherApp> = emptyList(),
     /** The outcome of the last export or import, as a message. */
     val backupMessage: Int? = null,
+    /** Whether the Google Drive app is installed, for "Export to Google Drive" (#80). */
+    val hasGoogleDrive: Boolean = false,
     /** Whether the lock service is on (#16); null if locking isn't offered at all. */
     val lockServiceOn: Boolean? = null,
     /** Whether the notification access is granted and connected (#24); null if not offered. */
@@ -167,6 +169,11 @@ sealed interface SettingsAction {
     data object ExportSettings : SettingsAction
 
     data object ImportSettings : SettingsAction
+
+    /** Export and import through the file picker, opened where the last file in Google Drive is (#80). */
+    data object ExportToDrive : SettingsAction
+
+    data object ImportFromDrive : SettingsAction
 
     /** Opens the system screen to turn the lock service on (#16). */
     data object TurnOnLockService : SettingsAction
@@ -329,7 +336,7 @@ private fun PageContent(
         }
 
         SettingsPage.Backup -> {
-            BackupPage(state.backupMessage, onAction)
+            BackupPage(state.backupMessage, state.hasGoogleDrive, onAction)
         }
 
         SettingsPage.About -> {
