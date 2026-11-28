@@ -38,25 +38,23 @@ respective owners; PixelBuddy isn't affiliated with them.</sub>
 PixelBuddy is distributed as a signed APK on [GitHub Releases](https://github.com/nobuddyorg/PixelBuddy/releases).
 It needs Android 10 (API 29) or newer; the primary test device is a Galaxy S24 with One UI 9.
 
-### With Obtainium (recommended, gets updates)
-
-1. Install [Obtainium](https://github.com/ImranR98/Obtainium).
-2. Add app → source URL `https://github.com/nobuddyorg/PixelBuddy`.
-3. Install. Obtainium checks GitHub Releases for new versions (`PixelBuddy-vX.Y.Z.apk`).
-
-### Manually
+Google Play is planned ([#75](https://github.com/nobuddyorg/PixelBuddy/issues/75)). Until then:
 
 1. Download `PixelBuddy-vX.Y.Z.apk` and `SHA256SUMS` from the latest release.
 2. Optional, check the download:
    - `sha256sum --check SHA256SUMS` (macOS: `shasum -a 256 -c SHA256SUMS`)
    - provenance: `gh attestation verify PixelBuddy-vX.Y.Z.apk --repo nobuddyorg/PixelBuddy`
+   - signing certificate: `apksigner verify --print-certs PixelBuddy-vX.Y.Z.apk` must show the SHA-256 digest
+     `b1bf8fba5de420e031246510c205196c0cd59fff48aa3ace7b058fe76205fa98`
 3. Open the APK on the phone and allow your browser or file manager to install unknown apps when asked.
 
 **Samsung:** *Auto Blocker* (Settings → Security and privacy → Auto Blocker) blocks apps from outside the Galaxy
 Store. Turn it off for the install, or install over USB with `adb install PixelBuddy-vX.Y.Z.apk` (works with Auto
 Blocker on).
 
-Updates must come from the same signing key, so always install over the previous release.
+Updates must come from the same signing key, so always install over the previous release. To update, install the
+new release's APK the same way; your settings stay. Watch the repository for releases (*Watch → Custom → Releases*)
+to get notified.
 
 ### Google developer verification
 
