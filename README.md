@@ -167,7 +167,8 @@ file, handy for a new phone.
 
 ## FAQ
 
-**Is it free?** Yes, completely, and open source under the [MIT License](LICENSE). No ads, no in-app purchases.
+**Is it free?** Yes, completely, and open source under the [MIT License](LICENSE). No ads, nothing to unlock. The
+only purchase is an optional coffee for the developer (see [Support](#support)), which changes nothing in the app.
 
 **Why does Android warn me about "unknown apps"?** Android warns about every app that doesn't come from a store.
 The APKs here are built and signed by this repository's GitHub workflow from the public source code; you can check
