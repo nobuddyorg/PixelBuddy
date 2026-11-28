@@ -135,6 +135,8 @@ fun HomeScreen(
     favoriteLabels: Boolean = true,
     /** The alphabet rail's letters show only while it is touched. */
     railOnlyWhileTouched: Boolean = false,
+    /** What else the search finds for a query: shortcuts, contacts, settings pages (#69). */
+    moreResults: @Composable (String) -> List<SearchHit> = { emptyList() },
 ) {
     val title = stringResource(R.string.home_screen_title)
     val openSettingsLabel = stringResource(R.string.home_open_settings)
@@ -388,6 +390,8 @@ fun HomeScreen(
             SearchPanel(
                 apps = home.apps,
                 hidden = home.hidden,
+                moreResults = moreResults,
+                onHitOpened = { view = Rail.FAVORITES },
                 onLaunch = { app ->
                     // Enter in the search: no icon was tapped.
                     onAppClick(app, null)

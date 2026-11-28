@@ -375,6 +375,24 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `the search's sources can be switched, contacts after the permission`() {
+        showRoute()
+        open("Gestures")
+
+        compose.onNodeWithText("Shortcuts in the search").performScrollTo().performClick()
+        assertFalse(settings.value.gestures.searchShortcuts)
+        compose.onNodeWithText("Settings in the search").performScrollTo().performClick()
+        assertFalse(settings.value.gestures.searchSettings)
+
+        shadowOf(ApplicationProvider.getApplicationContext<Application>())
+            .grantPermissions(Manifest.permission.READ_CONTACTS)
+        compose.onNodeWithText("Contacts in the search").performScrollTo().performClick()
+        compose.waitUntil { settings.value.gestures.searchContacts }
+        compose.onNodeWithText("Contacts in the search").performClick()
+        compose.waitUntil { !settings.value.gestures.searchContacts }
+    }
+
+    @Test
     fun `web search in the search can be switched off`() {
         showRoute()
         open("Gestures")

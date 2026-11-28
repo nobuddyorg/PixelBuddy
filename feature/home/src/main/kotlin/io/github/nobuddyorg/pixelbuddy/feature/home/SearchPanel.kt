@@ -55,8 +55,9 @@ internal typealias SearchEntry = @Composable (
 
 /**
  * Search: a field that takes the keyboard focus right away and the results below it, ranked by [AppSearch].
- * Without a query every app is listed under its section. Enter (Go) launches the top result; with no matching app
- * it searches the web, if [onWebSearch] is given, which also adds a line for that below the results.
+ * Without a query every app is listed under its section. Below the apps come the [moreResults] for the query
+ * (shortcuts, contacts, settings pages), each kind under its heading. Enter (Go) opens the top result; with
+ * nothing found it searches the web, if [onWebSearch] is given, which also adds a line for that at the end.
  */
 @Composable
 internal fun SearchPanel(
@@ -67,6 +68,10 @@ internal fun SearchPanel(
     onWebSearch: ((String) -> Unit)? = null,
     /** Hidden apps: not listed, but found when typed. */
     hidden: List<AppListEntry> = emptyList(),
+    /** What else the query finds; may load in the background and fill in later. */
+    moreResults: @Composable (query: String) -> List<SearchHit> = { emptyList() },
+    /** Closes the search after a [SearchHit] was opened. */
+    onHitOpened: () -> Unit = {},
 ) {
     val state = rememberTextFieldState()
     val query = state.text.toString()
@@ -75,6 +80,12 @@ internal fun SearchPanel(
         remember(apps, hidden, query) {
             if (query.isBlank()) null else AppSearch.search(apps + hidden, query) { it.app.label }
         }
+    // Always called, so what it loads (e.g. the shortcuts) stays while the query is cleared and retyped.
+    val hits = moreResults(query.trim())
+    val openHit: (SearchHit) -> Unit = { hit ->
+        hit.open()
+        onHitOpened()
+    }
     val focus = remember { FocusRequester() }
     LaunchedEffect(focus) { focus.requestFocus() }
     val hint = stringResource(R.string.home_search_hint)
@@ -101,6 +112,7 @@ internal fun SearchPanel(
                 val top = results?.firstOrNull()
                 when {
                     top != null -> onLaunch(top.item.app)
+                    hits.isNotEmpty() -> openHit(hits.first())
                     results != null && onWebSearch != null -> onWebSearch(query.trim())
                 }
             },
@@ -147,7 +159,7 @@ internal fun SearchPanel(
                     }
                 }
 
-                results.isEmpty() -> {
+                results.isEmpty() && hits.isEmpty() -> {
                     item(key = "empty") {
                         BasicText(
                             stringResource(R.string.home_search_empty),
@@ -161,6 +173,15 @@ internal fun SearchPanel(
                     items(results, key = { "result/" + it.item.app.key.id }) { result ->
                         val app = result.item.app
                         entry("result/" + app.key.id, app, result.match.ranges, result === results.first())
+                    }
+                }
+            }
+            if (results != null) {
+                val noApps = results.isEmpty()
+                hits.groupBy { it.kind }.toSortedMap().forEach { (kind, group) ->
+                    item(key = "hits/$kind") { SectionLabel(stringResource(kind.heading).uppercase()) }
+                    items(group, key = { "hit/" + it.key }) { hit ->
+                        SearchHitRow(hit, onOpen = { openHit(hit) }, top = noApps && hit === hits.first())
                     }
                 }
             }

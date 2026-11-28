@@ -268,6 +268,22 @@ class AppRepositoryTest {
     }
 
     @Test
+    fun `the search's shortcuts default to each app's, and stop at the first refusal`() =
+        runTest {
+            val repository = AppRepository(source, preferences, dispatcher = StandardTestDispatcher(testScheduler))
+            val signal = app("Signal")
+            val compose = AppShortcut(signal, "compose", "New message")
+            source.shortcuts = AppShortcuts.Available(listOf(compose))
+
+            assertEquals(
+                AppShortcuts.Available(listOf(compose, compose)),
+                repository.allShortcuts(listOf(signal, app("Maps"))),
+            )
+            source.shortcuts = AppShortcuts.NeedsHomeApp
+            assertEquals(AppShortcuts.NeedsHomeApp, repository.allShortcuts(listOf(signal)))
+        }
+
+    @Test
     fun `every load reports the installed apps, hidden ones included`() =
         runTest {
             val loaded = mutableListOf<List<String>>()

@@ -89,6 +89,10 @@ class AppRepository(
         sourceBounds: Rect? = null,
     ): LaunchResult = attempt { source.showDetails(app.component, app.user, sourceBounds) }
 
+    /** The shortcuts of all [apps], for the search (#69), read off the main thread. */
+    suspend fun allShortcuts(apps: List<LauncherApp>): AppShortcuts =
+        withContext(dispatcher) { source.allShortcuts(apps) }
+
     /** [app]'s shortcuts for its long-press menu (#17), read off the main thread. */
     suspend fun shortcuts(app: LauncherApp): AppShortcuts = withContext(dispatcher) { source.shortcuts(app) }
 

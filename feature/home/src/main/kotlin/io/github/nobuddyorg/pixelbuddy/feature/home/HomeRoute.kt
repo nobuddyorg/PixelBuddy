@@ -40,6 +40,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarEvent
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarSource
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.nextEvent
+import io.github.nobuddyorg.pixelbuddy.core.data.contacts.ContactSource
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.lock.ScreenLock
 import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaPlayback
@@ -99,6 +100,8 @@ fun HomeRoute(
     calendarSource: CalendarSource? = null,
     /** The widget slot (#26). */
     homeWidgets: HomeWidgets? = null,
+    /** Contacts for the search (#69), only read while that is turned on. */
+    contactSource: ContactSource? = null,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -298,6 +301,30 @@ fun HomeRoute(
         },
         shortcuts = repository::shortcuts,
         shortcutIcon = { shortcut -> ShortcutIcon(shortcut, icons, iconStyles.lookFor(shortcut.app.key).style) },
+        moreResults = { query ->
+            val iconSize = appearance.iconSize.dp.dp
+            val sources =
+                SearchSources(
+                    gestures = gestures,
+                    apps = home.apps.map { it.app },
+                    loadShortcuts = repository::allShortcuts,
+                    openShortcut = { shortcut ->
+                        if (repository.launch(shortcut) is LaunchResult.Failed) {
+                            val message = resources.getString(R.string.home_launch_failed, shortcut.label)
+                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    contacts = contactSource,
+                    openIntent = { intent -> context.startFirstAvailable(intent) },
+                    onOpenSettings = onOpenSettings,
+                    iconSize = iconSize,
+                    appIcon = { app -> AppIcon(app, icons, iconStyles.lookFor(app.key), size = iconSize) },
+                    shortcutIcon = { shortcut ->
+                        ShortcutIcon(shortcut, icons, iconStyles.lookFor(shortcut.app.key).style, size = iconSize)
+                    },
+                )
+            moreSearchResults(query, sources)
+        },
     )
 }
 
@@ -398,7 +425,7 @@ internal fun Context.searchWeb(query: String) {
     )
 }
 
-private fun Context.startFirstAvailable(vararg intents: Intent) {
+internal fun Context.startFirstAvailable(vararg intents: Intent) {
     for (intent in intents) {
         try {
             // Other apps open in their own task, like any launcher does.

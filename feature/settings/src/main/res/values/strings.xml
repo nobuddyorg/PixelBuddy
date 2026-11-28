@@ -156,6 +156,13 @@
     <string name="notification_access_allow">Allow notification access</string>
     <string name="notification_access_restricted">If Android says the setting is restricted: Settings → Apps → PixelBuddy → ⋮ → Allow restricted settings, then try again.</string>
     <string name="gesture_double_tap">Double tap on empty space</string>
+    <string name="search_section">Search</string>
+    <string name="search_shortcuts">Shortcuts in the search</string>
+    <string name="search_shortcuts_summary">Finds the apps\' shortcuts, e.g. “New tab”; needs PixelBuddy as the home app</string>
+    <string name="search_settings">Settings in the search</string>
+    <string name="search_settings_summary">Finds pages of the phone\'s settings, e.g. Wi-Fi or Battery</string>
+    <string name="search_contacts">Contacts in the search</string>
+    <string name="search_contacts_summary">Finds contacts by name. Asks for access to your contacts, read on the phone only</string>
     <string name="web_search">Web search</string>
     <string name="web_search_summary">The search offers searching the web for what you typed. It goes to your web search app only when you tap that.</string>
     <string name="lock_service_title">Lock service</string>

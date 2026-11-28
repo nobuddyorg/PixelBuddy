@@ -2,10 +2,12 @@ package io.github.nobuddyorg.pixelbuddy.feature.home
 
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
+import android.content.Intent
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.Process
 import android.os.UserHandle
+import android.provider.Settings
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -61,6 +63,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSource
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
+import io.github.nobuddyorg.pixelbuddy.core.data.contacts.Contact
+import io.github.nobuddyorg.pixelbuddy.core.data.contacts.ContactSource
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
@@ -102,7 +106,7 @@ import kotlin.test.assertTrue
 /** Galaxy S24: 1080 × 2340 px at 2.625 density. */
 private const val S24 = "w411dp-h891dp-420dpi"
 
-private fun app(
+internal fun app(
     label: String,
     work: Boolean = false,
 ): LauncherApp {
@@ -637,6 +641,109 @@ class HomeScreenTest {
         compose.onNodeWithText("► Search the web for “weather”").performClick()
         assertEquals(listOf("pixel art", "weather"), searched)
         assertEquals(listOf("Spotify"), launched)
+    }
+
+    private class FakeContacts(
+        var access: Boolean = true,
+    ) : ContactSource {
+        val opened = mutableListOf<String>()
+
+        override fun hasAccess() = access
+
+        override suspend fun search(
+            query: String,
+            limit: Int,
+        ) = listOf(Contact(1, "anna", "Anna Berg"), Contact(2, "tom", "Tom")).filter {
+            it.name.contains(query, ignoreCase = true)
+        }
+
+        override fun openIntent(contact: Contact) = Intent("open." + contact.name)
+    }
+
+    private fun showWithSources(
+        gestures: Gestures = Gestures(searchContacts = true),
+        contacts: FakeContacts = FakeContacts(),
+        opened: MutableList<String> = mutableListOf(),
+    ) {
+        val tab = AppShortcut(app("Firefox"), "tab", "New tab")
+        compose.setContent {
+            HomeScreen(
+                home = HomeApps(favorites, sampleApps),
+                onAppClick = { _, _ -> },
+                onAppAction = {},
+                onOpenSettings = { opened += "pixelbuddy" },
+                icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
+                moreResults = { query ->
+                    moreSearchResults(
+                        query,
+                        SearchSources(
+                            gestures = gestures,
+                            apps = sampleApps.map { it.app },
+                            loadShortcuts = { AppShortcuts.Available(listOf(tab)) },
+                            openShortcut = { opened += "shortcut " + it.label },
+                            contacts = contacts,
+                            openIntent = { opened += it.action.orEmpty() },
+                            onOpenSettings = { opened += "pixelbuddy" },
+                            iconSize = 48.dp,
+                            appIcon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
+                            shortcutIcon = {},
+                        ),
+                    )
+                },
+            )
+        }
+        openSearch()
+    }
+
+    @Test
+    fun `the search finds shortcuts, contacts and settings pages under their headings`() {
+        val opened = mutableListOf<String>()
+        showWithSources(opened = opened)
+
+        searchField().performTextInput("new t")
+        compose.onNodeWithText("SHORTCUTS").assertIsDisplayed()
+        compose.onNodeWithContentDescription("New tab, Firefox").assertIsDisplayed()
+
+        searchField().performTextClearance()
+        searchField().performTextInput("ann")
+        compose.waitUntil { compose.onAllNodesWithText("CONTACTS").fetchSemanticsNodes().isNotEmpty() }
+        compose.onRoot().captureRoboImage("HomeScreen_search_contacts.png")
+        compose.onNodeWithContentDescription("Anna Berg").performClick()
+        assertEquals(listOf("open.Anna Berg"), opened)
+        // Opening one closes the search.
+        searchField().assertDoesNotExist()
+
+        openSearch()
+        searchField().performTextInput("wlan")
+        compose.onNodeWithText("SETTINGS").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("HomeScreen_search_settings.png")
+        // No app matches: Enter opens the first other result.
+        searchField().performImeAction()
+        assertEquals(listOf("open.Anna Berg", Settings.ACTION_WIFI_SETTINGS), opened)
+
+        openSearch()
+        searchField().performTextInput("pixelbuddy")
+        compose.onNodeWithContentDescription("PixelBuddy settings").performClick()
+        assertEquals("pixelbuddy", opened.last())
+    }
+
+    @Test
+    fun `turned off or without access, the search leaves them out`() {
+        showWithSources(
+            gestures = Gestures(searchShortcuts = false, searchSettings = false, searchContacts = true),
+            contacts = FakeContacts(access = false),
+        )
+
+        searchField().performTextInput("new t")
+        compose.onNodeWithText("SHORTCUTS").assertDoesNotExist()
+        searchField().performTextClearance()
+        searchField().performTextInput("ann")
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText("CONTACTS").assertDoesNotExist()
+        searchField().performTextClearance()
+        searchField().performTextInput("wlan")
+        compose.onNodeWithText("SETTINGS").assertDoesNotExist()
+        compose.onNodeWithText("No apps found").assertIsDisplayed()
     }
 
     @Test

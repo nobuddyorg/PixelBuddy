@@ -153,6 +153,9 @@ sealed interface SettingsAction {
     /** Turns the next calendar event on, asking for the calendar permission first (#27). */
     data object EnableCalendar : SettingsAction
 
+    /** Turns contacts in the search on, asking for the contacts permission first (#69). */
+    data object EnableContactSearch : SettingsAction
+
     /** Puts [provider]'s widget into the slot, through Android's bind and setup screens (#26). */
     data class AddWidget(
         val provider: WidgetProvider,

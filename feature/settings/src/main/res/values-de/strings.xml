@@ -156,6 +156,13 @@
     <string name="notification_access_allow">Benachrichtigungszugriff erlauben</string>
     <string name="notification_access_restricted">Meldet Android eine eingeschränkte Einstellung: Einstellungen → Apps → PixelBuddy → ⋮ → Eingeschränkte Einstellungen zulassen, dann erneut versuchen.</string>
     <string name="gesture_double_tap">Doppelt auf freie Fläche tippen</string>
+    <string name="search_section">Suche</string>
+    <string name="search_shortcuts">Verknüpfungen in der Suche</string>
+    <string name="search_shortcuts_summary">Findet die Verknüpfungen der Apps, z. B. „Neuer Tab“; PixelBuddy muss die Startbildschirm-App sein</string>
+    <string name="search_settings">Einstellungen in der Suche</string>
+    <string name="search_settings_summary">Findet Seiten der Telefoneinstellungen, z. B. WLAN oder Akku</string>
+    <string name="search_contacts">Kontakte in der Suche</string>
+    <string name="search_contacts_summary">Findet Kontakte nach Namen. Fragt nach Zugriff auf deine Kontakte, nur auf dem Telefon gelesen</string>
     <string name="web_search">Websuche</string>
     <string name="web_search_summary">Die Suche bietet an, im Web nach dem Getippten zu suchen. Es geht erst an deine Such-App, wenn du darauf tippst.</string>
     <string name="lock_service_title">Sperrdienst</string>

@@ -268,6 +268,12 @@ data class Gestures(
      * and then the text goes to the phone's web search app, not from PixelBuddy.
      */
     val webSearch: Boolean = true,
+    /** The search also finds the apps' shortcuts (#69); needs PixelBuddy to be the home app. */
+    val searchShortcuts: Boolean = true,
+    /** The search also finds pages of the phone's settings (#69). */
+    val searchSettings: Boolean = true,
+    /** The search also finds contacts (#69); off until chosen, as it needs the contacts permission. */
+    val searchContacts: Boolean = false,
 ) {
     /** Whether a gesture locks the screen, which needs the lock service. */
     val usesLock: Boolean

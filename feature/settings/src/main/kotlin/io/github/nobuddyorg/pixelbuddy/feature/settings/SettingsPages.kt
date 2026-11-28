@@ -424,6 +424,37 @@ internal fun GesturesPage(
             )
         }
     }
+    SectionHeader(stringResource(R.string.search_section))
+    ToggleRow(
+        title = stringResource(R.string.search_shortcuts),
+        subtitle = stringResource(R.string.search_shortcuts_summary),
+        checked = gestures.searchShortcuts,
+        onChange = { on -> update.gestures { it.copy(searchShortcuts = on) } },
+        on = stringResource(R.string.toggle_on),
+        off = stringResource(R.string.toggle_off),
+    )
+    ToggleRow(
+        title = stringResource(R.string.search_settings),
+        subtitle = stringResource(R.string.search_settings_summary),
+        checked = gestures.searchSettings,
+        onChange = { on -> update.gestures { it.copy(searchSettings = on) } },
+        on = stringResource(R.string.toggle_on),
+        off = stringResource(R.string.toggle_off),
+    )
+    ToggleRow(
+        title = stringResource(R.string.search_contacts),
+        subtitle = stringResource(R.string.search_contacts_summary),
+        checked = gestures.searchContacts,
+        onChange = { on ->
+            if (on) {
+                onAction(SettingsAction.EnableContactSearch)
+            } else {
+                update.gestures { it.copy(searchContacts = false) }
+            }
+        },
+        on = stringResource(R.string.toggle_on),
+        off = stringResource(R.string.toggle_off),
+    )
     ToggleRow(
         title = stringResource(R.string.web_search),
         subtitle = stringResource(R.string.web_search_summary),

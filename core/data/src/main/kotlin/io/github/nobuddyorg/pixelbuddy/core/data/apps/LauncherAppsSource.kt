@@ -63,6 +63,18 @@ interface AppSource {
     /** [app]'s shortcuts for its menu (#17). */
     fun shortcuts(app: LauncherApp): AppShortcuts = AppShortcuts.None
 
+    /** The shortcuts of all [apps] at once, for the search (#69); by default one app after the other. */
+    fun allShortcuts(apps: List<LauncherApp>): AppShortcuts {
+        val all = mutableListOf<AppShortcut>()
+        for (app in apps) {
+            when (val found = shortcuts(app)) {
+                AppShortcuts.NeedsHomeApp -> return found
+                is AppShortcuts.Available -> all += found.shortcuts
+            }
+        }
+        return AppShortcuts.Available(all)
+    }
+
     /** Starts [shortcut]; throws like [start] if it is gone or disabled. */
     fun startShortcut(
         shortcut: AppShortcut,
@@ -257,19 +269,44 @@ class LauncherAppsSource(
                 // The profile is locked or paused: nothing to show now.
                 return AppShortcuts.None
             }
-        val chosen =
-            selectShortcuts(
-                infos.map {
-                    ShortcutCandidate(
-                        id = it.id,
-                        label = (it.shortLabel ?: it.longLabel)?.toString()?.trim().orEmpty(),
-                        fromManifest = it.isDeclaredInManifest,
-                        rank = it.rank,
-                        enabled = it.isEnabled,
-                    )
-                },
-            )
+        val chosen = selectShortcuts(infos.map { it.candidate() })
         return AppShortcuts.Available(chosen.map { AppShortcut(app, it.id, it.label) })
+    }
+
+    /** One query per profile for every app's shortcuts, instead of one per app. */
+    override fun allShortcuts(apps: List<LauncherApp>): AppShortcuts {
+        val all = mutableListOf<AppShortcut>()
+        try {
+            if (!launcherApps.hasShortcutHostPermission()) return AppShortcuts.NeedsHomeApp
+            for ((user, profileApps) in apps.groupBy { it.user }) {
+                val byActivity = profileApps.associateBy { it.component }
+                val byPackage = profileApps.groupBy { it.component.packageName }
+                val query =
+                    LauncherApps.ShortcutQuery().setQueryFlags(
+                        LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC,
+                    )
+                val infos =
+                    try {
+                        (queryShortcuts ?: launcherApps::getShortcuts).invoke(query, user).orEmpty()
+                    } catch (_: IllegalStateException) {
+                        // This profile is locked or paused: its shortcuts can't be read now.
+                        continue
+                    }
+                // Each shortcut belongs to its activity's app, or to the package's only app.
+                infos
+                    .groupBy { info ->
+                        info.activity?.let(byActivity::get) ?: byPackage[info.`package`]?.singleOrNull()
+                    }.forEach { (app, group) ->
+                        if (app == null) return@forEach
+                        selectShortcuts(
+                            group.map { it.candidate() },
+                        ).forEach { all += AppShortcut(app, it.id, it.label) }
+                    }
+            }
+        } catch (_: SecurityException) {
+            return AppShortcuts.NeedsHomeApp
+        }
+        return AppShortcuts.Available(all)
     }
 
     override fun startShortcut(
@@ -323,3 +360,12 @@ class LauncherAppsSource(
             true
         }
 }
+
+private fun ShortcutInfo.candidate() =
+    ShortcutCandidate(
+        id = id,
+        label = (shortLabel ?: longLabel)?.toString()?.trim().orEmpty(),
+        fromManifest = isDeclaredInManifest,
+        rank = rank,
+        enabled = isEnabled,
+    )
