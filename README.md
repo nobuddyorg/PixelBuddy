@@ -25,8 +25,8 @@ respective owners; PixelBuddy isn't affiliated with them.</sub>
 **[⬇ Download the latest APK](https://github.com/nobuddyorg/PixelBuddy/releases/latest)** · Android 10 or newer ·
 under 3.5 MB · English and German
 
-> **Status:** early but usable. The [MVP](https://github.com/nobuddyorg/PixelBuddy/issues/1) is being finished, see
-> the [plan](docs/PLAN.md). Expect changes between releases.
+> **Status:** [1.0](https://github.com/nobuddyorg/PixelBuddy/releases/tag/v1.0.0), the first complete version, is
+> out. What comes next is in the [plan](docs/PLAN.md); expect changes between releases.
 
 ## Contents
 
