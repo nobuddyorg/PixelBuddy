@@ -2,10 +2,13 @@
 
 [![CI](https://github.com/nobuddyorg/PixelBuddy/actions/workflows/ci.yml/badge.svg)](https://github.com/nobuddyorg/PixelBuddy/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/nobuddyorg/PixelBuddy/actions/workflows/codeql.yml/badge.svg)](https://github.com/nobuddyorg/PixelBuddy/actions/workflows/codeql.yml)
+[![Latest release](https://img.shields.io/github/v/release/nobuddyorg/PixelBuddy)](https://github.com/nobuddyorg/PixelBuddy/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-orange.svg)](LICENSE)
 
-A minimalist Android launcher with a retro-game / pixel-art look: Niagara's calm layout, a pixel clock, a battery
-HP bar, a dithered navy→purple→orange sky and pixelized app icons.
+**Turn your Android home screen into a calm, retro pixel-art game screen.**
+
+PixelBuddy is a free, open-source Android launcher: a pixel clock, your battery as a game-style HP bar, a dithered
+sunset sky and every app icon redrawn in pixels or neon lines. No ads, no tracking, no accounts.
 
 <p>
   <img src="docs/screenshots/home.png" width="200" alt="Home: pixel clock, date, battery HP bar, weather, pixelated favorites on the dithered sky, alphabet rail">
@@ -19,45 +22,99 @@ HP bar, a dithered navy→purple→orange sky and pixelized app icons.
 [README screenshots](.github/workflows/readme-screenshots.yml) workflow. App names and icons belong to their
 respective owners; PixelBuddy isn't affiliated with them.</sub>
 
-- **Home:** big pixel clock, date, battery as an HP bar and optional weather; your favorites; an alphabet rail with
-  haptic ticks; swipe up to search apps, their shortcuts, settings pages and (optionally) contacts, or the web
-  (accents, word starts and initials match).
-- **Pixel icons:** every app icon pixelated in one of five presets or drawn as glowing neon lines, or your own style
-  made in the live editor; single apps can get their own style, layer or picture.
-- **Your look:** accent colours, six sky gradients or a sky that follows the sun (night, dawn, day, dusk), dithering,
-  CRT scanlines, clock, text and icon sizes, and the sky as your wallpaper (home and lock screen), optionally kept in sync.
-- **Private by design:** no tracking, no ads, no accounts. The only network access is optional weather.
-- **Fast and small:** no background work, no services, under 3.5 MB.
-- **Accessible:** TalkBack labels, 48 dp touch targets, large fonts and display sizes are tested.
-- **English and German.**
+**[⬇ Download the latest APK](https://github.com/nobuddyorg/PixelBuddy/releases/latest)** · Android 10 or newer ·
+under 3.5 MB · English and German
 
-> **Status:** the [MVP](https://github.com/nobuddyorg/PixelBuddy/issues/1) is being finished, see the
-> [plan](docs/PLAN.md).
+> **Status:** early but usable. The [MVP](https://github.com/nobuddyorg/PixelBuddy/issues/1) is being finished, see
+> the [plan](docs/PLAN.md). Expect changes between releases.
+
+## Contents
+
+- [What is a launcher?](#what-is-a-launcher)
+- [Features](#features)
+- [Install](#install)
+- [Using it](#using-it)
+- [Going back to your old home screen](#going-back-to-your-old-home-screen)
+- [FAQ](#faq)
+- [For developers](#for-developers)
+
+## What is a launcher?
+
+A launcher is the app that *is* your home screen: what you see when you unlock the phone or press Home, and where
+you find and start your other apps. Every phone comes with one (on Samsung it's *One UI Home*).
+
+Installing PixelBuddy **doesn't remove or change anything else**: your apps, data, notifications and lock screen stay
+as they are. It only replaces the look of the home screen and the app list, and you can switch back at any time
+([how](#going-back-to-your-old-home-screen)).
+
+## Features
+
+- **Home:** big pixel clock, date, battery as an HP bar and optional weather; your favorite apps; an alphabet rail
+  on the side to jump to any app, with a small vibration per letter.
+- **Search:** swipe up and type. Finds apps, their shortcuts, settings pages and, if you allow it, contacts; it
+  forgives missing accents and matches word starts and initials (`wa` → WhatsApp). Nothing found? It searches the
+  web instead.
+- **Pixel icons:** every app icon pixelated in one of five presets or drawn as glowing neon lines, or your own style
+  made in the live editor. Single apps can get their own style or a picture of your choice.
+- **Your look:** accent colours, six sky gradients or a sky that follows the sun (night, dawn, day, dusk), dithering,
+  CRT scanlines, clock, text and icon sizes. The sky can also become your wallpaper (home and lock screen).
+- **Extras (all off until you turn them on):** notification dots with a preview, music controls, your next calendar
+  event, one widget, double tap to lock the screen.
+- **Private by design:** no tracking, no ads, no accounts. The only network access is the optional weather. Details in
+  [PRIVACY.md](PRIVACY.md).
+- **Light on the battery:** no background work, no services running when you don't look at it.
+- **Accessible:** TalkBack labels, large touch targets, tested with large fonts and display sizes.
 
 ## Install
 
-PixelBuddy is distributed as a signed APK on [GitHub Releases](https://github.com/nobuddyorg/PixelBuddy/releases).
-It needs Android 10 (API 29) or newer; the primary test device is a Galaxy S24 with One UI 9.
+PixelBuddy isn't in Google Play yet ([planned](https://github.com/nobuddyorg/PixelBuddy/issues/75)). You install it
+directly as an *APK*, the file format Android apps come in. This is called *sideloading* and is safe as long as the
+file comes from the official [releases page](https://github.com/nobuddyorg/PixelBuddy/releases).
 
-Google Play is planned ([#75](https://github.com/nobuddyorg/PixelBuddy/issues/75)). Until then:
+1. On your phone, open the [latest release](https://github.com/nobuddyorg/PixelBuddy/releases/latest) and tap
+   `PixelBuddy-vX.Y.Z.apk` under *Assets* to download it.
+2. Open the downloaded file. Android asks whether your browser (or file manager) may *install unknown apps*: allow
+   it for this install. You can turn it off again afterwards.
+3. Tap **Install**, then **Open**. A short setup lets you make PixelBuddy your home screen, pick favorites and choose
+   the weather; every step can be skipped.
 
-1. Download `PixelBuddy-vX.Y.Z.apk` and `SHA256SUMS` from the latest release.
-2. Optional, check the download:
-   - `sha256sum --check SHA256SUMS` (macOS: `shasum -a 256 -c SHA256SUMS`)
-   - provenance: `gh attestation verify PixelBuddy-vX.Y.Z.apk --repo nobuddyorg/PixelBuddy`
-   - signing certificate: `apksigner verify --print-certs PixelBuddy-vX.Y.Z.apk` must show the SHA-256 digest
-     `b1bf8fba5de420e031246510c205196c0cd59fff48aa3ace7b058fe76205fa98`
-3. Open the APK on the phone and allow your browser or file manager to install unknown apps when asked.
+Needs Android 10 or newer. The main test phone is a Galaxy S24 (One UI 9); it is also tested on emulators with
+Android 10, 13 and 17.
 
-**Samsung:** *Auto Blocker* (Settings → Security and privacy → Auto Blocker) blocks apps from outside the Galaxy
-Store. Turn it off for the install, or install over USB with `adb install PixelBuddy-vX.Y.Z.apk` (works with Auto
-Blocker on).
+**Samsung phones:** if the install is blocked, *Auto Blocker* is on (Settings → Security and privacy → Auto Blocker).
+Turn it off for the install and back on afterwards, or install over USB as shown below.
 
-Updates must come from the same signing key, so always install over the previous release. To update, install the
-new release's APK the same way; your settings stay. Watch the repository for releases (*Watch → Custom → Releases*)
-to get notified.
+### Updating
 
-### Google developer verification
+Install the new release's APK the same way, over the old one; your settings stay. To get notified about new versions,
+sign in to GitHub and use *Watch → Custom → Releases* on this repository.
+
+<details>
+<summary><b>Advanced: verify the download, install over USB, developer verification</b></summary>
+
+#### Verify the download
+
+Download `SHA256SUMS` from the same release next to the APK, then:
+
+- checksum: `sha256sum --check SHA256SUMS` (macOS: `shasum -a 256 -c SHA256SUMS`)
+- provenance (built by this repository's release workflow):
+  `gh attestation verify PixelBuddy-vX.Y.Z.apk --repo nobuddyorg/PixelBuddy`
+- signing certificate: `apksigner verify --print-certs PixelBuddy-vX.Y.Z.apk` must show the SHA-256 digest
+  `b1bf8fba5de420e031246510c205196c0cd59fff48aa3ace7b058fe76205fa98`
+
+Updates must be signed with the same key, which is why an APK from anywhere else won't install over the official one.
+
+#### Install over USB
+
+With [ADB](https://developer.android.com/tools/adb) and USB debugging enabled on the phone:
+
+```sh
+adb install -r PixelBuddy-vX.Y.Z.apk   # -r keeps your settings when updating
+```
+
+This also works with Samsung's Auto Blocker on.
+
+#### Google developer verification
 
 Google is rolling out [developer verification](https://developer.android.com/developer-verification) for apps on
 certified Android devices. Since 30 September 2026 it applies to apps from participating stores (Google Play, Galaxy
@@ -67,24 +124,30 @@ are not covered yet; global rollout is planned for 2027. PixelBuddy will be regi
 
 If your device ever refuses the APK as coming from an unverified developer:
 
-- **ADB** stays exempt: `adb install -r PixelBuddy-vX.Y.Z.apk` (`-r` keeps your settings when updating).
+- **ADB** stays exempt, see above.
 - Or use Android's one-time *advanced flow*: enable developer options, restart, wait the one-day protection period,
   then allow apps from unverified developers. Keep it enabled, otherwise updates to unregistered apps fail.
 
+</details>
+
 ## Using it
 
-The first start walks you through three steps you can skip: make PixelBuddy the home app, pick favorites, and
-choose the weather (or none). You can run it again from the settings. To set the home app yourself: Settings →
-Apps → Choose default apps → Home app.
+The most important gestures:
 
 | On home | Does |
 |---|---|
-| Tap an app | Opens it, growing out of its icon |
-| Long-press an app | The app's shortcuts (e.g. "New message"), favorite, move, edit icon, hide, app info, uninstall |
+| Tap an app | Opens it |
+| Long-press an app | Its shortcuts (e.g. "New message"), favorite, move, edit icon, hide, app info, uninstall |
 | Tap or drag the alphabet rail | All apps, at that letter (◄ Back returns) |
-| Swipe up / ▲ Search | Search (opens when you let go); Enter opens the top match, or searches the web when no app matches |
+| Swipe up / ▲ Search | Search; Enter opens the top match, or searches the web when no app matches |
 | Swipe down | Notifications |
-| Long-press empty space | Settings |
+| **Long-press empty space** | **Settings** |
+
+<details>
+<summary>More</summary>
+
+| On home | Does |
+|---|---|
 | Double-tap empty space | Nothing, or e.g. lock the screen (opt-in) |
 | Tap an app's notification dot | Shows its newest notification to open or dismiss (opt-in) |
 | Play/pause, skip below the date | Controls the playing music or podcast (opt-in) |
@@ -92,15 +155,53 @@ Apps → Choose default apps → Home app.
 | A widget with the favorites | Any app's widget, above or below them (Settings → Widget) |
 | Tap the clock / the date / the weather | Alarms / calendar / refresh (or an app you choose) |
 
-The swipes, the double tap, the long press and the web search line can be changed in Settings → Gestures. Locking the screen needs
-PixelBuddy's lock service, an accessibility service that does nothing else (see [PRIVACY.md](PRIVACY.md)). Settings → Back up & move exports everything
-to one file for a new phone.
+The swipes, the double tap, the long press and the web search line can be changed in Settings → Gestures. Locking the
+screen needs PixelBuddy's lock service, an accessibility service that does nothing else (see [PRIVACY.md](PRIVACY.md)).
 
-Maintainers: see [docs/RELEASING.md](docs/RELEASING.md).
+</details>
 
-## Build
+The first-start setup can be run again from the settings. **Settings → Back up & move** exports everything to one
+file, handy for a new phone.
 
-Requirements: JDK 17 or newer and the Android SDK with platform `android-37.2`.
+## Going back to your old home screen
+
+- **Switch:** Settings → Apps → Choose default apps → Home app, and pick your old launcher (on Samsung: *One UI
+  Home*). PixelBuddy stays installed and keeps your settings.
+- **Remove:** Settings → Apps → PixelBuddy → Uninstall. Android falls back to the phone's own launcher.
+
+## FAQ
+
+**Is it free?** Yes, completely, and open source under the [MIT License](LICENSE). No ads, no in-app purchases.
+
+**Why does Android warn me about "unknown apps"?** Android warns about every app that doesn't come from a store.
+The APKs here are built and signed by this repository's GitHub workflow from the public source code; you can check
+that yourself (see *Advanced* under [Install](#install)).
+
+**What permissions does it need?** Internet and coarse location only for the optional weather, plus a few launcher
+basics (set the wallpaper, open the notification shade, ask to uninstall an app). Optional features like contacts in
+search or notification dots ask only when you turn them on. The full list with reasons is in
+[PRIVACY.md](PRIVACY.md#permissions).
+
+**Will it drain my battery?** No. It runs nothing in the background; weather is only refreshed when the home screen
+opens.
+
+**Does it change my lock screen?** Only if you choose to use the pixel sky as your lock screen wallpaper.
+
+**Something doesn't work. Where do I report it?** PixelBuddy is a one-person hobby project and doesn't take issues or
+feature requests (see [Contributing](#contributing)). Security problems are the exception: report them privately as
+described in [SECURITY.md](SECURITY.md).
+
+## For developers
+
+PixelBuddy is written in Kotlin with Jetpack Compose, in small modules: a pure-Kotlin pixel engine that turns icons
+into pixel art, app search, data storage, weather (the only module that uses the network) and the home and settings
+screens. No DI framework, no navigation library, no database. The [plan](docs/PLAN.md) has the architecture and all
+decisions.
+
+### Build
+
+Requirements: JDK 17 or newer and the Android SDK with platform `android-37.2` (Android Studio installs it on first
+sync).
 
 ```sh
 ./gradlew :app:assembleDebug                     # debug APK (installs next to a release as …pixelbuddy.debug)
@@ -109,14 +210,14 @@ Requirements: JDK 17 or newer and the Android SDK with platform `android-37.2`.
 
 More commands, code style and how to update dependencies: [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Contributing
+### Contributing
 
 PixelBuddy is a personal hobby project and doesn't accept outside pull requests, issues or feature requests; they
 are closed without review. Security problems are the exception: report them privately as described in
 [SECURITY.md](SECURITY.md). Want to change something? Fork it: [CONTRIBUTING.md](CONTRIBUTING.md) has why, local
 setup, and the checks CI runs.
 
-## Project documents
+### Project documents
 
 | Document | Contents |
 |---|---|
@@ -124,5 +225,5 @@ setup, and the checks CI runs.
 | [CONTRIBUTING.md](CONTRIBUTING.md) | No outside contributions, forking, setup, commands, code style |
 | [PRIVACY.md](PRIVACY.md) | What data PixelBuddy uses and sends (almost nothing) |
 | [SECURITY.md](SECURITY.md) | Supported versions and how to report a vulnerability privately |
-| [docs/RELEASING.md](docs/RELEASING.md) | Release workflow, signing key, APK size budget |
+| [docs/RELEASING.md](docs/RELEASING.md) | Release workflow, signing key, APK size budget (maintainers) |
 | [LICENSE](LICENSE) | MIT |
