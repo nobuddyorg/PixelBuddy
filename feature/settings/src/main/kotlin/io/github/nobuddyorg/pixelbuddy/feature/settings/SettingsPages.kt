@@ -816,6 +816,7 @@ internal fun WallpaperPage(
 @Composable
 internal fun BackupPage(
     message: Int?,
+    hasGoogleDrive: Boolean,
     onAction: (SettingsAction) -> Unit,
 ) {
     Column {
@@ -824,6 +825,13 @@ internal fun BackupPage(
         Spacer(Modifier.height(8.dp))
         TextButton(stringResource(R.string.backup_export), { onAction(SettingsAction.ExportSettings) })
         TextButton(stringResource(R.string.backup_import), { onAction(SettingsAction.ImportSettings) })
+        if (hasGoogleDrive) {
+            TextButton(stringResource(R.string.backup_export_drive), { onAction(SettingsAction.ExportToDrive) })
+            TextButton(stringResource(R.string.backup_import_drive), { onAction(SettingsAction.ImportFromDrive) })
+            BasicText(stringResource(R.string.backup_drive_hint), style = MutedStyle)
+        }
+        Spacer(Modifier.height(8.dp))
+        BasicText(stringResource(R.string.backup_switch_versions), style = MutedStyle)
         if (message != null) {
             BasicText(
                 stringResource(message),

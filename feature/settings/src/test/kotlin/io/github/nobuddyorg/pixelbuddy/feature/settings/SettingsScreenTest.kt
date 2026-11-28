@@ -1107,6 +1107,7 @@ class SettingsScreenTest {
                 apps = sampleState.favorites,
                 neonTimings = RenderTimings.Summary(count = 87, medianMs = 14, p90Ms = 22),
                 pixelTimings = RenderTimings.Summary(count = 1, medianMs = 1, p90Ms = 1),
+                hasGoogleDrive = true,
                 coffee =
                     CoffeeUi.Shop(
                         CoffeeShop(

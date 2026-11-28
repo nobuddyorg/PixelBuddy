@@ -306,6 +306,10 @@
     <string name="backup_text">Saves favorites, hidden apps, look, icons (with your pictures), gestures and weather settings in one file. Import it on another phone to get the same home screen.</string>
     <string name="backup_export">Export settings</string>
     <string name="backup_import">Import settings</string>
+    <string name="backup_export_drive">Export to Google Drive</string>
+    <string name="backup_import_drive">Import from Google Drive</string>
+    <string name="backup_drive_hint">The first time, choose Google Drive in the file picker’s menu (☰). After that it opens there.</string>
+    <string name="backup_switch_versions">Switching between the GitHub and the Google Play version: export, uninstall PixelBuddy, install the other version, import.</string>
     <string name="backup_exported">Settings exported</string>
     <string name="backup_export_failed">Couldn\'t write the file</string>
     <string name="backup_imported">Settings imported</string>

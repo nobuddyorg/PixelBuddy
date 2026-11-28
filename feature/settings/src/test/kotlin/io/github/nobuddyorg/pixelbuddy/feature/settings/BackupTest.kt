@@ -1,8 +1,14 @@
 package io.github.nobuddyorg.pixelbuddy.feature.settings
 
 import android.app.Activity
+import android.content.ContentProvider
+import android.content.ContentValues
 import android.content.Intent
+import android.content.pm.ProviderInfo
+import android.database.Cursor
 import android.net.Uri
+import android.os.ParcelFileDescriptor
+import android.provider.DocumentsContract
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -14,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.core.content.IntentCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
@@ -31,11 +38,14 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.time.LocalDate
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
@@ -155,6 +165,151 @@ class BackupTest {
 
         compose.onNodeWithText("► Import settings").performClick()
         answerPicker(notSettings)
+
+        compose.onNodeWithText("That isn't a PixelBuddy settings file.").assertIsDisplayed()
+        assertEquals(oldPhone, phones[0].value)
+    }
+
+    // Google Drive (#80)
+
+    /** Google Drive's documents provider without Google Drive: its documents are files in [folder]. */
+    class FakeDrive : ContentProvider() {
+        override fun onCreate() = true
+
+        override fun openFile(
+            uri: Uri,
+            mode: String,
+        ): ParcelFileDescriptor = ParcelFileDescriptor.open(file(uri), ParcelFileDescriptor.parseMode(mode))
+
+        override fun getType(uri: Uri) = "application/zip"
+
+        override fun query(
+            uri: Uri,
+            projection: Array<out String>?,
+            selection: String?,
+            selectionArgs: Array<out String>?,
+            sortOrder: String?,
+        ): Cursor? = null
+
+        override fun insert(
+            uri: Uri,
+            values: ContentValues?,
+        ): Uri? = null
+
+        override fun delete(
+            uri: Uri,
+            selection: String?,
+            selectionArgs: Array<out String>?,
+        ) = 0
+
+        override fun update(
+            uri: Uri,
+            values: ContentValues?,
+            selection: String?,
+            selectionArgs: Array<out String>?,
+        ) = 0
+
+        companion object {
+            lateinit var folder: File
+
+            fun file(uri: Uri) = File(folder, DocumentsContract.getDocumentId(uri).replace(Regex("[^A-Za-z0-9]"), "_"))
+        }
+    }
+
+    /** Installs the fake Google Drive, as the Drive app would. */
+    private fun installDrive() {
+        FakeDrive.folder = folder.newFolder("drive")
+        Robolectric.setupContentProvider(FakeDrive::class.java, GoogleDrive.AUTHORITY)
+        shadowOf(compose.activity.packageManager).addOrUpdateProvider(
+            ProviderInfo().apply {
+                authority = GoogleDrive.AUTHORITY
+                packageName = "com.google.android.apps.docs"
+                name = FakeDrive::class.java.name
+            },
+        )
+    }
+
+    private val Intent.initialUri: Uri?
+        get() = IntentCompat.getParcelableExtra(this, DocumentsContract.EXTRA_INITIAL_URI, Uri::class.java)
+
+    private fun driveDocument(name: String): Uri =
+        DocumentsContract.buildDocumentUri(GoogleDrive.AUTHORITY, "acc=1;doc=$name")
+
+    @Test
+    fun `without Google Drive there are no Drive buttons`() {
+        show()
+
+        compose.onNodeWithText("► Export to Google Drive").assertDoesNotExist()
+        compose.onNodeWithText("► Import from Google Drive").assertDoesNotExist()
+        compose
+            .onNodeWithText(
+                "Switching between the GitHub and the Google Play version",
+                substring = true,
+            ).assertExists()
+    }
+
+    @Test
+    fun `export to Google Drive and import from there, with the picker opening where the file went`() {
+        installDrive()
+        show()
+        compose.onNodeWithText("The first time, choose Google Drive", substring = true).assertExists()
+
+        compose.onNodeWithText("► Export to Google Drive").performScrollTo().performClick()
+        val save = shadowOf(compose.activity).nextStartedActivityForResult.intent
+        assertEquals(Intent.ACTION_CREATE_DOCUMENT, save.action)
+        assertEquals("application/zip", save.type)
+        assertEquals("PixelBuddy-settings-${LocalDate.now()}.zip", save.getStringExtra(Intent.EXTRA_TITLE))
+        // Android can't be told where "My Drive" is: the first time, the user picks Drive in the picker.
+        assertNull(save.initialUri)
+        val inDrive = driveDocument("settings")
+        shadowOf(compose.activity).receiveResult(save, Activity.RESULT_OK, Intent().setData(inDrive))
+        compose.waitForIdle()
+        compose.onNodeWithText("Settings exported").assertIsDisplayed()
+        assertTrue(FakeDrive.file(inDrive).length() > 0)
+
+        compose.onNodeWithText("► Export to Google Drive").performScrollTo().performClick()
+        val again = shadowOf(compose.activity).nextStartedActivityForResult.intent
+        assertEquals(inDrive, again.initialUri)
+
+        phone = 1
+        compose.waitForIdle()
+        openBackup()
+        compose.onNodeWithText("► Import from Google Drive").performScrollTo().performClick()
+        val open = shadowOf(compose.activity).nextStartedActivityForResult.intent
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT, open.action)
+        assertEquals(inDrive, open.initialUri)
+        shadowOf(compose.activity).receiveResult(open, Activity.RESULT_OK, Intent().setData(inDrive))
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Replace your settings?").assertIsDisplayed()
+        compose.onNodeWithText("► Replace").performClick()
+        compose.onNodeWithText("Settings imported").assertIsDisplayed()
+        assertEquals(oldPhone.copy(waitingApps = oldPhone.appKeys), phones[1].value)
+    }
+
+    @Test
+    fun `a file saved elsewhere doesn't change where Google Drive opens`() {
+        installDrive()
+        show()
+        export()
+
+        compose.onNodeWithText("► Export to Google Drive").performScrollTo().performClick()
+
+        val save = shadowOf(compose.activity).nextStartedActivityForResult.intent
+        assertNull(save.initialUri)
+    }
+
+    @Test
+    fun `a wrong file from Google Drive is explained like any other`() {
+        installDrive()
+        show()
+        val notSettings = driveDocument("holiday")
+        FakeDrive.file(notSettings).writeText("just text")
+
+        compose.onNodeWithText("► Import from Google Drive").performScrollTo().performClick()
+        val open = shadowOf(compose.activity).nextStartedActivityForResult.intent
+        shadowOf(compose.activity).receiveResult(open, Activity.RESULT_OK, Intent().setData(notSettings))
+        compose.waitForIdle()
 
         compose.onNodeWithText("That isn't a PixelBuddy settings file.").assertIsDisplayed()
         assertEquals(oldPhone, phones[0].value)

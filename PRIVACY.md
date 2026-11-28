@@ -14,6 +14,10 @@ PixelBuddy is a launcher. It shows your apps and starts them; it does not collec
 - **Exported settings** (Settings → Back up & move) go only where you save them with the system file picker. The
   file holds all settings, including your weather place, and the pictures you chose as app icons. Importing a
   file replaces your settings only after you confirm.
+- **Google Drive** (Settings → Back up & move, when the Drive app is installed) is that same file picker, so
+  PixelBuddy gets no access to your Drive or Google account: the Drive app stores the file you save there. To open
+  the picker in Drive next time, PixelBuddy remembers on the phone where the last file in Drive was (not backed up
+  or exported).
 
 ## Network access
 
