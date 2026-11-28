@@ -915,8 +915,8 @@ class SettingsScreenTest {
         compose.onNodeWithText("Through Google Play").assertExists()
         assertEquals(0, shop.opened)
         compose.onNodeWithText("Buy me a coffee ☕").performScrollTo().performClick()
-        assertEquals(1, shop.opened)
         compose.onNodeWithText("Asking Google Play…").assertIsDisplayed()
+        assertEquals(1, shop.opened)
 
         val small = Coffee("coffee_small", "Small coffee", "€1.99")
         shop.state.value =
@@ -1107,6 +1107,16 @@ class SettingsScreenTest {
                 apps = sampleState.favorites,
                 neonTimings = RenderTimings.Summary(count = 87, medianMs = 14, p90Ms = 22),
                 pixelTimings = RenderTimings.Summary(count = 1, medianMs = 1, p90Ms = 1),
+                coffee =
+                    CoffeeUi.Shop(
+                        CoffeeShop(
+                            listOf(
+                                Coffee("coffee_small", "Kleiner Kaffee", "1,99 €"),
+                                Coffee("coffee_large", "Großer Kaffee", "4,99 €"),
+                            ),
+                            CoffeeStatus.Thanks,
+                        ),
+                    ),
             )
         compose.setContent { SettingsScreen(page, state, onAction = {}, zone = ZoneOffset.UTC) }
         pages.forEach {
