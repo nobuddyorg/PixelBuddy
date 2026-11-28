@@ -5,7 +5,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -23,7 +22,7 @@ class MainActivity : ComponentActivity() {
     private var homePresses by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        enableEdgeToEdgeOnDark()
         super.onCreate(savedInstanceState)
 
         // Back on home does nothing, like on any launcher.
@@ -60,6 +59,7 @@ class MainActivity : ComponentActivity() {
                             mediaPlayback = container.mediaPlayback,
                             calendarSource = container.calendar,
                             homeWidgets = container.widgets,
+                            contactSource = container.contacts,
                         )
                     }
 

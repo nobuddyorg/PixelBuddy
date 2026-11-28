@@ -12,6 +12,9 @@
     <!-- Only if the next calendar event is turned on (#27); asked at that moment, read on the phone only. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
 
+    <!-- Only if contacts in the search are turned on (#69); asked at that moment, read on the phone only. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+
     <!-- Swipe down on home pulls down the notification shade (#10). -->
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
 

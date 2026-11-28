@@ -46,6 +46,7 @@ search app, or else your browser. That app's own privacy policy applies.
 | `SET_WALLPAPER_HINTS` | Tells Android the wallpaper is exactly the screen's size, so it isn't scaled and blurred |
 | `EXPAND_STATUS_BAR` | Swipe down on home opens the notification shade |
 | `READ_CALENDAR` | Only if you turn on the next calendar event; asked when you turn it on |
+| `READ_CONTACTS` | Only if you turn on contacts in the search; asked when you turn it on |
 
 ### Lock service (optional accessibility service)
 
@@ -89,6 +90,23 @@ and Android asks you for the calendar permission at that moment.
 - PixelBuddy reads the events of the next 24 hours from the calendars you choose, only while home is visible.
 - Nothing is stored, logged or sent; the event's title and time are only on screen.
 - Tapping the event opens it in your calendar app.
+
+### Last started app (optional)
+
+To show the last started app on home (Settings → Clock & typography), PixelBuddy keeps which app you started last,
+one app only, on the phone. It isn't backed up, exported or sent anywhere.
+
+### Contacts in the search (optional)
+
+Settings → Gestures → "Contacts in the search" lets the search find contacts by name. It is off until you turn it
+on, and Android asks you for the contacts permission at that moment.
+
+- PixelBuddy asks the phone's contacts for names matching what you type, only while the search is open.
+- Nothing is stored, logged or sent; the names are only on screen.
+- Tapping a contact opens it in your contacts app.
+
+The search's shortcuts and settings pages come from the phone itself (the apps' shortcuts, Android's settings
+screens) and need no permission.
 
 ## Questions
 

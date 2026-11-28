@@ -2,10 +2,12 @@ package io.github.nobuddyorg.pixelbuddy.feature.home
 
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
+import android.content.Intent
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.Process
 import android.os.UserHandle
+import android.provider.Settings
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -61,6 +63,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSource
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
+import io.github.nobuddyorg.pixelbuddy.core.data.contacts.Contact
+import io.github.nobuddyorg.pixelbuddy.core.data.contacts.ContactSource
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
@@ -102,7 +106,7 @@ import kotlin.test.assertTrue
 /** Galaxy S24: 1080 × 2340 px at 2.625 density. */
 private const val S24 = "w411dp-h891dp-420dpi"
 
-private fun app(
+internal fun app(
     label: String,
     work: Boolean = false,
 ): LauncherApp {
@@ -639,6 +643,109 @@ class HomeScreenTest {
         assertEquals(listOf("Spotify"), launched)
     }
 
+    private class FakeContacts(
+        var access: Boolean = true,
+    ) : ContactSource {
+        val opened = mutableListOf<String>()
+
+        override fun hasAccess() = access
+
+        override suspend fun search(
+            query: String,
+            limit: Int,
+        ) = listOf(Contact(1, "anna", "Anna Berg"), Contact(2, "tom", "Tom")).filter {
+            it.name.contains(query, ignoreCase = true)
+        }
+
+        override fun openIntent(contact: Contact) = Intent("open." + contact.name)
+    }
+
+    private fun showWithSources(
+        gestures: Gestures = Gestures(searchContacts = true),
+        contacts: FakeContacts = FakeContacts(),
+        opened: MutableList<String> = mutableListOf(),
+    ) {
+        val tab = AppShortcut(app("Firefox"), "tab", "New tab")
+        compose.setContent {
+            HomeScreen(
+                home = HomeApps(favorites, sampleApps),
+                onAppClick = { _, _ -> },
+                onAppAction = {},
+                onOpenSettings = { opened += "pixelbuddy" },
+                icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
+                moreResults = { query ->
+                    moreSearchResults(
+                        query,
+                        SearchSources(
+                            gestures = gestures,
+                            apps = sampleApps.map { it.app },
+                            loadShortcuts = { AppShortcuts.Available(listOf(tab)) },
+                            openShortcut = { opened += "shortcut " + it.label },
+                            contacts = contacts,
+                            openIntent = { opened += it.action.orEmpty() },
+                            onOpenSettings = { opened += "pixelbuddy" },
+                            iconSize = 48.dp,
+                            appIcon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
+                            shortcutIcon = {},
+                        ),
+                    )
+                },
+            )
+        }
+        openSearch()
+    }
+
+    @Test
+    fun `the search finds shortcuts, contacts and settings pages under their headings`() {
+        val opened = mutableListOf<String>()
+        showWithSources(opened = opened)
+
+        searchField().performTextInput("new t")
+        compose.onNodeWithText("SHORTCUTS").assertIsDisplayed()
+        compose.onNodeWithContentDescription("New tab, Firefox").assertIsDisplayed()
+
+        searchField().performTextClearance()
+        searchField().performTextInput("ann")
+        compose.waitUntil { compose.onAllNodesWithText("CONTACTS").fetchSemanticsNodes().isNotEmpty() }
+        compose.onRoot().captureRoboImage("HomeScreen_search_contacts.png")
+        compose.onNodeWithContentDescription("Anna Berg").performClick()
+        assertEquals(listOf("open.Anna Berg"), opened)
+        // Opening one closes the search.
+        searchField().assertDoesNotExist()
+
+        openSearch()
+        searchField().performTextInput("wlan")
+        compose.onNodeWithText("SETTINGS").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("HomeScreen_search_settings.png")
+        // No app matches: Enter opens the first other result.
+        searchField().performImeAction()
+        assertEquals(listOf("open.Anna Berg", Settings.ACTION_WIFI_SETTINGS), opened)
+
+        openSearch()
+        searchField().performTextInput("pixelbuddy")
+        compose.onNodeWithContentDescription("PixelBuddy settings").performClick()
+        assertEquals("pixelbuddy", opened.last())
+    }
+
+    @Test
+    fun `turned off or without access, the search leaves them out`() {
+        showWithSources(
+            gestures = Gestures(searchShortcuts = false, searchSettings = false, searchContacts = true),
+            contacts = FakeContacts(access = false),
+        )
+
+        searchField().performTextInput("new t")
+        compose.onNodeWithText("SHORTCUTS").assertDoesNotExist()
+        searchField().performTextClearance()
+        searchField().performTextInput("ann")
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText("CONTACTS").assertDoesNotExist()
+        searchField().performTextClearance()
+        searchField().performTextInput("wlan")
+        compose.onNodeWithText("SETTINGS").assertDoesNotExist()
+        compose.onNodeWithText("No apps found").assertIsDisplayed()
+    }
+
     @Test
     fun `without web search the search offers only apps`() {
         showSearch()
@@ -827,6 +934,127 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `the last started app shows above or below the favorites, unless it is one`() {
+        var onTop by mutableStateOf(true)
+        var last by mutableStateOf(app("Spotify"))
+        compose.setContent {
+            HomeScreen(
+                home = HomeApps(favorites, sampleApps),
+                onAppClick = { _, _ -> },
+                onAppAction = { actions += it },
+                onOpenSettings = {},
+                icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
+                lastApp = last,
+                lastAppOnTop = onTop,
+            )
+        }
+        assertEquals(listOf("Spotify", "Signal", "Firefox", "Maps"), appRowLabels())
+        compose.onNodeWithText("Spotify  Last used").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("HomeScreen_last_app.png")
+
+        onTop = false
+        compose.waitForIdle()
+        assertEquals(listOf("Signal", "Firefox", "Maps", "Spotify"), appRowLabels())
+
+        // It can become a favorite from its menu.
+        openMenu("Spotify")
+        compose.onNodeWithText("Add to favorites", substring = true).performClick()
+        assertEquals(listOf<AppAction>(AppAction.AddFavorite(app("Spotify"))), actions)
+
+        last = app("Maps")
+        compose.waitForIdle()
+        assertEquals(listOf("Signal", "Firefox", "Maps"), appRowLabels())
+    }
+
+    @Test
+    fun `favorites are reordered by dragging their grip`() {
+        show(favorites = favorites)
+
+        openMenu("Signal")
+        compose.onNodeWithText("Reorder favorites", substring = true).performClick()
+        searchButton().assertDoesNotExist()
+        compose.onRoot().captureRoboImage("HomeScreen_reorder.png")
+
+        // Signal's grip, down past Firefox.
+        compose.onNodeWithContentDescription("Move Signal").performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, 22f)) }
+            up()
+        }
+        assertEquals(listOf<AppAction>(AppAction.MoveFavorite(app("Signal"), 1)), actions)
+
+        compose.onNodeWithText("► DONE").performClick()
+        searchButton().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Move Signal").assertDoesNotExist()
+    }
+
+    @Test
+    fun `TalkBack moves a favorite with the grip's actions`() {
+        show(favorites = favorites)
+        openMenu("Firefox")
+        compose.onNodeWithText("Reorder favorites", substring = true).performClick()
+
+        val grip = compose.onNodeWithContentDescription("Move Firefox")
+
+        fun perform(label: String) =
+            compose.runOnIdle {
+                grip
+                    .fetchSemanticsNode()
+                    .config[SemanticsActions.CustomActions]
+                    .first { it.label == label }
+                    .action()
+            }
+        perform("Move up")
+        perform("Move down")
+
+        assertEquals(
+            listOf<AppAction>(AppAction.MoveFavorite(app("Firefox"), -1), AppAction.MoveFavorite(app("Firefox"), 1)),
+            actions,
+        )
+        // The first one can't move up.
+        compose
+            .onNodeWithContentDescription("Move Signal")
+            .assert(
+                SemanticsMatcher("only down") { node ->
+                    node.config[SemanticsActions.CustomActions].map { it.label } == listOf("Move down")
+                },
+            )
+    }
+
+    @Test
+    fun `moving an entry keeps the others in order`() {
+        val list = listOf("a", "b", "c", "d")
+        assertEquals(listOf("b", "a", "c", "d"), list.moved(0, 1))
+        assertEquals(listOf("a", "b", "d", "c"), list.moved(3, -1))
+        assertEquals(list, list.moved(0, -1))
+        assertEquals(list, list.moved(3, 1))
+        assertEquals(list, list.moved(9, 1))
+    }
+
+    @Test
+    fun `scrolling down a long list of favorites doesn't open the search on the way`() {
+        val many = (0 until 40).map { app("App " + ('A' + it / 26) + ('A' + it % 26)) }
+        show(apps = many.map { AppListEntry(it, "A") }, favorites = many)
+
+        // One long swipe up: it scrolls to the end of the list and keeps going, and flicks off.
+        compose.onRoot().performTouchInput {
+            down(Offset(centerX, height * 0.9f))
+            repeat(80) { moveBy(Offset(0f, -60f)) }
+            up()
+        }
+        compose.onNodeWithContentDescription(many.last().label).assertIsDisplayed()
+        searchField().assertDoesNotExist()
+
+        // A new swipe that starts at the end opens it.
+        compose.onRoot().performTouchInput {
+            down(Offset(centerX, height * 0.6f))
+            repeat(10) { moveBy(Offset(0f, -40f)) }
+            up()
+        }
+        searchField().assertIsFocused()
+    }
+
+    @Test
     fun `a held swipe up survives a trembling finger`() {
         show(favorites = favorites)
 
@@ -964,10 +1192,24 @@ class HomeScreenTest {
         Espresso.pressBack()
         compose.waitUntil { appRowLabels() == listOf("Maps") }
 
-        assertEquals("Signal hidden. Show it again in the settings.", ShadowToast.getTextOfLatestToast())
+        assertEquals(
+            "Signal hidden. The search still finds it; show it again from there or in the settings.",
+            ShadowToast.getTextOfLatestToast(),
+        )
         val stored = runBlocking { settings.settings.first() }
         assertEquals(listOf(app("Maps").key), stored.favorites)
         assertEquals(setOf(app("Signal").key), stored.hidden)
+
+        // Hidden, but the search finds it, marked, and shows it again.
+        openSearch()
+        assertFalse(hasApp("Signal"))
+        searchField().performTextInput("sig")
+        compose.onNodeWithText("Signal  Hidden").assertIsDisplayed()
+        openMenu("Signal")
+        compose.onNodeWithText("Hide", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Add to favorites", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Show again", substring = true).performClick()
+        compose.waitUntil { runBlocking { settings.settings.first() }.hidden.isEmpty() }
     }
 
     @Test
@@ -1268,6 +1510,40 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `the finger can move left of the rail, which bends towards it and keeps selecting`() {
+        show(favorites = favorites)
+
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput {
+            down(Offset(centerX, railY("F")))
+            // Far left of the rail, at M's height.
+            moveTo(Offset(centerX - 200f, railY("M")))
+        }
+        compose.onRoot().captureRoboImage("HomeScreen_rail_bent.png")
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput { up() }
+
+        compose.onNodeWithText("M").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Maps").assertIsDisplayed()
+    }
+
+    @Test
+    fun `screenshot rail only while touched`() {
+        compose.setContent {
+            HomeScreen(
+                home = HomeApps(favorites, sampleApps),
+                onAppClick = { _, _ -> },
+                onAppAction = {},
+                onOpenSettings = {},
+                icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
+                railOnlyWhileTouched = true,
+            )
+        }
+        compose.onRoot().captureRoboImage("HomeScreen_rail_hidden.png")
+        // Still there for touch: it opens the letter.
+        tapRail("S")
+        compose.onNodeWithText("Signal").assertIsDisplayed()
+    }
+
+    @Test
     fun `screenshot with the user's appearance`() {
         val style =
             PixelBuddyStyle(
@@ -1368,6 +1644,43 @@ class HomeScreenTest {
         // Rows still give every app a 48 dp touch target.
         compose.onAllNodesWithContentDescription("Maps")[0].assertHeightIsAtLeast(48.dp)
         compose.onRoot().captureRoboImage("HomeScreen_compact.png")
+    }
+
+    @Test
+    fun `without names the favorites are icons, still named for TalkBack and in the list of all apps`() {
+        compose.setContent {
+            HomeScreen(
+                home = HomeApps(favorites, sampleApps),
+                onAppClick = { _, _ -> },
+                onAppAction = {},
+                onOpenSettings = {},
+                icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
+                favoriteLabels = false,
+            )
+        }
+        compose.onNodeWithText("Signal").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Signal").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("HomeScreen_favorites_icons_only.png")
+
+        tapRail("S")
+        compose.onNodeWithText("Signal").assertIsDisplayed()
+    }
+
+    @Test
+    fun `screenshot extra large rail letters, apart from small text`() {
+        compose.setContent {
+            PixelBuddyTheme(PixelBuddyStyle(textScale = 0.85f)) {
+                HomeScreen(
+                    home = HomeApps(favorites, sampleApps),
+                    onAppClick = { _, _ -> },
+                    onAppAction = {},
+                    onOpenSettings = {},
+                    icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
+                    railLetterSp = 18f,
+                )
+            }
+        }
+        compose.onRoot().captureRoboImage("HomeScreen_rail_extra_large.png")
     }
 
     @Test

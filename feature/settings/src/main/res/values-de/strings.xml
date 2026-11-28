@@ -86,6 +86,17 @@
     <string name="size_small">Klein</string>
     <string name="size_medium">Mittel</string>
     <string name="size_large">Groß</string>
+    <string name="last_app">Zuletzt gestartete App</string>
+    <string name="last_app_off">Aus</string>
+    <string name="last_app_top">Über den Favoriten</string>
+    <string name="last_app_bottom">Unter den Favoriten</string>
+    <string name="rail_size">Buchstaben am Rand</string>
+    <string name="rail_only_while_touched">Alphabet nur bei Berührung</string>
+    <string name="rail_only_while_touched_summary">Die Buchstaben bleiben verborgen, bis du den rechten Rand des Startbildschirms berührst</string>
+    <string name="info_size">Schriftgröße unter der Uhr</string>
+    <string name="favorite_labels">Namen der Favoriten</string>
+    <string name="favorite_labels_summary">Aus: Auf dem Startbildschirm sind nur ihre Symbole zu sehen</string>
+    <string name="size_extra_large">Sehr groß</string>
     <string name="preview">Vorschau</string>
 
     <string name="icon_preset_eight_bit">8-Bit</string>
@@ -149,6 +160,13 @@
     <string name="notification_access_allow">Benachrichtigungszugriff erlauben</string>
     <string name="notification_access_restricted">Meldet Android eine eingeschränkte Einstellung: Einstellungen → Apps → PixelBuddy → ⋮ → Eingeschränkte Einstellungen zulassen, dann erneut versuchen.</string>
     <string name="gesture_double_tap">Doppelt auf freie Fläche tippen</string>
+    <string name="search_section">Suche</string>
+    <string name="search_shortcuts">Verknüpfungen in der Suche</string>
+    <string name="search_shortcuts_summary">Findet die Verknüpfungen der Apps, z. B. „Neuer Tab“; PixelBuddy muss die Startbildschirm-App sein</string>
+    <string name="search_settings">Einstellungen in der Suche</string>
+    <string name="search_settings_summary">Findet Seiten der Telefoneinstellungen, z. B. WLAN oder Akku</string>
+    <string name="search_contacts">Kontakte in der Suche</string>
+    <string name="search_contacts_summary">Findet Kontakte nach Namen. Fragt nach Zugriff auf deine Kontakte, nur auf dem Telefon gelesen</string>
     <string name="web_search">Websuche</string>
     <string name="web_search_summary">Die Suche bietet an, im Web nach dem Getippten zu suchen. Es geht erst an deine Such-App, wenn du darauf tippst.</string>
     <string name="lock_service_title">Sperrdienst</string>
