@@ -83,13 +83,3 @@ keytool -list -v -keystore pixelbuddy-release.keystore -alias pixelbuddy | grep 
 `.github/apk-size-budget` holds the maximum release APK size in bytes; CI and the release workflow fail above it,
 and CI shows the size in the job summary. It is the measured size plus about 20 % headroom: 3,340,000 bytes from
 2,781,900 for the complete MVP (#15). Raise it only on purpose, in its own commit with the reason.
-
-## Developer verification: signing key proof
-
-For Android developer verification (#18), the GitHub release key has to be registered for
-`io.github.nobuddyorg.pixelbuddy` next to Play's app signing key. In Play Console: **Android developer verification →
-Package names → io.github.nobuddyorg.pixelbuddy → Add key**, enter the release certificate's SHA-256 (see the README),
-then **Verify → Upload APK** and copy the snippet. The key exists only in the `release` environment, so the proof APK
-is built by `.github/workflows/key-proof.yml`: Actions → Signing key proof → **Run workflow** on `main`, paste the
-snippet. Download `key-proof-apk` from the run and upload `PixelBuddy-key-proof.apk` in Play Console. The proof APK
-contains `assets/adi-registration.properties` and is never published as a release.
