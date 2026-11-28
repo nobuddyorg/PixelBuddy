@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.text.format.DateFormat
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +34,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarInfo
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarSource
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReport
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReportStore
+import io.github.nobuddyorg.pixelbuddy.core.data.donations.CoffeeShop
+import io.github.nobuddyorg.pixelbuddy.core.data.donations.Donations
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.CustomIconStore
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.lock.ScreenLock
@@ -94,9 +97,12 @@ fun SettingsRoute(
     calendarSource: CalendarSource? = null,
     /** The widget slot (#26); without it, widgets aren't offered. */
     homeWidgets: HomeWidgets? = null,
+    /** "Buy me a coffee" (#77); without it, the row is left out. */
+    donations: Donations? = null,
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     val context = LocalContext.current
+    val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
     val style = PixelBuddyTheme.style
     // Null until read, so the stored values never flash up as defaults first.
@@ -138,6 +144,13 @@ fun SettingsRoute(
     }
     var iconApp by rememberSaveable { mutableStateOf(editIconOf) }
     var locationDenied by remember { mutableStateOf(false) }
+    val coffeeShop = donations as? Donations.Shop
+    val shopFlow = remember(coffeeShop) { coffeeShop?.state ?: MutableStateFlow(CoffeeShop()) }
+    val shopState by shopFlow.collectAsStateWithLifecycle()
+    if (page == SettingsPage.Coffee && coffeeShop != null) {
+        // Google Play is asked only once someone opens the coffee page.
+        LaunchedEffect(coffeeShop) { coffeeShop.open() }
+    }
     var wallpaper by remember { mutableStateOf(WallpaperStatus.Idle) }
     var fontLicense by remember { mutableStateOf<String?>(null) }
     var backupMessage by remember { mutableStateOf<Int?>(null) }
@@ -430,6 +443,12 @@ fun SettingsRoute(
             calendars = if (calendarSource != null) calendars else null,
             calendarDenied = calendarDenied,
             widget = widgetUi,
+            coffee =
+                when (donations) {
+                    is Donations.Link -> CoffeeUi.Link(donations.label)
+                    is Donations.Shop -> CoffeeUi.Shop(shopState)
+                    null -> null
+                },
         )
 
     Box(modifier) {
@@ -468,6 +487,24 @@ fun SettingsRoute(
 
                     SettingsAction.OpenSource -> {
                         context.openWebPage(SOURCE_URL)
+                    }
+
+                    SettingsAction.OpenCoffee -> {
+                        when (donations) {
+                            is Donations.Link -> {
+                                context.openWebPage(donations.url)
+                            }
+
+                            is Donations.Shop -> {
+                                page = SettingsPage.Coffee
+                            }
+
+                            null -> {}
+                        }
+                    }
+
+                    is SettingsAction.BuyCoffee -> {
+                        if (coffeeShop != null && activity != null) coffeeShop.buy(activity, action.coffee)
                     }
 
                     SettingsAction.ExportSettings -> {

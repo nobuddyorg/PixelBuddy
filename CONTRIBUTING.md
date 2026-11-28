@@ -26,23 +26,23 @@ change is one focused pull request with green CI, following [docs/PLAN.md](docs/
 | What | Command |
 |---|---|
 | Everything CI runs | `./gradlew spotlessCheck build :koverVerifyUnit :core:pixel-engine:koverVerify :core:search:koverVerify -Proborazzi.test.verify=true` |
-| Debug APK | `./gradlew :app:assembleDebug` (installs next to a release build as `…pixelbuddy.debug`) |
+| Debug APK | `./gradlew :app:assembleGithubDebug` (installs next to a release build as `…pixelbuddy.debug`); `assemblePlayDebug` for the Google Play build (#77) |
 | Unit tests | `./gradlew testDebugUnitTest :core:pixel-engine:test :core:search:test` |
-| Lint | `./gradlew :app:lintDebug` (covers all modules) |
+| Lint | `./gradlew :app:lintGithubDebug :app:lintPlayDebug` (covers all modules) |
 | Format | `./gradlew spotlessApply` |
 | Coverage report | `./gradlew :koverHtmlReportUnit` → `build/reports/kover/htmlUnit/index.html` |
 | Screenshot tests | `./gradlew verifyRoborazziDebug`; after an intended UI change `./gradlew recordRoborazziDebug` |
 | Pixel engine golden images | `./gradlew :core:pixel-engine:test`; after an intended change add `-Dpixelengine.record=true` and review `core/pixel-engine/src/test/resources/golden` |
 | Outline icon prototype (#29) | `cd tools/icon-outline && python3 -m unittest -v`, see its README |
-| Emulator smoke tests (CI: API 29, 33, 37) | `./gradlew :app:connectedDebugAndroidTest` with an emulator or phone connected |
-| Baseline profile | `./gradlew :app:generateBaselineProfile` (API 33+ emulator or phone; add `-Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR` on an emulator) |
+| Emulator smoke tests (CI: API 29, 33, 37) | `./gradlew :app:connectedGithubDebugAndroidTest` with an emulator or phone connected |
+| Baseline profile | `./gradlew :app:generateGithubReleaseBaselineProfile` (API 33+ emulator or phone; add `-Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR` on an emulator) |
 | Startup benchmark (CI budget: `.github/startup-budget-ratio`, PixelBuddy's cold start relative to the system Settings app's on the same emulator, the highest ratio of the first CI runs (0.42, 0.51) plus 25 %) | `./gradlew :baseline-profile:connectedBenchmarkReleaseAndroidTest`, `scripts/reference-startup.sh build/reference-startup.txt`, then `scripts/check-startup.py baseline-profile/build/outputs/connected_android_test_additional_output build/reference-startup.txt` |
-| Frame timing (#55: scrolling all apps, dragging the rail, typing a search, opening an app's menu; CI budget per test in `.github/frame-budget.json`, the 90th percentile of CPU time per frame scaled by the Settings startup) | Runs with the startup benchmark; `scripts/check-frames.py baseline-profile/build/outputs/connected_android_test_additional_output build/reference-startup.txt`. On a phone: `./gradlew :app:generateBaselineProfile :baseline-profile:connectedBenchmarkReleaseAndroidTest` and read `frameOverrunMs` (negative is good: time to spare per frame) |
+| Frame timing (#55: scrolling all apps, dragging the rail, typing a search, opening an app's menu; CI budget per test in `.github/frame-budget.json`, the 90th percentile of CPU time per frame scaled by the Settings startup) | Runs with the startup benchmark; `scripts/check-frames.py baseline-profile/build/outputs/connected_android_test_additional_output build/reference-startup.txt`. On a phone: `./gradlew :app:generateGithubReleaseBaselineProfile :baseline-profile:connectedBenchmarkReleaseAndroidTest` and read `frameOverrunMs` (negative is good: time to spare per frame) |
 | Memory (#56: heap and anonymous RSS while home starts and shows every app; CI limits in kB in `.github/memory-budget.json`) | Runs with the startup benchmark; `scripts/check-memory.py baseline-profile/build/outputs/connected_android_test_additional_output` |
 | Memory leaks | Debug builds include LeakCanary (a "Leaks" app appears next to the debug build) and the emulator tests fail on a leak; release builds don't include it |
 | Benchmark check scripts | `python3 -m unittest discover -s scripts` |
 | Mutation tests (nightly in CI) | `./gradlew :core:pixel-engine:pitest :core:search:pitest` → `core/<module>/build/reports/pitest/index.html` |
-| README screenshots (#71: real apps on an emulator with the Play Store image) | Actions → *README screenshots* → run on a branch; it commits `docs/screenshots/`. Locally on an emulator: `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.nobuddyorg.pixelbuddy.ReadmeScreenshots -Pandroid.testInstrumentationRunnerArguments.readmeScreenshots=true`, then `adb pull /data/local/tmp/readme-screenshots` |
+| README screenshots (#71: real apps on an emulator with the Play Store image) | Actions → *README screenshots* → run on a branch; it commits `docs/screenshots/`. Locally on an emulator: `./gradlew :app:connectedGithubDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.nobuddyorg.pixelbuddy.ReadmeScreenshots -Pandroid.testInstrumentationRunnerArguments.readmeScreenshots=true`, then `adb pull /data/local/tmp/readme-screenshots` |
 
 Reference screenshots are recorded on Linux, like CI. Rendering on macOS or Windows can differ slightly; if
 `verifyRoborazziDebug` fails locally without a UI change, rely on CI.
@@ -72,7 +72,7 @@ Reference screenshots are recorded on Linux, like CI. Rendering on macOS or Wind
 - Gradle verifies every dependency against `gradle/verification-metadata.xml`. After adding or updating one:
 
   ```sh
-  ./gradlew --no-configuration-cache --write-verification-metadata sha256 spotlessCheck build :koverVerifyUnit :core:pixel-engine:pitest :core:search:pitest
+  ./gradlew --no-configuration-cache --write-verification-metadata sha256 spotlessCheck build :app:lintPlayDebug :app:bundlePlayRelease :koverVerifyUnit :core:pixel-engine:pitest :core:search:pitest
   ```
 
   Review the diff: only the expected artifacts should change. When AGP changes, keep the macOS and Windows `aapt2`

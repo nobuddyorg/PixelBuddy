@@ -98,11 +98,20 @@ Maintainers: see [docs/RELEASING.md](docs/RELEASING.md).
 Requirements: JDK 17 or newer and the Android SDK with platform `android-37.2`.
 
 ```sh
-./gradlew :app:assembleDebug                     # debug APK (installs next to a release as …pixelbuddy.debug)
+./gradlew :app:assembleGithubDebug               # debug APK (installs next to a release as …pixelbuddy.debug)
 ./gradlew spotlessCheck build :koverVerifyUnit   # everything CI checks
 ```
 
+There are two builds: `github` (the APK on GitHub Releases) and `play` (the App Bundle for Google Play, the only
+one with Google Play Billing for the coffees below).
+
 More commands, code style and how to update dependencies: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Support
+
+PixelBuddy is free and stays free. If you like it, you can [buy me a coffee](https://buymeacoffee.com/nobuddy) ☕.
+A coffee unlocks nothing. In the app it's under Settings → About: the GitHub version opens that page in the browser,
+the Google Play version sells the coffee through Google Play.
 
 ## Contributing
 

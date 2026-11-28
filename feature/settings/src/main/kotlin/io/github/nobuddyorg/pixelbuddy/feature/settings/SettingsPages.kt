@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.sp
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarInfo
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReport
+import io.github.nobuddyorg.pixelbuddy.core.data.donations.CoffeeShop
+import io.github.nobuddyorg.pixelbuddy.core.data.donations.CoffeeStatus
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.RenderTimings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Accent
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
@@ -846,6 +848,17 @@ internal fun AboutPage(
             subtitle = stringResource(R.string.source_code_link),
             onClick = { onAction(SettingsAction.OpenSource) },
         )
+        state.coffee?.let { coffee ->
+            ListRow(
+                title = stringResource(R.string.coffee_title),
+                subtitle =
+                    when (coffee) {
+                        is CoffeeUi.Link -> coffee.label
+                        is CoffeeUi.Shop -> stringResource(R.string.coffee_through_play)
+                    },
+                onClick = { onAction(SettingsAction.OpenCoffee) },
+            )
+        }
         ListRow(
             title = stringResource(R.string.licenses),
             subtitle = stringResource(R.string.licenses_summary),
@@ -880,6 +893,41 @@ private fun IconTimings(
             pixel?.let { R.plurals.icon_timings_pixels to it },
         ).forEach { (text, t) ->
             BasicText(pluralStringResource(text, t.count, t.medianMs, t.p90Ms, t.count), style = MutedStyle)
+        }
+    }
+}
+
+/** Coffees from Google Play (#77), each bought as often as someone likes. */
+@Composable
+internal fun CoffeePage(
+    shop: CoffeeShop,
+    onAction: (SettingsAction) -> Unit,
+) {
+    Column {
+        Spacer(Modifier.height(16.dp))
+        BasicText(stringResource(R.string.coffee_text), style = BodyStyle)
+        Spacer(Modifier.height(8.dp))
+        shop.coffees.forEach { coffee ->
+            TextButton(
+                stringResource(R.string.coffee_buy, coffee.name, coffee.price),
+                { onAction(SettingsAction.BuyCoffee(coffee)) },
+            )
+        }
+        val message =
+            when (shop.status) {
+                CoffeeStatus.Loading -> R.string.coffee_loading
+                CoffeeStatus.Ready -> null
+                CoffeeStatus.Unavailable -> R.string.coffee_unavailable
+                CoffeeStatus.Pending -> R.string.coffee_pending
+                CoffeeStatus.Thanks -> R.string.coffee_thanks
+                CoffeeStatus.Failed -> R.string.coffee_failed
+            }
+        if (message != null) {
+            BasicText(
+                stringResource(message),
+                style = BodyStyle,
+                modifier = Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            )
         }
     }
 }

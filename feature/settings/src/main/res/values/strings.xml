@@ -209,6 +209,15 @@
 
     <string name="source_code">Source code</string>
     <string name="source_code_link" translatable="false">github.com/nobuddyorg/PixelBuddy</string>
+    <string name="coffee_title">Buy me a coffee ☕</string>
+    <string name="coffee_through_play">Through Google Play</string>
+    <string name="coffee_text">A coffee is a small thank-you to the developer. It unlocks nothing: every feature stays free.</string>
+    <string name="coffee_buy" translatable="false">%1$s · %2$s</string>
+    <string name="coffee_loading">Asking Google Play…</string>
+    <string name="coffee_unavailable">Google Play has no coffees right now.</string>
+    <string name="coffee_pending">Google Play is still waiting for the payment. Thank you already!</string>
+    <string name="coffee_thanks">Thank you for the coffee! ☕</string>
+    <string name="coffee_failed">The purchase didn’t go through.</string>
     <string name="licenses">Licences</string>
     <string name="licenses_summary">Font, weather data, libraries</string>
     <string name="license_font">Departure Mono font</string>

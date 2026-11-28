@@ -34,11 +34,11 @@ jobs:
       # One invocation, so unit tests run once for tests, screenshots and coverage.
       - name: Build, lint, tests, screenshots and coverage
         run: >-
-          ./gradlew build :koverXmlReportUnit :koverHtmlReportUnit :koverVerifyUnit :core:pixel-engine:koverVerify :core:search:koverVerify
+          ./gradlew build :app:lintPlayDebug :koverXmlReportUnit :koverHtmlReportUnit :koverVerifyUnit :core:pixel-engine:koverVerify :core:search:koverVerify
           -Proborazzi.test.verify=true
 
       - name: APK size budget
-        run: scripts/check-apk-size.sh app/build/outputs/apk/release/app-release-unsigned.apk
+        run: scripts/check-apk-size.sh app/build/outputs/apk/github/release/app-github-release-unsigned.apk
 
       - name: Upload reports
         if: ${{ !cancelled() }}
@@ -89,7 +89,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Build the app and its tests
-        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+        run: ./gradlew :app:assembleGithubDebug :app:assembleGithubDebugAndroidTest
 
       - name: Run on the emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
@@ -100,7 +100,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: ./gradlew :app:connectedDebugAndroidTest
+          script: ./gradlew :app:connectedGithubDebugAndroidTest
 
       - name: Show failed tests
         if: ${{ failure() }}
@@ -149,7 +149,7 @@ jobs:
         run: python3 -m unittest discover -s scripts
 
       - name: Build the app and the benchmark
-        run: ./gradlew :app:assembleNonMinifiedRelease :app:assembleBenchmarkRelease :baseline-profile:assemble
+        run: ./gradlew :app:assembleGithubNonMinifiedRelease :app:assembleGithubBenchmarkRelease :baseline-profile:assemble
 
       - name: Generate the baseline profile and measure startup
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
@@ -161,7 +161,7 @@ jobs:
           disable-animations: true
           # An emulator is no phone; the budget is a ratio to Settings measured on this same emulator.
           script: |
-            ./gradlew :app:generateBaselineProfile -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
+            ./gradlew :app:generateGithubReleaseBaselineProfile -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
             ./gradlew :baseline-profile:connectedBenchmarkReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
             scripts/reference-startup.sh build/reference-startup.txt
 
@@ -184,7 +184,7 @@ jobs:
         with:
           name: startup
           path: |
-            app/src/release/generated/baselineProfiles/
+            app/src/githubRelease/generated/baselineProfiles/
             baseline-profile/build/outputs/connected_android_test_additional_output/**/*.json
             build/reference-startup.txt
           retention-days: 14
