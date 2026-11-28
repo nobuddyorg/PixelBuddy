@@ -88,7 +88,6 @@ class ReadmeScreenshots {
     fun restore() {
         if (InstrumentationRegistry.getArguments().getString(ARGUMENT) != "true") return
         demo("exit")
-        shell("cmd uimode night no")
         shell("dumpsys battery reset")
         shell("wm density reset")
         shell("wm size reset")
@@ -127,12 +126,10 @@ class ReadmeScreenshots {
         device.pressBack()
     }
 
-    /** A screen like a Galaxy S24 in dark mode, Fri 6 Nov 21:45 in Berlin, 58 % battery and a tidy status bar. */
+    /** A screen like a Galaxy S24, Fri 6 Nov 21:45 in Berlin, 58 % battery and a tidy status bar. */
     private fun fixDevice() {
         shell("wm size 1080x2340")
         shell("wm density 450")
-        // Light status bar icons on the dark sky.
-        shell("cmd uimode night yes")
         shell("settings put global auto_time 0")
         shell("settings put global auto_time_zone 0")
         shell("settings put system time_12_24 24")
