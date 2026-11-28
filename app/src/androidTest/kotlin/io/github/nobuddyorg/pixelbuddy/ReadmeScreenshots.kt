@@ -137,14 +137,19 @@ class ReadmeScreenshots {
         shell("settings put global auto_time_zone 0")
         shell("settings put system time_12_24 24")
         shell("cmd alarm set-timezone ${ZONE.id}")
-        shell("cmd alarm set-time ${TIME.atZone(ZONE).toInstant().toEpochMilli()}")
-        val clock = shell("date +%H:%M").trim()
-        if (clock != "21:45") Log.w(TAG, "The time couldn't be set, the screenshots show $clock")
         shell("dumpsys battery unplug")
         shell("dumpsys battery set status $BATTERY_DISCHARGING")
         shell("dumpsys battery set level $BATTERY")
         shell("settings put global sysui_demo_allowed 1")
         demo("enter")
+        resetClockAndStatusBar()
+    }
+
+    /** Back to 21:45 (rendering icons takes minutes on an emulator) and the status bar as set; before every shot. */
+    private fun resetClockAndStatusBar() {
+        shell("cmd alarm set-time ${TIME.atZone(ZONE).toInstant().toEpochMilli()}")
+        val clock = shell("date +%H:%M").trim()
+        if (clock != "21:45") Log.w(TAG, "The time couldn't be set, the screenshots show $clock")
         demo("clock", "hhmm" to "2145")
         demo("battery", "level" to "$BATTERY", "plugged" to "false")
         demo("network", "wifi" to "show", "level" to "4")
@@ -241,6 +246,7 @@ class ReadmeScreenshots {
 
     /** Saves the screen as [name].png once it stops changing: icons rendered, animations over. */
     private fun snap(name: String) {
+        resetClockAndStatusBar()
         device.waitForIdle()
         waitUntilStill()
         shell("screencap -p $OUTPUT_DIR/$name.png")
