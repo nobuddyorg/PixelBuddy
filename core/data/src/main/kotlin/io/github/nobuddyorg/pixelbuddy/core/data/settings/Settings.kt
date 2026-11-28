@@ -103,6 +103,8 @@ data class Appearance(
     val infoSize: SizeStep = SizeStep.Medium,
     /** Names next to the favorites on home; without them only the icons show. */
     val favoriteLabels: Boolean = true,
+    /** Where the last started app shows with the favorites (#69), unless it is one; off until chosen. */
+    val lastApp: LastAppPlacement = LastAppPlacement.Off,
     /** Size of the letters on the alphabet rail, apart from the text size. */
     val railSize: RailSize = RailSize.Medium,
     /** The alphabet rail's letters show only while it is touched. */
@@ -160,6 +162,10 @@ enum class IconSize(
     Medium(48),
     Large(56),
 }
+
+/** Where the last started app shows on home. Stored in the settings: don't rename. */
+@Serializable
+enum class LastAppPlacement { Off, Top, Bottom }
 
 /** Size of the alphabet rail's letters, in sp. Stored in the settings: don't rename. */
 @Serializable

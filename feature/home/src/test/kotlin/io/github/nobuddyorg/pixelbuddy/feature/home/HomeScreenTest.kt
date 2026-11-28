@@ -934,6 +934,39 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `the last started app shows above or below the favorites, unless it is one`() {
+        var onTop by mutableStateOf(true)
+        var last by mutableStateOf(app("Spotify"))
+        compose.setContent {
+            HomeScreen(
+                home = HomeApps(favorites, sampleApps),
+                onAppClick = { _, _ -> },
+                onAppAction = { actions += it },
+                onOpenSettings = {},
+                icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
+                lastApp = last,
+                lastAppOnTop = onTop,
+            )
+        }
+        assertEquals(listOf("Spotify", "Signal", "Firefox", "Maps"), appRowLabels())
+        compose.onNodeWithText("Spotify  Last used").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("HomeScreen_last_app.png")
+
+        onTop = false
+        compose.waitForIdle()
+        assertEquals(listOf("Signal", "Firefox", "Maps", "Spotify"), appRowLabels())
+
+        // It can become a favorite from its menu.
+        openMenu("Spotify")
+        compose.onNodeWithText("Add to favorites", substring = true).performClick()
+        assertEquals(listOf<AppAction>(AppAction.AddFavorite(app("Spotify"))), actions)
+
+        last = app("Maps")
+        compose.waitForIdle()
+        assertEquals(listOf("Signal", "Firefox", "Maps"), appRowLabels())
+    }
+
+    @Test
     fun `favorites are reordered by dragging their grip`() {
         show(favorites = favorites)
 

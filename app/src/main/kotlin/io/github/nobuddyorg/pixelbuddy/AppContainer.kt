@@ -3,6 +3,7 @@ package io.github.nobuddyorg.pixelbuddy
 import android.content.Context
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherAppsSource
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.StoredLaunchHistory
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarProviderSource
 import io.github.nobuddyorg.pixelbuddy.core.data.contacts.ContactsProviderSource
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReportStore
@@ -64,6 +65,7 @@ class AppContainer(
             settings,
             onReload = iconRepository::recheck,
             onLoaded = iconRepository::retainApps,
+            history = StoredLaunchHistory(context),
         )
 
     /** Weather (#11): the only network access, and only while weather is on. Cached outside backups. */

@@ -91,6 +91,11 @@ and Android asks you for the calendar permission at that moment.
 - Nothing is stored, logged or sent; the event's title and time are only on screen.
 - Tapping the event opens it in your calendar app.
 
+### Last started app (optional)
+
+To show the last started app on home (Settings → Clock & typography), PixelBuddy keeps which app you started last,
+one app only, on the phone. It isn't backed up, exported or sent anywhere.
+
 ### Contacts in the search (optional)
 
 Settings → Gestures → "Contacts in the search" lets the search find contacts by name. It is off until you turn it

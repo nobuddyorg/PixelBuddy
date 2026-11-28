@@ -90,6 +90,9 @@ internal const val SEARCH = "search"
 /** Row ids of the favorites start with this. */
 private const val FAVORITE_ROW = "favorite/"
 
+/** The row id of the last started app on home. */
+private const val LAST_ROW = "last/"
+
 /** Every app, A to Z with section labels; the rail jumps between the sections. */
 internal const val ALL_APPS = "all"
 
@@ -137,6 +140,9 @@ fun HomeScreen(
     railOnlyWhileTouched: Boolean = false,
     /** What else the search finds for a query: shortcuts, contacts, settings pages (#69). */
     moreResults: @Composable (String) -> List<SearchHit> = { emptyList() },
+    /** The last started app, shown with the favorites (above them if [lastAppOnTop]), marked as such (#69). */
+    lastApp: LauncherApp? = null,
+    lastAppOnTop: Boolean = true,
 ) {
     val title = stringResource(R.string.home_screen_title)
     val openSettingsLabel = stringResource(R.string.home_open_settings)
@@ -235,6 +241,7 @@ fun HomeScreen(
             app = app,
             home = home,
             hidden = app.key in hiddenKeys,
+            note = if (rowId.startsWith(LAST_ROW)) stringResource(R.string.home_last_app) else null,
             showLabel = favoriteLabels || !rowId.startsWith(FAVORITE_ROW),
             menuOpen = rowId == menuRow,
             icon = icon,
@@ -336,6 +343,8 @@ fun HomeScreen(
                         } else {
                             Favorites(
                                 home = home,
+                                lastApp = lastApp?.takeIf { last -> home.favorites.none { it.key == last.key } },
+                                lastAppOnTop = lastAppOnTop,
                                 swipes = { swipes },
                                 entry = { rowId, app -> entry(rowId, app, emptyList(), false) },
                                 modifier = Modifier.weight(1f),
@@ -462,6 +471,8 @@ private fun Favorites(
     modifier: Modifier = Modifier,
     widget: (@Composable () -> Unit)? = null,
     widgetBelow: Boolean = false,
+    lastApp: LauncherApp? = null,
+    lastAppOnTop: Boolean = true,
 ) {
     val overscroll = rememberOverscrollSwipes(swipes)
     LazyColumn(
@@ -469,7 +480,9 @@ private fun Favorites(
         modifier = modifier.fillMaxWidth().nestedScroll(overscroll),
     ) {
         if (widget != null && !widgetBelow) item(key = "widget") { widget() }
+        if (lastApp != null && lastAppOnTop) item(key = LAST_ROW) { entry(LAST_ROW + lastApp.key.id, lastApp) }
         items(home.favorites, key = { FAVORITE_ROW + it.key.id }) { app -> entry(FAVORITE_ROW + app.key.id, app) }
+        if (lastApp != null && !lastAppOnTop) item(key = LAST_ROW) { entry(LAST_ROW + lastApp.key.id, lastApp) }
         // No apps yet means they are still loading; the hint would only flash.
         if (home.favorites.isEmpty() && home.apps.isNotEmpty()) {
             item(key = "favorites-hint") {
@@ -658,11 +671,13 @@ private fun AppEntry(
     onNotification: (NotificationAction) -> Unit = {},
     showLabel: Boolean = true,
     hidden: Boolean = false,
+    note: String? = null,
 ) {
     AppRow(
         app = app,
         showLabel = showLabel,
         hidden = hidden,
+        note = note,
         icon = { icon(app) },
         onClick = { from -> onAppClick(app, from) },
         onLongClick = { onMenu(app) },
@@ -710,6 +725,8 @@ private fun AppRow(
     showLabel: Boolean = true,
     /** A hidden app found by the search: marked as such. */
     hidden: Boolean = false,
+    /** A small mark after the name, e.g. "Last used". */
+    note: String? = null,
 ) {
     // Where the icon is, so the app can open out of it.
     var iconBounds by remember { mutableStateOf<IntRect?>(null) }
@@ -759,6 +776,7 @@ private fun AppRow(
                         if (hidden) {
                             withStyle(badge) { append("  $hiddenLabel") }
                         }
+                        note?.let { withStyle(badge) { append("  $it") } }
                     },
                 style = style,
                 maxLines = 1,

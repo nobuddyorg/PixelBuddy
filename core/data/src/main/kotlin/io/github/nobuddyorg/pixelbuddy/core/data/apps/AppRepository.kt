@@ -23,6 +23,8 @@ data class HomeApps(
     val favorites: List<LauncherApp> = emptyList(),
     val apps: List<AppListEntry> = emptyList(),
     val hidden: List<AppListEntry> = emptyList(),
+    /** The last app started (#69), unless it is hidden or gone. */
+    val last: LauncherApp? = null,
 )
 
 /** All launchable apps, sorted and live-updated, combined with the user's favorites and hidden apps. */
@@ -35,6 +37,8 @@ class AppRepository(
     private val onReload: () -> Unit = {},
     /** Called with every installed app after each load, e.g. to drop cached icons of removed apps. */
     private val onLoaded: (List<LauncherApp>) -> Unit = {},
+    /** Remembers the last app started, for home (#69). */
+    private val history: LaunchHistory = InMemoryLaunchHistory(),
 ) {
     /** Every installed app, hidden ones included; reloads on every package or profile change. */
     private val installed: Flow<List<AppListEntry>> =
@@ -52,10 +56,15 @@ class AppRepository(
 
     /** Home content. Collect only while home is visible. */
     val home: Flow<HomeApps> =
-        combine(installed, preferences.favorites, preferences.hidden) { apps, favorites, hidden ->
+        combine(installed, preferences.favorites, preferences.hidden, history.last) { apps, favorites, hidden, last ->
             val (hiddenApps, visible) = apps.partition { it.app.key in hidden }
             val byKey = visible.associateBy { it.app.key }
-            HomeApps(favorites = favorites.mapNotNull { byKey[it]?.app }, apps = visible, hidden = hiddenApps)
+            HomeApps(
+                favorites = favorites.mapNotNull { byKey[it]?.app },
+                apps = visible,
+                hidden = hiddenApps,
+                last = last?.let { byKey[it]?.app },
+            )
         }.distinctUntilChanged()
 
     /** Hidden apps that are installed, in list order, e.g. to show them again from the settings. */
@@ -81,7 +90,10 @@ class AppRepository(
         app: LauncherApp,
         sourceBounds: Rect? = null,
         options: Bundle? = null,
-    ): LaunchResult = attempt { source.start(app.component, app.user, sourceBounds, options) }
+    ): LaunchResult =
+        attempt { source.start(app.component, app.user, sourceBounds, options) }.also { result ->
+            if (result is LaunchResult.Launched) history.record(app.key)
+        }
 
     /** Opens the system's app info screen for [app]. */
     fun openDetails(

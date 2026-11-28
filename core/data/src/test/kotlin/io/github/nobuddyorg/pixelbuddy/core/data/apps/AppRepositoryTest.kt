@@ -284,6 +284,27 @@ class AppRepositoryTest {
         }
 
     @Test
+    fun `a started app is the last one on home, unless hidden or it failed to start`() =
+        runTest {
+            val maps = app("Maps")
+            val bank = app("Bank")
+            source.apps = listOf(maps, bank)
+            val repository =
+                AppRepository(source, preferences, dispatcher = StandardTestDispatcher(testScheduler))
+
+            repository.home.test {
+                assertEquals(null, awaitItem().last)
+                repository.launch(maps)
+                assertEquals(maps, awaitItem().last)
+
+                source.failure = ActivityNotFoundException("gone")
+                repository.launch(bank)
+                preferences.hidden.value = setOf(maps.key)
+                assertEquals(null, expectMostRecentItem().last)
+            }
+        }
+
+    @Test
     fun `every load reports the installed apps, hidden ones included`() =
         runTest {
             val loaded = mutableListOf<List<String>>()

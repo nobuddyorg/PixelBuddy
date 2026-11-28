@@ -86,6 +86,10 @@
     <string name="size_small">Small</string>
     <string name="size_medium">Medium</string>
     <string name="size_large">Large</string>
+    <string name="last_app">Last started app on home</string>
+    <string name="last_app_off">Off</string>
+    <string name="last_app_top">Above the favorites</string>
+    <string name="last_app_bottom">Below the favorites</string>
     <string name="rail_size">Alphabet letters on the side</string>
     <string name="rail_only_while_touched">Alphabet only while touched</string>
     <string name="rail_only_while_touched_summary">The letters stay hidden until you touch the right edge of home</string>

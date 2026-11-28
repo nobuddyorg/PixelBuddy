@@ -43,6 +43,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyleSetting
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
@@ -263,6 +264,11 @@ internal fun ClockPage(
         onChange = { on -> update.appearance { it.copy(favoriteLabels = on) } },
         on = stringResource(R.string.toggle_on),
         off = stringResource(R.string.toggle_off),
+    )
+    ListRow(
+        title = stringResource(R.string.last_app),
+        subtitle = stringResource(appearance.lastApp.label),
+        onClick = { update.appearance { it.copy(lastApp = it.lastApp.next()) } },
     )
     ListRow(
         title = stringResource(R.string.rail_size),
@@ -999,6 +1005,14 @@ private val Sky.label: Int
             Sky.Forest -> R.string.sky_forest
             Sky.Ocean -> R.string.sky_ocean
             Sky.Mono -> R.string.sky_mono
+        }
+
+private val LastAppPlacement.label: Int
+    get() =
+        when (this) {
+            LastAppPlacement.Off -> R.string.last_app_off
+            LastAppPlacement.Top -> R.string.last_app_top
+            LastAppPlacement.Bottom -> R.string.last_app_bottom
         }
 
 private val RailSize.label: Int

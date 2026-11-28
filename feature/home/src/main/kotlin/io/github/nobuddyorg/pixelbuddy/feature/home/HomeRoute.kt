@@ -52,6 +52,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyles
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
@@ -226,6 +227,8 @@ fun HomeRoute(
         railLetterSp = appearance.railSize.sp,
         favoriteLabels = appearance.favoriteLabels,
         railOnlyWhileTouched = appearance.railOnlyWhileTouched,
+        lastApp = home.last.takeIf { appearance.lastApp != LastAppPlacement.Off },
+        lastAppOnTop = appearance.lastApp == LastAppPlacement.Top,
         onOpenNotifications = context::expandNotificationShade,
         onLock = {
             if (screenLock?.lock() != true) {

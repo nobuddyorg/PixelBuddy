@@ -86,6 +86,10 @@
     <string name="size_small">Klein</string>
     <string name="size_medium">Mittel</string>
     <string name="size_large">Groß</string>
+    <string name="last_app">Zuletzt gestartete App</string>
+    <string name="last_app_off">Aus</string>
+    <string name="last_app_top">Über den Favoriten</string>
+    <string name="last_app_bottom">Unter den Favoriten</string>
     <string name="rail_size">Buchstaben am Rand</string>
     <string name="rail_only_while_touched">Alphabet nur bei Berührung</string>
     <string name="rail_only_while_touched_summary">Die Buchstaben bleiben verborgen, bis du den rechten Rand des Startbildschirms berührst</string>

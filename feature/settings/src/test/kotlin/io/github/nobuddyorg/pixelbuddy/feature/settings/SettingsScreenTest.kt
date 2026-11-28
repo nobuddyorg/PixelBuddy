@@ -49,6 +49,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconSize
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
@@ -301,6 +302,8 @@ class SettingsScreenTest {
         assertFalse(settings.value.appearance.favoriteLabels)
         compose.onNodeWithText("Alphabet only while touched").performScrollTo().performClick()
         assertTrue(settings.value.appearance.railOnlyWhileTouched)
+        compose.onNodeWithText("Last started app on home").performScrollTo().performClick()
+        assertEquals(LastAppPlacement.Top, settings.value.appearance.lastApp)
     }
 
     // Favorites and hidden apps
