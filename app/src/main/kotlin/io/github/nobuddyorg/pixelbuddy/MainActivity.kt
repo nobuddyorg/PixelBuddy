@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
                             mediaPlayback = container.mediaPlayback,
                             calendarSource = container.calendar,
                             homeWidgets = container.widgets,
+                            contactSource = container.contacts,
                         )
                     }
 

@@ -1,5 +1,6 @@
 package io.github.nobuddyorg.pixelbuddy.feature.settings
 
+import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -117,6 +118,12 @@ fun SettingsRoute(
                 calendarReload++
             },
             onDenied = { calendarDenied = true },
+        )
+    val enableContactSearch =
+        rememberPermissionAccess(
+            Manifest.permission.READ_CONTACTS,
+            onGranted = { onUpdate { it.copy(gestures = it.gestures.copy(searchContacts = true)) } },
+            onDenied = {},
         )
     var page by rememberSaveable {
         mutableStateOf(
@@ -498,6 +505,10 @@ fun SettingsRoute(
 
                     SettingsAction.EnableCalendar -> {
                         enableCalendar()
+                    }
+
+                    SettingsAction.EnableContactSearch -> {
+                        enableContactSearch()
                     }
 
                     SettingsAction.AllowNotificationAccess -> {

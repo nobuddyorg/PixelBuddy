@@ -18,18 +18,27 @@ import androidx.core.content.ContextCompat
 internal fun rememberCalendarAccess(
     onGranted: () -> Unit,
     onDenied: () -> Unit,
+): () -> Unit = rememberPermissionAccess(Manifest.permission.READ_CALENDAR, onGranted, onDenied)
+
+/**
+ * Returns a function that calls [onGranted] once [permission] is granted, asking for it first if needed; [onDenied]
+ * if the user says no.
+ */
+@Composable
+internal fun rememberPermissionAccess(
+    permission: String,
+    onGranted: () -> Unit,
+    onDenied: () -> Unit,
 ): () -> Unit {
     val context = LocalContext.current
     val granted by rememberUpdatedState(onGranted)
     val denied by rememberUpdatedState(onDenied)
-    val permission =
+    val request =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
             if (ok) granted() else denied()
         }
     return {
-        val has =
-            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) ==
-                PackageManager.PERMISSION_GRANTED
-        if (has) granted() else permission.launch(Manifest.permission.READ_CALENDAR)
+        val has = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+        if (has) granted() else request.launch(permission)
     }
 }

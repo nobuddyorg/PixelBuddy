@@ -49,7 +49,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconSize
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SizeStep
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Sky
@@ -290,6 +292,18 @@ class SettingsScreenTest {
         compose.onNodeWithText("Icon size on home").performScrollTo().performClick()
         compose.onNodeWithText("Icon size on home").performClick()
         assertEquals(IconSize.Small, settings.value.appearance.iconSize)
+
+        compose.onNodeWithText("Alphabet letters on the side").performScrollTo().performClick()
+        assertEquals(RailSize.Large, settings.value.appearance.railSize)
+
+        compose.onNodeWithText("Text size under the clock").performScrollTo().performClick()
+        assertEquals(SizeStep.Large, settings.value.appearance.infoSize)
+        compose.onNodeWithText("Names of favorites").performScrollTo().performClick()
+        assertFalse(settings.value.appearance.favoriteLabels)
+        compose.onNodeWithText("Alphabet only while touched").performScrollTo().performClick()
+        assertTrue(settings.value.appearance.railOnlyWhileTouched)
+        compose.onNodeWithText("Last started app on home").performScrollTo().performClick()
+        assertEquals(LastAppPlacement.Top, settings.value.appearance.lastApp)
     }
 
     // Favorites and hidden apps
@@ -361,6 +375,24 @@ class SettingsScreenTest {
         // A swipe opens the settings now, so the long press is free.
         compose.onNodeWithText("Long press on empty space").performClick()
         assertEquals(GestureAction.Nothing, settings.value.gestures.longPress)
+    }
+
+    @Test
+    fun `the search's sources can be switched, contacts after the permission`() {
+        showRoute()
+        open("Gestures")
+
+        compose.onNodeWithText("Shortcuts in the search").performScrollTo().performClick()
+        assertFalse(settings.value.gestures.searchShortcuts)
+        compose.onNodeWithText("Settings in the search").performScrollTo().performClick()
+        assertFalse(settings.value.gestures.searchSettings)
+
+        shadowOf(ApplicationProvider.getApplicationContext<Application>())
+            .grantPermissions(Manifest.permission.READ_CONTACTS)
+        compose.onNodeWithText("Contacts in the search").performScrollTo().performClick()
+        compose.waitUntil { settings.value.gestures.searchContacts }
+        compose.onNodeWithText("Contacts in the search").performClick()
+        compose.waitUntil { !settings.value.gestures.searchContacts }
     }
 
     @Test

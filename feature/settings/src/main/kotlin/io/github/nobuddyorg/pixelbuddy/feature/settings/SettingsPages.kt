@@ -43,7 +43,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyleSetting
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SizeStep
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Sky
@@ -250,6 +252,37 @@ internal fun ClockPage(
         subtitle = stringResource(appearance.iconSize.label),
         onClick = { update.appearance { it.copy(iconSize = it.iconSize.next()) } },
     )
+    ListRow(
+        title = stringResource(R.string.info_size),
+        subtitle = stringResource(appearance.infoSize.label),
+        onClick = { update.appearance { it.copy(infoSize = it.infoSize.next()) } },
+    )
+    ToggleRow(
+        title = stringResource(R.string.favorite_labels),
+        subtitle = stringResource(R.string.favorite_labels_summary),
+        checked = appearance.favoriteLabels,
+        onChange = { on -> update.appearance { it.copy(favoriteLabels = on) } },
+        on = stringResource(R.string.toggle_on),
+        off = stringResource(R.string.toggle_off),
+    )
+    ListRow(
+        title = stringResource(R.string.last_app),
+        subtitle = stringResource(appearance.lastApp.label),
+        onClick = { update.appearance { it.copy(lastApp = it.lastApp.next()) } },
+    )
+    ListRow(
+        title = stringResource(R.string.rail_size),
+        subtitle = stringResource(appearance.railSize.label),
+        onClick = { update.appearance { it.copy(railSize = it.railSize.next()) } },
+    )
+    ToggleRow(
+        title = stringResource(R.string.rail_only_while_touched),
+        subtitle = stringResource(R.string.rail_only_while_touched_summary),
+        checked = appearance.railOnlyWhileTouched,
+        onChange = { on -> update.appearance { it.copy(railOnlyWhileTouched = on) } },
+        on = stringResource(R.string.toggle_on),
+        off = stringResource(R.string.toggle_off),
+    )
 }
 
 /** Every app, those with their own icon first; a tap opens the editor for that app. */
@@ -397,6 +430,37 @@ internal fun GesturesPage(
             )
         }
     }
+    SectionHeader(stringResource(R.string.search_section))
+    ToggleRow(
+        title = stringResource(R.string.search_shortcuts),
+        subtitle = stringResource(R.string.search_shortcuts_summary),
+        checked = gestures.searchShortcuts,
+        onChange = { on -> update.gestures { it.copy(searchShortcuts = on) } },
+        on = stringResource(R.string.toggle_on),
+        off = stringResource(R.string.toggle_off),
+    )
+    ToggleRow(
+        title = stringResource(R.string.search_settings),
+        subtitle = stringResource(R.string.search_settings_summary),
+        checked = gestures.searchSettings,
+        onChange = { on -> update.gestures { it.copy(searchSettings = on) } },
+        on = stringResource(R.string.toggle_on),
+        off = stringResource(R.string.toggle_off),
+    )
+    ToggleRow(
+        title = stringResource(R.string.search_contacts),
+        subtitle = stringResource(R.string.search_contacts_summary),
+        checked = gestures.searchContacts,
+        onChange = { on ->
+            if (on) {
+                onAction(SettingsAction.EnableContactSearch)
+            } else {
+                update.gestures { it.copy(searchContacts = false) }
+            }
+        },
+        on = stringResource(R.string.toggle_on),
+        off = stringResource(R.string.toggle_off),
+    )
     ToggleRow(
         title = stringResource(R.string.web_search),
         subtitle = stringResource(R.string.web_search_summary),
@@ -941,6 +1005,23 @@ private val Sky.label: Int
             Sky.Forest -> R.string.sky_forest
             Sky.Ocean -> R.string.sky_ocean
             Sky.Mono -> R.string.sky_mono
+        }
+
+private val LastAppPlacement.label: Int
+    get() =
+        when (this) {
+            LastAppPlacement.Off -> R.string.last_app_off
+            LastAppPlacement.Top -> R.string.last_app_top
+            LastAppPlacement.Bottom -> R.string.last_app_bottom
+        }
+
+private val RailSize.label: Int
+    get() =
+        when (this) {
+            RailSize.Small -> R.string.size_small
+            RailSize.Medium -> R.string.size_medium
+            RailSize.Large -> R.string.size_large
+            RailSize.ExtraLarge -> R.string.size_extra_large
         }
 
 private val IconSize.label: Int

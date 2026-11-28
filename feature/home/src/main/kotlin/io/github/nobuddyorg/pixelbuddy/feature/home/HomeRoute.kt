@@ -40,6 +40,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarEvent
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarSource
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.nextEvent
+import io.github.nobuddyorg.pixelbuddy.core.data.contacts.ContactSource
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.lock.ScreenLock
 import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaPlayback
@@ -51,11 +52,13 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyles
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WidgetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.HomeWidgets
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherRepository
 import io.github.nobuddyorg.pixelbuddy.core.weather.isFahrenheit
 import kotlinx.coroutines.delay
@@ -98,6 +101,8 @@ fun HomeRoute(
     calendarSource: CalendarSource? = null,
     /** The widget slot (#26). */
     homeWidgets: HomeWidgets? = null,
+    /** Contacts for the search (#69), only read while that is turned on. */
+    contactSource: ContactSource? = null,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -190,6 +195,13 @@ fun HomeRoute(
                     toast(R.string.home_app_hidden, app)
                 }
 
+                is AppAction.Unhide -> {
+                    scope.launch { settings.unhide(app.key) }
+                }
+
+                // Home itself switches to reordering; nothing to store yet.
+                is AppAction.ReorderFavorites -> {}
+
                 is AppAction.AppInfo -> {
                     if (repository.openDetails(app) is LaunchResult.Failed) toast(R.string.home_action_failed, app)
                 }
@@ -212,6 +224,11 @@ fun HomeRoute(
         resetKey = resetKey,
         gestures = gestures,
         onWebSearch = if (gestures.webSearch) context::searchWeb else null,
+        railLetterSp = appearance.railSize.sp,
+        favoriteLabels = appearance.favoriteLabels,
+        railOnlyWhileTouched = appearance.railOnlyWhileTouched,
+        lastApp = home.last.takeIf { appearance.lastApp != LastAppPlacement.Off },
+        lastAppOnTop = appearance.lastApp == LastAppPlacement.Top,
         onOpenNotifications = context::expandNotificationShade,
         onLock = {
             if (screenLock?.lock() != true) {
@@ -287,6 +304,30 @@ fun HomeRoute(
         },
         shortcuts = repository::shortcuts,
         shortcutIcon = { shortcut -> ShortcutIcon(shortcut, icons, iconStyles.lookFor(shortcut.app.key).style) },
+        moreResults = { query ->
+            val iconSize = appearance.iconSize.dp.dp
+            val sources =
+                SearchSources(
+                    gestures = gestures,
+                    apps = home.apps.map { it.app },
+                    loadShortcuts = repository::allShortcuts,
+                    openShortcut = { shortcut ->
+                        if (repository.launch(shortcut) is LaunchResult.Failed) {
+                            val message = resources.getString(R.string.home_launch_failed, shortcut.label)
+                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    contacts = contactSource,
+                    openIntent = { intent -> context.startFirstAvailable(intent) },
+                    onOpenSettings = onOpenSettings,
+                    iconSize = iconSize,
+                    appIcon = { app -> AppIcon(app, icons, iconStyles.lookFor(app.key), size = iconSize) },
+                    shortcutIcon = { shortcut ->
+                        ShortcutIcon(shortcut, icons, iconStyles.lookFor(shortcut.app.key).style, size = iconSize)
+                    },
+                )
+            moreSearchResults(query, sources)
+        },
     )
 }
 
@@ -310,20 +351,23 @@ private fun LiveHomeHeader(
             ClockFormat.TwentyFourHour -> true
         }
     val align = appearance.clockPosition.alignment
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = align) {
-        HomeHeader(
-            now = now,
-            is24Hour = is24Hour,
-            battery = battery,
-            onClockClick = onClockClick,
-            onDateClick = onDateClick,
-            clockHeight = appearance.clockSize.clockHeightDp.dp,
-            clockShadow = appearance.clockShadow,
-            align = align,
-        ) {
-            weather(now.atZone(ZoneId.systemDefault()).toInstant())
+    // The lines under the clock have a size of their own.
+    PixelBuddyTheme(PixelBuddyTheme.style.copy(textScale = appearance.infoSize.scale)) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = align) {
+            HomeHeader(
+                now = now,
+                is24Hour = is24Hour,
+                battery = battery,
+                onClockClick = onClockClick,
+                onDateClick = onDateClick,
+                clockHeight = appearance.clockSize.clockHeightDp.dp,
+                clockShadow = appearance.clockShadow,
+                align = align,
+            ) {
+                weather(now.atZone(ZoneId.systemDefault()).toInstant())
+            }
+            below(now, is24Hour)
         }
-        below(now, is24Hour)
     }
 }
 
@@ -384,7 +428,7 @@ internal fun Context.searchWeb(query: String) {
     )
 }
 
-private fun Context.startFirstAvailable(vararg intents: Intent) {
+internal fun Context.startFirstAvailable(vararg intents: Intent) {
     for (intent in intents) {
         try {
             // Other apps open in their own task, like any launcher does.

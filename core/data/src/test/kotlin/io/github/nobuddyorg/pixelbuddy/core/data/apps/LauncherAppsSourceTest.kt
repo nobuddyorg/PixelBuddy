@@ -1,6 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.apps
 
 import android.app.Application
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -243,5 +244,38 @@ class LauncherAppsSourceTest {
         assertEquals(AppShortcuts.None, shortcutSource.shortcuts(firefox))
         queryFailure = SecurityException("not the launcher")
         assertEquals(AppShortcuts.NeedsHomeApp, shortcutSource.shortcuts(firefox))
+    }
+
+    @Test
+    fun `the search reads all apps' shortcuts in one query per profile`() {
+        shadowOf(launcherApps).setHasShortcutHostPermission(true)
+        val elsewhere =
+            ShortcutInfo
+                .Builder(context, "other")
+                .setShortLabel("Of an app not on the list")
+                .setActivity(ComponentName("com.example.gone", "com.example.gone.Main"))
+                .setIntent(Intent(Intent.ACTION_VIEW))
+                .build()
+        published = listOf(shortcut("private", "New private tab", 1), shortcut("tab", "New tab", 0), elsewhere)
+
+        assertEquals(
+            AppShortcuts.Available(
+                listOf(AppShortcut(firefox, "tab", "New tab"), AppShortcut(firefox, "private", "New private tab")),
+            ),
+            shortcutSource.allShortcuts(listOf(firefox)),
+        )
+    }
+
+    @Test
+    fun `the search's shortcuts need the home app, and a locked profile is skipped`() {
+        published = listOf(shortcut("tab", "New tab", 0))
+        shadowOf(launcherApps).setHasShortcutHostPermission(false)
+        assertEquals(AppShortcuts.NeedsHomeApp, shortcutSource.allShortcuts(listOf(firefox)))
+
+        shadowOf(launcherApps).setHasShortcutHostPermission(true)
+        queryFailure = IllegalStateException("user locked")
+        assertEquals(AppShortcuts.None, shortcutSource.allShortcuts(listOf(firefox)))
+        queryFailure = SecurityException("not the launcher")
+        assertEquals(AppShortcuts.NeedsHomeApp, shortcutSource.allShortcuts(listOf(firefox)))
     }
 }
