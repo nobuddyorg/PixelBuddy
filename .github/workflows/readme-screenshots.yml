@@ -3,7 +3,8 @@ name: README screenshots
 # The README screenshots (#71): PixelBuddy on an emulator with Google's Play Store image, whose real apps give real
 # icons. Run it from the Actions tab on a branch; it commits docs/screenshots/ to that branch. On main it pushes a new
 # branch instead and links it in the run summary, to open a pull request from. Pull requests that change the
-# screenshot test or this workflow run it too.
+# screenshot test or this workflow run the capture too, but only upload the pictures as an artifact: a commit pushed
+# by a workflow doesn't start CI, so it would leave the pull request's head unchecked.
 
 on:
   workflow_dispatch:
@@ -84,6 +85,7 @@ jobs:
   commit:
     name: Commit the screenshots
     needs: capture
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
