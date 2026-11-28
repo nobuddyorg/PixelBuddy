@@ -1,22 +1,24 @@
 # Releasing PixelBuddy
 
 Releases are published on [GitHub Releases](https://github.com/nobuddyorg/PixelBuddy/releases) by
-`.github/workflows/release.yml` when a tag `vX.Y.Z` is pushed. Each release has exactly one APK named
-`PixelBuddy-vX.Y.Z.apk`, a `SHA256SUMS` file and (for the public repository) a build-provenance attestation, so
-Obtainium and manual installs both work.
+`.github/workflows/release.yml`, started by hand on GitHub (**Run workflow**) or by pushing a tag `vX.Y.Z`. Each
+release has exactly one APK named `PixelBuddy-vX.Y.Z.apk`, a `SHA256SUMS` file and (for the public repository) a
+build-provenance attestation. The run also keeps a signed App Bundle `PixelBuddy-vX.Y.Z.aab` for Google Play (#75) as
+a workflow artifact for 30 days; it is not attached to the release.
 
 ## How the workflow works
 
 | Job | Runs | Secrets |
 |---|---|---|
-| **build** | Format check, lint, unit and screenshot tests, coverage, unsigned release APK (R8 + resource shrinking), APK size budget | none |
-| **sign** | `apksigner` with APK signature scheme v2 + v3, verification of both schemes, `SHA256SUMS` | keystore, in the protected `release` environment |
-| **publish** | Checksum check, build-provenance attestation, GitHub Release with generated notes | none (`GITHUB_TOKEN` only) |
+| **build** | Format check, lint, unit and screenshot tests, coverage, unsigned release APK and App Bundle (R8 + resource shrinking), APK size budget | none |
+| **sign** | `apksigner` with APK signature scheme v2 + v3 and verification of both schemes, `SHA256SUMS`; `jarsigner` for the App Bundle | keystore, in the protected `release` environment |
+| **publish** | Checksum check, build-provenance attestation, GitHub Release with generated notes (and, when started by hand, the tag) | none (`GITHUB_TOKEN` only) |
 
 Gradle and all third-party build code run without access to the keystore; the signing job runs no project code.
 
 Version numbers come from the tag: `versionName = X.Y.Z`, `versionCode = X·1,000,000 + Y·1,000 + Z`
-(X ≤ 2099, Y and Z < 1000). Tags that don't match `vX.Y.Z` fail the build job.
+(X ≤ 2099, Y and Z < 1000). Tags that don't match `vX.Y.Z` fail the build job, and so does a version started by
+hand whose tag exists already.
 
 ## One-time setup (maintainers)
 
@@ -36,8 +38,9 @@ keytool -genkeypair -keystore pixelbuddy-release.keystore -storetype PKCS12 \
 
 Repository **Settings → Environments → New environment** `release`:
 
-- **Required reviewers:** add yourself, so every release waits for approval before the key is used.
-- **Deployment branches and tags:** "Selected branches and tags", add the tag rule `v*`.
+- **Required reviewers (optional):** add yourself, so every release waits for approval before the key is used.
+- **Deployment branches and tags:** "Selected branches and tags", add the tag rule `v*` and the branch rule `main`
+  (a release started by hand runs on `main`). "No restriction" works too.
 - **Environment secrets:**
 
   | Secret | Value |
@@ -58,16 +61,22 @@ keytool -list -v -keystore pixelbuddy-release.keystore -alias pixelbuddy | grep 
 ## Making a release
 
 1. Make sure `main` is green.
-2. Tag and push:
+2. Start it, either way:
+   - **On GitHub, no clone needed:** Actions → Release → **Run workflow**, branch `main`, version `1.2.3`. The
+     release creates the tag `v1.2.3` on the commit it built.
+   - **With git:**
 
-   ```sh
-   git tag -a v1.2.3 -m "PixelBuddy v1.2.3"
-   git push origin v1.2.3
-   ```
+     ```sh
+     git tag -a v1.2.3 -m "PixelBuddy v1.2.3"
+     git push origin v1.2.3
+     ```
 
-3. Approve the `sign` job when GitHub asks (environment `release`).
+3. Approve the `sign` job when GitHub asks, if the `release` environment has required reviewers.
 4. Check the release page: one APK, `SHA256SUMS`, generated notes. Stable releases are never marked as pre-release.
 5. Install the APK on the test device over the previous release to confirm the update path.
+6. For Google Play: download `play-bundle-v1.2.3` from the run's artifacts and upload the `.aab` in Play Console.
+   The release key is the Play *upload key*; Google holds the app signing key (Play App Signing), so Play and GitHub
+   installs have different signatures and can't update each other.
 
 ## APK size budget
 

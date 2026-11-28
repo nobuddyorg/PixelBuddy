@@ -19,7 +19,7 @@ is the source of truth for progress; each sub-issue is one small, independently 
 | Default icon preset | 16-bit, pixel-rounded mask, 1 px outline (outline icons from #29 are presets too; the default is revisited after testing them on the S24) |
 | Lock screen | Wallpaper only (no clock/lock-screen replacement) |
 | Weather | Open-Meteo, no key, no account; city search or approximate location; no background work |
-| Updates | GitHub Releases, Obtainium-friendly; no in-app updater |
+| Updates | GitHub Releases (direct APK download); Google Play after the MVP (#75); no in-app updater |
 | Diagnostics | Local crash log only, shared manually; no telemetry |
 | Priority | Good looking over the concept screenshot |
 
@@ -105,5 +105,5 @@ CI green.
 
 ## After the MVP
 
-#16 double-tap to lock · #17 app shortcuts · #18 developer verification · #24 notification dots/preview ·
+#75 Google Play · #76 premium purchase (Play) · #16 double-tap to lock · #17 app shortcuts · #18 developer verification · #24 notification dots/preview ·
 #25 media controls · #26 widget slot · #27 next calendar event · #28 time-of-day sky gradient

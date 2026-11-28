@@ -1,16 +1,26 @@
 name: Release
 
-# Pushing a tag vX.Y.Z builds, signs and publishes PixelBuddy-vX.Y.Z.apk on GitHub Releases.
+# Builds, signs and publishes PixelBuddy-vX.Y.Z.apk on GitHub Releases, plus a signed App Bundle for Google Play
+# (a workflow artifact, uploaded to Play by hand for now). Started either way:
+#   - Actions → Release → "Run workflow" on main with a version X.Y.Z: the release creates the tag vX.Y.Z on that
+#     commit (no clone needed)
+#   - pushing a tag vX.Y.Z
 # See docs/RELEASING.md for the one-time setup (keystore secrets, protected "release" environment).
 #
 # Jobs are split so secrets and project code never meet:
-#   build   - runs Gradle (and all third-party build code) without any secret, produces an unsigned APK
-#   sign    - holds the keystore (environment "release", needs approval), runs no project code
+#   build   - runs Gradle (and all third-party build code) without any secret, produces an unsigned APK and AAB
+#   sign    - holds the keystore (environment "release"), runs no project code
 #   publish - attests the signed APK and creates the GitHub Release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version X.Y.Z (creates the tag vX.Y.Z on the selected commit of main)
+        required: true
+        type: string
 
 permissions: {}
 
@@ -20,12 +30,13 @@ concurrency:
 
 jobs:
   build:
-    name: Build unsigned APK
+    name: Build unsigned APK and AAB
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
     outputs:
+      tag: ${{ steps.version.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
     steps:
       - name: Check out
@@ -36,8 +47,27 @@ jobs:
       - name: Version from tag
         id: version
         env:
-          TAG: ${{ github.ref_name }}
-        run: echo "version=$(scripts/version-from-tag.sh "$TAG")" >> "$GITHUB_OUTPUT"
+          EVENT: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then
+            if [ "$GITHUB_REF" != refs/heads/main ]; then
+              echo "::error::Run the release workflow on main, not $GITHUB_REF_NAME"
+              exit 1
+            fi
+            tag="v${INPUT_VERSION#v}"
+            scripts/version-from-tag.sh "$tag" > /dev/null
+            if gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref' | grep -qx "refs/tags/$tag"; then
+              echo "::error::Tag $tag exists already; pick a new version"
+              exit 1
+            fi
+          else
+            tag="$GITHUB_REF_NAME"
+          fi
+          version=$(scripts/version-from-tag.sh "$tag")
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Set up build
         uses: ./.github/actions/setup-build
@@ -45,26 +75,28 @@ jobs:
           # Release builds don't reuse caches written by other workflows.
           cache-disabled: "true"
 
-      - name: Check, test and build release APK
+      - name: Check, test and build release APK and AAB
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: >-
-          ./gradlew spotlessCheck build :koverVerifyUnit :core:pixel-engine:koverVerify
+          ./gradlew spotlessCheck build :app:bundleRelease :koverVerifyUnit :core:pixel-engine:koverVerify
           -Proborazzi.test.verify=true -Ppixelbuddy.versionName="$VERSION"
 
       - name: APK size budget
         run: scripts/check-apk-size.sh app/build/outputs/apk/release/app-release-unsigned.apk
 
-      - name: Upload unsigned APK
+      - name: Upload unsigned APK and AAB
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: unsigned-apk
-          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          name: unsigned
+          path: |
+            app/build/outputs/apk/release/app-release-unsigned.apk
+            app/build/outputs/bundle/release/app-release.aab
           retention-days: 1
           if-no-files-found: error
 
   sign:
-    name: Sign APK
+    name: Sign APK and AAB
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -72,18 +104,27 @@ jobs:
     permissions:
       actions: read # download the artifact of the build job
     env:
-      APK: PixelBuddy-${{ github.ref_name }}.apk
+      APK: PixelBuddy-${{ needs.build.outputs.tag }}.apk
+      AAB: PixelBuddy-${{ needs.build.outputs.tag }}.aab
       BUILD_TOOLS: 36.0.0
     steps:
-      - name: Download unsigned APK
+      - name: Download unsigned APK and AAB
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: unsigned-apk
+          name: unsigned
+
+      # Two files keep their paths below the common root app/build/outputs.
+      - name: Move into place
+        run: |
+          mv apk/release/app-release-unsigned.apk .
+          mv bundle/release/*.aab app-release-unsigned.aab
 
       - name: Install build tools
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;${BUILD_TOOLS}" > /dev/null
 
+      # The APK is signed with APK signature schemes v2 + v3; the App Bundle is a JAR and is signed with jarsigner.
+      # For Google Play, this key is the upload key; Play App Signing re-signs the APKs it delivers.
       - name: Sign
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -102,16 +143,24 @@ jobs:
             --v1-signing-enabled false --v2-signing-enabled true \
             --v3-signing-enabled true --v4-signing-enabled false \
             --out "$APK" app-release-unsigned.apk
+          "${JAVA_HOME:?}/bin/jarsigner" \
+            -keystore "$keystore" -storetype PKCS12 \
+            -storepass:env KEYSTORE_PASSWORD -keypass:env KEY_PASSWORD \
+            -sigalg SHA256withRSA -digestalg SHA-256 \
+            -signedjar "$AAB" app-release-unsigned.aab "$KEY_ALIAS"
 
-      - name: Verify signature (v2 + v3)
+      - name: Verify signatures
         run: |
           bt="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
           # --min-sdk-version 24 makes apksigner check v2 too (devices on 28+ only check v3).
           "$bt/apksigner" verify --verbose --print-certs --min-sdk-version 24 "$APK" | tee verify.txt
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" verify.txt
           grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" verify.txt
+          "${JAVA_HOME:?}/bin/jarsigner" -verify "$AAB" | tee verify-aab.txt
+          grep -q "^jar verified" verify-aab.txt
           sha256sum "$APK" > SHA256SUMS
           cat SHA256SUMS
+          sha256sum "$AAB"
 
       - name: Upload signed APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -123,17 +172,28 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+      # Not a release asset: GitHub users install the APK. Download it from the run page and upload it in Play Console.
+      - name: Upload signed App Bundle for Google Play
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: play-bundle-${{ needs.build.outputs.tag }}
+          path: ${{ env.AAB }}
+          retention-days: 30
+          if-no-files-found: error
+
   publish:
     name: Publish GitHub Release
-    needs: sign
+    needs: [build, sign]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       actions: read # download the artifact of the sign job
-      contents: write # create the release
+      contents: write # create the release (and, when started by hand, its tag)
       id-token: write # sign the attestation
       attestations: write
       artifact-metadata: write
+    env:
+      TAG: ${{ needs.build.outputs.tag }}
     steps:
       - name: Download signed APK
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -148,12 +208,19 @@ jobs:
         if: github.event.repository.visibility == 'public'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: PixelBuddy-${{ github.ref_name }}.apk
+          subject-path: PixelBuddy-${{ env.TAG }}.apk
 
+      # A pushed tag must exist already (--verify-tag). Started by hand, the release creates the tag on the commit that
+      # was built; a tag made with GITHUB_TOKEN doesn't start this workflow again.
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: >-
-          gh release create "$TAG" "PixelBuddy-$TAG.apk" SHA256SUMS
-          --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "PixelBuddy $TAG"
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then
+            tag_option=(--target "$GITHUB_SHA")
+          else
+            tag_option=(--verify-tag)
+          fi
+          gh release create "$TAG" "PixelBuddy-$TAG.apk" SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" "${tag_option[@]}" --generate-notes --title "PixelBuddy $TAG"
