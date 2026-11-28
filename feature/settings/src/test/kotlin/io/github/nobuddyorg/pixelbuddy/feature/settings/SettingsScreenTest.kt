@@ -1,6 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.feature.settings
 
 import android.Manifest
+import android.app.Activity
 import android.app.Application
 import android.app.WallpaperManager
 import android.appwidget.AppWidgetManager
@@ -37,6 +38,10 @@ import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarInfo
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarSource
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReport
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReportStore
+import io.github.nobuddyorg.pixelbuddy.core.data.donations.Coffee
+import io.github.nobuddyorg.pixelbuddy.core.data.donations.CoffeeShop
+import io.github.nobuddyorg.pixelbuddy.core.data.donations.CoffeeStatus
+import io.github.nobuddyorg.pixelbuddy.core.data.donations.Donations
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.RenderTimings
 import io.github.nobuddyorg.pixelbuddy.core.data.lock.ScreenLock
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
@@ -138,6 +143,7 @@ class SettingsScreenTest {
         appNotifications: AppNotifications? = null,
         calendarSource: CalendarSource? = null,
         homeWidgets: HomeWidgets? = null,
+        donations: Donations? = null,
     ) = compose.setContent {
         SettingsRoute(
             store = store,
@@ -157,6 +163,7 @@ class SettingsScreenTest {
             appNotifications = appNotifications,
             calendarSource = calendarSource,
             homeWidgets = homeWidgets,
+            donations = donations,
         )
     }
 
@@ -859,6 +866,89 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `buy me a coffee opens the Buy Me a Coffee page in the GitHub build`() {
+        showRoute(donations = Donations.buyMeACoffee("nobuddy"))
+        open("About")
+
+        compose.onNodeWithText("buymeacoffee.com/nobuddy").assertExists()
+        compose.onNodeWithText("Buy me a coffee ☕").performScrollTo().performClick()
+
+        val intent = shadowOf(app).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals("https://buymeacoffee.com/nobuddy", intent.dataString)
+    }
+
+    @Test
+    fun `without a way to donate there is no coffee row`() {
+        showRoute()
+        open("About")
+
+        compose.onNodeWithText("Buy me a coffee ☕").assertDoesNotExist()
+    }
+
+    /** Google Play's coffees without Google Play. */
+    private class FakeShop : Donations.Shop {
+        override val state = MutableStateFlow(CoffeeShop())
+        var opened = 0
+        val bought = mutableListOf<Coffee>()
+
+        override fun open() {
+            opened++
+        }
+
+        override fun buy(
+            activity: Activity,
+            coffee: Coffee,
+        ) {
+            bought += coffee
+        }
+
+        override fun close() {}
+    }
+
+    @Test
+    fun `the Play build buys coffees through Google Play and says thank you`() {
+        val shop = FakeShop()
+        showRoute(donations = shop)
+        open("About")
+
+        compose.onNodeWithText("Through Google Play").assertExists()
+        assertEquals(0, shop.opened)
+        compose.onNodeWithText("Buy me a coffee ☕").performScrollTo().performClick()
+        compose.onNodeWithText("Asking Google Play…").assertIsDisplayed()
+        assertEquals(1, shop.opened)
+
+        val small = Coffee("coffee_small", "Small coffee", "€1.99")
+        shop.state.value =
+            CoffeeShop(listOf(small, Coffee("coffee_large", "Large coffee", "€4.99")), CoffeeStatus.Ready)
+        compose.onNodeWithText("► Large coffee · €4.99").assertIsDisplayed()
+        compose.onNodeWithText("► Small coffee · €1.99").performClick()
+        assertEquals(listOf(small), shop.bought)
+        assertEquals(null, shadowOf(app).nextStartedActivity)
+
+        shop.state.value = shop.state.value.copy(status = CoffeeStatus.Thanks)
+        compose.onNodeWithText("Thank you for the coffee! ☕").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the coffee page says when Google Play has no coffees, waits for a payment or fails`() {
+        val shop = FakeShop()
+        showRoute(donations = shop)
+        open("About")
+        compose.onNodeWithText("Buy me a coffee ☕").performScrollTo().performClick()
+
+        listOf(
+            CoffeeStatus.Unavailable to "Google Play has no coffees right now.",
+            CoffeeStatus.Pending to "Google Play is still waiting for the payment. Thank you already!",
+            CoffeeStatus.Failed to "The purchase didn’t go through.",
+        ).forEach { (status, text) ->
+            shop.state.value = CoffeeShop(status = status)
+            compose.onNodeWithText(text).assertIsDisplayed()
+        }
+        compose.onNodeWithText("A coffee is a small thank-you", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun `the licences include the full font licence`() {
         showRoute()
         open("About")
@@ -1017,6 +1107,16 @@ class SettingsScreenTest {
                 apps = sampleState.favorites,
                 neonTimings = RenderTimings.Summary(count = 87, medianMs = 14, p90Ms = 22),
                 pixelTimings = RenderTimings.Summary(count = 1, medianMs = 1, p90Ms = 1),
+                coffee =
+                    CoffeeUi.Shop(
+                        CoffeeShop(
+                            listOf(
+                                Coffee("coffee_small", "Kleiner Kaffee", "1,99 €"),
+                                Coffee("coffee_large", "Großer Kaffee", "4,99 €"),
+                            ),
+                            CoffeeStatus.Thanks,
+                        ),
+                    ),
             )
         compose.setContent { SettingsScreen(page, state, onAction = {}, zone = ZoneOffset.UTC) }
         pages.forEach {

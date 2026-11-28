@@ -62,6 +62,8 @@ dependencies {
     // Installs the baseline profile on phones without the Play Store doing it.
     implementation(libs.androidx.profileinstaller)
     baselineProfile(projects.baselineProfile)
+    // Coffees through Google Play (#77); the GitHub build has no Google Play code.
+    "playImplementation"(libs.billing.ktx)
 
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.turbine)

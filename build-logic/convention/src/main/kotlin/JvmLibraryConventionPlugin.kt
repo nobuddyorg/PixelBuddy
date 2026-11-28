@@ -29,7 +29,7 @@ class JvmLibraryConventionPlugin : Plugin<Project> {
                 }
             }
             configureKotlinCompilation()
-            configureKover(sourceVariant = "jvm")
+            configureKover(listOf("jvm"))
 
             tasks.withType<Test>().configureEach {
                 useJUnitPlatform()

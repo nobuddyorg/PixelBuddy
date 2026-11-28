@@ -47,6 +47,7 @@ search app, or else your browser. That app's own privacy policy applies.
 | `EXPAND_STATUS_BAR` | Swipe down on home opens the notification shade |
 | `READ_CALENDAR` | Only if you turn on the next calendar event; asked when you turn it on |
 | `READ_CONTACTS` | Only if you turn on contacts in the search; asked when you turn it on |
+| `com.android.vending.BILLING` | Google Play version only: buying a coffee through Google Play (see below) |
 
 ### Lock service (optional accessibility service)
 
@@ -107,6 +108,17 @@ on, and Android asks you for the contacts permission at that moment.
 
 The search's shortcuts and settings pages come from the phone itself (the apps' shortcuts, Android's settings
 screens) and need no permission.
+
+## Buy me a coffee (optional)
+
+Settings → About → *Buy me a coffee* is a small donation to the developer. It unlocks nothing.
+
+- **GitHub version:** opens <https://buymeacoffee.com/nobuddy> in your browser. The app sends nothing; Buy Me a
+  Coffee's own privacy policy applies to what you do there.
+- **Google Play version:** sells the coffee through Google Play. It contains Google's Play Billing Library, which is
+  set up only when you open the coffee page and then talks to the Google Play Store app on your phone. Google Play
+  handles the payment under Google's privacy policy (<https://policies.google.com/privacy>). PixelBuddy only learns
+  which coffees are on sale and whether a purchase went through, to say thank you, and keeps none of it.
 
 ## Questions
 

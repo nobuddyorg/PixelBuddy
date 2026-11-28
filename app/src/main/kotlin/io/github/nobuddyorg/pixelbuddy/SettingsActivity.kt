@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.lifecycle.lifecycleScope
+import io.github.nobuddyorg.pixelbuddy.core.data.donations.Donations
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SetupStep
 import io.github.nobuddyorg.pixelbuddy.feature.settings.SettingsRoute
 import kotlinx.coroutines.Job
@@ -14,6 +15,9 @@ class SettingsActivity : ComponentActivity() {
     /** The last settings change, so work that reads the settings can wait for it. */
     private var lastUpdate: Job? = null
 
+    /** "Buy me a coffee" (#77): the browser page (GitHub build) or Google Play (Play build). */
+    private var donations: Donations? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdgeOnDark()
         super.onCreate(savedInstanceState)
@@ -21,6 +25,7 @@ class SettingsActivity : ComponentActivity() {
         val home = container.appRepository.home
         val launchableApps = home.map { apps -> apps.apps.map { it.app } }
         val favoriteApps = home.map { it.favorites }
+        val donations = storeDonations(this).also { this.donations = it }
         setContent {
             // The accent and sky apply here too, as soon as they change.
             StoredAppearanceTheme(container.settings, container.weatherRepository.report) {
@@ -56,6 +61,7 @@ class SettingsActivity : ComponentActivity() {
                     appNotifications = NotificationService,
                     calendarSource = container.calendar,
                     homeWidgets = container.widgets,
+                    donations = donations,
                     onRunSetup = {
                         lifecycleScope.launch {
                             // Stored first, then home shows the setup.
@@ -66,6 +72,11 @@ class SettingsActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onDestroy() {
+        (donations as? Donations.Shop)?.close()
+        super.onDestroy()
     }
 
     companion object {

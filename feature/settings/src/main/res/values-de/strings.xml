@@ -208,6 +208,14 @@
     <string name="wallpaper_sync_summary">Setzt den Himmel bei jeder Änderung neu als Hintergrundbild, auch einen Himmel, der dem Sonnenstand folgt (beim Zurückkehren zum Startbildschirm).</string>
 
     <string name="source_code">Quellcode</string>
+    <string name="coffee_title">Spendier mir einen Kaffee ☕</string>
+    <string name="coffee_through_play">Über Google Play</string>
+    <string name="coffee_text">Ein Kaffee ist ein kleines Dankeschön an den Entwickler. Er schaltet nichts frei: Alle Funktionen bleiben kostenlos.</string>
+    <string name="coffee_loading">Google Play wird gefragt…</string>
+    <string name="coffee_unavailable">Google Play hat gerade keinen Kaffee.</string>
+    <string name="coffee_pending">Google Play wartet noch auf die Zahlung. Schon mal danke!</string>
+    <string name="coffee_thanks">Danke für den Kaffee! ☕</string>
+    <string name="coffee_failed">Der Kauf hat nicht geklappt.</string>
     <string name="licenses">Lizenzen</string>
     <string name="licenses_summary">Schrift, Wetterdaten, Bibliotheken</string>
     <string name="license_font">Schrift Departure Mono</string>

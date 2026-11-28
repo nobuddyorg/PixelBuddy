@@ -44,7 +44,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Build the app and its tests
-        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+        run: ./gradlew :app:assembleGithubDebug :app:assembleGithubDebugAndroidTest
 
       # The pictures are in /data/local/tmp, which Gradle's uninstall after the run leaves alone. Animations stay on:
       # without them the rail has no wave.
@@ -58,7 +58,7 @@ jobs:
           profile: pixel_6
           disable-animations: false
           script: |
-            ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.nobuddyorg.pixelbuddy.ReadmeScreenshots -Pandroid.testInstrumentationRunnerArguments.readmeScreenshots=true
+            ./gradlew :app:connectedGithubDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.nobuddyorg.pixelbuddy.ReadmeScreenshots -Pandroid.testInstrumentationRunnerArguments.readmeScreenshots=true
             mkdir -p build/readme-screenshots
             adb pull /data/local/tmp/readme-screenshots/. build/readme-screenshots/
 

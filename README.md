@@ -36,6 +36,7 @@ under 3.5 MB · English and German
 - [Using it](#using-it)
 - [Going back to your old home screen](#going-back-to-your-old-home-screen)
 - [FAQ](#faq)
+- [Support](#support)
 - [For developers](#for-developers)
 
 ## What is a launcher?
@@ -166,7 +167,8 @@ file, handy for a new phone.
 
 ## FAQ
 
-**Is it free?** Yes, completely, and open source under the [MIT License](LICENSE). No ads, no in-app purchases.
+**Is it free?** Yes, completely, and open source under the [MIT License](LICENSE). No ads, nothing to unlock. The
+only purchase is an optional coffee for the developer (see [Support](#support)), which changes nothing in the app.
 
 **Why does Android warn me about "unknown apps"?** Android warns about every app that doesn't come from a store.
 The APKs here are built and signed by this repository's GitHub workflow from the public source code; you can check
@@ -186,6 +188,12 @@ opens.
 feature requests (see [Contributing](#contributing)). Security problems are the exception: report them privately as
 described in [SECURITY.md](SECURITY.md).
 
+## Support
+
+PixelBuddy is free and stays free. If you like it, you can [buy me a coffee](https://buymeacoffee.com/nobuddy) ☕.
+A coffee unlocks nothing. In the app it's under Settings → About: the GitHub version opens that page in the browser,
+the Google Play version sells the coffee through Google Play.
+
 ## For developers
 
 PixelBuddy is written in Kotlin with Jetpack Compose, in small modules: a pure-Kotlin pixel engine that turns icons
@@ -199,9 +207,12 @@ Requirements: JDK 17 or newer and the Android SDK with platform `android-37.2` (
 sync).
 
 ```sh
-./gradlew :app:assembleDebug                     # debug APK (installs next to a release as …pixelbuddy.debug)
+./gradlew :app:assembleGithubDebug               # debug APK (installs next to a release as …pixelbuddy.debug)
 ./gradlew spotlessCheck build :koverVerifyUnit   # everything CI checks
 ```
+
+There are two builds: `github` (the APK on GitHub Releases) and `play` (the App Bundle for Google Play, the only
+one with Google Play Billing for the coffees, see [Support](#support)).
 
 More commands, code style and how to update dependencies: [CONTRIBUTING.md](CONTRIBUTING.md).
 

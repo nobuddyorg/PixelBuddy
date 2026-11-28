@@ -10,7 +10,7 @@ a workflow artifact for 30 days; it is not attached to the release.
 
 | Job | Runs | Secrets |
 |---|---|---|
-| **build** | Format check, lint, unit and screenshot tests, coverage, unsigned release APK and App Bundle (R8 + resource shrinking), APK size budget | none |
+| **build** | Format check, lint, unit and screenshot tests, coverage, unsigned release APK (`github` flavor) and App Bundle (`play` flavor), both with R8 + resource shrinking, APK size budget | none |
 | **sign** | `apksigner` with APK signature scheme v2 + v3 and verification of both schemes, `SHA256SUMS`; `jarsigner` for the App Bundle | keystore, in the protected `release` environment |
 | **publish** | Checksum check, build-provenance attestation, GitHub Release with generated notes (and, when started by hand, the tag) | none (`GITHUB_TOKEN` only) |
 
@@ -77,6 +77,36 @@ keytool -list -v -keystore pixelbuddy-release.keystore -alias pixelbuddy | grep 
 6. For Google Play: download `play-bundle-v1.2.3` from the run's artifacts and upload the `.aab` in Play Console.
    The release key is the Play *upload key*; Google holds the app signing key (Play App Signing), so Play and GitHub
    installs have different signatures and can't update each other.
+
+## Build flavors
+
+The app has two flavors in the `store` dimension (`build-logic/.../AndroidApplicationConventionPlugin.kt`):
+
+| Flavor | Built as | Differences |
+|---|---|---|
+| `github` (default) | the APK on GitHub Releases | "Buy me a coffee" opens buymeacoffee.com/nobuddy in the browser; no Google Play code |
+| `play` | the App Bundle for Google Play | Coffees through Google Play Billing (#77): adds the library and `com.android.vending.BILLING` |
+
+Both share the package name and version code. CI, the emulator tests and the benchmarks use `github`; `play` is
+built, unit-tested and linted too.
+
+### Coffees in Play Console (once)
+
+The Play build sells two consumable one-time products. Without them its coffee page says Google Play has none.
+
+1. Play Console → **Settings → Payments profile**: link one (the link is permanent).
+2. **Monetize with Play → Products → One-time products → Create**, twice:
+
+   | Product ID | Name (en-US / de-DE) | Suggested price |
+   |---|---|---|
+   | `coffee_small` | Small coffee / Kleiner Kaffee | 1.99 € |
+   | `coffee_large` | Large coffee / Großer Kaffee | 4.99 € |
+
+   Activate both. The IDs are in `PlayCoffeeShop.COFFEE_IDS`; the names show in the app as Play has them.
+3. Purchases are consumed right away, so a coffee can be bought again. Test them with a license tester
+   (Settings → License testing) on the internal track; testers aren't charged.
+4. Data safety form: PixelBuddy keeps no purchase data and sends none anywhere; Google Play handles the payment
+   (`PRIVACY.md`). Check the form's own guidance on purchases handled by Google Play when you fill it in.
 
 ## APK size budget
 

@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.sp
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarInfo
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReport
+import io.github.nobuddyorg.pixelbuddy.core.data.donations.Coffee
+import io.github.nobuddyorg.pixelbuddy.core.data.donations.CoffeeShop
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.RenderTimings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetHeights
@@ -57,6 +59,7 @@ enum class SettingsPage {
     About,
     Licenses,
     CrashReports,
+    Coffee,
     ;
 
     val parent: SettingsPage
@@ -65,7 +68,7 @@ enum class SettingsPage {
                 Main -> Main
                 WeatherPlace, WeatherTap -> Weather
                 AppIconEditor -> AppIcons
-                Licenses, CrashReports -> About
+                Licenses, CrashReports, Coffee -> About
                 WidgetPicker -> Widget
                 else -> Main
             }
@@ -103,7 +106,21 @@ data class SettingsState(
     /** How long neon and pixel icons took to render on this phone (#29); null where none were rendered. */
     val neonTimings: RenderTimings.Summary? = null,
     val pixelTimings: RenderTimings.Summary? = null,
+    /** "Buy me a coffee" (#77); null where it isn't offered. */
+    val coffee: CoffeeUi? = null,
 )
+
+/** How a coffee is bought (#77): a page in the browser (GitHub build) or Google Play (Play build). */
+sealed interface CoffeeUi {
+    data class Link(
+        /** The page's address without the scheme. */
+        val label: String,
+    ) : CoffeeUi
+
+    data class Shop(
+        val shop: CoffeeShop,
+    ) : CoffeeUi
+}
 
 /** The widget slot as the settings show it (#26). */
 data class WidgetUi(
@@ -136,6 +153,13 @@ sealed interface SettingsAction {
     ) : SettingsAction
 
     data object OpenSource : SettingsAction
+
+    /** "Buy me a coffee": the browser page, or the coffee page with Google Play's coffees (#77). */
+    data object OpenCoffee : SettingsAction
+
+    data class BuyCoffee(
+        val coffee: Coffee,
+    ) : SettingsAction
 
     /** Starts the first-start setup again, on home. */
     data object RunSetup : SettingsAction
@@ -320,6 +344,10 @@ private fun PageContent(
             CrashReportsPage(state.reports, zone, onAction)
         }
 
+        SettingsPage.Coffee -> {
+            (state.coffee as? CoffeeUi.Shop)?.let { CoffeePage(it.shop, onAction) }
+        }
+
         // Shown by SettingsRoute, which holds their state.
         SettingsPage.Icons, SettingsPage.AppIconEditor, SettingsPage.WeatherPlace, SettingsPage.WeatherTap -> {}
     }
@@ -345,6 +373,7 @@ private val SettingsPage.title: Int
             SettingsPage.About -> R.string.settings_about
             SettingsPage.Licenses -> R.string.licenses
             SettingsPage.CrashReports -> R.string.crash_reports_title
+            SettingsPage.Coffee -> R.string.coffee_title
         }
 
 @Composable
