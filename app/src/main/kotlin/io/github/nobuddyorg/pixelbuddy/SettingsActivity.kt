@@ -3,7 +3,6 @@ package io.github.nobuddyorg.pixelbuddy
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SetupStep
 import io.github.nobuddyorg.pixelbuddy.feature.settings.SettingsRoute
@@ -16,7 +15,7 @@ class SettingsActivity : ComponentActivity() {
     private var lastUpdate: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        enableEdgeToEdgeOnDark()
         super.onCreate(savedInstanceState)
         val container = appContainer
         val home = container.appRepository.home
