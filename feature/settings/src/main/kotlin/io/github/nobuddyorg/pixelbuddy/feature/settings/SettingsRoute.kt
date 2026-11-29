@@ -171,11 +171,11 @@ fun SettingsRoute(
             notificationGranted -> NotificationAccess.Disconnected
             else -> NotificationAccess.NotGranted
         }
-    // Turning a feature on without the access explains it first (#100); the time limits' usage access too (#97).
-    var explainingAccess by rememberSaveable { mutableStateOf(false) }
+    // An access Android gives in its own settings is explained and asked for first (#75): when a feature that needs it
+    // is turned on without it (#100, #97), and from the button that allows it. Android's settings open only on "Agree".
+    var disclosure by rememberSaveable { mutableStateOf<Disclosure?>(null) }
     // "Reset all advanced values" asks first (#110): they may have taken a while to get right.
     var confirmingReset by rememberSaveable { mutableStateOf(false) }
-    var explainingUsage by rememberSaveable { mutableStateOf(false) }
     // Android's settings can take the calendar and location permissions back while PixelBuddy is away: then the next
     // event or the weather at the approximate location is missing on home, so the settings say so (#105). Asked
     // whenever they show, e.g. back from Android's settings.
@@ -193,6 +193,16 @@ fun SettingsRoute(
     // Whether a focus is on (#95) is judged anew whenever the settings show, besides each change and page.
     var shows by remember { mutableIntStateOf(0) }
     LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { shows++ } }
+
+    // Allowed meanwhile, e.g. straight in Android's settings: nothing left to ask.
+    val allowed =
+        when (disclosure) {
+            Disclosure.LockService -> lockServiceOn
+            Disclosure.NotificationAccess -> notificationAccess != NotificationAccess.NotGranted
+            Disclosure.UsageAccess -> usageAccess
+            null -> false
+        }
+    if (allowed) LaunchedEffect(Unit) { disclosure = null }
     var calendarDenied by remember { mutableStateOf(false) }
     var calendarReload by remember { mutableIntStateOf(0) }
     val enableCalendar =
@@ -606,10 +616,10 @@ fun SettingsRoute(
             onAction = { action ->
                 when (action) {
                     is SettingsAction.Navigate -> {
-                        if (explainingAccess || explainingUsage) {
-                            // Back while the access is explained is "Not now": the page under it stays (#100).
-                            explainingAccess = false
-                            explainingUsage = false
+                        if (disclosure != null) {
+                            // Back while an access is explained is "No, thanks": the page under it stays and
+                            // nothing opens (#100, #75).
+                            disclosure = null
                         } else if (confirmingReset) {
                             // Back while the reset asks is "Cancel" (#110).
                             confirmingReset = false
@@ -729,7 +739,12 @@ fun SettingsRoute(
                     }
 
                     SettingsAction.AllowNotificationAccess -> {
-                        appNotifications?.let { context.openNotificationAccess(it) }
+                        // Granted but not connected: allowed already, so Android's page opens without asking.
+                        if (notificationAccess == NotificationAccess.NotGranted) {
+                            disclosure = Disclosure.NotificationAccess
+                        } else {
+                            appNotifications?.let { context.openNotificationAccess(it) }
+                        }
                     }
 
                     SettingsAction.OpenAppInfo -> {
@@ -743,27 +758,36 @@ fun SettingsRoute(
 
                     is SettingsAction.SetNotificationDots -> {
                         onUpdate { it.copy(notifications = it.notifications.copy(dots = action.on)) }
-                        if (action.on && notificationAccess == NotificationAccess.NotGranted) explainingAccess = true
+                        if (action.on && notificationAccess == NotificationAccess.NotGranted) {
+                            disclosure = Disclosure.NotificationAccess
+                        }
                     }
 
                     is SettingsAction.SetMediaControls -> {
                         onUpdate { it.copy(notifications = it.notifications.copy(media = action.on)) }
                         // Off and on again is the way back for controls swiped aside by accident (#103).
                         if (action.on) mediaPlayback?.show()
-                        if (action.on && notificationAccess == NotificationAccess.NotGranted) explainingAccess = true
+                        if (action.on && notificationAccess == NotificationAccess.NotGranted) {
+                            disclosure = Disclosure.NotificationAccess
+                        }
                     }
 
                     is SettingsAction.SetTimeLimits -> {
                         onUpdate { it.copy(timeLimits = it.timeLimits.copy(enabled = action.on)) }
-                        if (action.on && appUsage != null && !usageAccess) explainingUsage = true
+                        if (action.on && appUsage != null && !usageAccess) disclosure = Disclosure.UsageAccess
                     }
 
                     SettingsAction.OpenUsageAccess -> {
-                        appUsage?.let { context.openUsageAccess(it) }
+                        // Allowed already, to take it back: nothing to ask.
+                        if (usageAccess) {
+                            appUsage?.let { context.openUsageAccess(it) }
+                        } else if (appUsage != null) {
+                            disclosure = Disclosure.UsageAccess
+                        }
                     }
 
                     SettingsAction.TurnOnLockService -> {
-                        screenLock?.let { context.startSafely(it.settingsIntent()) }
+                        if (screenLock != null) disclosure = Disclosure.LockService
                     }
 
                     SettingsAction.RunSetup -> {
@@ -808,18 +832,20 @@ fun SettingsRoute(
                 }
             },
         )
-        if (explainingAccess && appNotifications != null) {
-            // Stored either way: with "Not now", home and this page show how to allow it later.
-            ConfirmDialog(
-                title = stringResource(R.string.notification_access_dialog_title),
-                text = stringResource(R.string.notification_access_dialog_text),
-                confirm = stringResource(R.string.notification_access_open),
-                cancel = stringResource(R.string.notification_access_dialog_later),
-                onConfirm = {
-                    explainingAccess = false
-                    context.openNotificationAccess(appNotifications)
+        disclosure?.let { shown ->
+            // A feature switched on stays on either way: with "No, thanks", home and its page show how to allow the
+            // access later, and its button asks again.
+            DisclosureDialog(
+                disclosure = shown,
+                onAgree = {
+                    disclosure = null
+                    when (shown) {
+                        Disclosure.LockService -> screenLock?.let { context.startSafely(it.settingsIntent()) }
+                        Disclosure.NotificationAccess -> appNotifications?.let { context.openNotificationAccess(it) }
+                        Disclosure.UsageAccess -> appUsage?.let { context.openUsageAccess(it) }
+                    }
                 },
-                onCancel = { explainingAccess = false },
+                onDecline = { disclosure = null },
             )
         }
         if (confirmingReset) {
@@ -833,20 +859,6 @@ fun SettingsRoute(
                     onUpdate { it.copy(appearance = it.appearance.copy(advanced = AdvancedLook())) }
                 },
                 onCancel = { confirmingReset = false },
-            )
-        }
-        if (explainingUsage && appUsage != null) {
-            // Stored either way: with "Not now", home and the page show how to allow it later.
-            ConfirmDialog(
-                title = stringResource(R.string.usage_access_dialog_title),
-                text = stringResource(R.string.usage_access_dialog_text),
-                confirm = stringResource(R.string.usage_access_open),
-                cancel = stringResource(R.string.notification_access_dialog_later),
-                onConfirm = {
-                    explainingUsage = false
-                    context.openUsageAccess(appUsage)
-                },
-                onCancel = { explainingUsage = false },
             )
         }
         pendingImport?.let { archive ->

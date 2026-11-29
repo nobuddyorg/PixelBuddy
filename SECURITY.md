@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-PixelBuddy is released through [GitHub Releases](https://github.com/nobuddyorg/PixelBuddy/releases). Only the
-latest release receives security fixes. Please update before reporting an issue.
+PixelBuddy is released through [GitHub Releases](https://github.com/nobuddyorg/PixelBuddy/releases) and Google Play.
+Only the latest release receives security fixes. Please update before reporting an issue.
 
 | Version | Supported |
 |---|---|

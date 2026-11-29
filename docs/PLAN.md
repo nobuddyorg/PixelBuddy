@@ -19,7 +19,7 @@ is the source of truth for progress; each sub-issue is one small, independently 
 | Default icon preset | 16-bit, pixel-rounded mask, 1 px outline (outline icons from #29 are presets too; the default is revisited after testing them on the S24) |
 | Lock screen | Wallpaper only (no clock/lock-screen replacement) |
 | Weather | Open-Meteo, no key, no account; city search or approximate location; no background work |
-| Updates | GitHub Releases (direct APK download); Google Play after the MVP (#75); no in-app updater |
+| Updates | GitHub Releases (direct APK download) and Google Play (App Bundle uploaded by hand, Play App Signing, #75); no in-app updater |
 | Diagnostics | Local crash log only, shared manually; no telemetry |
 | Priority | Good looking over the concept screenshot |
 
@@ -100,6 +100,9 @@ by the user as usage access in Android's settings. No services, no background wo
   restricted settings in App info first; the settings explain how (#100).
 - Time limits (#97) are soft: a launcher can only ask before an app opens from home, not stop one opened elsewhere.
   Usage access covers the main profile only, so work apps get no limit.
+- Google Play (#75): an access Android gives only in its own settings (lock service, notification access, usage
+  access) is explained in the app and agreed to before those settings open, one question each (`Disclosure`); the lock
+  service also needs Play's accessibility declaration and video ([docs/PLAY.md](PLAY.md)).
 
 ## Definition of done (MVP)
 
@@ -110,7 +113,9 @@ CI green.
 
 ## After the MVP
 
-#75 Google Play · #76 premium purchase (Play) · #16 double-tap to lock · #17 app shortcuts · #18 developer verification · #24 notification dots/preview ·
+#75 Google Play (listing in `fastlane/metadata/android`, [docs/PLAY.md](PLAY.md)) · #76 no premium: the app stays free;
+the coffee (#77) is the only purchase · #16 double-tap to lock · #17 app shortcuts · #18 developer verification ·
+#24 notification dots/preview ·
 #25 media controls · #26 widget slot · #27 next calendar event · #28 time-of-day sky gradient ·
 #81 moving sky (clouds, stars, the moon; lively: birds, UFO, weather, seasons) · #105 settings in sections (look, home
 screen, behaviour, more) with a search; new pages get their row and search words in `SettingsMenu` · #110 advanced

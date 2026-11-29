@@ -105,7 +105,7 @@
     <string name="usage_access_still_on">Usage access is still allowed. PixelBuddy reads nothing while time limits are off; you can take it back in Android\'s settings.</string>
     <string name="usage_access_open">Open usage access</string>
     <string name="usage_access_dialog_title">Allow usage access?</string>
-    <string name="usage_access_dialog_text">Time limits need Android\'s usage access. On the next screen, turn it on for PixelBuddy. PixelBuddy reads only today\'s time of your apps, on the phone, and never stores, logs or sends it.</string>
+    <string name="usage_access_dialog_text">Time limits need Android\'s usage access. With it, PixelBuddy can see when and how long you use each app.\n\nPixelBuddy reads only today\'s time of your apps, for the time limits, while home or the Time limits page is on screen. It never stores, logs, sends or shares it.\n\nIf you agree, Android\'s usage access opens: turn it on for PixelBuddy there.</string>
     <!-- Short durations: minutes, hours, both. -->
     <string name="limit_minutes">%1$d min</string>
     <string name="limit_hours">%1$d h</string>
@@ -343,10 +343,12 @@
     <string name="notification_access_restricted">Android may call this a restricted setting, as PixelBuddy wasn\'t installed from a store. Then:\n1. Open App info.\n2. Tap the ⋮ menu (top right) → Allow restricted settings, and confirm.\n3. Come back and allow the access again.</string>
     <string name="notification_access_app_info">Open App info</string>
     <string name="notification_access_open">Open notification access</string>
-    <!-- Shown when notification dots or media controls are turned on without the access (#100). -->
+    <!-- Asked before Android's notification access opens: when dots or media controls are turned on without it (#100), and from "Allow notification access" (#75). -->
     <string name="notification_access_dialog_title">Allow notification access?</string>
-    <string name="notification_access_dialog_text">Notification dots and media controls need Android\'s notification access. On the next screen, turn it on for PixelBuddy. PixelBuddy keeps notifications in memory only while they are shown: it never stores, logs or sends them.</string>
-    <string name="notification_access_dialog_later">Not now</string>
+    <string name="notification_access_dialog_text">Notification dots and media controls need Android\'s notification access. With it, PixelBuddy can read every notification (app, title and text) and see what is playing.\n\nPixelBuddy uses them only to show the dots, the newest notification in an app\'s menu and the media controls. It keeps them in memory only while they are shown and never stores, logs, sends or shares them.\n\nIf you agree, Android\'s notification access opens: turn it on for PixelBuddy there.</string>
+    <!-- The same two answers for each access that Android gives in its own settings (#75). -->
+    <string name="access_dialog_agree">Agree and open settings</string>
+    <string name="access_dialog_decline">No, thanks</string>
     <string name="gesture_double_tap">Double tap on empty space</string>
     <!-- The page with what the search on home finds (#105), apart from the search in the settings. -->
     <string name="settings_home_search">Search on home</string>
@@ -367,6 +369,8 @@
     <string name="lock_service_explanation">Android lets apps lock the screen only through an accessibility service. PixelBuddy\'s lock service does nothing else: it gets no accessibility events and can\'t see the screen, what you type or other apps. Fingerprint and face unlock keep working. It turns itself off when no gesture locks the screen any more.</string>
     <string name="lock_service_turn_on">Turn on in accessibility settings</string>
     <string name="lock_service_restricted">There, open Installed apps (or Downloaded apps) → PixelBuddy lock. If Android says the setting is restricted: Settings → Apps → PixelBuddy → ⋮ → Allow restricted settings, then try again.</string>
+    <string name="lock_service_dialog_title">Turn on PixelBuddy lock?</string>
+    <string name="lock_service_dialog_text">Android lets an app lock the screen only through an accessibility service. PixelBuddy lock is one that does nothing else: it locks the screen when you use the lock gesture on home.\n\nIt gets no accessibility events and can\'t read the screen, what you type or other apps, so it has no data to store, log, send or share. Fingerprint and face unlock keep working.\n\nIf you agree, Android\'s accessibility settings open: turn on PixelBuddy lock there. It turns itself off when no gesture locks the screen.</string>
 
     <string name="sky_title">Sky colours</string>
     <string name="sky_dusk">Dusk</string>
@@ -401,7 +405,7 @@
 
     <string name="source_code">Source code</string>
     <string name="source_code_link" translatable="false">github.com/nobuddyorg/PixelBuddy</string>
-    <string name="privacy">Privacy</string>
+    <string name="privacy">Privacy policy</string>
     <string name="privacy_summary">What PixelBuddy uses and why</string>
     <string name="coffee_title">Buy me a coffee ☕</string>
     <string name="coffee_through_play">Through Google Play</string>

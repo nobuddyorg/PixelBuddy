@@ -4,7 +4,8 @@ name: README screenshots
 # icons. Run it from the Actions tab on a branch; it commits docs/screenshots/ to that branch. On main it pushes a new
 # branch instead and links it in the run summary, to open a pull request from. Pull requests that change the
 # screenshot test or this workflow run the capture too, but only upload the pictures as an artifact: a commit pushed
-# by a workflow doesn't start CI, so it would leave the pull request's head unchecked.
+# by a workflow doesn't start CI, so it would leave the pull request's head unchecked. Full-size copies for Google
+# Play's listing (#75) are only an artifact, play-screenshots.
 
 on:
   workflow_dispatch:
@@ -65,6 +66,24 @@ jobs:
       - name: Show the test log
         if: ${{ !cancelled() }}
         run: grep -rh "ReadmeScreenshots" app/build/outputs/androidTest-results || echo "nothing logged"
+
+      # Google Play's phone screenshots (#75): full size, without alpha, since Play takes only JPEG or 24-bit PNG.
+      # 1080 × 2340 is within Play's 2.3 aspect ratio. Only an artifact, never committed.
+      - name: Play screenshots
+        run: |
+          command -v mogrify || { sudo apt-get update -q && sudo apt-get install -y -q imagemagick; }
+          mkdir -p build/play-screenshots
+          cp build/readme-screenshots/*.png build/play-screenshots/
+          mogrify -alpha off -define png:color-type=2 -strip build/play-screenshots/*.png
+          ls -l build/play-screenshots
+
+      - name: Upload Play screenshots
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: play-screenshots
+          path: build/play-screenshots/*.png
+          retention-days: 14
+          if-no-files-found: error
 
       # Half size: the README shows them about 200 px wide; full size would make every refresh a few MB.
       - name: Shrink

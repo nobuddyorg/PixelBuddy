@@ -1,10 +1,15 @@
-# Privacy
+# Privacy policy
+
+This privacy policy covers PixelBuddy (`io.github.nobuddyorg.pixelbuddy`), both the version on GitHub Releases and the
+one on Google Play. PixelBuddy is developed by NoBuddy ([github.com/nobuddyorg](https://github.com/nobuddyorg)). In the
+app, Settings → About → *Privacy policy* opens this page.
 
 PixelBuddy is a launcher. It shows your apps and starts them; it does not collect data about you.
 
 - **No tracking, no analytics, no ads, no accounts.**
-- **No telemetry.** Nothing is sent automatically, including crash reports. Crash reports stay on the phone
-  until you choose to share them yourself from the settings.
+- **No telemetry.** PixelBuddy sends nothing automatically, including crash reports. Crash reports stay on the phone
+  until you choose to share them yourself from the settings. In the Google Play version, Google's Play Billing Library
+  may send Google diagnostics once you open the coffee page (see [Buy me a coffee](#buy-me-a-coffee-optional)).
 - **Data stays on the device.** Settings, favorites, hidden apps, the names you give apps, the apps you chose a
   pause for, your time limits, focus mode's apps and schedules and icon styles are stored in the app's private
   storage. Android's backup may include the settings and the pictures you chose as app icons (not caches) if you have
@@ -22,8 +27,9 @@ PixelBuddy is a launcher. It shows your apps and starts them; it does not collec
 
 ## Network access
 
-The only network traffic is the **optional weather** feature. It is off until you turn it on. When it is off,
-PixelBuddy makes no network requests at all.
+PixelBuddy's only network traffic is the **optional weather** feature. It is off until you turn it on. When it is
+off, PixelBuddy makes no network requests at all. Google Play version: once you open the coffee page, Google's Play
+Billing Library talks to Google Play and may send Google diagnostics (see [Buy me a coffee](#buy-me-a-coffee-optional)).
 
 When weather is on, PixelBuddy talks only to [Open-Meteo](https://open-meteo.com/) over HTTPS:
 
@@ -58,6 +64,16 @@ search app, or else your browser. That app's own privacy policy applies.
 | `READ_CONTACTS` | Only if you turn on contacts in the search; asked when you turn it on |
 | `PACKAGE_USAGE_STATS` | Only if you turn on time limits; you allow "usage access" for PixelBuddy yourself in Android's settings |
 | `com.android.vending.BILLING` | Google Play version only: buying a coffee through Google Play (see below) |
+| `ACCESS_NETWORK_STATE` | Google Play version only: comes with Google's Play Billing Library (see below); PixelBuddy's own code doesn't use it |
+
+Android also lists `io.github.nobuddyorg.pixelbuddy.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. It comes with the
+AndroidX library and is PixelBuddy's own permission: it keeps PixelBuddy's internal messages to itself, and no other
+app can hold it.
+
+The lock service, the notification access and the usage access below are not permissions Android asks about. Android
+gives them only in its own settings. Before PixelBuddy opens those settings, it says what the access can read and what
+PixelBuddy does with it, and asks you to agree. Only "Agree and open settings" opens them; "No, thanks", Back or a tap
+outside opens nothing, and you can be asked again from the same button.
 
 ### Lock service (optional accessibility service)
 
@@ -65,6 +81,8 @@ Android lets an app lock the screen only through an accessibility service (Devic
 and face unlock). If you set a gesture to "Lock screen", PixelBuddy explains this and you can turn on its
 **PixelBuddy lock** service in Android's accessibility settings. It is off unless you turn it on.
 
+- Before Android's accessibility settings open, PixelBuddy shows what the service does and asks you to agree. If you
+  don't, nothing is opened and the service stays off.
 - It does one thing: lock the screen when you use the lock gesture on home.
 - It subscribes to no accessibility events and can't retrieve window content, so it can't see the screen, what
   you type or other apps.
@@ -78,6 +96,9 @@ The notification dots and the media controls (Settings → Notifications & media
 which lets an app read every notification and see which media plays. It is off unless you turn one of them on and
 then grant the access in Android's settings.
 
+- Before Android's notification access opens, PixelBuddy says what the access can read and what it is used for, and
+  asks you to agree: when you turn the dots or the media controls on without it, and from "Allow notification access".
+  If you don't, nothing is opened; the feature stays on, and its page shows how to allow the access later.
 - PixelBuddy uses it to show a dot on the icons of apps with notifications and, in an app's long-press menu, the
   newest one's title and text, which you can open or dismiss. It also notes whether Android shows a notification as
   silent, to leave those out if you choose.
@@ -124,6 +145,9 @@ record when you open apps or for how long, and the pause is only a screen in Pix
 Time limits (Settings → Time limits) need Android's usage access, which lets an app see when and how long apps were
 used. It is off unless you turn time limits on and then allow the access in Android's settings.
 
+- Before Android's usage access opens, PixelBuddy says what the access can read and what it is used for, and asks you
+  to agree: when you turn time limits on without it, and from "Allow usage access". If you don't, nothing is opened;
+  time limits stay on, and their page shows how to allow the access later.
 - Home reads today's time (since midnight, in the phone's time zone) of the apps you gave a limit, only while home is
   visible. The Time limits page reads today's time of all your apps while it is open, so you can choose limits.
 - Nothing is stored, logged or sent; the times are only on screen. Your limits are settings like the others (in
@@ -158,14 +182,27 @@ settings, on the phone.
 
 Settings → About → *Buy me a coffee* is a small donation to the developer. It unlocks nothing.
 
-- **GitHub version:** opens <https://buymeacoffee.com/nobuddy> in your browser. The app sends nothing; Buy Me a
+- **GitHub version:** opens the developer's Buy Me a Coffee page in your browser. The app sends nothing; Buy Me a
   Coffee's own privacy policy applies to what you do there.
 - **Google Play version:** sells the coffee through Google Play. It contains Google's Play Billing Library, which is
   set up only when you open the coffee page and then talks to the Google Play Store app on your phone. Google Play
-  handles the payment under Google's privacy policy (<https://policies.google.com/privacy>). PixelBuddy only learns
-  which coffees are on sale and whether a purchase went through, to say thank you, and keeps none of it.
+  handles the payment under Google's privacy policy (<https://policies.google.com/privacy>). The library comes with
+  Google's own logging component, so it may also send Google diagnostics about the purchase flow, under the same
+  policy; PixelBuddy adds nothing to them. PixelBuddy only learns which coffees are on sale and whether a purchase went
+  through, to say thank you, and keeps none of it.
 
-## Questions
+## Keeping and deleting data
 
-PixelBuddy doesn't take outside issues (see [Contributing](README.md#contributing)). Privacy or security problems
-can be reported privately, see [SECURITY.md](SECURITY.md).
+- PixelBuddy has no server and no accounts. The developer receives no data from the app, so there is nothing to ask
+  the developer to delete. For the Google Play version, Google Play gives the developer its usual reports (such as
+  install counts, crash statistics and the coffees sold) under Google's privacy policy.
+- Everything PixelBuddy stores is in its private app storage on your phone, which other apps can't read. It stays
+  there until you clear it (Android's Settings → Apps → PixelBuddy → Storage → Clear storage) or uninstall
+  PixelBuddy. A copy in Android's device backup follows your Google account's backup settings.
+- Weather requests go to Open-Meteo over HTTPS only.
+
+## Contact
+
+PixelBuddy doesn't take outside issues (see [Contributing](README.md#contributing)). Questions or problems about
+privacy can be sent privately as described in [SECURITY.md](SECURITY.md), or to the developer email on PixelBuddy's
+Google Play page.
