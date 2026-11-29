@@ -227,25 +227,13 @@ internal fun WeatherTapAppContent(
     onPick: (LauncherApp?) -> Unit,
     onBack: () -> Unit,
 ) {
-    BackHandler(onBack = onBack)
-    Column {
-        Title(stringResource(R.string.weather_tap))
-        TextButton(stringResource(R.string.action_back), onBack, color = TextColor, pointer = "◄")
-        LazyColumn(Modifier.fillMaxWidth()) {
-            item {
-                ListRow(
-                    title = stringResource(R.string.weather_tap_refresh),
-                    subtitle = stringResource(R.string.weather_tap_default),
-                    onClick = { onPick(null) },
-                )
-            }
-            items(apps, key = { it.key.id }) { app ->
-                ListRow(
-                    title = if (app.isMainProfile) app.label else stringResource(R.string.settings_work_app, app.label),
-                    subtitle = "",
-                    onClick = { onPick(app) },
-                )
-            }
+    AppPickerContent(stringResource(R.string.weather_tap), apps, onPick, onBack) {
+        item {
+            ListRow(
+                title = stringResource(R.string.weather_tap_refresh),
+                subtitle = stringResource(R.string.weather_tap_default),
+                onClick = { onPick(null) },
+            )
         }
     }
 }

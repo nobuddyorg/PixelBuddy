@@ -245,6 +245,7 @@ fun HomeRoute(
                 Toast.makeText(context, R.string.home_lock_needs_service, Toast.LENGTH_LONG).show()
             }
         },
+        onMissingApp = { Toast.makeText(context, R.string.home_gesture_app_gone, Toast.LENGTH_LONG).show() },
         header = {
             LiveHomeHeader(
                 appearance = appearance,

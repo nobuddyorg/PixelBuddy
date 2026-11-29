@@ -61,7 +61,7 @@ as they are. It only replaces the look of the home screen and the app list, and 
 - **Your look:** accent colours, six sky gradients or a sky that follows the sun (night, dawn, day, dusk), dithering,
   CRT scanlines, clock, text and icon sizes. The sky can also become your wallpaper (home and lock screen).
 - **Extras (all off until you turn them on):** notification dots with a preview, music controls, your next calendar
-  event, one widget, double tap to lock the screen.
+  event, one widget, double tap to lock the screen, swipe sideways to open an app you choose.
 - **Private by design:** no tracking, no ads, no accounts. The only network access is the optional weather. Details in
   [PRIVACY.md](PRIVACY.md).
 - **Light on the battery:** no background work, no services running when you don't look at it.
@@ -146,6 +146,7 @@ The most important gestures:
 | On home | Does |
 |---|---|
 | Double-tap empty space | Nothing, or e.g. lock the screen (opt-in) |
+| Swipe left / right | Nothing, or e.g. open an app you choose (opt-in) |
 | Tap an app's notification dot | Shows its newest notification to open or dismiss (opt-in) |
 | Play/pause, skip below the date | Controls the playing music or podcast (opt-in); paused, they go after 5 minutes |
 | Swipe the music controls aside | Hides them, the music plays on; they come back when something new plays (or switch them off and on) |
@@ -154,8 +155,10 @@ The most important gestures:
 | Tap the clock / the date / the battery / the weather | Alarms / calendar / battery usage / refresh (or an app you choose) |
 | The last started app | Shown above or below the favorites with a coloured outline (opt-in, Settings → Clock & typography) |
 
-The swipes, the double tap, the long press, the ▲ Search button and the web search line can be changed in Settings →
-Gestures. Locking the screen needs PixelBuddy's lock service, an accessibility service that does nothing else (see
+Each swipe (up, down, left, right), the double tap and the long press can open the search, the notifications, the
+settings or an app you choose, or lock the screen: Settings → Gestures, where the ▲ Search button and the web search
+line are too. Sideways swipes work on the favorites, not from the screen edges (that's Android's Back). Locking the
+screen needs PixelBuddy's lock service, an accessibility service that does nothing else (see
 [PRIVACY.md](PRIVACY.md)).
 
 </details>

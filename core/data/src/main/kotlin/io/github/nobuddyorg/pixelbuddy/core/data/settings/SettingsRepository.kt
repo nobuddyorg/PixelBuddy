@@ -100,6 +100,7 @@ class SettingsRepository(
                 iconOverrides = s.iconOverrides.filterNot { it.app in apps },
                 labels = s.labels.filterNot { it.app in apps },
                 weather = if (s.weather.tapApp in apps) s.weather.copy(tapApp = null) else s.weather,
+                gestures = s.gestures.without(apps),
                 waitingApps = s.waitingApps - apps,
             )
         }

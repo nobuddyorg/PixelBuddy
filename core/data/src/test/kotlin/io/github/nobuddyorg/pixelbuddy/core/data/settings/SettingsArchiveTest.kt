@@ -31,6 +31,7 @@ class SettingsArchiveTest {
 
     private val maps = AppKey("org.maps", "org.maps.Main", 0)
     private val bahn = AppKey("org.bahn", "org.bahn.Main", 0)
+    private val clock = AppKey("org.clock", "org.clock.Main", 0)
 
     private fun pictureStore(): Pair<CustomIconStore, String> {
         val store = CustomIconStore(folder.newFolder())
@@ -73,7 +74,8 @@ class SettingsArchiveTest {
                             clockFormat = ClockFormat.TwelveHour,
                         ),
                     iconStyle = IconStyleSetting.of(IconPreset.Pocket).edited { it.copy(grid = 32) },
-                    gestures = Gestures(swipeUp = GestureAction.Nothing),
+                    gestures =
+                        Gestures(swipeUp = GestureAction.Nothing).with(Gesture.SwipeLeft, GestureAction.App, clock),
                     weather =
                         WeatherSettings(
                             enabled = true,
@@ -92,6 +94,8 @@ class SettingsArchiveTest {
             assertEquals(settings.copy(setup = SetupStep.Favorites, waitingApps = settings.appKeys), restored)
             // A renamed app that isn't installed yet keeps its name until it is (#99).
             assertTrue(AppKey("org.renamed", "org.renamed.Main", 0) in restored.waitingApps)
+            // The app a gesture opens (#96) waits for its install like the favorites.
+            assertTrue(clock in restored.waitingApps)
             assertEquals(80 / 80 * 32, newPhone.load(restored.iconOverrideFor(maps)!!.image!!, 32)!!.width)
         }
 

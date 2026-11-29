@@ -78,12 +78,14 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.roundToIntRect
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcuts
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.of
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.DitheredSky
@@ -114,10 +116,13 @@ internal const val ALL_APPS = "all"
  * ([resetKey] changes) go back to the favorites. "Search" opens the search with the keyboard, unless
  * [Gestures.showsSearchButton] hides it (#90); TalkBack then has a Search action. On the favorites, swipes up and
  * down and a long press on empty space do what [gestures] say; a swipe follows the finger and acts on release; an
- * upward swipe fades the search in as it fades home out (#86).
+ * upward swipe fades the search in as it fades home out (#86). Sideways swipes (#96) count only once [gestures] give
+ * them an action, and only on the favorites, away from the screen edges' Back strips, the rail and the music
+ * controls (which swipe aside themselves, #103).
  * [onOpenNotifications] opens the notification shade and returns false if it can't, then the search opens
  * instead. A double tap does nothing unless [gestures] give it an action, so single
- * taps aren't delayed. [onLock] locks the screen (#16). Tapping an app starts it, a long press opens its menu
+ * taps aren't delayed. [onLock] locks the screen (#16). A gesture that opens an app (#96) starts it like a tap
+ * ([onAppClick]), or calls [onMissingApp] if it isn't there. Tapping an app starts it, a long press opens its menu
  * ([AppMenu]); its "Rename" asks for the new name here ([RenameDialog], #99), which goes to [onAppAction] as
  * [AppAction.SetLabel]. TalkBack always offers opening the settings, and locking when a gesture locks.
  */
@@ -132,6 +137,8 @@ fun HomeScreen(
     gestures: Gestures = Gestures(),
     onOpenNotifications: () -> Boolean = { false },
     onLock: () -> Unit = {},
+    /** The app a gesture opens (#96) isn't there: uninstalled, disabled or not installed yet after an import. */
+    onMissingApp: () -> Unit = {},
     header: @Composable () -> Unit = {},
     icon: @Composable (LauncherApp) -> Unit = {},
     /** An app's shortcuts for its menu (#17), read when the menu opens. */
@@ -248,13 +255,19 @@ fun HomeScreen(
             sectionStarts[key]?.let { index -> scope.launch { allApps.scrollToItem(index) } }
         }
     }
-    val perform: (GestureAction) -> Unit = { action ->
-        when (action) {
+    val openApp: (AppKey?) -> Unit = { key ->
+        // Hidden apps too: the gesture was set up for that app on purpose.
+        val app = key?.let { wanted -> (home.apps + home.hidden).firstOrNull { it.app.key == wanted }?.app }
+        if (app == null) onMissingApp() else onAppClick(app, null)
+    }
+    val perform: (Gesture) -> Unit = { gesture ->
+        when (gestures.action(gesture)) {
             GestureAction.Nothing -> Unit
             GestureAction.Search -> view = SEARCH
             GestureAction.Notifications -> if (!onOpenNotifications()) view = SEARCH
             GestureAction.Settings -> openSettings()
             GestureAction.Lock -> onLock()
+            GestureAction.App -> openApp(gestures.app(gesture))
         }
     }
     val pullsSearch = view == Rail.FAVORITES && gestures.swipeUp == GestureAction.Search
@@ -264,10 +277,10 @@ fun HomeScreen(
             onUp = { speed ->
                 if (view == Rail.FAVORITES) {
                     if (pullsSearch) releaseSpeed.floatValue = speed
-                    perform(gestures.swipeUp)
+                    perform(Gesture.SwipeUp)
                 }
             },
-            onDown = { if (view == Rail.FAVORITES) perform(gestures.swipeDown) },
+            onDown = { if (view == Rail.FAVORITES) perform(Gesture.SwipeDown) },
             // In the same frame as the finger, not one behind (#87).
             onPull = { px ->
                 if (pullsSearch) {
@@ -277,9 +290,29 @@ fun HomeScreen(
             onRelease = { scope.springBack(pull) },
         ),
     )
-    val longPress by rememberUpdatedState { perform(gestures.effectiveLongPress) }
-    val doubleTap by rememberUpdatedState { perform(gestures.doubleTap) }
+    val longPress by rememberUpdatedState { perform(Gesture.LongPress) }
+    val doubleTap by rememberUpdatedState { perform(Gesture.DoubleTap) }
     val hasDoubleTap = gestures.doubleTap != GestureAction.Nothing
+    // Sideways swipes (#96) only once one has an action: until then sideways drags on home stay as they were. Only on
+    // the favorites, like up and down; not while reordering them.
+    val sideways =
+        view == Rail.FAVORITES && !reordering &&
+            (gestures.swipeLeft != GestureAction.Nothing || gestures.swipeRight != GestureAction.Nothing)
+    val sideSwipe by rememberUpdatedState<(SideSwipe) -> Unit> { swipe ->
+        when (swipe) {
+            SideSwipe.Left -> perform(Gesture.SwipeLeft)
+            SideSwipe.Right -> perform(Gesture.SwipeRight)
+            SideSwipe.None -> Unit
+        }
+    }
+    // The strips by the left and right screen edge where gesture navigation's Back starts, px.
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val systemGestures = WindowInsets.systemGestures
+    val backStrips by rememberUpdatedState(
+        systemGestures.getLeft(density, layoutDirection).toFloat() to
+            systemGestures.getRight(density, layoutDirection).toFloat(),
+    )
 
     val hiddenKeys = remember(home.hidden) { home.hidden.mapTo(HashSet()) { it.app.key } }
     val entry: SearchEntry = { rowId, app, highlight, top ->
@@ -346,6 +379,7 @@ fun HomeScreen(
                         onLongPress = { longPress() },
                     )
                 }.verticalSwipes { swipes }
+                .then(if (sideways) Modifier.sidewaysSwipes({ backStrips }) { sideSwipe(it) } else Modifier)
                 .semantics {
                     paneTitle = title
                     onLongClick(label = openSettingsLabel) {
@@ -654,6 +688,41 @@ private fun Modifier.verticalSwipes(swipes: () -> VerticalSwipes): Modifier =
             tracker.addPointerInputChange(change)
             total += dragAmount.y
             swipes().onPull(-total)
+        }
+    }
+
+/**
+ * Sideways swipes on home (#96): [onSwipe] on release past the swipe distance or after a quick flick, as up and down.
+ * A swipe that starts in a strip by the left or right screen edge ([backStrips], px) is the system's Back and does
+ * nothing here. The rail and the music controls take their own sideways drags first, so a swipe on them never gets
+ * here: the controls keep their swipe aside (#103).
+ */
+private fun Modifier.sidewaysSwipes(
+    backStrips: () -> Pair<Float, Float>,
+    onSwipe: (SideSwipe) -> Unit,
+): Modifier =
+    pointerInput(Unit) {
+        var total = 0f
+        var fromEdge = false
+        val threshold = SwipeDistance.toPx()
+        val tracker = VelocityTracker()
+        detectDragGestures(
+            orientationLock = Orientation.Horizontal,
+            onDragStart = { down, _, _ ->
+                total = 0f
+                val (left, right) = backStrips()
+                fromEdge = SideSwipes.fromEdge(down.position.x, size.width.toFloat(), left, right)
+                tracker.resetTracking()
+                tracker.addPointerInputChange(down)
+            },
+            onDragEnd = { up ->
+                tracker.addPointerInputChange(up)
+                if (!fromEdge) onSwipe(SideSwipes.end(total, tracker.calculateVelocity().x, threshold, SWIPE_VELOCITY))
+            },
+        ) { change, dragAmount ->
+            change.consume()
+            tracker.addPointerInputChange(change)
+            total += dragAmount.x
         }
     }
 

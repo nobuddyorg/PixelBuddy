@@ -56,7 +56,7 @@
     <string name="settings_apps">Favorites &amp; hidden apps</string>
     <string name="settings_apps_summary">Favorites: %1$d · Hidden: %2$d</string>
     <string name="settings_gestures">Gestures</string>
-    <string name="settings_gestures_summary">Swipe up and down, double tap, long press</string>
+    <string name="settings_gestures_summary">Swipes, double tap, long press</string>
     <string name="settings_wallpaper">Wallpaper &amp; background</string>
     <string name="settings_about_summary">Version %1$s · Licences · Crash reports</string>
 
@@ -124,6 +124,8 @@
 
     <string name="gesture_swipe_up">Swipe up</string>
     <string name="gesture_swipe_down">Swipe down</string>
+    <string name="gesture_swipe_left">Swipe left</string>
+    <string name="gesture_swipe_right">Swipe right</string>
     <string name="gesture_long_press">Long press on empty space</string>
     <string name="gesture_long_press_forced">Opens the settings while no swipe does</string>
     <string name="gesture_nothing">Nothing</string>
@@ -131,6 +133,9 @@
     <string name="gesture_notifications">Notifications</string>
     <string name="gesture_settings">Settings</string>
     <string name="gesture_lock">Lock screen</string>
+    <string name="gesture_app">Open an app</string>
+    <string name="gesture_app_named">Open %1$s</string>
+    <string name="gesture_app_missing">Open an app · app missing</string>
     <string name="settings_notifications">Notifications &amp; media</string>
     <string name="settings_calendar">Next event</string>
     <string name="settings_widget">Widget</string>

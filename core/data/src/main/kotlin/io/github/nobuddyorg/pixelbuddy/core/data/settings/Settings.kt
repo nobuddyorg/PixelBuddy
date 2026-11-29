@@ -52,7 +52,7 @@ data class Settings(
     val appKeys: Set<AppKey>
         get() =
             favorites.toSet() + hidden + iconOverrides.map { it.app } + labels.map { it.app } +
-                listOfNotNull(weather.tapApp)
+                listOfNotNull(weather.tapApp) + gestures.appKeys
 
     /** Adds [app] at the end of the favorites; unchanged if it is one already. */
     fun withFavorite(app: AppKey): Settings = if (app in favorites) this else copy(favorites = favorites + app)
@@ -336,6 +336,9 @@ data class Gestures(
     val longPress: GestureAction = GestureAction.Settings,
     /** Double tap on empty space (#16); off by default, so a single tap isn't delayed. */
     val doubleTap: GestureAction = GestureAction.Nothing,
+    /** Sideways swipes on the favorites (#96); off by default, so sideways drags stay as they were. */
+    val swipeLeft: GestureAction = GestureAction.Nothing,
+    val swipeRight: GestureAction = GestureAction.Nothing,
     /** "▲ Search" at the bottom of home (#90). Hidden only while a gesture opens the search, see [showsSearchButton]. */
     val searchButton: Boolean = true,
     /**
@@ -349,17 +352,34 @@ data class Gestures(
     val searchSettings: Boolean = true,
     /** The search also finds contacts (#69); off until chosen, as it needs the contacts permission. */
     val searchContacts: Boolean = false,
+    /**
+     * The app each gesture opens with [GestureAction.App] (#96). One property per gesture, not a map: a gesture a
+     * newer version adds would make a map unreadable here, an unknown property is just ignored. Null for none, also
+     * once the app was uninstalled; home then says so.
+     */
+    val swipeUpApp: AppKey? = null,
+    val swipeDownApp: AppKey? = null,
+    val swipeLeftApp: AppKey? = null,
+    val swipeRightApp: AppKey? = null,
+    val doubleTapApp: AppKey? = null,
+    val longPressApp: AppKey? = null,
 ) {
+    /** What the four swipes do. */
+    private val swipes: List<GestureAction> get() = listOf(swipeUp, swipeDown, swipeLeft, swipeRight)
+
+    /** What every gesture does, as used. */
+    private val used: List<GestureAction> get() = swipes + effectiveLongPress + doubleTap
+
     /** Whether a gesture locks the screen, which needs the lock service. */
     val usesLock: Boolean
-        get() = GestureAction.Lock in listOf(swipeUp, swipeDown, effectiveLongPress, doubleTap)
+        get() = GestureAction.Lock in used
 
     /**
      * Whether a gesture on the favorites opens the search. A swipe down that falls back to it (no notification
      * shade) doesn't count: that fallback isn't sure on every phone.
      */
     val opensSearch: Boolean
-        get() = GestureAction.Search in listOf(swipeUp, swipeDown, effectiveLongPress, doubleTap)
+        get() = GestureAction.Search in used
 
     /**
      * Whether home shows "▲ Search": as chosen, but always while no gesture opens the search, so the search can
@@ -372,14 +392,73 @@ data class Gestures(
      * always be reached.
      */
     val effectiveLongPress: GestureAction
-        get() =
-            if (swipeUp != GestureAction.Settings && swipeDown != GestureAction.Settings) {
-                GestureAction.Settings
-            } else {
-                longPress
-            }
+        get() = if (GestureAction.Settings !in swipes) GestureAction.Settings else longPress
+
+    /** What [gesture] does, as used: the long press opens the settings while no swipe does. */
+    fun action(gesture: Gesture): GestureAction =
+        when (gesture) {
+            Gesture.SwipeUp -> swipeUp
+            Gesture.SwipeDown -> swipeDown
+            Gesture.SwipeLeft -> swipeLeft
+            Gesture.SwipeRight -> swipeRight
+            Gesture.DoubleTap -> doubleTap
+            Gesture.LongPress -> effectiveLongPress
+        }
+
+    /** The app [gesture] opens (#96); null if it opens none or its app is gone. */
+    fun app(gesture: Gesture): AppKey? {
+        if (action(gesture) != GestureAction.App) return null
+        return when (gesture) {
+            Gesture.SwipeUp -> swipeUpApp
+            Gesture.SwipeDown -> swipeDownApp
+            Gesture.SwipeLeft -> swipeLeftApp
+            Gesture.SwipeRight -> swipeRightApp
+            Gesture.DoubleTap -> doubleTapApp
+            Gesture.LongPress -> longPressApp
+        }
+    }
+
+    /** [gesture] does [action]; [app] is kept only with [GestureAction.App], so no other action holds on to an app. */
+    fun with(
+        gesture: Gesture,
+        action: GestureAction,
+        app: AppKey? = null,
+    ): Gestures {
+        val key = app.takeIf { action == GestureAction.App }
+        return when (gesture) {
+            Gesture.SwipeUp -> copy(swipeUp = action, swipeUpApp = key)
+            Gesture.SwipeDown -> copy(swipeDown = action, swipeDownApp = key)
+            Gesture.SwipeLeft -> copy(swipeLeft = action, swipeLeftApp = key)
+            Gesture.SwipeRight -> copy(swipeRight = action, swipeRightApp = key)
+            Gesture.DoubleTap -> copy(doubleTap = action, doubleTapApp = key)
+            Gesture.LongPress -> copy(longPress = action, longPressApp = key)
+        }
+    }
+
+    /** Every app a gesture opens, e.g. to clean up after uninstalls. */
+    val appKeys: Set<AppKey>
+        get() = setOfNotNull(swipeUpApp, swipeDownApp, swipeLeftApp, swipeRightApp, doubleTapApp, longPressApp)
+
+    /** Without [apps] (they were uninstalled): those gestures still open an app, but none, which home says. */
+    fun without(apps: Set<AppKey>): Gestures {
+        if (appKeys.none { it in apps }) return this
+
+        fun AppKey?.kept() = this?.takeUnless { it in apps }
+        return copy(
+            swipeUpApp = swipeUpApp.kept(),
+            swipeDownApp = swipeDownApp.kept(),
+            swipeLeftApp = swipeLeftApp.kept(),
+            swipeRightApp = swipeRightApp.kept(),
+            doubleTapApp = doubleTapApp.kept(),
+            longPressApp = longPressApp.kept(),
+        )
+    }
 }
 
+/** The gestures on home, to read and change what each does. Not stored: [Gestures] has a property for each. */
+enum class Gesture { SwipeUp, SwipeDown, SwipeLeft, SwipeRight, DoubleTap, LongPress }
+
+/** What a gesture does. Stored in the settings: don't rename. */
 @Serializable
 enum class GestureAction {
     Nothing,
@@ -389,6 +468,9 @@ enum class GestureAction {
 
     /** Locks the screen through the opt-in lock service (#16). */
     Lock,
+
+    /** Opens the app chosen for the gesture (#96), see [Gestures.app]. */
+    App,
 }
 
 /**

@@ -109,6 +109,10 @@ class SettingsRepositoryTest {
             settings.update {
                 it.copy(
                     iconOverrides = listOf(IconOverride(maps, IconStyleSetting.of(IconPreset.Mono))),
+                    gestures =
+                        Gestures()
+                            .with(Gesture.SwipeLeft, GestureAction.App, bahn)
+                            .with(Gesture.DoubleTap, GestureAction.App, zug),
                 )
             }
             val renamed = key("renamed")
@@ -125,6 +129,10 @@ class SettingsRepositoryTest {
             assertEquals(emptyList(), after.iconOverrides)
             assertEquals(listOf(AppLabel(zug, "Train")), after.labels)
             assertEquals(null, after.weather.tapApp)
+            // The swipe still opens an app, but none: home says so (#96). The double tap's app is still there.
+            assertEquals(GestureAction.App, after.gestures.swipeLeft)
+            assertEquals(null, after.gestures.app(Gesture.SwipeLeft))
+            assertEquals(zug, after.gestures.app(Gesture.DoubleTap))
             job.cancel()
         }
 

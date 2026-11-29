@@ -54,6 +54,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CalendarSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconSize
@@ -460,9 +461,116 @@ class SettingsScreenTest {
         assertEquals(GestureAction.Notifications, settings.value.gestures.swipeUp)
         compose.onNodeWithText("Swipe down").performClick()
         assertEquals(GestureAction.Settings, settings.value.gestures.swipeDown)
-        // A swipe opens the settings now, so the long press is free.
+        // A swipe opens the settings now, so the long press is free. Without locking, opening an app comes next: its
+        // picker offers going on to nothing.
         compose.onNodeWithText("Long press on empty space").performClick()
+        compose.onNodeWithText("Nothing").performClick()
         assertEquals(GestureAction.Nothing, settings.value.gestures.longPress)
+        compose.onNodeWithText("Long press on empty space").assertIsDisplayed()
+    }
+
+    // Opening an app by gesture (#96)
+
+    @Test
+    fun `every gesture has a row, the sideways swipes do nothing by default`() {
+        showRoute()
+        open("Gestures")
+
+        listOf("Swipe up", "Swipe down", "Swipe left", "Swipe right", "Double tap on empty space").forEach {
+            compose.onNodeWithText(it).assertIsDisplayed()
+        }
+        compose.onNodeWithText("Long press on empty space").performScrollTo().assertIsDisplayed()
+        assertEquals(GestureAction.Nothing, settings.value.gestures.swipeLeft)
+        assertEquals(GestureAction.Nothing, settings.value.gestures.swipeRight)
+    }
+
+    @Test
+    fun `cycling onto opening an app picks the app, the row then names it`() {
+        showRoute()
+        open("Gestures")
+
+        // Nothing, Search, Notifications, Settings; no lock here, so the next is opening an app.
+        repeat(3) { compose.onNodeWithText("Swipe left").performClick() }
+        assertEquals(GestureAction.Settings, settings.value.gestures.swipeLeft)
+        compose.onNodeWithText("Swipe left").performClick()
+
+        // The picker, under the gesture's name; nothing changes before an app is picked.
+        compose.onNodeWithText("Open an app".uppercase()).assertIsDisplayed()
+        compose.onNodeWithText("Teams (work)").assertIsDisplayed()
+        assertEquals(GestureAction.Settings, settings.value.gestures.swipeLeft)
+        compose.onNodeWithText("Clock").performClick()
+
+        assertEquals(GestureAction.App, settings.value.gestures.swipeLeft)
+        assertEquals(launcherApp("Clock").key, settings.value.gestures.app(Gesture.SwipeLeft))
+        compose.onNodeWithText("Open Clock").assertIsDisplayed()
+
+        // The next tap opens the picker again, to change the app; Back keeps it.
+        compose.onNodeWithText("Swipe left").performClick()
+        compose.onNodeWithText("Open an app".uppercase()).assertIsDisplayed()
+        compose.onNodeWithText("◄ Back").performClick()
+        assertEquals(launcherApp("Clock").key, settings.value.gestures.app(Gesture.SwipeLeft))
+        compose.onNodeWithText("Open Clock").assertIsDisplayed()
+
+        // Its "Nothing" goes on in the cycle and lets go of the app.
+        compose.onNodeWithText("Swipe left").performClick()
+        compose.onNodeWithText("Nothing").performClick()
+        assertEquals(GestureAction.Nothing, settings.value.gestures.swipeLeft)
+        assertEquals(emptySet(), settings.value.gestures.appKeys)
+    }
+
+    @Test
+    fun `a gesture whose app is gone opens the picker to choose another`() {
+        settings.value =
+            Settings(gestures = Gestures().with(Gesture.DoubleTap, GestureAction.App, launcherApp("Gone").key))
+        showRoute()
+        open("Gestures")
+
+        compose.onNodeWithText("Open an app · app missing").performClick()
+        compose.onNodeWithText("Open an app".uppercase()).assertIsDisplayed()
+        compose.onNodeWithText("Clock").performClick()
+
+        assertEquals(GestureAction.App, settings.value.gestures.doubleTap)
+        assertEquals(launcherApp("Clock").key, settings.value.gestures.app(Gesture.DoubleTap))
+        compose.onNodeWithText("Open Clock").assertIsDisplayed()
+    }
+
+    @Test
+    fun `back from the app picker leaves the gesture as it was`() {
+        settings.value = Settings(gestures = Gestures(swipeRight = GestureAction.Settings))
+        showRoute()
+        open("Gestures")
+
+        compose.onNodeWithText("Swipe right").performClick()
+        compose.onNodeWithText("Teams (work)").assertIsDisplayed()
+        compose.onNodeWithText("◄ Back").performClick()
+
+        assertEquals(GestureAction.Settings, settings.value.gestures.swipeRight)
+        compose.onNodeWithText("Swipe right").assertIsDisplayed()
+        compose.onNodeWithText("Swipe right").performClick()
+        compose.onNodeWithText("Teams (work)").assertIsDisplayed()
+        Espresso.pressBack()
+        assertEquals(GestureAction.Settings, settings.value.gestures.swipeRight)
+        compose.onNodeWithText("Swipe right").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a gesture's app is named, also hidden or work apps, and missing when it is gone`() {
+        val secret = launcherApp("Secret")
+        hidden.value = listOf(secret)
+        settings.value =
+            Settings(
+                gestures =
+                    Gestures()
+                        .with(Gesture.SwipeLeft, GestureAction.App, secret.key)
+                        .with(Gesture.SwipeRight, GestureAction.App, launcherApp("Teams", work = true).key)
+                        .with(Gesture.DoubleTap, GestureAction.App, launcherApp("Gone").key),
+            )
+        showRoute()
+        open("Gestures")
+
+        compose.onNodeWithText("Open Secret").assertIsDisplayed()
+        compose.onNodeWithText("Open Teams (work)").assertIsDisplayed()
+        compose.onNodeWithText("Open an app · app missing").assertIsDisplayed()
     }
 
     @Test
@@ -520,7 +628,11 @@ class SettingsScreenTest {
 
         repeat(4) { compose.onNodeWithText("Double tap on empty space").performClick() }
         assertEquals(GestureAction.Lock, settings.value.gestures.doubleTap)
-        compose.onNodeWithText("Off: turn it on so the gesture can lock the screen.").assertIsDisplayed()
+        compose
+            .onNodeWithText(
+                "Off: turn it on so the gesture can lock the screen.",
+            ).performScrollTo()
+            .assertIsDisplayed()
         compose.onNodeWithText("► Turn on in accessibility settings").performScrollTo().performClick()
         assertEquals(
             android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS,
@@ -531,8 +643,9 @@ class SettingsScreenTest {
         compose.onNodeWithText("On: the gesture locks the screen.").assertIsDisplayed()
         compose.onNodeWithText("► Turn on in accessibility settings").assertDoesNotExist()
 
-        // Past "Lock" the cycle starts over, and nothing locks any more.
-        compose.onNodeWithText("Double tap on empty space").performClick()
+        // Past "Lock" comes opening an app (#96); without one the cycle starts over, and nothing locks any more.
+        compose.onNodeWithText("Double tap on empty space").performScrollTo().performClick()
+        compose.onNodeWithText("Nothing").performClick()
         assertEquals(GestureAction.Nothing, settings.value.gestures.doubleTap)
         compose.onNodeWithText("Lock service".uppercase()).assertDoesNotExist()
     }
@@ -740,9 +853,12 @@ class SettingsScreenTest {
         showRoute()
         open("Gestures")
 
+        // Past "Settings" comes opening an app (#96), not "Lock".
         compose.onNodeWithText("Double tap on empty space").performClick()
+        compose.onNodeWithText("Open an app".uppercase()).assertIsDisplayed()
+        compose.onNodeWithText("Clock").performClick()
 
-        assertEquals(GestureAction.Nothing, settings.value.gestures.doubleTap)
+        assertEquals(GestureAction.App, settings.value.gestures.doubleTap)
     }
 
     @Test
@@ -1198,7 +1314,7 @@ class SettingsScreenTest {
     fun `every settings page is accessible`() {
         val pages =
             SettingsPage.entries - listOf(SettingsPage.Icons, SettingsPage.AppIconEditor) -
-                listOf(SettingsPage.WeatherPlace, SettingsPage.WeatherTap)
+                listOf(SettingsPage.WeatherPlace, SettingsPage.WeatherTap, SettingsPage.GestureApp)
         var page by mutableStateOf(SettingsPage.Main)
         compose.setContent { SettingsScreen(page, sampleState.copy(apps = sampleState.favorites), onAction = {}) }
         pages.forEach {
@@ -1214,11 +1330,16 @@ class SettingsScreenTest {
     fun `screenshot every settings page in German`() {
         val pages =
             SettingsPage.entries - listOf(SettingsPage.Icons, SettingsPage.AppIconEditor) -
-                listOf(SettingsPage.WeatherPlace, SettingsPage.WeatherTap)
+                listOf(SettingsPage.WeatherPlace, SettingsPage.WeatherTap, SettingsPage.GestureApp)
         var page by mutableStateOf(SettingsPage.Main)
         val state =
             sampleState.copy(
                 apps = sampleState.favorites,
+                // A gesture that opens an app (#96), to see its name fit in German.
+                settings =
+                    sampleState.settings.copy(
+                        gestures = Gestures().with(Gesture.SwipeLeft, GestureAction.App, launcherApp("Maps").key),
+                    ),
                 neonTimings = RenderTimings.Summary(count = 87, medianMs = 14, p90Ms = 22),
                 pixelTimings = RenderTimings.Summary(count = 1, medianMs = 1, p90Ms = 1),
                 hasGoogleDrive = true,
@@ -1327,7 +1448,58 @@ class SettingsScreenTest {
                 lockServiceOn = false,
             ),
         )
+        // Below the six gestures and the search: down to the end of the lock service's section.
+        compose.onNodeWithText("There, open Installed apps", substring = true).performScrollTo()
+        compose.onNodeWithText("LOCK SERVICE").assertIsDisplayed()
         compose.onRoot().captureRoboImage("SettingsScreen_gestures_lock.png")
+    }
+
+    @Test
+    fun `screenshot gestures opening apps`() {
+        showPage(
+            SettingsPage.Gestures,
+            sampleState.copy(
+                apps = sampleState.favorites,
+                settings =
+                    sampleState.settings.copy(
+                        gestures =
+                            Gestures(swipeRight = GestureAction.Lock)
+                                .with(Gesture.SwipeLeft, GestureAction.App, launcherApp("Maps").key)
+                                .with(Gesture.DoubleTap, GestureAction.App, launcherApp("Teams", work = true).key),
+                    ),
+                lockServiceOn = true,
+            ),
+        )
+        compose.onRoot().captureRoboImage("SettingsScreen_gestures_apps.png")
+    }
+
+    @Test
+    fun `screenshot a gesture's app picker`() {
+        showRoute()
+        open("Gestures")
+        repeat(4) { compose.onNodeWithText("Swipe right").performClick() }
+
+        compose.onRoot().captureRoboImage("SettingsScreen_gesture_app.png")
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `screenshot a gesture's app picker in German`() {
+        showRoute()
+        open("Gesten")
+        repeat(4) { compose.onNodeWithText("Nach rechts wischen").performClick() }
+
+        compose.onNodeWithText("App öffnen".uppercase()).assertIsDisplayed()
+        compose.onRoot().captureRoboImage("Settings_de_GestureApp.png")
+    }
+
+    @Test
+    fun `the app picker of a gesture is accessible`() {
+        showRoute()
+        open("Gestures")
+        repeat(4) { compose.onNodeWithText("Swipe right").performClick() }
+
+        compose.assertAccessible(48 * compose.density.density)
     }
 
     @Test

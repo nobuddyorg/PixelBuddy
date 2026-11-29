@@ -25,6 +25,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReport
 import io.github.nobuddyorg.pixelbuddy.core.data.donations.Coffee
 import io.github.nobuddyorg.pixelbuddy.core.data.donations.CoffeeShop
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.RenderTimings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetHeights
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetProvider
@@ -47,6 +48,9 @@ enum class SettingsPage {
     AppIconEditor,
     Apps,
     Gestures,
+
+    /** The app a gesture opens (#96), for the gesture in the settings' state. */
+    GestureApp,
     Notifications,
     Calendar,
     Widget,
@@ -67,6 +71,7 @@ enum class SettingsPage {
             when (this) {
                 Main -> Main
                 WeatherPlace, WeatherTap -> Weather
+                GestureApp -> Gestures
                 AppIconEditor -> AppIcons
                 Licenses, CrashReports, Coffee -> About
                 WidgetPicker -> Widget
@@ -177,6 +182,11 @@ sealed interface SettingsAction {
 
     /** Opens the system screen to turn the lock service on (#16). */
     data object TurnOnLockService : SettingsAction
+
+    /** Opens the app picker for [gesture]: its row cycled onto "Open an app", or opens one already (#96). */
+    data class ChooseGestureApp(
+        val gesture: Gesture,
+    ) : SettingsAction
 
     /** Opens the system screen to grant the notification access (#24). */
     data object AllowNotificationAccess : SettingsAction
@@ -328,7 +338,7 @@ private fun PageContent(
         }
 
         SettingsPage.Gestures -> {
-            GesturesPage(state.settings.gestures, state.lockServiceOn, update, onAction)
+            GesturesPage(state.settings.gestures, state.lockServiceOn, state.apps + state.hiddenApps, update, onAction)
         }
 
         SettingsPage.Wallpaper -> {
@@ -366,7 +376,12 @@ private fun PageContent(
         }
 
         // Shown by SettingsRoute, which holds their state.
-        SettingsPage.Icons, SettingsPage.AppIconEditor, SettingsPage.WeatherPlace, SettingsPage.WeatherTap -> {}
+        SettingsPage.Icons,
+        SettingsPage.AppIconEditor,
+        SettingsPage.WeatherPlace,
+        SettingsPage.WeatherTap,
+        SettingsPage.GestureApp,
+        -> {}
     }
 }
 
@@ -379,7 +394,7 @@ private val SettingsPage.title: Int
             SettingsPage.Icons, SettingsPage.AppIconEditor -> R.string.settings_icons
             SettingsPage.AppIcons -> R.string.icons_single_apps
             SettingsPage.Apps -> R.string.settings_apps
-            SettingsPage.Gestures -> R.string.settings_gestures
+            SettingsPage.Gestures, SettingsPage.GestureApp -> R.string.settings_gestures
             SettingsPage.Notifications -> R.string.settings_notifications
             SettingsPage.Calendar -> R.string.settings_calendar
             SettingsPage.Widget -> R.string.settings_widget
