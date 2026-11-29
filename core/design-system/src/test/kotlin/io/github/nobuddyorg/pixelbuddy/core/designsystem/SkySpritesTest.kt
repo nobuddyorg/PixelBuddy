@@ -106,13 +106,13 @@ class SkySpritesTest {
     }
 
     @Test
-    fun `the beam grows with its level, never more than 3 of 8 of its pixels`() {
-        val cone = SkySprites.pixels(SkySprite.Beam, 8).count { it != SkySprites.CLEAR }
-        val shown = (1..SkyMotion.BEAM_LEVELS).map { level -> SkySprites.pixels(SkySprite.Beam, level).count { it != 0 } }
+    fun `the beam is a cone that widens downwards, a faint veil at most`() {
+        val beam = SkySprites.pixels(SkySprite.Beam, SkyMotion.BEAM_LEVELS)
+        val widths = (0 until SkySprite.Beam.height).map { y -> (0 until 7).count { beam[y * 7 + it] != 0 } }
 
-        assertEquals(shown.sorted(), shown)
-        assertTrue(shown.first() > 0)
-        assertTrue(shown.last() <= cone * 3 / 8 + 1, "$shown of $cone")
+        assertEquals(widths.sorted(), widths)
+        assertTrue(widths.first() < widths.last())
+        assertTrue(SkyMotion.BEAM_LEVELS * SkySprites.BEAM_ALPHA <= 0.25f)
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -131,18 +131,24 @@ class SkySpritesTest {
 
         fun meanRow(color: Int) = aurora.indices.filter { aurora[it] == color }.map { it / width }.average()
         assertTrue(meanRow(1) > meanRow(2), "green is lower down")
-        // Wider, it is the same pattern stretched: its waves fit the width, so it moves round without a seam.
-        val column = { pixels: IntArray, x: Int -> (0 until height).count { pixels[it * width + x] != 0 } }
-        assertTrue(kotlin.math.abs(column(aurora, 0) - column(aurora, width - 1)) <= 6)
+        // Its waves fit the width, so it moves round without a seam: the last columns lead into the first ones like
+        // any others into their neighbours (4 apart, for the same dither).
+        fun column(x: Int) = (0 until height).count { aurora[it * width + x] != 0 }
+        val steps = (0 until width - 4).map { kotlin.math.abs(column(it + 4) - column(it)) }
+        (width - 4 until width).forEach { x ->
+            assertTrue(kotlin.math.abs(column((x + 4) % width) - column(x)) <= steps.max(), "column $x")
+        }
     }
 
     @Test
     fun `fog is thickest in its middle and thin at its edges`() {
         val fog = SkySprites.fogPixels(90, 20)
 
-        fun row(y: Int) = (0 until 90).count { fog[y * 90 + it] != SkySprites.CLEAR }
-        assertTrue(row(10) > row(1) && row(10) > row(18), "${(0 until 20).map(::row)}")
-        assertTrue(row(0) <= row(10) / 3 && row(19) <= row(10) / 3, "${(0 until 20).map(::row)}")
+        // In pairs of rows: ordered dithering lights the even rows first.
+        fun rows(y: Int) = (0 until 90).count { fog[y * 90 + it] != 0 || fog[(y + 1) * 90 + it] != 0 }
+        val thickness = (0 until 20 step 2).map(::rows)
+        assertTrue(rows(10) > rows(2) && rows(10) > rows(16), "$thickness")
+        assertTrue(rows(0) <= rows(10) / 3 && rows(18) <= rows(10) / 3, "$thickness")
         assertTrue(fog.count { it != 0 } < fog.size / 2)
     }
 

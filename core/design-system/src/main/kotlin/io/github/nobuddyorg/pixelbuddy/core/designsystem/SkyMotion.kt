@@ -45,7 +45,7 @@ internal enum class SkySprite(
     Beam(7, 8),
     Raindrop(1, 2),
     Snowflake(1, 1),
-    Leaf(2, 2),
+    Leaf(3, 2),
     Firefly(1, 1),
 }
 
@@ -565,11 +565,11 @@ internal object SkyMotion {
         for (i in 0 until count) {
             val period = MIN_GLOW_PERIOD + positive(hash(scene.seed, 71, i)) % (MAX_GLOW_PERIOD - MIN_GLOW_PERIOD + 1)
             val glow = ((step + positive(hash(scene.seed, 72, i))) % period).toInt()
-            // Dim, bright, dim, each for a few steps, then dark.
+            // Dim, bright for twice as long, dim, then dark.
             val level =
                 when (glow / GLOW_STEPS) {
-                    0, 2 -> 1
-                    1 -> 2
+                    0, 3 -> 1
+                    1, 2 -> 2
                     else -> continue
                 }
             val x0 = positive(hash(scene.seed, 73, i)) % max(1, area.width - FIREFLY_WANDER)

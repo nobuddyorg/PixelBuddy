@@ -409,9 +409,11 @@ class MovingSkyTest {
         assertTrue(changed(0 until band * 9 / 10) > 0.8f, "upper sky: ${changed(0 until band)}")
         assertTrue(changed(band + 8 until lit.height) < 0.02f, "lower sky: ${changed(band + 8 until lit.height)}")
         // Faint: at the top, the sky is about 12 % of the way to white.
-        val top = 0 until lit.height / 20
+        fun green(pixel: Int) = pixel shr 8 and 0xFF
         val brighter =
-            top.flatMap { y -> (0 until lit.width).map { x -> android.graphics.Color.green(lit.getPixel(x, y)) - android.graphics.Color.green(dark.getPixel(x, y)) } }
+            (0 until lit.height / 20).flatMap { y ->
+                (0 until lit.width).map { x -> green(lit.getPixel(x, y)) - green(dark.getPixel(x, y)) }
+            }
         assertTrue(brighter.average() in 15.0..35.0, "${brighter.average()}")
     }
 

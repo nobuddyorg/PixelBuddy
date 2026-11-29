@@ -282,9 +282,9 @@ private class SkyPainter(
                 SkySprite.ShootingStar -> dot(scope, sprite.x, sprite.y, tail(sprite.level))
                 SkySprite.Satellite -> dot(scope, sprite.x, sprite.y, SkySprites.StarBright)
                 SkySprite.Raindrop -> drop(scope, sprite)
-                SkySprite.Snowflake -> dot(scope, sprite.x, sprite.y, SkySprites.Snowflake)
+                SkySprite.Snowflake -> dot(scope, sprite.x, sprite.y, snow(sprite.y))
                 SkySprite.Leaf -> leaf(scope, sprite)
-                SkySprite.Firefly -> dot(scope, sprite.x, sprite.y, SkySprites.Firefly[sprite.level - 1])
+                SkySprite.Firefly -> dot(scope, sprite.x, sprite.y, firefly(sprite.level, sprite.y))
                 else -> image(scope, sprite)
             }
         }
@@ -329,15 +329,35 @@ private class SkyPainter(
         dot(scope, drop.x, drop.y + 1, SkySprites.Raindrop)
     }
 
-    /** Two pixels on a slant, which flips as it tumbles. */
+    /** Four pixels on a slant, which flips as it tumbles. */
     private fun leaf(
         scope: DrawScope,
         leaf: PlacedSprite,
     ) {
         val color = SkySprites.Leaves[leaf.level shr 1]
         val flipped = leaf.level and 1
-        dot(scope, leaf.x + flipped, leaf.y, color)
-        dot(scope, leaf.x + 1 - flipped, leaf.y + 1, color)
+        dot(scope, leaf.x + 1 - flipped, leaf.y, color)
+        dot(scope, leaf.x + 2 - flipped, leaf.y, color)
+        dot(scope, leaf.x + flipped, leaf.y + 1, color)
+        dot(scope, leaf.x + 1 + flipped, leaf.y + 1, color)
+    }
+
+    /** Snow and fireflies take the sky's colour where they are into account: worked out once per row. */
+    private val snowRows = arrayOfNulls<Color>(area.height)
+    private val fireflyRows = Array(2) { arrayOfNulls<Color>(area.height) }
+
+    private fun snow(y: Int): Color {
+        val row = y.coerceIn(0, area.height - 1)
+        return snowRows[row] ?: SkySprites.snowColor(Color(rows[row])).also { snowRows[row] = it }
+    }
+
+    private fun firefly(
+        level: Int,
+        y: Int,
+    ): Color {
+        val row = y.coerceIn(0, area.height - 1)
+        val colors = fireflyRows[level - 1]
+        return colors[row] ?: SkySprites.fireflyColor(level, Color(rows[row])).also { colors[row] = it }
     }
 
     private fun dot(
@@ -364,12 +384,16 @@ private class SkyPainter(
         // A cloud's colour depends on its row, so does every sprite's scanlines; the others only need the row's
         // evenness, which keeps the moving ones to a few bitmaps.
         val row = if (kind in CLOUDS || kind == SkySprite.Moon) sprite.y else sprite.y and 1
-        val key = (kind.ordinal.toLong() shl KIND_SHIFT) or (sprite.level.toLong() shl LEVEL_SHIFT) or row.toLong()
+        // The beam looks the same at every level, only fainter.
+        val level = if (kind == SkySprite.Beam) 0 else sprite.level
+        val key = (kind.ordinal.toLong() shl KIND_SHIFT) or (level.toLong() shl LEVEL_SHIFT) or row.toLong()
         val image = images.getOrPut(key) { render(sprite) }
         scope.drawImage(
             image,
             dstOffset = IntOffset(sprite.x * block, sprite.y * block),
             dstSize = IntSize(kind.width * block, kind.height * block),
+            // The beam is a faint veil that fades in and out.
+            alpha = if (kind == SkySprite.Beam) sprite.level * SkySprites.BEAM_ALPHA else 1f,
             filterQuality = FilterQuality.None,
         )
     }

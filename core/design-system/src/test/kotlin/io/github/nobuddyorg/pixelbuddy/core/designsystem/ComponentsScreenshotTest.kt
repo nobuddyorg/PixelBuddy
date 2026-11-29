@@ -277,7 +277,8 @@ class ComponentsScreenshotTest {
 
     @Test
     fun `moving sky at night, lively, with a shooting star`() {
-        val scene = SkyScene(moonPhase = 0.55f, lively = true, seed = 2)
+        // In spring: the seasons' elements have screenshots of their own.
+        val scene = SkyScene(moonPhase = 0.55f, season = SkySeason.Spring, lively = true, seed = 2)
         // A step in the middle of a shooting star's flight, with its whole tail.
         val step =
             (0L until 100_000L).first { s ->

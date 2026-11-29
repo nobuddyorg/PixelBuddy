@@ -45,14 +45,14 @@ internal object SkySprites {
     val Bird: Color = Color(0xFF1C1A2E)
 
     val Raindrop: Color = Color(0xFF4E5A80)
-    val Snowflake: Color = textSafe(Color(0xFFE8ECFF))
     val Leaves: List<Color> = listOf(textSafe(Color(0xFFE07A2E)), textSafe(Color(0xFF9A5A2A)))
 
-    /** A firefly glowing dim, then bright. */
-    val Firefly: List<Color> = listOf(Color(0xFF3E4420), textSafe(Color(0xFFB8D040)))
+    /** Snow and a firefly's glow are as light as [notBrighter] lets them be over the sky where they are. */
+    val Snow: Color = Color(0xFFF0F4FF)
+    val FireflyGlow: Color = Color(0xFFD8F060)
 
-    /** The aurora's green low down and its teal higher up. */
-    val Aurora: List<Color> = listOf(textSafe(Color(0xFF5CE89A)), textSafe(Color(0xFF4FC8D0)))
+    /** The aurora's green low down and its teal higher up: faint, well below [TEXT_SAFE_LUMINANCE]. */
+    val Aurora: List<Color> = listOf(Color(0xFF1A6446), Color(0xFF1A5666))
 
     /** The saucer: its dome, its body, its underside and its lights. */
     val UfoDome: Color = textSafe(Color(0xFF8FF0E0))
@@ -160,7 +160,7 @@ internal object SkySprites {
             ".ooooooo.",
         )
 
-    /** The beam's cone below the saucer; drawn dithered, so only some of its pixels show. */
+    /** The beam's cone below the saucer; drawn faintly, see [BEAM_ALPHA]. */
     private val Beam =
         shape(
             "b",
@@ -188,7 +188,7 @@ internal object SkySprites {
             SkySprite.Blimp -> Blimp
             SkySprite.PaperPlane -> PaperPlane
             SkySprite.Ufo -> Ufo
-            SkySprite.Beam -> dithered(Beam, sprite.width, BEAM_DENSITY * level)
+            SkySprite.Beam -> Beam
             else -> throw IllegalArgumentException("$sprite has no pixels of its own")
         }
 
@@ -254,7 +254,8 @@ internal object SkySprites {
                 val across = x.toFloat() / width
                 val bottom = base + height * AURORA_WAVE * sin(2 * PI * (waves * across + curtain / 3.0)).toFloat()
                 // Brighter rays here and there along the curtain.
-                val ray = RAY_FLOOR + (1 - RAY_FLOOR) * (0.5f + 0.5f * sin(2 * PI * AURORA_RAYS * across).toFloat())
+                val ray =
+                    RAY_FLOOR + (1 - RAY_FLOOR) * (0.5f + 0.5f * sin(2 * PI * AURORA_RAYS * across + curtain).toFloat())
                 for (y in 0 until height) {
                     val up = (bottom - y) / length
                     if (up < 0 || up >= 1) continue
@@ -318,6 +319,21 @@ internal object SkySprites {
         val pixels: IntArray,
     )
 
+    /** A snowflake over [sky], the sky's colour at its row: whitish, [notBrighter] than the sky. */
+    fun snowColor(sky: Color): Color = notBrighter(Snow, sky)
+
+    /**
+     * A firefly over [sky], the sky's colour at its row, glowing dim (1) or bright (2): yellowish green, [notBrighter]
+     * than the sky, so over a bright evening sky it is a speck of another colour rather than a dark one.
+     */
+    fun fireflyColor(
+        level: Int,
+        sky: Color,
+    ): Color {
+        val glow = notBrighter(FireflyGlow, sky)
+        return if (level >= 2) glow else mix(sky, glow, DIM_GLOW)
+    }
+
     /** A pixel of [band] over [sky], the sky's colour at its row: a faint tint, [notBrighter] than the sky. */
     fun rainbowColor(
         band: Int,
@@ -345,14 +361,7 @@ internal object SkySprites {
         x: Int,
         y: Int,
         density: Float,
-    ): Boolean = BAYER[y % BAYER.size][x % BAYER.size] < density * BAYER.size * BAYER.size
-
-    /** Every pixel of [shape] that shows at [density] (0 to 1), dithered. */
-    private fun dithered(
-        shape: IntArray,
-        width: Int,
-        density: Float,
-    ): IntArray = IntArray(shape.size) { i -> if (lit(i % width, i / width, density)) shape[i] else CLEAR }
+    ): Boolean = BAYER[y % BAYER.size][x % BAYER.size] + 0.5f < density * BAYER.size * BAYER.size
 
     /** A cloud's pixels, row by row: [CLEAR], [BODY] or [SHADE]. */
     fun cloudPixels(sprite: SkySprite): IntArray =
@@ -487,18 +496,21 @@ internal object SkySprites {
     /** A shade of a sprite's colour, for its darker parts. */
     private const val DARKER = 0.35f
 
-    /** The beam shows on this share of its pixels per level: at most 3 in 8, a faint veil. */
-    private const val BEAM_DENSITY = 0.125f
+    /** How opaque the beam is per level of its fade: a faint veil, at most a quarter. */
+    const val BEAM_ALPHA: Float = 0.08f
+
+    /** A dim firefly is half way from the sky to its glow. */
+    private const val DIM_GLOW = 0.5f
 
     private const val AURORA_CURTAINS = 2
-    private const val AURORA_BASE = 0.55f
-    private const val AURORA_STEP = 0.3f
-    private const val AURORA_WAVE = 0.12f
-    private const val AURORA_LENGTH = 0.5f
-    private const val AURORA_DENSITY = 0.6f
+    private const val AURORA_BASE = 0.5f
+    private const val AURORA_STEP = 0.35f
+    private const val AURORA_WAVE = 0.15f
+    private const val AURORA_LENGTH = 0.45f
+    private const val AURORA_DENSITY = 0.4f
     private const val AURORA_GREEN = 0.35f
-    private const val AURORA_RAYS = 9
-    private const val RAY_FLOOR = 0.45f
+    private const val AURORA_RAYS = 11
+    private const val RAY_FLOOR = 0.4f
 
     private val FOG = Color(0xFFA0A0B0)
     private const val FOG_TINT = 0.4f
