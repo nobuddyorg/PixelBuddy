@@ -118,9 +118,12 @@ class SettingsRepositoryTest {
             val renamed = key("renamed")
             settings.rename(renamed, "Trains")
             settings.rename(zug, "Train")
-            assertEquals(setOf(maps, zug, bahn, renamed), settings.storedApps())
+            val paused = key("paused")
+            settings.setLaunchPause(paused, on = true)
+            settings.setLaunchPause(zug, on = true)
+            assertEquals(setOf(maps, zug, bahn, renamed, paused), settings.storedApps())
 
-            settings.forget(setOf(maps, bahn, renamed))
+            settings.forget(setOf(maps, bahn, renamed, paused))
             settings.forget(emptySet())
 
             val after = settings.settings.first()
@@ -128,6 +131,7 @@ class SettingsRepositoryTest {
             assertEquals(emptySet(), after.hidden)
             assertEquals(emptyList(), after.iconOverrides)
             assertEquals(listOf(AppLabel(zug, "Train")), after.labels)
+            assertEquals(setOf(zug), after.launchPause.apps)
             assertEquals(null, after.weather.tapApp)
             // The swipe still opens an app, but none: home says so (#96). The double tap's app is still there.
             assertEquals(GestureAction.App, after.gestures.swipeLeft)
@@ -154,6 +158,31 @@ class SettingsRepositoryTest {
                 assertEquals(mapOf(maps to "Navi"), awaitItem())
                 settings.rename(maps, " ")
                 assertEquals(emptyMap(), awaitItem())
+                // Unchanged settings elsewhere don't emit again.
+                settings.addFavorite(zug)
+                expectNoEvents()
+            }
+            job.cancel()
+        }
+
+    @Test
+    fun `apps get a pause before opening and lose it again`() =
+        runTest {
+            val job = Job()
+            val settings = open(job)
+
+            settings.launchPause.test {
+                assertEquals(LaunchPauseSettings(), awaitItem())
+                settings.setLaunchPause(maps, on = true)
+                assertEquals(setOf(maps), awaitItem().apps)
+                settings.setLaunchPause(bahn, on = true)
+                assertEquals(setOf(maps, bahn), awaitItem().apps)
+                // Once is enough.
+                settings.setLaunchPause(maps, on = true)
+                settings.setLaunchPause(maps, on = false)
+                assertEquals(setOf(bahn), awaitItem().apps)
+                settings.update { it.copy(launchPause = it.launchPause.copy(length = PauseLength.Fifteen)) }
+                assertEquals(LaunchPauseSettings(setOf(bahn), PauseLength.Fifteen), awaitItem())
                 // Unchanged settings elsewhere don't emit again.
                 settings.addFavorite(zug)
                 expectNoEvents()

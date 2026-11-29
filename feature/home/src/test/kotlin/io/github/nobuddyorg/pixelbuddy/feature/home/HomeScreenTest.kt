@@ -49,6 +49,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -2251,6 +2252,18 @@ class HomeScreenTest {
         openMenu("Firefox")
 
         assertAccessible()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h693dp-560dpi", fontScale = 2f)
+    fun `the longest menu scrolls on a small screen with the largest font and display size`() {
+        // A favorite in the middle with the most shortcuts: every entry there is.
+        show(favorites = favorites, shortcuts = shortcutsOf("New tab", "New private tab", "Scan QR code", "History"))
+
+        openMenu("Firefox")
+        compose.onNodeWithText("History").assertIsDisplayed()
+
+        compose.onNodeWithText("► Uninstall").performScrollTo().assertIsDisplayed()
     }
 
     @Test

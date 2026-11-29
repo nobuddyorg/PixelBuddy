@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarInfo
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReport
@@ -48,7 +52,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyleSetting
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutline
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.LaunchPauseSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.PauseLength
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SizeStep
@@ -117,6 +123,7 @@ internal fun MainPage(
         stringResource(R.string.settings_apps_summary, state.favorites.size, state.hiddenApps.size),
     )
     Category(SettingsPage.Gestures, R.string.settings_gestures, stringResource(R.string.settings_gestures_summary))
+    Category(SettingsPage.LaunchPause, R.string.settings_launch_pause, launchPauseSummary(settings.launchPause))
     if (state.widget != null) {
         Category(
             SettingsPage.Widget,
@@ -521,6 +528,62 @@ internal fun GesturesPage(
     )
     if (gestures.usesLock && lockServiceOn != null) {
         LockServiceInfo(on = lockServiceOn, onTurnOn = { onAction(SettingsAction.TurnOnLockService) })
+    }
+}
+
+/** "Off" while no app has a pause before it opens (#98), else how many have one and how long it is. */
+@Composable
+private fun launchPauseSummary(pause: LaunchPauseSettings): String =
+    if (pause.apps.isEmpty()) {
+        stringResource(R.string.launch_pause_summary_off)
+    } else {
+        pluralStringResource(R.plurals.launch_pause_summary, pause.apps.size, pause.apps.size, pause.length.seconds)
+    }
+
+/**
+ * The pause before chosen apps open from home (#98): what it does and where it doesn't apply, how long it is, and
+ * every [apps] as a switch, hidden ones too. Those with a pause when the page opens come first; a switch doesn't
+ * move its row, so the next tap lands where the finger is. The long-press menu on home switches it too.
+ */
+@Composable
+internal fun LaunchPausePage(
+    pause: LaunchPauseSettings,
+    apps: List<LauncherApp>,
+    update: Update,
+) {
+    Column {
+        Spacer(Modifier.height(16.dp))
+        BasicText(stringResource(R.string.launch_pause_explanation), style = MutedStyle)
+        Spacer(Modifier.height(8.dp))
+        BasicText(stringResource(R.string.launch_pause_only_here), style = MutedStyle)
+        ChoiceRow(
+            label = stringResource(R.string.launch_pause_length),
+            options = PauseLength.entries,
+            selected = pause.length,
+            text = { stringResource(R.string.launch_pause_seconds, it.seconds) },
+            onSelect = { length -> update { it.copy(launchPause = it.launchPause.copy(length = length)) } },
+        )
+        SectionHeader(stringResource(R.string.launch_pause_apps))
+        // Fixed once per visit, also across a rotation: chosen apps only move up the next time.
+        val chosenFirst = rememberSaveable { ArrayList(pause.apps.map { it.id }) }
+        val locale = LocalConfiguration.current.locales[0]
+        val sorted =
+            remember(apps, locale, chosenFirst) {
+                val first = chosenFirst.toSet()
+                // As in the app list: hidden ones sort among the others.
+                AppSorter(locale).sort(apps).map { it.app }.sortedBy { it.key.id !in first }
+            }
+        sorted.forEach { app ->
+            key(app.key) {
+                ToggleRow(
+                    title = app.displayLabel(),
+                    checked = app.key in pause.apps,
+                    onChange = { on -> update { it.withLaunchPause(app.key, on) } },
+                    on = stringResource(R.string.toggle_on),
+                    off = stringResource(R.string.toggle_off),
+                )
+            }
+        }
     }
 }
 

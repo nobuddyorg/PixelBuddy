@@ -14,10 +14,17 @@ import android.os.Process
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -61,6 +68,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutline
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.PauseLength
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SizeStep
@@ -448,6 +456,94 @@ class SettingsScreenTest {
         compose.onNodeWithText("Tap to name it Firefox again").performScrollTo().performClick()
 
         assertEquals(listOf(AppLabel(junk.key, "Junk")), settings.value.labels)
+    }
+
+    // Pause before opening (#98)
+
+    @Test
+    fun `the pause before opening is off until apps are chosen, which come first the next time`() {
+        val maps = launcherApp("Maps")
+        val teams = launcherApp("Teams", work = true)
+        hidden.value = listOf(launcherApp("Bloat"))
+        showRoute(apps = listOf(launcherApp("Clock"), maps, teams))
+
+        compose.onNodeWithText("Pause before opening").performScrollTo().assertIsDisplayed()
+        open("Pause before opening")
+        compose
+            .onNodeWithText("Only for apps you open in PixelBuddy", substring = true)
+            .assertIsDisplayed()
+        // A hidden app is opened from the search, so it can have a pause too; it sorts among the others.
+        assertEquals(listOf("Bloat", "Clock", "Maps", "Teams (work)"), switchTitles())
+        compose.onNodeWithText("Bloat").performScrollTo().assertIsOff()
+        compose.onNodeWithText("Maps").performScrollTo().performClick()
+        compose.onNodeWithText("Teams (work)").performScrollTo().performClick()
+
+        assertEquals(setOf(maps.key, teams.key), settings.value.launchPause.apps)
+        // A switched row stays where it is, so a second tap lands on it again.
+        assertEquals(listOf("Bloat", "Clock", "Maps", "Teams (work)"), switchTitles())
+        compose.onNodeWithText("Maps").assertIsOn()
+        compose.onNodeWithText("Maps").performClick()
+        assertEquals(setOf(teams.key), settings.value.launchPause.apps)
+        compose.onNodeWithText("Maps").performClick()
+        assertEquals(listOf("Bloat", "Clock", "Maps", "Teams (work)"), switchTitles())
+
+        // Opened again, the chosen apps come first.
+        Espresso.pressBack()
+        open("Pause before opening")
+        assertEquals(listOf("Maps", "Teams (work)", "Bloat", "Clock"), switchTitles())
+        compose.onNodeWithText("Maps").performScrollTo().assertIsOn()
+    }
+
+    @Test
+    fun `the pause is 5 seconds long until another length is chosen, and the main page says so`() {
+        settings.value = Settings().withLaunchPause(launcherApp("Maps").key, on = true)
+        showRoute(apps = listOf(launcherApp("Maps")))
+
+        compose.onNodeWithText("1 app · 5 s").performScrollTo().assertIsDisplayed()
+        open("Pause before opening")
+        compose.onNodeWithText("5 s").assertIsSelected()
+        compose.onNodeWithText("15 s").performClick()
+
+        assertEquals(PauseLength.Fifteen, settings.value.launchPause.length)
+        Espresso.pressBack()
+        compose.onNodeWithText("1 app · 15 s").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `without apps the pause is off`() {
+        showRoute()
+
+        compose.onNodeWithText("Pause before opening").performScrollTo()
+        assertEquals(
+            listOf("Pause before opening", "Off"),
+            compose
+                .onNode(hasText("Pause before opening") and hasClickAction())
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.Text]
+                .map { it.text },
+        )
+    }
+
+    /** The titles of the switches on the page, top to bottom. */
+    private fun switchTitles(): List<String> =
+        compose
+            .onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+            .fetchSemanticsNodes()
+            .map { it.config[SemanticsProperties.Text].first().text }
+
+    @Test
+    fun `screenshot pause before opening`() {
+        showPage(
+            SettingsPage.LaunchPause,
+            sampleState.copy(
+                settings =
+                    sampleState.settings
+                        .withLaunchPause(launcherApp("Signal").key, on = true)
+                        .withLaunchPause(launcherApp("Bloat").key, on = true),
+                apps = listOf(launcherApp("Maps"), launcherApp("Signal"), launcherApp("Teams", work = true)),
+            ),
+        )
+        compose.onRoot().captureRoboImage("SettingsScreen_launch_pause.png")
     }
 
     // Gestures

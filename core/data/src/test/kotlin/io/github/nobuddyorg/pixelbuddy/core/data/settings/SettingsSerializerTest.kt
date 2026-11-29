@@ -37,6 +37,7 @@ class SettingsSerializerTest {
                     iconStyle = IconStyleSetting.of(IconPreset.Pocket),
                     iconOverrides = listOf(IconOverride(maps, IconStyleSetting.of(IconPreset.Mono))),
                     labels = listOf(AppLabel(teams, "Work chat")),
+                    launchPause = LaunchPauseSettings(setOf(maps, teams), PauseLength.Ten),
                     weather =
                         WeatherSettings(
                             enabled = true,
@@ -76,8 +77,24 @@ class SettingsSerializerTest {
             assertTrue(settings.gestures.searchButton)
             assertEquals(LastAppOutline.Red, settings.appearance.lastAppOutline)
             assertEquals(LastAppOutline.Red, Appearance().lastAppOutline)
-            // Nor names for apps (#99).
+            // Nor names for apps (#99), nor a pause before opening any (#98).
             assertEquals(emptyList(), settings.labels)
+            assertEquals(LaunchPauseSettings(), settings.launchPause)
+        }
+
+    @Test
+    fun `the pause before opening is off and 5 seconds long by default, its length stored by name`() =
+        runTest {
+            val serializer = SettingsSerializer()
+            assertEquals(emptySet(), Settings().launchPause.apps)
+            assertEquals(5, Settings().launchPause.length.seconds)
+
+            val json = serializer.write(Settings(launchPause = LaunchPauseSettings(length = PauseLength.Fifteen)))
+
+            assertTrue(""""length":"Fifteen"""" in json, json)
+            // A length from a newer version is the default one.
+            val newer = serializer.read("""{"version":1,"launchPause":{"length":"Minute"}}""")
+            assertEquals(LaunchPauseSettings(), newer.launchPause)
         }
 
     @Test

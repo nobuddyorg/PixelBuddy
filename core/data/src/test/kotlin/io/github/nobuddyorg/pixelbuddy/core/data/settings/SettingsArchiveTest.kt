@@ -85,6 +85,7 @@ class SettingsArchiveTest {
                 ).withIconOverride(maps, IconChoice(IconStyleSetting.of(IconPreset.Neon), image = picture))
                     .withIconOverride(bahn, IconChoice(layer = IconLayer.Monochrome))
                     .withLabel(AppKey("org.renamed", "org.renamed.Main", 0), "Trains")
+                    .withLaunchPause(AppKey("org.feed", "org.feed.Main", 0), on = true)
             val file = ByteArrayOutputStream().also { SettingsArchive.write(settings, store, it) }.toByteArray()
 
             val archive = assertIs<SettingsArchive.ReadResult.Read>(read(file)).archive
@@ -96,6 +97,8 @@ class SettingsArchiveTest {
             assertTrue(AppKey("org.renamed", "org.renamed.Main", 0) in restored.waitingApps)
             // The app a gesture opens (#96) waits for its install like the favorites.
             assertTrue(clock in restored.waitingApps)
+            // So does an app with a pause before it opens (#98).
+            assertTrue(AppKey("org.feed", "org.feed.Main", 0) in restored.waitingApps)
             assertEquals(80 / 80 * 32, newPhone.load(restored.iconOverrideFor(maps)!!.image!!, 32)!!.width)
         }
 

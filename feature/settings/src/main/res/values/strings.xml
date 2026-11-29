@@ -57,6 +57,18 @@
     <string name="settings_apps_summary">Favorites: %1$d · Hidden: %2$d</string>
     <string name="settings_gestures">Gestures</string>
     <string name="settings_gestures_summary">Swipes, double tap, long press</string>
+    <!-- A short pause before chosen apps open from home (#98). -->
+    <string name="settings_launch_pause">Pause before opening</string>
+    <string name="launch_pause_summary_off">Off</string>
+    <plurals name="launch_pause_summary">
+        <item quantity="one">%1$d app · %2$d s</item>
+        <item quantity="other">%1$d apps · %2$d s</item>
+    </plurals>
+    <string name="launch_pause_explanation">The apps you choose open only after a short pause, a moment to breathe. Then open the app or cancel. Choose them below or long-press an app on home: “Pause before opening”.</string>
+    <string name="launch_pause_only_here">Only for apps you open in PixelBuddy: notifications, other apps and other home apps open them as always.</string>
+    <string name="launch_pause_length">Length</string>
+    <string name="launch_pause_seconds">%1$d s</string>
+    <string name="launch_pause_apps">Apps</string>
     <string name="settings_wallpaper">Wallpaper &amp; background</string>
     <string name="settings_about_summary">Version %1$s · Licences · Crash reports</string>
 

@@ -51,6 +51,7 @@ enum class SettingsPage {
 
     /** The app a gesture opens (#96), for the gesture in the settings' state. */
     GestureApp,
+    LaunchPause,
     Notifications,
     Calendar,
     Widget,
@@ -94,7 +95,10 @@ data class SettingsState(
     val fontLicense: String? = null,
     /** Whether "Run setup again" is offered. */
     val canRunSetup: Boolean = true,
-    /** Every app, for choosing one to give its own icon; with [hiddenApps] also the ones renamed (#99). */
+    /**
+     * Every app, for choosing one to give its own icon; with [hiddenApps] also the ones renamed (#99) and those to
+     * pause before (#98).
+     */
     val apps: List<LauncherApp> = emptyList(),
     /** The outcome of the last export or import, as a message. */
     val backupMessage: Int? = null,
@@ -341,6 +345,10 @@ private fun PageContent(
             GesturesPage(state.settings.gestures, state.lockServiceOn, state.apps + state.hiddenApps, update, onAction)
         }
 
+        SettingsPage.LaunchPause -> {
+            LaunchPausePage(state.settings.launchPause, (state.apps + state.hiddenApps).distinctBy { it.key }, update)
+        }
+
         SettingsPage.Wallpaper -> {
             WallpaperPage(
                 appearance = state.settings.appearance,
@@ -395,6 +403,7 @@ private val SettingsPage.title: Int
             SettingsPage.AppIcons -> R.string.icons_single_apps
             SettingsPage.Apps -> R.string.settings_apps
             SettingsPage.Gestures, SettingsPage.GestureApp -> R.string.settings_gestures
+            SettingsPage.LaunchPause -> R.string.settings_launch_pause
             SettingsPage.Notifications -> R.string.settings_notifications
             SettingsPage.Calendar -> R.string.settings_calendar
             SettingsPage.Widget -> R.string.settings_widget
