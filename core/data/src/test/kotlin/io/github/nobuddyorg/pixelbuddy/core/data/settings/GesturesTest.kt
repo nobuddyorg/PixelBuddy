@@ -61,6 +61,19 @@ class GesturesTest {
         assertFalse(Gestures(swipeUp = GestureAction.Nothing, longPress = GestureAction.Search).opensSearch)
     }
 
+    @Test
+    fun `a gesture to the list of all apps doesn't count as opening the search, so the button stays`() {
+        // The A-to-Z list is an alternative to the search, not a way to it (#117).
+        val gestures = Gestures(swipeUp = GestureAction.AllApps, searchButton = false)
+
+        assertFalse(gestures.opensSearch)
+        assertTrue(gestures.showsSearchButton)
+        assertEquals(GestureAction.AllApps, gestures.action(Gesture.SwipeUp))
+        assertNull(gestures.app(Gesture.SwipeUp))
+        // With the double tap opening the search, the button may hide again.
+        assertFalse(gestures.copy(doubleTap = GestureAction.Search).showsSearchButton)
+    }
+
     // Sideways swipes and opening an app (#96)
 
     private val clock = AppKey("pkg.clock", "pkg.clock.Main", 0)

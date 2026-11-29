@@ -52,6 +52,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyleSetting
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutline
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutlineShape
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LaunchPauseSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkyMode
@@ -305,6 +306,16 @@ internal fun ClockPage(
             text = { stringResource(it.label) },
             onSelect = { outline -> update.appearance { it.copy(lastAppOutline = outline) } },
         )
+        // Rounded like the icons' plate, or square (#112); nothing to shape without an outline.
+        if (appearance.lastAppOutline != LastAppOutline.Off) {
+            ChoiceRow(
+                label = stringResource(R.string.last_app_outline_shape),
+                options = LastAppOutlineShape.entries,
+                selected = appearance.lastAppOutlineShape,
+                text = { stringResource(it.label) },
+                onSelect = { shape -> update.appearance { it.copy(lastAppOutlineShape = shape) } },
+            )
+        }
     }
     ListRow(
         title = stringResource(R.string.rail_size),
@@ -1293,6 +1304,13 @@ private val LastAppOutline.label: Int
             LastAppOutline.White -> R.string.last_app_outline_white
         }
 
+private val LastAppOutlineShape.label: Int
+    get() =
+        when (this) {
+            LastAppOutlineShape.Rounded -> R.string.last_app_outline_rounded
+            LastAppOutlineShape.Square -> R.string.last_app_outline_square
+        }
+
 private val LastAppPlacement.label: Int
     get() =
         when (this) {
@@ -1332,6 +1350,7 @@ private val GestureAction.label: Int
         when (this) {
             GestureAction.Nothing -> R.string.gesture_nothing
             GestureAction.Search -> R.string.gesture_search
+            GestureAction.AllApps -> R.string.gesture_all_apps
             GestureAction.Notifications -> R.string.gesture_notifications
             GestureAction.Settings -> R.string.gesture_settings
             GestureAction.Lock -> R.string.gesture_lock

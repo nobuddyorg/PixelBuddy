@@ -154,6 +154,7 @@ private fun Modifier.swipeAside(
 ): Modifier =
     pointerInput(offset) {
         val tracker = VelocityTracker()
+        val minVelocity = SwipeVelocity.toPx()
         detectDragGestures(
             orientationLock = Orientation.Horizontal,
             onDragStart = { down, _, _ ->
@@ -163,7 +164,7 @@ private fun Modifier.swipeAside(
             onDragEnd = { up ->
                 tracker.addPointerInputChange(up)
                 val velocity = tracker.calculateVelocity()
-                if (MediaSwipe.hides(offset.value, velocity, size.width.toFloat(), SWIPE_VELOCITY)) {
+                if (MediaSwipe.hides(offset.value, velocity, size.width.toFloat(), minVelocity)) {
                     onHide()
                     scope.launch { offset.snapTo(0f) }
                 } else {

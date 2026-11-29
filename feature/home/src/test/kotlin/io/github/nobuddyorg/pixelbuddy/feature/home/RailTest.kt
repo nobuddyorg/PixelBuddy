@@ -1,5 +1,6 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
+import androidx.compose.ui.unit.dp
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -58,12 +59,41 @@ class RailTest {
 
     @Test
     fun `the wave is stepped and flat with reduced motion`() {
-        assertEquals(2f, Rail.waveScale(0f))
-        assertEquals(2f, Rail.waveScale(-0.9f))
-        assertEquals(1.5f, Rail.waveScale(1.2f))
-        assertEquals(1.25f, Rail.waveScale(-2.5f))
-        assertEquals(1f, Rail.waveScale(3f))
-        assertTrue((-10..10).all { Rail.waveScale(it / 2f, reducedMotion = true) == 1f })
+        assertEquals(2f, Rail.waveScale(0))
+        assertEquals(1.5f, Rail.waveScale(1))
+        assertEquals(1.5f, Rail.waveScale(-1))
+        assertEquals(1.25f, Rail.waveScale(-2))
+        assertEquals(1f, Rail.waveScale(3))
+        assertEquals(1f, Rail.waveScale(-20))
+        assertTrue((-10..10).all { Rail.waveScale(it, reducedMotion = true) == 1f })
+    }
+
+    @Test
+    fun `wherever the finger is, only the selected letter is at the largest size`() {
+        // 28 cells of 10 px; the finger at every tenth of a cell, also on letters without apps (#113).
+        (0 until 2800).map { it / 10f }.forEach { y ->
+            val selected = Rail.nearestActive(Rail.indexAt(y, 280f, entries.size), entries)!!
+            val scales = entries.indices.map { Rail.waveScale(it - selected) }
+
+            assertEquals(1, scales.count { it == scales.max() }, "at $y: $scales")
+            assertEquals(selected, scales.indexOf(scales.max()), "at $y")
+            // Its neighbours step down from it, the same above and below.
+            if (selected in 2 until entries.size - 2) {
+                assertEquals(scales[selected - 1], scales[selected + 1])
+                assertTrue(scales[selected - 2] < scales[selected - 1])
+            }
+        }
+    }
+
+    @Test
+    fun `the letters reach half into the back strip, never closer than 4 dp to the edge`() {
+        // 3-button navigation: no strip, the letters 4 dp from the edge as before.
+        assertEquals(4.dp, Rail.lettersInset(0.dp))
+        assertEquals(4.dp, Rail.lettersInset(20.dp))
+        // Gesture navigation: the letters' centres on the strip's inner edge, 20 dp closer to the edge than beside it.
+        assertEquals(10.dp, Rail.lettersInset(30.dp))
+        assertEquals(28.dp, Rail.lettersInset(48.dp))
+        assertEquals(Rail.WIDTH / 2, 48.dp - Rail.lettersInset(48.dp))
     }
 
     @Test

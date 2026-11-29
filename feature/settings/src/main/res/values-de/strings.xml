@@ -132,6 +132,9 @@
     <string name="last_app_outline_yellow">Gelb</string>
     <string name="last_app_outline_cyan">Cyan</string>
     <string name="last_app_outline_white">Weiß</string>
+    <string name="last_app_outline_shape">Form des Rahmens</string>
+    <string name="last_app_outline_rounded">Abgerundet</string>
+    <string name="last_app_outline_square">Eckig</string>
     <string name="rail_size">Buchstaben am Rand</string>
     <string name="rail_only_while_touched">Alphabet nur bei Berührung</string>
     <string name="rail_only_while_touched_summary">Die Buchstaben bleiben verborgen, bis du den rechten Rand des Startbildschirms berührst</string>
@@ -163,6 +166,7 @@
     <string name="gesture_long_press_forced">Öffnet die Einstellungen, solange kein Wischen es tut</string>
     <string name="gesture_nothing">Nichts</string>
     <string name="gesture_search">Suche</string>
+    <string name="gesture_all_apps">Alle Apps</string>
     <string name="gesture_notifications">Benachrichtigungen</string>
     <string name="gesture_settings">Einstellungen</string>
     <string name="gesture_lock">Bildschirm sperren</string>

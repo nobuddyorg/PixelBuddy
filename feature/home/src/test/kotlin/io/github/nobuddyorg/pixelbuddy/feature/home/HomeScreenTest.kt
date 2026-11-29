@@ -14,6 +14,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -24,6 +25,9 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -64,6 +68,8 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeWithVelocity
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -98,6 +104,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutlineShape
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TemperatureUnit
@@ -293,13 +300,18 @@ class HomeScreenTest {
         }
     }
 
-    /** Sends the window insets of [type] to home, as the system does with gesture navigation or the keyboard. */
+    /**
+     * Sends the window insets of [type] (and of the [more] types) to home, as the system does with gesture navigation,
+     * 3-button navigation or the keyboard.
+     */
     private fun dispatchInsets(
         type: Int,
         insets: Insets,
+        vararg more: Pair<Int, Insets>,
     ) {
         val view = checkNotNull(composeView)
         val builder = WindowInsetsCompat.Builder().setInsets(type, insets)
+        more.forEach { (other, otherInsets) -> builder.setInsets(other, otherInsets) }
         if (type == WindowInsetsCompat.Type.ime()) builder.setVisible(type, true)
         compose.runOnUiThread { ViewCompat.dispatchApplyWindowInsets(view, builder.build()) }
         compose.waitForIdle()
@@ -1396,23 +1408,94 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `with gesture navigation the letters keep out of the back strip but the edge still works`() {
+    fun `with gesture navigation the letters reach half into the back strip and the edge still works`() {
         show(favorites = favorites)
         val density = compose.density.density
         dispatchInsets(WindowInsetsCompat.Type.systemGestures(), Insets.of(0, 0, (30 * density).roundToInt(), 0))
 
-        // The letters stay 4 dp left of the 30 dp strip, where a finger on them can move left freely (#69).
+        // The letters' centres on the inner edge of the 30 dp strip, 10 dp from the screen edge (#112); before, they
+        // kept 4 dp left of the strip.
         val rail = compose.onNodeWithContentDescription("Alphabet").fetchSemanticsNode().boundsInRoot
         val width =
             compose
                 .onRoot()
                 .fetchSemanticsNode()
                 .size.width
-        assertEquals(width - 34 * density, rail.right, 1f)
+        assertEquals(width - 10 * density, rail.right, 1f)
+        assertEquals(width - 30 * density, rail.center.x, 1f)
         val s = edgeOf("S")
         compose.onRoot().performTouchInput { click(s) }
 
         railState("S")
+    }
+
+    @Test
+    fun `on the letters' half in the back strip a touch waits as beside them, on the other half it selects at once`() {
+        show(favorites = favorites)
+        val density = compose.density.density
+        dispatchInsets(WindowInsetsCompat.Type.systemGestures(), Insets.of(0, 0, (30 * density).roundToInt(), 0))
+        val rail = compose.onNodeWithContentDescription("Alphabet").fetchSemanticsNode().boundsInRoot
+
+        fun at(
+            key: String,
+            x: Float = rail.right - 5 * density,
+        ) = Offset(x, rail.top + (Rail.KEYS.indexOf(key) + 0.5f) * rail.height / Rail.KEYS.size)
+
+        // On M's outer half, in the strip: not on down, and a sideways swipe from there is Back (#84, #112).
+        compose.onRoot().performTouchInput { down(at("M")) }
+        railState("Favorites")
+        compose.onRoot().performTouchInput {
+            repeat(3) { moveBy(Offset(-40f, 0f)) }
+            up()
+        }
+        railState("Favorites")
+        backButton().assertDoesNotExist()
+
+        // Up or down first, it scrubs; a tap selects.
+        val cell = at("B").y - at("A").y
+        compose.onRoot().performTouchInput {
+            down(at("A"))
+            repeat(5) { moveBy(Offset(0f, cell)) }
+        }
+        railState("F")
+        compose.onRoot().performTouchInput { up() }
+        compose.onNode(hasText("F") and isHeading()).assertIsDisplayed()
+        compose.onRoot().performTouchInput { click(at("S")) }
+        railState("S")
+
+        // On the letters' inner half, out of the strip, a touch selects on down, as always.
+        backButton().performClick()
+        compose.onRoot().performTouchInput { down(at("M", x = rail.left + 5 * density)) }
+        railState("M")
+        compose.onRoot().performTouchInput { up() }
+    }
+
+    @Test
+    fun `with the navigation bar at the side the letters keep by it, and a touch on them selects at once`() {
+        show(favorites = favorites)
+        val density = compose.density.density
+        // 3-button navigation in landscape: the bar on the right is the system's gesture strip too, and home already
+        // keeps off it. No Back strip is over home.
+        val bar = Insets.of(0, 0, (48 * density).roundToInt(), 0)
+        dispatchInsets(WindowInsetsCompat.Type.navigationBars(), bar, WindowInsetsCompat.Type.systemGestures() to bar)
+
+        // 4 dp from the bar; before, they kept 28 dp off it, as if a Back strip lay over home (#112).
+        val rail = compose.onNodeWithContentDescription("Alphabet").fetchSemanticsNode().boundsInRoot
+        val width =
+            compose
+                .onRoot()
+                .fetchSemanticsNode()
+                .size.width
+        assertEquals(width - (48 + 4) * density, rail.right, 1f)
+        // On the letters' outer half too, a touch selects on down: there is no Back to leave the touch to.
+        val m =
+            Offset(
+                rail.right - 5 * density,
+                rail.top + (Rail.KEYS.indexOf("M") + 0.5f) * rail.height / Rail.KEYS.size,
+            )
+        compose.onRoot().performTouchInput { down(m) }
+        railState("M")
+        compose.onRoot().performTouchInput { up() }
     }
 
     // The keyboard and home (#85)
@@ -1585,7 +1668,7 @@ class HomeScreenTest {
             )
         }
         assertEquals(listOf("Spotify", "Signal", "Firefox", "Maps"), appRowLabels())
-        compose.onNodeWithText("Spotify  Last used").assertIsDisplayed()
+        compose.onNode(hasText("Spotify") and hasText("Last used", substring = true)).assertIsDisplayed()
         assertEquals(OutlineRed, colourLeftOfIcon("Spotify"))
         compose.onRoot().captureRoboImage("HomeScreen_last_app.png")
 
@@ -1605,6 +1688,8 @@ class HomeScreenTest {
 
     // The outline of the last started app (#93)
 
+    private var outlineShape by mutableStateOf(LastAppOutlineShape.Rounded)
+
     private fun showLastApp(
         last: LauncherApp,
         outline: Color?,
@@ -1620,8 +1705,24 @@ class HomeScreenTest {
             favoriteLabels = favoriteLabels,
             lastApp = last,
             lastAppOutline = outline,
+            lastAppOutlineShape = outlineShape,
             notifications = notifications,
         )
+    }
+
+    /** The colour at [x], [y] from the top left corner of [label]'s icon, in px. */
+    private fun colourAtIcon(
+        label: String,
+        x: Float,
+        y: Float,
+    ): Color {
+        val row = compose.onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot
+        val icon = with(compose.density) { iconSidePx(48.dp.toPx(), IconPreset.Default.style) }
+        val top = row.center.y - icon / 2f
+        return compose
+            .onRoot()
+            .captureToImage()
+            .toPixelMap()[(row.left + x).toInt(), (top + y).toInt()]
     }
 
     /** The colour just left of [label]'s icon, in the middle of where the outline's left side is. */
@@ -1638,7 +1739,7 @@ class HomeScreenTest {
     fun `screenshot last used outline off`() {
         showLastApp(app("Spotify"), outline = null)
 
-        compose.onNodeWithText("Spotify  Last used").assertIsDisplayed()
+        compose.onNode(hasText("Spotify") and hasText("Last used", substring = true)).assertIsDisplayed()
         assertNotEquals(OutlineRed, colourLeftOfIcon("Spotify"))
         compose.onRoot().captureRoboImage("HomeScreen_last_app_no_outline.png")
     }
@@ -1652,6 +1753,22 @@ class HomeScreenTest {
         assertEquals(OutlineRed, colourLeftOfIcon("Firefox"))
         assertNotEquals(OutlineRed, colourLeftOfIcon("Signal"))
         compose.onRoot().captureRoboImage("HomeScreen_last_app_favorite.png")
+    }
+
+    @Test
+    fun `the outline's corners are rounded like the icon, or square`() {
+        // Its top left corner, a line in from the frame's outer corner (2 dp line, 2 dp gap).
+        val corner = with(compose.density) { -3.dp.toPx() }
+        showLastApp(app("Firefox"), outline = OutlineRed)
+
+        // Rounded by default, around the plate's corners (#112): nothing in the outer corner, the frame further in.
+        assertNotEquals(OutlineRed, colourAtIcon("Firefox", corner, corner))
+        assertEquals(OutlineRed, colourLeftOfIcon("Firefox"))
+
+        outlineShape = LastAppOutlineShape.Square
+        compose.waitForIdle()
+        assertEquals(OutlineRed, colourAtIcon("Firefox", corner, corner))
+        compose.onRoot().captureRoboImage("HomeScreen_last_app_square.png")
     }
 
     @Test
@@ -1671,6 +1788,231 @@ class HomeScreenTest {
         backButton().performClick()
         openSearch()
         assertNotEquals(OutlineRed, colourLeftOfIcon("Firefox"))
+    }
+
+    // Long names (#114)
+
+    private val longApps =
+        AppSorter(Locale.GERMANY).sort(
+            listOf(
+                app("Proton Authenticator"),
+                app("Microsoft Authenticator"),
+                app("Bundesagentur für Arbeit Jobsuche"),
+                app("Unternehmensportal Verwaltung", work = true),
+                app("Signal"),
+            ),
+        )
+
+    /** How the text [text] (the name or the marks after it, unmerged) is laid out. */
+    private fun layoutOf(text: String): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onNode(hasText(text), useUnmergedTree = true).performSemanticsAction(
+            SemanticsActions.GetTextLayoutResult,
+        ) { it(results) }
+        return results.single()
+    }
+
+    /** [name] is on one line, in full or ending in "…", never cut in the middle of a word. */
+    private fun assertNameFits(name: String) {
+        val layout = layoutOf(name)
+        assertEquals(1, layout.lineCount, name)
+        if (layout.hasVisualOverflow) assertTrue(layout.isLineEllipsized(0), "$name is cut without …")
+    }
+
+    /** The [marks] after a name show in full, on screen, and end before [end]. */
+    private fun assertMarksShown(
+        marks: String,
+        end: Dp,
+    ) {
+        compose.onNode(hasText(marks), useUnmergedTree = true).assertIsDisplayed()
+        val layout = layoutOf(marks)
+        assertFalse(layout.hasVisualOverflow, marks)
+        val right = compose.onNode(hasText(marks), useUnmergedTree = true).getBoundsInRoot().right
+        assertTrue(right <= end, "$marks end at $right, after $end")
+    }
+
+    @Test
+    fun `long names end in an ellipsis before their marks, which always show`() {
+        compose.setContent {
+            HomeScreen(
+                home =
+                    HomeApps(
+                        listOf(app("Proton Authenticator"), app("Unternehmensportal Verwaltung", work = true)),
+                        longApps,
+                    ),
+                onAppClick = { _, _ -> },
+                onAppAction = {},
+                onOpenSettings = {},
+                icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
+                lastApp = app("Bundesagentur für Arbeit Jobsuche"),
+                lastAppOutline = OutlineRed,
+            )
+        }
+
+        // Before, a name wrapped at its first space and only that line showed: "Proton", without the marks.
+        assertTrue(layoutOf("Proton Authenticator").getLineEnd(0, visibleEnd = true) > "Proton ".length)
+        listOf("Proton Authenticator", "Unternehmensportal Verwaltung", "Bundesagentur für Arbeit Jobsuche").forEach {
+            assertNameFits(it)
+        }
+        assertTrue(layoutOf("Bundesagentur für Arbeit Jobsuche").isLineEllipsized(0))
+        val rail = compose.onNodeWithContentDescription("Alphabet").getBoundsInRoot().left
+        assertMarksShown("  Last used", end = rail)
+        assertMarksShown("  Work", end = rail)
+        compose.onRoot().captureRoboImage("HomeScreen_long_names.png")
+    }
+
+    @Test
+    fun `while reordering the favorites a long name ends in an ellipsis too`() {
+        val long = app("Bundesagentur für Arbeit Jobsuche")
+        show(apps = longApps, favorites = listOf(long, app("Signal")))
+
+        openMenu(long.label)
+        compose.onNodeWithText("Reorder favorites", substring = true).performClick()
+
+        assertNameFits(long.label)
+        assertTrue(layoutOf(long.label).isLineEllipsized(0))
+        compose.onNodeWithContentDescription("Move ${long.label}").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `long names in the German search keep their marks and details`() {
+        show(
+            apps = longApps.filterNot { it.app.label.startsWith("Unternehmensportal") },
+            hidden = longApps.filter { it.app.label.startsWith("Unternehmensportal") },
+            moreResults = { query ->
+                if (query.isEmpty()) {
+                    emptyList()
+                } else {
+                    listOf(
+                        SearchHit(
+                            key = "jobsuche/new",
+                            kind = HitKind.Shortcut,
+                            label = "Neue Bewerbung anlegen und senden",
+                            detail = "Bundesagentur für Arbeit Jobsuche",
+                            open = {},
+                        ),
+                    )
+                }
+            },
+        )
+        compose.onNodeWithText("▲ SUCHEN").performClick()
+        searchField().performTextInput("un")
+
+        // A hidden app of the work profile: both marks after its name (#114), also in German.
+        compose.onNodeWithContentDescription("Unternehmensportal Verwaltung, Arbeitsprofil").assertIsDisplayed()
+        assertNameFits("Unternehmensportal Verwaltung")
+        assertTrue(layoutOf("Unternehmensportal Verwaltung").isLineEllipsized(0))
+        // Within the search's 32 dp margin.
+        assertMarksShown("  Arbeit  Ausgeblendet", end = compose.onRoot().getBoundsInRoot().right - 32.dp)
+        // A shortcut: its long label ends in "…", the app after it stays. Both too long: each gets half and ends in
+        // "…".
+        assertNameFits("Neue Bewerbung anlegen und senden")
+        assertTrue(layoutOf("Neue Bewerbung anlegen und senden").isLineEllipsized(0))
+        compose.onNode(hasText("  Bundesagentur für Arbeit Jobsuche"), useUnmergedTree = true).assertIsDisplayed()
+        assertTrue(layoutOf("  Bundesagentur für Arbeit Jobsuche").isLineEllipsized(0))
+        compose.onRoot().captureRoboImage("HomeScreen_long_names_de.png")
+    }
+
+    @Test
+    fun `a short name leaves the marks after it all the room it doesn't need`() {
+        show(
+            moreResults = { query ->
+                if (query.isEmpty()) {
+                    emptyList()
+                } else {
+                    listOf(
+                        SearchHit(
+                            key = "authenticator/scan",
+                            kind = HitKind.Shortcut,
+                            label = "Scan",
+                            detail = "Microsoft Authenticator",
+                            open = {},
+                        ),
+                    )
+                }
+            },
+        )
+        openSearch()
+        searchField().performTextInput("sc")
+
+        // Before, the app got half the row however short the label: "Scan  Microsoft Auth…" with room left (#114).
+        assertFalse(layoutOf("Scan").hasVisualOverflow)
+        assertMarksShown("  Microsoft Authenticator", end = compose.onRoot().getBoundsInRoot().right - 32.dp)
+    }
+
+    // The list of all apps by gesture (#117)
+
+    @Test
+    fun `a gesture opens the list of all apps at the top, and the search button stays`() {
+        show(favorites = favorites, gestures = Gestures(swipeUp = GestureAction.AllApps, searchButton = false))
+        // Another way to the apps, not the search: "▲ Search" stays (#90).
+        searchButton().assertIsDisplayed()
+        // The list was left further down before.
+        tapRail("T")
+        backButton().performClick()
+
+        compose.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.4f) }
+
+        searchField().assertDoesNotExist()
+        backButton().assertIsDisplayed()
+        assertEquals(allLabels.take(appRowLabels().size), appRowLabels())
+        compose.onNode(hasText("A") and isHeading()).assertIsDisplayed()
+        railState("A")
+        searchButton().assertIsDisplayed()
+        backButton().performClick()
+        assertEquals(favorites.map { it.label }, appRowLabels())
+    }
+
+    @Test
+    fun `a double tap can open the list of all apps too`() {
+        show(favorites = favorites, gestures = Gestures(doubleTap = GestureAction.AllApps))
+
+        compose.onRoot().performTouchInput { doubleClick(Offset(width / 2f, height * 0.8f)) }
+
+        backButton().assertIsDisplayed()
+        railState("A")
+    }
+
+    // Reaching the search by swiping up (#112)
+
+    @Test
+    fun `a light tick once letting go opens the search`() {
+        val ticks = mutableListOf<HapticFeedbackType>()
+        val haptics =
+            object : HapticFeedback {
+                override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                    ticks += hapticFeedbackType
+                }
+            }
+        compose.setContent {
+            CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+                HomeScreen(
+                    home = HomeApps(favorites, sampleApps),
+                    onAppClick = { _, _ -> },
+                    onAppAction = {},
+                    onOpenSettings = {},
+                )
+            }
+        }
+
+        // 120 px is short of the swipe distance (64 dp, 168 px): no tick yet.
+        compose.onRoot().performTouchInput {
+            down(Offset(centerX, height * 0.6f))
+            repeat(3) { moveBy(Offset(0f, -40f)) }
+        }
+        compose.waitForIdle()
+        assertEquals(emptyList(), ticks)
+        compose.onRoot().performTouchInput { repeat(3) { moveBy(Offset(0f, -40f)) } }
+        compose.waitForIdle()
+        assertEquals(listOf(HapticFeedbackType.GestureThresholdActivate), ticks)
+        // Further up, nothing more; letting go opens the search.
+        compose.onRoot().performTouchInput {
+            repeat(3) { moveBy(Offset(0f, -40f)) }
+            up()
+        }
+        searchField().assertIsFocused()
+        assertEquals(listOf(HapticFeedbackType.GestureThresholdActivate), ticks)
     }
 
     @Test
@@ -1894,6 +2236,47 @@ class HomeScreenTest {
         searchField().assertIsFocused()
     }
 
+    // The fling speed is in dp, the same on every screen (#112).
+
+    /**
+     * A flick up on the header, steadily [dpPerSecond] quick from down to up. Its 60 ms are far short of the swipe
+     * distance: only the speed counts.
+     */
+    private fun flickUp(dpPerSecond: Float) {
+        compose.onRoot().performTouchInput {
+            down(Offset(centerX, height * 0.12f))
+            // A move every 10 ms.
+            repeat(6) { moveBy(Offset(0f, -dpPerSecond * density / 100f), delayMillis = 10) }
+            up()
+        }
+    }
+
+    /** Slower than 500 dp/s a flick springs back, quicker it opens the search. */
+    private fun assertFlickSpeed() {
+        show(favorites = favorites)
+
+        flickUp(438f)
+        searchField().assertDoesNotExist()
+        searchButton().assertIsDisplayed()
+
+        flickUp(533f)
+        searchField().assertIsFocused()
+    }
+
+    @Test
+    fun `a flick opens the search from 500 dp per second`() {
+        // 533 dp/s is 1400 px/s here: it took 1500 px/s before.
+        assertFlickSpeed()
+    }
+
+    @Test
+    @Config(qualifiers = "+xhdpi")
+    fun `on a screen of another density a flick takes as many dp per second`() {
+        assertEquals(2f, compose.density.density)
+        // 533 dp/s is only 1066 px/s here.
+        assertFlickSpeed()
+    }
+
     @Test
     fun `without favorites a hint explains how to add one`() {
         show()
@@ -2001,7 +2384,7 @@ class HomeScreenTest {
         openSearch()
         assertFalse(hasApp("Signal"))
         searchField().performTextInput("sig")
-        compose.onNodeWithText("Signal  Hidden").assertIsDisplayed()
+        compose.onNode(hasText("Signal") and hasText("Hidden", substring = true)).assertIsDisplayed()
         openMenu("Signal")
         compose.onNodeWithText("Hide", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Add to favorites", substring = true).assertDoesNotExist()
