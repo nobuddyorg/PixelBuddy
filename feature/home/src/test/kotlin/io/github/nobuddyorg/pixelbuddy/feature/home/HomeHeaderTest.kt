@@ -9,11 +9,16 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.provider.AlarmClock
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -21,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -58,9 +64,10 @@ class HomeHeaderTest {
         is24Hour: Boolean = true,
         onClockClick: () -> Unit = {},
         onDateClick: () -> Unit = {},
+        onBatteryClick: (() -> Unit)? = null,
     ) = compose.setContent {
         Box(Modifier.background(PixelBuddyColors.Navy).padding(24.dp)) {
-            HomeHeader(FRIDAY_EVENING, is24Hour, battery, onClockClick, onDateClick)
+            HomeHeader(FRIDAY_EVENING, is24Hour, battery, onClockClick, onDateClick, onBatteryClick = onBatteryClick)
         }
     }
 
@@ -84,6 +91,54 @@ class HomeHeaderTest {
 
         assertEquals(1, clock)
         assertEquals(1, date)
+    }
+
+    @Test
+    fun `the battery opens its usage`() {
+        var opened = 0
+        show(onBatteryClick = { opened++ })
+
+        val battery = compose.onNodeWithContentDescription("Battery 58%")
+        battery.performClick()
+
+        assertEquals(1, opened)
+        battery.assert(
+            SemanticsMatcher("opens the battery usage") {
+                it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open battery usage"
+            },
+        )
+    }
+
+    @Test
+    fun `without a tap action the battery is only read out`() {
+        show()
+
+        compose
+            .onNodeWithContentDescription("Battery 58%")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnClick))
+    }
+
+    @Test
+    fun `the header is accessible`() {
+        show(onBatteryClick = {})
+
+        compose.assertAccessible(48 * compose.density.density)
+    }
+
+    @Test
+    fun `battery usage intent, or the settings`() {
+        app.openBatteryUsage()
+        assertEquals(Intent.ACTION_POWER_USAGE_SUMMARY, shadowOf(app).nextStartedActivity.action)
+
+        val noBatteryPage =
+            object : ContextWrapper(app) {
+                override fun startActivity(intent: Intent) {
+                    if (intent.action == Intent.ACTION_POWER_USAGE_SUMMARY) throw ActivityNotFoundException()
+                    super.startActivity(intent)
+                }
+            }
+        noBatteryPage.openBatteryUsage()
+        assertEquals(Settings.ACTION_SETTINGS, shadowOf(app).nextStartedActivity.action)
     }
 
     @Test
@@ -151,6 +206,96 @@ class HomeHeaderTest {
         val started = shadowOf(app).nextStartedActivity
         assertEquals(clock, started.component?.packageName ?: started.`package`)
         assertEquals(Intent.ACTION_MAIN, started.action)
+    }
+
+    /** A calendar app that takes the calendar provider's links, with a start screen of its own. */
+    private fun installCalendar(pkg: String) {
+        val packages = shadowOf(app.packageManager)
+        val view = ComponentName(pkg, "$pkg.View")
+        val main = ComponentName(pkg, "$pkg.Main")
+        packages.addActivityIfNotPresent(view)
+        packages.addIntentFilterForActivity(
+            view,
+            IntentFilter(Intent.ACTION_VIEW).apply {
+                addCategory(Intent.CATEGORY_DEFAULT)
+                addDataScheme("content")
+                addDataAuthority("com.android.calendar", null)
+            },
+        )
+        packages.addActivityIfNotPresent(main)
+        packages.addIntentFilterForActivity(
+            main,
+            IntentFilter(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
+            },
+        )
+    }
+
+    private val eventLink = Intent(Intent.ACTION_VIEW, "content://com.android.calendar/events/7".toUri())
+
+    @Test
+    fun `a calendar app known to open dates gets the date`() {
+        installCalendar("com.google.android.calendar")
+
+        app.openCalendar()
+
+        val started = shadowOf(app).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, started.action)
+        assertEquals("content://com.android.calendar/time", started.data.toString().substringBeforeLast('/'))
+    }
+
+    @Test
+    fun `other calendar apps open at their start screen, without a link they may not understand`() {
+        // Proton Calendar takes the link but says "Invalid link to the event" (#88).
+        val proton = "me.proton.android.calendar"
+        installCalendar(proton)
+
+        app.openCalendar()
+
+        val started = shadowOf(app).nextStartedActivity
+        assertEquals(Intent.ACTION_MAIN, started.action)
+        assertEquals(proton, started.component?.packageName ?: started.`package`)
+        assertEquals(null, started.data)
+    }
+
+    @Test
+    fun `the next event opens the same way`() {
+        val proton = "me.proton.android.calendar"
+        installCalendar(proton)
+
+        app.openInCalendar(eventLink)
+
+        val started = shadowOf(app).nextStartedActivity
+        assertEquals(Intent.ACTION_MAIN, started.action)
+        assertEquals(proton, started.component?.packageName ?: started.`package`)
+    }
+
+    @Test
+    fun `a known calendar app gets the event itself`() {
+        installCalendar("com.samsung.android.calendar")
+
+        app.openInCalendar(eventLink)
+
+        val started = shadowOf(app).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, started.action)
+        assertEquals(eventLink.data, started.data)
+    }
+
+    @Test
+    fun `without any calendar app the link goes out, or else to any calendar app`() {
+        val noLinkApp =
+            object : ContextWrapper(app) {
+                override fun startActivity(intent: Intent) {
+                    if (intent.action == Intent.ACTION_VIEW) throw ActivityNotFoundException()
+                    super.startActivity(intent)
+                }
+            }
+
+        noLinkApp.openInCalendar(eventLink)
+
+        val started = shadowOf(app).nextStartedActivity
+        assertEquals(Intent.ACTION_MAIN, started.action)
+        assertEquals(setOf(Intent.CATEGORY_APP_CALENDAR), started.selector?.categories)
     }
 
     @Test

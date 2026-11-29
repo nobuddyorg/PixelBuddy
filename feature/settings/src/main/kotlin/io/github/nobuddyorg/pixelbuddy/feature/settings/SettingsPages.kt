@@ -45,6 +45,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyleSetting
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutline
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
@@ -272,6 +273,16 @@ internal fun ClockPage(
         subtitle = stringResource(appearance.lastApp.label),
         onClick = { update.appearance { it.copy(lastApp = it.lastApp.next()) } },
     )
+    // Only while home marks the last started app at all (#93).
+    if (appearance.lastApp != LastAppPlacement.Off) {
+        ChoiceRow(
+            label = stringResource(R.string.last_app_outline),
+            options = LastAppOutline.entries,
+            selected = appearance.lastAppOutline,
+            text = { stringResource(it.label) },
+            onSelect = { outline -> update.appearance { it.copy(lastAppOutline = outline) } },
+        )
+    }
     ListRow(
         title = stringResource(R.string.rail_size),
         subtitle = stringResource(appearance.railSize.label),
@@ -433,6 +444,22 @@ internal fun GesturesPage(
         }
     }
     SectionHeader(stringResource(R.string.search_section))
+    ToggleRow(
+        title = stringResource(R.string.search_button),
+        subtitle =
+            stringResource(
+                // Turned off, but no gesture opens the search: it stays, so the search can be reached (#90).
+                if (!gestures.searchButton && gestures.showsSearchButton) {
+                    R.string.search_button_forced
+                } else {
+                    R.string.search_button_summary
+                },
+            ),
+        checked = gestures.searchButton,
+        onChange = { on -> update.gestures { it.copy(searchButton = on) } },
+        on = stringResource(R.string.toggle_on),
+        off = stringResource(R.string.toggle_off),
+    )
     ToggleRow(
         title = stringResource(R.string.search_shortcuts),
         subtitle = stringResource(R.string.search_shortcuts_summary),
@@ -1061,6 +1088,16 @@ private val Sky.label: Int
             Sky.Forest -> R.string.sky_forest
             Sky.Ocean -> R.string.sky_ocean
             Sky.Mono -> R.string.sky_mono
+        }
+
+private val LastAppOutline.label: Int
+    get() =
+        when (this) {
+            LastAppOutline.Off -> R.string.last_app_outline_off
+            LastAppOutline.Red -> R.string.last_app_outline_red
+            LastAppOutline.Yellow -> R.string.last_app_outline_yellow
+            LastAppOutline.Cyan -> R.string.last_app_outline_cyan
+            LastAppOutline.White -> R.string.last_app_outline_white
         }
 
 private val LastAppPlacement.label: Int

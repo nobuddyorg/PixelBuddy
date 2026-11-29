@@ -90,6 +90,12 @@
     <string name="last_app_off">Off</string>
     <string name="last_app_top">Above the favorites</string>
     <string name="last_app_bottom">Below the favorites</string>
+    <string name="last_app_outline">Outline of the last started app</string>
+    <string name="last_app_outline_off">Off</string>
+    <string name="last_app_outline_red">Red</string>
+    <string name="last_app_outline_yellow">Yellow</string>
+    <string name="last_app_outline_cyan">Cyan</string>
+    <string name="last_app_outline_white">White</string>
     <string name="rail_size">Alphabet letters on the side</string>
     <string name="rail_only_while_touched">Alphabet only while touched</string>
     <string name="rail_only_while_touched_summary">The letters stay hidden until you touch the right edge of home</string>
@@ -161,6 +167,9 @@
     <string name="notification_access_restricted">If Android says the setting is restricted: Settings → Apps → PixelBuddy → ⋮ → Allow restricted settings, then try again.</string>
     <string name="gesture_double_tap">Double tap on empty space</string>
     <string name="search_section">Search</string>
+    <string name="search_button">Show “▲ Search” at the bottom</string>
+    <string name="search_button_summary">Off: the gesture still opens the search</string>
+    <string name="search_button_forced">Shown anyway: no gesture opens the search</string>
     <string name="search_shortcuts">Shortcuts in the search</string>
     <string name="search_shortcuts_summary">Finds the apps\' shortcuts, e.g. “New tab”; needs PixelBuddy as the home app</string>
     <string name="search_settings">Settings in the search</string>

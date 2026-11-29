@@ -101,9 +101,10 @@ internal const val ALL_APPS = "all"
  *
  * The list shows the favorites. A rail letter shows every app, scrolled to that letter, with a back button; there
  * the list scrolls freely and swipes do nothing, until ★, the back button, a tap on empty space, Back or Home
- * ([resetKey] changes) go back to the favorites. "Search" opens the search with the keyboard. On the favorites,
- * swipes up and down and a long press on empty space do what [gestures] say; a swipe follows the finger and acts on
- * release. [onOpenNotifications] opens the notification shade and returns false if it can't, then the search opens
+ * ([resetKey] changes) go back to the favorites. "Search" opens the search with the keyboard, unless
+ * [Gestures.showsSearchButton] hides it (#90); TalkBack then has a Search action. On the favorites, swipes up and
+ * down and a long press on empty space do what [gestures] say; a swipe follows the finger and acts on release.
+ * [onOpenNotifications] opens the notification shade and returns false if it can't, then the search opens
  * instead. A double tap does nothing unless [gestures] give it an action, so single
  * taps aren't delayed. [onLock] locks the screen (#16). Tapping an app starts it, a long press opens its menu
  * ([AppMenu]). TalkBack always offers opening the settings, and locking when a gesture locks.
@@ -140,13 +141,22 @@ fun HomeScreen(
     railOnlyWhileTouched: Boolean = false,
     /** What else the search finds for a query: shortcuts, contacts, settings pages (#69). */
     moreResults: @Composable (String) -> List<SearchHit> = { emptyList() },
-    /** The last started app, shown with the favorites (above them if [lastAppOnTop]), marked as such (#69). */
+    /**
+     * The last started app, shown with the favorites (above them if [lastAppOnTop]) unless it is one, marked as such
+     * (#69).
+     */
     lastApp: LauncherApp? = null,
     lastAppOnTop: Boolean = true,
+    /**
+     * The outline around the [lastApp]'s icon, in its own row or among the favorites, and the colour of its "Last
+     * used" mark (#93); null: no outline, the mark in the accent colour.
+     */
+    lastAppOutline: Color? = null,
 ) {
     val title = stringResource(R.string.home_screen_title)
     val openSettingsLabel = stringResource(R.string.home_open_settings)
     val lockLabel = stringResource(R.string.home_lock_screen)
+    val searchLabel = stringResource(R.string.home_search)
     val openSettings by rememberUpdatedState(onOpenSettings)
     // Rail.FAVORITES, ALL_APPS or SEARCH; Home (a new resetKey) goes back to the favorites.
     var view by rememberSaveable(resetKey) { mutableStateOf(Rail.FAVORITES) }
@@ -237,11 +247,17 @@ fun HomeScreen(
 
     val hiddenKeys = remember(home.hidden) { home.hidden.mapTo(HashSet()) { it.app.key } }
     val entry: SearchEntry = { rowId, app, highlight, top ->
+        val lastRow = rowId.startsWith(LAST_ROW)
         AppEntry(
             app = app,
             home = home,
             hidden = app.key in hiddenKeys,
-            note = if (rowId.startsWith(LAST_ROW)) stringResource(R.string.home_last_app) else null,
+            note = if (lastRow) stringResource(R.string.home_last_app) else null,
+            // A favorite that was started last has no row of its own: its icon gets the outline instead (#93).
+            outline =
+                lastAppOutline?.takeIf {
+                    lastRow || (rowId.startsWith(FAVORITE_ROW) && app.key == lastApp?.key)
+                },
             showLabel = favoriteLabels || !rowId.startsWith(FAVORITE_ROW),
             menuOpen = rowId == menuRow,
             icon = icon,
@@ -292,15 +308,27 @@ fun HomeScreen(
                         openSettings()
                         true
                     }
-                    if (gestures.usesLock) {
-                        customActions =
-                            listOf(
-                                CustomAccessibilityAction(lockLabel) {
-                                    onLock()
-                                    true
-                                },
-                            )
-                    }
+                    val actions =
+                        buildList {
+                            if (gestures.usesLock) {
+                                add(
+                                    CustomAccessibilityAction(lockLabel) {
+                                        onLock()
+                                        true
+                                    },
+                                )
+                            }
+                            // Without "▲ Search" a swipe opens the search, which is hard with TalkBack (#90).
+                            if (!gestures.showsSearchButton) {
+                                add(
+                                    CustomAccessibilityAction(searchLabel) {
+                                        view = SEARCH
+                                        true
+                                    },
+                                )
+                            }
+                        }
+                    if (actions.isNotEmpty()) customActions = actions
                 },
     ) {
         DitheredSky(Modifier.fillMaxSize())
@@ -367,17 +395,21 @@ fun HomeScreen(
                                         Modifier.weight(1f),
                                     ) { view = Rail.FAVORITES }
                                 }
-                                BottomButton(
-                                    "▲ " +
-                                        stringResource(
-                                            if (armed) R.string.home_search_release else R.string.home_search,
-                                        ).uppercase(),
-                                    Modifier.weight(1f).graphicsLayer {
-                                        // The button rises with an upward swipe that pulls the search in.
-                                        translationY = -pull.value / 2
-                                    },
-                                    color = if (armed) PixelBuddyTheme.style.accent else PixelBuddyColors.Text,
-                                ) { view = SEARCH }
+                                // Hidden as chosen while a gesture opens the search (#90); the row then takes
+                                // no height on the favorites.
+                                if (gestures.showsSearchButton) {
+                                    BottomButton(
+                                        "▲ " +
+                                            stringResource(
+                                                if (armed) R.string.home_search_release else R.string.home_search,
+                                            ).uppercase(),
+                                        Modifier.weight(1f).graphicsLayer {
+                                            // The button rises with an upward swipe that pulls the search in.
+                                            translationY = -pull.value / 2
+                                        },
+                                        color = if (armed) PixelBuddyTheme.style.accent else PixelBuddyColors.Text,
+                                    ) { view = SEARCH }
+                                }
                             }
                         }
                     }
@@ -672,12 +704,14 @@ private fun AppEntry(
     showLabel: Boolean = true,
     hidden: Boolean = false,
     note: String? = null,
+    outline: Color? = null,
 ) {
     AppRow(
         app = app,
         showLabel = showLabel,
         hidden = hidden,
         note = note,
+        outline = outline,
         icon = { icon(app) },
         onClick = { from -> onAppClick(app, from) },
         onLongClick = { onMenu(app) },
@@ -727,6 +761,8 @@ private fun AppRow(
     hidden: Boolean = false,
     /** A small mark after the name, e.g. "Last used". */
     note: String? = null,
+    /** A frame around the icon in this colour, also for the [note] (#93); null for none. */
+    outline: Color? = null,
 ) {
     // Where the icon is, so the app can open out of it.
     var iconBounds by remember { mutableStateOf<IntRect?>(null) }
@@ -760,7 +796,11 @@ private fun AppRow(
                 .then(if (top) Modifier.background(PixelBuddyTheme.style.accent.copy(alpha = 0.16f)) else Modifier)
                 .padding(vertical = 4.dp),
     ) {
-        Box(Modifier.onGloballyPositioned { iconBounds = it.boundsInWindow().roundToIntRect() }) { icon() }
+        Box(
+            Modifier
+                .onGloballyPositioned { iconBounds = it.boundsInWindow().roundToIntRect() }
+                .then(if (outline != null) Modifier.pixelOutline(outline) else Modifier),
+        ) { icon() }
         val style = PixelText.body
         val badge = SpanStyle(color = PixelBuddyTheme.style.accent, fontSize = PixelText.small.fontSize)
         val matched = SpanStyle(color = PixelBuddyTheme.style.accent)
@@ -776,7 +816,7 @@ private fun AppRow(
                         if (hidden) {
                             withStyle(badge) { append("  $hiddenLabel") }
                         }
-                        note?.let { withStyle(badge) { append("  $it") } }
+                        note?.let { withStyle(badge.copy(color = outline ?: badge.color)) { append("  $it") } }
                     },
                 style = style,
                 maxLines = 1,
