@@ -100,7 +100,7 @@
     <string name="usage_access_still_on">Der Zugriff auf Nutzungsdaten ist noch erlaubt. Solange Zeitlimits aus sind, liest PixelBuddy nichts; du kannst ihn in den Android-Einstellungen zurücknehmen.</string>
     <string name="usage_access_open">Zugriff auf Nutzungsdaten öffnen</string>
     <string name="usage_access_dialog_title">Zugriff auf Nutzungsdaten erlauben?</string>
-    <string name="usage_access_dialog_text">Zeitlimits brauchen den Zugriff auf Nutzungsdaten von Android. Schalte ihn auf dem nächsten Bildschirm für PixelBuddy ein. PixelBuddy liest nur die heutige Zeit deiner Apps, auf dem Telefon, und speichert, protokolliert oder sendet sie nie.</string>
+    <string name="usage_access_dialog_text">Zeitlimits brauchen den Zugriff auf Nutzungsdaten von Android. Damit kann PixelBuddy sehen, wann und wie lange du jede App nutzt.\n\nPixelBuddy liest nur die heutige Zeit deiner Apps, für die Zeitlimits, solange der Startbildschirm oder die Seite Zeitlimits zu sehen ist. Die Zeiten werden nie gespeichert, protokolliert, gesendet oder geteilt.\n\nWenn du zustimmst, öffnet sich der Zugriff auf Nutzungsdaten von Android: Schalte ihn dort für PixelBuddy ein.</string>
     <string name="limit_minutes">%1$d Min.</string>
     <string name="limit_hours">%1$d Std.</string>
     <string name="limit_hours_minutes">%1$d Std. %2$d Min.</string>
@@ -331,9 +331,10 @@
     <string name="notification_access_restricted">Android nennt das vielleicht eine eingeschränkte Einstellung, weil PixelBuddy nicht aus einem Store kommt. Dann:\n1. App-Info öffnen.\n2. Menü ⋮ (oben rechts) → Eingeschränkte Einstellungen zulassen antippen und bestätigen.\n3. Zurückkommen und den Zugriff erneut erlauben.</string>
     <string name="notification_access_app_info">App-Info öffnen</string>
     <string name="notification_access_open">Benachrichtigungszugriff öffnen</string>
-    <string name="notification_access_dialog_title">Benachrichtigungszugriff erlauben?</string>
-    <string name="notification_access_dialog_text">Benachrichtigungspunkte und Mediensteuerung brauchen den Benachrichtigungszugriff von Android. Schalte ihn auf dem nächsten Bildschirm für PixelBuddy ein. PixelBuddy hält Benachrichtigungen nur im Speicher, solange sie angezeigt werden: Sie werden nie gespeichert, protokolliert oder gesendet.</string>
-    <string name="notification_access_dialog_later">Nicht jetzt</string>
+    <string name="notification_access_dialog_title">Zugriff auf Benachrichtigungen erlauben?</string>
+    <string name="notification_access_dialog_text">Benachrichtigungspunkte und Mediensteuerung brauchen den Benachrichtigungszugriff von Android. Damit kann PixelBuddy alle Benachrichtigungen lesen (App, Titel und Text) und sehen, was gerade läuft.\n\nPixelBuddy nutzt sie nur für die Punkte, die neueste Benachrichtigung im Menü einer App und die Mediensteuerung. Sie bleiben nur im Speicher, solange sie zu sehen sind, und werden nie gespeichert, protokolliert, gesendet oder geteilt.\n\nWenn du zustimmst, öffnet sich der Benachrichtigungszugriff von Android: Schalte ihn dort für PixelBuddy ein.</string>
+    <string name="access_dialog_agree">Zustimmen und Einstellungen öffnen</string>
+    <string name="access_dialog_decline">Nein, danke</string>
     <string name="gesture_double_tap">Doppelt auf freie Fläche tippen</string>
     <string name="settings_home_search">Suche auf dem Startbildschirm</string>
     <string name="search_button">„▲ Suchen“ unten anzeigen</string>
@@ -353,6 +354,8 @@
     <string name="lock_service_explanation">Android lässt Apps den Bildschirm nur über einen Bedienungshilfen-Dienst sperren. Der Sperrdienst von PixelBuddy macht nichts anderes: Er bekommt keine Bedienungshilfen-Ereignisse und sieht weder den Bildschirm noch deine Eingaben oder andere Apps. Entsperren per Fingerabdruck und Gesicht funktioniert weiter. Er schaltet sich selbst aus, sobald keine Geste mehr sperrt.</string>
     <string name="lock_service_turn_on">In den Bedienungshilfen einschalten</string>
     <string name="lock_service_restricted">Dort Installierte Apps (oder Heruntergeladene Apps) → PixelBuddy-Sperre öffnen. Meldet Android eine eingeschränkte Einstellung: Einstellungen → Apps → PixelBuddy → ⋮ → Eingeschränkte Einstellungen zulassen, dann erneut versuchen.</string>
+    <string name="lock_service_dialog_title">PixelBuddy-Sperre einschalten?</string>
+    <string name="lock_service_dialog_text">Android lässt eine App den Bildschirm nur über einen Bedienungshilfen-Dienst sperren. Die PixelBuddy-Sperre ist so ein Dienst und macht nichts anderes: Sie sperrt den Bildschirm, wenn du auf dem Startbildschirm die Sperrgeste nutzt.\n\nSie bekommt keine Bedienungshilfen-Ereignisse und kann weder den Bildschirm noch deine Eingaben oder andere Apps lesen. Sie hat also keine Daten, die sie speichern, protokollieren, senden oder teilen könnte. Entsperren per Fingerabdruck und Gesicht funktioniert weiter.\n\nWenn du zustimmst, öffnen sich die Bedienungshilfen von Android: Schalte dort die PixelBuddy-Sperre ein. Sie schaltet sich selbst aus, sobald keine Geste mehr sperrt.</string>
 
     <string name="sky_title">Himmelsfarben</string>
     <string name="sky_dusk">Abend</string>
@@ -386,7 +389,7 @@
     <string name="wallpaper_sync_summary">Setzt den Himmel bei jeder Änderung neu als Hintergrundbild, auch einen Himmel, der dem Sonnenstand folgt (beim Zurückkehren zum Startbildschirm).</string>
 
     <string name="source_code">Quellcode</string>
-    <string name="privacy">Datenschutz</string>
+    <string name="privacy">Datenschutzerklärung</string>
     <string name="privacy_summary">Was PixelBuddy nutzt und warum</string>
     <string name="coffee_title">Spendier mir einen Kaffee ☕</string>
     <string name="coffee_through_play">Über Google Play</string>

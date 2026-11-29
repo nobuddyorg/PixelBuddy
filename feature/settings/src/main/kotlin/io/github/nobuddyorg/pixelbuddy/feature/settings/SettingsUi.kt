@@ -28,6 +28,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -433,7 +434,10 @@ internal fun ExactValueRow(
     }
 }
 
-/** A question over the screen: [onConfirm] or [onCancel]; a tap outside cancels. */
+/**
+ * A question over the screen: [onConfirm] or [onCancel]; a tap outside cancels. It scrolls when it doesn't fit, e.g.
+ * a long explanation at a large font (#75).
+ */
 @Composable
 internal fun ConfirmDialog(
     title: String,
@@ -456,8 +460,11 @@ internal fun ConfirmDialog(
             modifier =
                 Modifier
                     .padding(32.dp)
+                    // A tap on the question itself, e.g. while reading it, isn't a tap outside.
+                    .pointerInput(Unit) { detectTapGestures {} }
                     .background(PixelBuddyColors.Navy)
                     .border(3.dp, TextColor)
+                    .verticalScroll(rememberScrollState())
                     .padding(24.dp)
                     .semantics { paneTitle = title },
         ) {

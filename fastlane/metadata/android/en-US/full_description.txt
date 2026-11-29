@@ -1,0 +1,51 @@
+PixelBuddy turns your home screen into a calm, retro pixel-art game screen: a big pixel clock, your battery as a game-style HP bar, a dithered sunset sky and every app icon redrawn in pixels or neon lines.
+
+PixelBuddy is a launcher: after installing, choose it as your home app. Your apps, notifications and lock screen stay as they are, and you can switch back at any time.
+
+HOME
+• Big pixel clock, date, battery as an HP bar and optional weather
+• Your favorite apps, and an alphabet rail by the screen edge to jump to any app
+• Long-press an app for its shortcuts, to hide, move or rename it, or to give it its own icon
+
+SEARCH
+• Swipe up and type: finds apps, their shortcuts, settings pages and, if you allow it, contacts
+• Forgives missing accents and matches word starts and initials
+• Nothing found? Search the web instead
+
+PIXEL ICONS
+• Every icon pixelated in one of five presets or drawn as glowing neon lines
+• Your own style from the live editor; single apps can get their own style, a picture or a name
+
+YOUR LOOK
+• Accent colours, six sky gradients or a sky that follows the sun
+• Dithering, CRT scanlines, clock, text and icon sizes
+• The sky as your wallpaper, also on the lock screen
+• A moving sky if you like: drifting clouds, twinkling stars, the moon in its real phase, and birds, a rare UFO, the weather and the seasons
+• For tinkerers: exact sizes, margins and gaps, and text and clock colours that stay readable on every sky
+
+EXTRAS, ALL OFF UNTIL YOU TURN THEM ON
+• Notification dots on the icons, with the newest notification in the app's menu
+• Music controls on home
+• Your next calendar event under the date
+• One widget next to your favorites
+• Gestures: double tap to lock the screen, swipe sideways to open an app you choose
+• A short breathing pause before chosen apps open
+• Daily time limits for the apps you choose
+• Focus mode: pause distracting apps for a while or on a schedule, with a pixel countdown
+
+PRIVATE AND LIGHT ON THE BATTERY
+• No ads, no tracking, no accounts
+• PixelBuddy itself sends no telemetry and goes online only for the optional weather
+• PixelBuddy itself runs no background work
+• Notifications, app usage, calendar events and contacts are read on the phone only and never stored or sent
+
+ACCESS YOU ALLOW IN ANDROID'S SETTINGS
+Some extras need an access that Android gives only in its own settings. PixelBuddy explains each one and asks for your consent first; if you say no, nothing changes.
+• Locking the screen: Android allows this only through an accessibility service. "PixelBuddy lock" does nothing else: it receives no accessibility events, can't see the screen or what you type, and collects no data.
+• Notification dots and music controls: notification access, used only to show them.
+• Time limits: usage access, used only to read today's time of your apps.
+
+FREE AND OPEN SOURCE
+PixelBuddy is free and open source under the MIT License: github.com/nobuddyorg/PixelBuddy. There is nothing to unlock. If you like it, you can buy the developer a coffee in Settings → About. Google Play handles the payment, and a coffee unlocks nothing.
+
+In English and German. Needs Android 10 or newer.

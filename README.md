@@ -72,8 +72,9 @@ as they are. It only replaces the look of the home screen and the app list, and 
   music controls, your next calendar event, one widget, double tap to lock the screen, swipe sideways to open an app
   you choose, a short breathing pause before chosen apps open, daily time limits for apps you choose, a focus mode
   that pauses distracting apps for a while or on a schedule, with a pixel countdown.
-- **Private by design:** no tracking, no ads, no accounts. The only network access is the optional weather. Details in
-  [PRIVACY.md](PRIVACY.md).
+- **Private by design:** no tracking, no ads, no accounts. PixelBuddy's only network access is the optional weather.
+  Extras that need an access Android gives in its own settings (the lock service, notification access, usage access)
+  say what it reads and ask you first. Details in [PRIVACY.md](PRIVACY.md).
 - **Light on the battery:** no background work, no services running when you don't look at it.
 - **Accessible:** TalkBack labels, large touch targets, tested with large fonts and display sizes.
 
@@ -178,9 +179,10 @@ Each swipe (up, down, left, right), the double tap and the long press can open t
 notifications, the settings or an app you choose, or lock the screen: Settings → Gestures. The ▲ Search button (it stays
 while no gesture opens the search) and what the search finds besides apps (shortcuts, settings pages, contacts, the
 web) are under Settings → Search on home. Sideways swipes work on the favorites, not from the screen edges (that's
-Android's Back). Locking the screen needs PixelBuddy's lock service, an accessibility service that does nothing else
-(see [PRIVACY.md](PRIVACY.md)). Focus mode, like the pause before opening, only works where PixelBuddy opens apps (home,
-the list, the search, gestures, shortcuts): notifications, widgets, recent apps and other home apps still open them.
+Android's Back). Locking the screen needs PixelBuddy's lock service, an accessibility service that does nothing else:
+the settings explain it and ask before Android's accessibility settings open (see [PRIVACY.md](PRIVACY.md)). Focus
+mode, like the pause before opening, only works where PixelBuddy opens apps (home, the list, the search, gestures,
+shortcuts): notifications, widgets, recent apps and other home apps still open them.
 
 </details>
 
@@ -212,14 +214,15 @@ search, notification dots or time limits ask only when you turn them on. The ful
 [PRIVACY.md](PRIVACY.md#permissions).
 
 **Music controls or notification dots show nothing?** They need Android's notification access: Settings →
-Notifications & media explains it and opens Android's page for it; home says so below the date while it's missing.
-Installed the APK from GitHub on Android 13 or newer? Android may call it a restricted setting: App info → ⋮ → Allow
-restricted settings, then allow the access again. Some apps, such as some video apps, don't tell Android what they
-play, so no controls show for them.
+Notifications & media explains it and, once you agree, opens Android's page for it; home says so below the date while
+it's missing. Installed the APK from GitHub on Android 13 or newer? Android may call it a restricted setting: App info
+→ ⋮ → Allow restricted settings, then allow the access again. Some apps, such as some video apps, don't tell Android
+what they play, so no controls show for them.
 
-**Time limits show nothing?** They need Android's usage access: Settings → Time limits explains it and opens Android's
-page for it; home says so below the date while it's missing. On an APK from GitHub, Android 13 or newer may call it a
-restricted setting too (see above). Apps in a work profile can't get a limit: Android keeps their use apart.
+**Time limits show nothing?** They need Android's usage access: Settings → Time limits explains it and, once you
+agree, opens Android's page for it; home says so below the date while it's missing. On an APK from GitHub, Android 13
+or newer may call it a restricted setting too (see above). Apps in a work profile can't get a limit: Android keeps
+their use apart.
 
 **Will it drain my battery?** No. It runs nothing in the background; weather is only refreshed when the home screen
 opens. The optional moving sky only moves while you look at home, a few steps a second, and stands still in battery
@@ -275,4 +278,5 @@ setup, and the checks CI runs.
 | [PRIVACY.md](PRIVACY.md) | What data PixelBuddy uses and sends (almost nothing) |
 | [SECURITY.md](SECURITY.md) | Supported versions and how to report a vulnerability privately |
 | [docs/RELEASING.md](docs/RELEASING.md) | Release workflow, signing key, APK size budget (maintainers) |
+| [docs/PLAY.md](docs/PLAY.md) | Google Play listing, policy forms, accessibility declaration (maintainers) |
 | [LICENSE](LICENSE) | MIT |

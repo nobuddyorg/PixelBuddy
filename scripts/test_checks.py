@@ -1,4 +1,4 @@
-"""Tests for the CI benchmark checks: python3 -m unittest discover -s scripts"""
+"""Tests for the CI check scripts (benchmarks, store listing): python3 -m unittest discover -s scripts"""
 import importlib.util
 import json
 import pathlib
@@ -18,6 +18,7 @@ def script(name):
 check_startup = script("check-startup")
 check_frames = script("check-frames")
 check_memory = script("check-memory")
+check_listing = script("check-listing")
 
 
 class Results:
@@ -132,6 +133,67 @@ class MemoryTest(CheckTest):
     def test_a_missing_result_fails(self):
         r = self.results([])
         self.assertFalse(check_memory.check(r.results, {})[0])
+
+
+class ListingTest(unittest.TestCase):
+    """The store listing (#75): both locales, three texts each, within Play's limits."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = pathlib.Path(folder.name)
+        for locale in check_listing.LOCALES:
+            self.write(locale, "title.txt", "PixelBuddy: Retro Launcher\n")
+            self.write(locale, "short_description.txt", "A calm pixel-art home screen • no ads → no tracking\n")
+            self.write(locale, "full_description.txt", "PixelBuddy is a launcher.\n\n• Home\n• Search\n")
+
+    def write(self, locale, name, text):
+        (self.root / locale).mkdir(exist_ok=True)
+        (self.root / locale / name).write_text(text, encoding="utf-8")
+
+    def test_a_valid_listing_passes(self):
+        ok, lines = check_listing.check(self.root)
+        self.assertTrue(ok)
+        self.assertIn("Store listing en-US: title 26/30", lines[0])
+
+    def test_play_limits_count_characters_without_surrounding_whitespace(self):
+        self.write("en-US", "title.txt", "x" * 30 + "\n\n")
+        self.write("de-DE", "short_description.txt", "ä" * 80)
+        self.write("de-DE", "full_description.txt", "\n" + "ü" * 4000 + "\n")
+        self.assertTrue(check_listing.check(self.root)[0])
+
+    def test_over_a_limit_fails(self):
+        for name, length in (("title.txt", 31), ("short_description.txt", 81), ("full_description.txt", 4001)):
+            with self.subTest(name):
+                self.write("de-DE", name, "x" * length)
+                ok, lines = check_listing.check(self.root)
+                self.assertFalse(ok)
+                self.assertIn(f"de-DE/{name} has {length} characters", lines[-1])
+                self.write("de-DE", name, "x")
+
+    def test_a_missing_locale_fails(self):
+        for name in ("title.txt", "short_description.txt", "full_description.txt"):
+            (self.root / "de-DE" / name).unlink()
+        (self.root / "de-DE").rmdir()
+        ok, lines = check_listing.check(self.root)
+        self.assertFalse(ok)
+        self.assertTrue(lines[-1].startswith("::error::No listing for de-DE"))
+
+    def test_a_missing_or_empty_text_fails(self):
+        (self.root / "en-US" / "full_description.txt").unlink()
+        self.write("de-DE", "title.txt", "  \n")
+        ok, lines = check_listing.check(self.root)
+        self.assertFalse(ok)
+        self.assertTrue(any("en-US/full_description.txt is missing" in line for line in lines))
+        self.assertTrue(any("de-DE/title.txt is empty" in line for line in lines))
+
+    def test_symbols_fail_in_the_title_and_short_description_only(self):
+        self.write("en-US", "full_description.txt", "Buy me a coffee ☕\n")
+        self.assertTrue(check_listing.check(self.root)[0])
+        self.write("en-US", "title.txt", "PixelBuddy ☕")
+        ok, lines = check_listing.check(self.root)
+        self.assertFalse(ok)
+        self.assertIn("en-US/title.txt has symbols Play doesn't allow there: ☕", lines[-1])
 
 
 if __name__ == "__main__":

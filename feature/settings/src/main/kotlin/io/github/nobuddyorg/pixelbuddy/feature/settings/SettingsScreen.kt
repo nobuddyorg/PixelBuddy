@@ -218,7 +218,7 @@ sealed interface SettingsAction {
 
     data object OpenSource : SettingsAction
 
-    /** PRIVACY.md in the browser (#105). */
+    /** The privacy policy, PRIVACY.md, in the browser (#105; #75: Google Play wants it linked in the app). */
     data object OpenPrivacy : SettingsAction
 
     /** "Buy me a coffee": the browser page, or the coffee page with Google Play's coffees (#77). */
@@ -248,7 +248,7 @@ sealed interface SettingsAction {
 
     data object ImportFromDrive : SettingsAction
 
-    /** Opens the system screen to turn the lock service on (#16). */
+    /** Asks first ([Disclosure], #75), then opens the system screen to turn the lock service on (#16). */
     data object TurnOnLockService : SettingsAction
 
     /** Opens the app picker for [gesture]: its row cycled onto "Open an app", or opens one already (#96). */
@@ -256,7 +256,10 @@ sealed interface SettingsAction {
         val gesture: Gesture,
     ) : SettingsAction
 
-    /** Opens the system screen to grant the notification access (#24). */
+    /**
+     * Opens the system screen to grant the notification access (#24); while it isn't granted, only after asking
+     * ([Disclosure], #75).
+     */
     data object AllowNotificationAccess : SettingsAction
 
     /** Android's App info of PixelBuddy, for "Allow restricted settings" (#100). */
@@ -264,7 +267,7 @@ sealed interface SettingsAction {
 
     /**
      * Turns the notification dots on or off (#24, #92). Switched on without the notification access, a dialog
-     * explains it and opens Android's page for it (#100).
+     * explains it and, if the user agrees, opens Android's page for it (#100, #75).
      */
     data class SetNotificationDots(
         val on: Boolean,
@@ -279,14 +282,17 @@ sealed interface SettingsAction {
     ) : SettingsAction
 
     /**
-     * Turns the time limits on or off (#97). Switched on without the usage access, a dialog explains it and opens
-     * Android's page for it, like the notification access (#100).
+     * Turns the time limits on or off (#97). Switched on without the usage access, a dialog explains it and, if the
+     * user agrees, opens Android's page for it, like the notification access (#100, #75).
      */
     data class SetTimeLimits(
         val on: Boolean,
     ) : SettingsAction
 
-    /** Opens Android's usage access for PixelBuddy (#97), to allow it or take it back. */
+    /**
+     * Opens Android's usage access for PixelBuddy (#97), to allow it (after asking, [Disclosure], #75) or take it
+     * back.
+     */
     data object OpenUsageAccess : SettingsAction
 
     /** Turns the next calendar event on, asking for the calendar permission first (#27). */

@@ -76,6 +76,16 @@ class SettingsMenuTest {
     }
 
     @Test
+    fun `the privacy policy is found on About, also by the word privacy (#75)`() {
+        val policy = find("privacy policy").first()
+
+        assertEquals("Privacy policy", policy.label)
+        assertEquals("More · About", policy.path)
+        assertEquals(SettingsPage.About, policy.page)
+        assertEquals(SettingsPage.About, find("privacy").first().page)
+    }
+
+    @Test
     fun `nothing is found for nothing or for words no setting has`() {
         assertEquals(emptyList(), find(""))
         assertEquals(emptyList(), find("   "))
@@ -137,6 +147,7 @@ class SettingsMenuTest {
         assertEquals(SettingsPage.Notifications, find("Musik").first().page)
         assertEquals(SettingsPage.Clock, find("textgrosse").first().page)
         assertEquals(SettingsPage.About, find("Datenschutz").first().page)
+        assertEquals("Datenschutzerklärung", find("Datenschutzerklarung").first().label)
         assertEquals(SettingsPage.TimeLimits, find("Bildschirmzeit").first().page)
     }
 }

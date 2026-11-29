@@ -16,17 +16,21 @@ import android.os.Looper
 import android.os.Process
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
@@ -42,6 +46,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
@@ -1064,10 +1069,12 @@ class SettingsScreenTest {
             ).performScrollTo()
             .assertIsDisplayed()
         compose.onNodeWithText("► Turn on in accessibility settings").performScrollTo().performClick()
-        assertEquals(
-            android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS,
-            shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedActivity.action,
-        )
+        // Asked first (#75): Android's settings open only on "Agree".
+        compose.onNodeWithText("Turn on PixelBuddy lock?").assertIsDisplayed()
+        assertNull(nextStartedActivity())
+        compose.onNodeWithText("► Agree and open settings").performScrollTo().performClick()
+        assertEquals(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS, nextStartedActivity()?.action)
+        compose.onNodeWithText("Turn on PixelBuddy lock?").assertDoesNotExist()
 
         lock.available.value = true
         compose.onNodeWithText("On: the gesture locks the screen.").assertIsDisplayed()
@@ -1078,6 +1085,69 @@ class SettingsScreenTest {
         compose.onNodeWithText("Nothing").performClick()
         assertEquals(GestureAction.Nothing, settings.value.gestures.doubleTap)
         compose.onNodeWithText("Lock service".uppercase()).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the lock service's question can be declined in every way, and asked again`() {
+        settings.value = Settings(gestures = Gestures(doubleTap = GestureAction.Lock))
+        showRoute(FakeScreenLock(on = false), startPage = SettingsPage.Gestures)
+        val turnOn = compose.onNodeWithText("► Turn on in accessibility settings")
+
+        turnOn.performScrollTo().performClick()
+        compose.onNodeWithText("It gets no accessibility events", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("► No, thanks").performScrollTo().performClick()
+        compose.onNodeWithText("Turn on PixelBuddy lock?").assertDoesNotExist()
+        // Back closes it, not the page under it.
+        turnOn.performScrollTo().performClick()
+        Espresso.pressBack()
+        compose.onNodeWithText("Turn on PixelBuddy lock?").assertDoesNotExist()
+        turnOn.assertIsDisplayed()
+        // A tap on the question itself is no answer; a tap outside it is "No, thanks".
+        turnOn.performClick()
+        compose.onNodeWithText("Turn on PixelBuddy lock?").performClick()
+        compose.onNodeWithText("Turn on PixelBuddy lock?").assertIsDisplayed()
+        compose.onRoot().performTouchInput { click(Offset(10f, 10f)) }
+        compose.onNodeWithText("Turn on PixelBuddy lock?").assertDoesNotExist()
+
+        assertNull(nextStartedActivity())
+        assertEquals(GestureAction.Lock, settings.value.gestures.doubleTap)
+        turnOn.assertIsDisplayed()
+    }
+
+    @Test
+    fun `the lock service's question closes once the service is on`() {
+        settings.value = Settings(gestures = Gestures(doubleTap = GestureAction.Lock))
+        val lock = FakeScreenLock(on = false)
+        showRoute(lock, startPage = SettingsPage.Gestures)
+        compose.onNodeWithText("► Turn on in accessibility settings").performScrollTo().performClick()
+
+        // E.g. turned on straight in Android's settings.
+        lock.available.value = true
+
+        compose.onNodeWithText("Turn on PixelBuddy lock?").assertDoesNotExist()
+        compose.onNodeWithText("On: the gesture locks the screen.").assertIsDisplayed()
+        assertNull(nextStartedActivity())
+    }
+
+    /** Double tap locks, the lock service is off, and its button [turnOn], in the test's language, was tapped. */
+    private fun showLockQuestion(turnOn: String) {
+        settings.value = Settings(gestures = Gestures(doubleTap = GestureAction.Lock))
+        showRoute(FakeScreenLock(on = false), startPage = SettingsPage.Gestures)
+        compose.onNodeWithText("► $turnOn").performScrollTo().performClick()
+    }
+
+    @Test
+    fun `screenshot the lock service's question`() {
+        showLockQuestion("Turn on in accessibility settings")
+        compose.onRoot().captureRoboImage("SettingsScreen_lock_service_dialog.png")
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `screenshot the lock service's question in German`() {
+        showLockQuestion("In den Bedienungshilfen einschalten")
+        compose.onNodeWithText("PixelBuddy-Sperre einschalten?").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("SettingsScreen_lock_service_dialog_de.png")
     }
 
     // Widget slot (#26)
@@ -1269,7 +1339,10 @@ class SettingsScreenTest {
 
         assertTrue(settings.value.notifications.dots)
         compose.onNodeWithText("Allow notification access?").assertIsDisplayed()
-        compose.onNodeWithText("► Open notification access").performClick()
+        // What the access reads and what PixelBuddy does with it (#75).
+        compose.onNodeWithText("read every notification (app, title and text)", substring = true).assertIsDisplayed()
+        assertNull(nextStartedActivity())
+        compose.onNodeWithText("► Agree and open settings").performScrollTo().performClick()
         assertEquals(
             android.provider.Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS,
             nextStartedActivity()?.action,
@@ -1284,27 +1357,48 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `not now keeps the feature on and the way to allow it`() {
+    fun `no thanks keeps the feature on, and allowing it later asks again`() {
         showRoute(appNotifications = FakeNotifications(granted = false))
         open("Notifications & media")
 
         compose.onNodeWithText("Notification dots").performClick()
-        // Back is "Not now" too, on the same page.
+        // Back is "No, thanks" too, on the same page.
         Espresso.pressBack()
         compose.onNodeWithText("Allow notification access?").assertDoesNotExist()
         compose.onNodeWithText("Notification dots").assertIsDisplayed()
         compose.onNodeWithText("Media controls").performClick()
-        compose.onNodeWithText("► Not now").performClick()
+        compose.onNodeWithText("► No, thanks").performScrollTo().performClick()
 
         assertTrue(settings.value.notifications.dots)
         assertTrue(settings.value.notifications.media)
         assertNull(nextStartedActivity())
         compose.onNodeWithText("Allow notification access?").assertDoesNotExist()
+        // The button asks the same question first (#75).
         compose.onNodeWithText("► Allow notification access").performScrollTo().performClick()
+        compose.onNodeWithText("Allow notification access?").assertIsDisplayed()
+        assertNull(nextStartedActivity())
+        compose.onNodeWithText("► Agree and open settings").performScrollTo().performClick()
         assertEquals(
             android.provider.Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS,
             nextStartedActivity()?.action,
         )
+    }
+
+    @Test
+    fun `the notification access question closes once the access is granted`() {
+        settings.value = Settings(notifications = NotificationSettings(dots = true))
+        val access = FakeNotifications(granted = false)
+        showRoute(appNotifications = access, startPage = SettingsPage.Notifications)
+        compose.onNodeWithText("► Allow notification access").performScrollTo().performClick()
+        compose.onNodeWithText("Allow notification access?").assertIsDisplayed()
+
+        // E.g. allowed straight in Android's settings.
+        access.granted = true
+        access.connected.value = true
+
+        compose.onNodeWithText("Allow notification access?").assertDoesNotExist()
+        compose.onNodeWithText("Granted").assertIsDisplayed()
+        assertNull(nextStartedActivity())
     }
 
     @Test
@@ -1325,7 +1419,7 @@ class SettingsScreenTest {
         open("Notifications & media")
         compose.onNodeWithText("Notification dots").performClick()
 
-        compose.onNodeWithText("► Open notification access").performClick()
+        compose.onNodeWithText("► Agree and open settings").performScrollTo().performClick()
 
         assertEquals(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS, nextStartedActivity()?.action)
     }
@@ -1380,7 +1474,13 @@ class SettingsScreenTest {
 
         compose.onNodeWithText("Granted, but not connected yet.").assertIsDisplayed()
         compose.onNodeWithText("If this stays", substring = true).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("► Open notification access").performScrollTo().assertIsDisplayed()
+        // Granted already: Android's page opens without asking again.
+        compose.onNodeWithText("► Open notification access").performScrollTo().performClick()
+        assertEquals(
+            android.provider.Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS,
+            nextStartedActivity()?.action,
+        )
+        compose.onNodeWithText("Allow notification access?").assertDoesNotExist()
         assertTrue(access.reconnects >= 1)
 
         access.connected.value = true
@@ -1586,6 +1686,17 @@ class SettingsScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "+de")
+    fun `screenshot notification access dialog in German`() {
+        showRoute(appNotifications = FakeNotifications(granted = false), startPage = SettingsPage.Notifications)
+        compose.onNodeWithText("Benachrichtigungspunkte").performClick()
+
+        // Like the usage access: one word that long would break in the middle of the title.
+        compose.onNodeWithText("Zugriff auf Benachrichtigungen erlauben?").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("SettingsScreen_notification_access_dialog_de.png")
+    }
+
+    @Test
     fun `the notification page and its dialog are accessible`() {
         showRoute(
             appNotifications = FakeNotifications(granted = false),
@@ -1595,7 +1706,7 @@ class SettingsScreenTest {
         compose.onNodeWithText("Notification dots").performClick()
         compose.assertAccessible(48 * compose.density.density)
 
-        compose.onNodeWithText("► Not now").performClick()
+        compose.onNodeWithText("► No, thanks").performScrollTo().performClick()
         compose.assertAccessible(48 * compose.density.density)
     }
 
@@ -1672,7 +1783,10 @@ class SettingsScreenTest {
 
         assertTrue(settings.value.timeLimits.enabled)
         compose.onNodeWithText("Allow usage access?").assertIsDisplayed()
-        compose.onNodeWithText("► Open usage access").performClick()
+        // What the access reads and what PixelBuddy does with it (#75).
+        compose.onNodeWithText("With it, PixelBuddy can see when", substring = true).assertIsDisplayed()
+        assertNull(nextStartedActivity())
+        compose.onNodeWithText("► Agree and open settings").performScrollTo().performClick()
         val intent = nextStartedActivity()
         assertEquals(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS, intent?.action)
         assertEquals("package:pkg.self", intent?.dataString)
@@ -1684,23 +1798,44 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `Not now keeps them on and the way to allow the access`() {
+    fun `No, thanks keeps them on, and allowing the access later asks again`() {
         showRoute(appUsage = FakeUsage(granted = false), startPage = SettingsPage.TimeLimits)
 
         compose.onNodeWithText("Daily time limits").performClick()
-        compose.onNodeWithText("► Not now").performClick()
+        compose.onNodeWithText("► No, thanks").performScrollTo().performClick()
 
         assertTrue(settings.value.timeLimits.enabled)
         assertNull(nextStartedActivity())
         compose.onNodeWithText("Allow usage access?").assertDoesNotExist()
+        // The button asks the same question first (#75).
         compose.onNodeWithText("► Allow usage access").performScrollTo().performClick()
+        compose.onNodeWithText("Allow usage access?").assertIsDisplayed()
+        assertNull(nextStartedActivity())
+        compose.onNodeWithText("► Agree and open settings").performScrollTo().performClick()
         assertEquals(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS, nextStartedActivity()?.action)
-        // Back is "Not now" too, on the same page.
-        compose.onNodeWithText("Daily time limits").performClick()
-        compose.onNodeWithText("Daily time limits").performClick()
+        // Back is "No, thanks" too, on the same page.
+        compose.onNodeWithText("► Allow usage access").performScrollTo().performClick()
         Espresso.pressBack()
         compose.onNodeWithText("Allow usage access?").assertDoesNotExist()
         compose.onNodeWithText("Daily time limits").assertIsDisplayed()
+        assertNull(nextStartedActivity())
+    }
+
+    @Test
+    fun `the usage access question closes once the access is allowed`() {
+        timeLimits { it.copy(enabled = true) }
+        val usage = FakeUsage(granted = false)
+        showRoute(appUsage = usage, startPage = SettingsPage.TimeLimits)
+        compose.onNodeWithText("► Allow usage access").performScrollTo().performClick()
+        compose.onNodeWithText("Allow usage access?").assertIsDisplayed()
+
+        // E.g. allowed straight in Android's settings, and back.
+        usage.granted = true
+        leaveAndReturn()
+
+        compose.onNodeWithText("Allow usage access?").assertDoesNotExist()
+        compose.onNodeWithText("Granted").assertIsDisplayed()
+        assertNull(nextStartedActivity())
     }
 
     @Test
@@ -1720,6 +1855,7 @@ class SettingsScreenTest {
         showRoute(appUsage = FakeUsage(granted = false), startPage = SettingsPage.TimeLimits)
 
         compose.onNodeWithText("► Allow usage access").performScrollTo().performClick()
+        compose.onNodeWithText("► Agree and open settings").performScrollTo().performClick()
 
         val intent = nextStartedActivity()
         assertEquals(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS, intent?.action)
@@ -1835,6 +1971,8 @@ class SettingsScreenTest {
         compose.onNodeWithText("Usage access is still allowed", substring = true).assertIsDisplayed()
         compose.onNodeWithText("► Open usage access").performClick()
 
+        // Allowed already, to take it back: nothing to ask.
+        compose.onNodeWithText("Allow usage access?").assertDoesNotExist()
         assertEquals(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS, nextStartedActivity()?.action)
     }
 
@@ -1884,7 +2022,7 @@ class SettingsScreenTest {
         compose.onNodeWithText("Daily time limits").performClick()
         compose.assertAccessible(48 * compose.density.density)
 
-        compose.onNodeWithText("► Not now").performClick()
+        compose.onNodeWithText("► No, thanks").performScrollTo().performClick()
         compose.onNodeWithText("Clock").performScrollTo().performClick()
         compose.assertAccessible(48 * compose.density.density)
     }
@@ -2262,16 +2400,16 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `the privacy link opens PRIVACY_md`() {
+    fun `the privacy policy opens PRIVACY_md`() {
         showRoute()
         open("About")
 
-        compose.onNodeWithText("Privacy").performScrollTo().performClick()
+        // Named as Google Play wants it (#75).
+        compose.onNodeWithText("Privacy policy").performScrollTo().performClick()
 
-        assertEquals(
-            "https://github.com/nobuddyorg/PixelBuddy/blob/main/PRIVACY.md",
-            shadowOf(app).nextStartedActivity.dataString,
-        )
+        val intent = shadowOf(app).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals("https://github.com/nobuddyorg/PixelBuddy/blob/main/PRIVACY.md", intent.dataString)
     }
 
     @Test
@@ -2588,6 +2726,24 @@ class SettingsScreenTest {
         showPage(SettingsPage.Main)
         compose.assertAccessible(48 * compose.density.density)
         compose.onRoot().captureRoboImage("SettingsScreen_font_2x.png")
+    }
+
+    @Test
+    @Config(fontScale = 2f)
+    fun `each access question scrolls and is accessible at the largest font size`() {
+        var shown by mutableStateOf(Disclosure.LockService)
+        // A new dialog for each, as in the settings, where one closes before the next can show.
+        compose.setContent { key(shown) { DisclosureDialog(shown, onAgree = {}, onDecline = {}) } }
+        Disclosure.entries.forEach {
+            shown = it
+            compose.waitForIdle()
+            // Each ends with its two answers, out of sight at first: the question scrolls to them.
+            compose.onNodeWithText("► No, thanks").assertIsNotDisplayed()
+            compose.onNodeWithText("► Agree and open settings").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("► No, thanks").performScrollTo().assertIsDisplayed()
+            compose.assertAccessible(48 * compose.density.density)
+        }
+        compose.onRoot().captureRoboImage("SettingsScreen_usage_access_dialog_font_2x.png")
     }
 
     @Test

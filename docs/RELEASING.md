@@ -76,7 +76,8 @@ keytool -list -v -keystore pixelbuddy-release.keystore -alias pixelbuddy | grep 
 5. Install the APK on the test device over the previous release to confirm the update path.
 6. For Google Play: download `play-bundle-v1.2.3` from the run's artifacts and upload the `.aab` in Play Console.
    The release key is the Play *upload key*; Google holds the app signing key (Play App Signing), so Play and GitHub
-   installs have different signatures and can't update each other.
+   installs have different signatures and can't update each other. The store listing, Play Console's forms and the
+   accessibility video: [PLAY.md](PLAY.md).
 
 ## Build flavors
 
@@ -106,7 +107,7 @@ The Play build sells two consumable one-time products. Without them its coffee p
 3. Purchases are consumed right away, so a coffee can be bought again. Test them with a license tester
    (Settings → License testing) on the internal track; testers aren't charged.
 4. Data safety form: PixelBuddy keeps no purchase data and sends none anywhere; Google Play handles the payment
-   (`PRIVACY.md`). Check the form's own guidance on purchases handled by Google Play when you fill it in.
+   (`PRIVACY.md`). The whole form: [PLAY.md](PLAY.md#data-safety).
 
 ## APK size budget
 
