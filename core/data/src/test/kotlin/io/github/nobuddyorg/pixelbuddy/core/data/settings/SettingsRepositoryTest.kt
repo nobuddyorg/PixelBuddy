@@ -121,9 +121,11 @@ class SettingsRepositoryTest {
             val paused = key("paused")
             settings.setLaunchPause(paused, on = true)
             settings.setLaunchPause(zug, on = true)
-            assertEquals(setOf(maps, zug, bahn, renamed, paused), settings.storedApps())
+            val limited = key("limited")
+            settings.update { it.withTimeLimit(limited, 30).withTimeLimit(zug, 60) }
+            assertEquals(setOf(maps, zug, bahn, renamed, paused, limited), settings.storedApps())
 
-            settings.forget(setOf(maps, bahn, renamed, paused))
+            settings.forget(setOf(maps, bahn, renamed, paused, limited))
             settings.forget(emptySet())
 
             val after = settings.settings.first()
@@ -132,6 +134,7 @@ class SettingsRepositoryTest {
             assertEquals(emptyList(), after.iconOverrides)
             assertEquals(listOf(AppLabel(zug, "Train")), after.labels)
             assertEquals(setOf(zug), after.launchPause.apps)
+            assertEquals(listOf(AppLimit(zug, 60)), after.timeLimits.limits)
             assertEquals(null, after.weather.tapApp)
             // The swipe still opens an app, but none: home says so (#96). The double tap's app is still there.
             assertEquals(GestureAction.App, after.gestures.swipeLeft)
@@ -229,6 +232,25 @@ class SettingsRepositoryTest {
                 assertEquals(Gestures(), awaitItem())
                 settings.update { it.copy(gestures = Gestures(swipeUp = GestureAction.Nothing)) }
                 assertEquals(GestureAction.Nothing, awaitItem().swipeUp)
+            }
+            job.cancel()
+        }
+
+    @Test
+    fun `time limits are observed on their own`() =
+        runTest {
+            val job = Job()
+            val settings = open(job)
+
+            settings.timeLimits.test {
+                assertEquals(TimeLimitSettings(), awaitItem())
+                settings.update { it.withTimeLimit(maps, 30) }
+                assertEquals(listOf(AppLimit(maps, 30)), awaitItem().limits)
+                settings.update { it.copy(timeLimits = it.timeLimits.copy(enabled = true)) }
+                assertTrue(awaitItem().enabled)
+                // Unchanged time limits don't emit again.
+                settings.addFavorite(bahn)
+                expectNoEvents()
             }
             job.cancel()
         }

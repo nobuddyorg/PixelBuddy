@@ -6,8 +6,8 @@ PixelBuddy is a launcher. It shows your apps and starts them; it does not collec
 - **No telemetry.** Nothing is sent automatically, including crash reports. Crash reports stay on the phone
   until you choose to share them yourself from the settings.
 - **Data stays on the device.** Settings, favorites, hidden apps, the names you give apps, the apps you chose a
-  pause for and icon styles are stored in the app's private storage. Android's backup may include the settings and
-  the pictures you chose as app icons (not caches) if you have device backup turned on.
+  pause for, your time limits and icon styles are stored in the app's private storage. Android's backup may include
+  the settings and the pictures you chose as app icons (not caches) if you have device backup turned on.
 - **Pictures you choose as app icons** come from the system photo picker, which needs no permission and shows
   PixelBuddy only the picture you pick. A small copy (256 × 256) is kept in the app's private storage and
   deleted when you reset that icon or remove the app.
@@ -55,6 +55,7 @@ search app, or else your browser. That app's own privacy policy applies.
 | `EXPAND_STATUS_BAR` | Swipe down on home opens the notification shade |
 | `READ_CALENDAR` | Only if you turn on the next calendar event; asked when you turn it on |
 | `READ_CONTACTS` | Only if you turn on contacts in the search; asked when you turn it on |
+| `PACKAGE_USAGE_STATS` | Only if you turn on time limits; you allow "usage access" for PixelBuddy yourself in Android's settings |
 | `com.android.vending.BILLING` | Google Play version only: buying a coffee through Google Play (see below) |
 
 ### Lock service (optional accessibility service)
@@ -116,6 +117,21 @@ one app only, on the phone. It isn't backed up, exported or sent anywhere.
 The pause before chosen apps open (long-press an app → "Pause before opening", or Settings → Pause before opening)
 needs no permission. PixelBuddy keeps which apps you chose and the pause's length with the other settings; it doesn't
 record when you open apps or for how long, and the pause is only a screen in PixelBuddy before it starts the app.
+
+### Usage access (optional)
+
+Time limits (Settings → Time limits) need Android's usage access, which lets an app see when and how long apps were
+used. It is off unless you turn time limits on and then allow the access in Android's settings.
+
+- Home reads today's time (since midnight, in the phone's time zone) of the apps you gave a limit, only while home is
+  visible. The Time limits page reads today's time of all your apps while it is open, so you can choose limits.
+- Nothing is stored, logged or sent; the times are only on screen. Your limits are settings like the others (in
+  Android's backup and in exports).
+- PixelBuddy can't give the access back by itself. With time limits off it reads nothing, and you can revoke the
+  access in Android's settings at any time (the Time limits page opens them).
+- A launcher can only ask before an app opens from home. It can't stop an app that is already open, or one opened from
+  a notification, another app or the recent apps. Apps in a work profile can't get a limit: Android keeps their usage
+  apart.
 
 ### Contacts in the search (optional)
 

@@ -76,6 +76,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -95,6 +96,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutlineShape
+import io.github.nobuddyorg.pixelbuddy.core.data.usage.LimitState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.DitheredSky
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSky
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSkyState
@@ -137,10 +139,11 @@ internal const val ALL_APPS = "all"
  * a long press opens its menu ([AppMenu]) with its newest notification at the top (#92); its "Rename" asks for the
  * new name here ([RenameDialog], #99), which goes to [onAppAction] as [AppAction.SetLabel]. The menu of an app in
  * [launchPauses] takes its pause before opening away again (#98); the pause itself is the caller's, like opening the
- * app. TalkBack always offers opening the settings, and locking when a gesture locks. The theme's moving sky (#81)
- * moves over the sky while home shows the favorites and stops while the search, the list of all apps, a menu or
- * something else ([covered]) lies over it. The one touch it takes is a tap on its rare saucer, which zips away; any
- * other tap does what it always did.
+ * app. Apps in [limits] show how far they are into their daily time (#97): a time bar on the icon from half of it, the
+ * icon greyed out once it is up; asking before they open is the caller's too. TalkBack always offers opening the
+ * settings, and locking when a gesture locks. The theme's moving sky (#81) moves over the sky while home shows the
+ * favorites and stops while the search, the list of all apps, a menu or something else ([covered]) lies over it.
+ * The one touch it takes is a tap on its rare saucer, which zips away; any other tap does what it always did.
  */
 @Composable
 fun HomeScreen(
@@ -192,6 +195,8 @@ fun HomeScreen(
     lastAppOutlineShape: LastAppOutlineShape = LastAppOutlineShape.Rounded,
     /** Apps that open only after a short pause (#98), for their menu. */
     launchPauses: Set<AppKey> = emptySet(),
+    /** Apps with a daily limit and how far they are into it today (#97); empty while time limits are off. */
+    limits: Map<AppKey, LimitState> = emptyMap(),
     /** Something lies over home, like the pause before an app opens (#98): the moving sky stops (#81). */
     covered: Boolean = false,
     /** Where the moving sky is (#81); for tests. */
@@ -406,6 +411,8 @@ fun HomeScreen(
             notifications = notifications.of(app),
             pause = app.key in launchPauses,
             onNotification = onNotification,
+            // Android keeps a work app's use apart: it has no limit (#97).
+            limit = limits[app.key]?.takeIf { app.isMainProfile },
         )
     }
 
@@ -931,6 +938,7 @@ private fun AppEntry(
     outline: Color? = null,
     roundOutline: Boolean = true,
     pause: Boolean = false,
+    limit: LimitState? = null,
 ) {
     AppRow(
         app = app,
@@ -940,6 +948,7 @@ private fun AppEntry(
         note = note,
         outline = outline,
         roundOutline = roundOutline,
+        limit = limit,
         icon = { icon(app) },
         onClick = { from -> onAppClick(app, from) },
         onLongClick = { onMenu(app) },
@@ -990,6 +999,8 @@ private fun AppRow(
     outline: Color? = null,
     /** The frame's corners are rounded like the icon's plate (#112), else square. */
     roundOutline: Boolean = true,
+    /** How far the app is into its daily limit (#97): a time bar on the icon from half of it, grey once it is up. */
+    limit: LimitState? = null,
 ) {
     // Where the icon is, so the app can open out of it.
     var iconBounds by remember { mutableStateOf<IntRect?>(null) }
@@ -1012,6 +1023,8 @@ private fun AppRow(
         } else {
             name
         }
+    // So is the time bar: TalkBack says how much time is left, e.g. "8 min of 30 min left today" (#97).
+    val limitText = limit?.let { limitDescription(it) }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(layout.iconGap),
@@ -1026,7 +1039,10 @@ private fun AppRow(
                     onLongClickLabel = optionsLabel,
                     onLongClick = onLongClick,
                     onClick = { onClick(iconBounds?.let(::LaunchFrom)) },
-                ).semantics(mergeDescendants = true) { contentDescription = description }
+                ).semantics(mergeDescendants = true) {
+                    contentDescription = description
+                    if (limitText != null) stateDescription = limitText
+                }
                 // The top search result is what Enter opens.
                 .then(if (top) Modifier.background(PixelBuddyTheme.style.accent.copy(alpha = 0.16f)) else Modifier)
                 .padding(vertical = layout.rowGap / 2),
@@ -1034,9 +1050,11 @@ private fun AppRow(
         Box(
             Modifier
                 .onGloballyPositioned { iconBounds = it.boundsInWindow().roundToIntRect() }
-                .then(if (outline != null) Modifier.pixelOutline(outline, roundOutline) else Modifier),
+                .then(if (outline != null) Modifier.pixelOutline(outline, roundOutline) else Modifier)
+                .then(if (limit?.shown == true) Modifier.timeLeftBar(limit) else Modifier),
         ) {
-            icon()
+            // Only the icon greys out once its time is up (#97); the outline and the dot keep their colours.
+            Box(if (limit?.reached == true) Modifier.greyedOut() else Modifier) { icon() }
             // On the icon's top-right corner (#92), inside the last app's outline if it has one (#93): that frame
             // is 2 dp further out, so the dot sits in its corner. A rounded one curves away there: the dot sits on
             // the curve instead, 2 dp further out (#112). Still within the row's padding.
