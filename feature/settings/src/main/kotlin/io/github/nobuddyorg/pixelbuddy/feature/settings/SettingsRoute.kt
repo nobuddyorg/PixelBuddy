@@ -41,6 +41,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.lock.ScreenLock
 import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaPlayback
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotifications
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconChoice
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsArchive
@@ -62,9 +64,9 @@ import java.io.IOException
 
 /**
  * Settings with state. [settings] are changed through [onUpdate] and apply on home at once. [favoriteApps] and
- * [hiddenApps] are the apps behind those settings, [apps] every app (to open with a tap on the weather). Crash
- * reports are loaded from [store] off the main thread; places are found with [searchPlaces] (network, only while
- * the user searches). "Set as wallpaper" renders the sky of the current [PixelBuddyTheme].
+ * [hiddenApps] are the apps behind those settings, [apps] every app (to open with a tap on the weather or a gesture,
+ * #96). Crash reports are loaded from [store] off the main thread; places are found with [searchPlaces] (network,
+ * only while the user searches). "Set as wallpaper" renders the sky of the current [PixelBuddyTheme].
  */
 @Composable
 fun SettingsRoute(
@@ -145,6 +147,8 @@ fun SettingsRoute(
         )
     }
     var iconApp by rememberSaveable { mutableStateOf(editIconOf) }
+    // The gesture whose app is being picked (#96), by name.
+    var gestureApp by rememberSaveable { mutableStateOf<String?>(null) }
     var locationDenied by remember { mutableStateOf(false) }
     val coffeeShop = donations as? Donations.Shop
     val shopFlow = remember(coffeeShop) { coffeeShop?.state ?: MutableStateFlow(CoffeeShop()) }
@@ -299,6 +303,28 @@ fun SettingsRoute(
                             },
                         ),
                 )
+            }
+            return
+        }
+
+        SettingsPage.GestureApp -> {
+            val gesture = Gesture.entries.firstOrNull { it.name == gestureApp }
+            if (gesture == null) LaunchedEffect(Unit) { page = SettingsPage.Gestures }
+            SettingsFrame(modifier) {
+                if (gesture != null) {
+                    GestureAppContent(
+                        gesture = gesture,
+                        apps = allApps,
+                        onPick = { app ->
+                            onUpdate {
+                                val action = if (app == null) GestureAction.Nothing else GestureAction.App
+                                it.copy(gestures = it.gestures.with(gesture, action, app?.key))
+                            }
+                            page = SettingsPage.Gestures
+                        },
+                        onBack = { page = SettingsPage.Gestures },
+                    )
+                }
             }
             return
         }
@@ -472,6 +498,11 @@ fun SettingsRoute(
                     is SettingsAction.EditAppIcon -> {
                         iconApp = action.app.key.id
                         page = SettingsPage.AppIconEditor
+                    }
+
+                    is SettingsAction.ChooseGestureApp -> {
+                        gestureApp = action.gesture.name
+                        page = SettingsPage.GestureApp
                     }
 
                     is SettingsAction.Update -> {

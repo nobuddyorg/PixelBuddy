@@ -1,8 +1,10 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.settings
 
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class GesturesTest {
@@ -18,6 +20,8 @@ class GesturesTest {
         assertTrue(Gestures(swipeUp = GestureAction.Lock).usesLock)
         assertTrue(Gestures(swipeDown = GestureAction.Lock).usesLock)
         assertTrue(Gestures(swipeUp = GestureAction.Settings, longPress = GestureAction.Lock).usesLock)
+        assertTrue(Gestures(swipeLeft = GestureAction.Lock).usesLock)
+        assertTrue(Gestures(swipeRight = GestureAction.Lock).usesLock)
     }
 
     @Test
@@ -55,5 +59,121 @@ class GesturesTest {
     fun `a long press forced to open the settings doesn't open the search`() {
         // No swipe opens the settings, so the long press does, whatever is stored.
         assertFalse(Gestures(swipeUp = GestureAction.Nothing, longPress = GestureAction.Search).opensSearch)
+    }
+
+    // Sideways swipes and opening an app (#96)
+
+    private val clock = AppKey("pkg.clock", "pkg.clock.Main", 0)
+    private val notes = AppKey("pkg.notes", "pkg.notes.Main", 0)
+
+    @Test
+    fun `the sideways swipes do nothing by default`() {
+        assertEquals(GestureAction.Nothing, Gestures().swipeLeft)
+        assertEquals(GestureAction.Nothing, Gestures().swipeRight)
+        assertEquals(emptySet(), Gestures().appKeys)
+        Gesture.entries.forEach { assertNull(Gestures().app(it), it.name) }
+    }
+
+    @Test
+    fun `a sideways swipe to the settings frees the long press`() {
+        val gestures = Gestures(swipeLeft = GestureAction.Settings, longPress = GestureAction.Lock)
+
+        assertEquals(GestureAction.Lock, gestures.effectiveLongPress)
+        assertTrue(gestures.usesLock)
+        assertEquals(GestureAction.Settings, Gestures(swipeRight = GestureAction.Settings).effectiveLongPress)
+    }
+
+    @Test
+    fun `a sideways swipe can open the search, so the button may hide`() {
+        val gestures =
+            Gestures(swipeUp = GestureAction.Nothing, swipeRight = GestureAction.Search, searchButton = false)
+
+        assertTrue(gestures.opensSearch)
+        assertFalse(gestures.showsSearchButton)
+    }
+
+    @Test
+    fun `every gesture can open its own app`() {
+        fun key(gesture: Gesture) = AppKey("pkg.${gesture.name}", "Main", 0)
+        // The swipe up keeps the settings reachable, so the long press is free.
+        var gestures = Gestures(swipeUp = GestureAction.Settings)
+        val others = Gesture.entries - Gesture.SwipeUp
+        others.forEach { gestures = gestures.with(it, GestureAction.App, key(it)) }
+
+        others.forEach { gesture ->
+            assertEquals(GestureAction.App, gestures.action(gesture), gesture.name)
+            assertEquals(key(gesture), gestures.app(gesture), gesture.name)
+        }
+        assertEquals(others.map(::key).toSet(), gestures.appKeys)
+
+        // Now no swipe opens the settings: the long press does, and so opens no app.
+        gestures = gestures.with(Gesture.SwipeUp, GestureAction.App, key(Gesture.SwipeUp))
+        assertEquals(key(Gesture.SwipeUp), gestures.app(Gesture.SwipeUp))
+        assertEquals(GestureAction.Settings, gestures.action(Gesture.LongPress))
+        assertNull(gestures.app(Gesture.LongPress))
+        assertEquals(6, gestures.appKeys.size)
+    }
+
+    @Test
+    fun `an app is kept only while the gesture opens one`() {
+        val opens = Gestures().with(Gesture.SwipeLeft, GestureAction.App, clock)
+        assertEquals(clock, opens.app(Gesture.SwipeLeft))
+        assertEquals(clock, opens.swipeLeftApp)
+
+        val locks = opens.with(Gesture.SwipeLeft, GestureAction.Lock, notes)
+        assertEquals(GestureAction.Lock, locks.swipeLeft)
+        assertNull(locks.swipeLeftApp)
+        assertEquals(emptySet(), locks.appKeys)
+    }
+
+    @Test
+    fun `the actions read as stored, the long press as used`() {
+        val gestures =
+            Gestures(
+                swipeUp = GestureAction.Notifications,
+                swipeDown = GestureAction.Search,
+                swipeLeft = GestureAction.Lock,
+                swipeRight = GestureAction.Settings,
+                doubleTap = GestureAction.Search,
+                longPress = GestureAction.Nothing,
+            )
+
+        assertEquals(
+            listOf(
+                GestureAction.Notifications,
+                GestureAction.Search,
+                GestureAction.Lock,
+                GestureAction.Settings,
+                GestureAction.Search,
+                GestureAction.Nothing,
+            ),
+            Gesture.entries.map(gestures::action),
+        )
+    }
+
+    @Test
+    fun `uninstalled apps are dropped, the gesture still says it opens an app`() {
+        val gestures =
+            Gestures(swipeUp = GestureAction.Settings)
+                .with(Gesture.SwipeDown, GestureAction.App, notes)
+                .with(Gesture.SwipeLeft, GestureAction.App, clock)
+                .with(Gesture.SwipeRight, GestureAction.App, clock)
+                .with(Gesture.DoubleTap, GestureAction.App, clock)
+                .with(Gesture.LongPress, GestureAction.App, clock)
+
+        val after = gestures.without(setOf(clock))
+
+        assertEquals(setOf(notes), after.appKeys)
+        assertEquals(GestureAction.App, after.swipeRight)
+        assertNull(after.app(Gesture.SwipeRight))
+        assertEquals(notes, after.app(Gesture.SwipeDown))
+        assertEquals(gestures, gestures.without(setOf(AppKey("pkg.other", "Main", 0))))
+    }
+
+    @Test
+    fun `the settings refer to the apps the gestures open`() {
+        val settings = Settings(gestures = Gestures().with(Gesture.DoubleTap, GestureAction.App, clock))
+
+        assertEquals(setOf(clock), settings.appKeys)
     }
 }

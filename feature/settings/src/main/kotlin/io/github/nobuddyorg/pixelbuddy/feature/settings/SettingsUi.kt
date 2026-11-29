@@ -1,5 +1,6 @@
 package io.github.nobuddyorg.pixelbuddy.feature.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,6 +19,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -33,6 +37,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -45,6 +50,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelFont
@@ -125,6 +131,36 @@ internal fun ListRow(
         Column {
             BasicText(title, style = BodyStyle)
             if (subtitle.isNotEmpty()) BasicText(subtitle, style = MutedStyle)
+        }
+    }
+}
+
+/**
+ * Choosing one of [apps] on a page of its own, below the rows [first] adds (e.g. one for no app): the app a tap on the
+ * weather or a gesture (#96) opens. A list that loads lazily, so the settings route draws it outside the scrolling
+ * page.
+ */
+@Composable
+internal fun AppPickerContent(
+    title: String,
+    apps: List<LauncherApp>,
+    onPick: (LauncherApp) -> Unit,
+    onBack: () -> Unit,
+    first: LazyListScope.() -> Unit = {},
+) {
+    BackHandler(onBack = onBack)
+    Column {
+        Title(title)
+        TextButton(stringResource(R.string.action_back), onBack, color = TextColor, pointer = "◄")
+        LazyColumn(Modifier.fillMaxWidth()) {
+            first()
+            items(apps, key = { it.key.id }) { app ->
+                ListRow(
+                    title = if (app.isMainProfile) app.label else stringResource(R.string.settings_work_app, app.label),
+                    subtitle = "",
+                    onClick = { onPick(app) },
+                )
+            }
         }
     }
 }

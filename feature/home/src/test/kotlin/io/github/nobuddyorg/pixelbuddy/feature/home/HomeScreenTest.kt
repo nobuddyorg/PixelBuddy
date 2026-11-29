@@ -55,6 +55,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeWithVelocity
 import androidx.compose.ui.unit.IntOffset
@@ -86,6 +88,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
@@ -207,11 +210,13 @@ class HomeScreenTest {
     private fun show(
         apps: List<AppListEntry> = sampleApps,
         favorites: List<LauncherApp> = emptyList(),
+        hidden: List<AppListEntry> = emptyList(),
         onAppClick: (LauncherApp) -> Unit = {},
         onOpenSettings: () -> Unit = {},
         onSwipeDown: () -> Boolean = { false },
         gestures: Gestures = Gestures(),
         onLock: () -> Unit = {},
+        onMissingApp: () -> Unit = {},
         shortcuts: suspend (LauncherApp) -> AppShortcuts = { AppShortcuts.None },
         notifications: List<AppNotification> = emptyList(),
         onNotification: (NotificationAction) -> Unit = {},
@@ -226,7 +231,7 @@ class HomeScreenTest {
         val view = LocalView.current
         SideEffect { composeView = view }
         HomeScreen(
-            home = HomeApps(favorites, apps),
+            home = HomeApps(favorites, apps, hidden),
             onAppClick = { app, _ -> onAppClick(app) },
             onAppAction = { actions += it },
             onOpenSettings = onOpenSettings,
@@ -234,6 +239,7 @@ class HomeScreenTest {
             gestures = gestures,
             onOpenNotifications = onSwipeDown,
             onLock = onLock,
+            onMissingApp = onMissingApp,
             header = {
                 Column {
                     HomeHeader(
@@ -453,6 +459,233 @@ class HomeScreenTest {
         compose.onNode(hasPaneTitle("Home screen")).performSemanticsAction(SemanticsActions.OnLongClick)
 
         assertEquals(1, opened)
+    }
+
+    // Sideways swipes and opening an app by gesture (#96)
+
+    private fun sample(label: String) = sampleApps.first { it.app.label == label }.app
+
+    /** Swipes left and right open Maps. */
+    private val sidewaysToMaps =
+        Gestures()
+            .with(Gesture.SwipeLeft, GestureAction.App, sample("Maps").key)
+            .with(Gesture.SwipeRight, GestureAction.App, sample("Maps").key)
+
+    @Test
+    fun `sideways swipes do what the settings say`() {
+        val opened = mutableListOf<String>()
+        var locked = 0
+        show(
+            favorites = favorites,
+            onAppClick = { opened += it.label },
+            onLock = { locked++ },
+            gestures =
+                Gestures(
+                    swipeRight = GestureAction.Lock,
+                ).with(Gesture.SwipeLeft, GestureAction.App, sample("Maps").key),
+        )
+
+        compose.onRoot().performTouchInput { swipeLeft(startX = width * 0.7f, endX = width * 0.2f) }
+        assertEquals(listOf("Maps"), opened)
+        compose.onRoot().performTouchInput { swipeRight(startX = width * 0.2f, endX = width * 0.7f) }
+        assertEquals(1, locked)
+        // A short one does nothing.
+        compose.onRoot().performTouchInput {
+            swipeLeft(
+                startX = width * 0.5f,
+                endX = width * 0.45f,
+                durationMillis = 500,
+            )
+        }
+
+        assertEquals(listOf("Maps"), opened)
+        assertEquals(1, locked)
+        searchField().assertDoesNotExist()
+    }
+
+    @Test
+    fun `a sideways swipe across an app is the swipe, not a tap`() {
+        val opened = mutableListOf<String>()
+        show(favorites = favorites, onAppClick = { opened += it.label }, gestures = sidewaysToMaps)
+
+        compose.onNodeWithContentDescription("Signal").performTouchInput { swipeLeft() }
+
+        assertEquals(listOf("Maps"), opened)
+    }
+
+    @Test
+    fun `without sideways swipes a sideways drag across an app is still a tap`() {
+        val opened = mutableListOf<String>()
+        show(favorites = favorites, onAppClick = { opened += it.label })
+
+        compose.onNodeWithContentDescription("Signal").performTouchInput { swipeLeft() }
+
+        assertEquals(listOf("Signal"), opened)
+    }
+
+    @Test
+    fun `sideways swipes leave reordering the favorites alone`() {
+        val opened = mutableListOf<String>()
+        show(favorites = favorites, onAppClick = { opened += it.label }, gestures = sidewaysToMaps)
+        openMenu("Signal")
+        compose.onNodeWithText("Reorder favorites", substring = true).performClick()
+
+        compose.onRoot().performTouchInput { swipeLeft(startX = width * 0.7f, endX = width * 0.2f) }
+
+        assertEquals(emptyList(), opened)
+        compose.onNodeWithText("► DONE").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Move Signal").assertIsDisplayed()
+    }
+
+    @Test
+    fun `every gesture can open an app, hidden ones too`() {
+        val opened = mutableListOf<String>()
+        val hiddenApp = sampleApps.first { it.app.label == "Telefon" }
+        show(
+            apps = sampleApps - hiddenApp,
+            favorites = favorites,
+            hidden = listOf(hiddenApp),
+            onAppClick = { opened += it.label },
+            gestures =
+                Gestures(swipeUp = GestureAction.Settings)
+                    .with(Gesture.SwipeDown, GestureAction.App, sample("Maps").key)
+                    .with(Gesture.DoubleTap, GestureAction.App, sample("Signal").key)
+                    .with(Gesture.LongPress, GestureAction.App, hiddenApp.app.key),
+        )
+
+        compose.onRoot().performTouchInput { swipeDown(startY = height * 0.3f, endY = height * 0.7f) }
+        compose.onRoot().performTouchInput { doubleClick(Offset(width * 0.5f, height * 0.6f)) }
+        compose.onRoot().performTouchInput { longClick(Offset(width * 0.5f, height * 0.6f)) }
+
+        assertEquals(listOf("Maps", "Signal", "Telefon"), opened)
+    }
+
+    @Test
+    fun `a gesture whose app is gone says so and opens nothing`() {
+        val opened = mutableListOf<String>()
+        var missing = 0
+        show(
+            favorites = favorites,
+            onAppClick = { opened += it.label },
+            onMissingApp = { missing++ },
+            gestures =
+                Gestures()
+                    .with(Gesture.DoubleTap, GestureAction.App, AppKey("pkg.gone", "pkg.gone.Main", 0))
+                    // Uninstalled: the gesture still opens an app, but none.
+                    .with(Gesture.SwipeLeft, GestureAction.App),
+        )
+
+        compose.onRoot().performTouchInput { doubleClick(Offset(width * 0.5f, height * 0.6f)) }
+        compose.onRoot().performTouchInput { swipeLeft(startX = width * 0.7f, endX = width * 0.2f) }
+
+        assertEquals(2, missing)
+        assertEquals(emptyList(), opened)
+    }
+
+    @Test
+    fun `sideways swipes from the screen edges are left to Back`() {
+        val opened = mutableListOf<String>()
+        show(favorites = favorites, onAppClick = { opened += it.label }, gestures = sidewaysToMaps)
+        val density = compose.density.density
+        val strip = (30 * density).roundToInt()
+        dispatchInsets(WindowInsetsCompat.Type.systemGestures(), Insets.of(strip, 0, strip, 0))
+
+        // In from the left edge, and from the right edge above the rail: Back's.
+        compose.onRoot().performTouchInput { swipeRight(startX = 10 * density, endX = width * 0.6f) }
+        compose.onRoot().performTouchInput {
+            swipe(Offset(width - 10 * density, height * 0.08f), Offset(width * 0.3f, height * 0.08f), 200)
+        }
+        assertEquals(emptyList(), opened)
+
+        // Just beside the strips they are home's.
+        compose.onRoot().performTouchInput { swipeRight(startX = 40 * density, endX = width * 0.6f) }
+        compose.onRoot().performTouchInput {
+            swipe(Offset(width - 40 * density, height * 0.08f), Offset(width * 0.3f, height * 0.08f), 200)
+        }
+        assertEquals(listOf("Maps", "Maps"), opened)
+    }
+
+    @Test
+    fun `the rail keeps its own sideways drags`() {
+        val opened = mutableListOf<String>()
+        show(favorites = favorites, onAppClick = { opened += it.label }, gestures = sidewaysToMaps)
+
+        // From ★, which keeps the favorites, far out to the left: the rail follows the finger, home doesn't swipe.
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput {
+            val star = Offset(centerX, railY(Rail.FAVORITES))
+            swipe(star, star - Offset(600f, 0f), 300)
+        }
+
+        assertEquals(emptyList(), opened)
+        assertEquals(favorites.map { it.label }, appRowLabels())
+    }
+
+    @Test
+    fun `on the music controls a sideways swipe still only hides them`() {
+        val opened = mutableListOf<String>()
+        var hidden = 0
+        show(
+            favorites = favorites,
+            onAppClick = { opened += it.label },
+            gestures = sidewaysToMaps,
+            nowPlaying = song,
+            onHideMedia = { hidden++ },
+        )
+
+        compose.onNodeWithContentDescription("Chiptune Sunrise, The Pixels").performTouchInput {
+            swipe(Offset(right, centerY), Offset(right - 500f, centerY), durationMillis = 300)
+        }
+
+        assertEquals(1, hidden)
+        assertEquals(emptyList(), opened)
+        // Beside the controls, home has its swipe.
+        compose.onRoot().performTouchInput { swipeLeft(startX = width * 0.7f, endX = width * 0.2f) }
+        assertEquals(listOf("Maps"), opened)
+    }
+
+    @Test
+    fun `sideways swipes count only on the favorites`() {
+        val opened = mutableListOf<String>()
+        show(favorites = favorites, onAppClick = { opened += it.label }, gestures = sidewaysToMaps)
+        tapRail("M")
+        backButton().assertIsDisplayed()
+
+        // Over the header: in the list of all apps a sideways drag over an app is a tap, as it always was.
+        compose.onRoot().performTouchInput {
+            swipe(Offset(width * 0.7f, height * 0.08f), Offset(width * 0.2f, height * 0.08f), 200)
+        }
+
+        assertEquals(emptyList(), opened)
+    }
+
+    @Test
+    fun `the route opens a gesture's app, or says it is gone`() {
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
+        runBlocking {
+            settings.update {
+                it.copy(
+                    favorites = listOf(app("Maps").key),
+                    gestures =
+                        Gestures(searchButton = false)
+                            .with(Gesture.DoubleTap, GestureAction.App, app("Maps").key)
+                            .with(Gesture.SwipeLeft, GestureAction.App, app("Gone").key),
+                )
+            }
+        }
+        compose.setContent { HomeRoute(AppRepository(FailingSource, settings), settings, icons, onOpenSettings = {}) }
+        // Maps is there and the gestures are read: the swipe up opens the search, so "▲ Search" goes.
+        compose.waitUntil { compose.onAllNodesWithContentDescription("Maps").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isEmpty() }
+
+        compose.onRoot().performTouchInput { doubleClick(Offset(width * 0.5f, height * 0.6f)) }
+        // The fake can't start apps.
+        compose.waitUntil { ShadowToast.getTextOfLatestToast() == "Couldn't open Maps" }
+        compose.onRoot().performTouchInput { swipeLeft(startX = width * 0.7f, endX = width * 0.2f) }
+
+        assertEquals(
+            "The app for this gesture is missing. Choose one: Settings → Gestures",
+            ShadowToast.getTextOfLatestToast(),
+        )
     }
 
     // Hiding "▲ Search" (#90)

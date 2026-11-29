@@ -81,6 +81,31 @@ class SettingsSerializerTest {
         }
 
     @Test
+    fun `files from before #96 have no sideways swipes and no gesture apps`() =
+        runTest {
+            val settings = SettingsSerializer().read("""{"version":1,"gestures":{"doubleTap":"Lock"}}""")
+
+            assertEquals(Gestures(doubleTap = GestureAction.Lock), settings.gestures)
+            assertEquals(GestureAction.Nothing, settings.gestures.swipeLeft)
+            assertEquals(GestureAction.Nothing, settings.gestures.swipeRight)
+            assertEquals(emptySet(), settings.gestures.appKeys)
+        }
+
+    @Test
+    fun `a gesture that opens an app is stored by name, with its app`() =
+        runTest {
+            val serializer = SettingsSerializer()
+            val clock = AppKey("pkg.clock", "pkg.clock.Main", 0)
+            val settings = Settings(gestures = Gestures().with(Gesture.SwipeRight, GestureAction.App, clock))
+
+            val json = serializer.write(settings)
+
+            assertTrue(""""swipeRight":"App"""" in json, json)
+            assertTrue(""""swipeRightApp":{"packageName":"pkg.clock"""" in json, json)
+            assertEquals(settings, serializer.read(json))
+        }
+
+    @Test
     fun `the outline colour is stored by name`() =
         runTest {
             val serializer = SettingsSerializer()

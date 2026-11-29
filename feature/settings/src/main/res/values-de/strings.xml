@@ -55,7 +55,7 @@
     <string name="settings_apps">Favoriten &amp; ausgeblendete Apps</string>
     <string name="settings_apps_summary">Favoriten: %1$d · Ausgeblendet: %2$d</string>
     <string name="settings_gestures">Gesten</string>
-    <string name="settings_gestures_summary">Nach oben und unten wischen, doppelt tippen, lange drücken</string>
+    <string name="settings_gestures_summary">Wischen, doppelt tippen, lange drücken</string>
     <string name="settings_wallpaper">Hintergrund</string>
     <string name="settings_about_summary">Version %1$s · Lizenzen · Absturzberichte</string>
 
@@ -123,6 +123,8 @@
 
     <string name="gesture_swipe_up">Nach oben wischen</string>
     <string name="gesture_swipe_down">Nach unten wischen</string>
+    <string name="gesture_swipe_left">Nach links wischen</string>
+    <string name="gesture_swipe_right">Nach rechts wischen</string>
     <string name="gesture_long_press">Lange auf freie Fläche drücken</string>
     <string name="gesture_long_press_forced">Öffnet die Einstellungen, solange kein Wischen es tut</string>
     <string name="gesture_nothing">Nichts</string>
@@ -130,6 +132,9 @@
     <string name="gesture_notifications">Benachrichtigungen</string>
     <string name="gesture_settings">Einstellungen</string>
     <string name="gesture_lock">Bildschirm sperren</string>
+    <string name="gesture_app">App öffnen</string>
+    <string name="gesture_app_named">%1$s öffnen</string>
+    <string name="gesture_app_missing">App öffnen · App fehlt</string>
     <string name="settings_notifications">Benachrichtigungen &amp; Medien</string>
     <string name="settings_calendar">Nächster Termin</string>
     <string name="settings_widget">Widget</string>

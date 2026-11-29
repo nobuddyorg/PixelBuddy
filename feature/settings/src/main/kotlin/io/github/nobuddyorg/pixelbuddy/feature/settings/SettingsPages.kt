@@ -41,6 +41,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CalendarSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconSize
@@ -408,38 +409,44 @@ private fun IconButton(
 
 /**
  * What the gestures do. "Lock" is offered only if [lockServiceOn] isn't null (locking is available at all); while a
- * gesture locks, the page explains the lock service and, while it is off, offers turning it on.
+ * gesture locks, the page explains the lock service and, while it is off, offers turning it on. Cycling a row onto
+ * "Open an app" opens the app picker (#96); the row then names the app, one of [apps]. Tapping a row that opens an
+ * app opens the picker again, so the app can be changed, also once it is gone; its "Nothing" goes on in the cycle.
  */
 @Composable
 internal fun GesturesPage(
     gestures: Gestures,
     lockServiceOn: Boolean?,
+    apps: List<LauncherApp>,
     update: Update,
     onAction: (SettingsAction) -> Unit,
 ) {
-    val next: (GestureAction) -> GestureAction = { it.nextGesture(canLock = lockServiceOn != null) }
-    Spacer(Modifier.height(16.dp))
-    ListRow(
-        title = stringResource(R.string.gesture_swipe_up),
-        subtitle = stringResource(gestures.swipeUp.label),
-        onClick = { update.gestures { it.copy(swipeUp = next(it.swipeUp)) } },
-    )
-    ListRow(
-        title = stringResource(R.string.gesture_swipe_down),
-        subtitle = stringResource(gestures.swipeDown.label),
-        onClick = { update.gestures { it.copy(swipeDown = next(it.swipeDown)) } },
-    )
-    ListRow(
-        title = stringResource(R.string.gesture_double_tap),
-        subtitle = stringResource(gestures.doubleTap.label),
-        onClick = { update.gestures { it.copy(doubleTap = next(it.doubleTap)) } },
-    )
-    if (gestures.effectiveLongPress == gestures.longPress) {
+    @Composable
+    fun GestureRow(gesture: Gesture) =
         ListRow(
-            title = stringResource(R.string.gesture_long_press),
-            subtitle = stringResource(gestures.longPress.label),
-            onClick = { update.gestures { it.copy(longPress = next(it.longPress)) } },
+            title = stringResource(gesture.title),
+            subtitle = gestures.label(gesture, apps),
+            onClick = {
+                val action = gestures.action(gesture)
+                val next = action.nextGesture(canLock = lockServiceOn != null)
+                // An app is chosen first; until then the gesture stays as it was. With an app already, another can
+                // be chosen without going round the whole cycle.
+                if (action == GestureAction.App || next == GestureAction.App) {
+                    onAction(SettingsAction.ChooseGestureApp(gesture))
+                } else {
+                    update.gestures { it.with(gesture, next) }
+                }
+            },
         )
+
+    Spacer(Modifier.height(16.dp))
+    GestureRow(Gesture.SwipeUp)
+    GestureRow(Gesture.SwipeDown)
+    GestureRow(Gesture.SwipeLeft)
+    GestureRow(Gesture.SwipeRight)
+    GestureRow(Gesture.DoubleTap)
+    if (gestures.effectiveLongPress == gestures.longPress) {
+        GestureRow(Gesture.LongPress)
     } else {
         // Without a swipe to the settings, the long press is the way there: not changeable.
         Column(
@@ -737,6 +744,39 @@ private fun LockServiceInfo(
             TextButton(stringResource(R.string.lock_service_turn_on), onTurnOn)
             BasicText(stringResource(R.string.lock_service_restricted), style = MutedStyle)
         }
+    }
+}
+
+/**
+ * Choosing the app [gesture] opens (#96) from [apps], or nothing: the way on in the cycle without an app. Back
+ * leaves the gesture as it was.
+ */
+@Composable
+internal fun GestureAppContent(
+    gesture: Gesture,
+    apps: List<LauncherApp>,
+    onPick: (LauncherApp?) -> Unit,
+    onBack: () -> Unit,
+) {
+    AppPickerContent(stringResource(gesture.title), apps, onPick, onBack) {
+        item { ListRow(title = stringResource(R.string.gesture_nothing), subtitle = "", onClick = { onPick(null) }) }
+        item { SectionHeader(stringResource(R.string.gesture_app)) }
+    }
+}
+
+/** What [gesture] does, as its row says: an app by its name (#96), or that its app is missing. */
+@Composable
+private fun Gestures.label(
+    gesture: Gesture,
+    apps: List<LauncherApp>,
+): String {
+    val action = action(gesture)
+    if (action != GestureAction.App) return stringResource(action.label)
+    val app = app(gesture)?.let { key -> apps.firstOrNull { it.key == key } }
+    return if (app != null) {
+        stringResource(R.string.gesture_app_named, app.displayLabel())
+    } else {
+        stringResource(R.string.gesture_app_missing)
     }
 }
 
@@ -1156,6 +1196,18 @@ private val GestureAction.label: Int
             GestureAction.Notifications -> R.string.gesture_notifications
             GestureAction.Settings -> R.string.gesture_settings
             GestureAction.Lock -> R.string.gesture_lock
+            GestureAction.App -> R.string.gesture_app
+        }
+
+internal val Gesture.title: Int
+    get() =
+        when (this) {
+            Gesture.SwipeUp -> R.string.gesture_swipe_up
+            Gesture.SwipeDown -> R.string.gesture_swipe_down
+            Gesture.SwipeLeft -> R.string.gesture_swipe_left
+            Gesture.SwipeRight -> R.string.gesture_swipe_right
+            Gesture.DoubleTap -> R.string.gesture_double_tap
+            Gesture.LongPress -> R.string.gesture_long_press
         }
 
 private val WallpaperSync.label: Int
