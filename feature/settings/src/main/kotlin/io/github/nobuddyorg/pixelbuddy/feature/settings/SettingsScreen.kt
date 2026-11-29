@@ -25,6 +25,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReport
 import io.github.nobuddyorg.pixelbuddy.core.data.donations.Coffee
 import io.github.nobuddyorg.pixelbuddy.core.data.donations.CoffeeShop
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.RenderTimings
+import io.github.nobuddyorg.pixelbuddy.core.data.notifications.NotificationAccess
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetHeights
@@ -106,8 +107,10 @@ data class SettingsState(
     val hasGoogleDrive: Boolean = false,
     /** Whether the lock service is on (#16); null if locking isn't offered at all. */
     val lockServiceOn: Boolean? = null,
-    /** Whether the notification access is granted and connected (#24); null if not offered. */
-    val notificationAccessOn: Boolean? = null,
+    /** How far the notification access is (#24, #100); null if the notification features aren't offered. */
+    val notificationAccess: NotificationAccess? = null,
+    /** Android 13+ may restrict the access of this build (an APK): explain how to allow it (#100). */
+    val restrictedSettings: Boolean = false,
     /** The phone's calendars to choose from (#27); null if the next event isn't offered. */
     val calendars: List<CalendarInfo>? = null,
     /** The user said no to the calendar permission. */
@@ -195,7 +198,21 @@ sealed interface SettingsAction {
     /** Opens the system screen to grant the notification access (#24). */
     data object AllowNotificationAccess : SettingsAction
 
-    /** Turns the media controls on or off (#25); switched on, a track swiped aside on home shows again (#103). */
+    /** Android's App info of PixelBuddy, for "Allow restricted settings" (#100). */
+    data object OpenAppInfo : SettingsAction
+
+    /**
+     * Turns the notification dots on or off (#24, #92). Switched on without the notification access, a dialog
+     * explains it and opens Android's page for it (#100).
+     */
+    data class SetNotificationDots(
+        val on: Boolean,
+    ) : SettingsAction
+
+    /**
+     * Turns the media controls on or off (#25); switched on, a track swiped aside on home shows again (#103), and
+     * without the notification access a dialog explains it like for [SetNotificationDots] (#100).
+     */
     data class SetMediaControls(
         val on: Boolean,
     ) : SettingsAction
@@ -338,7 +355,13 @@ private fun PageContent(
         }
 
         SettingsPage.Notifications -> {
-            NotificationsPage(state.settings.notifications, state.notificationAccessOn, update, onAction)
+            NotificationsPage(
+                state.settings.notifications,
+                state.notificationAccess,
+                state.restrictedSettings,
+                update,
+                onAction,
+            )
         }
 
         SettingsPage.Gestures -> {

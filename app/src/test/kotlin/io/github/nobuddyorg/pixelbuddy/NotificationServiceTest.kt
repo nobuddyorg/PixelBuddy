@@ -2,11 +2,15 @@ package io.github.nobuddyorg.pixelbuddy
 
 import android.app.Application
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Looper
 import android.provider.Settings
+import android.service.notification.NotificationListenerService.Ranking
+import android.service.notification.NotificationListenerService.RankingMap
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
@@ -17,7 +21,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowApplicationPackageManager
 import org.robolectric.shadows.ShadowNotificationListenerService
+import org.robolectric.util.ReflectionHelpers
+import org.robolectric.util.ReflectionHelpers.ClassParameter
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -101,6 +112,75 @@ class NotificationServiceTest {
     }
 
     @Test
+    fun `notifications without title and text get no dot`() {
+        val service = controller.create().get()
+        val shadow = shadowOf(service)
+        shadow.addActiveNotification("org.example.sync", 1, notification(""))
+        shadow.addActiveNotification("org.example.chat", 2, notification("", "Hi!"))
+
+        service.onListenerConnected()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(listOf("org.example.chat"), NotificationService.active.value.map { it.packageName })
+    }
+
+    /** Android's ranking, as the listener gets it: [importance] by key; badges allowed. */
+    private fun ranking(vararg importance: Pair<String, Int>): RankingMap {
+        val rankings =
+            importance.map { (key, value) ->
+                Ranking().also {
+                    ReflectionHelpers.setField(it, "mKey", key)
+                    ReflectionHelpers.setField(it, "mImportance", value)
+                    ReflectionHelpers.setField(it, "mShowBadge", true)
+                }
+            }
+        return ReflectionHelpers.callConstructor(
+            RankingMap::class.java,
+            ClassParameter.from(Array<Ranking>::class.java, rankings.toTypedArray()),
+        )
+    }
+
+    @Test
+    fun `notifications Android shows as silent are marked as such`() {
+        val service = controller.create().get()
+        val shadow = shadowOf(service)
+        val chat = shadow.addActiveNotification("org.example.chat", 1, notification("Ada", "Hi!"))
+        val store = shadow.addActiveNotification("org.example.store", 2, notification("3 apps updated"))
+        service.onListenerConnected()
+        shadowOf(Looper.getMainLooper()).idle()
+        // Without a ranking nothing counts as silent.
+        assertFalse(NotificationService.active.value.any { it.silent })
+
+        service.onNotificationRankingUpdate(
+            ranking(chat to NotificationManager.IMPORTANCE_DEFAULT, store to NotificationManager.IMPORTANCE_LOW),
+        )
+
+        val silent = NotificationService.active.value.associate { it.packageName to it.silent }
+        assertEquals(mapOf("org.example.chat" to false, "org.example.store" to true), silent)
+    }
+
+    @Test
+    fun `low and min importance are silent, default and high are not`() {
+        assertTrue(isSilentImportance(NotificationManager.IMPORTANCE_LOW))
+        assertTrue(isSilentImportance(NotificationManager.IMPORTANCE_MIN))
+        assertFalse(isSilentImportance(NotificationManager.IMPORTANCE_DEFAULT))
+        assertFalse(isSilentImportance(NotificationManager.IMPORTANCE_HIGH))
+    }
+
+    @Test
+    fun `the grant follows Android's notification access, connected or not`() {
+        val manager = shadowOf(app.getSystemService(NotificationManager::class.java))
+        val listener = ComponentName(app, NotificationService::class.java)
+
+        manager.setNotificationListenerAccessGranted(listener, true)
+        assertTrue(NotificationService.isGranted())
+        assertFalse(NotificationService.connected.value)
+
+        manager.setNotificationListenerAccessGranted(listener, false)
+        assertFalse(NotificationService.isGranted())
+    }
+
+    @Test
     fun `opening sends the notification's intent and removes it if it cancels itself`() {
         val service = controller.create().get()
         val intent =
@@ -162,6 +242,77 @@ class NotificationServiceTest {
     }
 
     @Test
+    fun `while connected nothing is asked to reconnect`() {
+        connect()
+        // Turning the dots on before may have asked already.
+        val before = ShadowNotificationListenerService.getRebindRequestCount()
+
+        NotificationService.reconnect()
+
+        assertEquals(before, ShadowNotificationListenerService.getRebindRequestCount())
+    }
+
+    // A listener Android dropped by itself: requestRebind can't bring it back (#92).
+
+    private val listener get() = ComponentName(app, NotificationService::class.java)
+
+    private fun grant(granted: Boolean) =
+        shadowOf(app.getSystemService(NotificationManager::class.java))
+            .setNotificationListenerAccessGranted(listener, granted)
+
+    /** What the app does with its components from now on; Robolectric enables them at start itself. */
+    private fun watchComponents() =
+        Shadow.extract<RecordingPackageManager>(app.packageManager).changes.apply { clear() }
+
+    @Test
+    @Config(shadows = [RecordingPackageManager::class])
+    fun `granted but not connected, forcing switches the listener off and on, so Android binds it anew`() {
+        grant(true)
+        val changes = watchComponents()
+
+        NotificationService.forceReconnect()
+
+        assertEquals(
+            listOf(
+                Triple(listener, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP),
+                Triple(listener, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP),
+            ),
+            changes,
+        )
+        // Left on.
+        assertEquals(
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+            app.packageManager.getComponentEnabledSetting(listener),
+        )
+    }
+
+    @Test
+    @Config(shadows = [RecordingPackageManager::class])
+    fun `forcing switches nothing without the grant or while connected`() {
+        val changes = watchComponents()
+        NotificationService.forceReconnect()
+        assertEquals(emptyList(), changes)
+
+        grant(true)
+        connect()
+        NotificationService.forceReconnect()
+
+        assertEquals(emptyList(), changes)
+    }
+
+    @Test
+    @Config(shadows = [RecordingPackageManager::class])
+    fun `asking to reconnect only asks Android, it switches nothing`() {
+        grant(true)
+        val changes = watchComponents()
+
+        NotificationService.reconnect()
+
+        assertTrue(ShadowNotificationListenerService.getRebindRequestCount() >= 1)
+        assertEquals(emptyList(), changes)
+    }
+
+    @Test
     fun `the settings intent opens this app's notification access page`() {
         val intent = NotificationService.settingsIntent()
 
@@ -183,5 +334,21 @@ class NotificationServiceTest {
 
         assertFalse(NotificationService.connected.value)
         assertTrue(NotificationService.active.value.isEmpty())
+    }
+}
+
+/** Records the states the app gives its own components, in order (#92). */
+@Implements(className = "android.app.ApplicationPackageManager", isInAndroidSdk = false)
+class RecordingPackageManager : ShadowApplicationPackageManager() {
+    val changes = mutableListOf<Triple<ComponentName, Int, Int>>()
+
+    @Implementation
+    override fun setComponentEnabledSetting(
+        componentName: ComponentName,
+        newState: Int,
+        flags: Int,
+    ) {
+        changes += Triple(componentName, newState, flags)
+        super.setComponentEnabledSetting(componentName, newState, flags)
     }
 }

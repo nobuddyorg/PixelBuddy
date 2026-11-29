@@ -5,10 +5,12 @@ import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Rect
 import android.os.Bundle
+import android.os.Looper
 import android.os.Process
 import android.os.UserHandle
 import android.provider.Settings
 import android.view.View
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -36,11 +38,12 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -68,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -86,6 +90,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaAction
 import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaPlayback
 import io.github.nobuddyorg.pixelbuddy.core.data.media.NowPlaying
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
+import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotifications
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
@@ -116,10 +121,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowToast
 import java.io.File
+import java.time.Duration
 import java.time.LocalDateTime
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
@@ -168,8 +175,9 @@ private val sampleApps: List<AppListEntry> =
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = S24)
 class HomeScreenTest {
+    // An activity of its own, to move it to the background and back (#100).
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     @get:Rule
     val folder = TemporaryFolder()
@@ -1587,6 +1595,7 @@ class HomeScreenTest {
         last: LauncherApp,
         outline: Color?,
         favoriteLabels: Boolean = true,
+        notifications: List<AppNotification> = emptyList(),
     ) = compose.setContent {
         HomeScreen(
             home = HomeApps(favorites, sampleApps),
@@ -1597,6 +1606,7 @@ class HomeScreenTest {
             favoriteLabels = favoriteLabels,
             lastApp = last,
             lastAppOutline = outline,
+            notifications = notifications,
         )
     }
 
@@ -2141,10 +2151,10 @@ class HomeScreenTest {
         compose.onNodeWithText("WIDGET").assertDoesNotExist()
     }
 
-    // Notification dots (#24)
+    // Notification dots (#24, #92)
 
     @Test
-    fun `apps with notifications get a dot that shows the newest inline`() {
+    fun `apps with notifications get a dot and their menu shows the newest`() {
         val actions = mutableListOf<NotificationAction>()
         show(
             favorites = favorites,
@@ -2155,20 +2165,26 @@ class HomeScreenTest {
                 ),
             onNotification = { actions += it },
         )
-        compose.onNodeWithContentDescription("2 notifications from Firefox. Show the newest").performClick()
+        openMenu("Firefox, 2 notifications")
 
         compose.onNodeWithText("Download complete").assertIsDisplayed()
         compose.onNodeWithText("report.pdf").assertIsDisplayed()
         compose.onNodeWithText("+1 more").assertIsDisplayed()
+        // Above the menu's own entries, with the rename (#99).
+        compose.onNodeWithText("Rename", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Download complete").performClick()
 
-        assertEquals(listOf<NotificationAction>(NotificationAction.Open("Firefox/Download complete")), actions)
-        // Opening closes the preview.
+        assertEquals(
+            listOf<NotificationAction>(NotificationAction.Open("Firefox/Download complete", app("Firefox"))),
+            actions,
+        )
+        // Opening closes the menu.
         compose.onNodeWithText("Download complete").assertDoesNotExist()
+        compose.onNode(hasPaneTitle("Firefox")).assertDoesNotExist()
     }
 
     @Test
-    fun `a notification can be dismissed unless it is ongoing`() {
+    fun `a notification can be dismissed from the menu unless it is ongoing`() {
         val actions = mutableListOf<NotificationAction>()
         show(
             favorites = favorites,
@@ -2180,13 +2196,45 @@ class HomeScreenTest {
             onNotification = { actions += it },
         )
 
-        compose.onNodeWithContentDescription("1 notification from Firefox. Show it").performClick()
+        openMenu("Firefox, 1 notification")
         compose.onNodeWithContentDescription("Dismiss notification").performClick()
         assertEquals(listOf<NotificationAction>(NotificationAction.Dismiss("Firefox/Done")), actions)
+        // Dismissing keeps the menu open, for the next one.
+        compose.onNode(hasPaneTitle("Firefox")).assertExists()
 
-        compose.onNodeWithContentDescription("Hide the notifications of Firefox").performClick()
-        compose.onNodeWithContentDescription("1 notification from Signal. Show it").performClick()
+        Espresso.pressBack()
+        openMenu("Signal, 1 notification")
+        compose.onNodeWithText("Call").assertIsDisplayed()
         compose.onNodeWithContentDescription("Dismiss notification").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the notification comes before the app's shortcuts`() {
+        show(
+            favorites = favorites,
+            shortcuts = shortcutsOf("New tab"),
+            notifications = listOf(notification("Firefox", "Download complete")),
+        )
+        openMenu("Firefox, 1 notification")
+
+        val notification = compose.onNodeWithText("Download complete").getBoundsInRoot()
+        val shortcut = compose.onNodeWithText("New tab").getBoundsInRoot()
+        assertTrue(notification.bottom <= shortcut.top)
+    }
+
+    @Test
+    fun `tapping an app with a dot still opens it`() {
+        val clicked = mutableListOf<LauncherApp>()
+        show(
+            favorites = favorites,
+            onAppClick = { clicked += it },
+            notifications = listOf(notification("Firefox", "Done")),
+        )
+
+        compose.onNodeWithContentDescription("Firefox, 1 notification").performClick()
+
+        assertEquals(listOf("Firefox"), clicked.map { it.label })
+        compose.onNode(hasPaneTitle("Firefox")).assertDoesNotExist()
     }
 
     @Test
@@ -2194,18 +2242,21 @@ class HomeScreenTest {
         show(favorites = favorites)
 
         compose.onAllNodesWithContentDescription("notification", substring = true).assertCountEquals(0)
+        compose.onNodeWithContentDescription("Firefox").assertExists()
     }
 
     @Test
-    fun `dots and previews are accessible`() {
+    fun `dots and the menu's notification are accessible`() {
         show(favorites = favorites, notifications = listOf(notification("Firefox", "Done", "report.pdf")))
-        compose.onNodeWithContentDescription("1 notification from Firefox. Show it").performClick()
+        assertAccessible()
+
+        openMenu("Firefox, 1 notification")
 
         assertAccessible()
     }
 
     @Test
-    fun `screenshot notification dot and preview`() {
+    fun `screenshot notification dots`() {
         show(
             favorites = favorites,
             notifications =
@@ -2215,9 +2266,39 @@ class HomeScreenTest {
                     notification("Signal", "Ada", "See you at eight?"),
                 ),
         )
-        compose.onNodeWithContentDescription("2 notifications from Firefox. Show the newest").performClick()
 
         compose.onRoot().captureRoboImage("HomeScreen_notifications.png")
+    }
+
+    @Test
+    fun `screenshot notification dot on the last app's outline`() {
+        // The last app with its outline (#93), and a favorite without.
+        showLastApp(
+            app("Spotify"),
+            outline = OutlineRed,
+            notifications = listOf(notification("Spotify", "New episode"), notification("Signal", "Ada", "Hi!")),
+        )
+        compose.onNodeWithContentDescription("Spotify, 1 notification").assertExists()
+
+        compose.onRoot().captureRoboImage("HomeScreen_notification_last_app.png")
+    }
+
+    // Robolectric draws popup windows at the screen's corner, so only the menu itself is captured.
+    @Test
+    fun `screenshot app menu with a notification`() {
+        show(
+            favorites = favorites,
+            shortcuts = shortcutsOf("New tab", "New private tab"),
+            notifications =
+                listOf(
+                    notification("Firefox", "Download complete", "report.pdf · 2.4 MB, saved to Downloads"),
+                    notification("Firefox", "Older"),
+                ),
+        )
+
+        openMenu("Firefox, 2 notifications")
+        compose.onNodeWithText("New private tab").assertIsDisplayed()
+        compose.onNode(hasPaneTitle("Firefox")).captureRoboImage("AppMenu_notification.png")
     }
 
     // App shortcuts (#17)
@@ -2551,6 +2632,243 @@ class HomeScreenTest {
 
         assertEquals(listOf("PlayPause", "hide"), media.calls)
         compose.onNodeWithContentDescription(track).assertDoesNotExist()
+    }
+
+    // The notification access on home (#92, #100)
+
+    /** The access as Android has it: [granted] in its settings, [connected] by Android; counts reconnects. */
+    private class FakeNotifications(
+        var granted: Boolean,
+        connected: Boolean = granted,
+        notifications: List<AppNotification> = emptyList(),
+    ) : AppNotifications {
+        override val connected = MutableStateFlow(connected)
+        override val active = MutableStateFlow(notifications)
+        var reconnects = 0
+        var forced = 0
+
+        override fun open(key: String) = false
+
+        override fun dismiss(key: String) = Unit
+
+        override fun settingsIntent() = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+
+        override fun isGranted() = granted
+
+        override fun reconnect() {
+            reconnects++
+        }
+
+        override fun forceReconnect() {
+            forced++
+        }
+    }
+
+    private fun showNotificationRoute(
+        notificationSettings: NotificationSettings,
+        access: FakeNotifications,
+        onOpenNotificationSettings: () -> Unit = {},
+    ) {
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
+        runBlocking {
+            settings.update {
+                it.copy(
+                    favorites = listOf(app("Maps").key, app("Signal").key),
+                    notifications = notificationSettings,
+                )
+            }
+        }
+        compose.setContent {
+            HomeRoute(
+                AppRepository(WorkingSource, settings),
+                settings,
+                icons,
+                onOpenSettings = {},
+                appNotifications = access,
+                onOpenNotificationSettings = onOpenNotificationSettings,
+            )
+        }
+        // The favorites show once the settings are read.
+        compose.waitUntil {
+            compose.onAllNodesWithContentDescription("Signal", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun accessHints() = compose.onAllNodesWithText("Notification access", substring = true)
+
+    private val disconnectedHint = "► Notification access not connected: tap to fix"
+
+    /** Lets Android's and home's clocks run on by [seconds]. */
+    private fun passSeconds(seconds: Long) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(seconds))
+        compose.mainClock.advanceTimeBy(seconds * 1_000)
+    }
+
+    /** Home goes to the background for a moment, e.g. under Android's settings, and shows again. */
+    private fun leaveAndReturn() {
+        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+    }
+
+    /** Dots on, granted but not connected: home asks, then forces, then says so (#92, #100). */
+    private fun showDisconnectedHint(access: FakeNotifications) {
+        showNotificationRoute(NotificationSettings(dots = true), access)
+        compose.waitUntil { access.reconnects == 1 }
+        passSeconds(6)
+        compose.waitUntil { access.forced == 1 }
+        passSeconds(6)
+        compose.waitUntil { accessHints().fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun `media controls on without the access say so under the date and open its settings`() {
+        var opened = 0
+        showNotificationRoute(NotificationSettings(media = true), FakeNotifications(granted = false)) { opened++ }
+
+        compose.waitUntil { accessHints().fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("► Notification access missing: tap to allow").performClick()
+
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun `with the access granted and connected there is no hint`() {
+        val access = FakeNotifications(granted = true, notifications = listOf(notification("Signal", "Ada")))
+        showNotificationRoute(NotificationSettings(dots = true, media = true), access)
+
+        compose.waitUntil {
+            compose.onAllNodesWithContentDescription("Signal, 1 notification").fetchSemanticsNodes().isNotEmpty()
+        }
+        accessHints().assertCountEquals(0)
+        assertEquals(0, access.reconnects)
+    }
+
+    @Test
+    fun `a dropped listener is connected again when home shows, by force if needed, and said only if that fails`() {
+        val access = FakeNotifications(granted = true, connected = false)
+        showNotificationRoute(NotificationSettings(dots = true), access)
+
+        compose.waitUntil { access.reconnects == 1 }
+        accessHints().assertCountEquals(0)
+        assertEquals(0, access.forced)
+
+        // Asking didn't work: forced once, and given the same time.
+        passSeconds(6)
+        compose.waitUntil { access.forced == 1 }
+        accessHints().assertCountEquals(0)
+        passSeconds(6)
+        compose.waitUntil { accessHints().fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(disconnectedHint).assertIsDisplayed()
+        assertEquals(1, access.forced)
+
+        access.connected.value = true
+        compose.waitUntil { accessHints().fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun `a forced reconnect that works says nothing`() {
+        val access = FakeNotifications(granted = true, connected = false)
+        showNotificationRoute(NotificationSettings(dots = true), access)
+        passSeconds(6)
+        compose.waitUntil { access.forced == 1 }
+
+        access.connected.value = true
+        passSeconds(6)
+
+        accessHints().assertCountEquals(0)
+    }
+
+    @Test
+    fun `the hint stays while home shows again still not connected, which is asked and forced once more`() {
+        val access = FakeNotifications(granted = true, connected = false)
+        showDisconnectedHint(access)
+
+        leaveAndReturn()
+
+        // Asked again, with the hint still there: the app list doesn't jump.
+        compose.waitUntil { access.reconnects == 2 }
+        compose.onNodeWithText(disconnectedHint).assertIsDisplayed()
+        passSeconds(6)
+        compose.waitUntil { access.forced == 2 }
+        compose.onNodeWithText(disconnectedHint).assertIsDisplayed()
+        passSeconds(6)
+        compose.onNodeWithText(disconnectedHint).assertIsDisplayed()
+        assertEquals(2, access.forced)
+
+        // Still checked each time: taken away meanwhile, it says so at once.
+        access.granted = false
+        leaveAndReturn()
+        compose.onNodeWithText("► Notification access missing: tap to allow").assertIsDisplayed()
+        assertEquals(2, access.reconnects)
+    }
+
+    @Test
+    fun `the force runs at most once each time home shows`() {
+        val access = FakeNotifications(granted = true, connected = false)
+        showNotificationRoute(NotificationSettings(dots = true), access)
+        passSeconds(6)
+        compose.waitUntil { access.forced == 1 }
+
+        // Connected by it, then dropped again while home still shows: only asked.
+        access.connected.value = true
+        compose.waitForIdle()
+        access.connected.value = false
+        compose.waitUntil { access.reconnects == 2 }
+        passSeconds(6)
+        compose.waitUntil { accessHints().fetchSemanticsNodes().isNotEmpty() }
+        passSeconds(30)
+        assertEquals(1, access.forced)
+
+        leaveAndReturn()
+        passSeconds(6)
+        compose.waitUntil { access.forced == 2 }
+    }
+
+    @Test
+    fun `allowed while home was away, the missing hint goes once home shows again`() {
+        val access = FakeNotifications(granted = false)
+        showNotificationRoute(NotificationSettings(dots = true), access)
+        compose.waitUntil { accessHints().fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("► Notification access missing: tap to allow").assertIsDisplayed()
+
+        // Allowed in Android's settings, but Android hasn't connected the listener yet.
+        access.granted = true
+        leaveAndReturn()
+
+        compose.waitUntil { accessHints().fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil { access.reconnects == 1 }
+    }
+
+    @Test
+    fun `turning on the access later takes the hint away`() {
+        val access = FakeNotifications(granted = false)
+        showNotificationRoute(NotificationSettings(dots = true), access)
+        compose.waitUntil { accessHints().fetchSemanticsNodes().isNotEmpty() }
+
+        access.granted = true
+        access.connected.value = true
+
+        compose.waitUntil { accessHints().fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun `silent notifications get no dot when they are ignored`() {
+        val access =
+            FakeNotifications(
+                granted = true,
+                notifications =
+                    listOf(
+                        notification("Maps", "Offline map updated").copy(silent = true),
+                        notification("Signal", "Ada"),
+                    ),
+            )
+        showNotificationRoute(NotificationSettings(dots = true, ignoreSilent = true), access)
+
+        compose.waitUntil {
+            compose.onAllNodesWithContentDescription("Signal, 1 notification").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithContentDescription("Maps").assertExists()
     }
 
     private fun hasPaneTitle(title: String) = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title)

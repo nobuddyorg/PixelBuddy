@@ -3,11 +3,10 @@
     <string name="home_screen_title">Startbildschirm</string>
     <string name="home_open_settings">Einstellungen öffnen</string>
     <string name="home_lock_screen">Bildschirm sperren</string>
-    <plurals name="home_notifications_show">
-        <item quantity="one">%1$d Benachrichtigung von %2$s. Anzeigen</item>
-        <item quantity="other">%1$d Benachrichtigungen von %2$s. Neueste anzeigen</item>
+    <plurals name="home_app_notifications">
+        <item quantity="one">%1$s, %2$d Benachrichtigung</item>
+        <item quantity="other">%1$s, %2$d Benachrichtigungen</item>
     </plurals>
-    <string name="home_notifications_hide">Benachrichtigungen von %1$s ausblenden</string>
     <plurals name="home_notifications_more">
         <item quantity="one">+%1$d weitere</item>
         <item quantity="other">+%1$d weitere</item>
@@ -15,6 +14,9 @@
     <string name="home_notification_open">Benachrichtigung öffnen</string>
     <string name="home_notification_dismiss">Benachrichtigung schließen</string>
     <string name="home_notification_gone">Die Benachrichtigung ist nicht mehr da</string>
+    <string name="home_access_missing">Benachrichtigungszugriff fehlt: Tippen, um ihn zu erlauben</string>
+    <string name="home_access_disconnected">Benachrichtigungszugriff nicht verbunden: Tippen, um das zu beheben</string>
+    <string name="home_access_open">Benachrichtigungseinstellungen öffnen</string>
     <string name="home_event_today">%1$s %2$s</string>
     <string name="home_event_tomorrow">Morgen %1$s %2$s</string>
     <string name="home_event_until">Bis %1$s %2$s</string>

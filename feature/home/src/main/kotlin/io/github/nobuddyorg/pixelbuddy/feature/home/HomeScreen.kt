@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.systemBars
@@ -61,6 +62,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -123,10 +125,10 @@ internal const val ALL_APPS = "all"
  * instead. A double tap does nothing unless [gestures] give it an action, so single
  * taps aren't delayed. [onLock] locks the screen (#16). A gesture that opens an app (#96) starts it like a tap
  * ([onAppClick], so also after its pause, #98), or calls [onMissingApp] if it isn't there. Tapping an app starts it,
- * a long press opens its menu ([AppMenu]); its "Rename" asks for the new name here ([RenameDialog], #99), which goes
- * to [onAppAction] as [AppAction.SetLabel]. The menu of an app in [launchPauses] takes its pause before opening away
- * again (#98); the pause itself is the caller's, like opening the app. TalkBack always offers opening the settings,
- * and locking when a gesture locks.
+ * a long press opens its menu ([AppMenu]) with its newest notification at the top (#92); its "Rename" asks for the
+ * new name here ([RenameDialog], #99), which goes to [onAppAction] as [AppAction.SetLabel]. The menu of an app in
+ * [launchPauses] takes its pause before opening away again (#98); the pause itself is the caller's, like opening the
+ * app. TalkBack always offers opening the settings, and locking when a gesture locks.
  */
 @Composable
 fun HomeScreen(
@@ -146,8 +148,9 @@ fun HomeScreen(
     /** An app's shortcuts for its menu (#17), read when the menu opens. */
     shortcuts: suspend (LauncherApp) -> AppShortcuts = { AppShortcuts.None },
     shortcutIcon: @Composable (AppShortcut) -> Unit = {},
-    /** Notifications for the dots and previews (#24); empty without the opt-in access. */
+    /** Notifications for the dots on the icons and the menus (#24, #92); empty without the opt-in access. */
     notifications: List<AppNotification> = emptyList(),
+    /** Opening one names the app whose menu it is in, for its pause (#98), which is the caller's like the app's. */
     onNotification: (NotificationAction) -> Unit = {},
     /** The widget in the slot with the favorites (#26), if there is one. */
     widget: (@Composable () -> Unit)? = null,
@@ -228,8 +231,6 @@ fun HomeScreen(
     val homeShown by remember(searching) { derivedStateOf { !searching || reveal.value < 1f } }
     // The row whose menu is open; an app can have two rows (favorite and in the list).
     var menuRow by rememberSaveable(resetKey) { mutableStateOf<String?>(null) }
-    // The row whose notification preview is open.
-    var previewRow by rememberSaveable(resetKey) { mutableStateOf<String?>(null) }
     // The app (key id) the rename dialog is open for (#99).
     var renaming by rememberSaveable(resetKey) { mutableStateOf<String?>(null) }
     val sections = remember(home.apps) { home.apps.mapTo(LinkedHashSet()) { it.section } }
@@ -368,13 +369,7 @@ fun HomeScreen(
             shortcutIcon = shortcutIcon,
             notifications = notifications.of(app),
             pause = app.key in launchPauses,
-            previewOpen = rowId == previewRow,
-            onPreview = { previewRow = if (previewRow == rowId) null else rowId },
-            onNotification = { action ->
-                // Opening or dismissing the last one closes the preview.
-                if (action is NotificationAction.Open) previewRow = null
-                onNotification(action)
-            },
+            onNotification = onNotification,
         )
     }
 
@@ -859,8 +854,6 @@ private fun AppEntry(
     shortcuts: suspend (LauncherApp) -> AppShortcuts = { AppShortcuts.None },
     shortcutIcon: @Composable (AppShortcut) -> Unit = {},
     notifications: List<AppNotification> = emptyList(),
-    previewOpen: Boolean = false,
-    onPreview: () -> Unit = {},
     onNotification: (NotificationAction) -> Unit = {},
     showLabel: Boolean = true,
     hidden: Boolean = false,
@@ -879,15 +872,8 @@ private fun AppEntry(
         onLongClick = { onMenu(app) },
         highlight = highlight,
         top = top,
-        trailing = {
-            if (notifications.isNotEmpty()) {
-                NotificationDot(app.label, notifications.size, previewOpen && notifications.isNotEmpty(), onPreview)
-            }
-        },
+        notifications = notifications.size,
     )
-    if (previewOpen && notifications.isNotEmpty()) {
-        NotificationPreview(notifications, onNotification)
-    }
     if (menuOpen) {
         val appShortcuts by produceState<AppShortcuts?>(null, app) { value = shortcuts(app) }
         AppMenu(
@@ -899,6 +885,8 @@ private fun AppEntry(
             shortcutIcon = shortcutIcon,
             hidden = hidden,
             pause = pause,
+            notifications = notifications,
+            onNotification = onNotification,
         )
     }
 }
@@ -916,8 +904,8 @@ private fun AppRow(
     onLongClick: () -> Unit,
     highlight: List<IntRange> = emptyList(),
     top: Boolean = false,
-    /** After the name, e.g. the notification dot (#24). */
-    trailing: @Composable () -> Unit = {},
+    /** How many notifications the app has: a dot on its icon if any (#92). */
+    notifications: Int = 0,
     /** Without the name only the icon shows; TalkBack still reads the name. */
     showLabel: Boolean = true,
     /** A hidden app found by the search: marked as such. */
@@ -932,7 +920,7 @@ private fun AppRow(
     val workLabel = stringResource(R.string.home_work_app)
     val hiddenLabel = stringResource(R.string.home_hidden_app)
     val optionsLabel = stringResource(R.string.home_app_options)
-    val description =
+    val name =
         if (app.isMainProfile) {
             app.label
         } else {
@@ -940,6 +928,13 @@ private fun AppRow(
                 R.string.home_work_app_description,
                 app.label,
             )
+        }
+    // The dot is only drawn; TalkBack says it with the name, e.g. "Firefox, 2 notifications".
+    val description =
+        if (notifications > 0) {
+            pluralStringResource(R.plurals.home_app_notifications, notifications, name, notifications)
+        } else {
+            name
         }
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -963,7 +958,12 @@ private fun AppRow(
             Modifier
                 .onGloballyPositioned { iconBounds = it.boundsInWindow().roundToIntRect() }
                 .then(if (outline != null) Modifier.pixelOutline(outline) else Modifier),
-        ) { icon() }
+        ) {
+            icon()
+            // On the icon's top-right corner (#92), inside the last app's outline if it has one (#93): that frame
+            // is 2 dp further out, so the dot sits in its corner. Still within the row's padding.
+            if (notifications > 0) NotificationDot(Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp))
+        }
         val style = PixelText.body
         val badge = SpanStyle(color = PixelBuddyTheme.style.accent, fontSize = PixelText.small.fontSize)
         val matched = SpanStyle(color = PixelBuddyTheme.style.accent)
@@ -986,6 +986,5 @@ private fun AppRow(
                 modifier = Modifier.weight(1f, fill = false),
             )
         }
-        trailing()
     }
 }

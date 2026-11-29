@@ -350,10 +350,12 @@ data class CalendarSettings(
  */
 @Serializable
 data class NotificationSettings(
-    /** A dot next to apps with notifications, with an inline preview. */
+    /** A dot on the icon of apps with notifications; the newest shows in the app's long-press menu (#24, #92). */
     val dots: Boolean = false,
     /** Play/pause and track for the playing media on home. */
     val media: Boolean = false,
+    /** No dot for notifications Android shows as silent (low or min importance), e.g. a paused player (#92). */
+    val ignoreSilent: Boolean = false,
 ) {
     val needsAccess: Boolean get() = dots || media
 }

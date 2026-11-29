@@ -60,9 +60,9 @@ as they are. It only replaces the look of the home screen and the app list, and 
   search still finds them by their old one.
 - **Your look:** accent colours, six sky gradients or a sky that follows the sun (night, dawn, day, dusk), dithering,
   CRT scanlines, clock, text and icon sizes. The sky can also become your wallpaper (home and lock screen).
-- **Extras (all off until you turn them on):** notification dots with a preview, music controls, your next calendar
-  event, one widget, double tap to lock the screen, swipe sideways to open an app you choose, a short breathing pause
-  before chosen apps open.
+- **Extras (all off until you turn them on):** notification dots on the app icons, with the newest in the app's menu,
+  music controls, your next calendar event, one widget, double tap to lock the screen, swipe sideways to open an app
+  you choose, a short breathing pause before chosen apps open.
 - **Private by design:** no tracking, no ads, no accounts. The only network access is the optional weather. Details in
   [PRIVACY.md](PRIVACY.md).
 - **Light on the battery:** no background work, no services running when you don't look at it.
@@ -135,7 +135,7 @@ The most important gestures:
 | On home | Does |
 |---|---|
 | Tap an app | Opens it |
-| Long-press an app | Its shortcuts (e.g. "New message"), favorite, move, edit icon, rename, pause before opening, hide, app info, uninstall |
+| Long-press an app | Its newest notification and shortcuts (e.g. "New message"), favorite, move, edit icon, rename, pause before opening, hide, app info, uninstall |
 | Tap or drag the alphabet rail | All apps, at that letter (◄ Back returns) |
 | Swipe up / ▲ Search | Search; Enter opens the top match, or searches the web when no app matches |
 | Swipe down | Notifications |
@@ -148,14 +148,15 @@ The most important gestures:
 |---|---|
 | Double-tap empty space | Nothing, or e.g. lock the screen (opt-in) |
 | Swipe left / right | Nothing, or e.g. open an app you choose (opt-in) |
-| Tap an app's notification dot | Shows its newest notification to open or dismiss (opt-in) |
+| A dot on an app's icon | It has notifications; long-press it to read, open or dismiss the newest (opt-in) |
+| "Notification access missing" below the date | Dots or music controls are on without Android's notification access: tap to allow it |
 | Play/pause, skip below the date | Controls the playing music or podcast (opt-in); paused, they go after 5 minutes |
 | Swipe the music controls aside | Hides them, the music plays on; they come back when something new plays (or switch them off and on) |
 | Tap the next event below the date | Opens it in the calendar (opt-in) |
 | A widget with the favorites | Any app's widget, above or below them (Settings → Widget) |
 | Tap the clock / the date / the battery / the weather | Alarms / calendar / battery usage / refresh (or an app you choose) |
 | The last started app | Shown above or below the favorites with a coloured outline (opt-in, Settings → Clock & typography) |
-| Open an app with a pause | A few seconds to breathe, then ► Open or ◄ Cancel. Only when opened from PixelBuddy (also by a gesture), not from notifications (opt-in per app, Settings → Pause before opening) |
+| Open an app with a pause | A few seconds to breathe, then ► Open or ◄ Cancel. Only when opened from PixelBuddy (also by a gesture, a shortcut or the notification in the app's menu), not from Android's notification shade (opt-in per app, Settings → Pause before opening) |
 
 Each swipe (up, down, left, right), the double tap and the long press can open the search, the notifications, the
 settings or an app you choose, or lock the screen: Settings → Gestures, where the ▲ Search button and the web search
@@ -191,6 +192,12 @@ that yourself (see *Advanced* under [Install](#install)).
 basics (set the wallpaper, open the notification shade, ask to uninstall an app). Optional features like contacts in
 search or notification dots ask only when you turn them on. The full list with reasons is in
 [PRIVACY.md](PRIVACY.md#permissions).
+
+**Music controls or notification dots show nothing?** They need Android's notification access: Settings →
+Notifications & media explains it and opens Android's page for it; home says so below the date while it's missing.
+Installed the APK from GitHub on Android 13 or newer? Android may call it a restricted setting: App info → ⋮ → Allow
+restricted settings, then allow the access again. Some apps, such as some video apps, don't tell Android what they
+play, so no controls show for them.
 
 **Will it drain my battery?** No. It runs nothing in the background; weather is only refreshed when the home screen
 opens.

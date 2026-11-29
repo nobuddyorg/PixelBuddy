@@ -40,6 +40,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReport
 import io.github.nobuddyorg.pixelbuddy.core.data.donations.CoffeeShop
 import io.github.nobuddyorg.pixelbuddy.core.data.donations.CoffeeStatus
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.RenderTimings
+import io.github.nobuddyorg.pixelbuddy.core.data.notifications.NotificationAccess
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Accent
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CalendarSettings
@@ -140,15 +141,24 @@ internal fun MainPage(
             ),
         )
     }
-    if (state.notificationAccessOn != null) {
+    if (state.notificationAccess != null) {
         Category(
             SettingsPage.Notifications,
             R.string.settings_notifications,
             stringResource(
-                if (settings.notifications.needsAccess) {
-                    R.string.notifications_summary_on
-                } else {
-                    R.string.notifications_summary_off
+                when {
+                    !settings.notifications.needsAccess -> {
+                        R.string.notifications_summary_off
+                    }
+
+                    // Never a silent failure: said here too, besides home and the page (#100).
+                    state.notificationAccess == NotificationAccess.NotGranted -> {
+                        R.string.notifications_summary_no_access
+                    }
+
+                    else -> {
+                        R.string.notifications_summary_on
+                    }
                 },
             ),
         )
@@ -589,12 +599,14 @@ internal fun LaunchPausePage(
 
 /**
  * Opt-in features that need the notification access (#24): what they show, what the access means, and while it
- * isn't granted how to grant it.
+ * isn't granted how to grant it, with the steps for [restrictedSettings] (#100). Turning a feature on without the
+ * access explains it in a dialog first (see [SettingsAction.SetNotificationDots]).
  */
 @Composable
 internal fun NotificationsPage(
     notifications: NotificationSettings,
-    accessOn: Boolean?,
+    access: NotificationAccess?,
+    restrictedSettings: Boolean,
     update: Update,
     onAction: (SettingsAction) -> Unit,
 ) {
@@ -603,10 +615,20 @@ internal fun NotificationsPage(
         title = stringResource(R.string.notification_dots),
         subtitle = stringResource(R.string.notification_dots_summary),
         checked = notifications.dots,
-        onChange = { on -> update { it.copy(notifications = it.notifications.copy(dots = on)) } },
+        onChange = { on -> onAction(SettingsAction.SetNotificationDots(on)) },
         on = stringResource(R.string.toggle_on),
         off = stringResource(R.string.toggle_off),
     )
+    if (notifications.dots) {
+        ToggleRow(
+            title = stringResource(R.string.notification_dots_ignore_silent),
+            subtitle = stringResource(R.string.notification_dots_ignore_silent_summary),
+            checked = notifications.ignoreSilent,
+            onChange = { on -> update { it.copy(notifications = it.notifications.copy(ignoreSilent = on)) } },
+            on = stringResource(R.string.toggle_on),
+            off = stringResource(R.string.toggle_off),
+        )
+    }
     ToggleRow(
         title = stringResource(R.string.media_controls),
         subtitle = stringResource(R.string.media_controls_summary),
@@ -615,23 +637,72 @@ internal fun NotificationsPage(
         on = stringResource(R.string.toggle_on),
         off = stringResource(R.string.toggle_off),
     )
-    if (notifications.needsAccess && accessOn != null) {
-        Column {
-            SectionHeader(stringResource(R.string.notification_access_title))
-            BasicText(
-                stringResource(if (accessOn) R.string.notification_access_on else R.string.notification_access_off),
-                style = BodyStyle.copy(color = if (accessOn) PixelBuddyTheme.style.accent else BodyStyle.color),
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-            Spacer(Modifier.height(8.dp))
-            BasicText(stringResource(R.string.notification_access_explanation), style = MutedStyle)
-            if (!accessOn) {
+    if (notifications.media) {
+        BasicText(stringResource(R.string.media_controls_note), style = MutedStyle)
+    }
+    if (notifications.needsAccess && access != null) {
+        // Media controls need only the grant: without the dots, a listener that isn't connected changes nothing.
+        val shown =
+            when {
+                access == NotificationAccess.Disconnected && !notifications.dots -> NotificationAccess.Connected
+                else -> access
+            }
+        NotificationAccessInfo(shown, restrictedSettings, onAction)
+    }
+}
+
+/**
+ * The notification access (#24, #100): granted, granted but not connected, or not granted, what it means, and the
+ * way to allow it; for [restrictedSettings], also the way through App info.
+ */
+@Composable
+private fun NotificationAccessInfo(
+    access: NotificationAccess,
+    restrictedSettings: Boolean,
+    onAction: (SettingsAction) -> Unit,
+) {
+    Column {
+        SectionHeader(stringResource(R.string.notification_access_title))
+        val granted = access == NotificationAccess.Connected
+        BasicText(
+            stringResource(
+                when (access) {
+                    NotificationAccess.Connected -> R.string.notification_access_on
+                    NotificationAccess.Disconnected -> R.string.notification_access_disconnected
+                    NotificationAccess.NotGranted -> R.string.notification_access_off
+                },
+            ),
+            style = BodyStyle.copy(color = if (granted) PixelBuddyTheme.style.accent else BodyStyle.color),
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        Spacer(Modifier.height(8.dp))
+        BasicText(stringResource(R.string.notification_access_explanation), style = MutedStyle)
+        when (access) {
+            NotificationAccess.Connected -> {}
+
+            NotificationAccess.Disconnected -> {
+                Spacer(Modifier.height(8.dp))
+                BasicText(stringResource(R.string.notification_access_disconnected_help), style = MutedStyle)
+                TextButton(
+                    stringResource(R.string.notification_access_open),
+                    { onAction(SettingsAction.AllowNotificationAccess) },
+                )
+            }
+
+            NotificationAccess.NotGranted -> {
                 Spacer(Modifier.height(8.dp))
                 TextButton(
                     stringResource(R.string.notification_access_allow),
                     { onAction(SettingsAction.AllowNotificationAccess) },
                 )
-                BasicText(stringResource(R.string.notification_access_restricted), style = MutedStyle)
+                // Only where Android restricts it: an APK install on Android 13+ (#100).
+                if (restrictedSettings) {
+                    BasicText(stringResource(R.string.notification_access_restricted), style = MutedStyle)
+                    TextButton(
+                        stringResource(R.string.notification_access_app_info),
+                        { onAction(SettingsAction.OpenAppInfo) },
+                    )
+                }
             }
         }
     }

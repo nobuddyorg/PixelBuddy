@@ -40,6 +40,7 @@ import androidx.compose.ui.window.PopupProperties
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcuts
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
+import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
@@ -125,9 +126,10 @@ internal data class FavoritePosition(
 
 /**
  * The long-press menu of [app], shown below its row (or above, near the bottom of the screen). [favorite] is its
- * place among the favorites, or null if it is none. The app's [shortcuts] come first (null while loading), each
- * with its [shortcutIcon]. Back or a tap outside closes it. Where it is taller than the screen, e.g. with four
- * shortcuts and the largest font, it scrolls.
+ * place among the favorites, or null if it is none. The app's newest notification comes first (#92), then its
+ * [shortcuts] (null while loading), each with its [shortcutIcon]. Back or a tap outside closes it; so does opening
+ * the notification, while dismissing it keeps the menu open for the next one. Where it is taller than the screen,
+ * e.g. with four shortcuts and the largest font, it scrolls.
  */
 @Composable
 internal fun AppMenu(
@@ -141,6 +143,10 @@ internal fun AppMenu(
     hidden: Boolean = false,
     /** The app opens only after a short pause (#98): the entry takes it away again. */
     pause: Boolean = false,
+    /** The app's notifications, newest first, for the dot on its icon (#92); the newest shows here. */
+    notifications: List<AppNotification> = emptyList(),
+    /** Opening one carries [app]: it opens like the app's shortcuts, after the app's pause if it has one (#98). */
+    onNotification: (NotificationAction) -> Unit = {},
 ) {
     Popup(
         popupPositionProvider = BelowOrAboveAnchor,
@@ -172,6 +178,19 @@ internal fun AppMenu(
                 maxLines = 1,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
+            if (notifications.isNotEmpty()) {
+                NotificationPreview(
+                    app,
+                    notifications,
+                    onAction = { action ->
+                        if (action is NotificationAction.Open) onDismiss()
+                        onNotification(action)
+                    },
+                    // Wraps within the menu instead of widening it.
+                    modifier = Modifier.widthIn(max = 280.dp),
+                )
+                MenuDivider()
+            }
             when (shortcuts) {
                 is AppShortcuts.Available -> {
                     if (shortcuts.shortcuts.isNotEmpty()) {
@@ -286,7 +305,7 @@ private fun ShortcutItem(
     }
 }
 
-/** A dotted pixel line between the shortcuts and the menu's own entries. */
+/** A dotted pixel line between the notification, the shortcuts and the menu's own entries. */
 @Composable
 private fun MenuDivider() {
     Box(

@@ -175,16 +175,30 @@
     <string name="calendar_calendars">Calendars</string>
     <string name="notifications_summary_on">On</string>
     <string name="notifications_summary_off">Off: no access to notifications</string>
+    <string name="notifications_summary_no_access">On, but notification access is missing</string>
     <string name="notification_dots">Notification dots</string>
-    <string name="notification_dots_summary">A dot next to apps with notifications; tap it to read the newest, open or dismiss it</string>
+    <string name="notification_dots_summary">A dot on the icon of apps with notifications; long-press the app to read the newest, open or dismiss it</string>
+    <string name="notification_dots_ignore_silent">Ignore silent notifications</string>
+    <string name="notification_dots_ignore_silent_summary">No dot for notifications Android shows as silent, like a paused player or app updates</string>
     <string name="media_controls">Media controls</string>
     <string name="media_controls_summary">What\'s playing, with play/pause and skip, below the date; swipe it aside to hide it until something new plays or you turn this off and on again</string>
+    <!-- Under the media controls switch while it is on: why some players show nothing (#100). -->
+    <string name="media_controls_note">Works with players that tell Android what they play, like most music and podcast apps. Some apps, such as some video apps, don\'t: then nothing shows for them.</string>
     <string name="notification_access_title">Notification access</string>
     <string name="notification_access_on">Granted</string>
     <string name="notification_access_off">Not granted: Android asks once you allow it.</string>
+    <string name="notification_access_disconnected">Granted, but not connected yet.</string>
+    <string name="notification_access_disconnected_help">If this stays: in Android\'s notification access, turn PixelBuddy off and on again, or restart the phone.</string>
     <string name="notification_access_explanation">Android\'s notification access lets an app read every notification. PixelBuddy keeps them in memory only while they are shown: it never stores, logs or sends them. When everything here is off, PixelBuddy lets go of the access.</string>
     <string name="notification_access_allow">Allow notification access</string>
-    <string name="notification_access_restricted">If Android says the setting is restricted: Settings → Apps → PixelBuddy → ⋮ → Allow restricted settings, then try again.</string>
+    <!-- Only for the APK from GitHub on Android 13+, which Android restricts at first (#100). -->
+    <string name="notification_access_restricted">Android may call this a restricted setting, as PixelBuddy wasn\'t installed from a store. Then:\n1. Open App info.\n2. Tap the ⋮ menu (top right) → Allow restricted settings, and confirm.\n3. Come back and allow the access again.</string>
+    <string name="notification_access_app_info">Open App info</string>
+    <string name="notification_access_open">Open notification access</string>
+    <!-- Shown when notification dots or media controls are turned on without the access (#100). -->
+    <string name="notification_access_dialog_title">Allow notification access?</string>
+    <string name="notification_access_dialog_text">Notification dots and media controls need Android\'s notification access. On the next screen, turn it on for PixelBuddy. PixelBuddy keeps notifications in memory only while they are shown: it never stores, logs or sends them.</string>
+    <string name="notification_access_dialog_later">Not now</string>
     <string name="gesture_double_tap">Double tap on empty space</string>
     <string name="search_section">Search</string>
     <string name="search_button">Show “▲ Search” at the bottom</string>

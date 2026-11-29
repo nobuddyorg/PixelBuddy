@@ -52,6 +52,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.lock.ScreenLock
 import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaPlayback
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotifications
+import io.github.nobuddyorg.pixelbuddy.core.data.notifications.forDots
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CalendarSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
@@ -82,7 +83,8 @@ import java.time.ZoneId
 /**
  * Home with state. Apps, settings, time and battery are only observed while home is visible (no background
  * work). Menu actions change the [settings] or open system screens. Every app home opens goes through one gate,
- * which first shows the pause before apps that have one (#98).
+ * which first shows the pause before apps that have one (#98): also its shortcuts and its notification opened from
+ * its menu. Notifications opened in Android's notification shade don't pass through home, so they open at once.
  */
 @Composable
 fun HomeRoute(
@@ -101,8 +103,13 @@ fun HomeRoute(
     onEditIcon: (LauncherApp) -> Unit = {},
     /** Locks the screen for the lock gesture (#16); without it, the gesture only explains. */
     screenLock: ScreenLock? = null,
-    /** Notifications for the dots (#24), only read while they are turned on. */
+    /**
+     * Notifications for the dots (#24), only read while they are turned on; also whether the access is there, for
+     * the hint under the date while a feature needs it (#100).
+     */
     appNotifications: AppNotifications? = null,
+    /** Opens the settings at the notification page, from the access hint (#100). */
+    onOpenNotificationSettings: () -> Unit = onOpenSettings,
     /** The playing media (#25), only read while the controls are turned on. */
     mediaPlayback: MediaPlayback? = null,
     /** The phone's calendar for the next event (#27), only read while it is turned on. */
@@ -124,7 +131,10 @@ fun HomeRoute(
     )
     val noNotifications = remember { MutableStateFlow(emptyList<AppNotification>()) }
     val notificationSource = appNotifications?.active?.takeIf { notificationSettings.dots } ?: noNotifications
-    val notifications by notificationSource.collectAsStateWithLifecycle()
+    val activeNotifications by notificationSource.collectAsStateWithLifecycle()
+    val notifications =
+        remember(activeNotifications, notificationSettings) { activeNotifications.forDots(notificationSettings) }
+    val accessHint by rememberAccessHint(appNotifications, notificationSettings)
     val mediaSource =
         remember(mediaPlayback, notificationSettings.media) {
             mediaPlayback?.takeIf { notificationSettings.media }?.nowPlaying() ?: flowOf(null)
@@ -169,9 +179,9 @@ fun HomeRoute(
     var pending by remember(resetKey) { mutableStateOf<PendingLaunch?>(null) }
 
     /**
-     * The one way home opens an app, also one a gesture opens (#96): [launch] runs at once from [from], or after the
-     * pause for apps that have one (#98), then from the pause's icon. Time limits (#97) and focus mode (#95) can ask
-     * here first.
+     * The one way home opens an app, also one a gesture opens (#96), its shortcuts (#17) and its notification from
+     * its menu (#92): [launch] runs at once from [from], or after the pause for apps that have one (#98), then from
+     * the pause's icon. Time limits (#97) and focus mode (#95) can ask here first.
      */
     fun guarded(
         app: LauncherApp,
@@ -306,6 +316,10 @@ fun HomeRoute(
                                 onHide = { mediaPlayback?.hide() },
                             )
                         }
+                        // A feature on without the access says so, where the media controls would be (#100).
+                        accessHint?.let { hint ->
+                            AccessHintLine(hint, onOpenNotificationSettings, align = appearance.clockPosition.alignment)
+                        }
                     },
                 ) { now ->
                     val current = report
@@ -347,8 +361,11 @@ fun HomeRoute(
             onNotification = { action ->
                 when (action) {
                     is NotificationAction.Open -> {
-                        if (appNotifications?.open(action.key) != true) {
-                            Toast.makeText(context, R.string.home_notification_gone, Toast.LENGTH_SHORT).show()
+                        // From the app's menu, like its shortcuts there: after its pause, if it has one (#98).
+                        guarded(action.app) {
+                            if (appNotifications?.open(action.key) != true) {
+                                Toast.makeText(context, R.string.home_notification_gone, Toast.LENGTH_SHORT).show()
+                            }
                         }
                     }
 
@@ -411,7 +428,7 @@ private fun LiveHomeHeader(
     onClockClick: () -> Unit,
     onDateClick: () -> Unit,
     onBatteryClick: () -> Unit,
-    /** Under the info line: the next event (#27) and the media controls (#25). */
+    /** Under the info line: the next event (#27), the media controls (#25) or the access hint (#100). */
     below: @Composable (now: LocalDateTime, is24Hour: Boolean) -> Unit = { _, _ -> },
     weather: @Composable (now: Instant) -> Unit,
 ) {

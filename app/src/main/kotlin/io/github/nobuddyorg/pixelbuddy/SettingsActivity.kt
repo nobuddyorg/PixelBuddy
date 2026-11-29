@@ -1,11 +1,14 @@
 package io.github.nobuddyorg.pixelbuddy
 
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.lifecycle.lifecycleScope
 import io.github.nobuddyorg.pixelbuddy.core.data.donations.Donations
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SetupStep
+import io.github.nobuddyorg.pixelbuddy.feature.settings.SettingsPage
 import io.github.nobuddyorg.pixelbuddy.feature.settings.SettingsRoute
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.map
@@ -57,8 +60,10 @@ class SettingsActivity : ComponentActivity() {
                     },
                     editIconOf = intent.getStringExtra(EXTRA_EDIT_ICON),
                     onDone = ::finish,
+                    startPage = startPage(intent),
                     screenLock = LockService,
                     appNotifications = NotificationService,
+                    restrictedSettings = hasRestrictedSettings(),
                     mediaPlayback = container.mediaPlayback,
                     calendarSource = container.calendar,
                     homeWidgets = container.widgets,
@@ -83,5 +88,20 @@ class SettingsActivity : ComponentActivity() {
     companion object {
         /** Key id of an app whose icon editor opens right away (from home's long-press menu). */
         const val EXTRA_EDIT_ICON = "io.github.nobuddyorg.pixelbuddy.EDIT_ICON"
+
+        /** The [SettingsPage] (by name) to open at, e.g. the notification page from home's access hint (#100). */
+        const val EXTRA_PAGE = "io.github.nobuddyorg.pixelbuddy.PAGE"
+
+        /** The page [intent] asks for; the main page if none or an unknown one. */
+        internal fun startPage(intent: Intent): SettingsPage =
+            intent.getStringExtra(EXTRA_PAGE)?.let { name -> SettingsPage.entries.firstOrNull { it.name == name } }
+                ?: SettingsPage.Main
+
+        /**
+         * Android 13+ restricts the notification access of apps installed from an APK until the user allows it in
+         * App info ("restricted settings"); the settings then explain how (#100). Not for a store install.
+         */
+        internal fun hasRestrictedSettings(sdk: Int = Build.VERSION.SDK_INT): Boolean =
+            !installedFromStore() && sdk >= Build.VERSION_CODES.TIRAMISU
     }
 }

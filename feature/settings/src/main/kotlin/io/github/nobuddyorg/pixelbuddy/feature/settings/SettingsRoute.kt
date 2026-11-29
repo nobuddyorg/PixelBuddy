@@ -28,7 +28,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarInfo
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarSource
@@ -41,6 +44,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.lock.ScreenLock
 import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaPlayback
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotifications
+import io.github.nobuddyorg.pixelbuddy.core.data.notifications.NotificationAccess
+import io.github.nobuddyorg.pixelbuddy.core.data.notifications.connectAgain
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconChoice
@@ -57,10 +62,15 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import android.provider.Settings as AndroidSettings
 
 /**
  * Settings with state. [settings] are changed through [onUpdate] and apply on home at once. [favoriteApps] and
@@ -91,10 +101,14 @@ fun SettingsRoute(
     editIconOf: String? = null,
     /** Leaving the editor opened with [editIconOf] ends the settings. */
     onDone: () -> Unit = {},
+    /** The page to open at, e.g. the notification page from home's access hint (#100). */
+    startPage: SettingsPage = SettingsPage.Main,
     /** Locks the screen (#16); without it, no gesture can be set to lock. */
     screenLock: ScreenLock? = null,
     /** The notification access (#24); without it, the notification features aren't offered. */
     appNotifications: AppNotifications? = null,
+    /** Android 13+ restricts the notification access of this build at first (an APK, #100): explain the way. */
+    restrictedSettings: Boolean = false,
     /** The media controls on home (#25), to show a track swiped aside again once they are switched on (#103). */
     mediaPlayback: MediaPlayback? = null,
     /** The phone's calendars (#27); without it, the next event isn't offered. */
@@ -117,7 +131,33 @@ fun SettingsRoute(
     val lockFlow = remember(screenLock) { screenLock?.available ?: MutableStateFlow(false) }
     val lockServiceOn by lockFlow.collectAsStateWithLifecycle()
     val accessFlow = remember(appNotifications) { appNotifications?.connected ?: MutableStateFlow(false) }
-    val notificationAccessOn by accessFlow.collectAsStateWithLifecycle()
+    val notificationConnected by accessFlow.collectAsStateWithLifecycle()
+    // Granted is not the same as connected: Android may not have connected the listener yet, or let it go (#100).
+    // Asked whenever the settings show, e.g. back from Android's page, and whenever the connection changes.
+    var notificationGranted by remember { mutableStateOf(appNotifications?.isGranted() == true) }
+    val dotsOn = remember(settings) { settings.map { it.notifications.dots }.distinctUntilChanged() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(appNotifications, dotsOn, lifecycle) {
+        val access = appNotifications ?: return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            // The dots need the listener: one that isn't connected is asked to connect again, and once each time the
+            // settings show also by force (#92).
+            var forced = false
+            access.connected.combine(dotsOn, ::Pair).collectLatest { (connected, dots) ->
+                notificationGranted = access.isGranted()
+                if (dots && notificationGranted && !connected && access.connectAgain(mayForce = !forced)) forced = true
+            }
+        }
+    }
+    val notificationAccess =
+        when {
+            appNotifications == null -> null
+            notificationConnected -> NotificationAccess.Connected
+            notificationGranted -> NotificationAccess.Disconnected
+            else -> NotificationAccess.NotGranted
+        }
+    // Turning a feature on without the access explains it first (#100).
+    var explainingAccess by rememberSaveable { mutableStateOf(false) }
     var calendarDenied by remember { mutableStateOf(false) }
     var calendarReload by remember { mutableIntStateOf(0) }
     val enableCalendar =
@@ -136,15 +176,7 @@ fun SettingsRoute(
             onDenied = {},
         )
     var page by rememberSaveable {
-        mutableStateOf(
-            if (editIconOf !=
-                null
-            ) {
-                SettingsPage.AppIconEditor
-            } else {
-                SettingsPage.Main
-            },
-        )
+        mutableStateOf(if (editIconOf != null) SettingsPage.AppIconEditor else startPage)
     }
     var iconApp by rememberSaveable { mutableStateOf(editIconOf) }
     // The gesture whose app is being picked (#96), by name.
@@ -472,7 +504,8 @@ fun SettingsRoute(
             lockServiceOn = if (screenLock != null) lockServiceOn else null,
             neonTimings = if (page == SettingsPage.About) icons?.timings?.summary(neonStyle = true) else null,
             pixelTimings = if (page == SettingsPage.About) icons?.timings?.summary(neonStyle = false) else null,
-            notificationAccessOn = if (appNotifications != null) notificationAccessOn else null,
+            notificationAccess = notificationAccess,
+            restrictedSettings = restrictedSettings,
             calendars = if (calendarSource != null) calendars else null,
             calendarDenied = calendarDenied,
             widget = widgetUi,
@@ -491,8 +524,13 @@ fun SettingsRoute(
             onAction = { action ->
                 when (action) {
                     is SettingsAction.Navigate -> {
-                        page = action.page
-                        wallpaper = WallpaperStatus.Idle
+                        if (explainingAccess) {
+                            // Back while the access is explained is "Not now": the page under it stays (#100).
+                            explainingAccess = false
+                        } else {
+                            page = action.page
+                            wallpaper = WallpaperStatus.Idle
+                        }
                     }
 
                     is SettingsAction.EditAppIcon -> {
@@ -597,13 +635,28 @@ fun SettingsRoute(
                     }
 
                     SettingsAction.AllowNotificationAccess -> {
-                        appNotifications?.let { context.startSafely(it.settingsIntent()) }
+                        appNotifications?.let { context.openNotificationAccess(it) }
+                    }
+
+                    SettingsAction.OpenAppInfo -> {
+                        context.startSafely(
+                            Intent(
+                                AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null),
+                            ),
+                        )
+                    }
+
+                    is SettingsAction.SetNotificationDots -> {
+                        onUpdate { it.copy(notifications = it.notifications.copy(dots = action.on)) }
+                        if (action.on && notificationAccess == NotificationAccess.NotGranted) explainingAccess = true
                     }
 
                     is SettingsAction.SetMediaControls -> {
                         onUpdate { it.copy(notifications = it.notifications.copy(media = action.on)) }
                         // Off and on again is the way back for controls swiped aside by accident (#103).
                         if (action.on) mediaPlayback?.show()
+                        if (action.on && notificationAccess == NotificationAccess.NotGranted) explainingAccess = true
                     }
 
                     SettingsAction.TurnOnLockService -> {
@@ -643,6 +696,20 @@ fun SettingsRoute(
                 }
             },
         )
+        if (explainingAccess && appNotifications != null) {
+            // Stored either way: with "Not now", home and this page show how to allow it later.
+            ConfirmDialog(
+                title = stringResource(R.string.notification_access_dialog_title),
+                text = stringResource(R.string.notification_access_dialog_text),
+                confirm = stringResource(R.string.notification_access_open),
+                cancel = stringResource(R.string.notification_access_dialog_later),
+                onConfirm = {
+                    explainingAccess = false
+                    context.openNotificationAccess(appNotifications)
+                },
+                onCancel = { explainingAccess = false },
+            )
+        }
         pendingImport?.let { archive ->
             val imported = archive.settings
             ConfirmDialog(
@@ -762,13 +829,24 @@ private fun Context.openWebPage(url: String) {
     startSafely(Intent(Intent.ACTION_VIEW, url.toUri()))
 }
 
-private fun Context.startSafely(intent: Intent) {
-    try {
-        startActivity(intent)
-    } catch (_: ActivityNotFoundException) {
-        // Nothing can open it.
+/** Starts the first of [intents] that something can open; nothing if none can. */
+private fun Context.startSafely(vararg intents: Intent) {
+    for (intent in intents) {
+        try {
+            startActivity(intent)
+            return
+        } catch (_: ActivityNotFoundException) {
+            // Nothing can open it: try the next one.
+        }
     }
 }
+
+/** Android's page for PixelBuddy's notification access, or else the list of all apps with it (some phones, #100). */
+private fun Context.openNotificationAccess(notifications: AppNotifications) =
+    startSafely(
+        notifications.settingsIntent(),
+        Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
+    )
 
 /** Opens the system share sheet. Only ever called from the user's tap on "Share". */
 private fun Context.shareCrashReport(text: String) {
