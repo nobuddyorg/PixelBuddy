@@ -95,6 +95,8 @@ Shared build configuration lives in `build-logic` as convention plugins:
 - Swipe-down-for-notifications uses a non-public API; verified on the S24 with fallback to search.
 - Samsung Auto Blocker blocks sideloading by default; install docs cover turning it off or using ADB.
 - Google developer verification for sideloaded apps rolls out globally in 2027 (ADB exempt), see #18.
+- Notification access (dots, media controls) is a restricted setting for APK installs on Android 13+: the user allows
+  restricted settings in App info first; the settings explain how (#100).
 
 ## Definition of done (MVP)
 

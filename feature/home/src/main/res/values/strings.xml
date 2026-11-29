@@ -4,11 +4,11 @@
     <string name="home_screen_title">Home screen</string>
     <string name="home_open_settings">Open settings</string>
     <string name="home_lock_screen">Lock screen</string>
-    <plurals name="home_notifications_show">
-        <item quantity="one">%1$d notification from %2$s. Show it</item>
-        <item quantity="other">%1$d notifications from %2$s. Show the newest</item>
+    <!-- TalkBack reads this for an app with a notification dot on its icon: its name, then the count. -->
+    <plurals name="home_app_notifications">
+        <item quantity="one">%1$s, %2$d notification</item>
+        <item quantity="other">%1$s, %2$d notifications</item>
     </plurals>
-    <string name="home_notifications_hide">Hide the notifications of %1$s</string>
     <plurals name="home_notifications_more">
         <item quantity="one">+%1$d more</item>
         <item quantity="other">+%1$d more</item>
@@ -16,6 +16,10 @@
     <string name="home_notification_open">Open notification</string>
     <string name="home_notification_dismiss">Dismiss notification</string>
     <string name="home_notification_gone">The notification is gone</string>
+    <!-- Under the date while notification dots or media controls are on without the notification access. -->
+    <string name="home_access_missing">Notification access missing: tap to allow</string>
+    <string name="home_access_disconnected">Notification access not connected: tap to fix</string>
+    <string name="home_access_open">Open notification settings</string>
     <string name="home_event_today">%1$s %2$s</string>
     <string name="home_event_tomorrow">Tomorrow %1$s %2$s</string>
     <string name="home_event_until">Until %1$s %2$s</string>

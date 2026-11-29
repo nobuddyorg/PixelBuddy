@@ -72,14 +72,17 @@ The notification dots and the media controls (Settings → Notifications & media
 which lets an app read every notification and see which media plays. It is off unless you turn one of them on and
 then grant the access in Android's settings.
 
-- PixelBuddy uses it to show a dot next to apps with notifications and, when you tap the dot, the newest one's title
-  and text, which you can open or dismiss.
+- PixelBuddy uses it to show a dot on the icons of apps with notifications and, in an app's long-press menu, the
+  newest one's title and text, which you can open or dismiss. It also notes whether Android shows a notification as
+  silent, to leave those out if you choose.
 - With media controls on, home shows the playing track (title, artist, album art) while home is visible and sends
   play/pause/skip to that player when you tap them.
 - Notifications and track details are held in memory only while they are shown (and a track you swiped aside, while
   it is hidden): never stored, logged, put into crash reports or sent anywhere.
 - When you turn both off, PixelBuddy lets go of the access (it disconnects). You can also revoke it in Android's
   settings at any time; then nothing is shown.
+- While one of them is on, PixelBuddy asks Android whether the access is granted, only while home or the settings
+  are on screen, to tell you when it's missing. If Android dropped the connection, home asks it to connect again.
 
 ### Widget (optional)
 

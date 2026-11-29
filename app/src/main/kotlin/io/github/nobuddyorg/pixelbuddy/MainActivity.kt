@@ -13,6 +13,7 @@ import androidx.lifecycle.lifecycleScope
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SetupStep
 import io.github.nobuddyorg.pixelbuddy.feature.home.HomeRoute
 import io.github.nobuddyorg.pixelbuddy.feature.settings.KeepWallpaperInSync
+import io.github.nobuddyorg.pixelbuddy.feature.settings.SettingsPage
 import io.github.nobuddyorg.pixelbuddy.feature.settings.SetupRoute
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -56,6 +57,9 @@ class MainActivity : ComponentActivity() {
                             onEditIcon = { app -> openSettings(editIconOf = app.key.id) },
                             screenLock = LockService,
                             appNotifications = NotificationService,
+                            onOpenNotificationSettings = {
+                                openSettings(editIconOf = null, page = SettingsPage.Notifications)
+                            },
                             mediaPlayback = container.mediaPlayback,
                             calendarSource = container.calendar,
                             homeWidgets = container.widgets,
@@ -98,10 +102,15 @@ class MainActivity : ComponentActivity() {
 
     private fun openSettings() = openSettings(editIconOf = null)
 
-    private fun openSettings(editIconOf: String?) {
+    /** The settings; at [page] if given, e.g. the notification page from the access hint (#100). */
+    private fun openSettings(
+        editIconOf: String?,
+        page: SettingsPage? = null,
+    ) {
         startActivity(
             Intent(this, SettingsActivity::class.java).apply {
                 if (editIconOf != null) putExtra(SettingsActivity.EXTRA_EDIT_ICON, editIconOf)
+                if (page != null) putExtra(SettingsActivity.EXTRA_PAGE, page.name)
             },
         )
     }

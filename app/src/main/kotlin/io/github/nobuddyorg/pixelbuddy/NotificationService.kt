@@ -2,6 +2,7 @@ package io.github.nobuddyorg.pixelbuddy
 
 import android.app.ActivityOptions
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
@@ -87,27 +88,47 @@ class NotificationService : NotificationListenerService() {
                         sbn.key to (it to (sbn.notification.flags and Notification.FLAG_AUTO_CANCEL != 0))
                     }
                 }.toMap()
-        activeState.value = shown.map { it.toAppNotification() }.sortedByDescending { it.postedAt }
+        activeState.value = shown.map { it.toAppNotification(ranking) }.sortedByDescending { it.postedAt }
     }
 
+    /**
+     * Like Android's own launcher: no badge for ongoing ones, group summaries or channels without badges, nor for
+     * notifications with neither title nor text, which would give an empty preview (#92).
+     */
     private fun StatusBarNotification.showsBadge(rankingMap: RankingMap?): Boolean {
         if (isOngoing || notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return false
+        if (title().isBlank() && text().isBlank()) return false
         val ranking = Ranking()
         return rankingMap == null || !rankingMap.getRanking(key, ranking) || ranking.canShowBadge()
     }
 
-    private fun StatusBarNotification.toAppNotification(): AppNotification {
-        val extras = notification.extras
-        return AppNotification(
+    private fun StatusBarNotification.toAppNotification(rankingMap: RankingMap?): AppNotification =
+        AppNotification(
             key = key,
             packageName = packageName,
             user = user,
-            title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
-            text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(),
+            title = title(),
+            text = text(),
             postedAt = postTime,
             clearable = isClearable,
+            silent =
+                rankingMap?.let { map ->
+                    val ranking = Ranking()
+                    map.getRanking(key, ranking) && isSilentImportance(ranking.importance)
+                } == true,
         )
-    }
+
+    private fun StatusBarNotification.title(): String =
+        notification.extras
+            .getCharSequence(Notification.EXTRA_TITLE)
+            ?.toString()
+            .orEmpty()
+
+    private fun StatusBarNotification.text(): String =
+        notification.extras
+            .getCharSequence(Notification.EXTRA_TEXT)
+            ?.toString()
+            .orEmpty()
 
     private fun open(key: String): Boolean {
         val (intent, autoCancel) = intents[key] ?: return false
@@ -149,9 +170,19 @@ class NotificationService : NotificationListenerService() {
         /** This app's listener (the debug build has another package). Set once at start, see [attach]. */
         private var component: ComponentName? = null
 
+        /** Asks whether the access is granted (#100); the application's, set once at start. */
+        private var manager: NotificationManager? = null
+
         /** Called by the application at start. */
         fun attach(context: Context) {
             component = ComponentName(context, NotificationService::class.java)
+            manager = context.getSystemService(NotificationManager::class.java)
+        }
+
+        /** Granted in Android's settings, also while Android hasn't connected the listener (yet, or again). */
+        override fun isGranted(): Boolean {
+            val listener = component ?: return false
+            return manager?.isNotificationListenerAccessGranted(listener) == true
         }
 
         override fun settingsIntent(): Intent {
@@ -164,8 +195,11 @@ class NotificationService : NotificationListenerService() {
             }
         }
 
-        /** A feature was turned on while the access is granted but the listener let go of it: connect again. */
-        fun reconnect() {
+        /**
+         * A feature was turned on while the access is granted but the listener let go of it, or Android dropped it
+         * (#92): connect again. Without the grant Android ignores it.
+         */
+        override fun reconnect() {
             val listener = component ?: return
             if (!connectedState.value) requestRebind(listener)
         }
@@ -196,3 +230,7 @@ class NotificationService : NotificationListenerService() {
             }
     }
 }
+
+/** Android shows notifications of low or min importance as silent: no sound, in the shade's "Silent" part (#92). */
+internal fun isSilentImportance(importance: Int): Boolean =
+    importance == NotificationManager.IMPORTANCE_LOW || importance == NotificationManager.IMPORTANCE_MIN

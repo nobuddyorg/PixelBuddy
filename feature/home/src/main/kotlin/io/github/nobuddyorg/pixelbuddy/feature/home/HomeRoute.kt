@@ -52,6 +52,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.lock.ScreenLock
 import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaPlayback
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotifications
+import io.github.nobuddyorg.pixelbuddy.core.data.notifications.forDots
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CalendarSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
@@ -101,8 +102,13 @@ fun HomeRoute(
     onEditIcon: (LauncherApp) -> Unit = {},
     /** Locks the screen for the lock gesture (#16); without it, the gesture only explains. */
     screenLock: ScreenLock? = null,
-    /** Notifications for the dots (#24), only read while they are turned on. */
+    /**
+     * Notifications for the dots (#24), only read while they are turned on; also whether the access is there, for
+     * the hint under the date while a feature needs it (#100).
+     */
     appNotifications: AppNotifications? = null,
+    /** Opens the settings at the notification page, from the access hint (#100). */
+    onOpenNotificationSettings: () -> Unit = onOpenSettings,
     /** The playing media (#25), only read while the controls are turned on. */
     mediaPlayback: MediaPlayback? = null,
     /** The phone's calendar for the next event (#27), only read while it is turned on. */
@@ -124,7 +130,10 @@ fun HomeRoute(
     )
     val noNotifications = remember { MutableStateFlow(emptyList<AppNotification>()) }
     val notificationSource = appNotifications?.active?.takeIf { notificationSettings.dots } ?: noNotifications
-    val notifications by notificationSource.collectAsStateWithLifecycle()
+    val activeNotifications by notificationSource.collectAsStateWithLifecycle()
+    val notifications =
+        remember(activeNotifications, notificationSettings) { activeNotifications.forDots(notificationSettings) }
+    val accessHint by rememberAccessHint(appNotifications, notificationSettings)
     val mediaSource =
         remember(mediaPlayback, notificationSettings.media) {
             mediaPlayback?.takeIf { notificationSettings.media }?.nowPlaying() ?: flowOf(null)
@@ -306,6 +315,10 @@ fun HomeRoute(
                                 onHide = { mediaPlayback?.hide() },
                             )
                         }
+                        // A feature on without the access says so, where the media controls would be (#100).
+                        accessHint?.let { hint ->
+                            AccessHintLine(hint, onOpenNotificationSettings, align = appearance.clockPosition.alignment)
+                        }
                     },
                 ) { now ->
                     val current = report
@@ -411,7 +424,7 @@ private fun LiveHomeHeader(
     onClockClick: () -> Unit,
     onDateClick: () -> Unit,
     onBatteryClick: () -> Unit,
-    /** Under the info line: the next event (#27) and the media controls (#25). */
+    /** Under the info line: the next event (#27), the media controls (#25) or the access hint (#100). */
     below: @Composable (now: LocalDateTime, is24Hour: Boolean) -> Unit = { _, _ -> },
     weather: @Composable (now: Instant) -> Unit,
 ) {

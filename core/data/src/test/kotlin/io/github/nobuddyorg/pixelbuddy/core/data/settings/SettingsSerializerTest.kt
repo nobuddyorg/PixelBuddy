@@ -109,6 +109,19 @@ class SettingsSerializerTest {
         }
 
     @Test
+    fun `notification settings from before #92 don't ignore silent notifications`() =
+        runTest {
+            val serializer = SettingsSerializer()
+            val settings = serializer.read("""{"version":1,"notifications":{"dots":true}}""")
+
+            assertEquals(NotificationSettings(dots = true, ignoreSilent = false), settings.notifications)
+            val chosen = Settings(notifications = NotificationSettings(dots = true, ignoreSilent = true))
+            val json = serializer.write(chosen)
+            assertTrue(""""ignoreSilent":true""" in json, json)
+            assertEquals(chosen, serializer.read(json))
+        }
+
+    @Test
     fun `a gesture that opens an app is stored by name, with its app`() =
         runTest {
             val serializer = SettingsSerializer()

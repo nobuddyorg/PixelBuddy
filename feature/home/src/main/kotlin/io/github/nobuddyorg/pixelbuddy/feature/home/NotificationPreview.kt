@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
@@ -39,37 +38,25 @@ sealed interface NotificationAction {
     ) : NotificationAction
 }
 
-/** The pixel dot of an app with [count] notifications; tapping it shows or hides the preview. */
+/**
+ * The pixel dot on the icon of an app with notifications (#92). Only drawn: tapping the icon still opens the app,
+ * the long press shows the newest notification in the menu, and TalkBack reads the count with the app's name. A dark
+ * frame around it, so it stands out on icons in the accent colour, on the bright end of the sky and on the last
+ * app's outline (#93).
+ */
 @Composable
-internal fun NotificationDot(
-    appLabel: String,
-    count: Int,
-    open: Boolean,
-    onClick: () -> Unit,
-) {
-    val label =
-        if (open) {
-            stringResource(R.string.home_notifications_hide, appLabel)
-        } else {
-            pluralStringResource(R.plurals.home_notifications_show, count, count, appLabel)
-        }
+internal fun NotificationDot(modifier: Modifier = Modifier) {
     Box(
         contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .size(48.dp)
-                .clickable(role = Role.Button, onClick = onClick)
-                .semantics { contentDescription = label },
+        modifier = modifier.size(DotFrame).background(PixelBuddyColors.Shadow),
     ) {
-        // A 1 px shadow, like the text, so it stands out on the bright end of the sky.
-        Box(Modifier.offset(1.dp, 1.dp).size(DotSize).background(PixelBuddyColors.Shadow))
         Box(Modifier.size(DotSize).background(PixelBuddyTheme.style.accent))
     }
 }
 
 /**
- * The newest of an app's [notifications] under its row: tap opens it, ✕ dismisses it (if it can be). The text is
- * only on screen: nothing of it is kept.
+ * The newest of an app's [notifications], at the top of its long-press menu (#92): tap opens it, ✕ dismisses it (if
+ * it can be), "+N more" says how many there are besides. The text is only on screen: nothing of it is kept.
  */
 @Composable
 internal fun NotificationPreview(
@@ -80,11 +67,7 @@ internal fun NotificationPreview(
     val latest = notifications.firstOrNull() ?: return
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(start = PreviewIndent, bottom = 4.dp)
-                .background(PreviewBackground),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Column(
             Modifier
@@ -94,7 +77,8 @@ internal fun NotificationPreview(
                     role = Role.Button,
                     onClickLabel = stringResource(R.string.home_notification_open),
                 ) { onAction(NotificationAction.Open(latest.key)) }
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                // Lined up with the menu's title and entries.
+                .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
         ) {
             if (latest.title.isNotBlank()) {
                 BasicText(
@@ -136,6 +120,5 @@ internal fun NotificationPreview(
 
 private val DotSize = 8.dp
 
-/** Lines up with the app name: icon (48 dp) plus the gap. */
-private val PreviewIndent = 64.dp
-private val PreviewBackground = PixelBuddyColors.Navy.copy(alpha = 0.72f)
+/** The dot with its dark frame, 1 dp on every side. */
+private val DotFrame = 10.dp

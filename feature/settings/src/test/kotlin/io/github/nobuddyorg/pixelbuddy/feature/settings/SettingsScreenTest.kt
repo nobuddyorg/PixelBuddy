@@ -8,6 +8,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.os.Process
@@ -55,6 +56,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaAction
 import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaPlayback
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotifications
+import io.github.nobuddyorg.pixelbuddy.core.data.notifications.NotificationAccess
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Accent
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AppLabel
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
@@ -154,6 +156,8 @@ class SettingsScreenTest {
     private fun showRoute(
         screenLock: ScreenLock? = null,
         appNotifications: AppNotifications? = null,
+        restrictedSettings: Boolean = false,
+        startPage: SettingsPage = SettingsPage.Main,
         mediaPlayback: MediaPlayback? = null,
         calendarSource: CalendarSource? = null,
         homeWidgets: HomeWidgets? = null,
@@ -176,6 +180,8 @@ class SettingsScreenTest {
             ioDispatcher = Dispatchers.Unconfined,
             screenLock = screenLock,
             appNotifications = appNotifications,
+            restrictedSettings = restrictedSettings,
+            startPage = startPage,
             mediaPlayback = mediaPlayback,
             calendarSource = calendarSource,
             homeWidgets = homeWidgets,
@@ -196,17 +202,26 @@ class SettingsScreenTest {
         override fun openIntent(event: CalendarEvent) = Intent()
     }
 
+    /** The access as Android has it: [granted] in its settings, [connected] by Android; counts reconnects. */
     private class FakeNotifications(
-        granted: Boolean,
+        var granted: Boolean,
+        connected: Boolean = granted,
     ) : AppNotifications {
-        override val connected = MutableStateFlow(granted)
+        override val connected = MutableStateFlow(connected)
         override val active = MutableStateFlow(emptyList<AppNotification>())
+        var reconnects = 0
 
         override fun open(key: String) = false
 
         override fun dismiss(key: String) = Unit
 
-        override fun settingsIntent() = Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+        override fun settingsIntent() = Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+
+        override fun isGranted() = granted
+
+        override fun reconnect() {
+            reconnects++
+        }
     }
 
     /** Media controls that count how often they are told to show a hidden track again. */
@@ -873,10 +888,12 @@ class SettingsScreenTest {
         compose.onRoot().captureRoboImage("SettingsScreen_calendar.png")
     }
 
-    // Notifications (#24)
+    // Notifications (#24, #92, #100)
+
+    private fun nextStartedActivity(): Intent? = shadowOf(app).nextStartedActivity
 
     @Test
-    fun `notification dots are opt-in and explain the access they need`() {
+    fun `notification dots are opt-in and explain the access they need first`() {
         val access = FakeNotifications(granted = false)
         showRoute(appNotifications = access)
         open("Notifications & media")
@@ -885,15 +902,66 @@ class SettingsScreenTest {
         compose.onNodeWithText("Notification dots").performClick()
 
         assertTrue(settings.value.notifications.dots)
-        compose.onNodeWithText("Not granted: Android asks once you allow it.").assertIsDisplayed()
-        compose.onNodeWithText("► Allow notification access").performScrollTo().performClick()
+        compose.onNodeWithText("Allow notification access?").assertIsDisplayed()
+        compose.onNodeWithText("► Open notification access").performClick()
         assertEquals(
-            android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS,
-            shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedActivity.action,
+            android.provider.Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS,
+            nextStartedActivity()?.action,
         )
+        compose.onNodeWithText("Allow notification access?").assertDoesNotExist()
+        compose.onNodeWithText("Not granted: Android asks once you allow it.").performScrollTo().assertIsDisplayed()
+
+        access.granted = true
         access.connected.value = true
         compose.onNodeWithText("Granted").assertIsDisplayed()
         compose.onNodeWithText("► Allow notification access").assertDoesNotExist()
+    }
+
+    @Test
+    fun `not now keeps the feature on and the way to allow it`() {
+        showRoute(appNotifications = FakeNotifications(granted = false))
+        open("Notifications & media")
+
+        compose.onNodeWithText("Notification dots").performClick()
+        // Back is "Not now" too, on the same page.
+        Espresso.pressBack()
+        compose.onNodeWithText("Allow notification access?").assertDoesNotExist()
+        compose.onNodeWithText("Notification dots").assertIsDisplayed()
+        compose.onNodeWithText("Media controls").performClick()
+        compose.onNodeWithText("► Not now").performClick()
+
+        assertTrue(settings.value.notifications.dots)
+        assertTrue(settings.value.notifications.media)
+        assertNull(nextStartedActivity())
+        compose.onNodeWithText("Allow notification access?").assertDoesNotExist()
+        compose.onNodeWithText("► Allow notification access").performScrollTo().performClick()
+        assertEquals(
+            android.provider.Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS,
+            nextStartedActivity()?.action,
+        )
+    }
+
+    @Test
+    fun `phones without the access page for one app get the list of all`() {
+        // Only the list is there: the page for one app isn't.
+        val list = ComponentName("com.android.settings", "com.android.settings.NotificationAccess")
+        shadowOf(app.packageManager).apply {
+            addActivityIfNotPresent(list)
+            addIntentFilterForActivity(
+                list,
+                IntentFilter(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+                    addCategory(Intent.CATEGORY_DEFAULT)
+                },
+            )
+        }
+        shadowOf(app).checkActivities(true)
+        showRoute(appNotifications = FakeNotifications(granted = false))
+        open("Notifications & media")
+        compose.onNodeWithText("Notification dots").performClick()
+
+        compose.onNodeWithText("► Open notification access").performClick()
+
+        assertEquals(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS, nextStartedActivity()?.action)
     }
 
     @Test
@@ -906,6 +974,19 @@ class SettingsScreenTest {
         assertTrue(settings.value.notifications.media)
         assertFalse(settings.value.notifications.dots)
         compose.onNodeWithText("Granted").assertIsDisplayed()
+        // Granted: nothing to explain.
+        compose.onNodeWithText("Allow notification access?").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the media note says why some players show nothing`() {
+        showRoute(appNotifications = FakeNotifications(granted = true))
+        open("Notifications & media")
+        compose.onNodeWithText("some video apps", substring = true).assertDoesNotExist()
+
+        compose.onNodeWithText("Media controls").performClick()
+
+        compose.onNodeWithText("some video apps", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -925,22 +1006,163 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `granted but not connected says so and connects again`() {
+        settings.value = Settings(notifications = NotificationSettings(dots = true))
+        val access = FakeNotifications(granted = true, connected = false)
+        showRoute(appNotifications = access)
+        open("Notifications & media")
+
+        compose.onNodeWithText("Granted, but not connected yet.").assertIsDisplayed()
+        compose.onNodeWithText("If this stays", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("► Open notification access").performScrollTo().assertIsDisplayed()
+        assertTrue(access.reconnects >= 1)
+
+        access.connected.value = true
+        compose.onNodeWithText("Granted").assertIsDisplayed()
+    }
+
+    @Test
+    fun `media controls alone don't need the listener connected`() {
+        settings.value = Settings(notifications = NotificationSettings(media = true))
+        showRoute(appNotifications = FakeNotifications(granted = true, connected = false))
+        open("Notifications & media")
+
+        compose.onNodeWithText("Granted").assertIsDisplayed()
+        compose.onNodeWithText("Granted, but not connected yet.").assertDoesNotExist()
+    }
+
+    @Test
+    fun `an APK on Android 13 and newer gets the steps for restricted settings and App info`() {
+        settings.value = Settings(notifications = NotificationSettings(dots = true))
+        showRoute(appNotifications = FakeNotifications(granted = false), restrictedSettings = true)
+        open("Notifications & media")
+
+        compose.onNodeWithText("restricted setting", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("► Open App info").performScrollTo().performClick()
+
+        val intent = nextStartedActivity()
+        assertEquals(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, intent?.action)
+        assertEquals("package:${app.packageName}", intent?.dataString)
+    }
+
+    @Test
+    fun `without restricted settings there are no steps for them`() {
+        settings.value = Settings(notifications = NotificationSettings(dots = true))
+        showRoute(appNotifications = FakeNotifications(granted = false))
+        open("Notifications & media")
+
+        compose.onNodeWithText("► Allow notification access").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("restricted setting", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("► Open App info").assertDoesNotExist()
+    }
+
+    @Test
+    fun `silent notifications can be ignored while the dots are on`() {
+        showRoute(appNotifications = FakeNotifications(granted = true))
+        open("Notifications & media")
+        compose.onNodeWithText("Ignore silent notifications").assertDoesNotExist()
+
+        compose.onNodeWithText("Notification dots").performClick()
+        compose.onNodeWithText("Ignore silent notifications").performClick()
+
+        assertTrue(settings.value.notifications.ignoreSilent)
+        compose.onNodeWithText("Notification dots").performClick()
+        compose.onNodeWithText("Ignore silent notifications").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the main page says when the access is missing`() {
+        settings.value = Settings(notifications = NotificationSettings(dots = true))
+        val access = FakeNotifications(granted = false)
+        showRoute(appNotifications = access)
+
+        compose.onNodeWithText("On, but notification access is missing").performScrollTo().assertIsDisplayed()
+
+        access.granted = true
+        access.connected.value = true
+        compose.onNodeWithText("On, but notification access is missing").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the settings can open at the notification page`() {
+        showRoute(appNotifications = FakeNotifications(granted = false), startPage = SettingsPage.Notifications)
+
+        compose.onNodeWithText("Notification dots").assertIsDisplayed()
+        Espresso.pressBack()
+        compose.onNodeWithText("Appearance & themes").assertIsDisplayed()
+    }
+
+    @Test
     fun `without the notification access the page isn't offered`() {
         showRoute()
 
         compose.onNodeWithText("Notifications & media").assertDoesNotExist()
     }
 
+    /** Both features on without the access, on an APK with restricted settings: everything the page can say. */
+    private fun showNotificationsWithoutAccess() =
+        showPage(
+            SettingsPage.Notifications,
+            sampleState.copy(
+                settings = sampleState.settings.copy(notifications = NotificationSettings(dots = true, media = true)),
+                notificationAccess = NotificationAccess.NotGranted,
+                restrictedSettings = true,
+            ),
+        )
+
     @Test
     fun `screenshot notifications`() {
+        showNotificationsWithoutAccess()
+
+        compose.onRoot().captureRoboImage("SettingsScreen_notifications.png")
+        // The steps for restricted settings, at the end of the page.
+        compose.onNodeWithText("► Open App info").performScrollTo()
+        compose.onRoot().captureRoboImage("SettingsScreen_notifications_restricted.png")
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `screenshot notifications in German`() {
+        showNotificationsWithoutAccess()
+
+        compose.onRoot().captureRoboImage("SettingsScreen_notifications_de.png")
+        compose.onNodeWithText("► App-Info öffnen").performScrollTo()
+        compose.onRoot().captureRoboImage("SettingsScreen_notifications_restricted_de.png")
+    }
+
+    @Test
+    fun `screenshot notification access not connected`() {
         showPage(
             SettingsPage.Notifications,
             sampleState.copy(
                 settings = sampleState.settings.copy(notifications = NotificationSettings(dots = true)),
-                notificationAccessOn = false,
+                notificationAccess = NotificationAccess.Disconnected,
             ),
         )
-        compose.onRoot().captureRoboImage("SettingsScreen_notifications.png")
+        compose.onRoot().captureRoboImage("SettingsScreen_notifications_disconnected.png")
+    }
+
+    @Test
+    fun `screenshot notification access dialog`() {
+        showRoute(appNotifications = FakeNotifications(granted = false), startPage = SettingsPage.Notifications)
+        compose.onNodeWithText("Notification dots").performClick()
+
+        compose.onNodeWithText("Allow notification access?").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("SettingsScreen_notification_access_dialog.png")
+    }
+
+    @Test
+    fun `the notification page and its dialog are accessible`() {
+        showRoute(
+            appNotifications = FakeNotifications(granted = false),
+            restrictedSettings = true,
+            startPage = SettingsPage.Notifications,
+        )
+        compose.onNodeWithText("Notification dots").performClick()
+        compose.assertAccessible(48 * compose.density.density)
+
+        compose.onNodeWithText("► Not now").performClick()
+        compose.assertAccessible(48 * compose.density.density)
     }
 
     @Test
