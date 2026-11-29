@@ -129,8 +129,13 @@ class SkySpritesTest {
         assertEquals(setOf(0, 1, 2), aurora.toSet())
         assertTrue(aurora.count { it != 0 } < aurora.size / 4, "faint: ${aurora.count { it != 0 }}")
 
-        fun meanRow(color: Int) = aurora.indices.filter { aurora[it] == color }.map { it / width }.average()
+        fun meanRow(color: Int) =
+            aurora.indices
+                .filter { aurora[it] == color }
+                .map { it / width }
+                .average()
         assertTrue(meanRow(1) > meanRow(2), "green is lower down")
+
         // Its waves fit the width, so it moves round without a seam: the last columns lead into the first ones like
         // any others into their neighbours (4 apart, for the same dither).
         fun column(x: Int) = (0 until height).count { aurora[it * width + x] != 0 }

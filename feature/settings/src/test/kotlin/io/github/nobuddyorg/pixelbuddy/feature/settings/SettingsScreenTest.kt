@@ -364,7 +364,7 @@ class SettingsScreenTest {
         assertEquals(MovingSkyMode.Lively, movingSky.mode)
         compose
             .onNodeWithText(
-                "The moon in its real phase, twinkling stars, shooting stars and a satellite",
+                "The moon in its real phase, twinkling stars, shooting stars, a satellite and now and then an aurora",
             ).assertExists()
         compose.onNodeWithText("Night sky").performScrollTo().performClick()
         assertFalse(movingSky.nightSky)
@@ -372,6 +372,45 @@ class SettingsScreenTest {
         compose.onNodeWithText("Off").performScrollTo().performClick()
         assertEquals(MovingSkyMode.Off, movingSky.mode)
         compose.onNodeWithText("Speed").assertDoesNotExist()
+    }
+
+    @Test
+    fun `lively lists every element, calm only the clouds and the night sky`() {
+        showRoute()
+        open("Appearance & themes")
+        compose.onNodeWithText("Calm").performScrollTo().performClick()
+        compose.onNodeWithText("Elements").performScrollTo().performClick()
+        compose.onNodeWithText("Night sky").performScrollTo()
+        listOf("Birds and passers-by", "UFO", "Weather", "Seasons").forEach {
+            compose.onNodeWithText(it).assertDoesNotExist()
+        }
+
+        compose.onNodeWithText("Lively").performScrollTo().performClick()
+        compose
+            .onNodeWithText(
+                "More clouds, birds, shooting stars, a rare UFO, the weather and the seasons.",
+            ).assertExists()
+        compose.onNodeWithText("Birds and passers-by").performScrollTo().performClick()
+        compose.onNodeWithText("UFO").performScrollTo().performClick()
+        compose.onNodeWithText("Weather").performScrollTo().performClick()
+        compose.onNodeWithText("Seasons").performScrollTo().performClick()
+
+        assertEquals(
+            MovingSkySettings(
+                MovingSkyMode.Lively,
+                birds = false,
+                ufo = false,
+                weatherEffects = false,
+                seasons = false,
+            ),
+            movingSky,
+        )
+        // The weather element says it needs the weather on home.
+        compose
+            .onNodeWithText("Rain, snow, lightning, fog and a rainbow from the weather on home, once that is on")
+            .assertExists()
+        compose.onNodeWithText("UFO").performScrollTo().performClick()
+        assertTrue(movingSky.ufo)
     }
 
     @Test
@@ -420,8 +459,14 @@ class SettingsScreenTest {
     @Test
     @Config(qualifiers = "+de")
     fun `screenshot the moving sky in German`() {
-        showMovingSky(MovingSkyMode.Lively, elements = "Elemente", last = "Nachthimmel")
+        showMovingSky(MovingSkyMode.Lively, elements = "Elemente", last = "Jahreszeiten")
         compose.onRoot().captureRoboImage("Settings_de_moving_sky.png")
+    }
+
+    @Test
+    fun `screenshot the moving sky's lively elements`() {
+        showMovingSky(MovingSkyMode.Lively, last = "Seasons")
+        compose.onRoot().captureRoboImage("SettingsScreen_moving_sky_lively.png")
     }
 
     @Test

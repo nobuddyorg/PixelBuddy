@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
@@ -334,6 +335,7 @@ class MovingSkyTest {
         val ufo = saucerNow(state)!!
         val middle = Offset((ufo.x + 4.5f) * block, (ufo.y + 2f) * block)
         val slop = 8 * compose.density.density
+        assertEquals(Rect(ufo.x * block, ufo.y * block, (ufo.x + 9) * block, (ufo.y + 4) * block), state.saucerAt())
 
         assertFalse(state.tap(middle + Offset(0f, 100f)), "below it")
         assertFalse(state.tap(Offset(ufo.x * block - slop - 8, middle.y)), "beside it")
@@ -342,6 +344,7 @@ class MovingSkyTest {
         assertTrue(state.tap(Offset(ufo.x * block - slop + 4, middle.y)))
         assertEquals(state.step, state.ufoZip)
         assertTrue(saucerNow(state)!!.zipping)
+        assertNull(state.saucerAt(), "nothing to catch any more")
         // On its way, it is caught no more; soon it is gone.
         assertFalse(state.tap(middle))
         compose.mainClock.advanceTimeBy(6_000)
@@ -380,7 +383,8 @@ class MovingSkyTest {
 
     @Test
     fun `a lightning flash faintly lights only the upper sky`() {
-        val storm = SkyScene(time = SkyTime.Night, weather = SkyWeather.Thunder, lively = true, clouds = false, seed = 11)
+        val storm =
+            SkyScene(time = SkyTime.Night, weather = SkyWeather.Thunder, lively = true, clouds = false, seed = 11)
         val colors = listOf(Color(0xFF0B0E24), Color(0xFF1B2150), Color(0xFF2E3A7A), Color(0xFF4A5BA8))
         val flash = (0L until 100_000L).first { SkyMotion.frame(storm, it, area).flash }
         val state = MovingSkyState(initialStep = flash)
@@ -403,11 +407,13 @@ class MovingSkyTest {
         val dark = image()
 
         fun changed(rows: IntRange) =
-            rows.sumOf { y -> (0 until lit.width).count { x -> lit.getPixel(x, y) != dark.getPixel(x, y) } }
+            rows
+                .sumOf { y -> (0 until lit.width).count { x -> lit.getPixel(x, y) != dark.getPixel(x, y) } }
                 .toFloat() / (rows.count() * lit.width)
         val band = (lit.height * 0.35f).toInt()
         assertTrue(changed(0 until band * 9 / 10) > 0.8f, "upper sky: ${changed(0 until band)}")
         assertTrue(changed(band + 8 until lit.height) < 0.02f, "lower sky: ${changed(band + 8 until lit.height)}")
+
         // Faint: at the top, the sky is about 12 % of the way to white.
         fun green(pixel: Int) = pixel shr 8 and 0xFF
         val brighter =

@@ -172,12 +172,18 @@ internal object SkyMotion {
         dry: Boolean,
     ) {
         when (scene.season) {
-            SkySeason.Autumn -> if (dry && scene.time != SkyTime.Night) add(SkyElement.Leaves)
+            SkySeason.Autumn -> {
+                if (dry && scene.time != SkyTime.Night) add(SkyElement.Leaves)
+            }
 
             // The real weather wins: snowflakes of the season only while the sky knows none.
-            SkySeason.Winter -> if (scene.weather == null) add(SkyElement.Snowflakes)
+            SkySeason.Winter -> {
+                if (scene.weather == null) add(SkyElement.Snowflakes)
+            }
 
-            SkySeason.Summer -> if (dry && scene.time in EVENING) add(SkyElement.Fireflies)
+            SkySeason.Summer -> {
+                if (dry && scene.time in EVENING) add(SkyElement.Fireflies)
+            }
 
             SkySeason.Spring -> {}
         }
@@ -463,8 +469,9 @@ internal object SkyMotion {
         // Zipping, it goes on from where it was tapped.
         val t = (if (zipping) zip else step) - start
         if (t !in 0 until crossing) return null
-        val hoverAt = (area.width / 4 + positive(hash(scene.seed, 42, k)) % max(1, area.width / 2) + ufo.width) *
-            UFO_STEPS_PER_PIXEL
+        val hoverAt =
+            (area.width / 4 + positive(hash(scene.seed, 42, k)) % max(1, area.width / 2) + ufo.width) *
+                UFO_STEPS_PER_PIXEL
         val moved =
             when {
                 t < hoverAt -> t

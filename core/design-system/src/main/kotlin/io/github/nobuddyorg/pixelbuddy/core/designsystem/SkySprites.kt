@@ -304,7 +304,7 @@ internal object SkySprites {
             IntArray(width * height) { i ->
                 val x = left + i % width
                 val y = top + i / width
-                val inside = radius - hypot(x + 0.5f - centreX, y + 0.5f - centreY)
+                val inside = (radius - hypot(x + 0.5f - centreX, y + 0.5f - centreY)) / RAINBOW_BAND
                 if (inside >= 0 && inside < bands && lit(x, y, RAINBOW_DENSITY)) 1 + inside.toInt() else CLEAR
             }
         return Arc(left, top, width, height, pixels)
@@ -507,7 +507,7 @@ internal object SkySprites {
     private const val AURORA_STEP = 0.35f
     private const val AURORA_WAVE = 0.15f
     private const val AURORA_LENGTH = 0.45f
-    private const val AURORA_DENSITY = 0.4f
+    private const val AURORA_DENSITY = 0.3f
     private const val AURORA_GREEN = 0.35f
     private const val AURORA_RAYS = 11
     private const val RAY_FLOOR = 0.4f
@@ -524,6 +524,9 @@ internal object SkySprites {
     private const val RAINBOW_CENTRE = 0.3f
     private const val RAINBOW_BELOW = 7f
     private const val RAINBOW_TINT = 0.4f
+
+    /** Each band of the rainbow is this many sky pixels wide. */
+    private const val RAINBOW_BAND = 2
     private const val RAINBOW_DENSITY = 0.75f
 
     private val BAYER = Dither.bayerMatrix(4)

@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
@@ -75,17 +76,28 @@ class MovingSkyState(
      * does. Only while the sky moves: a paused or still sky has nothing to catch.
      */
     fun tap(position: Offset): Boolean {
-        val sky = drawn ?: return false
-        if (!moving || SkyElement.Ufo !in SkyMotion.elements(sky.scene)) return false
-        val ufo = SkyMotion.saucer(sky.scene, step, sky.area, ufoZip) ?: return false
-        if (ufo.zipping) return false
-        val left = ufo.x * sky.block - sky.slop
-        val top = ufo.y * sky.block - sky.slop
-        val right = (ufo.x + SkySprite.Ufo.width) * sky.block + sky.slop
-        val bottom = (ufo.y + SkySprite.Ufo.height) * sky.block + sky.slop
-        if (position.x !in left..right || position.y !in top..bottom) return false
+        if (!moving) return false
+        val saucer = saucerAt() ?: return false
+        if (!saucer.inflate(drawn?.slop ?: 0f).contains(position)) return false
         ufoZip = step
         return true
+    }
+
+    /**
+     * Where the saucer is at [step], in pixels of the sky as last drawn; null while there is none to catch, also
+     * once it zips away. Read it outside of composing, like [tap]; tests use it to find the saucer.
+     */
+    fun saucerAt(step: Long = this.step): Rect? {
+        val sky = drawn ?: return null
+        if (SkyElement.Ufo !in SkyMotion.elements(sky.scene)) return null
+        val ufo = SkyMotion.saucer(sky.scene, step, sky.area, ufoZip)?.takeIf { !it.zipping } ?: return null
+        val block = sky.block.toFloat()
+        return Rect(
+            left = ufo.x * block,
+            top = ufo.y * block,
+            right = (ufo.x + SkySprite.Ufo.width) * block,
+            bottom = (ufo.y + SkySprite.Ufo.height) * block,
+        )
     }
 
     /** The rainbow's fade for [scene] at [step]: it turns where it is when its weather comes or goes. */

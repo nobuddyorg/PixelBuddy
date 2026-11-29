@@ -144,20 +144,29 @@ class SettingsSerializerTest {
             assertEquals(MovingSkyMode.Off, Appearance().movingSky.mode)
             assertEquals(MovingSkySpeed.Normal, Appearance().movingSky.speed)
             // Every group is on: the mode alone decides what shows.
-            assertTrue(settings.appearance.movingSky.clouds && settings.appearance.movingSky.nightSky)
+            val sky = settings.appearance.movingSky
+            assertTrue(sky.clouds && sky.nightSky && sky.birds && sky.ufo && sky.weatherEffects && sky.seasons)
         }
 
     @Test
     fun `moving sky settings survive a round trip, stored by name`() =
         runTest {
             val serializer = SettingsSerializer()
-            val sky = MovingSkySettings(MovingSkyMode.Lively, MovingSkySpeed.Slow, clouds = false)
+            val sky =
+                MovingSkySettings(
+                    MovingSkyMode.Lively,
+                    MovingSkySpeed.Slow,
+                    clouds = false,
+                    ufo = false,
+                    seasons = false,
+                )
             val settings = Settings(appearance = Appearance(movingSky = sky))
 
             val json = serializer.write(settings)
 
             assertTrue(""""mode":"Lively"""" in json, json)
             assertTrue(""""speed":"Slow"""" in json, json)
+            assertTrue(""""ufo":false""" in json && """"weatherEffects":true""" in json, json)
             assertEquals(settings, serializer.read(json))
         }
 
@@ -235,7 +244,7 @@ class SettingsSerializerTest {
                 SettingsSerializer().read(
                     """{"version":1,"appearance":{"accent":"Ultraviolet","sky":"Mars","clockSize":"Huge",""" +
                         """"lastAppOutline":"Magenta","scanlines":true,""" +
-                        """"movingSky":{"mode":"Hyper","speed":"Warp","birds":false}},""" +
+                        """"movingSky":{"mode":"Hyper","speed":"Warp","comets":false}},""" +
                         """"gestures":{"swipeUp":"Teleport","longPress":"Search"}}""",
                 )
 

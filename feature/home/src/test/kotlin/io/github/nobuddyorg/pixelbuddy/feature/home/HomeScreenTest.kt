@@ -114,7 +114,9 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSkyState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkySeason
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyTime
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyWeather
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import io.github.nobuddyorg.pixelbuddy.core.weather.HttpGet
 import io.github.nobuddyorg.pixelbuddy.core.weather.OpenMeteoClient
@@ -145,6 +147,8 @@ import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Galaxy S24: 1080 × 2340 px at 2.625 density. */
@@ -230,6 +234,9 @@ class HomeScreenTest {
     /** Something over home, like the pause before an app opens (#98). */
     private var covered by mutableStateOf(false)
 
+    /** Replaces the moving sky's state while home shows, like going on at another step (#81). */
+    private var skyState by mutableStateOf<MovingSkyState?>(null)
+
     private fun show(
         apps: List<AppListEntry> = sampleApps,
         favorites: List<LauncherApp> = emptyList(),
@@ -295,7 +302,7 @@ class HomeScreenTest {
                 onWebSearch = onWebSearch,
                 moreResults = moreResults,
                 covered = covered,
-                movingSkyState = movingSkyState,
+                movingSkyState = skyState ?: movingSkyState,
             )
         }
     }
@@ -3354,7 +3361,7 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `the moving sky takes no touches and TalkBack doesn't see it`() {
+    fun `the moving sky takes no touches of its own and TalkBack doesn't see it`() {
         var settingsOpened = 0
         val opened = mutableListOf<String>()
         show(
@@ -3371,6 +3378,122 @@ class HomeScreenTest {
         compose.onRoot().performTouchInput { swipeLeft(startX = width * 0.7f, endX = width * 0.2f) }
         compose.onNodeWithContentDescription("Signal").performClick()
         assertEquals(listOf("Maps", "Signal"), opened)
+    }
+
+    /** A spring night: no fireflies, so only the saucer is new. */
+    private val ufoNight = SkyScene(time = SkyTime.Night, season = SkySeason.Spring, lively = true, seed = 6)
+
+    /**
+     * Home with the saucer of [ufoNight] gliding over empty space, right of the clock and above the favorites: the
+     * sky's state and where the saucer is.
+     */
+    private fun showSaucer(
+        onAppClick: (LauncherApp) -> Unit = {},
+        onOpenSettings: () -> Unit = {},
+        onLock: () -> Unit = {},
+        gestures: Gestures = Gestures(),
+    ): Pair<MovingSkyState, androidx.compose.ui.geometry.Rect> {
+        compose.mainClock.autoAdvance = false
+        val probe = MovingSkyState()
+        show(
+            favorites = favorites,
+            onAppClick = onAppClick,
+            onOpenSettings = onOpenSettings,
+            onLock = onLock,
+            gestures = gestures,
+            movingSky = ufoNight,
+            movingSkyState = probe,
+        )
+        compose.mainClock.advanceTimeByFrame()
+        val size = compose.onRoot().fetchSemanticsNode().size
+        val empty =
+            androidx.compose.ui.geometry
+                .Rect(size.width * 0.7f, size.height * 0.06f, size.width * 0.84f, size.height * 0.19f)
+        val step =
+            (0L until 3_000_000L step 2).first { step ->
+                probe.saucerAt(step)?.let { empty.contains(it.topLeft) && empty.contains(it.bottomRight) } == true
+            }
+        val state = MovingSkyState(initialStep = step)
+        Snapshot.withMutableSnapshot { skyState = state }
+        // Drawn once, the sky knows where its saucer is.
+        screenPixels()
+        return state to state.saucerAt()!!
+    }
+
+    @Test
+    fun `tapping the saucer sends it away and does nothing else on home`() {
+        var settingsOpened = 0
+        val opened = mutableListOf<String>()
+        val (state, saucer) = showSaucer(onAppClick = { opened += it.label }, onOpenSettings = { settingsOpened++ })
+
+        // A tap beside it is an ordinary tap on empty space: the saucer flies on.
+        compose.onRoot().performTouchInput { click(saucer.center - Offset(0f, saucer.height * 3)) }
+        compose.mainClock.advanceTimeByFrame()
+        assertNotNull(state.saucerAt())
+
+        compose.onRoot().performTouchInput { click(saucer.center) }
+        compose.mainClock.advanceTimeByFrame()
+
+        assertNull(state.saucerAt(), "zipping away")
+        assertEquals(favorites.map { it.label }, appRowLabels())
+        assertEquals(emptyList(), opened)
+        assertEquals(0, settingsOpened)
+        // The sky goes on moving.
+        assertTrue(skyMoves(state))
+    }
+
+    @Test
+    fun `with something over the sky a tap where the saucer is does what it always did`() {
+        val (state, saucer) = showSaucer()
+
+        // The list of all apps lies over the sky: the tap goes back to the favorites, the saucer is left alone.
+        tapRail("S")
+        assertInOrder(allLabels, appRowLabels())
+        Snapshot.sendApplyNotifications()
+        compose.mainClock.advanceTimeByFrame()
+        compose.onRoot().performTouchInput { click(saucer.center) }
+        compose.mainClock.advanceTimeByFrame()
+
+        assertEquals(favorites.map { it.label }, appRowLabels())
+        assertNotNull(state.saucerAt())
+    }
+
+    @Test
+    fun `with a double tap that locks, two taps on the saucer still lock the screen`() {
+        var locked = 0
+        val (state, saucer) = showSaucer(onLock = { locked++ }, gestures = Gestures(doubleTap = GestureAction.Lock))
+
+        compose.onRoot().performTouchInput { doubleClick(saucer.center) }
+        compose.mainClock.advanceTimeByFrame()
+
+        assertEquals(1, locked)
+        assertNotNull(state.saucerAt())
+    }
+
+    @Test
+    fun `screenshot the saucer on home`() {
+        showSaucer()
+
+        compose.onRoot().captureRoboImage("HomeScreen_moving_sky_ufo.png")
+    }
+
+    @Test
+    fun `screenshot a rainbow and birds on home after the rain`() {
+        compose.mainClock.autoAdvance = false
+        val day =
+            SkyScene(
+                time = SkyTime.Day,
+                weather = SkyWeather.PartlyCloudy,
+                rainJustStopped = true,
+                season = SkySeason.Spring,
+                lively = true,
+                seed = 5,
+            )
+        show(favorites = favorites, movingSky = day, movingSkyState = MovingSkyState(initialStep = 1_000))
+        // The rainbow fades in over 5 seconds.
+        compose.mainClock.advanceTimeBy(6_000)
+
+        compose.onRoot().captureRoboImage("HomeScreen_moving_sky_rainbow.png")
     }
 
     @Test

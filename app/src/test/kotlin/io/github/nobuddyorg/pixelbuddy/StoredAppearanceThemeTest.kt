@@ -30,6 +30,8 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.time.Duration
 import java.time.Instant
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -55,11 +57,12 @@ class StoredAppearanceThemeTest {
     private fun show(
         settings: Settings,
         report: WeatherReport? = rain,
+        reports: MutableStateFlow<WeatherReport?> = MutableStateFlow(report),
     ) {
         val repository = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + job)
         runBlocking { repository.update { settings } }
         compose.setContent {
-            StoredAppearanceTheme(repository, MutableStateFlow(report)) { style = PixelBuddyTheme.style }
+            StoredAppearanceTheme(repository, reports) { style = PixelBuddyTheme.style }
         }
         compose.waitUntil { style != null }
     }
@@ -100,6 +103,20 @@ class StoredAppearanceThemeTest {
 
         compose.waitUntil { style?.movingSky != null }
         assertTrue(style?.sky in setOf(before, look()), "${style?.sky}")
+    }
+
+    @Test
+    fun `a clear report after one with rain tells the moving sky the rain just stopped`() {
+        val reports = MutableStateFlow<WeatherReport?>(rain)
+        val lively = Appearance(movingSky = MovingSkySettings(MovingSkyMode.Lively))
+        show(Settings(appearance = lively, weather = weatherOn(true)), reports = reports)
+        compose.waitUntil { style?.movingSky?.weather == SkyWeather.Rain }
+        assertFalse(style?.movingSky?.rainJustStopped == true)
+
+        reports.value = rain.copy(weatherCode = 0, fetchedAt = Instant.now())
+
+        compose.waitUntil { style?.movingSky?.rainJustStopped == true }
+        assertEquals(SkyWeather.Clear, style?.movingSky?.weather)
     }
 
     @Test

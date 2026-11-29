@@ -97,7 +97,14 @@ class ContrastTest {
                 Color.White,
             )
         val sprites =
-            listOf(SkySprite.Bird, SkySprite.Balloon, SkySprite.Blimp, SkySprite.PaperPlane, SkySprite.Ufo, SkySprite.Beam)
+            listOf(
+                SkySprite.Bird,
+                SkySprite.Balloon,
+                SkySprite.Blimp,
+                SkySprite.PaperPlane,
+                SkySprite.Ufo,
+                SkySprite.Beam,
+            )
         accents.forEach { accent ->
             sprites.forEach { sprite ->
                 listOf(0, 1).forEach { level ->

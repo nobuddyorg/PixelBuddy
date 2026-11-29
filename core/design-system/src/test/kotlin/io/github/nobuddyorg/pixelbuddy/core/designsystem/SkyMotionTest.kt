@@ -432,7 +432,8 @@ class SkyMotionTest {
 
         fun moves(kind: SkySprite): List<Pair<Int, Int>> {
             val start = (0L until 1_000_000L step 5).first { s -> frame(day, s).any { it.sprite == kind } }
-            return (start..start + 96).map { step -> frame(day, step).single { it.sprite == kind } }
+            return (start..start + 96)
+                .map { step -> frame(day, step).single { it.sprite == kind } }
                 .map { it.x to it.y }
         }
         val balloon = moves(SkySprite.Balloon)
@@ -572,7 +573,9 @@ class SkyMotionTest {
         // A firefly is dim before and after it is bright: never from dark to bright at once.
         glows.zipWithNext().forEach { (before, after) ->
             after.filter { it.level == 2 }.forEach { bright ->
-                assertTrue(before.any { kotlin.math.abs(it.x - bright.x) <= 1 && kotlin.math.abs(it.y - bright.y) <= 1 })
+                assertTrue(
+                    before.any { kotlin.math.abs(it.x - bright.x) <= 1 && kotlin.math.abs(it.y - bright.y) <= 1 },
+                )
             }
         }
     }
@@ -653,8 +656,11 @@ class SkyMotionTest {
         assertEquals(before, SkyMotion.saucer(ufoNight, tapped, area, zip = tapped - 100_000))
         assertEquals(
             listOf(SkySprite.Ufo),
-            SkyMotion.frame(ufoNight, tapped + 1, area, ufoZip = tapped).sprites
-                .map { it.sprite }.filter { it == SkySprite.Ufo || it == SkySprite.Beam },
+            SkyMotion
+                .frame(ufoNight, tapped + 1, area, ufoZip = tapped)
+                .sprites
+                .map { it.sprite }
+                .filter { it == SkySprite.Ufo || it == SkySprite.Beam },
         )
     }
 
