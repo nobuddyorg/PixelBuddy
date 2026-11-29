@@ -850,8 +850,8 @@ private fun BottomButton(
 private val SwipeDistance = 64.dp
 
 /**
- * A swipe let go quicker than this a second acts like a long one: on home (#87) and on the media row (#103). In dp,
- * so it is the same on every screen; it was 1500 px/s, about 570 dp/s on the S24 (#112).
+ * A swipe let go quicker than this per second acts like a long one: on home (#87) and on the media row (#103). In dp,
+ * so it is the same on every screen; it was 1500 px/s, about 570 dp/s on the S24 and 750 dp/s on a 2x screen (#112).
  */
 internal val SwipeVelocity = 500.dp
 
@@ -986,8 +986,8 @@ private fun AppRow(
         ) {
             icon()
             // On the icon's top-right corner (#92), inside the last app's outline if it has one (#93): that frame
-            // is 2 dp further out, so the dot sits in its corner; a rounded one has no corner there, so the dot sits
-            // on its curve (#112). Still within the row's padding.
+            // is 2 dp further out, so the dot sits in its corner. A rounded one curves away there: the dot sits on
+            // the curve instead, 2 dp further out (#112). Still within the row's padding.
             val dotOut = if (outline != null && roundOutline) 4.dp else 2.dp
             if (notifications > 0) NotificationDot(Modifier.align(Alignment.TopEnd).offset(x = dotOut, y = -dotOut))
         }

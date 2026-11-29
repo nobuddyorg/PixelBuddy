@@ -95,7 +95,14 @@ class PixelOutlineTest {
         point: Offset,
         radius: Float,
     ): Float {
-        val nearest = Offset(point.x.coerceIn(radius, icon.width - radius), point.y.coerceIn(radius, icon.height - radius))
+        val nearest =
+            Offset(
+                point.x.coerceIn(radius, icon.width - radius),
+                point.y.coerceIn(
+                    radius,
+                    icon.height - radius,
+                ),
+            )
         return (point - nearest).getDistance() - radius
     }
 

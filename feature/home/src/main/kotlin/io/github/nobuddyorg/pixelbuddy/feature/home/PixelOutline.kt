@@ -49,12 +49,8 @@ internal object PixelFrame {
         val width = size.width + 2 * out
         val height = size.height + 2 * out
         // The corner's radius in lines, no more than half the frame.
-        val cells =
-            if (rounded) {
-                ((size.minDimension / 4 + out) / line).roundToInt().coerceAtMost((minOf(width, height) / line / 2).toInt())
-            } else {
-                0
-            }
+        val most = (minOf(width, height) / line / 2).toInt()
+        val cells = if (rounded) ((size.minDimension / 4 + out) / line).roundToInt().coerceAtMost(most) else 0
         val edge = cells * line
         // Square corners belong to the top and bottom lines; the sides start below them.
         val side = maxOf(cells, 1) * line

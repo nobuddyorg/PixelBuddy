@@ -14,13 +14,15 @@ import kotlin.math.roundToInt
  * A row's [name] and its [badges] after it on one line, e.g. "Teams  Work  Last used" (#114). The badges always show:
  * a name that doesn't fit ends in "…" before them. Neither wraps, so "Proton Authenticator" isn't cut down to
  * "Proton" with the badges gone on a second line, and a long word like "Unternehmensportal" ends in "…" instead of
- * stopping in the middle. The badges take at most [BADGES_SHARE] of the width, so a name always keeps some room.
+ * stopping in the middle. The badges take at most [badgesShare] of the width, so a name always keeps some room; past
+ * that they end in "…" too.
  */
 @Composable
 internal fun NameWithBadges(
     name: AnnotatedString,
     badges: AnnotatedString,
     modifier: Modifier = Modifier,
+    badgesShare: Float = BADGES_SHARE,
 ) {
     val style = PixelText.body
     // A Row measures the badges first, as they have no weight: the name gets the rest.
@@ -43,7 +45,7 @@ internal fun NameWithBadges(
                 modifier =
                     Modifier.alignByBaseline().layout { measurable, constraints ->
                         val max = constraints.maxWidth
-                        val share = if (constraints.hasBoundedWidth) (max * BADGES_SHARE).roundToInt() else max
+                        val share = if (constraints.hasBoundedWidth) (max * badgesShare).roundToInt() else max
                         val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = share))
                         layout(placeable.width, placeable.height) { placeable.place(0, 0) }
                     },
@@ -52,5 +54,8 @@ internal fun NameWithBadges(
     }
 }
 
-/** The most of a row's width the badges take. */
-private const val BADGES_SHARE = 0.6f
+/**
+ * The most of a row's width the badges take by default: "Work", "Hidden" and "Last used" are short, even together
+ * and in German they fit, and a name keeps a third.
+ */
+private const val BADGES_SHARE = 0.7f

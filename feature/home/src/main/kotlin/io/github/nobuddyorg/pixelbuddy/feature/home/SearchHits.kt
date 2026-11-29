@@ -76,7 +76,8 @@ internal fun SearchHitRow(
         hit.icon()
         val badge = SpanStyle(color = accent, fontSize = PixelText.small.fontSize)
         val matched = SpanStyle(color = accent)
-        // A long label ends in "…" before its detail, which always shows (#114).
+        // A long label ends in "…" before its detail, which always shows (#114). The detail is a name too (the
+        // shortcut's app), so each keeps at least half.
         NameWithBadges(
             name =
                 buildAnnotatedString {
@@ -85,6 +86,7 @@ internal fun SearchHitRow(
                 },
             badges = buildAnnotatedString { hit.detail?.let { withStyle(badge) { append("  $it") } } },
             modifier = Modifier.weight(1f, fill = false),
+            badgesShare = 0.5f,
         )
     }
 }

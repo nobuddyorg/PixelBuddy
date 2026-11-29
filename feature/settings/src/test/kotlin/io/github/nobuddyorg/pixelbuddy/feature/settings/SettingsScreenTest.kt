@@ -382,10 +382,11 @@ class SettingsScreenTest {
         compose.onNodeWithText("Red").assertIsSelected()
         compose.onNodeWithText("Yellow").performScrollTo().performClick()
         assertEquals(LastAppOutline.Yellow, settings.value.appearance.lastAppOutline)
-        // Rounded like the icons by default, or square (#112).
-        compose.onNodeWithText("Shape of the outline").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Rounded").performScrollTo().assertIsSelected()
-        compose.onNodeWithText("Square").performScrollTo().performClick()
+        // Rounded like the icons by default, or square (#112). The row after the chips brings them on screen.
+        compose.onNodeWithText("Alphabet letters on the side").performScrollTo()
+        compose.onNodeWithText("Shape of the outline").assertIsDisplayed()
+        compose.onNodeWithText("Rounded").assertIsSelected()
+        compose.onNodeWithText("Square").performClick()
         assertEquals(LastAppOutlineShape.Square, settings.value.appearance.lastAppOutlineShape)
         compose.onNodeWithText("Off").performScrollTo().performClick()
         assertEquals(LastAppOutline.Off, settings.value.appearance.lastAppOutline)
@@ -412,8 +413,11 @@ class SettingsScreenTest {
             ),
         )
         compose.onNodeWithText("Rahmen um die zuletzt gestartete App").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Weiß").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Abgerundet").performScrollTo().assertIsDisplayed()
+        // The row after the shape's chips brings them and the colours on screen.
+        compose.onNodeWithText("Buchstaben am Rand").performScrollTo()
+        compose.onNodeWithText("Weiß").assertIsDisplayed()
+        compose.onNodeWithText("Abgerundet").assertIsDisplayed()
+        compose.onNodeWithText("Eckig").assertIsDisplayed()
         compose.onRoot().captureRoboImage("Settings_de_Clock_last_app.png")
     }
 
@@ -760,7 +764,7 @@ class SettingsScreenTest {
         open("Gestures")
         compose.onNodeWithText("Lock service".uppercase()).assertDoesNotExist()
 
-        repeat(4) { compose.onNodeWithText("Double tap on empty space").performClick() }
+        repeat(5) { compose.onNodeWithText("Double tap on empty space").performClick() }
         assertEquals(GestureAction.Lock, settings.value.gestures.doubleTap)
         compose
             .onNodeWithText(
@@ -1886,7 +1890,7 @@ class SettingsScreenTest {
     fun `screenshot a gesture's app picker`() {
         showRoute()
         open("Gestures")
-        repeat(4) { compose.onNodeWithText("Swipe right").performClick() }
+        repeat(5) { compose.onNodeWithText("Swipe right").performClick() }
 
         compose.onRoot().captureRoboImage("SettingsScreen_gesture_app.png")
     }
@@ -1896,7 +1900,7 @@ class SettingsScreenTest {
     fun `screenshot a gesture's app picker in German`() {
         showRoute()
         open("Gesten")
-        repeat(4) { compose.onNodeWithText("Nach rechts wischen").performClick() }
+        repeat(5) { compose.onNodeWithText("Nach rechts wischen").performClick() }
 
         compose.onNodeWithText("App öffnen".uppercase()).assertIsDisplayed()
         compose.onRoot().captureRoboImage("Settings_de_GestureApp.png")
@@ -1906,7 +1910,7 @@ class SettingsScreenTest {
     fun `the app picker of a gesture is accessible`() {
         showRoute()
         open("Gestures")
-        repeat(4) { compose.onNodeWithText("Swipe right").performClick() }
+        repeat(5) { compose.onNodeWithText("Swipe right").performClick() }
 
         compose.assertAccessible(48 * compose.density.density)
     }
