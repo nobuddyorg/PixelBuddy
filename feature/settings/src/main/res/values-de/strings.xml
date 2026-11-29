@@ -79,7 +79,7 @@
         <item quantity="other">%1$d Apps mit Limit</item>
     </plurals>
     <string name="time_limits_enabled">Tägliche Zeitlimits</string>
-    <string name="time_limits_enabled_summary">Gib einzelnen Apps eine Zeit pro Tag. Ihr Symbol auf dem Startbildschirm zeigt, wenn sie knapp wird, und wird grau, sobald sie um ist.</string>
+    <string name="time_limits_enabled_summary">Gib ausgewählten Apps eine Zeit pro Tag. Ihr Symbol auf dem Startbildschirm zeigt, wenn die Zeit knapp wird, und wird grau, sobald sie um ist.</string>
     <string name="time_limits_at_limit">Wenn die Zeit um ist</string>
     <string name="time_limits_at_limit_mark">Graues Symbol</string>
     <string name="time_limits_at_limit_ask">Erst fragen</string>

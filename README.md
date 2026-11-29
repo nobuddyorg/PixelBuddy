@@ -67,7 +67,7 @@ as they are. It only replaces the look of the home screen and the app list, and 
   music controls to go straight to their settings.
 - **Extras (all off until you turn them on):** notification dots on the app icons, with the newest in the app's menu,
   music controls, your next calendar event, one widget, double tap to lock the screen, swipe sideways to open an app
-  you choose, a short breathing pause before chosen apps open, daily time limits for single apps.
+  you choose, a short breathing pause before chosen apps open, daily time limits for apps you choose.
 - **Private by design:** no tracking, no ads, no accounts. The only network access is the optional weather. Details in
   [PRIVACY.md](PRIVACY.md).
 - **Light on the battery:** no background work, no services running when you don't look at it.

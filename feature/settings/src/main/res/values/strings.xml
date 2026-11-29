@@ -73,7 +73,7 @@
     <string name="launch_pause_length">Length</string>
     <string name="launch_pause_seconds">%1$d s</string>
     <string name="launch_pause_apps">Apps</string>
-    <!-- Daily time limits for single apps (#97). -->
+    <!-- Daily time limits for the apps you choose (#97). -->
     <string name="settings_time_limits">Time limits</string>
     <string name="time_limits_summary_off">Off</string>
     <string name="time_limits_summary_no_access">On, but usage access is missing</string>
@@ -83,7 +83,7 @@
         <item quantity="other">%1$d apps with a limit</item>
     </plurals>
     <string name="time_limits_enabled">Daily time limits</string>
-    <string name="time_limits_enabled_summary">Give single apps a time a day. Their icon on home shows when it runs low and turns grey once it\'s up.</string>
+    <string name="time_limits_enabled_summary">Give the apps you choose a daily time. Their icon on home shows when the time runs low and turns grey once it\'s up.</string>
     <string name="time_limits_at_limit">When the time is up</string>
     <string name="time_limits_at_limit_mark">Grey icon</string>
     <string name="time_limits_at_limit_ask">Ask first</string>

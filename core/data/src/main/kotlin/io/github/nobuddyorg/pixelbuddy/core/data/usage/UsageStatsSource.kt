@@ -33,7 +33,7 @@ class UsageStatsSource(
     private val appOps: AppOpsManager? by lazy { context.getSystemService(AppOpsManager::class.java) }
 
     override fun hasAccess(): Boolean {
-        // Not "unsafe…", which Android 17 deprecates; it is the same check on older versions.
+        // Not "unsafe…", which Android 16 deprecates; it is the same check on older versions.
         val mode =
             appOps?.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName)
                 ?: return false

@@ -1872,7 +1872,10 @@ class SettingsScreenTest {
         compose.assertAccessible(48 * compose.density.density)
     }
 
-    /** Time limits on with two apps limited, one of them open with its slider, and today's use of each. */
+    /**
+     * Time limits on with two apps limited, one of them open with its slider, and today's use of each. Without the
+     * access the route reads nothing, so there is no use of today either.
+     */
     private fun showTimeLimits(access: Boolean) =
         showPage(
             SettingsPage.TimeLimits,
@@ -1888,7 +1891,7 @@ class SettingsScreenTest {
                     if (access) {
                         mapOf("pkg.signal" to Duration.ofMinutes(42), "pkg.maps" to Duration.ofMinutes(75))
                     } else {
-                        emptyMap()
+                        null
                     },
             ),
         )
@@ -2504,7 +2507,7 @@ class SettingsScreenTest {
             sampleState.copy(
                 apps = sampleState.favorites,
                 // A gesture that opens an app (#96), to see its name fit in German; time limits on, one app with a
-                // limit and today's use, without the usage access (#97).
+                // limit, without the usage access (#97).
                 settings =
                     sampleState.settings
                         .withTimeLimit(launcherApp("Maps").key, 90)
@@ -2513,7 +2516,6 @@ class SettingsScreenTest {
                             gestures = Gestures().with(Gesture.SwipeLeft, GestureAction.App, launcherApp("Maps").key),
                         ),
                 usageAccess = false,
-                usageToday = mapOf("pkg.maps" to Duration.ofMinutes(75)),
                 neonTimings = RenderTimings.Summary(count = 87, medianMs = 14, p90Ms = 22),
                 pixelTimings = RenderTimings.Summary(count = 1, medianMs = 1, p90Ms = 1),
                 hasGoogleDrive = true,

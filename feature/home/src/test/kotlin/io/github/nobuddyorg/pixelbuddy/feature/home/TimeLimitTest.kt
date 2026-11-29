@@ -328,7 +328,7 @@ class TimeLimitTest {
         showDialog(app("Sparkasse Banking-App für Privat- und Firmenkunden"))
 
         compose
-            .onNode(hasPaneTitle("Die Zeit für Sparkasse Banking-App für Privat- und Firmenkunden ist um"))
+            .onNode(hasPaneTitle("Die Zeit ist um: Sparkasse Banking-App für Privat- und Firmenkunden"))
             .assertIsDisplayed()
         compose.onNodeWithText("► Trotzdem öffnen").assertIsDisplayed()
         compose.onNodeWithText("► Nicht jetzt").assertIsDisplayed()
