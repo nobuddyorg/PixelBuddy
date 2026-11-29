@@ -72,6 +72,7 @@ class SettingsArchiveTest {
                             accent = Accent.Green,
                             sky = Sky.Night,
                             clockFormat = ClockFormat.TwelveHour,
+                            movingSky = MovingSkySettings(MovingSkyMode.Calm, MovingSkySpeed.Slow, clouds = false),
                         ),
                     iconStyle = IconStyleSetting.of(IconPreset.Pocket).edited { it.copy(grid = 32) },
                     gestures =

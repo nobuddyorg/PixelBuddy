@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Reports frame timing of the home benchmarks and fails on a clear regression (#55).
 
-Each test in FrameBenchmark gives frameDurationCpuMs and frameOverrunMs percentiles. The check uses the 90th
-percentile of the CPU time per frame, scaled by the runner's speed: divided by the Settings app's median cold start
-on the same emulator (in seconds), so a slow runner doesn't fail it. .github/frame-budget.json holds the limit per
-test, about twice the higher of the first two CI runs (emulator frame times are noisy: few frames, software rendering),
-so only a clear regression fails; a test without a limit is only reported.
+Each test in FrameBenchmark and MovingSkyBenchmark (#81) gives frameDurationCpuMs and frameOverrunMs percentiles.
+The check uses the 90th percentile of the CPU time per frame, scaled by the runner's speed: divided by the Settings
+app's median cold start on the same emulator (in seconds), so a slow runner doesn't fail it.
+.github/frame-budget.json holds the limit per test, about twice the higher of the first two CI runs (emulator frame
+times are noisy: few frames, software rendering), so only a clear regression fails; a test without a limit is only
+reported.
 
 Usage: scripts/check-frames.py <directory with *-benchmarkData.json> <file from scripts/reference-startup.sh>
 """
@@ -16,7 +17,7 @@ import sys
 import benchmarks
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-TESTS = ["scrollAllApps", "dragRail", "typeSearch", "openAppMenu"]
+TESTS = ["scrollAllApps", "dragRail", "typeSearch", "openAppMenu", "idleMovingSky", "dragRailMovingSky"]
 
 
 def percentile(benchmark, metric, key):

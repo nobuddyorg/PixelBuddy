@@ -91,9 +91,12 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.DitheredSky
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSky
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSkyState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberMovingSkyState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -128,7 +131,9 @@ internal const val ALL_APPS = "all"
  * a long press opens its menu ([AppMenu]) with its newest notification at the top (#92); its "Rename" asks for the
  * new name here ([RenameDialog], #99), which goes to [onAppAction] as [AppAction.SetLabel]. The menu of an app in
  * [launchPauses] takes its pause before opening away again (#98); the pause itself is the caller's, like opening the
- * app. TalkBack always offers opening the settings, and locking when a gesture locks.
+ * app. TalkBack always offers opening the settings, and locking when a gesture locks. The theme's moving sky (#81)
+ * moves over the sky while home shows the favorites and stops while the search, the list of all apps, a menu or
+ * something else ([covered]) lies over it; it never takes a touch.
  */
 @Composable
 fun HomeScreen(
@@ -178,6 +183,10 @@ fun HomeScreen(
     lastAppOutline: Color? = null,
     /** Apps that open only after a short pause (#98), for their menu. */
     launchPauses: Set<AppKey> = emptySet(),
+    /** Something lies over home, like the pause before an app opens (#98): the moving sky stops (#81). */
+    covered: Boolean = false,
+    /** Where the moving sky is (#81); for tests. */
+    movingSkyState: MovingSkyState = rememberMovingSkyState(),
 ) {
     val title = stringResource(R.string.home_screen_title)
     val openSettingsLabel = stringResource(R.string.home_open_settings)
@@ -208,6 +217,12 @@ fun HomeScreen(
     // finger on them can move left freely (#69); their touch area still reaches the screen edge (#84).
     val gestureEdge =
         WindowInsets.systemGestures.asPaddingValues().calculateEndPadding(LocalLayoutDirection.current)
+    // The status bar and a cutout: the moving sky leaves them free (#81).
+    val barsTop =
+        WindowInsets.systemBars
+            .union(WindowInsets.displayCutout)
+            .asPaddingValues()
+            .calculateTopPadding()
     // Once the search opens, the blocks finish rising from where the pull left them.
     val reveal = remember { Animatable(0f) }
     LaunchedEffect(searching) {
@@ -416,6 +431,19 @@ fun HomeScreen(
                 },
     ) {
         DitheredSky(Modifier.fillMaxSize())
+        PixelBuddyTheme.style.movingSky?.let { scene ->
+            MovingSky(
+                scene = scene,
+                modifier = Modifier.fillMaxSize(),
+                // Still while something covers the sky: the search (also while a pull shows it), the list of all
+                // apps, a menu, the rename dialog, the pause before an app opens.
+                paused = view != Rail.FAVORITES || pulling || menuRow != null || renaming != null || covered,
+                topInset = barsTop,
+                // The moon stays in the strip above the header, where there is no text.
+                moonBand = HeaderTop,
+                state = movingSkyState,
+            )
+        }
         // The search's backdrop rises behind home in blocks; home fades out while the search fades in, mirrored, both
         // following the pull and then the rise. Read while drawing only, so a pull doesn't recompose home.
         Box(Modifier.fillMaxSize().pixelDissolve(cover, SearchScrim, edge))
@@ -483,7 +511,7 @@ fun HomeScreen(
             ) {
                 // Full width, so the header can sit left, centred or right.
                 Box(
-                    Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 32.dp, bottom = 16.dp),
+                    Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = HeaderTop, bottom = 16.dp),
                 ) { header() }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     Column(Modifier.fillMaxSize().padding(end = 40.dp + gestureEdge)) {
@@ -838,6 +866,9 @@ private val PanelRise = 24.dp
 private val HomeLift = 24.dp
 private const val EDGE_ALPHA = 0.7f
 private val SearchScrim = PixelBuddyColors.Navy.copy(alpha = 0.82f)
+
+/** Space above the header, below the status bar; the moving sky's moon lives there (#81). */
+private val HeaderTop = 32.dp
 
 /** An app row with its menu while [menuOpen]; [onMenu] gets the app to open the menu, null to close it. */
 @Composable

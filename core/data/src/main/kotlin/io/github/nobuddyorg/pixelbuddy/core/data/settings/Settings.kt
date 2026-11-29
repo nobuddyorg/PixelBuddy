@@ -183,11 +183,44 @@ data class Appearance(
     val dithering: Boolean = true,
     /** Sets the sky as wallpaper again whenever it changes; off until chosen. */
     val wallpaperSync: WallpaperSync = WallpaperSync.Off,
+    /** Pixel clouds, stars and the moon moving over the sky on home (#81); off until chosen. Never on the wallpaper. */
+    val movingSky: MovingSkySettings = MovingSkySettings(),
 )
 
 /** How often a sky that follows the sun changes a day. Stored in the settings: don't rename. */
 @Serializable
 enum class SkySteps { Four, Eight }
+
+/**
+ * The moving sky on home (#81). One switch per group of elements, not a set: a group a newer version adds would make
+ * a set unreadable here, an unknown property is just ignored. The groups are on, so the [mode] alone decides what
+ * shows until some are turned off.
+ */
+@Serializable
+data class MovingSkySettings(
+    val mode: MovingSkyMode = MovingSkyMode.Off,
+    val speed: MovingSkySpeed = MovingSkySpeed.Normal,
+    /** Drifting clouds; more and greyer when the weather is cloudy. */
+    val clouds: Boolean = true,
+    /** The moon in its phase and twinkling stars; while [MovingSkyMode.Lively], also shooting stars and a satellite. */
+    val nightSky: Boolean = true,
+)
+
+/** How much moves in the sky on home (#81). Stored in the settings: don't rename. */
+@Serializable
+enum class MovingSkyMode {
+    Off,
+
+    /** Clouds, stars and the moon only. */
+    Calm,
+
+    /** More clouds, livelier stars, and now and then a shooting star or a satellite. */
+    Lively,
+}
+
+/** How fast the moving sky moves (#81): a step takes twice as long when [Slow]. Stored in the settings: don't rename. */
+@Serializable
+enum class MovingSkySpeed { Slow, Normal }
 
 /** Where the sky is kept as wallpaper. Stored in the settings: don't rename. */
 @Serializable

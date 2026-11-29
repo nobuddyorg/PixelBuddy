@@ -14,6 +14,8 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyleSetting
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkyMode
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SetupStep
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TemperatureUnit
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
@@ -113,6 +115,12 @@ class ReadmeScreenshots {
         device.pressBack()
         device.pressBack()
         device.pressHome()
+
+        // The moving sky (#81) on a clear night at 21:45: the moon, stars, clouds; it never stands still, so the
+        // shot is taken when waiting for that gives up.
+        moveSky(MovingSkySettings(MovingSkyMode.Lively))
+        snap("home-moving-sky")
+        moveSky(MovingSkySettings())
 
         runBlocking {
             context.appContainer.settings.update { it.copy(iconStyle = IconStyleSetting(IconPreset.NeonLines.name)) }
@@ -276,6 +284,11 @@ class ReadmeScreenshots {
     }
 
     private fun shell(command: String): String = device.executeShellCommand(command)
+
+    private fun moveSky(sky: MovingSkySettings) =
+        runBlocking {
+            context.appContainer.settings.update { it.copy(appearance = it.appearance.copy(movingSky = sky)) }
+        }
 
     private companion object {
         const val TAG = "ReadmeScreenshots"

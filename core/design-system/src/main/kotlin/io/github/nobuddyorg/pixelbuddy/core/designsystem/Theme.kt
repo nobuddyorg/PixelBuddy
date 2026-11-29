@@ -18,6 +18,11 @@ data class PixelBuddyStyle(
     val dithering: Boolean = true,
     /** Factor for [PixelText] sizes, on top of the system font size. */
     val textScale: Float = 1f,
+    /**
+     * What moves over the sky on home (#81); null while that is off. Only home and its preview draw it, with
+     * [MovingSky]: [DitheredSky] and the wallpaper stay still.
+     */
+    val movingSky: SkyScene? = null,
 )
 
 private val LocalPixelBuddyStyle = staticCompositionLocalOf { PixelBuddyStyle() }

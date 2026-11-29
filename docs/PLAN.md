@@ -38,7 +38,7 @@ accent colour (orange default). Icons: pixel presets (#6) and automatic neon out
 :feature:settings     settings screens, icon style editor, first-start setup
 :core:data            LauncherApps discovery/launch, package events, DataStore, icon loading + cache, export/import
 :core:weather         Open-Meteo client, location, refresh policy (only module that uses the network)
-:core:design-system   colors, font, pixel clock glyphs, dithered gradient, components
+:core:design-system   colors, font, pixel clock glyphs, dithered gradient, moving sky sprites, components
 :core:pixel-engine    pure Kotlin/JVM: downscale, alpha threshold, outline, palettes, quantization, dithering, outline-icon geometry
 :core:search          pure Kotlin/JVM: app search matching and ranking (accents, prefix, word starts, initials)
 :baseline-profile     startup macrobenchmark and baseline profile generator for :app (runs on a device or emulator)
@@ -108,4 +108,5 @@ CI green.
 ## After the MVP
 
 #75 Google Play · #76 premium purchase (Play) · #16 double-tap to lock · #17 app shortcuts · #18 developer verification · #24 notification dots/preview ·
-#25 media controls · #26 widget slot · #27 next calendar event · #28 time-of-day sky gradient
+#25 media controls · #26 widget slot · #27 next calendar event · #28 time-of-day sky gradient ·
+#81 moving sky (clouds, stars and the moon first)

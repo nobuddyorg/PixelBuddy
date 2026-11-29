@@ -3,6 +3,7 @@ package io.github.nobuddyorg.pixelbuddy.core.designsystem
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import org.junit.Test
+import kotlin.math.abs
 import kotlin.test.assertTrue
 
 /** WCAG contrast of the colours text is drawn in (#15): 4.5:1 for normal text. */
@@ -56,6 +57,44 @@ class ContrastTest {
             assertReadable(it, PixelBuddyColors.Navy, "outline $it")
             assertReadable(it, PixelBuddyColors.Shadow, "outline $it on its shadow")
         }
+    }
+
+    @Test
+    fun `sprites of the moving sky keep text readable`() {
+        // Every sprite that can pass behind text (#81); only the moon is brighter, in its strip without text.
+        (listOf(SkySprites.StarDim, SkySprites.StarBright) + SkySprites.Tail).forEach {
+            assertReadable(PixelBuddyColors.Text, it, "star $it")
+        }
+        // Clouds take the sky's colour at their row, over every kind of sky: dark, bright, grey, warm.
+        val skies =
+            PixelBuddyColors.Sky +
+                listOf(Color(0xFF14275C), Color(0xFF4F8FBF), Color(0xFF6A6A78), Color(0xFFE8865A), Color.White)
+        skies.forEach { sky ->
+            SkyTime.entries.forEach { time ->
+                listOf(false, true).forEach { overcast ->
+                    val (body, shade) = SkySprites.cloudColors(sky, time, overcast)
+                    assertReadable(PixelBuddyColors.Text, body, "cloud over $sky, $time, overcast $overcast")
+                    assertReadable(PixelBuddyColors.Text, shade, "cloud underside over $sky, $time")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `text-safe colours only ever get darker, and keep their hue`() {
+        val dark = Color(0xFF202848)
+        assertTrue(SkySprites.textSafe(dark) == dark)
+        listOf(Color.White, Color(0xFFFF8A3D), Color(0xFF8A8A96), Color(0xFF7CE38B)).forEach {
+            val safe = SkySprites.textSafe(it)
+            assertTrue(safe.luminance() <= SkySprites.TEXT_SAFE_LUMINANCE, "$it")
+            assertTrue(safe.luminance() > SkySprites.TEXT_SAFE_LUMINANCE - 0.01f, "$it: darker than needed")
+            assertTrue(safe.red <= it.red && safe.green <= it.green && safe.blue <= it.blue, "$it")
+            // The same mix of red, green and blue.
+            assertTrue(abs(safe.green / safe.red - it.green / it.red) < 0.02f, "$it")
+        }
+        // Clouds are lighter than the dark sky they drift over, so they show.
+        val (body, shade) = SkySprites.cloudColors(PixelBuddyColors.Navy, SkyTime.Night, overcast = false)
+        assertTrue(body.luminance() > shade.luminance() && shade.luminance() > PixelBuddyColors.Navy.luminance())
     }
 
     @Test
