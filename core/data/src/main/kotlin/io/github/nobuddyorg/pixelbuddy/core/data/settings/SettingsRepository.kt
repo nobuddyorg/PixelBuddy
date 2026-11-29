@@ -47,6 +47,8 @@ class SettingsRepository(
 
     val launchPause: Flow<LaunchPauseSettings> = settings.map { it.launchPause }.distinctUntilChanged()
 
+    val timeLimits: Flow<TimeLimitSettings> = settings.map { it.timeLimits }.distinctUntilChanged()
+
     val setupStep: Flow<SetupStep> = settings.map { it.setup }.distinctUntilChanged()
 
     suspend fun update(transform: (Settings) -> Settings): Settings = store.updateData { transform(it) }
@@ -112,6 +114,7 @@ class SettingsRepository(
                 weather = if (s.weather.tapApp in apps) s.weather.copy(tapApp = null) else s.weather,
                 gestures = s.gestures.without(apps),
                 launchPause = s.launchPause.copy(apps = s.launchPause.apps - apps),
+                timeLimits = s.timeLimits.without(apps),
                 waitingApps = s.waitingApps - apps,
             )
         }

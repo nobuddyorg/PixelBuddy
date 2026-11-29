@@ -1,8 +1,8 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
 /**
- * Settings pages home opens directly (#105): a long press on what they set, and the notification access hint
- * (#100). The app knows which settings page each one is; a long press on empty space opens the settings as always.
+ * Settings pages home opens directly (#105): a long press on what they set, and the access hints (#100, #97). The
+ * app knows which settings page each one is; a long press on empty space opens the settings as always.
  */
 enum class HomeSettingsPage {
     /** Clock & typography, from the clock. */
@@ -16,4 +16,7 @@ enum class HomeSettingsPage {
 
     /** Notifications & media, from the media controls or the access hint. */
     Notifications,
+
+    /** Time limits, from the hint that their usage access is missing (#97). */
+    TimeLimits,
 }

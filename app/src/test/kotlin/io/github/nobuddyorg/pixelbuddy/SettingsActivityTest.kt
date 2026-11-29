@@ -26,7 +26,13 @@ class SettingsActivityTest {
             }
 
         assertEquals(
-            listOf(SettingsPage.Clock, SettingsPage.Weather, SettingsPage.Calendar, SettingsPage.Notifications),
+            listOf(
+                SettingsPage.Clock,
+                SettingsPage.Weather,
+                SettingsPage.Calendar,
+                SettingsPage.Notifications,
+                SettingsPage.TimeLimits,
+            ),
             pages,
         )
     }

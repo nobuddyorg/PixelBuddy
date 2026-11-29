@@ -65,6 +65,7 @@ class SettingsMenuTest {
         assertEquals(SettingsPage.Notifications, music.page)
         assertEquals(SettingsPage.Wallpaper, find("background").first().page)
         assertEquals(SettingsPage.Calendar, find("appointment").first().page)
+        assertEquals(SettingsPage.TimeLimits, find("screen time").first().page)
     }
 
     @Test
@@ -119,5 +120,6 @@ class SettingsMenuTest {
         assertEquals(SettingsPage.Notifications, find("Musik").first().page)
         assertEquals(SettingsPage.Clock, find("textgrosse").first().page)
         assertEquals(SettingsPage.About, find("Datenschutz").first().page)
+        assertEquals(SettingsPage.TimeLimits, find("Bildschirmzeit").first().page)
     }
 }

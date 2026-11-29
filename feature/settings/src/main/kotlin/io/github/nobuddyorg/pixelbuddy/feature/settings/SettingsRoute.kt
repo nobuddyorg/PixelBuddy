@@ -55,6 +55,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsArchive
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TemperatureUnit
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.usage.AppUsage
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.HomeWidgets
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetBinding
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
@@ -71,6 +72,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.time.Duration
 import android.provider.Settings as AndroidSettings
 
 /**
@@ -108,7 +110,10 @@ fun SettingsRoute(
     screenLock: ScreenLock? = null,
     /** The notification access (#24); without it, the notification features aren't offered. */
     appNotifications: AppNotifications? = null,
-    /** Android 13+ restricts the notification access of this build at first (an APK, #100): explain the way. */
+    /**
+     * Android 13+ restricts the notification access of this build at first (an APK, #100), and maybe its usage access
+     * (#97): explain the way.
+     */
     restrictedSettings: Boolean = false,
     /** The media controls on home (#25), to show a track swiped aside again once they are switched on (#103). */
     mediaPlayback: MediaPlayback? = null,
@@ -118,6 +123,8 @@ fun SettingsRoute(
     homeWidgets: HomeWidgets? = null,
     /** "Buy me a coffee" (#77); without it, the row is left out. */
     donations: Donations? = null,
+    /** How long apps were used today, for the time limits (#97); without it, they aren't offered. */
+    appUsage: AppUsage? = null,
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     val context = LocalContext.current
@@ -157,19 +164,23 @@ fun SettingsRoute(
             notificationGranted -> NotificationAccess.Disconnected
             else -> NotificationAccess.NotGranted
         }
-    // Turning a feature on without the access explains it first (#100).
+    // Turning a feature on without the access explains it first (#100); the time limits' usage access too (#97).
     var explainingAccess by rememberSaveable { mutableStateOf(false) }
     // "Reset all advanced values" asks first (#110): they may have taken a while to get right.
     var confirmingReset by rememberSaveable { mutableStateOf(false) }
+    var explainingUsage by rememberSaveable { mutableStateOf(false) }
     // Android's settings can take the calendar and location permissions back while PixelBuddy is away: then the next
     // event or the weather at the approximate location is missing on home, so the settings say so (#105). Asked
     // whenever they show, e.g. back from Android's settings.
     var calendarAccess by remember { mutableStateOf(calendarSource?.hasAccess() != false) }
     var locationAccess by remember { mutableStateOf(context.hasCoarseLocation()) }
-    LaunchedEffect(calendarSource, lifecycle) {
+    // The usage access too (#97): e.g. back from allowing it.
+    var usageAccess by remember { mutableStateOf(appUsage?.hasAccess() == true) }
+    LaunchedEffect(calendarSource, appUsage, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             calendarAccess = calendarSource?.hasAccess() != false
             locationAccess = context.hasCoarseLocation()
+            usageAccess = appUsage?.hasAccess() == true
         }
     }
     var calendarDenied by remember { mutableStateOf(false) }
@@ -435,6 +446,22 @@ fun SettingsRoute(
         if (calendarSource != null && page == SettingsPage.Calendar) value = calendarSource.calendars()
     }
 
+    // Today's time of every app, so limits can be chosen by it (#97): read only while the time limits page shows,
+    // they are on and the access is there, again each time the settings show; only on screen, never stored.
+    val limitsShown = page == SettingsPage.TimeLimits && current.timeLimits.enabled && usageAccess
+    val usagePackages =
+        remember(allApps, hidden) {
+            (allApps + hidden).filter { it.isMainProfile }.mapTo(HashSet()) { it.key.packageName }
+        }
+    val usageToday by produceState<Map<String, Duration>?>(null, appUsage, limitsShown, usagePackages, lifecycle) {
+        val source = appUsage
+        if (source == null || !limitsShown) {
+            value = null
+            return@produceState
+        }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { value = source.usageToday(usagePackages) }
+    }
+
     // Adding a widget: Android's bind screen if needed, then the widget's own setup, then it goes into the slot.
     var widgetGeneration by remember { mutableIntStateOf(0) }
     var widgetMessage by remember { mutableStateOf<Int?>(null) }
@@ -531,6 +558,8 @@ fun SettingsRoute(
             pixelTimings = if (page == SettingsPage.About) icons?.timings?.summary(neonStyle = false) else null,
             notificationAccess = notificationAccess,
             restrictedSettings = restrictedSettings,
+            usageAccess = if (appUsage != null) usageAccess else null,
+            usageToday = usageToday,
             calendars = if (calendarSource != null) calendars else null,
             calendarDenied = calendarDenied,
             calendarAccess = calendarAccess,
@@ -551,9 +580,10 @@ fun SettingsRoute(
             onAction = { action ->
                 when (action) {
                     is SettingsAction.Navigate -> {
-                        if (explainingAccess) {
+                        if (explainingAccess || explainingUsage) {
                             // Back while the access is explained is "Not now": the page under it stays (#100).
                             explainingAccess = false
+                            explainingUsage = false
                         } else if (confirmingReset) {
                             // Back while the reset asks is "Cancel" (#110).
                             confirmingReset = false
@@ -697,6 +727,15 @@ fun SettingsRoute(
                         if (action.on && notificationAccess == NotificationAccess.NotGranted) explainingAccess = true
                     }
 
+                    is SettingsAction.SetTimeLimits -> {
+                        onUpdate { it.copy(timeLimits = it.timeLimits.copy(enabled = action.on)) }
+                        if (action.on && appUsage != null && !usageAccess) explainingUsage = true
+                    }
+
+                    SettingsAction.OpenUsageAccess -> {
+                        appUsage?.let { context.openUsageAccess(it) }
+                    }
+
                     SettingsAction.TurnOnLockService -> {
                         screenLock?.let { context.startSafely(it.settingsIntent()) }
                     }
@@ -763,6 +802,20 @@ fun SettingsRoute(
                     onUpdate { it.copy(appearance = it.appearance.copy(advanced = AdvancedLook())) }
                 },
                 onCancel = { confirmingReset = false },
+            )
+        }
+        if (explainingUsage && appUsage != null) {
+            // Stored either way: with "Not now", home and the page show how to allow it later.
+            ConfirmDialog(
+                title = stringResource(R.string.usage_access_dialog_title),
+                text = stringResource(R.string.usage_access_dialog_text),
+                confirm = stringResource(R.string.usage_access_open),
+                cancel = stringResource(R.string.notification_access_dialog_later),
+                onConfirm = {
+                    explainingUsage = false
+                    context.openUsageAccess(appUsage)
+                },
+                onCancel = { explainingUsage = false },
             )
         }
         pendingImport?.let { archive ->
@@ -903,6 +956,10 @@ private fun Context.openNotificationAccess(notifications: AppNotifications) =
         notifications.settingsIntent(),
         Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
     )
+
+/** Android's usage access page for PixelBuddy, or else the list of all apps with it (#97, like #100). */
+private fun Context.openUsageAccess(usage: AppUsage) =
+    startSafely(usage.settingsIntent(), Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS))
 
 /** Opens the system share sheet. Only ever called from the user's tap on "Share". */
 private fun Context.shareCrashReport(text: String) {

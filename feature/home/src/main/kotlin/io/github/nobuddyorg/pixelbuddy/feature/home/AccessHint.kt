@@ -29,8 +29,17 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
-/** What home says about a notification access that is missing, so a feature never fails silently (#100). */
-internal enum class AccessHint { Missing, Disconnected }
+/** What home says about an access that is missing, so a feature never fails silently (#100). */
+internal enum class AccessHint {
+    /** The notification access isn't granted. */
+    Missing,
+
+    /** It is granted, but Android doesn't connect it. */
+    Disconnected,
+
+    /** Time limits are on without the usage access (#97). */
+    UsageMissing,
+}
 
 /**
  * The hint for [settings] with [access]: media controls need only the grant, the dots also the listener connected.
@@ -86,7 +95,8 @@ internal fun rememberAccessHint(
 
 /**
  * "► Notification access missing: tap to allow" under the date, in place of the media controls that can't show
- * without it; tapping it opens the settings' notification page, which explains the access and how to allow it.
+ * without it; tapping it opens the settings' notification page, which explains the access and how to allow it. For
+ * the time limits' usage access (#97), their page.
  */
 @Composable
 internal fun AccessHintLine(
@@ -101,7 +111,12 @@ internal fun AccessHintLine(
             when (hint) {
                 AccessHint.Missing -> R.string.home_access_missing
                 AccessHint.Disconnected -> R.string.home_access_disconnected
+                AccessHint.UsageMissing -> R.string.home_usage_access_missing
             },
+        )
+    val label =
+        stringResource(
+            if (hint == AccessHint.UsageMissing) R.string.home_usage_access_open else R.string.home_access_open,
         )
     val (boxAlign, textAlign) =
         when (align) {
@@ -117,7 +132,7 @@ internal fun AccessHintLine(
                 .heightIn(min = 48.dp)
                 .clickable(
                     role = Role.Button,
-                    onClickLabel = stringResource(R.string.home_access_open),
+                    onClickLabel = label,
                     onClick = onClick,
                 ),
     ) {

@@ -72,6 +72,7 @@ class SettingsActivity : ComponentActivity() {
                     calendarSource = container.calendar,
                     homeWidgets = container.widgets,
                     donations = donations,
+                    appUsage = container.appUsage,
                     onRunSetup = {
                         lifecycleScope.launch {
                             // Stored first, then home shows the setup.
@@ -94,8 +95,8 @@ class SettingsActivity : ComponentActivity() {
         const val EXTRA_EDIT_ICON = "io.github.nobuddyorg.pixelbuddy.EDIT_ICON"
 
         /**
-         * The [SettingsPage] (by name) to open at: the page of what was long-pressed on home (#105), or the
-         * notification page from home's access hint (#100).
+         * The [SettingsPage] (by name) to open at: the page of what was long-pressed on home (#105), or the page of
+         * the feature whose access home says is missing (#100, #97).
          */
         const val EXTRA_PAGE = "io.github.nobuddyorg.pixelbuddy.PAGE"
 
@@ -106,7 +107,8 @@ class SettingsActivity : ComponentActivity() {
 
         /**
          * Android 13+ restricts the notification access of apps installed from an APK until the user allows it in
-         * App info ("restricted settings"); the settings then explain how (#100). Not for a store install.
+         * App info ("restricted settings"), newer versions maybe the usage access too; the settings then explain how
+         * (#100, #97). Not for a store install.
          */
         internal fun hasRestrictedSettings(sdk: Int = Build.VERSION.SDK_INT): Boolean =
             !installedFromStore() && sdk >= Build.VERSION_CODES.TIRAMISU

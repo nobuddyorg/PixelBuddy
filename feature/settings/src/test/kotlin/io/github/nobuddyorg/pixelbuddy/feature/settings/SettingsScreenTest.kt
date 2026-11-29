@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
+import android.net.Uri
 import android.os.Looper
 import android.os.Process
 import androidx.activity.ComponentActivity
@@ -77,6 +78,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyleSetting
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutline
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutlineShape
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.LimitAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkyMode
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySpeed
@@ -88,10 +90,12 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.SizeStep
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Sky
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SkySteps
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TemperatureUnit
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.TimeLimitSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WallpaperSync
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WidgetSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.usage.AppUsage
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.HomeWidgets
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetProvider
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
@@ -114,6 +118,7 @@ import org.robolectric.util.ReflectionHelpers
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -179,6 +184,7 @@ class SettingsScreenTest {
         calendarSource: CalendarSource? = null,
         homeWidgets: HomeWidgets? = null,
         donations: Donations? = null,
+        appUsage: AppUsage? = null,
         apps: List<LauncherApp> = listOf(launcherApp("Clock"), launcherApp("Teams", work = true)),
     ) = compose.setContent {
         SettingsRoute(
@@ -203,6 +209,7 @@ class SettingsScreenTest {
             calendarSource = calendarSource,
             homeWidgets = homeWidgets,
             donations = donations,
+            appUsage = appUsage,
         )
     }
 
@@ -1600,6 +1607,341 @@ class SettingsScreenTest {
         assertEquals(GestureAction.Search, settings.value.gestures.longPress)
     }
 
+    // Time limits (#97)
+
+    /** The usage access as Android has it, [granted] in its settings, and today's [used] time; counts the reads. */
+    private class FakeUsage(
+        var granted: Boolean,
+        private val used: Map<String, Duration> = emptyMap(),
+    ) : AppUsage {
+        var reads = 0
+
+        override fun hasAccess() = granted
+
+        override suspend fun usageToday(
+            packages: Set<String>,
+            now: Instant,
+            zone: ZoneId,
+        ): Map<String, Duration>? {
+            reads++
+            return if (granted) used.filterKeys { it in packages } else null
+        }
+
+        override fun settingsIntent() =
+            Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:pkg.self"))
+    }
+
+    private fun timeLimits(change: (TimeLimitSettings) -> TimeLimitSettings) {
+        settings.value = settings.value.copy(timeLimits = change(settings.value.timeLimits))
+    }
+
+    @Test
+    fun `time limits are opt-in and explain the usage access they need first`() {
+        showRoute(appUsage = FakeUsage(granted = false))
+        compose.onNodeWithText("Time limits").performScrollTo().assertIsDisplayed()
+        assertEquals(
+            listOf("Time limits", "Off"),
+            compose
+                .onNode(hasText("Time limits") and hasClickAction())
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.Text]
+                .map { it.text },
+        )
+        open("Time limits")
+        compose.onNodeWithText("Usage access".uppercase()).assertDoesNotExist()
+        compose.onNodeWithText("When the time is up").assertDoesNotExist()
+
+        compose.onNodeWithText("Daily time limits").performClick()
+
+        assertTrue(settings.value.timeLimits.enabled)
+        compose.onNodeWithText("Allow usage access?").assertIsDisplayed()
+        compose.onNodeWithText("► Open usage access").performClick()
+        val intent = nextStartedActivity()
+        assertEquals(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS, intent?.action)
+        assertEquals("package:pkg.self", intent?.dataString)
+        compose.onNodeWithText("Allow usage access?").assertDoesNotExist()
+        compose
+            .onNodeWithText("Not granted: allow it for PixelBuddy in Android's settings.")
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `Not now keeps them on and the way to allow the access`() {
+        showRoute(appUsage = FakeUsage(granted = false), startPage = SettingsPage.TimeLimits)
+
+        compose.onNodeWithText("Daily time limits").performClick()
+        compose.onNodeWithText("► Not now").performClick()
+
+        assertTrue(settings.value.timeLimits.enabled)
+        assertNull(nextStartedActivity())
+        compose.onNodeWithText("Allow usage access?").assertDoesNotExist()
+        compose.onNodeWithText("► Allow usage access").performScrollTo().performClick()
+        assertEquals(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS, nextStartedActivity()?.action)
+        // Back is "Not now" too, on the same page.
+        compose.onNodeWithText("Daily time limits").performClick()
+        compose.onNodeWithText("Daily time limits").performClick()
+        Espresso.pressBack()
+        compose.onNodeWithText("Allow usage access?").assertDoesNotExist()
+        compose.onNodeWithText("Daily time limits").assertIsDisplayed()
+    }
+
+    @Test
+    fun `phones without the usage access page for one app get the list of all`() {
+        val list = ComponentName("com.android.settings", "com.android.settings.UsageAccess")
+        shadowOf(app.packageManager).apply {
+            addActivityIfNotPresent(list)
+            addIntentFilterForActivity(
+                list,
+                IntentFilter(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
+                    addCategory(Intent.CATEGORY_DEFAULT)
+                },
+            )
+        }
+        shadowOf(app).checkActivities(true)
+        timeLimits { it.copy(enabled = true) }
+        showRoute(appUsage = FakeUsage(granted = false), startPage = SettingsPage.TimeLimits)
+
+        compose.onNodeWithText("► Allow usage access").performScrollTo().performClick()
+
+        val intent = nextStartedActivity()
+        assertEquals(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS, intent?.action)
+        assertNull(intent?.data)
+    }
+
+    @Test
+    fun `allowed in Android's settings, coming back shows it granted and today's use of each app`() {
+        timeLimits { it.copy(enabled = true) }
+        val usage = FakeUsage(granted = false, used = mapOf("pkg.clock" to Duration.ofMinutes(12)))
+        showRoute(appUsage = usage, startPage = SettingsPage.TimeLimits)
+        compose.onNodeWithText("Not granted", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("No limit").performScrollTo().assertIsDisplayed()
+        assertEquals(0, usage.reads)
+
+        usage.granted = true
+        leaveAndReturn()
+
+        compose.onNodeWithText("Granted").assertIsDisplayed()
+        compose.onNodeWithText("► Allow usage access").assertDoesNotExist()
+        compose.onNodeWithText("No limit · 12 min today").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `a limit is set with the slider and taken away at its start`() {
+        timeLimits { it.copy(enabled = true) }
+        val clock = launcherApp("Clock")
+        showRoute(
+            appUsage = FakeUsage(granted = true, used = mapOf("pkg.clock" to Duration.ofMinutes(12))),
+            startPage = SettingsPage.TimeLimits,
+        )
+        compose.onNodeWithContentDescription("Daily limit for Clock").assertDoesNotExist()
+
+        compose.onNodeWithText("Clock").performScrollTo().performClick()
+        val slider = compose.onNodeWithContentDescription("Daily limit for Clock")
+        slider.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "No limit"))
+        slider.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(5f) }
+
+        assertEquals(30, settings.value.timeLimitFor(clock.key)?.minutes)
+        compose.onNodeWithText("30 min a day · 12 min today").assertIsDisplayed()
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(11f) }
+        assertEquals(240, settings.value.timeLimitFor(clock.key)?.minutes)
+        slider.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "4 h"))
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+        assertNull(settings.value.timeLimitFor(clock.key))
+        // Another tap folds the slider away.
+        compose.onNodeWithText("Clock").performClick()
+        compose.onNodeWithContentDescription("Daily limit for Clock").assertDoesNotExist()
+    }
+
+    @Test
+    fun `apps with a limit come first, hidden ones are there too, work apps can't get one`() {
+        val maps = launcherApp("Maps")
+        hidden.value = listOf(launcherApp("Bloat"))
+        settings.value =
+            Settings()
+                .withTimeLimit(maps.key, 25)
+                .let { it.copy(timeLimits = it.timeLimits.copy(enabled = true)) }
+        showRoute(
+            appUsage = FakeUsage(granted = true),
+            startPage = SettingsPage.TimeLimits,
+            apps = listOf(launcherApp("Clock"), maps, launcherApp("Teams", work = true)),
+        )
+
+        // A length from a file that isn't a step of the slider shows as it is.
+        compose.onNodeWithText("25 min a day · 0 min today").performScrollTo().assertIsDisplayed()
+        val tops =
+            listOf("Maps", "Bloat", "Clock").map {
+                compose
+                    .onNodeWithText(it)
+                    .performScrollTo()
+                    .fetchSemanticsNode()
+                    .positionInRoot.y
+            }
+        assertEquals(tops.sorted(), tops)
+        compose.onNodeWithText("Teams", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Apps in the work profile", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `the reaction at the limit asks first by default and can be the grey icon alone`() {
+        timeLimits { it.copy(enabled = true) }
+        showRoute(appUsage = FakeUsage(granted = true), startPage = SettingsPage.TimeLimits)
+
+        compose.onNodeWithText("Ask first").performScrollTo().assertIsSelected()
+        compose.onNodeWithText("Grey icon").performClick()
+
+        assertEquals(LimitAction.Mark, settings.value.timeLimits.atLimit)
+        compose.onNodeWithText("It can't stop an app that is already open", substring = true).assertExists()
+        compose.onNodeWithText("Each day starts again at midnight", substring = true).assertExists()
+    }
+
+    @Test
+    fun `today's use is read only while the page shows and time limits are on`() {
+        val usage = FakeUsage(granted = true, used = mapOf("pkg.clock" to Duration.ofMinutes(12)))
+        showRoute(appUsage = usage)
+        open("Time limits")
+        assertEquals(0, usage.reads)
+
+        compose.onNodeWithText("Daily time limits").performClick()
+        compose.waitUntil { usage.reads == 1 }
+        compose.onNodeWithText("No limit · 12 min today").performScrollTo().assertIsDisplayed()
+        Espresso.pressBack()
+        leaveAndReturn()
+
+        assertEquals(1, usage.reads)
+    }
+
+    @Test
+    fun `with time limits off but the access still allowed the page says where to take it back`() {
+        showRoute(appUsage = FakeUsage(granted = true), startPage = SettingsPage.TimeLimits)
+
+        compose.onNodeWithText("Usage access is still allowed", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("► Open usage access").performClick()
+
+        assertEquals(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS, nextStartedActivity()?.action)
+    }
+
+    @Test
+    fun `an APK on Android 13 and newer gets the steps for restricted settings for the usage access too`() {
+        timeLimits { it.copy(enabled = true) }
+        showRoute(appUsage = FakeUsage(granted = false), restrictedSettings = true, startPage = SettingsPage.TimeLimits)
+
+        compose.onNodeWithText("restricted setting", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("► Open App info").performScrollTo().performClick()
+
+        assertEquals(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, nextStartedActivity()?.action)
+    }
+
+    @Test
+    fun `the main page says what is set, and when the usage access is missing`() {
+        val usage = FakeUsage(granted = false)
+        settings.value =
+            Settings()
+                .withTimeLimit(launcherApp("Clock").key, 30)
+                .withTimeLimit(launcherApp("Maps").key, 60)
+                .let { it.copy(timeLimits = it.timeLimits.copy(enabled = true)) }
+        showRoute(appUsage = usage)
+
+        compose.onNodeWithText("On, but usage access is missing").performScrollTo().assertIsDisplayed()
+        usage.granted = true
+        leaveAndReturn()
+        compose.onNodeWithText("2 apps with a limit").performScrollTo().assertIsDisplayed()
+        timeLimits { it.copy(limits = emptyList()) }
+        compose.onNodeWithText("On, no app has a limit yet").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `without the usage stats time limits aren't offered`() {
+        showRoute()
+
+        compose.onNodeWithText("Time limits").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the time limits page and its dialog are accessible`() {
+        showRoute(
+            appUsage = FakeUsage(granted = false),
+            restrictedSettings = true,
+            startPage = SettingsPage.TimeLimits,
+        )
+        compose.onNodeWithText("Daily time limits").performClick()
+        compose.assertAccessible(48 * compose.density.density)
+
+        compose.onNodeWithText("► Not now").performClick()
+        compose.onNodeWithText("Clock").performScrollTo().performClick()
+        compose.assertAccessible(48 * compose.density.density)
+    }
+
+    /**
+     * Time limits on with two apps limited, one of them open with its slider, and today's use of each. Without the
+     * access the route reads nothing, so there is no use of today either.
+     */
+    private fun showTimeLimits(access: Boolean) =
+        showPage(
+            SettingsPage.TimeLimits,
+            sampleState.copy(
+                settings =
+                    sampleState.settings
+                        .withTimeLimit(launcherApp("Signal").key, 30)
+                        .withTimeLimit(launcherApp("Maps").key, 90)
+                        .let { it.copy(timeLimits = it.timeLimits.copy(enabled = true)) },
+                apps = sampleState.favorites,
+                usageAccess = access,
+                usageToday =
+                    if (access) {
+                        mapOf("pkg.signal" to Duration.ofMinutes(42), "pkg.maps" to Duration.ofMinutes(75))
+                    } else {
+                        null
+                    },
+            ),
+        )
+
+    @Test
+    fun `screenshot time limits`() {
+        showTimeLimits(access = true)
+        compose.onRoot().captureRoboImage("SettingsScreen_time_limits.png")
+        // The apps, Signal's slider open.
+        compose.onNodeWithText("Signal").performScrollTo().performClick()
+        compose.onNodeWithText("Apps in the work profile", substring = true).performScrollTo()
+        compose.onNodeWithContentDescription("Daily limit for Signal").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("SettingsScreen_time_limits_apps.png")
+    }
+
+    @Test
+    fun `screenshot time limits without the usage access`() {
+        showTimeLimits(access = false)
+        compose.onRoot().captureRoboImage("SettingsScreen_time_limits_no_access.png")
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `screenshot time limits in German`() {
+        showTimeLimits(access = true)
+        compose.onNodeWithText("Signal").performScrollTo().performClick()
+        compose.onNodeWithText("Apps im Arbeitsprofil", substring = true).performScrollTo()
+        compose.onNodeWithContentDescription("Tageslimit für Signal").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("SettingsScreen_time_limits_apps_de.png")
+    }
+
+    @Test
+    fun `screenshot usage access dialog`() {
+        showRoute(appUsage = FakeUsage(granted = false), startPage = SettingsPage.TimeLimits)
+        compose.onNodeWithText("Daily time limits").performClick()
+
+        compose.onNodeWithText("Allow usage access?").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("SettingsScreen_usage_access_dialog.png")
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `screenshot usage access dialog in German`() {
+        showRoute(appUsage = FakeUsage(granted = false), startPage = SettingsPage.TimeLimits)
+        compose.onNodeWithText("Tägliche Zeitlimits").performClick()
+
+        compose.onNodeWithText("Zugriff auf Nutzungsdaten erlauben?").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("SettingsScreen_usage_access_dialog_de.png")
+    }
+
     // Wallpaper and background
 
     @Test
@@ -2136,7 +2478,16 @@ class SettingsScreenTest {
             SettingsPage.entries - listOf(SettingsPage.IconStyle, SettingsPage.AppIconEditor) -
                 listOf(SettingsPage.WeatherPlace, SettingsPage.WeatherTap, SettingsPage.GestureApp)
         var page by mutableStateOf(SettingsPage.Main)
-        compose.setContent { SettingsScreen(page, sampleState.copy(apps = sampleState.favorites), onAction = {}) }
+        // Time limits on without the usage access (#97): all their page can show.
+        val limits = sampleState.settings.withTimeLimit(launcherApp("Maps").key, 45)
+        val state =
+            sampleState.copy(
+                apps = sampleState.favorites,
+                settings = limits.copy(timeLimits = limits.timeLimits.copy(enabled = true)),
+                usageAccess = false,
+                restrictedSettings = true,
+            )
+        compose.setContent { SettingsScreen(page, state, onAction = {}) }
         pages.forEach {
             page = it
             compose.waitForIdle()
@@ -2155,11 +2506,16 @@ class SettingsScreenTest {
         val state =
             sampleState.copy(
                 apps = sampleState.favorites,
-                // A gesture that opens an app (#96), to see its name fit in German.
+                // A gesture that opens an app (#96), to see its name fit in German; time limits on, one app with a
+                // limit, without the usage access (#97).
                 settings =
-                    sampleState.settings.copy(
-                        gestures = Gestures().with(Gesture.SwipeLeft, GestureAction.App, launcherApp("Maps").key),
-                    ),
+                    sampleState.settings
+                        .withTimeLimit(launcherApp("Maps").key, 90)
+                        .let { it.copy(timeLimits = it.timeLimits.copy(enabled = true)) }
+                        .copy(
+                            gestures = Gestures().with(Gesture.SwipeLeft, GestureAction.App, launcherApp("Maps").key),
+                        ),
+                usageAccess = false,
                 neonTimings = RenderTimings.Summary(count = 87, medianMs = 14, p90Ms = 22),
                 pixelTimings = RenderTimings.Summary(count = 1, medianMs = 1, p90Ms = 1),
                 hasGoogleDrive = true,

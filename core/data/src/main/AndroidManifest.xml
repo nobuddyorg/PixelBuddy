@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+        Time limits (#97): today's use of the apps, through UsageStatsSource, only while they are turned on and home or
+        their page is visible; read on the phone only. Not a runtime permission: the user allows "usage access" for
+        PixelBuddy in Android's settings. Lint can't know that and calls it a system apps' permission, so that warning
+        is turned off for this one line.
+    -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+</manifest>

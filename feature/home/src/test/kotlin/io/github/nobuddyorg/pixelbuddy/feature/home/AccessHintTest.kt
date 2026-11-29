@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -91,6 +95,22 @@ class AccessHintTest {
     }
 
     @Test
+    fun `without the usage access the hint opens the time limits`() {
+        var opened = 0
+        show(AccessHint.UsageMissing) { opened++ }
+
+        compose
+            .onNodeWithText("► Usage access missing: tap to allow")
+            .assert(
+                SemanticsMatcher("opens the time limit settings") {
+                    it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open time limit settings"
+                },
+            ).performClick()
+
+        assertEquals(1, opened)
+    }
+
+    @Test
     fun `the hint is accessible`() {
         show(AccessHint.Disconnected)
 
@@ -113,5 +133,14 @@ class AccessHintTest {
         val hint = "► Benachrichtigungszugriff nicht verbunden: Tippen, um das zu beheben"
         compose.onNodeWithText(hint).assertIsDisplayed()
         compose.onRoot().captureRoboImage("HomeHeader_access_hint_de.png")
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `screenshot usage access hint in German`() {
+        show(AccessHint.UsageMissing)
+
+        compose.onNodeWithText("► Zugriff auf Nutzungsdaten fehlt: Tippen, um ihn zu erlauben").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("HomeHeader_usage_hint_de.png")
     }
 }

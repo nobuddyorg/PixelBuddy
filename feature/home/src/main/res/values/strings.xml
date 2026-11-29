@@ -86,6 +86,21 @@
     </plurals>
     <string name="home_pause_open">Open %1$s</string>
     <string name="home_pause_cancel">Cancel</string>
+    <!-- Daily time limits (#97). TalkBack reads these for an app's icon from half its limit on. -->
+    <string name="home_limit_left">%1$s of %2$s left today</string>
+    <string name="home_limit_reached">Daily limit reached</string>
+    <!-- Asked before an app whose time is up opens from home. -->
+    <string name="home_limit_title">Time\'s up for %1$s</string>
+    <string name="home_limit_text">Used today: %1$s of %2$s.</string>
+    <string name="home_limit_open">Open anyway</string>
+    <string name="home_limit_cancel">Not now</string>
+    <!-- Short durations: minutes, hours, both. -->
+    <string name="home_duration_minutes">%1$d min</string>
+    <string name="home_duration_hours">%1$d h</string>
+    <string name="home_duration_hours_minutes">%1$d h %2$d min</string>
+    <!-- Under the date while time limits are on without the usage access (#97). -->
+    <string name="home_usage_access_missing">Usage access missing: tap to allow</string>
+    <string name="home_usage_access_open">Open time limit settings</string>
     <string name="home_menu_hide">Hide</string>
     <string name="home_menu_unhide">Show again</string>
     <string name="home_hidden_app">Hidden</string>

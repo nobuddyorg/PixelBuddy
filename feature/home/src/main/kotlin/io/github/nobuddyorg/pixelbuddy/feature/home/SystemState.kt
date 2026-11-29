@@ -13,6 +13,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
 import java.time.Clock
 import java.time.LocalDateTime
 
@@ -72,6 +76,22 @@ fun rememberBatteryState(): State<BatteryState?> {
     }
     return state
 }
+
+/**
+ * Emits when the time or the time zone is set, e.g. on a flight, so the day of the time limits (#97) follows; listens
+ * only while collected, while home is visible. Not every minute: the limits don't need that.
+ */
+internal fun timeChanges(context: Context): Flow<Unit> =
+    callbackFlow {
+        val receiver = register(context, TIME_SET) { trySend(Unit) }
+        awaitClose { context.unregisterReceiver(receiver) }
+    }.conflate()
+
+private val TIME_SET =
+    IntentFilter().apply {
+        addAction(Intent.ACTION_TIME_CHANGED)
+        addAction(Intent.ACTION_TIMEZONE_CHANGED)
+    }
 
 private val TIME_EVENTS =
     IntentFilter().apply {
