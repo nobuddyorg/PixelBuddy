@@ -13,6 +13,15 @@ internal data class RailEntry(
     val active: Boolean,
 )
 
+/** What a touch that started beside the letters, in the back-swipe strip by the screen edge, turned into (#84). */
+internal enum class EdgeMove {
+    /** Up or down first: it scrubs the rail. */
+    Scrub,
+
+    /** Sideways first: it is the system's Back, not the rail's. */
+    Sideways,
+}
+
 internal object Rail {
     /** The rail's first entry: back to the favorites. */
     const val FAVORITES: String = "★"
@@ -81,4 +90,20 @@ internal object Rail {
         val px = pull * curve
         return if (step > 0f) (px / step).roundToInt() * step else px
     }
+
+    /**
+     * What a touch beside the letters is after moving [dx] and [dy] px (#84): a scrub once it went further up or down
+     * than [slop], and at least as far as sideways; sideways once it went further sideways than [slop] and than up or
+     * down; null while it hasn't decided.
+     */
+    fun edgeMove(
+        dx: Float,
+        dy: Float,
+        slop: Float,
+    ): EdgeMove? =
+        when {
+            abs(dy) > slop && abs(dy) >= abs(dx) -> EdgeMove.Scrub
+            abs(dx) > slop && abs(dx) > abs(dy) -> EdgeMove.Sideways
+            else -> null
+        }
 }

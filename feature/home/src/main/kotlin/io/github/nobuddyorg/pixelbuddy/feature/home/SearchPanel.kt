@@ -54,7 +54,7 @@ internal typealias SearchEntry = @Composable (
 ) -> Unit
 
 /**
- * Search: a field that takes the keyboard focus right away and the results below it, ranked by [AppSearch].
+ * Search: a field that takes the keyboard focus once [active] and the results below it, ranked by [AppSearch].
  * Without a query every app is listed under its section. Below the apps come the [moreResults] for the query
  * (shortcuts, contacts, settings pages), each kind under its heading. Enter (Go) opens the top result; with
  * nothing found it searches the web, if [onWebSearch] is given, which also adds a line for that at the end.
@@ -72,6 +72,11 @@ internal fun SearchPanel(
     moreResults: @Composable (query: String) -> List<SearchHit> = { emptyList() },
     /** Closes the search after a [SearchHit] was opened. */
     onHitOpened: () -> Unit = {},
+    /**
+     * Off while a pull only shows it fading in (#86): no keyboard, and nothing loaded for [moreResults], until the
+     * search opens.
+     */
+    active: Boolean = true,
 ) {
     val state = rememberTextFieldState()
     val query = state.text.toString()
@@ -80,14 +85,15 @@ internal fun SearchPanel(
         remember(apps, hidden, query) {
             if (query.isBlank()) null else AppSearch.search(apps + hidden, query) { it.app.label }
         }
-    // Always called, so what it loads (e.g. the shortcuts) stays while the query is cleared and retyped.
-    val hits = moreResults(query.trim())
+    // Always called while open, so what it loads (e.g. the shortcuts) stays while the query is cleared and retyped;
+    // not before, so a pull that springs back loads nothing (#86).
+    val hits = if (active) moreResults(query.trim()) else emptyList()
     val openHit: (SearchHit) -> Unit = { hit ->
         hit.open()
         onHitOpened()
     }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(focus) { focus.requestFocus() }
+    LaunchedEffect(active) { if (active) focus.requestFocus() }
     val hint = stringResource(R.string.home_search_hint)
 
     Column(modifier.fillMaxSize().padding(horizontal = 32.dp)) {

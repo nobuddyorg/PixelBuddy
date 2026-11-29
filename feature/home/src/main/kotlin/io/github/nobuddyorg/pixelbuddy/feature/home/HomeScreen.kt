@@ -7,8 +7,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,12 +18,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.systemGestures
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -32,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -47,7 +53,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -82,6 +91,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 /** The view with the search field; without a query it lists every app. */
@@ -103,7 +113,8 @@ internal const val ALL_APPS = "all"
  * the list scrolls freely and swipes do nothing, until ★, the back button, a tap on empty space, Back or Home
  * ([resetKey] changes) go back to the favorites. "Search" opens the search with the keyboard, unless
  * [Gestures.showsSearchButton] hides it (#90); TalkBack then has a Search action. On the favorites, swipes up and
- * down and a long press on empty space do what [gestures] say; a swipe follows the finger and acts on release.
+ * down and a long press on empty space do what [gestures] say; a swipe follows the finger and acts on release; an
+ * upward swipe fades the search in as it fades home out (#86).
  * [onOpenNotifications] opens the notification shade and returns false if it can't, then the search opens
  * instead. A double tap does nothing unless [gestures] give it an action, so single
  * taps aren't delayed. [onLock] locks the screen (#16). Tapping an app starts it, a long press opens its menu
@@ -170,25 +181,37 @@ fun HomeScreen(
     val threshold = with(LocalDensity.current) { SwipeDistance.toPx() }
     // Pulled far enough: letting go opens the search.
     val armed by remember { derivedStateOf { pull.value >= threshold } }
+    // A pull shows the search fading in, before it opens (#86).
+    val pulling by remember { derivedStateOf { pull.value > 0f } }
+    // How fast the finger went up when it let go of a swipe that opens the search, px/s (#87).
+    val releaseSpeed = remember { mutableFloatStateOf(0f) }
+    // The ▲ button's lift when the search takes over from the pull; it stays there while home fades out.
+    val heldLift = remember { mutableFloatStateOf(0f) }
     val edge = PixelBuddyTheme.style.accent.copy(alpha = EDGE_ALPHA)
     val searching = view == SEARCH
-    // With gesture navigation, a swipe in from the right edge goes back: the rail stays out of that strip, so a
-    // finger on it can move left freely (#69).
+    // With gesture navigation, a swipe in from the right edge goes back: the letters stay out of that strip, so a
+    // finger on them can move left freely (#69); their touch area still reaches the screen edge (#84).
     val gestureEdge =
         WindowInsets.systemGestures.asPaddingValues().calculateEndPadding(LocalLayoutDirection.current)
     // Once the search opens, the blocks finish rising from where the pull left them.
     val reveal = remember { Animatable(0f) }
     LaunchedEffect(searching) {
         if (searching) {
-            reveal.snapTo(if (reducedMotion) 1f else pullProgress(pull.value, threshold))
+            val from = if (reducedMotion) 1f else SearchTransition.pullProgress(pull.value, threshold)
+            heldLift.floatValue = pull.value
+            reveal.snapTo(from)
             pull.snapTo(0f)
-            reveal.animateTo(1f, tween(((1f - reveal.value) * REVEAL_MILLIS).toInt(), easing = LinearEasing))
+            // The blocks carry on at the finger's speed (#87).
+            val speed = releaseSpeed.floatValue / (threshold * SearchTransition.PULL_SPAN)
+            releaseSpeed.floatValue = 0f
+            reveal.animateTo(1f, tween(SearchTransition.revealMillis(from, speed), easing = LinearEasing))
         } else {
+            heldLift.floatValue = 0f
             reveal.snapTo(0f)
         }
     }
     // How far the search covers home, 0 to 1. The larger of both, so the hand-over from the pull doesn't flicker.
-    val cover = { maxOf(pullProgress(pull.value, threshold), if (searching) reveal.value else 0f) }
+    val cover = { maxOf(SearchTransition.pullProgress(pull.value, threshold), if (searching) reveal.value else 0f) }
     // Home stays until it has faded out under the search.
     val homeShown by remember(searching) { derivedStateOf { !searching || reveal.value < 1f } }
     // The row whose menu is open; an app can have two rows (favorite and in the list).
@@ -235,9 +258,19 @@ fun HomeScreen(
     val swipes by rememberUpdatedState(
         VerticalSwipes(
             // Only on the favorites: in the search and the list of all apps, swipes move the list.
-            onUp = { if (view == Rail.FAVORITES) perform(gestures.swipeUp) },
+            onUp = { speed ->
+                if (view == Rail.FAVORITES) {
+                    if (pullsSearch) releaseSpeed.floatValue = speed
+                    perform(gestures.swipeUp)
+                }
+            },
             onDown = { if (view == Rail.FAVORITES) perform(gestures.swipeDown) },
-            onPull = { px -> if (pullsSearch) scope.launch { pull.snapTo(px.coerceAtLeast(0f)) } },
+            // In the same frame as the finger, not one behind (#87).
+            onPull = { px ->
+                if (pullsSearch) {
+                    scope.launch(start = CoroutineStart.UNDISPATCHED) { pull.snapTo(px.coerceAtLeast(0f)) }
+                }
+            },
             onRelease = { scope.springBack(pull) },
         ),
     )
@@ -332,18 +365,55 @@ fun HomeScreen(
                 },
     ) {
         DitheredSky(Modifier.fillMaxSize())
-        // The search's backdrop rises behind home in blocks and home fades out, following the pull and then the rise.
-        // Read while drawing only, so a pull doesn't recompose home.
+        // The search's backdrop rises behind home in blocks; home fades out while the search fades in, mirrored, both
+        // following the pull and then the rise. Read while drawing only, so a pull doesn't recompose home.
         Box(Modifier.fillMaxSize().pixelDissolve(cover, SearchScrim, edge))
+        // Under home: a pull already shows it, inactive, so all that's left on release is the focus (#86, #87).
+        if (searching || pulling) {
+            SearchPanel(
+                apps = home.apps,
+                hidden = home.hidden,
+                moreResults = moreResults,
+                onHitOpened = { view = Rail.FAVORITES },
+                onLaunch = { app ->
+                    // Enter in the search: no icon was tapped.
+                    onAppClick(app, null)
+                    view = Rail.FAVORITES
+                },
+                entry = entry,
+                modifier =
+                    Modifier
+                        .safeDrawingPadding()
+                        .graphicsLayer {
+                            // The panel glides and fades in as home lifts and fades out, mirrored.
+                            val covered = cover()
+                            alpha = SearchTransition.searchAlpha(covered)
+                            translationY = (1f - covered) * PanelRise.toPx()
+                        }
+                        // Only shown by a pull: not there for TalkBack until it opens.
+                        .then(if (searching) Modifier else Modifier.clearAndSetSemantics {}),
+                onWebSearch =
+                    onWebSearch?.let { search ->
+                        { query ->
+                            search(query)
+                            view = Rail.FAVORITES
+                        }
+                    },
+                active = searching,
+            )
+        }
         if (homeShown) {
             Column(
                 Modifier
                     .fillMaxSize()
-                    .safeDrawingPadding()
+                    // Home has no text field: it ignores the keyboard, so it doesn't squeeze and stretch while the
+                    // search's keyboard slides in and out (#85).
+                    .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
+                    .coversSearch(searching)
                     .graphicsLayer {
                         val covered = cover()
                         translationY = -covered * HomeLift.toPx()
-                        alpha = (1f - covered / PANEL_FROM).coerceAtLeast(0f)
+                        alpha = SearchTransition.homeAlpha(covered)
                     }
                     // Fading out under the search: only the search is there for TalkBack.
                     .then(if (searching) Modifier.clearAndSetSemantics {} else Modifier),
@@ -404,8 +474,10 @@ fun HomeScreen(
                                                 if (armed) R.string.home_search_release else R.string.home_search,
                                             ).uppercase(),
                                         Modifier.weight(1f).graphicsLayer {
-                                            // The button rises with an upward swipe that pulls the search in.
-                                            translationY = -pull.value / 2
+                                            // The button rises with an upward swipe that pulls the search in, and
+                                            // stays there while the search takes over.
+                                            val held = if (searching) heldLift.floatValue else 0f
+                                            translationY = -(pull.value + held) / 2
                                         },
                                         color = if (armed) PixelBuddyTheme.style.accent else PixelBuddyColors.Text,
                                     ) { view = SEARCH }
@@ -417,43 +489,13 @@ fun HomeScreen(
                         entries = railEntries,
                         selected = if (view == ALL_APPS) visibleSection else view,
                         onSelect = showSection,
-                        modifier =
-                            Modifier
-                                .align(Alignment.CenterEnd)
-                                .padding(top = 8.dp, bottom = 8.dp, end = 4.dp + gestureEdge),
+                        modifier = Modifier.align(Alignment.CenterEnd).padding(top = 8.dp, bottom = 8.dp),
                         letterSp = railLetterSp,
                         onlyWhileTouched = railOnlyWhileTouched,
+                        edgeTouch = 4.dp + gestureEdge,
                     )
                 }
             }
-        }
-        if (searching) {
-            SearchPanel(
-                apps = home.apps,
-                hidden = home.hidden,
-                moreResults = moreResults,
-                onHitOpened = { view = Rail.FAVORITES },
-                onLaunch = { app ->
-                    // Enter in the search: no icon was tapped.
-                    onAppClick(app, null)
-                    view = Rail.FAVORITES
-                },
-                entry = entry,
-                modifier =
-                    Modifier.safeDrawingPadding().graphicsLayer {
-                        // The panel glides and fades in over the end of the rise.
-                        val shown = ((cover() - PANEL_FROM) / (1f - PANEL_FROM)).coerceIn(0f, 1f)
-                        alpha = shown
-                        translationY = (1f - shown) * PanelRise.toPx()
-                    },
-                onWebSearch =
-                    onWebSearch?.let { search ->
-                        { query ->
-                            search(query)
-                            view = Rail.FAVORITES
-                        }
-                    },
-            )
         }
     }
 }
@@ -462,6 +504,20 @@ fun HomeScreen(
 private fun CoroutineScope.springBack(pull: Animatable<Float, *>) {
     launch { pull.animateTo(0f) }
 }
+
+/**
+ * Home lies over the search while both show: every touch lands on home, none on the half-faded search below (#86).
+ * While the search opens, home takes the touches and ignores them.
+ */
+private fun Modifier.coversSearch(searching: Boolean): Modifier =
+    pointerInput(searching) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (searching) event.changes.forEach { it.consume() }
+            }
+        }
+    }
 
 /** The list index where each section's label is in [AllApps], in A-to-Z order. */
 private fun sectionStarts(home: HomeApps): Map<String, Int> {
@@ -530,11 +586,12 @@ private fun Favorites(
 }
 
 /**
- * What vertical swipes on home do: [onUp] and [onDown] on release past the swipe distance. [onPull] follows an
- * upward drag (pixels, finger up is positive) and [onRelease] ends one that didn't act.
+ * What vertical swipes on home do: [onUp] and [onDown] on release past the swipe distance, or after a quick flick
+ * ([SearchTransition.swipeEnd]). [onUp] gets the finger's upward speed (px/s, at least 0). [onPull] follows an upward
+ * drag (pixels, finger up is positive) and [onRelease] ends one that didn't act.
  */
 internal class VerticalSwipes(
-    val onUp: () -> Unit,
+    val onUp: (speed: Float) -> Unit,
     val onDown: () -> Unit,
     val onPull: (Float) -> Unit = {},
     val onRelease: () -> Unit = {},
@@ -542,28 +599,39 @@ internal class VerticalSwipes(
 
 /**
  * Swipes on parts of home that don't scroll (header, empty space). Only drags that start away from the screen
- * edges reach an app, so system gesture navigation keeps working.
+ * edges reach an app, so system gesture navigation keeps working. A quick flick acts like a long swipe, as on the
+ * favorites (#87).
  */
 private fun Modifier.verticalSwipes(swipes: () -> VerticalSwipes): Modifier =
     pointerInput(Unit) {
         var total = 0f
         val threshold = SwipeDistance.toPx()
-        detectVerticalDragGestures(
-            onDragStart = { total = 0f },
-            onDragEnd = {
-                when {
-                    total < -threshold -> swipes().onUp()
-                    total > threshold -> swipes().onDown()
-                    else -> swipes().onRelease()
+        val tracker = VelocityTracker()
+        // The tracker gets the down and the up too, as on the favorites: a finger that rests before it lifts has no
+        // speed left. Without the up, it kept the speed of its last moves and a short flick held still acted (#87).
+        detectDragGestures(
+            orientationLock = Orientation.Vertical,
+            onDragStart = { down, _, _ ->
+                total = 0f
+                tracker.resetTracking()
+                tracker.addPointerInputChange(down)
+            },
+            onDragEnd = { up ->
+                tracker.addPointerInputChange(up)
+                val velocity = tracker.calculateVelocity().y
+                when (SearchTransition.swipeEnd(total, velocity, threshold, SWIPE_VELOCITY)) {
+                    SwipeEnd.Up -> swipes().onUp((-velocity).coerceAtLeast(0f))
+                    SwipeEnd.Down -> swipes().onDown()
+                    SwipeEnd.None -> swipes().onRelease()
                 }
             },
             onDragCancel = { swipes().onRelease() },
-            onVerticalDrag = { change, dragAmount ->
-                change.consume()
-                total += dragAmount
-                swipes().onPull(-total)
-            },
-        )
+        ) { change, dragAmount ->
+            change.consume()
+            tracker.addPointerInputChange(change)
+            total += dragAmount.y
+            swipes().onPull(-total)
+        }
     }
 
 /**
@@ -603,15 +671,21 @@ private fun rememberOverscrollSwipes(swipes: () -> VerticalSwipes): NestedScroll
 
             // Called when the finger lifts, before any fling.
             override suspend fun onPreFling(available: Velocity): Velocity {
-                when {
-                    scrolled -> Unit
-                    pulled < -threshold || (pulled < 0f && available.y < -SWIPE_VELOCITY) -> current().onUp()
-                    pulled > threshold || (pulled > 0f && available.y > SWIPE_VELOCITY) -> current().onDown()
-                    else -> current().onRelease()
+                val end =
+                    if (scrolled) {
+                        SwipeEnd.None
+                    } else {
+                        SearchTransition.swipeEnd(pulled, available.y, threshold, SWIPE_VELOCITY)
+                    }
+                when (end) {
+                    SwipeEnd.Up -> current().onUp((-available.y).coerceAtLeast(0f))
+                    SwipeEnd.Down -> current().onDown()
+                    SwipeEnd.None -> if (!scrolled) current().onRelease()
                 }
                 pulled = 0f
                 scrolled = false
-                return Velocity.Zero
+                // A swipe that acted takes the fling: the list doesn't also fling and bounce while home fades (#87).
+                return if (end == SwipeEnd.None) Velocity.Zero else available
             }
         }
     }
@@ -659,25 +733,7 @@ private fun BottomButton(
 private val SwipeDistance = 64.dp
 private const val SWIPE_VELOCITY = 1500f
 
-/**
- * How far the blocks have risen for a pull of [px]: a third of the way at the swipe threshold, so the rest rises on
- * release.
- */
-private fun pullProgress(
-    px: Float,
-    threshold: Float,
-) = (px / (threshold * PULL_SPAN)).coerceIn(0f, 1f)
-
-private const val PULL_SPAN = 3f
-
-/** The blocks rise over the whole screen in this long; from a pull, only the rest of the way. */
-private const val REVEAL_MILLIS = 280
-
-/**
- * Home has faded out by this much of the rise; the panel then glides and fades in over the rest, from [PanelRise]
- * below, so the two never show through each other.
- */
-private const val PANEL_FROM = 0.7f
+/** The search glides in from this far below while home lifts by as much, mirrored (#86). */
 private val PanelRise = 24.dp
 private val HomeLift = 24.dp
 private const val EDGE_ALPHA = 0.7f

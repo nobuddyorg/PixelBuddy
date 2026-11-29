@@ -8,8 +8,11 @@ import android.os.Bundle
 import android.os.Process
 import android.os.UserHandle
 import android.provider.Settings
+import android.view.View
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -17,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -27,9 +31,11 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -48,11 +54,15 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeWithVelocity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -101,6 +111,7 @@ import java.io.File
 import java.time.LocalDateTime
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
@@ -165,6 +176,14 @@ class HomeScreenTest {
 
     private var resetKey by mutableIntStateOf(0)
 
+    // How many rows show an app's icon right now, by label: on home, in the search, or both while one fades.
+    private val iconRows = mutableMapOf<String, Int>()
+
+    private fun iconsShown(label: String) = iconRows[label] ?: 0
+
+    // The view Compose reads the window insets from.
+    private var composeView: View? = null
+
     private fun show(
         apps: List<AppListEntry> = sampleApps,
         favorites: List<LauncherApp> = emptyList(),
@@ -179,7 +198,10 @@ class HomeScreenTest {
         widget: (@Composable () -> Unit)? = null,
         widgetBelow: Boolean = false,
         onWebSearch: ((String) -> Unit)? = null,
+        moreResults: @Composable (String) -> List<SearchHit> = { emptyList() },
     ) = compose.setContent {
+        val view = LocalView.current
+        SideEffect { composeView = view }
         HomeScreen(
             home = HomeApps(favorites, apps),
             onAppClick = { app, _ -> onAppClick(app) },
@@ -198,7 +220,13 @@ class HomeScreenTest {
                     {},
                 )
             },
-            icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
+            icon = { app ->
+                DisposableEffect(app.label) {
+                    iconRows[app.label] = iconsShown(app.label) + 1
+                    onDispose { iconRows[app.label] = iconsShown(app.label) - 1 }
+                }
+                AppIcon(app, icons, IconPreset.Default.style)
+            },
             shortcuts = shortcuts,
             shortcutIcon = { shortcut -> ShortcutIcon(shortcut, icons, IconPreset.Default.style) },
             notifications = notifications,
@@ -206,7 +234,20 @@ class HomeScreenTest {
             widget = widget,
             widgetBelow = widgetBelow,
             onWebSearch = onWebSearch,
+            moreResults = moreResults,
         )
+    }
+
+    /** Sends the window insets of [type] to home, as the system does with gesture navigation or the keyboard. */
+    private fun dispatchInsets(
+        type: Int,
+        insets: Insets,
+    ) {
+        val view = checkNotNull(composeView)
+        val builder = WindowInsetsCompat.Builder().setInsets(type, insets)
+        if (type == WindowInsetsCompat.Type.ime()) builder.setVisible(type, true)
+        compose.runOnUiThread { ViewCompat.dispatchApplyWindowInsets(view, builder.build()) }
+        compose.waitForIdle()
     }
 
     private fun notification(
@@ -803,6 +844,31 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `an inactive search takes no focus and loads nothing until it opens`() {
+        var active by mutableStateOf(false)
+        var loads = 0
+        compose.setContent {
+            SearchPanel(
+                apps = sampleApps,
+                onLaunch = {},
+                entry = { _, app, _, _ -> BasicText(app.label) },
+                moreResults = {
+                    loads++
+                    emptyList()
+                },
+                active = active,
+            )
+        }
+
+        searchField().assertIsNotFocused()
+        assertEquals(0, loads)
+        active = true
+
+        searchField().assertIsFocused()
+        assertTrue(loads > 0)
+    }
+
+    @Test
     fun `tapping a result launches it`() {
         val launched = mutableListOf<String>()
         show(onAppClick = { launched += it.label })
@@ -934,6 +1000,114 @@ class HomeScreenTest {
         railState("P")
     }
 
+    // The rail at the screen edge (#84)
+
+    @Test
+    fun `the rail answers a tap at the very screen edge`() {
+        show(favorites = favorites)
+        val s = edgeOf("S")
+
+        compose.onRoot().performTouchInput { click(s) }
+
+        railState("S")
+        compose.onNode(hasText("S") and isHeading()).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a drag that starts at the screen edge scrubs the rail`() {
+        show(favorites = favorites)
+        val a = edgeOf("A")
+        val cell = edgeOf("B").y - a.y
+
+        compose.onRoot().performTouchInput {
+            down(a)
+            repeat(5) { moveBy(Offset(0f, cell)) }
+        }
+        railState("F")
+        compose.onRoot().performTouchInput { up() }
+
+        railState("F")
+        compose.onNode(hasText("F") and isHeading()).assertIsDisplayed()
+        searchField().assertDoesNotExist()
+    }
+
+    @Test
+    fun `a sideways swipe from the screen edge is left to Back and selects nothing`() {
+        show(favorites = favorites)
+        val m = edgeOf("M")
+
+        compose.onRoot().performTouchInput { down(m) }
+        // Not on down: a swipe in from the edge is the system's Back, which mustn't flash the list of all apps.
+        railState("Favorites")
+        compose.onRoot().performTouchInput {
+            repeat(3) { moveBy(Offset(-40f, 0f)) }
+            up()
+        }
+
+        railState("Favorites")
+        backButton().assertDoesNotExist()
+        searchField().assertDoesNotExist()
+        assertEquals(favorites.map { it.label }, appRowLabels())
+    }
+
+    @Test
+    fun `a touch at the screen edge the system takes over selects nothing`() {
+        show(favorites = favorites)
+        val m = edgeOf("M")
+
+        compose.onRoot().performTouchInput {
+            down(m)
+            cancel()
+        }
+
+        railState("Favorites")
+        backButton().assertDoesNotExist()
+    }
+
+    @Test
+    fun `with gesture navigation the letters keep out of the back strip but the edge still works`() {
+        show(favorites = favorites)
+        val density = compose.density.density
+        dispatchInsets(WindowInsetsCompat.Type.systemGestures(), Insets.of(0, 0, (30 * density).roundToInt(), 0))
+
+        // The letters stay 4 dp left of the 30 dp strip, where a finger on them can move left freely (#69).
+        val rail = compose.onNodeWithContentDescription("Alphabet").fetchSemanticsNode().boundsInRoot
+        val width =
+            compose
+                .onRoot()
+                .fetchSemanticsNode()
+                .size.width
+        assertEquals(width - 34 * density, rail.right, 1f)
+        val s = edgeOf("S")
+        compose.onRoot().performTouchInput { click(s) }
+
+        railState("S")
+    }
+
+    // The keyboard and home (#85)
+
+    @Test
+    fun `the keyboard doesn't squeeze home, only the search makes room for it`() {
+        show(favorites = favorites)
+        val rail = compose.onNodeWithContentDescription("Alphabet").fetchSemanticsNode().boundsInRoot
+        val button = searchButton().fetchSemanticsNode().boundsInRoot
+        val keyboard = (300 * compose.density.density).roundToInt()
+
+        // The search's keyboard still up as home comes back, or rising as home fades out.
+        dispatchInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, keyboard))
+
+        assertEquals(rail, compose.onNodeWithContentDescription("Alphabet").fetchSemanticsNode().boundsInRoot)
+        assertEquals(button, searchButton().fetchSemanticsNode().boundsInRoot)
+        openSearch()
+        val list = compose.onNode(hasScrollToIndexAction()).fetchSemanticsNode().boundsInRoot
+        val height =
+            compose
+                .onRoot()
+                .fetchSemanticsNode()
+                .size.height
+        assertTrue(list.bottom <= height - keyboard + 0.5f, "the list ends at ${list.bottom}, under the keyboard")
+    }
+
     @Test
     fun `a swipe up held on the list only opens the search when the finger lifts`() {
         show(favorites = favorites)
@@ -950,7 +1124,7 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `a held pull raises the backdrop in blocks and asks to let go`() {
+    fun `a held pull fades the search in under the finger, without the keyboard`() {
         show(favorites = favorites)
         searchButton().assertIsDisplayed()
 
@@ -961,10 +1135,91 @@ class HomeScreenTest {
         compose.mainClock.advanceTimeBy(500)
 
         compose.onNodeWithText("▲ LET GO").assertExists()
+        // The search shows through home as it fades out (#86): its list is there, Ärzte is no favorite.
+        assertEquals(1, iconsShown("Ärzte"))
+        // But it isn't open yet: no field for TalkBack, no focus, no keyboard.
+        compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
         compose.onRoot().captureRoboImage("HomeScreen_pulling.png")
         compose.onRoot().performTouchInput { up() }
         searchField().assertIsFocused()
         compose.onNodeWithText("▲ LET GO").assertDoesNotExist()
+    }
+
+    @Test
+    fun `nothing for the search loads while a pull only shows it, and a pull that springs back takes it away`() {
+        var loads = 0
+        show(
+            favorites = favorites,
+            moreResults = {
+                loads++
+                emptyList()
+            },
+        )
+
+        // A short, slow pull: the search shows a little, then goes again with the pull.
+        compose.onRoot().performTouchInput {
+            down(Offset(centerX, height * 0.6f))
+            repeat(6) { moveBy(Offset(0f, -10f)) }
+        }
+        compose.waitForIdle()
+        assertEquals(1, iconsShown("Ärzte"))
+        compose.onRoot().performTouchInput { up() }
+        compose.waitForIdle()
+        assertEquals(0, iconsShown("Ärzte"))
+        searchField().assertDoesNotExist()
+        assertEquals(0, loads)
+
+        // A long pull: still nothing loaded while held, only once the search opens.
+        compose.onRoot().performTouchInput {
+            down(Offset(centerX, height * 0.6f))
+            repeat(10) { moveBy(Offset(0f, -40f)) }
+        }
+        assertEquals(0, loads)
+        compose.onRoot().performTouchInput { up() }
+        searchField().assertIsFocused()
+        assertTrue(loads > 0)
+    }
+
+    @Test
+    fun `a tap right after a pull that sprang back reaches home, not the fading search`() {
+        show(favorites = favorites)
+
+        compose.mainClock.autoAdvance = false
+        compose.onRoot().performTouchInput {
+            down(Offset(centerX, height * 0.6f))
+            repeat(6) { moveBy(Offset(0f, -10f)) }
+            up()
+        }
+        compose.mainClock.advanceTimeByFrame()
+        // Springing back, the search is still there under home, its list where "▲ Search" is.
+        assertEquals(1, iconsShown("Ärzte"))
+        searchButton().performClick()
+        compose.mainClock.autoAdvance = true
+
+        // The button took the tap and opened the search that was already there.
+        searchField().assertIsFocused()
+        assertEquals(1, iconsShown("Ärzte"))
+    }
+
+    @Test
+    fun `while the search rises, home takes no taps`() {
+        val clicked = mutableListOf<String>()
+        show(favorites = favorites, onAppClick = { clicked += it.label })
+        val signal =
+            compose
+                .onNodeWithContentDescription("Signal")
+                .fetchSemanticsNode()
+                .boundsInRoot.center
+
+        compose.mainClock.autoAdvance = false
+        searchButton().performClick()
+        compose.mainClock.advanceTimeBy(100)
+        // Signal fades out there, under the finger; the search below doesn't get the tap either.
+        compose.onRoot().performTouchInput { click(signal) }
+        compose.mainClock.autoAdvance = true
+
+        searchField().assertIsFocused()
+        assertEquals(emptyList(), clicked)
     }
 
     @Test
@@ -1216,6 +1471,96 @@ class HomeScreenTest {
         searchButton().assertIsDisplayed()
     }
 
+    // Fast flicks (#87). 100 px is less than the swipe distance (64 dp, 168 px): only the speed counts.
+
+    @Test
+    fun `a quick flick on the header opens the search`() {
+        show(favorites = favorites)
+
+        compose.onRoot().performTouchInput {
+            val start = Offset(centerX, height * 0.12f)
+            swipeWithVelocity(start, start - Offset(0f, 100f), endVelocity = 4000f)
+        }
+
+        searchField().assertIsFocused()
+    }
+
+    @Test
+    fun `a quick flick past the end of the favorites opens the search`() {
+        show(favorites = favorites)
+
+        compose.onRoot().performTouchInput {
+            val start = Offset(centerX, height * 0.6f)
+            swipeWithVelocity(start, start - Offset(0f, 100f), endVelocity = 4000f)
+        }
+
+        searchField().assertIsFocused()
+    }
+
+    @Test
+    fun `a quick flick down on the header pulls the shade`() {
+        var pulled = 0
+        show(favorites = favorites, onSwipeDown = { pulled++ > -1 })
+
+        compose.onRoot().performTouchInput {
+            val start = Offset(centerX, height * 0.06f)
+            swipeWithVelocity(start, start + Offset(0f, 100f), endVelocity = 4000f)
+        }
+
+        assertEquals(1, pulled)
+        searchField().assertDoesNotExist()
+    }
+
+    @Test
+    fun `a quick flick on the header that rests before it lifts springs back`() {
+        show(favorites = favorites)
+        val button = searchButton().fetchSemanticsNode().boundsInRoot
+
+        compose.onRoot().performTouchInput {
+            down(Offset(centerX, height * 0.12f))
+            repeat(3) { moveBy(Offset(0f, -40f)) }
+            // The finger rests: it has no speed left when it lifts.
+            advanceEventTime(300)
+            up()
+        }
+
+        searchField().assertDoesNotExist()
+        assertEquals(button, searchButton().fetchSemanticsNode().boundsInRoot)
+    }
+
+    @Test
+    fun `a quick flick down on the header that rests before it lifts doesn't pull the shade`() {
+        var pulled = 0
+        show(favorites = favorites, onSwipeDown = { pulled++ > -1 })
+
+        compose.onRoot().performTouchInput {
+            down(Offset(centerX, height * 0.06f))
+            repeat(3) { moveBy(Offset(0f, 40f)) }
+            advanceEventTime(300)
+            up()
+        }
+
+        assertEquals(0, pulled)
+    }
+
+    @Test
+    fun `after a quick flick the search rises at the finger's speed`() {
+        show(favorites = favorites)
+
+        compose.mainClock.autoAdvance = false
+        compose.onRoot().performTouchInput {
+            val start = Offset(centerX, height * 0.6f)
+            swipeWithVelocity(start, start - Offset(0f, 100f), endVelocity = 4000f)
+        }
+        // At the default pace the rest of the rise takes about 230 ms; at the flick's speed about 110 ms.
+        compose.mainClock.advanceTimeBy(200)
+
+        // Home is gone: Signal's icon shows only in the search.
+        assertEquals(1, iconsShown("Signal"))
+        compose.mainClock.autoAdvance = true
+        searchField().assertIsFocused()
+    }
+
     @Test
     fun `without favorites a hint explains how to add one`() {
         show()
@@ -1382,6 +1727,17 @@ class HomeScreenTest {
 
     private fun tapRail(key: String) {
         compose.onNodeWithContentDescription("Alphabet").performTouchInput { click(Offset(centerX, railY(key))) }
+    }
+
+    /** [key]'s height on the rail at the very screen edge, beside the letters: in the back-swipe strip (#84). */
+    private fun edgeOf(key: String): Offset {
+        val rail = compose.onNodeWithContentDescription("Alphabet").fetchSemanticsNode().boundsInRoot
+        val width =
+            compose
+                .onRoot()
+                .fetchSemanticsNode()
+                .size.width
+        return Offset(width - 1f, rail.top + (Rail.KEYS.indexOf(key) + 0.5f) * rail.height / Rail.KEYS.size)
     }
 
     private fun openMenu(

@@ -1,0 +1,70 @@
+package io.github.nobuddyorg.pixelbuddy.feature.home
+
+import org.junit.Test
+import kotlin.test.assertEquals
+
+class SearchTransitionTest {
+    private val threshold = 168f
+
+    @Test
+    fun `the pull is a third of the way at the swipe threshold and all of it at three times`() {
+        assertEquals(0f, SearchTransition.pullProgress(0f, threshold))
+        assertEquals(1f / 3f, SearchTransition.pullProgress(threshold, threshold), 0.0001f)
+        assertEquals(1f, SearchTransition.pullProgress(3 * threshold, threshold))
+        assertEquals(1f, SearchTransition.pullProgress(10 * threshold, threshold))
+        assertEquals(0f, SearchTransition.pullProgress(-5f, threshold))
+    }
+
+    @Test
+    fun `home and the search mirror each other`() {
+        val steps = (0..20).map { it / 20f }
+
+        steps.forEach { assertEquals(1f, SearchTransition.homeAlpha(it) + SearchTransition.searchAlpha(it), 0.000001f) }
+        assertEquals(1f, SearchTransition.homeAlpha(0f))
+        assertEquals(0f, SearchTransition.searchAlpha(0f))
+        assertEquals(0f, SearchTransition.homeAlpha(1f))
+        assertEquals(1f, SearchTransition.searchAlpha(1f))
+        val home = steps.map(SearchTransition::homeAlpha)
+        assertEquals(home.sortedDescending(), home)
+        // Clamped outside 0 to 1.
+        assertEquals(1f, SearchTransition.homeAlpha(-0.5f))
+        assertEquals(0f, SearchTransition.searchAlpha(-0.5f))
+        assertEquals(0f, SearchTransition.homeAlpha(1.5f))
+        assertEquals(1f, SearchTransition.searchAlpha(1.5f))
+    }
+
+    @Test
+    fun `the blocks carry on at the finger's speed, within the default and the fastest pace`() {
+        // No speed: the default pace, the whole screen in 280 ms, only the rest of the way after a pull.
+        assertEquals(280, SearchTransition.revealMillis(from = 0f, speed = 0f))
+        assertEquals(140, SearchTransition.revealMillis(from = 0.5f, speed = 0f))
+        // Five screens a second: the remaining 0.8 in 160 ms.
+        assertEquals(160, SearchTransition.revealMillis(from = 0.2f, speed = 5f))
+        // However fast the fling, no quicker than 120 ms for the whole screen.
+        assertEquals(120, SearchTransition.revealMillis(from = 0f, speed = 1000f))
+        assertEquals(72, SearchTransition.revealMillis(from = 0.4f, speed = 1000f))
+        // Already at the top, or past it: nothing left to do.
+        assertEquals(0, SearchTransition.revealMillis(from = 1f, speed = 3f))
+        assertEquals(0, SearchTransition.revealMillis(from = 1.2f, speed = 3f))
+        // Downwards counts as no speed.
+        assertEquals(280, SearchTransition.revealMillis(from = 0f, speed = -3f))
+    }
+
+    @Test
+    fun `a swipe acts past the distance, or when quick in its own direction`() {
+        fun end(
+            distance: Float,
+            velocity: Float,
+        ) = SearchTransition.swipeEnd(distance, velocity, threshold = 64f, minVelocity = 1500f)
+
+        assertEquals(SwipeEnd.Up, end(-70f, 0f))
+        assertEquals(SwipeEnd.Down, end(70f, 0f))
+        assertEquals(SwipeEnd.Up, end(-20f, -2000f))
+        assertEquals(SwipeEnd.Down, end(20f, 2000f))
+        // Short and slow, quick the other way, or quick without moving: nothing.
+        assertEquals(SwipeEnd.None, end(-20f, -1000f))
+        assertEquals(SwipeEnd.None, end(-20f, 2000f))
+        assertEquals(SwipeEnd.None, end(20f, -2000f))
+        assertEquals(SwipeEnd.None, end(0f, -5000f))
+    }
+}
