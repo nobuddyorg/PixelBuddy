@@ -3,6 +3,7 @@ package io.github.nobuddyorg.pixelbuddy
 import android.content.Context
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherAppsSource
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.MostUsedApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.StoredLaunchHistory
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarProviderSource
 import io.github.nobuddyorg.pixelbuddy.core.data.contacts.ContactsProviderSource
@@ -59,6 +60,13 @@ class AppContainer(
             images = customIcons,
         )
 
+    /**
+     * How much apps were opened from home, for the most used apps in the search. Outside backups and the settings
+     * export: counted on this phone only.
+     */
+    val mostUsed: MostUsedApps =
+        MostUsedApps.create(File(context.noBackupFilesDir, MostUsedApps.FILE_NAME), Dispatchers.IO + SupervisorJob())
+
     /** Every app list reload also re-checks icons, so updates and icon themes show up, and drops removed apps' icons. */
     val appRepository: AppRepository =
         AppRepository(
@@ -67,6 +75,7 @@ class AppContainer(
             onReload = iconRepository::recheck,
             onLoaded = iconRepository::retainApps,
             history = StoredLaunchHistory(context),
+            appData = listOf(mostUsed),
         )
 
     /** Weather (#11): the only network access, and only while weather is on. Cached outside backups. */
@@ -128,6 +137,9 @@ class AppContainer(
         }
         // Pictures of overrides that are gone (reset, app uninstalled, older import) are deleted on start.
         appScope.launch { customIcons.retain(settings.settings.first().iconImages) }
+        // Turning the most used apps off deletes their counts at once, in the settings or by an import; it only reacts
+        // to settings changes too.
+        appScope.launch { mostUsed.clearWhileOff(settings.gestures.map { it.searchMostUsed }) }
     }
 
     /** Places by name, for the weather (network: only while the user searches). */

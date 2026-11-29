@@ -123,4 +123,7 @@ settings: exact sizes, spacing and text colours, each automatic (null) until set
 (`Appearance.look`) · #97 daily time limits per app (usage access; a time bar, a grey icon, "Open anyway?") · #95 focus
 mode: chosen apps hidden, greyed out or asking first, started by hand or by weekday schedules, worked out from the
 settings and the time while home is visible (no alarms, services or permissions); the launch gate in `HomeRoute` asks
-it first, then the time limits (#97), then the pause before opening (#98)
+it first, then the time limits (#97), then the pause before opening (#98) · the search: most used apps before typing
+(on by default), counted at the end of that launch gate with a 7-day half-life, in their own file outside backups and
+exports (`MostUsedApps`), deleted when turned off; a swipe up changes nothing until the swipe distance, then one
+key-press click as letting go opens it (on by default)

@@ -31,20 +31,36 @@ internal fun MacrobenchmarkScope.skipSetup() {
     device.wait(Until.hasObject(By.textContains("SEARCH")), TIMEOUT_MS)
 }
 
-/** Opens the search, which lists every app, and waits for its field. */
+/**
+ * Opens the search and waits for its field. Nothing typed, it shows the most used apps, none on a fresh install: the
+ * list of every app is [openAllApps].
+ */
 internal fun MacrobenchmarkScope.openSearch() {
     device.findObject(By.textContains("SEARCH")).click()
     device.wait(Until.hasObject(By.focused(true)), TIMEOUT_MS)
 }
 
-/** What people do on home: the list of all apps, the rail, the search. */
+/** Opens the list of every app with a tap on the rail's middle, at the letter there, and waits for it. */
+internal fun MacrobenchmarkScope.openAllApps() {
+    device.findObject(By.desc("Alphabet")).click()
+    device.wait(Until.hasObject(By.textContains("BACK")), TIMEOUT_MS)
+}
+
+/** What people do on home: the search, the rail and the list of all apps it opens. */
 internal fun MacrobenchmarkScope.useHome() {
     device.findObject(By.textContains("SEARCH"))?.click()
+    // A letter typed: the search ranks every app.
+    device.wait(Until.findObject(By.focused(true)), TIMEOUT_MS)?.text = "s"
     device.waitForIdle()
     device.findObject(By.scrollable(true))?.fling(Direction.DOWN)
+    // The keyboard, then the search; on home Back does nothing.
+    device.pressBack()
     device.pressBack()
     device.findObject(By.desc("Alphabet"))?.let { rail ->
         rail.drag(rail.visibleCenter)
     }
+    // Lifted, the rail leaves the list of all apps open at its letter.
+    device.waitForIdle()
+    device.findObject(By.scrollable(true))?.fling(Direction.DOWN)
     device.pressBack()
 }

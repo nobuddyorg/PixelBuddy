@@ -50,6 +50,8 @@
     <string name="home_search_shortcuts">Verknüpfungen</string>
     <string name="home_search_contacts">Kontakte</string>
     <string name="home_search_settings">Einstellungen</string>
+    <string name="home_search_most_used">Meist genutzt</string>
+    <string name="home_search_most_used_hint">Apps, die du oft öffnest, erscheinen hier.</string>
     <string name="home_favorites_hint">Halte eine App gedrückt, um sie zu den Favoriten hinzuzufügen.</string>
     <string name="home_app_options">App-Optionen</string>
     <string name="home_menu_add_favorite">Zu Favoriten hinzufügen</string>

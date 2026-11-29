@@ -163,8 +163,8 @@
     <string name="keywords_weather">Temperatur, Celsius, Fahrenheit, Ort, Stadt, Standort, Open-Meteo, Vorhersage</string>
     <string name="keywords_calendar">Kalender, Termin, Besprechung, Ereignis, Geburtstag</string>
     <string name="keywords_notifications">Musik, Podcast, Player, Wiedergabe, Pause, Punkte, Badges</string>
-    <string name="keywords_gestures">wischen, doppelt tippen, lange drücken, Bildschirm sperren, sperren, App öffnen</string>
-    <string name="keywords_search">finden, Verknüpfungen, Kontakte, Web, Google</string>
+    <string name="keywords_gestures">wischen, doppelt tippen, lange drücken, Bildschirm sperren, sperren, App öffnen, Vibration, vibrieren, Haptik, Klick</string>
+    <string name="keywords_search">finden, Verknüpfungen, Kontakte, Web, Google, meist genutzt, häufig, oft</string>
     <string name="keywords_launch_pause">Verzögerung, atmen, warten, achtsam, Ablenkung</string>
     <string name="keywords_time_limits">Bildschirmzeit, Nutzung, täglich, Digital Wellbeing, Digitales Wohlbefinden, Minuten, Stunden, Limit, zu viel</string>
     <string name="keywords_focus">Fokus, konzentrieren, Ablenkung, sperren, nicht stören, Arbeit, lernen, Zeitplan, Timer, Countdown</string>
@@ -338,10 +338,15 @@
     <string name="access_dialog_agree">Zustimmen und Einstellungen öffnen</string>
     <string name="access_dialog_decline">Nein, danke</string>
     <string name="gesture_double_tap">Doppelt auf freie Fläche tippen</string>
+    <string name="search_vibration">Beim Öffnen der Suche vibrieren</string>
+    <string name="search_vibration_summary">Ein kurzes Klicken, sobald das Wischen nach oben weit genug ist</string>
+    <string name="search_vibration_unused">Nur, wenn Wischen nach oben die Suche öffnet</string>
     <string name="settings_home_search">Suche auf dem Startbildschirm</string>
     <string name="search_button">„▲ Suchen“ unten anzeigen</string>
     <string name="search_button_summary">Aus: Die Geste öffnet die Suche weiterhin</string>
     <string name="search_button_forced">Trotzdem sichtbar: Keine Geste öffnet die Suche</string>
+    <string name="search_most_used">Meist genutzte Apps</string>
+    <string name="search_most_used_summary">Statt aller Apps, wenn sich die Suche öffnet. Nur auf diesem Telefon gezählt</string>
     <string name="search_shortcuts">Verknüpfungen in der Suche</string>
     <string name="search_shortcuts_summary">Findet die Verknüpfungen der Apps, z. B. „Neuer Tab“; PixelBuddy muss die Startbildschirm-App sein</string>
     <string name="search_settings">Einstellungen in der Suche</string>

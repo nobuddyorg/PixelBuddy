@@ -68,6 +68,7 @@ class MainActivity : ComponentActivity() {
                             homeWidgets = container.widgets,
                             contactSource = container.contacts,
                             appUsage = container.appUsage,
+                            mostUsed = container.mostUsed,
                         )
                     }
 

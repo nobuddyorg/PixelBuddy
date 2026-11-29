@@ -53,9 +53,10 @@ as they are. It only replaces the look of the home screen and the app list, and 
 - **Home:** big pixel clock, date, battery as an HP bar and optional weather; your favorite apps; a compact alphabet
   low by the screen edge, where your thumb is, to jump to any app, with a small vibration per letter. It can leave out
   the letters without apps.
-- **Search:** swipe up and type. Finds apps, their shortcuts, settings pages and, if you allow it, contacts; it
-  forgives missing accents and matches word starts and initials (`wa` → WhatsApp). Nothing found? It searches the
-  web instead. Prefer scrolling? Any gesture can open the list of all apps, A to Z, instead.
+- **Search:** swipe up and type; before you type it shows your most used apps, counted on the phone. Finds apps,
+  their shortcuts, settings pages and, if you allow it, contacts; it forgives missing accents and matches word starts
+  and initials (`wa` → WhatsApp). Nothing found? It searches the web instead. Prefer scrolling? Any gesture can open
+  the list of all apps, A to Z, instead.
 - **Pixel icons:** every app icon pixelated in one of five presets or drawn as glowing neon lines, or your own style
   made in the live editor. Single apps can get their own style, a picture of your choice or a name of your own; the
   search still finds them by their old one.
@@ -148,7 +149,7 @@ The most important gestures:
 | Tap an app | Opens it |
 | Long-press an app | Its newest notification and shortcuts (e.g. "New message"), favorite, move, edit icon, rename, pause before opening, hide, app info, uninstall |
 | Tap or drag the alphabet rail (low on the right) | All apps, at that letter (◄ Back returns) |
-| Swipe up / ▲ Search | Search, rising with your finger; a light tick tells you that letting go opens it. Enter opens the top match, or searches the web when no app matches |
+| Swipe up / ▲ Search | Search, rising with your finger once it has moved a little; a short click, like a key press, tells you that letting go opens it. It starts with your most used apps; Enter opens the top match, or searches the web when no app matches |
 | Swipe down | Notifications |
 | **Long-press empty space** | **Settings** (the search at the top finds any setting) |
 
@@ -178,13 +179,16 @@ The most important gestures:
 | Sizes, gaps and text colours | Exact to the dp: clock, text, icons, alphabet, margins and gaps, and the colours of the text and the clock (opt-in, Settings → Advanced) |
 
 Each swipe (up, down, left, right), the double tap and the long press can open the search, the list of all apps, the
-notifications, the settings or an app you choose, or lock the screen: Settings → Gestures. The ▲ Search button (it stays
-while no gesture opens the search) and what the search finds besides apps (shortcuts, settings pages, contacts, the
-web) are under Settings → Search on home. Sideways swipes work on the favorites, not from the screen edges (that's
-Android's Back). Locking the screen needs PixelBuddy's lock service, an accessibility service that does nothing else:
-the settings explain it and ask before Android's accessibility settings open (see [PRIVACY.md](PRIVACY.md)). Focus
-mode, like the pause before opening, only works where PixelBuddy opens apps (home, the list, the search, gestures,
-shortcuts): notifications, widgets, recent apps and other home apps still open them.
+notifications, the settings or an app you choose, or lock the screen: Settings → Gestures, which also turns off the
+click as the search opens. The ▲ Search button (it stays while no gesture opens the search), the most used apps (off:
+the search starts with every app, and what was counted is deleted) and what the search finds besides apps (shortcuts,
+settings pages, contacts, the web) are under Settings → Search on home. The most used apps only count apps opened from
+PixelBuddy, not ones opened from a notification in Android's shade or another home app. Sideways swipes work on the
+favorites, not from the screen edges (that's Android's Back). Locking the screen needs PixelBuddy's lock service, an
+accessibility service that does nothing else: the settings explain it and ask before Android's accessibility settings
+open (see [PRIVACY.md](PRIVACY.md)). Focus mode, like the pause before opening, only works where PixelBuddy opens apps
+(home, the list, the search, gestures, shortcuts): notifications, widgets, recent apps and other home apps still open
+them.
 
 </details>
 

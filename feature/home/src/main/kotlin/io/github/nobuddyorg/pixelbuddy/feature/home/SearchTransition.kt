@@ -4,10 +4,12 @@ import kotlin.math.roundToInt
 
 /**
  * How the search covers home (#86, #87, #112): one progress, 0 (home) to 1 (search), for the blocks, home and the
- * search. It follows the finger while it pulls, then the rise. Pure, so it is tested without drawing.
+ * search. It follows the finger while it pulls, then the rise. The first stretch of a pull, up to the swipe threshold,
+ * changes nothing: a short swipe up leaves home as it is, and the search only shows once letting go would open it.
+ * Pure, so it is tested without drawing.
  */
 internal object SearchTransition {
-    /** A pull covers the whole screen at this many swipe distances. */
+    /** Past the swipe threshold, a pull covers the whole screen in this many swipe distances more. */
     const val PULL_SPAN = 3f
 
     /** The blocks rise over the whole screen in this long at the slowest; from a pull, only the rest of the way. */
@@ -17,20 +19,31 @@ internal object SearchTransition {
     const val FASTEST_REVEAL_MILLIS = 120
 
     /**
-     * How far the blocks have risen for a pull of [px]: a third of the way at the swipe [threshold], so the rest rises
-     * on release.
+     * How far a pull of [px] went past the swipe [threshold], which is as far as it moves anything on screen. The
+     * threshold is the swipe distance (64 dp): well above the touch slop (8 dp), so a tap or a wobble never gets
+     * there, and short enough that the search follows the finger soon after it starts.
+     */
+    fun pastThreshold(
+        px: Float,
+        threshold: Float,
+    ): Float = (px - threshold).coerceAtLeast(0f)
+
+    /**
+     * How far the blocks have risen for a pull of [px]: not at all up to the swipe [threshold], then evenly with the
+     * finger, the whole way [PULL_SPAN] swipe distances further on. A release before that lets the rest rise.
      */
     fun pullProgress(
         px: Float,
         threshold: Float,
-    ): Float = (px / (threshold * PULL_SPAN)).coerceIn(0f, 1f)
+    ): Float = (pastThreshold(px, threshold) / (threshold * PULL_SPAN)).coerceIn(0f, 1f)
 
     /** Home fades out as the search fades in: the two mirror each other (#86), so home is mostly gone early too. */
     fun homeAlpha(cover: Float): Float = 1f - searchAlpha(cover)
 
     /**
-     * The search fades in on an ease-out curve, not evenly (#112): it shows early, half there at the swipe threshold
-     * (a third of the way), and then completes quickly, so a pull shows at once what letting go opens.
+     * The search fades in on an ease-out curve, not evenly (#112): nothing before the swipe threshold, then it shows
+     * early, more than half there a third of the way on, and completes quickly, so a pull shows soon what letting go
+     * opens.
      */
     fun searchAlpha(cover: Float): Float {
         val rest = 1f - cover.coerceIn(0f, 1f)
@@ -38,9 +51,9 @@ internal object SearchTransition {
     }
 
     /**
-     * How far below its place the search is at [cover], in px: [span] (the pull's whole way, [PULL_SPAN] swipe
-     * distances) at 0, none at 1. So during a pull it rises exactly with the finger, and then on at the finger's
-     * speed (#87, #112).
+     * How far below its place the search is at [cover], in px: [span] (the pull's whole way past the threshold,
+     * [PULL_SPAN] swipe distances) at 0, none at 1. So during a pull it rises exactly with the finger from the
+     * threshold on, and then on at the finger's speed (#87, #112).
      */
     fun panelOffset(
         cover: Float,

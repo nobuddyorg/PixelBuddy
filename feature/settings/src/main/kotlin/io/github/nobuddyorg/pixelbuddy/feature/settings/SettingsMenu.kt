@@ -228,6 +228,7 @@ internal val SettingsMenu: List<SettingsEntry> =
                     R.string.gesture_swipe_right,
                     R.string.gesture_double_tap,
                     R.string.gesture_long_press,
+                    R.string.search_vibration,
                     R.string.lock_service_title,
                 ),
         ) { stringResource(R.string.settings_gestures_summary) },
@@ -238,6 +239,7 @@ internal val SettingsMenu: List<SettingsEntry> =
             settings =
                 listOf(
                     R.string.search_button,
+                    R.string.search_most_used,
                     R.string.search_shortcuts,
                     R.string.search_settings,
                     R.string.search_contacts,

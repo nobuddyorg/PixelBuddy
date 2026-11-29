@@ -55,6 +55,9 @@
     <string name="home_search_shortcuts">Shortcuts</string>
     <string name="home_search_contacts">Contacts</string>
     <string name="home_search_settings">Settings</string>
+    <!-- The search without a query: the apps opened most from PixelBuddy lately, and the hint while none was counted yet. -->
+    <string name="home_search_most_used">Most used</string>
+    <string name="home_search_most_used_hint">Apps you open often show up here.</string>
     <string name="home_favorites_hint">Long-press an app to add it to your favorites.</string>
     <!-- Label of the long-press action on an app, announced by TalkBack. -->
     <string name="home_app_options">App options</string>

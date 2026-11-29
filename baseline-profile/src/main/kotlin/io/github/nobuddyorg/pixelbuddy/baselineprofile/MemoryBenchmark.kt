@@ -40,7 +40,7 @@ class MemoryBenchmark {
             setupBlock = { pressHome() },
         ) {
             startHome()
-            openSearch()
+            openAllApps()
             // Down to the last app and back: every icon is loaded once.
             val list = device.findObject(By.scrollable(true))
             repeat(FLINGS) { list.fling(Direction.DOWN) }

@@ -13,7 +13,8 @@ PixelBuddy is a launcher. It shows your apps and starts them; it does not collec
 - **Data stays on the device.** Settings, favorites, hidden apps, the names you give apps, the apps you chose a
   pause for, your time limits, focus mode's apps and schedules and icon styles are stored in the app's private
   storage. Android's backup may include the settings and the pictures you chose as app icons (not caches) if you have
-  device backup turned on.
+  device backup turned on. The counts behind the most used apps in the search are never backed up or exported (see
+  below).
 - **Pictures you choose as app icons** come from the system photo picker, which needs no permission and shows
   PixelBuddy only the picture you pick. A small copy (256 × 256) is kept in the app's private storage and
   deleted when you reset that icon or remove the app.
@@ -134,11 +135,27 @@ and Android asks you for the calendar permission at that moment.
 To show the last started app on home (Settings → Clock & typography), PixelBuddy keeps which app you started last,
 one app only, on the phone. It isn't backed up, exported or sent anywhere.
 
+### Most used apps in the search (on by default, can be turned off)
+
+Before you type, the search shows your most used apps (Settings → Search on home → "Most used apps"). This needs no
+permission and no usage access.
+
+- **What is kept:** for each app opened from PixelBuddy (home, the list, the search, a gesture, an app's shortcut or the
+  notification in its menu), a score and the time it was last opened. Each opening adds 1 and the score halves every
+  week, so apps you stopped using fade out. At most 50 apps; apps opened elsewhere (a notification in Android's shade,
+  another home app) aren't counted, nor ones focus mode kept shut or whose pause you cancelled.
+- **Where:** in its own small file in the app's private storage, on this phone only: not in Android's backup, not in
+  exported settings, never sent anywhere.
+- **Why:** only to list those apps, most used first, when the search opens.
+- **Deleting it:** turn "Most used apps" off; the counts are deleted at once and the search lists every app again.
+  An uninstalled app's count goes with it. Clearing PixelBuddy's storage or uninstalling it deletes them too.
+
 ### Pause before opening (optional)
 
 The pause before chosen apps open (long-press an app → "Pause before opening", or Settings → Pause before opening)
-needs no permission. PixelBuddy keeps which apps you chose and the pause's length with the other settings; it doesn't
-record when you open apps or for how long, and the pause is only a screen in PixelBuddy before it starts the app.
+needs no permission. PixelBuddy keeps which apps you chose and the pause's length with the other settings; the pause
+doesn't record when you open apps or for how long (only the most used apps count openings, see above), and it is only
+a screen in PixelBuddy before it starts the app.
 
 ### Usage access (optional)
 
