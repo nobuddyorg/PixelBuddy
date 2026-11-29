@@ -185,7 +185,7 @@ data class Appearance(
     val dithering: Boolean = true,
     /** Sets the sky as wallpaper again whenever it changes; off until chosen. */
     val wallpaperSync: WallpaperSync = WallpaperSync.Off,
-    /** Pixel clouds, stars and the moon moving over the sky on home (#81); off until chosen. Never on the wallpaper. */
+    /** Pixel clouds, stars, the moon and more moving over the sky on home (#81); off until chosen. Never the wallpaper. */
     val movingSky: MovingSkySettings = MovingSkySettings(),
 )
 
@@ -204,8 +204,19 @@ data class MovingSkySettings(
     val speed: MovingSkySpeed = MovingSkySpeed.Normal,
     /** Drifting clouds; more and greyer when the weather is cloudy. */
     val clouds: Boolean = true,
-    /** The moon in its phase and twinkling stars; while [MovingSkyMode.Lively], also shooting stars and a satellite. */
+    /**
+     * The moon in its phase and twinkling stars; while [MovingSkyMode.Lively], also shooting stars, a satellite and
+     * now and then an aurora.
+     */
     val nightSky: Boolean = true,
+    /** While [MovingSkyMode.Lively]: a flock of birds by day, and now and then a balloon, a blimp or a paper plane. */
+    val birds: Boolean = true,
+    /** While [MovingSkyMode.Lively]: a rare saucer at night. */
+    val ufo: Boolean = true,
+    /** While [MovingSkyMode.Lively]: rain, snow, lightning, fog and a rainbow, from the weather on home if it is on. */
+    val weatherEffects: Boolean = true,
+    /** While [MovingSkyMode.Lively]: leaves in autumn, snowflakes in winter, fireflies on summer evenings. */
+    val seasons: Boolean = true,
 )
 
 /** How much moves in the sky on home (#81). Stored in the settings: don't rename. */
@@ -216,7 +227,7 @@ enum class MovingSkyMode {
     /** Clouds, stars and the moon only. */
     Calm,
 
-    /** More clouds, livelier stars, and now and then a shooting star or a satellite. */
+    /** More clouds, livelier stars, shooting stars and a satellite, and only here birds, a UFO, weather and seasons. */
     Lively,
 }
 

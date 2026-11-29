@@ -55,22 +55,75 @@ class MovingSkyState(
 ) {
     var step: Long by mutableLongStateOf(initialStep)
         internal set
+
+    /** The step the saucer was tapped at, and zipped away from. */
+    internal var ufoZip: Long by mutableLongStateOf(SkyMotion.NO_ZIP)
+
+    /** The sky as last drawn and whether it moves, for [tap]: set by [MovingSky], never read while composing. */
+    internal var drawn: DrawnSky? = null
+    internal var moving: Boolean = false
+
+    /** Whether the rainbow's weather was there at the last frame, and the step its fade began (#81). */
+    private var rainbowOn = false
+    private var rainbowSince = SkyMotion.LONG_AGO
+
+    /**
+     * A tap at [position], in pixels of the sky: true if it hit the saucer (8 dp around it count too), which then
+     * zips away. That is the only touch the sky takes; it is false for anything else, so the tap does what it always
+     * does. Only while the sky moves: a paused or still sky has nothing to catch.
+     */
+    fun tap(position: Offset): Boolean {
+        val sky = drawn ?: return false
+        if (!moving || SkyElement.Ufo !in SkyMotion.elements(sky.scene)) return false
+        val ufo = SkyMotion.saucer(sky.scene, step, sky.area, ufoZip) ?: return false
+        if (ufo.zipping) return false
+        val left = ufo.x * sky.block - sky.slop
+        val top = ufo.y * sky.block - sky.slop
+        val right = (ufo.x + SkySprite.Ufo.width) * sky.block + sky.slop
+        val bottom = (ufo.y + SkySprite.Ufo.height) * sky.block + sky.slop
+        if (position.x !in left..right || position.y !in top..bottom) return false
+        ufoZip = step
+        return true
+    }
+
+    /** The rainbow's fade for [scene] at [step]: it turns where it is when its weather comes or goes. */
+    internal fun rainbowSince(
+        scene: SkyScene,
+        step: Long,
+    ): Long {
+        val on = SkyElement.Rainbow in SkyMotion.elements(scene)
+        if (on != rainbowOn) {
+            rainbowOn = on
+            rainbowSince = SkyMotion.rainbowTurn(rainbowSince, step)
+        }
+        return rainbowSince
+    }
 }
+
+/** What [MovingSkyState.tap] needs of the sky as drawn: its scene and area, and the size of a sky pixel and the slop. */
+internal class DrawnSky(
+    val scene: SkyScene,
+    val area: SkyArea,
+    val block: Int,
+    val slop: Float,
+)
 
 @Composable
 fun rememberMovingSkyState(): MovingSkyState = remember { MovingSkyState() }
 
 /**
- * Pixel sprites over [DitheredSky] (#81): clouds, stars and the moon of the [scene], in whole sky pixels and a few
- * steps a second, like the background of an old game. They move only while the screen is resumed, its window has
- * the focus (no notification shade or dialog over it) and nothing else covers the sky ([paused]), with Android's
- * animations on and the battery saver off. Paused, the last frame stays; without animations or in the battery
- * saver, a still sky shows: the moon and stars that don't twinkle.
+ * Pixel sprites over [DitheredSky] (#81): the clouds, stars and moon of the [scene] and, lively, birds, a balloon,
+ * the saucer, an aurora, the weather and the season, in whole sky pixels and a few steps a second, like the
+ * background of an old game. They move only while the screen is resumed, its window has the focus (no notification
+ * shade or dialog over it) and nothing else covers the sky ([paused]), with Android's animations on and the battery
+ * saver off. Paused, the last frame stays; without animations or in the battery saver, a still sky shows: the moon
+ * and stars that don't twinkle.
  *
  * Drawn in a layer of its own while drawing only: a step redraws this layer, nothing recomposes. Nothing is drawn
  * above [topInset] (the status bar), and the moon, the one bright sprite, stays in the [moonBand] below it, where
- * home has no text. With [scanlines] the sprites get the sky's lines too, so they are in the sky, not on the glass.
- * Decorative: it takes no touches and TalkBack doesn't see it.
+ * home has no text. With [scanlines] the sprites get the sky's lines too, so they are in the sky, not on the glass;
+ * the balloon wears the [accent]. Decorative: TalkBack doesn't see it, and it takes no touches of its own; the screen
+ * it is on may pass a tap to [MovingSkyState.tap], which only the saucer answers.
  */
 @Composable
 fun MovingSky(
@@ -81,6 +134,7 @@ fun MovingSky(
     moonBand: Dp = 32.dp,
     colors: List<Color> = PixelBuddyTheme.style.sky,
     scanlines: Boolean = PixelBuddyTheme.style.scanlines,
+    accent: Color = PixelBuddyTheme.style.accent,
     state: MovingSkyState = rememberMovingSkyState(),
     pixelSize: Dp = SkyImage.PixelSize,
 ) {
@@ -91,6 +145,7 @@ fun MovingSky(
     LaunchedEffect(running, stepMillis, lifecycle, state) {
         if (running) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { move(state, stepMillis) }
     }
+    SideEffect { state.moving = running }
     // A layer of its own, cut to its bounds: clouds come in from beyond the edges.
     Spacer(
         modifier =
@@ -106,13 +161,27 @@ fun MovingSky(
                         moonBand = max(0, floor((topInset + moonBand).toPx() / block).toInt() - top),
                         visibleWidth = floor(size.width / block).toInt(),
                     )
-                val painter = SkyPainter(scene, colors, scanlines, area, block)
+                val painter = SkyPainter(scene, colors, scanlines, accent, area, block)
+                state.drawn = DrawnSky(scene, area, block, UfoSlop.toPx())
                 onDrawBehind {
-                    painter.draw(this, SkyMotion.frame(scene, state.step, area, still = !moving))
+                    val step = state.step
+                    val frame =
+                        SkyMotion.frame(
+                            scene,
+                            step,
+                            area,
+                            still = !moving,
+                            ufoZip = state.ufoZip,
+                            rainbowSince = state.rainbowSince(scene, step),
+                        )
+                    painter.draw(this, frame)
                 }
             },
     )
 }
+
+/** A tap this close to the saucer still catches it: it is small and moving. */
+private val UfoSlop = 8.dp
 
 /**
  * Counts [MovingSkyState.step] up every [stepMillis] by the frame clock, until cancelled. An infinite animation, so
