@@ -124,7 +124,10 @@ class ComponentsScreenshotTest {
         compose.onRoot().captureRoboImage("Components.png")
     }
 
-    /** The moving sky (#81) over [colors] at [step], a fixed frame; 12 dp left free at the top, like a status bar. */
+    /**
+     * The moving sky (#81) over [colors] at [step], a fixed frame; 12 dp left free at the top, like a status bar. A
+     * rainbow is all there already.
+     */
     @Composable
     private fun SkyWithSprites(
         scene: SkyScene,
@@ -133,9 +136,10 @@ class ComponentsScreenshotTest {
         size: DpSize = DpSize(200.dp, 300.dp),
         moonBand: Dp = 32.dp,
         topInset: Dp = 12.dp,
+        scanlines: Boolean = false,
     ) {
         Box(Modifier.size(size)) {
-            DitheredSky(Modifier.fillMaxSize(), colors = colors, scanlines = false)
+            DitheredSky(Modifier.fillMaxSize(), colors = colors, scanlines = scanlines)
             MovingSky(
                 scene,
                 Modifier.fillMaxSize(),
@@ -143,9 +147,126 @@ class ComponentsScreenshotTest {
                 topInset = topInset,
                 moonBand = moonBand,
                 colors = colors,
-                state = remember { MovingSkyState(step) },
+                scanlines = scanlines,
+                state = remember { MovingSkyState(step).apply { rainbowSince(scene, step - SkyMotion.RAINBOW_FADE) } },
             )
         }
+    }
+
+    /** The sky of [SkyWithSprites] in sky pixels: 132 × 197, the top 8 rows free, the moon's strip below them. */
+    private val shotArea = SkyArea(width = 132, height = 197, top = 8, moonBand = 20, visibleWidth = 131)
+
+    /** The first step at which the frame of [scene] in the screenshots' sky has what [wanted] asks for. */
+    private fun stepWith(
+        scene: SkyScene,
+        wanted: (SkyFrame) -> Boolean,
+    ): Long = (0L until 2_000_000L).first { wanted(SkyMotion.frame(scene, it, shotArea)) }
+
+    /** Whether all of [sprite] is in the sky, none of it cut off at an edge. */
+    private fun PlacedSprite.whole() = x >= 0 && x + sprite.width <= shotArea.visibleWidth
+
+    @Test
+    fun `moving sky by day with a flock of birds and a balloon`() {
+        val scene = SkyScene(time = SkyTime.Day, season = SkySeason.Spring, lively = true, seed = 4)
+        val step =
+            stepWith(scene) { frame ->
+                val birds = frame.sprites.filter { it.sprite == SkySprite.Bird }
+                birds.size >= 4 && birds.all { it.whole() } &&
+                    frame.sprites.any { it.sprite == SkySprite.Balloon && it.whole() }
+            }
+        compose.setContent { SkyWithSprites(scene, DaySky, step = step) }
+        compose.onRoot().captureRoboImage("MovingSky_day_birds_balloon.png")
+    }
+
+    @Test
+    fun `moving sky by day with a blimp and a paper plane`() {
+        val scene = SkyScene(time = SkyTime.Day, season = SkySeason.Spring, lively = true, clouds = false, seed = 4)
+        val blimp = stepWith(scene) { frame -> frame.sprites.any { it.sprite == SkySprite.Blimp && it.whole() } }
+        val plane = stepWith(scene) { frame -> frame.sprites.any { it.sprite == SkySprite.PaperPlane && it.whole() } }
+        compose.setContent {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                SkyWithSprites(scene, DaySky, step = blimp, size = DpSize(200.dp, 150.dp))
+                SkyWithSprites(scene, DaySky, step = plane, size = DpSize(200.dp, 150.dp))
+            }
+        }
+        compose.onRoot().captureRoboImage("MovingSky_day_blimp_plane.png")
+    }
+
+    @Test
+    fun `moving sky at night with the saucer and its beam`() {
+        val scene = SkyScene(moonPhase = 0.8f, season = SkySeason.Spring, lively = true, seed = 6)
+        val step =
+            stepWith(scene) { frame ->
+                frame.sprites.any { it.sprite == SkySprite.Beam && it.level == SkyMotion.BEAM_LEVELS } &&
+                    frame.sprites.any { it.sprite == SkySprite.Ufo && it.whole() }
+            }
+        compose.setContent { SkyWithSprites(scene, NightSky, step = step, scanlines = true) }
+        compose.onRoot().captureRoboImage("MovingSky_night_ufo.png")
+    }
+
+    @Test
+    fun `moving sky in the rain`() {
+        compose.setContent {
+            SkyWithSprites(SkyScene(time = SkyTime.Day, weather = SkyWeather.Rain, lively = true), DaySky, step = 300)
+        }
+        compose.onRoot().captureRoboImage("MovingSky_rain.png")
+    }
+
+    @Test
+    fun `moving sky in a thunderstorm, at a lightning flash`() {
+        val scene = SkyScene(weather = SkyWeather.Thunder, lively = true, seed = 11)
+        val step = stepWith(scene) { it.flash }
+        compose.setContent { SkyWithSprites(scene, NightSky, step = step) }
+        compose.onRoot().captureRoboImage("MovingSky_thunder_flash.png")
+    }
+
+    @Test
+    fun `moving sky with a rainbow after the rain`() {
+        val scene =
+            SkyScene(
+                time = SkyTime.Day,
+                weather = SkyWeather.PartlyCloudy,
+                rainJustStopped = true,
+                lively = true,
+                seed = 3,
+            )
+        compose.setContent { SkyWithSprites(scene, DaySky, step = 900) }
+        compose.onRoot().captureRoboImage("MovingSky_rainbow.png")
+    }
+
+    @Test
+    fun `moving sky on a winter night with snowflakes and an aurora`() {
+        val aurora = (0..100).first { SkyMotion.auroraNight(SkyScene(season = SkySeason.Winter, seed = it)) }
+        val scene = SkyScene(moonPhase = 0.45f, season = SkySeason.Winter, lively = true, seed = aurora)
+        compose.setContent { SkyWithSprites(scene, NightSky, step = 600) }
+        compose.onRoot().captureRoboImage("MovingSky_winter_aurora_snow.png")
+    }
+
+    @Test
+    fun `moving sky in the fog`() {
+        compose.setContent {
+            SkyWithSprites(
+                SkyScene(time = SkyTime.Day, weather = SkyWeather.Fog, lively = true, seed = 2),
+                DaySky,
+                step = 600,
+            )
+        }
+        compose.onRoot().captureRoboImage("MovingSky_fog.png")
+    }
+
+    @Test
+    fun `moving sky on a summer evening with fireflies`() {
+        val scene = SkyScene(time = SkyTime.Dusk, season = SkySeason.Summer, lively = true, seed = 3)
+        val step = stepWith(scene) { frame -> frame.sprites.count { it.sprite == SkySprite.Firefly } >= 5 }
+        compose.setContent { SkyWithSprites(scene, PixelBuddyColors.Sky, step = step) }
+        compose.onRoot().captureRoboImage("MovingSky_fireflies.png")
+    }
+
+    @Test
+    fun `moving sky on an autumn day with falling leaves`() {
+        val scene = SkyScene(time = SkyTime.Day, season = SkySeason.Autumn, lively = true, birds = false, seed = 5)
+        compose.setContent { SkyWithSprites(scene, DaySky, step = 400) }
+        compose.onRoot().captureRoboImage("MovingSky_autumn_leaves.png")
     }
 
     @Test

@@ -32,8 +32,8 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyTime
 
 /**
  * The moving sky on home (#81): off until chosen, then calm or lively, with a preview of a night and a day that
- * moves like home, its speed and, folded away, which elements show. [change] edits the stored settings. A block of
- * its own, so it can move to another page as it is.
+ * moves like home, its speed and, folded away, which elements show: lively has more of them. [change] edits the
+ * stored settings. A block of its own, so it can move to another page as it is.
  */
 @Composable
 internal fun MovingSkySection(
@@ -94,6 +94,8 @@ internal fun MovingSkySection(
                 on = stringResource(R.string.toggle_on),
                 off = stringResource(R.string.toggle_off),
             )
+            // Only lively shows these: calm stays clouds, stars and the moon.
+            if (sky.mode == MovingSkyMode.Lively) LivelyElements(sky, change)
         }
         BasicText(
             stringResource(R.string.moving_sky_pauses),
@@ -103,20 +105,61 @@ internal fun MovingSkySection(
     }
 }
 
+/** The switches for the groups only the lively sky shows (#81): birds and passers-by, the UFO, weather, seasons. */
+@Composable
+private fun LivelyElements(
+    sky: MovingSkySettings,
+    change: ((MovingSkySettings) -> MovingSkySettings) -> Unit,
+) {
+    ElementToggle(R.string.moving_sky_birds, R.string.moving_sky_birds_summary, sky.birds) { on ->
+        change { it.copy(birds = on) }
+    }
+    ElementToggle(R.string.moving_sky_ufo, R.string.moving_sky_ufo_summary, sky.ufo) { on ->
+        change { it.copy(ufo = on) }
+    }
+    ElementToggle(R.string.moving_sky_weather, R.string.moving_sky_weather_summary, sky.weatherEffects) { on ->
+        change { it.copy(weatherEffects = on) }
+    }
+    ElementToggle(R.string.moving_sky_seasons, R.string.moving_sky_seasons_summary, sky.seasons) { on ->
+        change { it.copy(seasons = on) }
+    }
+}
+
+@Composable
+private fun ElementToggle(
+    title: Int,
+    summary: Int,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    ToggleRow(
+        title = stringResource(title),
+        subtitle = stringResource(summary),
+        checked = checked,
+        onChange = onChange,
+        on = stringResource(R.string.toggle_on),
+        off = stringResource(R.string.toggle_off),
+    )
+}
+
 /**
  * A night and a day of the moving sky (#81) as home shows them, moving there too, so a change shows at once. The
- * moon is the theme's, in its real phase; the weather is left out. Only a picture for TalkBack, like the phase strip.
+ * moon is the theme's, in its real phase; the day has the weather now, the night none. Only a picture for TalkBack,
+ * like the phase strip.
  */
 @Composable
 private fun MovingSkyPreview(appearance: Appearance) {
     val sky = appearance.movingSky
     val scene =
         (PixelBuddyTheme.style.movingSky ?: SkyScene()).copy(
-            weather = null,
             lively = sky.mode == MovingSkyMode.Lively,
             slow = sky.speed == MovingSkySpeed.Slow,
             clouds = sky.clouds,
             nightSky = sky.nightSky,
+            birds = sky.birds,
+            ufo = sky.ufo,
+            weatherEffects = sky.weatherEffects,
+            seasons = sky.seasons,
         )
     val themeSky = PixelBuddyTheme.style.sky
     Row(
@@ -146,7 +189,7 @@ private fun MovingSkyPreview(appearance: Appearance) {
                         scanlines = appearance.scanlines,
                     )
                     MovingSky(
-                        scene = scene.copy(time = time),
+                        scene = if (time == SkyTime.Day) scene.copy(time = time) else scene.copy(time, weather = null),
                         modifier = Modifier.matchParentSize(),
                         moonBand = PreviewMoonBand,
                         colors = colors,

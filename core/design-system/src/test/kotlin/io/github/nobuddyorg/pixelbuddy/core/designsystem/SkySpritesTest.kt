@@ -73,4 +73,98 @@ class SkySpritesTest {
     fun `only clouds have a cloud shape`() {
         SkySprites.cloudPixels(SkySprite.Moon)
     }
+
+    // Step 2 (#81)
+
+    private val drawn =
+        listOf(SkySprite.Bird, SkySprite.Balloon, SkySprite.Blimp, SkySprite.PaperPlane, SkySprite.Ufo, SkySprite.Beam)
+
+    @Test
+    fun `every sprite's shape is as big as the sprite, with a colour for each of its pixels`() {
+        drawn.forEach { sprite ->
+            listOf(0, 1, SkyMotion.BEAM_LEVELS).forEach { level ->
+                val pixels = SkySprites.pixels(sprite, level)
+                val palette = SkySprites.palette(sprite, level, PixelBuddyColors.Orange)
+                assertEquals(sprite.width * sprite.height, pixels.size, "$sprite")
+                assertTrue(pixels.all { it in 0..palette.size }, "$sprite at $level")
+                assertTrue(pixels.any { it != SkySprites.CLEAR } || sprite == SkySprite.Beam, "$sprite at $level")
+            }
+        }
+        // The bird flaps: two looks.
+        assertTrue(!SkySprites.pixels(SkySprite.Bird, 0).contentEquals(SkySprites.pixels(SkySprite.Bird, 1)))
+    }
+
+    @Test
+    fun `the saucer's lights take turns`() {
+        val first = SkySprites.palette(SkySprite.Ufo, 0, PixelBuddyColors.Orange)
+        val second = SkySprites.palette(SkySprite.Ufo, 1, PixelBuddyColors.Orange)
+
+        assertEquals(SkySprites.UfoLight, first[3])
+        assertEquals(SkySprites.UfoBody, first[4])
+        assertEquals(SkySprites.UfoBody, second[3])
+        assertEquals(SkySprites.UfoLight, second[4])
+    }
+
+    @Test
+    fun `the beam grows with its level, never more than 3 of 8 of its pixels`() {
+        val cone = SkySprites.pixels(SkySprite.Beam, 8).count { it != SkySprites.CLEAR }
+        val shown = (1..SkyMotion.BEAM_LEVELS).map { level -> SkySprites.pixels(SkySprite.Beam, level).count { it != 0 } }
+
+        assertEquals(shown.sorted(), shown)
+        assertTrue(shown.first() > 0)
+        assertTrue(shown.last() <= cone * 3 / 8 + 1, "$shown of $cone")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `clouds and the moon have no shape of the others`() {
+        SkySprites.pixels(SkySprite.LargeCloud, 0)
+    }
+
+    @Test
+    fun `the aurora is faint, repeats across and is green below, teal above`() {
+        val width = 120
+        val height = 60
+        val aurora = SkySprites.auroraPixels(width, height)
+
+        assertEquals(setOf(0, 1, 2), aurora.toSet())
+        assertTrue(aurora.count { it != 0 } < aurora.size / 4, "faint: ${aurora.count { it != 0 }}")
+
+        fun meanRow(color: Int) = aurora.indices.filter { aurora[it] == color }.map { it / width }.average()
+        assertTrue(meanRow(1) > meanRow(2), "green is lower down")
+        // Wider, it is the same pattern stretched: its waves fit the width, so it moves round without a seam.
+        val column = { pixels: IntArray, x: Int -> (0 until height).count { pixels[it * width + x] != 0 } }
+        assertTrue(kotlin.math.abs(column(aurora, 0) - column(aurora, width - 1)) <= 6)
+    }
+
+    @Test
+    fun `fog is thickest in its middle and thin at its edges`() {
+        val fog = SkySprites.fogPixels(90, 20)
+
+        fun row(y: Int) = (0 until 90).count { fog[y * 90 + it] != SkySprites.CLEAR }
+        assertTrue(row(10) > row(1) && row(10) > row(18), "${(0 until 20).map(::row)}")
+        assertTrue(row(0) <= row(10) / 3 && row(19) <= row(10) / 3, "${(0 until 20).map(::row)}")
+        assertTrue(fog.count { it != 0 } < fog.size / 2)
+    }
+
+    @Test
+    fun `the rainbow is an arc in the lower sky, red outside, never above the free rows`() {
+        val area = SkyArea(width = 270, height = 585, top = 14, moonBand = 21)
+        val arc = SkySprites.rainbow(area)
+
+        assertTrue(arc.y >= area.top && arc.y + arc.height <= area.height)
+        assertTrue(arc.x >= 0 && arc.x + arc.width <= area.width)
+        assertTrue(arc.y > area.height / 2, "in the lower sky: ${arc.y}")
+        assertEquals((0..SkySprites.RainbowBands.size).toSet(), arc.pixels.toSet())
+        // Down a column: red outside comes first, violet inside last.
+        listOf(arc.width / 4, arc.width / 2, arc.width * 3 / 4).forEach { column ->
+            val bands = (0 until arc.height).map { arc.pixels[it * arc.width + column] }.filter { it != 0 }
+            assertTrue(bands.first() <= 2 && bands.last() >= SkySprites.RainbowBands.size - 1, "$column: $bands")
+            assertEquals(bands.sorted(), bands)
+        }
+        // A short sky keeps it low: its radius is at most 60 % of the height.
+        val short = SkySprites.rainbow(SkyArea(width = 120, height = 60))
+        assertTrue(short.y >= 60 - 60 * 0.6f - 1, "${short.y}")
+        // No room, no rainbow.
+        assertEquals(0, SkySprites.rainbow(SkyArea(width = 10, height = 10, top = 10)).pixels.size)
+    }
 }

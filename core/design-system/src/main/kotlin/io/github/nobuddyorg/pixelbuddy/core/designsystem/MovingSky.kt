@@ -11,6 +11,7 @@ import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -44,6 +45,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Where the moving sky is (#81): its [step], which counts only while the sky moves, so nothing jumps when it goes on
@@ -100,7 +102,7 @@ class MovingSkyState(
     }
 }
 
-/** What [MovingSkyState.tap] needs of the sky as drawn: its scene and area, and the size of a sky pixel and the slop. */
+/** What [MovingSkyState.tap] needs of the sky as drawn: its scene, its area, a sky pixel's size and the slop. */
 internal class DrawnSky(
     val scene: SkyScene,
     val area: SkyArea,
@@ -237,34 +239,65 @@ private fun motionAllowed(context: Context): Boolean =
         context.getSystemService<PowerManager>()?.isPowerSaveMode != true
 
 /**
- * Draws the sprites of a [SkyFrame] in [area], each sky pixel [block] screen pixels. The clouds and moon are tiny
- * bitmaps made once per scene and size; stars and the other single pixels are rects. With [scanlines] every even
- * row of sprite pixels is darkened like [DitheredSky] darkens the sky there; darker stays readable behind text.
+ * Draws a [SkyFrame] in [area], each sky pixel [block] screen pixels. The clouds, the moon and the other sprites of
+ * more than a pixel are tiny bitmaps made once per scene and size; the aurora, the fog, the rainbow and the
+ * lightning's veil are bitmaps made once when they first show, then only moved or faded; stars, drops and the other
+ * single pixels are rects. With [scanlines] every even row of sprite pixels is darkened like [DitheredSky] darkens
+ * the sky there; darker stays readable behind text.
  */
 private class SkyPainter(
     private val scene: SkyScene,
     colors: List<Color>,
     scanlines: Boolean,
+    private val accent: Color,
     private val area: SkyArea,
     private val block: Int,
 ) {
-    /** The sky's colour per row, smooth, for the clouds' tints. */
+    /** The sky's colour per row, smooth, for the clouds' tints and the veils over the sky. */
     private val rows =
         Dither.verticalGradient(1, area.height, colors.map { it.toArgb() }.toIntArray(), dithered = false)
     private val images = HashMap<Long, ImageBitmap>()
     private val pixel = Size(block.toFloat(), block.toFloat())
     private val scanline = if (scanlines) SkyImage.Scanline.toArgb() else null
+    private val auroraImage by lazy { aurora() }
+    private val fogImage by lazy { fog() }
+    private val rainbowArc by lazy { SkySprites.rainbow(area) }
+    private val rainbowImage by lazy { rainbow(rainbowArc) }
+    private val flashImage by lazy { flash() }
 
     fun draw(
         scope: DrawScope,
         frame: SkyFrame,
     ) {
+        // The flash lights the sky, so everything in it stands dark against it.
+        if (frame.flash) {
+            flashImage?.let { (image, height) -> stretch(scope, image, 0, area.top, area.width, height) }
+        }
+        frame.aurora?.let { shift ->
+            auroraImage?.let { (image, height) -> round(scope, image, shift, area.top, height) }
+        }
         frame.sprites.forEach { sprite ->
             when (sprite.sprite) {
                 SkySprite.Star -> star(scope, sprite)
                 SkySprite.ShootingStar -> dot(scope, sprite.x, sprite.y, tail(sprite.level))
                 SkySprite.Satellite -> dot(scope, sprite.x, sprite.y, SkySprites.StarBright)
+                SkySprite.Raindrop -> drop(scope, sprite)
+                SkySprite.Snowflake -> dot(scope, sprite.x, sprite.y, SkySprites.Snowflake)
+                SkySprite.Leaf -> leaf(scope, sprite)
+                SkySprite.Firefly -> dot(scope, sprite.x, sprite.y, SkySprites.Firefly[sprite.level - 1])
                 else -> image(scope, sprite)
+            }
+        }
+        frame.fog?.let { shift -> fogImage?.let { (image, top) -> round(scope, image, shift, top, image.height) } }
+        if (frame.rainbow > 0) {
+            rainbowImage?.let { image ->
+                scope.drawImage(
+                    image,
+                    dstOffset = IntOffset(rainbowArc.x * block, rainbowArc.y * block),
+                    dstSize = IntSize(rainbowArc.width * block, rainbowArc.height * block),
+                    alpha = frame.rainbow.toFloat() / SkyMotion.RAINBOW_LEVELS,
+                    filterQuality = FilterQuality.None,
+                )
             }
         }
     }
@@ -288,6 +321,25 @@ private class SkyPainter(
 
     private fun tail(level: Int) = if (level == 0) SkySprites.StarBright else SkySprites.Tail[level - 1]
 
+    private fun drop(
+        scope: DrawScope,
+        drop: PlacedSprite,
+    ) {
+        dot(scope, drop.x, drop.y, SkySprites.Raindrop)
+        dot(scope, drop.x, drop.y + 1, SkySprites.Raindrop)
+    }
+
+    /** Two pixels on a slant, which flips as it tumbles. */
+    private fun leaf(
+        scope: DrawScope,
+        leaf: PlacedSprite,
+    ) {
+        val color = SkySprites.Leaves[leaf.level shr 1]
+        val flipped = leaf.level and 1
+        dot(scope, leaf.x + flipped, leaf.y, color)
+        dot(scope, leaf.x + 1 - flipped, leaf.y + 1, color)
+    }
+
     private fun dot(
         scope: DrawScope,
         x: Int,
@@ -309,8 +361,10 @@ private class SkyPainter(
         sprite: PlacedSprite,
     ) {
         val kind = sprite.sprite
-        // A cloud's colour depends on its row, the moon's look on its level, the scanlines on the row of both.
-        val key = (kind.ordinal.toLong() shl KIND_SHIFT) or (sprite.level.toLong() shl LEVEL_SHIFT) or sprite.y.toLong()
+        // A cloud's colour depends on its row, so does every sprite's scanlines; the others only need the row's
+        // evenness, which keeps the moving ones to a few bitmaps.
+        val row = if (kind in CLOUDS || kind == SkySprite.Moon) sprite.y else sprite.y and 1
+        val key = (kind.ordinal.toLong() shl KIND_SHIFT) or (sprite.level.toLong() shl LEVEL_SHIFT) or row.toLong()
         val image = images.getOrPut(key) { render(sprite) }
         scope.drawImage(
             image,
@@ -323,28 +377,145 @@ private class SkyPainter(
     private fun render(sprite: PlacedSprite): ImageBitmap {
         val kind = sprite.sprite
         val pixels =
-            if (kind == SkySprite.Moon) {
-                val phase = sprite.level.toFloat() / SkySprites.MOON_LOOKS
-                val palette = intArrayOf(0, SkySprites.MoonShade.toArgb(), SkySprites.MoonLit.toArgb())
-                val disc = SkySprites.moonPixels(phase, scene.southern)
-                IntArray(disc.size) { i -> lined(palette[disc[i]], sprite.y + i / kind.width) }
-            } else {
-                val sky = Color(rows[(sprite.y + kind.height / 2).coerceIn(0, rows.lastIndex)])
-                val (body, shade) = SkySprites.cloudColors(sky, scene.time, scene.overcast)
-                val palette = intArrayOf(0, body.toArgb(), shade.toArgb())
-                val shape = SkySprites.cloudPixels(kind)
-                // Mirrored at level 1, so two clouds of a size don't look alike.
-                IntArray(shape.size) { i ->
-                    val x = i % kind.width
-                    val column = if (sprite.level == 1) kind.width - 1 - x else x
-                    lined(palette[shape[i - x + column]], sprite.y + i / kind.width)
+            when (kind) {
+                SkySprite.Moon -> {
+                    val phase = sprite.level.toFloat() / SkySprites.MOON_LOOKS
+                    val palette = intArrayOf(0, SkySprites.MoonShade.toArgb(), SkySprites.MoonLit.toArgb())
+                    val disc = SkySprites.moonPixels(phase, scene.southern)
+                    IntArray(disc.size) { i -> lined(palette[disc[i]], sprite.y + i / kind.width) }
+                }
+
+                in CLOUDS -> {
+                    val sky = Color(rows[(sprite.y + kind.height / 2).coerceIn(0, rows.lastIndex)])
+                    val (body, shade) = SkySprites.cloudColors(sky, scene.time, scene.overcast)
+                    shaped(SkySprites.cloudPixels(kind), listOf(body, shade), sprite, mirrored = sprite.level == 1)
+                }
+
+                else -> {
+                    val palette = SkySprites.palette(kind, sprite.level, accent)
+                    // The blimp and the paper plane head the way they go.
+                    val mirrored = sprite.level == 1 && (kind == SkySprite.Blimp || kind == SkySprite.PaperPlane)
+                    shaped(SkySprites.pixels(kind, sprite.level), palette, sprite, mirrored)
                 }
             }
-        return Bitmap.createBitmap(pixels, kind.width, kind.height, Bitmap.Config.ARGB_8888).asImageBitmap()
+        return bitmap(pixels, kind.width, kind.height)
+    }
+
+    /** [shape]'s pixels in [colors] (from index 1), mirrored if asked, with the scanlines of [sprite]'s rows. */
+    private fun shaped(
+        shape: IntArray,
+        colors: List<Color>,
+        sprite: PlacedSprite,
+        mirrored: Boolean,
+    ): IntArray {
+        val width = sprite.sprite.width
+        val palette = IntArray(colors.size + 1) { if (it == 0) 0 else colors[it - 1].toArgb() }
+        return IntArray(shape.size) { i ->
+            val x = i % width
+            val column = if (mirrored) width - 1 - x else x
+            lined(palette[shape[i - x + column]], sprite.y + i / width)
+        }
+    }
+
+    private fun bitmap(
+        pixels: IntArray,
+        width: Int,
+        height: Int,
+    ): ImageBitmap = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()
+
+    /** [image] across the whole width, moved [shift] pixels to the right and round again, from row [y]. */
+    private fun round(
+        scope: DrawScope,
+        image: ImageBitmap,
+        shift: Int,
+        y: Int,
+        height: Int,
+    ) {
+        stretch(scope, image, shift - area.width, y, area.width, height)
+        stretch(scope, image, shift, y, area.width, height)
+    }
+
+    private fun stretch(
+        scope: DrawScope,
+        image: ImageBitmap,
+        x: Int,
+        y: Int,
+        width: Int,
+        height: Int,
+    ) = scope.drawImage(
+        image,
+        dstOffset = IntOffset(x * block, y * block),
+        dstSize = IntSize(width * block, height * block),
+        filterQuality = FilterQuality.None,
+    )
+
+    /** The aurora in the upper quarter of the sky, and how many rows it has; null if there is no room. */
+    private fun aurora(): Pair<ImageBitmap, Int>? {
+        val height = (area.height * AURORA_BAND).toInt() - area.top
+        if (height <= 0) return null
+        val shape = SkySprites.auroraPixels(area.width, height)
+        val palette = intArrayOf(0) + SkySprites.Aurora.map { it.toArgb() }
+        val pixels = IntArray(shape.size) { i -> lined(palette[shape[i]], area.top + i / area.width) }
+        return bitmap(pixels, area.width, height) to height
+    }
+
+    /** The fog band low in the sky, and its first row; null if there is no room. */
+    private fun fog(): Pair<ImageBitmap, Int>? {
+        val top = max(area.top, (area.height * FOG_TOP).toInt())
+        val height = (area.height * FOG_BOTTOM).toInt() - top
+        if (height <= 0) return null
+        val shape = SkySprites.fogPixels(area.width, height)
+        val colors = IntArray(height) { SkySprites.fogColor(Color(rows[top + it])).toArgb() }
+        val pixels =
+            IntArray(shape.size) { i ->
+                val y = i / area.width
+                if (shape[i] == SkySprites.CLEAR) 0 else lined(colors[y], top + y)
+            }
+        return bitmap(pixels, area.width, height) to top
+    }
+
+    /** The rainbow's arc, its colours from the sky behind each row; null if none of it is in the sky. */
+    private fun rainbow(arc: SkySprites.Arc): ImageBitmap? {
+        if (arc.width <= 0 || arc.height <= 0) return null
+        val bands = SkySprites.RainbowBands.size
+        val colors =
+            IntArray(arc.height * bands) {
+                SkySprites.rainbowColor(it % bands, Color(rows[arc.y + it / bands])).toArgb()
+            }
+        val pixels =
+            IntArray(arc.pixels.size) { i ->
+                val y = i / arc.width
+                val band = arc.pixels[i]
+                if (band == SkySprites.CLEAR) 0 else lined(colors[y * bands + band - 1], arc.y + y)
+            }
+        return bitmap(pixels, arc.width, arc.height)
+    }
+
+    /**
+     * The lightning's white veil over the upper sky, fading out downwards, as a column of one pixel to stretch
+     * across; each row no brighter than [SkySprites.flashAlpha] allows over the sky there. With its rows.
+     */
+    private fun flash(): Pair<ImageBitmap, Int>? {
+        val height = (area.height * FLASH_BAND).toInt() - area.top
+        if (height <= 0) return null
+        val pixels =
+            IntArray(height) { y ->
+                val fade = 1f - y.toFloat() / height
+                val alpha = min(SkySprites.FLASH_ALPHA * fade, SkySprites.flashAlpha(Color(rows[area.top + y])))
+                Color.White.copy(alpha = alpha).toArgb()
+            }
+        return bitmap(pixels, 1, height) to height
     }
 
     private companion object {
         const val KIND_SHIFT = 48
         const val LEVEL_SHIFT = 32
+        val CLOUDS = setOf(SkySprite.LargeCloud, SkySprite.MediumCloud, SkySprite.SmallCloud)
+
+        /** The aurora in the upper quarter, the fog from 60 % to 75 % down, the flash in the upper 35 %. */
+        const val AURORA_BAND = 0.25f
+        const val FOG_TOP = 0.6f
+        const val FOG_BOTTOM = 0.75f
+        const val FLASH_BAND = 0.35f
     }
 }

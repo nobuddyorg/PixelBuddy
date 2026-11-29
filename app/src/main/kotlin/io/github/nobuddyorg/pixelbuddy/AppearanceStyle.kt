@@ -63,8 +63,8 @@ internal fun Appearance.toStyle(
 /**
  * What the moving sky shows (#81) at [now] in [place]; null while it is off. The time of day comes from the real sun
  * ([phase], one of all eight), also over a fixed gradient: with the sun 4° up it is day, so no stars show in a sunlit
- * sky. The weather only comes from a fresh [report] (the sky asks for none of its own). The day is the seed, so each
- * day's clouds start in other places.
+ * sky. The weather only comes from a fresh [report] (the sky asks for none of its own); the [earlier] report tells
+ * whether the rain just stopped, for a rainbow. The day is the seed, so each day's clouds start in other places.
  */
 internal fun MovingSkySettings.scene(
     phase: SkyPhase,
@@ -72,6 +72,7 @@ internal fun MovingSkySettings.scene(
     now: Instant,
     zone: ZoneId,
     report: WeatherReport?,
+    earlier: WeatherReport? = null,
 ): SkyScene? {
     if (mode == MovingSkyMode.Off) return null
     val southern = place.latitude < 0
@@ -96,27 +97,53 @@ internal fun MovingSkySettings.scene(
         slow = speed == MovingSkySpeed.Slow,
         clouds = clouds,
         nightSky = nightSky,
+        birds = birds,
+        ufo = ufo,
+        weatherEffects = weatherEffects,
+        seasons = seasons,
+        rainJustStopped = rainJustStopped(earlier, report, now),
         seed = day.toEpochDay().toInt(),
     )
 }
 
-/** The report's weather as the moving sky knows it. */
+/** The report's weather as the moving sky knows it: light rain showers by day are sun and showers, for a rainbow. */
 internal fun WeatherReport.skyWeather(): SkyWeather =
     when (condition) {
         WeatherCondition.ClearDay, WeatherCondition.ClearNight -> SkyWeather.Clear
         WeatherCondition.PartlyCloudy -> SkyWeather.PartlyCloudy
         WeatherCondition.Cloudy -> SkyWeather.Cloudy
         WeatherCondition.Fog -> SkyWeather.Fog
-        WeatherCondition.Rain -> SkyWeather.Rain
+        WeatherCondition.Rain -> if (isDay && weatherCode in SHOWERS) SkyWeather.Showers else SkyWeather.Rain
         WeatherCondition.Snow -> SkyWeather.Snow
         WeatherCondition.Thunder -> SkyWeather.Thunder
     }
 
 /**
+ * Whether the rain of the [earlier] report stopped by the [current] one, fetched less than an hour before [now]: it
+ * rained, showered or thundered, now it is clear or partly cloudy, and both reports are fresh.
+ */
+internal fun rainJustStopped(
+    earlier: WeatherReport?,
+    current: WeatherReport?,
+    now: Instant,
+): Boolean {
+    if (earlier == null || current == null) return false
+    if (Freshness.of(earlier, now) != Freshness.Fresh || Freshness.of(current, now) != Freshness.Fresh) return false
+    if (Duration.between(current.fetchedAt, now) > AFTER_RAIN) return false
+    return earlier.skyWeather() in RAIN && current.skyWeather() in DRY
+}
+
+/** WMO: slight and moderate rain showers; violent ones are no weather for a rainbow. */
+private val SHOWERS = 80..81
+private val RAIN = setOf(SkyWeather.Rain, SkyWeather.Showers, SkyWeather.Thunder)
+private val DRY = setOf(SkyWeather.Clear, SkyWeather.PartlyCloudy)
+private val AFTER_RAIN = Duration.ofHours(1)
+
+/**
  * [PixelBuddyTheme] with the stored appearance, so every change applies at once. Until the settings are read only
  * the plain background shows, so the default look never flashes up. A sky that follows the sun (#28) and the moving
  * sky (#81) take their place from the weather (its [weatherReport] for an approximate location); the moving sky also
- * its weather, while that is on. With neither of them on, none of this runs.
+ * its weather, while that is on, and whether the rain just stopped. With neither of them on, none of this runs.
  */
 @Composable
 internal fun StoredAppearanceTheme(
@@ -143,9 +170,10 @@ internal fun StoredAppearanceTheme(
             val fourSteps = current.skySteps == SkySteps.Four
             val now = rememberSkyNow(place, fourSteps = !movingSky && (!current.skyFollowsSun || fourSteps))
             val forecast = report.takeIf { weather.enabled }
+            val earlier = rememberEarlierReport(forecast)
             val scene =
-                remember(current.movingSky, now, place, zone, forecast) {
-                    current.movingSky.scene(now.phase, place, now.time, zone, forecast)
+                remember(current.movingSky, now, place, zone, forecast, earlier) {
+                    current.movingSky.scene(now.phase, place, now.time, zone, forecast, earlier)
                 }
             val gradient = if (fourSteps) now.phase.main else now.phase
             current.toStyle(gradient.takeIf { current.skyFollowsSun }, scene)
@@ -164,6 +192,23 @@ internal fun weatherPlace(
         weather.approximateLocation -> report?.coordinates?.let { GeoPoint(it.latitude, it.longitude) }
         else -> weather.place?.let { GeoPoint(it.latitude, it.longitude) }
     }
+
+/**
+ * The report before [report] that was seen while the app runs, for the moving sky's rainbow (#81): kept in memory
+ * only, so after a restart there is none.
+ */
+@Composable
+private fun rememberEarlierReport(report: WeatherReport?): WeatherReport? {
+    var seen by remember { mutableStateOf(ReportPair(null, report)) }
+    LaunchedEffect(report) { if (report != seen.current) seen = ReportPair(seen.current, report) }
+    return seen.earlier.takeIf { seen.current == report }
+}
+
+/** A report and the one [earlier] than it. */
+private data class ReportPair(
+    val earlier: WeatherReport?,
+    val current: WeatherReport?,
+)
 
 /** The sky's [phase] and the [time] it was checked. */
 private data class SkyNow(

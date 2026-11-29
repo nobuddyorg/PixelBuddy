@@ -211,7 +211,7 @@ internal object SkyMotion {
         if (SkyElement.Birds in shown) birds(scene, step, area, sprites)
         if (SkyElement.PasserBy in shown) passerBy(scene, step, area, sprites)
         if (SkyElement.Ufo in shown) {
-            saucer(scene, step, area, ufoZip)?.let { ufo ->
+            saucer(scene, step, area, ufoZip)?.takeIf { inside(it.x, SkySprite.Ufo, area) }?.let { ufo ->
                 if (ufo.beam > 0) {
                     val x = ufo.x + (SkySprite.Ufo.width - SkySprite.Beam.width) / 2
                     sprites += PlacedSprite(SkySprite.Beam, x, ufo.y + SkySprite.Ufo.height, ufo.beam)
@@ -404,7 +404,7 @@ internal object SkyMotion {
             val along = t.toInt() - bird.width - rank * FLOCK_GAP
             val x = if (leftwards) area.width - bird.width - along else along
             val y = y0 + rank * 2 * (if (i % 2 == 1) -1 else 1)
-            out += PlacedSprite(bird, x, y, level = ((t / 2 + i) % 2).toInt())
+            if (inside(x, bird, area)) out += PlacedSprite(bird, x, y, level = ((t / 2 + i) % 2).toInt())
         }
     }
 
@@ -439,7 +439,7 @@ internal object SkyMotion {
                 SkySprite.PaperPlane -> (t / PLANE_DIP % 2).toInt()
                 else -> 0
             }
-        out += PlacedSprite(sprite, x, y0 + dip, level = if (leftwards) 1 else 0)
+        if (inside(x, sprite, area)) out += PlacedSprite(sprite, x, y0 + dip, level = if (leftwards) 1 else 0)
     }
 
     /**
@@ -615,6 +615,13 @@ internal object SkyMotion {
         since: Long,
         step: Long,
     ): Long = step - (RAINBOW_FADE - min(RAINBOW_FADE.toLong(), max(0, step - since)))
+
+    /** Whether a [sprite] at column [x] shows at least in part: it comes in from beyond an edge. */
+    private fun inside(
+        x: Int,
+        sprite: SkySprite,
+        area: SkyArea,
+    ) = x + sprite.width > 0 && x < area.width
 
     /** A row from [hash] in [first] until [last], or [first] if there is no room. */
     private fun row(

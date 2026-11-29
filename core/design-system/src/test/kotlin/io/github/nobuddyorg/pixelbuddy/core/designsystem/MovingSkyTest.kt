@@ -5,7 +5,9 @@ import android.content.Intent
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -13,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
@@ -36,6 +39,8 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The moving sky's frame loop (#81): when it moves and when it doesn't. */
@@ -293,8 +298,8 @@ class MovingSkyTest {
     }
 
     @Test
-    fun `it is decorative, nothing for TalkBack`() {
-        compose.setContent { MovingSky(scene, Modifier.size(200.dp, 300.dp)) }
+    fun `it is decorative, nothing for TalkBack, also with a saucer`() {
+        compose.setContent { MovingSky(ufoNight, Modifier.size(200.dp, 300.dp), state = MovingSkyState(ufoStep)) }
 
         // No text, no description, no action: only the shape its layer is cut to, which TalkBack doesn't read.
         fun properties(node: SemanticsNode): List<String> =
@@ -303,6 +308,116 @@ class MovingSkyTest {
             emptyList(),
             properties(compose.onRoot(useUnmergedTree = true).fetchSemanticsNode()) - "Shape",
         )
+    }
+
+    // Step 2: the saucer's tap and the lightning (#81)
+
+    private val ufoNight = SkyScene(time = SkyTime.Night, season = SkySeason.Spring, lively = true, seed = 6)
+
+    /** The sky of 200 × 300 dp at 420 dpi in sky pixels of 4 screen pixels, the moon in the top 32 dp. */
+    private val area = SkyArea(width = 132, height = 197, top = 0, moonBand = 21, visibleWidth = 131)
+    private val block = 4f
+
+    /** A step at which the saucer glides along in the middle of the sky, without its beam. */
+    private val ufoStep =
+        (0L until 2_000_000L).first { step ->
+            SkyMotion.saucer(ufoNight, step, area)?.let { it.beam == 0 && it.x in 20..100 } == true
+        }
+
+    private fun saucerNow(state: MovingSkyState) = SkyMotion.saucer(ufoNight, state.step, area, state.ufoZip)
+
+    @Test
+    fun `a tap on the saucer sends it away, a tap anywhere else doesn't`() {
+        val state = MovingSkyState(initialStep = ufoStep)
+        show(state, ufoNight)
+        assertEquals(area, state.drawn?.area)
+        val ufo = saucerNow(state)!!
+        val middle = Offset((ufo.x + 4.5f) * block, (ufo.y + 2f) * block)
+        val slop = 8 * compose.density.density
+
+        assertFalse(state.tap(middle + Offset(0f, 100f)), "below it")
+        assertFalse(state.tap(Offset(ufo.x * block - slop - 8, middle.y)), "beside it")
+        assertEquals(SkyMotion.NO_ZIP, state.ufoZip)
+        // A little beside it still catches it: it is small and moving.
+        assertTrue(state.tap(Offset(ufo.x * block - slop + 4, middle.y)))
+        assertEquals(state.step, state.ufoZip)
+        assertTrue(saucerNow(state)!!.zipping)
+        // On its way, it is caught no more; soon it is gone.
+        assertFalse(state.tap(middle))
+        compose.mainClock.advanceTimeBy(6_000)
+        assertNull(saucerNow(state))
+        assertFalse(state.tap(middle))
+    }
+
+    @Test
+    fun `a paused or still sky catches no tap`() {
+        val state = MovingSkyState(initialStep = ufoStep)
+        Snapshot.withMutableSnapshot { paused = true }
+        show(state, ufoNight)
+        val ufo = saucerNow(state)!!
+        val middle = Offset((ufo.x + 4.5f) * block, (ufo.y + 2f) * block)
+        assertFalse(state.tap(middle), "paused")
+
+        pause(false)
+        assertTrue(state.tap(middle), "moving")
+    }
+
+    @Test
+    fun `without animations the saucer can't be caught, it isn't there`() {
+        animations(on = false)
+        val state = MovingSkyState(initialStep = ufoStep)
+        show(state, ufoNight)
+        val ufo = SkyMotion.saucer(ufoNight, ufoStep, area)!!
+
+        assertFalse(state.tap(Offset((ufo.x + 4.5f) * block, (ufo.y + 2f) * block)))
+        assertEquals(SkyMotion.NO_ZIP, state.ufoZip)
+    }
+
+    @Test
+    fun `a sky that isn't drawn yet catches no tap`() {
+        assertFalse(MovingSkyState().tap(Offset.Zero))
+    }
+
+    @Test
+    fun `a lightning flash faintly lights only the upper sky`() {
+        val storm = SkyScene(time = SkyTime.Night, weather = SkyWeather.Thunder, lively = true, clouds = false, seed = 11)
+        val colors = listOf(Color(0xFF0B0E24), Color(0xFF1B2150), Color(0xFF2E3A7A), Color(0xFF4A5BA8))
+        val flash = (0L until 100_000L).first { SkyMotion.frame(storm, it, area).flash }
+        val state = MovingSkyState(initialStep = flash)
+        compose.setContent {
+            Box(Modifier.size(200.dp, 300.dp)) {
+                DitheredSky(Modifier.fillMaxSize(), colors = colors, scanlines = false)
+                MovingSky(
+                    storm,
+                    Modifier.fillMaxSize(),
+                    paused = true,
+                    colors = colors,
+                    scanlines = false,
+                    state = state,
+                )
+            }
+        }
+        val lit = image()
+        // Two steps later the flash is over; only the rain moved.
+        Snapshot.withMutableSnapshot { state.step = flash + 2 }
+        val dark = image()
+
+        fun changed(rows: IntRange) =
+            rows.sumOf { y -> (0 until lit.width).count { x -> lit.getPixel(x, y) != dark.getPixel(x, y) } }
+                .toFloat() / (rows.count() * lit.width)
+        val band = (lit.height * 0.35f).toInt()
+        assertTrue(changed(0 until band * 9 / 10) > 0.8f, "upper sky: ${changed(0 until band)}")
+        assertTrue(changed(band + 8 until lit.height) < 0.02f, "lower sky: ${changed(band + 8 until lit.height)}")
+        // Faint: at the top, the sky is about 12 % of the way to white.
+        val top = 0 until lit.height / 20
+        val brighter =
+            top.flatMap { y -> (0 until lit.width).map { x -> android.graphics.Color.green(lit.getPixel(x, y)) - android.graphics.Color.green(dark.getPixel(x, y)) } }
+        assertTrue(brighter.average() in 15.0..35.0, "${brighter.average()}")
+    }
+
+    private fun image(): android.graphics.Bitmap {
+        compose.mainClock.advanceTimeByFrame()
+        return compose.onRoot().captureToImage().asAndroidBitmap()
     }
 
     private class TestLifecycle : LifecycleOwner {
