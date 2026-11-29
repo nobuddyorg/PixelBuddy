@@ -80,8 +80,9 @@ internal fun AlphabetRail(
      */
     edgeTouch: Dp = 0.dp,
     /**
-     * How far the system's Back strip reaches in from the screen edge (#112). The letters may reach into it; a touch
-     * that starts there is handled like one beside the letters, so a swipe in from the edge stays Back.
+     * How far the system's Back strip reaches over the rail, in from its outer edge (#112). The letters may reach
+     * into it; a touch that starts there is handled like one beside the letters, so a swipe in from the edge stays
+     * Back.
      */
     backStrip: Dp = 0.dp,
 ) {

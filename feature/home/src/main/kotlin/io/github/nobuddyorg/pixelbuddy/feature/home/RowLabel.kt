@@ -1,12 +1,15 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import kotlin.math.roundToInt
 
@@ -14,8 +17,8 @@ import kotlin.math.roundToInt
  * A row's [name] and its [badges] after it on one line, e.g. "Teams  Work  Last used" (#114). The badges always show:
  * a name that doesn't fit ends in "…" before them. Neither wraps, so "Proton Authenticator" isn't cut down to
  * "Proton" with the badges gone on a second line, and a long word like "Unternehmensportal" ends in "…" instead of
- * stopping in the middle. The badges take at most [badgesShare] of the width, so a name always keeps some room; past
- * that they end in "…" too.
+ * stopping in the middle. Only when both don't fit do the badges take at most [badgesShare] of the width, so a name
+ * always keeps some room; past that they end in "…" too. A short name leaves them all the room it doesn't need.
  */
 @Composable
 internal fun NameWithBadges(
@@ -25,34 +28,49 @@ internal fun NameWithBadges(
     badgesShare: Float = BADGES_SHARE,
 ) {
     val style = PixelText.body
-    // A Row measures the badges first, as they have no weight: the name gets the rest.
-    Row(modifier) {
-        BasicText(
-            name,
-            style = style,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false).alignByBaseline(),
-        )
-        if (badges.isNotEmpty()) {
-            BasicText(
-                badges,
-                style = style,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                modifier =
-                    Modifier.alignByBaseline().layout { measurable, constraints ->
-                        val max = constraints.maxWidth
-                        val share = if (constraints.hasBoundedWidth) (max * badgesShare).roundToInt() else max
-                        val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = share))
-                        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-                    },
-            )
+    Layout(
+        content = {
+            BasicText(name, style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            if (badges.isNotEmpty()) {
+                BasicText(badges, style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            }
+        },
+        modifier = modifier,
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val free = constraints.copy(minWidth = 0, minHeight = 0)
+        // The badges first, by how wide the name really is: as wide as the name leaves them, at least their share.
+        val badgesPlaced =
+            measurables.getOrNull(1)?.let { badgesText ->
+                val room =
+                    if (constraints.hasBoundedWidth) {
+                        val nameWidth = measurables[0].maxIntrinsicWidth(Constraints.Infinity)
+                        maxOf((width * badgesShare).roundToInt(), width - nameWidth).coerceIn(0, width)
+                    } else {
+                        Constraints.Infinity
+                    }
+                badgesText.measure(free.copy(maxWidth = room))
+            }
+        val badgesWidth = badgesPlaced?.width ?: 0
+        val nameRoom = if (constraints.hasBoundedWidth) width - badgesWidth else Constraints.Infinity
+        val namePlaced = measurables[0].measure(free.copy(maxWidth = nameRoom))
+        // On one baseline, as a Row aligned by it would.
+        val top = maxOf(namePlaced.baseline(), badgesPlaced?.baseline() ?: 0)
+        val nameY = top - namePlaced.baseline()
+        val badgesY = badgesPlaced?.let { top - it.baseline() } ?: 0
+        val height = maxOf(nameY + namePlaced.height, badgesY + (badgesPlaced?.height ?: 0))
+        layout(
+            (namePlaced.width + badgesWidth).coerceIn(constraints.minWidth, width),
+            height.coerceIn(constraints.minHeight, constraints.maxHeight),
+        ) {
+            namePlaced.placeRelative(0, nameY)
+            badgesPlaced?.placeRelative(namePlaced.width, badgesY)
         }
     }
 }
+
+/** Where a text's first line sits, from its top; 0 if it has none. */
+private fun Placeable.baseline(): Int = this[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: 0
 
 /**
  * The most of a row's width the badges take by default: "Work", "Hidden" and "Last used" are short, even together

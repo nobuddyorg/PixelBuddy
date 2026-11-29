@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -215,9 +216,15 @@ fun HomeScreen(
     val searching = view == SEARCH
     // With gesture navigation, a swipe in from the right edge goes back. The letters reach half into that strip, by
     // the edge (#112); a touch there scrubs once it moves up or down, so the finger can then move left freely (#69).
-    // Their touch area reaches the screen edge (#84).
+    // Their touch area reaches the screen edge (#84). Only the part of the strip over home counts: home keeps off the
+    // system bars and the cutout, and with 3-button navigation the strip is the navigation bar itself, at the side in
+    // landscape.
+    val homeInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     val gestureEdge =
-        WindowInsets.systemGestures.asPaddingValues().calculateEndPadding(LocalLayoutDirection.current)
+        WindowInsets.systemGestures
+            .exclude(homeInsets)
+            .asPaddingValues()
+            .calculateEndPadding(LocalLayoutDirection.current)
     val railInset = Rail.lettersInset(gestureEdge)
     // Once the search opens, the blocks finish rising from where the pull left them.
     val reveal = remember { Animatable(0f) }
@@ -485,7 +492,7 @@ fun HomeScreen(
                     .fillMaxSize()
                     // Home has no text field: it ignores the keyboard, so it doesn't squeeze and stretch while the
                     // search's keyboard slides in and out (#85).
-                    .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
+                    .windowInsetsPadding(homeInsets)
                     .coversSearch(searching)
                     .graphicsLayer {
                         val covered = cover()

@@ -137,7 +137,7 @@ The most important gestures:
 | Tap an app | Opens it |
 | Long-press an app | Its newest notification and shortcuts (e.g. "New message"), favorite, move, edit icon, rename, pause before opening, hide, app info, uninstall |
 | Tap or drag the alphabet rail | All apps, at that letter (◄ Back returns) |
-| Swipe up / ▲ Search | Search, rising with your finger; a light tick when letting go opens it. Enter opens the top match, or searches the web when no app matches |
+| Swipe up / ▲ Search | Search, rising with your finger; a light tick tells you that letting go opens it. Enter opens the top match, or searches the web when no app matches |
 | Swipe down | Notifications |
 | **Long-press empty space** | **Settings** |
 

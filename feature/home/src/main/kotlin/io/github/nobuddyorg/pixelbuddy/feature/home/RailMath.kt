@@ -77,18 +77,19 @@ internal object Rail {
         }
 
     /**
-     * How far from the screen edge the letters end, with the system's Back strip [backStrip] wide there (0 with
-     * 3-button navigation) (#112): their centres on the strip's inner edge, so half of each letter reaches into it and
-     * the letters sit by the edge, but never closer than [MIN_INSET]. A touch that starts in the strip selects only
-     * once it moves up or down or lifts, as beside the letters (#84): a sideways swipe there stays Back, and once a
-     * touch moved up or down first, the system's Back lets go of it, so the finger can still move left (#69).
+     * How far from home's edge the letters end, with the system's Back strip [backStrip] wide over home there (#112):
+     * their centres on the strip's inner edge, so half of each letter reaches into it and the letters sit by the edge,
+     * but never closer than [MIN_INSET]. The strip is 0 wherever none lies over home, as with 3-button navigation. A
+     * touch that starts in the strip selects only once it moves up or down or lifts, as beside the letters (#84): a
+     * sideways swipe there stays Back, and once a touch moved up or down first, the system's Back lets go of it, so
+     * the finger can still move left (#69).
      */
     fun lettersInset(backStrip: Dp): Dp = maxOf(MIN_INSET, backStrip - WIDTH / 2)
 
     /** The width of the letters' column. */
     val WIDTH: Dp = 40.dp
 
-    /** The letters keep at least this far from the screen edge. */
+    /** The letters keep at least this far from home's edge. */
     val MIN_INSET: Dp = 4.dp
 
     /** How many cells above and below the finger the rail bends. */

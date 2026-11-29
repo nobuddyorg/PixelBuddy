@@ -77,7 +77,7 @@ internal fun SearchHitRow(
         val badge = SpanStyle(color = accent, fontSize = PixelText.small.fontSize)
         val matched = SpanStyle(color = accent)
         // A long label ends in "…" before its detail, which always shows (#114). The detail is a name too (the
-        // shortcut's app), so each keeps at least half.
+        // shortcut's app): when both don't fit, the detail gets at most half.
         NameWithBadges(
             name =
                 buildAnnotatedString {

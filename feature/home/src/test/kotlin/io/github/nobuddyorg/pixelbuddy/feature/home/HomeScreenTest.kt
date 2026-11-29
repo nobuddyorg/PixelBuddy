@@ -286,13 +286,18 @@ class HomeScreenTest {
         )
     }
 
-    /** Sends the window insets of [type] to home, as the system does with gesture navigation or the keyboard. */
+    /**
+     * Sends the window insets of [type] (and of the [more] types) to home, as the system does with gesture navigation,
+     * 3-button navigation or the keyboard.
+     */
     private fun dispatchInsets(
         type: Int,
         insets: Insets,
+        vararg more: Pair<Int, Insets>,
     ) {
         val view = checkNotNull(composeView)
         val builder = WindowInsetsCompat.Builder().setInsets(type, insets)
+        more.forEach { (other, otherInsets) -> builder.setInsets(other, otherInsets) }
         if (type == WindowInsetsCompat.Type.ime()) builder.setVisible(type, true)
         compose.runOnUiThread { ViewCompat.dispatchApplyWindowInsets(view, builder.build()) }
         compose.waitForIdle()
@@ -1451,6 +1456,34 @@ class HomeScreenTest {
         compose.onRoot().performTouchInput { up() }
     }
 
+    @Test
+    fun `with the navigation bar at the side the letters keep by it, and a touch on them selects at once`() {
+        show(favorites = favorites)
+        val density = compose.density.density
+        // 3-button navigation in landscape: the bar on the right is the system's gesture strip too, and home already
+        // keeps off it. No Back strip is over home.
+        val bar = Insets.of(0, 0, (48 * density).roundToInt(), 0)
+        dispatchInsets(WindowInsetsCompat.Type.navigationBars(), bar, WindowInsetsCompat.Type.systemGestures() to bar)
+
+        // 4 dp from the bar; before, they kept 28 dp off it, as if a Back strip lay over home (#112).
+        val rail = compose.onNodeWithContentDescription("Alphabet").fetchSemanticsNode().boundsInRoot
+        val width =
+            compose
+                .onRoot()
+                .fetchSemanticsNode()
+                .size.width
+        assertEquals(width - (48 + 4) * density, rail.right, 1f)
+        // On the letters' outer half too, a touch selects on down: there is no Back to leave the touch to.
+        val m =
+            Offset(
+                rail.right - 5 * density,
+                rail.top + (Rail.KEYS.indexOf("M") + 0.5f) * rail.height / Rail.KEYS.size,
+            )
+        compose.onRoot().performTouchInput { down(m) }
+        railState("M")
+        compose.onRoot().performTouchInput { up() }
+    }
+
     // The keyboard and home (#85)
 
     @Test
@@ -1858,10 +1891,40 @@ class HomeScreenTest {
         assertTrue(layoutOf("Unternehmensportal Verwaltung").isLineEllipsized(0))
         // Within the search's 32 dp margin.
         assertMarksShown("  Arbeit  Ausgeblendet", end = compose.onRoot().getBoundsInRoot().right - 32.dp)
-        // A shortcut: its long label ends in "…", the app after it stays.
+        // A shortcut: its long label ends in "…", the app after it stays. Both too long: each gets half and ends in
+        // "…".
         assertNameFits("Neue Bewerbung anlegen und senden")
+        assertTrue(layoutOf("Neue Bewerbung anlegen und senden").isLineEllipsized(0))
         compose.onNode(hasText("  Bundesagentur für Arbeit Jobsuche"), useUnmergedTree = true).assertIsDisplayed()
+        assertTrue(layoutOf("  Bundesagentur für Arbeit Jobsuche").isLineEllipsized(0))
         compose.onRoot().captureRoboImage("HomeScreen_long_names_de.png")
+    }
+
+    @Test
+    fun `a short name leaves the marks after it all the room it doesn't need`() {
+        show(
+            moreResults = { query ->
+                if (query.isEmpty()) {
+                    emptyList()
+                } else {
+                    listOf(
+                        SearchHit(
+                            key = "authenticator/scan",
+                            kind = HitKind.Shortcut,
+                            label = "Scan",
+                            detail = "Microsoft Authenticator",
+                            open = {},
+                        ),
+                    )
+                }
+            },
+        )
+        openSearch()
+        searchField().performTextInput("sc")
+
+        // Before, the app got half the row however short the label: "Scan  Microsoft Auth…" with room left (#114).
+        assertFalse(layoutOf("Scan").hasVisualOverflow)
+        assertMarksShown("  Microsoft Authenticator", end = compose.onRoot().getBoundsInRoot().right - 32.dp)
     }
 
     // The list of all apps by gesture (#117)
@@ -2157,6 +2220,47 @@ class HomeScreenTest {
         assertEquals(1, iconsShown("Signal"))
         compose.mainClock.autoAdvance = true
         searchField().assertIsFocused()
+    }
+
+    // The fling speed is in dp, the same on every screen (#112).
+
+    /**
+     * A flick up on the header, steadily [dpPerSecond] quick from down to up. Its 60 ms are far short of the swipe
+     * distance: only the speed counts.
+     */
+    private fun flickUp(dpPerSecond: Float) {
+        compose.onRoot().performTouchInput {
+            down(Offset(centerX, height * 0.12f))
+            // A move every 10 ms.
+            repeat(6) { moveBy(Offset(0f, -dpPerSecond * density / 100f), delayMillis = 10) }
+            up()
+        }
+    }
+
+    /** Slower than 500 dp/s a flick springs back, quicker it opens the search. */
+    private fun assertFlickSpeed() {
+        show(favorites = favorites)
+
+        flickUp(438f)
+        searchField().assertDoesNotExist()
+        searchButton().assertIsDisplayed()
+
+        flickUp(533f)
+        searchField().assertIsFocused()
+    }
+
+    @Test
+    fun `a flick opens the search from 500 dp per second`() {
+        // 533 dp/s is 1400 px/s here: it took 1500 px/s before.
+        assertFlickSpeed()
+    }
+
+    @Test
+    @Config(qualifiers = "+xhdpi")
+    fun `on a screen of another density a flick takes as many dp per second`() {
+        assertEquals(2f, compose.density.density)
+        // 533 dp/s is only 1066 px/s here.
+        assertFlickSpeed()
     }
 
     @Test
