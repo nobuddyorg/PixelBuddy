@@ -19,6 +19,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -31,8 +33,8 @@ import java.time.LocalDateTime
 
 /**
  * Home header: big pixel clock and the info line (date, battery as HP bar, weather slot for #11).
- * Tapping the clock opens the alarms, tapping the date opens the calendar. [clockHeight] and [clockShadow] come
- * from the settings.
+ * Tapping the clock opens the alarms, tapping the date opens the calendar, tapping the battery [onBatteryClick]: its
+ * usage (#89). [clockHeight] and [clockShadow] come from the settings.
  */
 @Composable
 fun HomeHeader(
@@ -46,6 +48,8 @@ fun HomeHeader(
     clockShadow: Boolean = true,
     /** Left (start), centred or right (end): the clock and the info line. */
     align: Alignment.Horizontal = Alignment.Start,
+    /** Tapping the battery; null leaves it untappable. */
+    onBatteryClick: (() -> Unit)? = null,
     weather: (@Composable () -> Unit)? = null,
 ) {
     val locale = LocalConfiguration.current.locales[0]
@@ -73,7 +77,7 @@ fun HomeHeader(
                 BasicText(HeaderFormat.amPm(now.toLocalTime(), locale), style = small)
             }
         }
-        // The date and the weather are small text with 48 dp touch targets, centred in this row.
+        // The date, the battery and the weather are small with 48 dp touch targets, centred in this row.
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -94,16 +98,18 @@ fun HomeHeader(
                     style = small.copy(color = PixelBuddyColors.Text),
                 )
             }
-            if (battery != null) BatteryIndicator(battery, small)
+            if (battery != null) BatteryIndicator(battery, small, onBatteryClick)
             weather?.invoke()
         }
     }
 }
 
+/** The HP bar and the percentage; with [onClick] one 48 dp touch target, the bolt included. */
 @Composable
 private fun BatteryIndicator(
     battery: BatteryState,
     style: TextStyle,
+    onClick: (() -> Unit)?,
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val percent = HeaderFormat.percent(battery.level, locale)
@@ -113,10 +119,26 @@ private fun BatteryIndicator(
             battery.charging -> stringResource(R.string.home_battery_charging, percent)
             else -> stringResource(R.string.home_battery, percent)
         }
+    val openLabel = stringResource(R.string.home_open_battery)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.clearAndSetSemantics { contentDescription = description },
+        modifier =
+            if (onClick == null) {
+                Modifier.clearAndSetSemantics { contentDescription = description }
+            } else {
+                Modifier
+                    .heightIn(min = 48.dp)
+                    .clickable(onClick = onClick)
+                    .clearAndSetSemantics {
+                        contentDescription = description
+                        role = Role.Button
+                        onClick(label = openLabel) {
+                            onClick()
+                            true
+                        }
+                    }
+            },
     ) {
         HpBar(battery)
         BasicText(

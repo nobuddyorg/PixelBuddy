@@ -45,6 +45,20 @@ class ContrastTest {
     }
 
     @Test
+    fun `last used outline colours are readable on the dark sky and the text shadow`() {
+        // The colours of the outline and the "Last used" mark (#93), as in the settings' LastAppOutline.
+        listOf(
+            Color(0xFFFF4D5E),
+            Color(0xFFFFD23F),
+            Color(0xFF4FD6E8),
+            Color(0xFFF2EEFF),
+        ).forEach {
+            assertReadable(it, PixelBuddyColors.Navy, "outline $it")
+            assertReadable(it, PixelBuddyColors.Shadow, "outline $it on its shadow")
+        }
+    }
+
+    @Test
     fun `the bright end of the sky needs the text shadow`() {
         // Light text alone is too faint on the orange at the bottom of the default sky ...
         assertTrue(contrast(PixelBuddyColors.Text, PixelBuddyColors.Orange) < 4.5f)

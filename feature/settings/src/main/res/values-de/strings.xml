@@ -90,6 +90,12 @@
     <string name="last_app_off">Aus</string>
     <string name="last_app_top">Über den Favoriten</string>
     <string name="last_app_bottom">Unter den Favoriten</string>
+    <string name="last_app_outline">Rahmen um die zuletzt gestartete App</string>
+    <string name="last_app_outline_off">Aus</string>
+    <string name="last_app_outline_red">Rot</string>
+    <string name="last_app_outline_yellow">Gelb</string>
+    <string name="last_app_outline_cyan">Cyan</string>
+    <string name="last_app_outline_white">Weiß</string>
     <string name="rail_size">Buchstaben am Rand</string>
     <string name="rail_only_while_touched">Alphabet nur bei Berührung</string>
     <string name="rail_only_while_touched_summary">Die Buchstaben bleiben verborgen, bis du den rechten Rand des Startbildschirms berührst</string>
@@ -161,6 +167,9 @@
     <string name="notification_access_restricted">Meldet Android eine eingeschränkte Einstellung: Einstellungen → Apps → PixelBuddy → ⋮ → Eingeschränkte Einstellungen zulassen, dann erneut versuchen.</string>
     <string name="gesture_double_tap">Doppelt auf freie Fläche tippen</string>
     <string name="search_section">Suche</string>
+    <string name="search_button">„▲ Suchen“ unten anzeigen</string>
+    <string name="search_button_summary">Aus: Die Geste öffnet die Suche weiterhin</string>
+    <string name="search_button_forced">Trotzdem sichtbar: Keine Geste öffnet die Suche</string>
     <string name="search_shortcuts">Verknüpfungen in der Suche</string>
     <string name="search_shortcuts_summary">Findet die Verknüpfungen der Apps, z. B. „Neuer Tab“; PixelBuddy muss die Startbildschirm-App sein</string>
     <string name="search_settings">Einstellungen in der Suche</string>

@@ -67,6 +67,29 @@ class SettingsSerializerTest {
     }
 
     @Test
+    fun `the search button shows and the last started app's outline is red by default`() =
+        runTest {
+            // Files from before #90 and #93 don't have these yet.
+            val settings = SettingsSerializer().read("""{"version":1,"appearance":{"lastApp":"Top"},"gestures":{}}""")
+
+            assertTrue(settings.gestures.searchButton)
+            assertEquals(LastAppOutline.Red, settings.appearance.lastAppOutline)
+            assertEquals(LastAppOutline.Red, Appearance().lastAppOutline)
+        }
+
+    @Test
+    fun `the outline colour is stored by name`() =
+        runTest {
+            val serializer = SettingsSerializer()
+            val settings = Settings(appearance = Appearance(lastAppOutline = LastAppOutline.Cyan))
+
+            val json = serializer.write(settings)
+
+            assertTrue(""""lastAppOutline":"Cyan"""" in json, json)
+            assertEquals(settings, serializer.read(json))
+        }
+
+    @Test
     fun `missing properties get their defaults`() =
         runTest {
             val settings =
@@ -96,7 +119,8 @@ class SettingsSerializerTest {
             val settings =
                 SettingsSerializer().read(
                     """{"version":1,"appearance":{"accent":"Ultraviolet","sky":"Mars","clockSize":"Huge",""" +
-                        """"scanlines":true},"gestures":{"swipeUp":"Teleport","longPress":"Search"}}""",
+                        """"lastAppOutline":"Magenta","scanlines":true},""" +
+                        """"gestures":{"swipeUp":"Teleport","longPress":"Search"}}""",
                 )
 
             assertEquals(Appearance(scanlines = true), settings.appearance)

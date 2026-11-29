@@ -54,6 +54,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconSize
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutline
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
@@ -275,6 +276,8 @@ class SettingsScreenTest {
     fun `clock format, shadow and sizes`() {
         showRoute()
         open("Clock & typography")
+        // Only while home marks the last started app (#93).
+        compose.onNodeWithText("Outline of the last started app").assertDoesNotExist()
 
         compose.onNodeWithText("Like the phone", substring = true).performClick()
         assertEquals(ClockFormat.TwelveHour, settings.value.appearance.clockFormat)
@@ -311,6 +314,43 @@ class SettingsScreenTest {
         assertTrue(settings.value.appearance.railOnlyWhileTouched)
         compose.onNodeWithText("Last started app on home").performScrollTo().performClick()
         assertEquals(LastAppPlacement.Top, settings.value.appearance.lastApp)
+    }
+
+    @Test
+    fun `the last started app's outline can be coloured or turned off`() {
+        settings.value = Settings(appearance = Appearance(lastApp = LastAppPlacement.Bottom))
+        showRoute()
+        open("Clock & typography")
+
+        compose.onNodeWithText("Outline of the last started app").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Red").assertIsSelected()
+        compose.onNodeWithText("Yellow").performScrollTo().performClick()
+        assertEquals(LastAppOutline.Yellow, settings.value.appearance.lastAppOutline)
+        compose.onNodeWithText("Off").performScrollTo().performClick()
+        assertEquals(LastAppOutline.Off, settings.value.appearance.lastAppOutline)
+        compose.assertAccessible(48 * compose.density.density)
+
+        // Home no longer marks the last started app: nothing to colour.
+        compose.onNodeWithText("Last started app on home").performScrollTo().performClick()
+        assertEquals(LastAppPlacement.Off, settings.value.appearance.lastApp)
+        compose.onNodeWithText("Outline of the last started app").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `screenshot the last started app's outline in German`() {
+        showPage(
+            SettingsPage.Clock,
+            sampleState.copy(
+                settings =
+                    sampleState.settings.copy(
+                        appearance = sampleState.settings.appearance.copy(lastApp = LastAppPlacement.Top),
+                    ),
+            ),
+        )
+        compose.onNodeWithText("Rahmen um die zuletzt gestartete App").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Weiß").performScrollTo().assertIsDisplayed()
+        compose.onRoot().captureRoboImage("Settings_de_Clock_last_app.png")
     }
 
     // Favorites and hidden apps
@@ -400,6 +440,23 @@ class SettingsScreenTest {
         compose.waitUntil { settings.value.gestures.searchContacts }
         compose.onNodeWithText("Contacts in the search").performClick()
         compose.waitUntil { !settings.value.gestures.searchContacts }
+    }
+
+    @Test
+    fun `the search button can be hidden while a gesture opens the search`() {
+        showRoute()
+        open("Gestures")
+        compose.onNodeWithText("Off: the gesture still opens the search").performScrollTo().assertIsDisplayed()
+
+        compose.onNodeWithText("Show “▲ Search” at the bottom").performScrollTo().performClick()
+        assertFalse(settings.value.gestures.searchButton)
+
+        // No gesture opens the search any more: home keeps the button, and the page says why (#90).
+        settings.value = settings.value.copy(gestures = settings.value.gestures.copy(swipeUp = GestureAction.Nothing))
+        compose.onNodeWithText("Shown anyway: no gesture opens the search").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Show “▲ Search” at the bottom").performClick()
+        assertTrue(settings.value.gestures.searchButton)
+        compose.onNodeWithText("Off: the gesture still opens the search").assertIsDisplayed()
     }
 
     @Test

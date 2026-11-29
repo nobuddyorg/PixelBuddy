@@ -149,10 +149,12 @@ The most important gestures:
 | Play/pause, skip below the date | Controls the playing music or podcast (opt-in) |
 | Tap the next event below the date | Opens it in the calendar (opt-in) |
 | A widget with the favorites | Any app's widget, above or below them (Settings → Widget) |
-| Tap the clock / the date / the weather | Alarms / calendar / refresh (or an app you choose) |
+| Tap the clock / the date / the battery / the weather | Alarms / calendar / battery usage / refresh (or an app you choose) |
+| The last started app | Shown above or below the favorites with a coloured outline (opt-in, Settings → Clock & typography) |
 
-The swipes, the double tap, the long press and the web search line can be changed in Settings → Gestures. Locking the
-screen needs PixelBuddy's lock service, an accessibility service that does nothing else (see [PRIVACY.md](PRIVACY.md)).
+The swipes, the double tap, the long press, the ▲ Search button and the web search line can be changed in Settings →
+Gestures. Locking the screen needs PixelBuddy's lock service, an accessibility service that does nothing else (see
+[PRIVACY.md](PRIVACY.md)).
 
 </details>
 

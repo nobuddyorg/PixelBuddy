@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.AlarmClock
 import android.provider.CalendarContract
+import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalConfiguration
@@ -229,6 +231,7 @@ fun HomeRoute(
         railOnlyWhileTouched = appearance.railOnlyWhileTouched,
         lastApp = home.last.takeIf { appearance.lastApp != LastAppPlacement.Off },
         lastAppOnTop = appearance.lastApp == LastAppPlacement.Top,
+        lastAppOutline = appearance.lastAppOutline.argb?.let(::Color),
         onOpenNotifications = context::expandNotificationShade,
         onLock = {
             if (screenLock?.lock() != true) {
@@ -240,6 +243,7 @@ fun HomeRoute(
                 appearance = appearance,
                 onClockClick = context::openAlarms,
                 onDateClick = context::openCalendar,
+                onBatteryClick = context::openBatteryUsage,
                 below = { now, is24Hour ->
                     val instant = now.atZone(ZoneId.systemDefault()).toInstant()
                     if (calendarSource != null) {
@@ -247,7 +251,7 @@ fun HomeRoute(
                             EventLine(
                                 event = event,
                                 time = EventTime.of(event, instant, ZoneId.systemDefault(), is24Hour),
-                                onClick = { context.startFirstAvailable(calendarSource.openIntent(event)) },
+                                onClick = { context.openInCalendar(calendarSource.openIntent(event)) },
                                 align = appearance.clockPosition.alignment,
                             )
                         }
@@ -337,6 +341,7 @@ private fun LiveHomeHeader(
     appearance: Appearance,
     onClockClick: () -> Unit,
     onDateClick: () -> Unit,
+    onBatteryClick: () -> Unit,
     /** Under the info line: the next event (#27) and the media controls (#25). */
     below: @Composable (now: LocalDateTime, is24Hour: Boolean) -> Unit = { _, _ -> },
     weather: @Composable (now: Instant) -> Unit,
@@ -363,6 +368,7 @@ private fun LiveHomeHeader(
                 clockHeight = appearance.clockSize.clockHeightDp.dp,
                 clockShadow = appearance.clockShadow,
                 align = align,
+                onBatteryClick = onBatteryClick,
             ) {
                 weather(now.atZone(ZoneId.systemDefault()).toInstant())
             }
@@ -408,14 +414,45 @@ internal fun Context.openAlarms() {
     startFirstAvailable(*listOfNotNull(alarms, clockApp).toTypedArray())
 }
 
+/** The calendar at today, see [openInCalendar]. */
 internal fun Context.openCalendar() {
     val today = CalendarContract.CONTENT_URI.buildUpon().appendPath("time")
     ContentUris.appendId(today, System.currentTimeMillis())
+    openInCalendar(Intent(Intent.ACTION_VIEW, today.build()))
+}
+
+/**
+ * Opens the calendar provider's [link] (a date, an event) in the calendar app that takes it, if that app is known to
+ * understand it. Other apps may take such links without understanding them (Proton Calendar says "Invalid link to
+ * the event", #88), and PixelBuddy can't tell: they open at their start screen instead, which shows today. With no
+ * app or no default for the link, it goes out as it is, or else to any calendar app.
+ */
+internal fun Context.openInCalendar(link: Intent) {
+    val handler = link.resolveActivity(packageManager)?.packageName
+    val startScreen =
+        handler?.takeUnless { it in CALENDAR_LINK_APPS }?.let(packageManager::getLaunchIntentForPackage)
     startFirstAvailable(
-        Intent(Intent.ACTION_VIEW, today.build()),
+        startScreen ?: link,
         Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR),
     )
 }
+
+/**
+ * Calendar apps known to open the calendar provider's links as documented: Google's and Samsung's, AOSP's (also
+ * the base of many phones' own) and Etar and Fossify, which declare them in their manifests (#88).
+ */
+private val CALENDAR_LINK_APPS =
+    setOf(
+        "com.google.android.calendar",
+        "com.samsung.android.calendar",
+        "com.android.calendar",
+        "ws.xsoh.etar",
+        "org.fossify.calendar",
+    )
+
+/** The phone's battery usage (#89), or else its settings. */
+internal fun Context.openBatteryUsage() =
+    startFirstAvailable(Intent(Intent.ACTION_POWER_USAGE_SUMMARY), Intent(Settings.ACTION_SETTINGS))
 
 /**
  * Hands [query] to the phone's web search app (ACTION_WEB_SEARCH: a URL opens the site, other text is searched), or

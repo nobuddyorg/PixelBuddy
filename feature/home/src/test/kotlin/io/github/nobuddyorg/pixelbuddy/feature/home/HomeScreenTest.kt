@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasSetTextAction
@@ -101,10 +103,14 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /** Galaxy S24: 1080 × 2340 px at 2.625 density. */
 private const val S24 = "w411dp-h891dp-420dpi"
+
+/** The default outline of the last started app (#93), as in the settings. */
+private val OutlineRed = Color(0xFFFF4D5E)
 
 internal fun app(
     label: String,
@@ -380,6 +386,49 @@ class HomeScreenTest {
         compose.onNode(hasPaneTitle("Home screen")).performSemanticsAction(SemanticsActions.OnLongClick)
 
         assertEquals(1, opened)
+    }
+
+    // Hiding "▲ Search" (#90)
+
+    @Test
+    fun `without the search button a swipe still opens the search`() {
+        show(favorites = favorites, gestures = Gestures(searchButton = false))
+
+        searchButton().assertDoesNotExist()
+        compose.onRoot().captureRoboImage("HomeScreen_no_search_button.png")
+        // The list of all apps keeps its way back.
+        tapRail("M")
+        backButton().assertIsDisplayed()
+        searchButton().assertDoesNotExist()
+        backButton().performClick()
+
+        compose.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.4f) }
+        searchField().assertIsFocused()
+    }
+
+    @Test
+    fun `with the search button hidden TalkBack can still open the search`() {
+        show(favorites = favorites, gestures = Gestures(searchButton = false, doubleTap = GestureAction.Lock))
+
+        val actions =
+            compose
+                .onNode(hasPaneTitle("Home screen"))
+                .fetchSemanticsNode()
+                .config[SemanticsActions.CustomActions]
+        assertEquals(listOf("Lock screen", "Search"), actions.map { it.label })
+        compose.runOnIdle { actions.single { it.label == "Search" }.action() }
+
+        searchField().assertIsFocused()
+    }
+
+    @Test
+    fun `while no gesture opens the search the button stays`() {
+        show(favorites = favorites, gestures = Gestures(searchButton = false, swipeUp = GestureAction.Nothing))
+
+        searchButton().assertIsDisplayed()
+        compose
+            .onNode(hasPaneTitle("Home screen"))
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.CustomActions))
     }
 
     private val storeJob = Job()
@@ -946,10 +995,12 @@ class HomeScreenTest {
                 icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
                 lastApp = last,
                 lastAppOnTop = onTop,
+                lastAppOutline = OutlineRed,
             )
         }
         assertEquals(listOf("Spotify", "Signal", "Firefox", "Maps"), appRowLabels())
         compose.onNodeWithText("Spotify  Last used").assertIsDisplayed()
+        assertEquals(OutlineRed, colourLeftOfIcon("Spotify"))
         compose.onRoot().captureRoboImage("HomeScreen_last_app.png")
 
         onTop = false
@@ -964,6 +1015,74 @@ class HomeScreenTest {
         last = app("Maps")
         compose.waitForIdle()
         assertEquals(listOf("Signal", "Firefox", "Maps"), appRowLabels())
+    }
+
+    // The outline of the last started app (#93)
+
+    private fun showLastApp(
+        last: LauncherApp,
+        outline: Color?,
+        favoriteLabels: Boolean = true,
+    ) = compose.setContent {
+        HomeScreen(
+            home = HomeApps(favorites, sampleApps),
+            onAppClick = { _, _ -> },
+            onAppAction = {},
+            onOpenSettings = {},
+            icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
+            favoriteLabels = favoriteLabels,
+            lastApp = last,
+            lastAppOutline = outline,
+        )
+    }
+
+    /** The colour just left of [label]'s icon, in the middle of where the outline's left side is. */
+    private fun colourLeftOfIcon(label: String): Color {
+        val row = compose.onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot
+        val outside = with(compose.density) { 3.dp.toPx() }
+        return compose
+            .onRoot()
+            .captureToImage()
+            .toPixelMap()[(row.left - outside).toInt(), row.center.y.toInt()]
+    }
+
+    @Test
+    fun `screenshot last used outline off`() {
+        showLastApp(app("Spotify"), outline = null)
+
+        compose.onNodeWithText("Spotify  Last used").assertIsDisplayed()
+        assertNotEquals(OutlineRed, colourLeftOfIcon("Spotify"))
+        compose.onRoot().captureRoboImage("HomeScreen_last_app_no_outline.png")
+    }
+
+    @Test
+    fun `a favorite started last gets the outline, without a row of its own`() {
+        showLastApp(app("Firefox"), outline = OutlineRed)
+
+        assertEquals(favorites.map { it.label }, appRowLabels())
+        compose.onNodeWithText("Last used", substring = true).assertDoesNotExist()
+        assertEquals(OutlineRed, colourLeftOfIcon("Firefox"))
+        assertNotEquals(OutlineRed, colourLeftOfIcon("Signal"))
+        compose.onRoot().captureRoboImage("HomeScreen_last_app_favorite.png")
+    }
+
+    @Test
+    fun `the outline also marks a favorite shown as an icon only`() {
+        showLastApp(app("Firefox"), outline = OutlineRed, favoriteLabels = false)
+
+        compose.onNodeWithText("Firefox").assertDoesNotExist()
+        assertEquals(OutlineRed, colourLeftOfIcon("Firefox"))
+    }
+
+    @Test
+    fun `only the favorites and the last app's own row are outlined, not the search or the list of all apps`() {
+        showLastApp(app("Firefox"), outline = OutlineRed)
+
+        tapRail("F")
+        assertNotEquals(OutlineRed, colourLeftOfIcon("Firefox"))
+        backButton().performClick()
+        openSearch()
+        assertNotEquals(OutlineRed, colourLeftOfIcon("Firefox"))
     }
 
     @Test

@@ -105,6 +105,11 @@ data class Appearance(
     val favoriteLabels: Boolean = true,
     /** Where the last started app shows with the favorites (#69), unless it is one; off until chosen. */
     val lastApp: LastAppPlacement = LastAppPlacement.Off,
+    /**
+     * The outline around the last started app's icon on home, also when it is a favorite, and the colour of its
+     * "Last used" mark (#93); only while [lastApp] isn't off. Red by default, as it is easy to spot.
+     */
+    val lastAppOutline: LastAppOutline = LastAppOutline.Red,
     /** Size of the letters on the alphabet rail, apart from the text size. */
     val railSize: RailSize = RailSize.Medium,
     /** The alphabet rail's letters show only while it is touched. */
@@ -166,6 +171,22 @@ enum class IconSize(
 /** Where the last started app shows on home. Stored in the settings: don't rename. */
 @Serializable
 enum class LastAppPlacement { Off, Top, Bottom }
+
+/**
+ * Colours of the outline that marks the last started app (#93); with [Off] only the words "Last used" mark it, in the
+ * accent colour. All are readable on the dark sky and on the text shadow. Stored in the settings: don't rename.
+ */
+@Serializable
+enum class LastAppOutline(
+    /** ARGB, or null for no outline. */
+    val argb: Int?,
+) {
+    Off(null),
+    Red(0xFFFF4D5E.toInt()),
+    Yellow(0xFFFFD23F.toInt()),
+    Cyan(0xFF4FD6E8.toInt()),
+    White(0xFFF2EEFF.toInt()),
+}
 
 /** Size of the alphabet rail's letters, in sp. Stored in the settings: don't rename. */
 @Serializable
@@ -269,6 +290,8 @@ data class Gestures(
     val longPress: GestureAction = GestureAction.Settings,
     /** Double tap on empty space (#16); off by default, so a single tap isn't delayed. */
     val doubleTap: GestureAction = GestureAction.Nothing,
+    /** "▲ Search" at the bottom of home (#90). Hidden only while a gesture opens the search, see [showsSearchButton]. */
+    val searchButton: Boolean = true,
     /**
      * The search offers searching the web for what was typed. Nothing leaves the phone until that line is tapped,
      * and then the text goes to the phone's web search app, not from PixelBuddy.
@@ -284,6 +307,19 @@ data class Gestures(
     /** Whether a gesture locks the screen, which needs the lock service. */
     val usesLock: Boolean
         get() = GestureAction.Lock in listOf(swipeUp, swipeDown, effectiveLongPress, doubleTap)
+
+    /**
+     * Whether a gesture on the favorites opens the search. A swipe down that falls back to it (no notification
+     * shade) doesn't count: that fallback isn't sure on every phone.
+     */
+    val opensSearch: Boolean
+        get() = GestureAction.Search in listOf(swipeUp, swipeDown, effectiveLongPress, doubleTap)
+
+    /**
+     * Whether home shows "▲ Search": as chosen, but always while no gesture opens the search, so the search can
+     * always be reached (#90).
+     */
+    val showsSearchButton: Boolean get() = searchButton || !opensSearch
 
     /**
      * The long press on empty space, as used: it opens the settings whenever no swipe does, so the settings can
