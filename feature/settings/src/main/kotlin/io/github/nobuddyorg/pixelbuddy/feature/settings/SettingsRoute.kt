@@ -450,13 +450,13 @@ fun SettingsRoute(
         remember(allApps, hidden) {
             (allApps + hidden).filter { it.isMainProfile }.mapTo(HashSet()) { it.key.packageName }
         }
-    val usageToday by produceState(emptyMap<String, Duration>(), appUsage, limitsShown, usagePackages, lifecycle) {
+    val usageToday by produceState<Map<String, Duration>?>(null, appUsage, limitsShown, usagePackages, lifecycle) {
         val source = appUsage
         if (source == null || !limitsShown) {
-            value = emptyMap()
+            value = null
             return@produceState
         }
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { value = source.usageToday(usagePackages).orEmpty() }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { value = source.usageToday(usagePackages) }
     }
 
     // Adding a widget: Android's bind screen if needed, then the widget's own setup, then it goes into the slot.

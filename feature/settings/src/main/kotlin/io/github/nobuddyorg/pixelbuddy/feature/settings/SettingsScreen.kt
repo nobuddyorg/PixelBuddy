@@ -127,8 +127,11 @@ data class SettingsState(
     val restrictedSettings: Boolean = false,
     /** Whether the usage access for the time limits is allowed (#97); null if time limits aren't offered. */
     val usageAccess: Boolean? = null,
-    /** Today's time of each app by package, while the time limits page shows (#97); empty while not read. */
-    val usageToday: Map<String, Duration> = emptyMap(),
+    /**
+     * Today's time of each app by package, while the time limits page shows (#97); an app not used today is missing.
+     * Null while not read.
+     */
+    val usageToday: Map<String, Duration>? = null,
     /** The phone's calendars to choose from (#27); null if the next event isn't offered. */
     val calendars: List<CalendarInfo>? = null,
     /** The user said no to the calendar permission. */

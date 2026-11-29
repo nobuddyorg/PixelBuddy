@@ -58,7 +58,8 @@ Shared build configuration lives in `build-logic` as convention plugins:
 ## Permissions
 
 `INTERNET` (weather only), `ACCESS_COARSE_LOCATION` (only if chosen for weather), `REQUEST_DELETE_PACKAGES`,
-`SET_WALLPAPER`, `SET_WALLPAPER_HINTS`, `EXPAND_STATUS_BAR`. No services, no background work.
+`SET_WALLPAPER`, `SET_WALLPAPER_HINTS`, `EXPAND_STATUS_BAR`; `PACKAGE_USAGE_STATS` only for time limits (#97), allowed
+by the user as usage access in Android's settings. No services, no background work.
 
 ## Quality
 
@@ -97,6 +98,8 @@ Shared build configuration lives in `build-logic` as convention plugins:
 - Google developer verification for sideloaded apps rolls out globally in 2027 (ADB exempt), see #18.
 - Notification access (dots, media controls) is a restricted setting for APK installs on Android 13+: the user allows
   restricted settings in App info first; the settings explain how (#100).
+- Time limits (#97) are soft: a launcher can only ask before an app opens from home, not stop one opened elsewhere.
+  Usage access covers the main profile only, so work apps get no limit.
 
 ## Definition of done (MVP)
 
@@ -110,4 +113,5 @@ CI green.
 #75 Google Play · #76 premium purchase (Play) · #16 double-tap to lock · #17 app shortcuts · #18 developer verification · #24 notification dots/preview ·
 #25 media controls · #26 widget slot · #27 next calendar event · #28 time-of-day sky gradient ·
 #81 moving sky (clouds, stars, the moon; lively: birds, UFO, weather, seasons) · #105 settings in sections (look, home
-screen, behaviour, more) with a search; new pages get their row and search words in `SettingsMenu`
+screen, behaviour, more) with a search; new pages get their row and search words in `SettingsMenu` · #97 daily time
+limits per app (usage access; a time bar, a grey icon, "Open anyway?")

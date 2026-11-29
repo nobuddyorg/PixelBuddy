@@ -85,8 +85,8 @@
     <string name="time_limits_enabled">Daily time limits</string>
     <string name="time_limits_enabled_summary">Give single apps a time a day. Their icon on home shows when it runs low and turns grey once it\'s up.</string>
     <string name="time_limits_at_limit">When the time is up</string>
-    <string name="time_limits_at_limit_mark">Grey icon only</string>
-    <string name="time_limits_at_limit_ask">Ask before opening</string>
+    <string name="time_limits_at_limit_mark">Grey icon</string>
+    <string name="time_limits_at_limit_ask">Ask first</string>
     <string name="time_limits_only_home">PixelBuddy can only ask when you open an app from home. It can\'t stop an app that is already open, or one you open from a notification, another app or the recent apps.</string>
     <string name="time_limits_midnight">Each day starts again at midnight, in the phone\'s time zone.</string>
     <string name="time_limits_apps">Apps</string>

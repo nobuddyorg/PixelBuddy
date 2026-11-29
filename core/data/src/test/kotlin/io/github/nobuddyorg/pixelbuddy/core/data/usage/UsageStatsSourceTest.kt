@@ -108,7 +108,10 @@ class UsageStatsSourceTest {
             event("android", UsageEvents.Event.DEVICE_SHUTDOWN, midnight.plus(Duration.ofMinutes(7 * 60 + 5)))
             event("android", UsageEvents.Event.DEVICE_STARTUP, midnight.plus(Duration.ofHours(8)))
 
-            assertEquals(mapOf("pkg.maps" to Duration.ofMinutes(5)), source().usageToday(setOf("pkg.maps"), now, berlin))
+            assertEquals(
+                mapOf("pkg.maps" to Duration.ofMinutes(5)),
+                source().usageToday(setOf("pkg.maps"), now, berlin),
+            )
         }
 
     @Test

@@ -67,7 +67,7 @@ as they are. It only replaces the look of the home screen and the app list, and 
   music controls to go straight to their settings.
 - **Extras (all off until you turn them on):** notification dots on the app icons, with the newest in the app's menu,
   music controls, your next calendar event, one widget, double tap to lock the screen, swipe sideways to open an app
-  you choose, a short breathing pause before chosen apps open.
+  you choose, a short breathing pause before chosen apps open, daily time limits for single apps.
 - **Private by design:** no tracking, no ads, no accounts. The only network access is the optional weather. Details in
   [PRIVACY.md](PRIVACY.md).
 - **Light on the battery:** no background work, no services running when you don't look at it.
@@ -163,6 +163,8 @@ The most important gestures:
 | Long-press the clock / the weather / the next event / the music controls | Their settings page |
 | The last started app | Shown above or below the favorites with a coloured outline, rounded like the icons or square (opt-in, Settings → Clock & typography) |
 | Open an app with a pause | A few seconds to breathe, then ► Open or ◄ Cancel. Only when opened from PixelBuddy (also by a gesture, a shortcut or the notification in the app's menu), not from Android's notification shade (opt-in per app, Settings → Pause before opening) |
+| A bar on an app's icon | Its daily time limit is half used; the bar drains, red in the last quarter. Once the time is up the icon turns grey and opening it from PixelBuddy asks "Open anyway?" first, or only greys it if you choose. A launcher can't stop an app opened elsewhere (opt-in, Settings → Time limits) |
+| "Usage access missing" below the date | Time limits are on without Android's usage access: tap to allow it |
 | The sky | Pixel clouds drift, stars twinkle and the moon shows its real phase. Lively, now and then a shooting star, a satellite or an aurora at night, birds and a balloon, blimp or paper plane by day, and a rare UFO that zips away when you tap it; with the weather on, its rain, snow, lightning, fog or a rainbow; and the season's leaves, snowflakes or fireflies. Each can be turned off. Only while you look at home (opt-in, Settings → Colours & effects) |
 
 Each swipe (up, down, left, right), the double tap and the long press can open the search, the list of all apps, the
@@ -198,7 +200,7 @@ that yourself (see *Advanced* under [Install](#install)).
 
 **What permissions does it need?** Internet and coarse location only for the optional weather, plus a few launcher
 basics (set the wallpaper, open the notification shade, ask to uninstall an app). Optional features like contacts in
-search or notification dots ask only when you turn them on. The full list with reasons is in
+search, notification dots or time limits ask only when you turn them on. The full list with reasons is in
 [PRIVACY.md](PRIVACY.md#permissions).
 
 **Music controls or notification dots show nothing?** They need Android's notification access: Settings →
@@ -206,6 +208,10 @@ Notifications & media explains it and opens Android's page for it; home says so 
 Installed the APK from GitHub on Android 13 or newer? Android may call it a restricted setting: App info → ⋮ → Allow
 restricted settings, then allow the access again. Some apps, such as some video apps, don't tell Android what they
 play, so no controls show for them.
+
+**Time limits show nothing?** They need Android's usage access: Settings → Time limits explains it and opens Android's
+page for it; home says so below the date while it's missing. On an APK from GitHub, Android 13 or newer may call it a
+restricted setting too (see above). Apps in a work profile can't get a limit: Android keeps their use apart.
 
 **Will it drain my battery?** No. It runs nothing in the background; weather is only refreshed when the home screen
 opens. The optional moving sky only moves while you look at home, a few steps a second, and stands still in battery

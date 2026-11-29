@@ -174,8 +174,14 @@ internal fun durationText(
 @Composable
 internal fun limitDescription(state: LimitState): String? =
     when {
-        !state.shown -> null
-        state.reached -> stringResource(R.string.home_limit_reached)
+        !state.shown -> {
+            null
+        }
+
+        state.reached -> {
+            stringResource(R.string.home_limit_reached)
+        }
+
         else -> {
             val left = durationText(state.remaining, roundUp = true)
             stringResource(R.string.home_limit_left, left, durationText(state.limit))

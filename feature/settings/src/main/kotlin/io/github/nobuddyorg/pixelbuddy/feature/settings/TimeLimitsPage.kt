@@ -60,7 +60,7 @@ internal fun TimeLimitsPage(
     limits: TimeLimitSettings,
     apps: List<LauncherApp>,
     access: Boolean?,
-    usageToday: Map<String, Duration>,
+    usageToday: Map<String, Duration>?,
     restrictedSettings: Boolean,
     update: ((Settings) -> Settings) -> Unit,
     onAction: (SettingsAction) -> Unit,
@@ -119,7 +119,7 @@ internal fun TimeLimitsPage(
 private fun LimitedApps(
     limits: TimeLimitSettings,
     apps: List<LauncherApp>,
-    usageToday: Map<String, Duration>,
+    usageToday: Map<String, Duration>?,
     update: ((Settings) -> Settings) -> Unit,
 ) {
     // Fixed once per visit, also across a rotation: apps given a limit only move up the next time.
@@ -138,7 +138,8 @@ private fun LimitedApps(
     sorted.forEach { app ->
         key(app.key) {
             val limit = limits.limits.firstOrNull { it.app == app.key }
-            val today = usageToday[app.key.packageName]
+            // Read, an app missing from it wasn't used today.
+            val today = usageToday?.let { it[app.key.packageName] ?: Duration.ZERO }
             ListRow(
                 title = app.label,
                 subtitle = appLimitSummary(limit, today),
