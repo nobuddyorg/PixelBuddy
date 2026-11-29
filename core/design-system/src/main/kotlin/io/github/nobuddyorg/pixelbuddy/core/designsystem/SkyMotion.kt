@@ -5,7 +5,25 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** What the moving sky can show (#81). */
-internal enum class SkyElement { Clouds, Stars, Moon, ShootingStar, Satellite }
+internal enum class SkyElement {
+    Clouds,
+    Stars,
+    Moon,
+    ShootingStar,
+    Satellite,
+    Aurora,
+    Birds,
+    PasserBy,
+    Ufo,
+    Rain,
+    Snow,
+    Lightning,
+    Rainbow,
+    Fog,
+    Leaves,
+    Snowflakes,
+    Fireflies,
+}
 
 /** A sprite of the moving sky (#81), [width] × [height] sky pixels; [SkySprites] has their looks. */
 internal enum class SkySprite(
@@ -19,6 +37,16 @@ internal enum class SkySprite(
     SmallCloud(9, 3),
     ShootingStar(1, 1),
     Satellite(1, 1),
+    Bird(3, 2),
+    Balloon(7, 9),
+    Blimp(14, 5),
+    PaperPlane(5, 3),
+    Ufo(9, 4),
+    Beam(7, 8),
+    Raindrop(1, 2),
+    Snowflake(1, 1),
+    Leaf(3, 2),
+    Firefly(1, 1),
 }
 
 /**
@@ -36,8 +64,11 @@ internal data class SkyArea(
 
 /**
  * A [sprite] with its top left corner at [x], [y] (sky pixels). What [level] means depends on the sprite: a star is
- * dim (0), bright (1) or sparkling (2); the moon has one of [SkySprites.MOON_LOOKS] looks of its phase; a cloud is
- * drawn mirrored at 1; a shooting star's head is 0, its tail fades from 1 to [SkyMotion.TAIL].
+ * dim (0), bright (1) or sparkling (2); the moon has one of [SkySprites.MOON_LOOKS] looks of its phase; a cloud, the
+ * blimp and the paper plane are drawn mirrored at 1; a shooting star's head is 0, its tail fades from 1 to
+ * [SkyMotion.TAIL]; a bird's wings are up (0) or down (1); the saucer's lights take turns (0, 1); its beam fades from
+ * 1 to [SkyMotion.BEAM_LEVELS]; a leaf tumbles (bit 0) and is orange or brown (bit 1); a firefly glows dim (1) or
+ * bright (2).
  */
 internal data class PlacedSprite(
     val sprite: SkySprite,
@@ -46,9 +77,32 @@ internal data class PlacedSprite(
     val level: Int = 0,
 )
 
-/** The sprites of one step, back to front. */
+/**
+ * The sprites of one step, back to front. Behind them a lightning [flash] lights the upper sky and the [aurora]
+ * shimmers; in front of them lie the [fog] and the [rainbow].
+ */
 internal data class SkyFrame(
     val sprites: List<PlacedSprite>,
+    /** How far the aurora's bands moved to the right, in sky pixels; null without an aurora. */
+    val aurora: Int? = null,
+    /** How far the fog moved to the right, in sky pixels; null without fog. */
+    val fog: Int? = null,
+    /** How far the rainbow has faded in: 0 is gone, [SkyMotion.RAINBOW_LEVELS] is all there. */
+    val rainbow: Int = 0,
+    /** A lightning flash lights the upper sky behind the sprites. */
+    val flash: Boolean = false,
+)
+
+/**
+ * The saucer at a step: its top left corner at [x], [y], its [lights] and its [beam] (0: none). Once tapped it is
+ * [zipping] away.
+ */
+internal data class Saucer(
+    val x: Int,
+    val y: Int,
+    val lights: Int,
+    val beam: Int,
+    val zipping: Boolean,
 )
 
 /**
@@ -57,7 +111,10 @@ internal data class SkyFrame(
  * start and when rare things pass. Nothing is drawn above [SkyArea.top].
  */
 internal object SkyMotion {
-    /** What [scene] shows: the night sky only when the weather is clear enough, its rare passers-by only if lively. */
+    /**
+     * What [scene] shows: the night sky only when the weather is clear enough; its rare passers-by, the birds, the
+     * saucer, the weather and the seasons only if lively, each with its own group.
+     */
     fun elements(scene: SkyScene): Set<SkyElement> =
         buildSet {
             if (scene.clouds) add(SkyElement.Clouds)
@@ -69,30 +126,117 @@ internal object SkyMotion {
                 if (scene.lively) {
                     add(SkyElement.ShootingStar)
                     add(SkyElement.Satellite)
+                    if (auroraNight(scene)) add(SkyElement.Aurora)
                 }
             }
+            if (!scene.lively) return@buildSet
+            val dry = !scene.precipitation
+            if (scene.birds && dry && scene.time != SkyTime.Night) {
+                add(SkyElement.Birds)
+                if (scene.time == SkyTime.Day) add(SkyElement.PasserBy)
+            }
+            if (scene.ufo && dry && scene.time == SkyTime.Night) add(SkyElement.Ufo)
+            if (scene.weatherEffects) addWeather(scene)
+            if (scene.seasons) addSeason(scene, dry)
         }
+
+    /** Only from a fresh report: the real weather, no guesses. */
+    private fun MutableSet<SkyElement>.addWeather(scene: SkyScene) {
+        when (scene.weather) {
+            SkyWeather.Rain, SkyWeather.Showers -> {
+                add(SkyElement.Rain)
+            }
+
+            SkyWeather.Thunder -> {
+                add(SkyElement.Rain)
+                add(SkyElement.Lightning)
+            }
+
+            SkyWeather.Snow -> {
+                add(SkyElement.Snow)
+            }
+
+            SkyWeather.Fog -> {
+                add(SkyElement.Fog)
+            }
+
+            else -> {}
+        }
+        // A rainbow needs the sun and rain: sun and showers, or the sun just after the rain.
+        val afterRain = scene.rainJustStopped && scene.weather in AFTER_RAIN
+        if (scene.time == SkyTime.Day && (scene.weather == SkyWeather.Showers || afterRain)) add(SkyElement.Rainbow)
+    }
+
+    private fun MutableSet<SkyElement>.addSeason(
+        scene: SkyScene,
+        dry: Boolean,
+    ) {
+        when (scene.season) {
+            SkySeason.Autumn -> {
+                if (dry && scene.time != SkyTime.Night) add(SkyElement.Leaves)
+            }
+
+            // The real weather wins: snowflakes of the season only while the sky knows none.
+            SkySeason.Winter -> {
+                if (scene.weather == null) add(SkyElement.Snowflakes)
+            }
+
+            SkySeason.Summer -> {
+                if (dry && scene.time in EVENING) add(SkyElement.Fireflies)
+            }
+
+            SkySeason.Spring -> {}
+        }
+    }
+
+    /** An aurora shows on a third of the winter nights, and now and then on others. */
+    internal fun auroraNight(scene: SkyScene): Boolean =
+        positive(hash(scene.seed, AURORA_SALT, 0)) % (if (scene.season == SkySeason.Winter) 3 else 20) == 0
 
     /**
      * The sprites of [scene] at [step] in [area]. A [still] sky (animations off, battery saver) has only the moon and
-     * stars that don't twinkle, the same at every step.
+     * stars that don't twinkle, the same at every step. The saucer zips away from [ufoZip], the step it was tapped
+     * at; the rainbow fades in or out [rainbowSince] its weather came or went.
      */
     fun frame(
         scene: SkyScene,
         step: Long,
         area: SkyArea,
         still: Boolean = false,
+        ufoZip: Long = NO_ZIP,
+        rainbowSince: Long = LONG_AGO,
     ): SkyFrame {
         val shown = elements(scene)
         val sprites = ArrayList<PlacedSprite>(MAX_SPRITES)
         if (SkyElement.Stars in shown) stars(scene, step, area, still, sprites)
         if (SkyElement.Moon in shown) sprites += moon(scene, area)
-        if (!still) {
-            if (SkyElement.Satellite in shown) satellite(scene, step, area, sprites)
-            if (SkyElement.ShootingStar in shown) shootingStar(scene, step, area, sprites)
-            if (SkyElement.Clouds in shown) clouds(scene, step, area, sprites)
+        if (still) return SkyFrame(sprites)
+        if (SkyElement.Satellite in shown) satellite(scene, step, area, sprites)
+        if (SkyElement.ShootingStar in shown) shootingStar(scene, step, area, sprites)
+        if (SkyElement.Clouds in shown) clouds(scene, step, area, sprites)
+        if (SkyElement.Birds in shown) birds(scene, step, area, sprites)
+        if (SkyElement.PasserBy in shown) passerBy(scene, step, area, sprites)
+        if (SkyElement.Ufo in shown) {
+            saucer(scene, step, area, ufoZip)?.takeIf { inside(it.x, SkySprite.Ufo, area) }?.let { ufo ->
+                if (ufo.beam > 0) {
+                    val x = ufo.x + (SkySprite.Ufo.width - SkySprite.Beam.width) / 2
+                    sprites += PlacedSprite(SkySprite.Beam, x, ufo.y + SkySprite.Ufo.height, ufo.beam)
+                }
+                sprites += PlacedSprite(SkySprite.Ufo, ufo.x, ufo.y, ufo.lights)
+            }
         }
-        return SkyFrame(sprites)
+        if (SkyElement.Rain in shown) rain(step, area, sprites)
+        if (SkyElement.Snow in shown) snow(step, area, WEATHER_FLAKES, WEATHER_SNOW_STEPS, sprites)
+        if (SkyElement.Snowflakes in shown) snow(step, area, SEASON_FLAKES, SEASON_SNOW_STEPS, sprites)
+        if (SkyElement.Leaves in shown) leaves(scene, step, area, sprites)
+        if (SkyElement.Fireflies in shown) fireflies(scene, step, area, sprites)
+        return SkyFrame(
+            sprites = sprites,
+            aurora = if (SkyElement.Aurora in shown) (step / AURORA_STEPS_PER_PIXEL % area.width).toInt() else null,
+            fog = if (SkyElement.Fog in shown) (step / FOG_STEPS_PER_PIXEL % area.width).toInt() else null,
+            rainbow = rainbowLevel(SkyElement.Rainbow in shown, rainbowSince, step),
+            flash = SkyElement.Lightning in shown && flash(scene, step),
+        )
     }
 
     private fun stars(
@@ -157,7 +301,7 @@ internal object SkyMotion {
                 (if (scene.lively) LIVELY_CLOUDS else CALM_CLOUDS) +
                     when {
                         scene.overcast -> 2
-                        scene.weather == SkyWeather.PartlyCloudy -> 1
+                        scene.weather == SkyWeather.PartlyCloudy || scene.weather == SkyWeather.Showers -> 1
                         else -> 0
                     },
             )
@@ -177,11 +321,17 @@ internal object SkyMotion {
         }
     }
 
-    /** Clouds drift a pixel every few steps; the bigger ones are nearer, so they drift faster. */
-    internal fun stepsPerPixel(cloud: SkySprite): Int =
-        when (cloud) {
+    /**
+     * Clouds drift a pixel every few steps; the bigger ones are nearer, so they drift faster. Of the passers-by the
+     * balloon is the slowest, the paper plane the fastest.
+     */
+    internal fun stepsPerPixel(sprite: SkySprite): Int =
+        when (sprite) {
             SkySprite.LargeCloud -> 3
             SkySprite.MediumCloud -> 5
+            SkySprite.Balloon -> 6
+            SkySprite.Blimp -> 4
+            SkySprite.PaperPlane -> 2
             else -> 8
         }
 
@@ -235,6 +385,267 @@ internal object SkyMotion {
         }
     }
 
+    /**
+     * Now and then in a window of steps, a flock of 3 to 5 birds flies across, a pixel a step, flapping its wings
+     * every 2 steps: the leader in front, the others behind it, above and below.
+     */
+    private fun birds(
+        scene: SkyScene,
+        step: Long,
+        area: SkyArea,
+        out: MutableList<PlacedSprite>,
+    ) {
+        val bird = SkySprite.Bird
+        val crossing = area.width + bird.width + FLOCK_RANKS * FLOCK_GAP
+        val window = max(BIRD_WINDOW, crossing + BIRD_WINDOW / 10)
+        val k = (step / window).toInt()
+        if (hash(scene.seed, 20, k) and 1 != 0) return
+        val t = step % window - positive(hash(scene.seed, 21, k)) % (window - crossing)
+        if (t !in 0 until crossing) return
+        val count = MIN_FLOCK + positive(hash(scene.seed, 22, k)) % (MAX_FLOCK - MIN_FLOCK + 1)
+        val leftwards = hash(scene.seed, 23, k) and 1 != 0
+        val y0 = row(hash(scene.seed, 24, k), area.top + FLOCK_RANKS * 2, (area.height * BIRD_BAND).toInt() - 6)
+        for (i in 0 until count) {
+            val rank = (i + 1) / 2
+            val along = t.toInt() - bird.width - rank * FLOCK_GAP
+            val x = if (leftwards) area.width - bird.width - along else along
+            val y = y0 + rank * 2 * (if (i % 2 == 1) -1 else 1)
+            if (inside(x, bird, area)) out += PlacedSprite(bird, x, y, level = ((t / 2 + i) % 2).toInt())
+        }
+    }
+
+    /**
+     * Now and then by day, at most one at a time: a hot-air balloon drifting and bobbing, a blimp, or a paper plane
+     * gliding with little dips.
+     */
+    private fun passerBy(
+        scene: SkyScene,
+        step: Long,
+        area: SkyArea,
+        out: MutableList<PlacedSprite>,
+    ) {
+        // The window fits the slowest of them, so one is gone before the next can come.
+        val slowest = PASSERS_BY.maxOf { (area.width + it.width) * stepsPerPixel(it) }
+        val window = max(PASSER_WINDOW, slowest + PASSER_WINDOW / 10)
+        val k = (step / window).toInt()
+        if (hash(scene.seed, 30, k) and 1 != 0) return
+        val sprite = PASSERS_BY[positive(hash(scene.seed, 31, k)) % PASSERS_BY.size]
+        val perPixel = stepsPerPixel(sprite)
+        val crossing = (area.width + sprite.width) * perPixel
+        val t = step % window - positive(hash(scene.seed, 32, k)) % (window - crossing)
+        if (t !in 0 until crossing) return
+        val leftwards = hash(scene.seed, 33, k) and 1 != 0
+        val along = (t / perPixel).toInt() - sprite.width
+        val x = if (leftwards) area.width - sprite.width - along else along
+        val top = max(area.top + 1, (area.height * PASSER_TOP).toInt())
+        val y0 = row(hash(scene.seed, 34, k), top, (area.height * PASSER_BAND).toInt() - sprite.height - 1)
+        val dip =
+            when (sprite) {
+                SkySprite.Balloon -> (t / BALLOON_BOB % 2).toInt()
+                SkySprite.PaperPlane -> (t / PLANE_DIP % 2).toInt()
+                else -> 0
+            }
+        if (inside(x, sprite, area)) out += PlacedSprite(sprite, x, y0 + dip, level = if (leftwards) 1 else 0)
+    }
+
+    /**
+     * The saucer at [step], or null while none is there: rarely at night it glides across, a pixel every 2 steps,
+     * bobbing, its lights taking turns; once on its way it hovers and a faint beam fades in and out below it. Tapped
+     * at [zip], it zips away up and on until it is out of the sky.
+     */
+    internal fun saucer(
+        scene: SkyScene,
+        step: Long,
+        area: SkyArea,
+        zip: Long = NO_ZIP,
+    ): Saucer? {
+        val ufo = SkySprite.Ufo
+        val crossing = (area.width + ufo.width) * UFO_STEPS_PER_PIXEL + HOVER_STEPS
+        val window = max(UFO_WINDOW, crossing + UFO_WINDOW / 10)
+        val k = (step / window).toInt()
+        if (positive(hash(scene.seed, 40, k)) % UFO_CHANCE != 0) return null
+        val start = k.toLong() * window + positive(hash(scene.seed, 41, k)) % (window - crossing)
+        val zipping = zip in start..step
+        // Zipping, it goes on from where it was tapped.
+        val t = (if (zipping) zip else step) - start
+        if (t !in 0 until crossing) return null
+        val hoverAt =
+            (area.width / 4 + positive(hash(scene.seed, 42, k)) % max(1, area.width / 2) + ufo.width) *
+                UFO_STEPS_PER_PIXEL
+        val moved =
+            when {
+                t < hoverAt -> t
+                t < hoverAt + HOVER_STEPS -> hoverAt.toLong()
+                else -> t - HOVER_STEPS
+            }
+        val along = (moved / UFO_STEPS_PER_PIXEL).toInt() - ufo.width
+        val leftwards = hash(scene.seed, 43, k) and 1 != 0
+        // Below the moon's strip, with room for the beam.
+        val bottom = (area.height * UFO_BAND).toInt() - ufo.height - SkySprite.Beam.height - 1
+        var x = if (leftwards) area.width - ufo.width - along else along
+        var y = row(hash(scene.seed, 44, k), area.top + area.moonBand, bottom) + (t / UFO_BOB % 2).toInt()
+        val lights = (step / UFO_BLINK % 2).toInt()
+        if (!zipping) {
+            val hovering = (t - hoverAt).toInt()
+            val beam = if (hovering in 0 until HOVER_STEPS) beamLevel(hovering) else 0
+            return Saucer(x, y, lights, beam, zipping = false)
+        }
+        val away = (step - zip).toInt()
+        x += away * if (leftwards) -ZIP_ACROSS else ZIP_ACROSS
+        y -= away * ZIP_UP
+        // Gone through the top or a side, never above the free rows.
+        if (y < area.top || x >= area.width || x + ufo.width <= 0) return null
+        return Saucer(x, y, lights, beam = 0, zipping = true)
+    }
+
+    /** The beam fades in over [BEAM_LEVELS] times 2 steps, stays, and fades out the same way: it never flickers. */
+    private fun beamLevel(hovering: Int): Int =
+        minOf(BEAM_LEVELS, hovering / 2 + 1, (HOVER_STEPS - 1 - hovering) / 2 + 1)
+
+    /** Slanted drops, 2 pixels a step, over the whole sky; each lap of a drop starts in another column. */
+    private fun rain(
+        step: Long,
+        area: SkyArea,
+        out: MutableList<PlacedSprite>,
+    ) {
+        val rows = area.height - area.top
+        if (rows <= 0) return
+        for (i in 0 until RAIN_DROPS) {
+            val fall = positive(hash(PARTICLE_SEED, 60, i)) + RAIN_SPEED * step
+            val lap = (fall / rows).toInt()
+            val down = (fall % rows).toInt()
+            val x = (positive(hash(lap, 61, i)) % area.width + down / RAIN_SLANT) % area.width
+            out += PlacedSprite(SkySprite.Raindrop, x, area.top + down)
+        }
+    }
+
+    /** [count] flakes falling a pixel every [stepsPerPixel] steps, swaying a pixel to the side and back. */
+    private fun snow(
+        step: Long,
+        area: SkyArea,
+        count: Int,
+        stepsPerPixel: Int,
+        out: MutableList<PlacedSprite>,
+    ) {
+        val rows = area.height - area.top
+        if (rows <= 0) return
+        for (i in 0 until count) {
+            val fall = positive(hash(PARTICLE_SEED, 62, i)) + step / stepsPerPixel
+            val lap = (fall / rows).toInt()
+            val sway = ((step / SNOW_SWAY + i) % 2).toInt()
+            val x = (positive(hash(lap, 63, i)) % area.width + sway) % area.width
+            out += PlacedSprite(SkySprite.Snowflake, x, area.top + (fall % rows).toInt())
+        }
+    }
+
+    /** A few leaves falling a pixel every 2 steps, zig-zagging and tumbling as they go. */
+    private fun leaves(
+        scene: SkyScene,
+        step: Long,
+        area: SkyArea,
+        out: MutableList<PlacedSprite>,
+    ) {
+        val leaf = SkySprite.Leaf
+        val rows = area.height - area.top
+        if (rows <= 0) return
+        val count = MIN_LEAVES + positive(hash(scene.seed, 64, 0)) % (MAX_LEAVES - MIN_LEAVES + 1)
+        for (i in 0 until count) {
+            val fall = positive(hash(PARTICLE_SEED, 65, i)) + step / LEAF_STEPS
+            val lap = (fall / rows).toInt()
+            val zig = triangle(step / LEAF_ZIG + i * 3, LEAF_SWAY)
+            val x = positive(hash(lap, 66, i)) % max(1, area.width - leaf.width - LEAF_SWAY) + zig
+            val tumble = (step / LEAF_TUMBLE + i) % 2
+            out += PlacedSprite(leaf, x, area.top + (fall % rows).toInt(), level = (tumble + 2 * (i % 2)).toInt())
+        }
+    }
+
+    /** Fireflies in the lower half, wandering a little, each glowing up and down again now and then. */
+    private fun fireflies(
+        scene: SkyScene,
+        step: Long,
+        area: SkyArea,
+        out: MutableList<PlacedSprite>,
+    ) {
+        val count = MIN_FIREFLIES + positive(hash(scene.seed, 70, 0)) % (MAX_FIREFLIES - MIN_FIREFLIES + 1)
+        val top = max(area.top, area.height / 2)
+        val rows = (area.height * FIREFLY_BAND).toInt() - top - FIREFLY_WANDER
+        for (i in 0 until count) {
+            val period = MIN_GLOW_PERIOD + positive(hash(scene.seed, 71, i)) % (MAX_GLOW_PERIOD - MIN_GLOW_PERIOD + 1)
+            val glow = ((step + positive(hash(scene.seed, 72, i))) % period).toInt()
+            // Dim, bright for twice as long, dim, then dark.
+            val level =
+                when (glow / GLOW_STEPS) {
+                    0, 3 -> 1
+                    1, 2 -> 2
+                    else -> continue
+                }
+            val x0 = positive(hash(scene.seed, 73, i)) % max(1, area.width - FIREFLY_WANDER)
+            val y0 = top + if (rows > 0) positive(hash(scene.seed, 74, i)) % rows else 0
+            val x = x0 + triangle(step / FIREFLY_DRIFT + i * 5, FIREFLY_WANDER)
+            val y = y0 + triangle(step / (FIREFLY_DRIFT + 8) + i * 3, FIREFLY_WANDER)
+            out += PlacedSprite(SkySprite.Firefly, x, y, level)
+        }
+    }
+
+    /**
+     * Whether lightning lights the sky at [step]: at most once in a window of [FLASH_WINDOW] steps, for
+     * [FLASH_STEPS], early in the window, so two flashes are at least 64 steps (8 s) apart. Far below the 3 flashes a
+     * second that can be harmful.
+     */
+    private fun flash(
+        scene: SkyScene,
+        step: Long,
+    ): Boolean {
+        val k = (step / FLASH_WINDOW).toInt()
+        if (hash(scene.seed, 80, k) and 1 != 0) return false
+        return step % FLASH_WINDOW - positive(hash(scene.seed, 81, k)) % FLASH_LATEST in 0 until FLASH_STEPS
+    }
+
+    /**
+     * How far the rainbow has faded in at [step], 0 to [RAINBOW_LEVELS]: in [since] its weather came while it lasts
+     * ([on]), out since it went.
+     */
+    fun rainbowLevel(
+        on: Boolean,
+        since: Long,
+        step: Long,
+    ): Int {
+        val passed = min(RAINBOW_FADE.toLong(), max(0, step - since)).toInt()
+        return (if (on) passed else RAINBOW_FADE - passed) * RAINBOW_LEVELS / RAINBOW_FADE
+    }
+
+    /**
+     * The new start of the rainbow's fade when its weather comes or goes at [step], after it last turned at [since]:
+     * a fade not yet done turns back from where it is, without a jump.
+     */
+    fun rainbowTurn(
+        since: Long,
+        step: Long,
+    ): Long = step - (RAINBOW_FADE - min(RAINBOW_FADE.toLong(), max(0, step - since)))
+
+    /** Whether a [sprite] at column [x] shows at least in part: it comes in from beyond an edge. */
+    private fun inside(
+        x: Int,
+        sprite: SkySprite,
+        area: SkyArea,
+    ) = x + sprite.width > 0 && x < area.width
+
+    /** A row from [hash] in [first] until [last], or [first] if there is no room. */
+    private fun row(
+        hash: Int,
+        first: Int,
+        last: Int,
+    ): Int = first + if (last > first) positive(hash) % (last - first) else 0
+
+    /** 0 up to [amplitude] and back down, a step for each [n]. */
+    private fun triangle(
+        n: Long,
+        amplitude: Int,
+    ): Int {
+        val p = (n % (2 * amplitude)).toInt()
+        return if (p <= amplitude) p else 2 * amplitude - p
+    }
+
     /** A small integer mix (lowbias32): the same numbers for the same input, without [kotlin.random.Random]. */
     internal fun hash(
         seed: Int,
@@ -251,6 +662,89 @@ internal object SkyMotion {
 
     /** The fading pixels behind a shooting star's head. */
     const val TAIL: Int = 4
+
+    /** No tap on the saucer yet. */
+    const val NO_ZIP: Long = -1
+
+    /** The rainbow's weather came or went long ago: all there, or all gone. */
+    const val LONG_AGO: Long = Long.MIN_VALUE / 4
+
+    /** The rainbow fades in and out over [RAINBOW_FADE] steps (5 s), in [RAINBOW_LEVELS] steps of brightness. */
+    const val RAINBOW_FADE: Int = 40
+    const val RAINBOW_LEVELS: Int = 8
+
+    /** The saucer's beam fades through these levels. */
+    const val BEAM_LEVELS: Int = 3
+
+    /** Lightning: windows of 12 s at the normal speed, a flash of 2 steps in the first 32 steps of some. */
+    const val FLASH_WINDOW: Int = 96
+    const val FLASH_STEPS: Int = 2
+    private const val FLASH_LATEST = 32
+
+    /** How many drops and flakes: few, as each is drawn on its own. */
+    const val RAIN_DROPS: Int = 24
+    const val WEATHER_FLAKES: Int = 20
+    const val SEASON_FLAKES: Int = 12
+    private const val RAIN_SPEED = 2
+    private const val RAIN_SLANT = 4
+    private const val WEATHER_SNOW_STEPS = 2
+    private const val SEASON_SNOW_STEPS = 3
+    private const val SNOW_SWAY = 12
+
+    /** The particles' places; a constant, the season and weather are what changes. */
+    private const val PARTICLE_SEED = 0x5A1E
+
+    private const val MIN_LEAVES = 3
+    private const val MAX_LEAVES = 5
+    private const val LEAF_STEPS = 2
+    private const val LEAF_ZIG = 6
+    private const val LEAF_SWAY = 3
+    private const val LEAF_TUMBLE = 6
+
+    private const val MIN_FIREFLIES = 6
+    private const val MAX_FIREFLIES = 10
+    private const val MIN_GLOW_PERIOD = 40
+    private const val MAX_GLOW_PERIOD = 80
+    private const val GLOW_STEPS = 4
+    private const val FIREFLY_DRIFT = 16
+    private const val FIREFLY_WANDER = 2
+    private const val FIREFLY_BAND = 0.95f
+
+    /** A flock now and then: windows of 3 minutes at the normal speed, half of them with one. */
+    private const val BIRD_WINDOW = 1440
+    private const val MIN_FLOCK = 3
+    private const val MAX_FLOCK = 5
+    private const val FLOCK_RANKS = 2
+    private const val FLOCK_GAP = 4
+    private const val BIRD_BAND = 0.4f
+
+    /** A passer-by now and then: windows of 7.5 minutes at the normal speed, half of them with one. */
+    private const val PASSER_WINDOW = 3600
+    private const val PASSER_TOP = 0.15f
+    private const val PASSER_BAND = 0.45f
+    private const val BALLOON_BOB = 16
+    private const val PLANE_DIP = 24
+    private val PASSERS_BY = arrayOf(SkySprite.Balloon, SkySprite.Blimp, SkySprite.PaperPlane)
+
+    /** The saucer: windows of 15 minutes at the normal speed, a third of them with one. */
+    private const val UFO_WINDOW = 7200
+    private const val UFO_CHANCE = 3
+    private const val UFO_STEPS_PER_PIXEL = 2
+    private const val UFO_BOB = 12
+    private const val UFO_BLINK = 4
+    private const val UFO_BAND = 0.3f
+    private const val HOVER_STEPS = 36
+
+    /** Tapped, it zips away: 4 pixels across and 2 up a step. */
+    const val ZIP_ACROSS: Int = 4
+    const val ZIP_UP: Int = 2
+
+    private const val AURORA_SALT = 50
+    private const val AURORA_STEPS_PER_PIXEL = 16
+    private const val FOG_STEPS_PER_PIXEL = 8
+
+    private val AFTER_RAIN = setOf(SkyWeather.Clear, SkyWeather.PartlyCloudy)
+    private val EVENING = setOf(SkyTime.Dusk, SkyTime.Night)
 
     /** Steps from one possible shooting star to the next: 2 minutes at the normal speed. */
     const val SHOOTING_WINDOW: Int = 960
@@ -300,5 +794,6 @@ internal object SkyMotion {
             SkySprite.SmallCloud,
         )
     private val FAR_TO_NEAR = arrayOf(SkySprite.SmallCloud, SkySprite.MediumCloud, SkySprite.LargeCloud)
-    private const val MAX_SPRITES = LIVELY_STARS + MAX_CLOUDS + TAIL + 3
+    private const val MAX_SPRITES =
+        LIVELY_STARS + MAX_CLOUDS + TAIL + MAX_FLOCK + RAIN_DROPS + WEATHER_FLAKES + MAX_LEAVES + MAX_FIREFLIES + 6
 }

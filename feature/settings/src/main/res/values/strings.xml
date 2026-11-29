@@ -120,7 +120,7 @@
     <string name="moving_sky_lively">Lively</string>
     <string name="moving_sky_off_summary">The sky stays still.</string>
     <string name="moving_sky_calm_summary">Clouds, stars and the moon, slowly.</string>
-    <string name="moving_sky_lively_summary">More clouds, and now and then a shooting star or a satellite at night.</string>
+    <string name="moving_sky_lively_summary">More clouds, birds, shooting stars, a rare UFO, the weather and the seasons.</string>
     <string name="moving_sky_speed">Speed</string>
     <string name="moving_sky_speed_slow">Slow</string>
     <string name="moving_sky_speed_normal">Normal</string>
@@ -133,7 +133,16 @@
     <string name="moving_sky_clouds_summary">Drift across the upper sky; more and greyer when the weather is cloudy</string>
     <string name="moving_sky_night">Night sky</string>
     <string name="moving_sky_night_summary">The moon in its real phase and twinkling stars</string>
-    <string name="moving_sky_night_summary_lively">The moon in its real phase, twinkling stars, shooting stars and a satellite</string>
+    <string name="moving_sky_night_summary_lively">The moon in its real phase, twinkling stars, shooting stars, a satellite and now and then an aurora</string>
+    <string name="moving_sky_birds">Birds and passers-by</string>
+    <string name="moving_sky_birds_summary">A flock of birds by day, now and then a balloon, a blimp or a paper plane</string>
+    <string name="moving_sky_ufo">UFO</string>
+    <string name="moving_sky_ufo_summary">A rare visitor at night</string>
+    <string name="moving_sky_weather">Weather</string>
+    <string name="moving_sky_weather_summary">Rain, snow, lightning, fog and a rainbow from the weather on home</string>
+    <string name="moving_sky_weather_needs">Shows once the weather is on</string>
+    <string name="moving_sky_seasons">Seasons</string>
+    <string name="moving_sky_seasons_summary">Falling leaves in autumn, snowflakes in winter, fireflies on summer evenings</string>
     <string name="moving_sky_pauses">The sky moves only while you look at home. With Android\'s animations off or in battery saver, it stays still.</string>
 
     <string name="clock_format">Clock format</string>

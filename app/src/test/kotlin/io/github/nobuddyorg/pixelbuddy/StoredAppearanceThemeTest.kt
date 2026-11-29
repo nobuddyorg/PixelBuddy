@@ -1,5 +1,9 @@
 package io.github.nobuddyorg.pixelbuddy
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -17,10 +21,17 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyWeather
 import io.github.nobuddyorg.pixelbuddy.core.weather.Coordinates
+import io.github.nobuddyorg.pixelbuddy.core.weather.HttpGet
+import io.github.nobuddyorg.pixelbuddy.core.weather.OpenMeteoClient
+import io.github.nobuddyorg.pixelbuddy.core.weather.RefreshResult
+import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherCache
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherReport
+import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
@@ -30,6 +41,9 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.time.Duration
 import java.time.Instant
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -49,17 +63,24 @@ class StoredAppearanceThemeTest {
 
     private var style: PixelBuddyStyle? = null
 
+    /** Bumped to throw the theme away and build it anew, as when its activity is recreated. */
+    private var generation by mutableIntStateOf(0)
+
     private val rain =
         WeatherReport(9.0, 63, true, Coordinates(52.52, 13.41), Instant.now().minus(Duration.ofMinutes(10)))
 
     private fun show(
         settings: Settings,
         report: WeatherReport? = rain,
+        reports: StateFlow<WeatherReport?> = MutableStateFlow(report),
+        earlier: StateFlow<WeatherReport?> = MutableStateFlow(null),
     ) {
         val repository = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + job)
         runBlocking { repository.update { settings } }
         compose.setContent {
-            StoredAppearanceTheme(repository, MutableStateFlow(report)) { style = PixelBuddyTheme.style }
+            key(generation) {
+                StoredAppearanceTheme(repository, reports, earlier) { style = PixelBuddyTheme.style }
+            }
         }
         compose.waitUntil { style != null }
     }
@@ -100,6 +121,58 @@ class StoredAppearanceThemeTest {
 
         compose.waitUntil { style?.movingSky != null }
         assertTrue(style?.sky in setOf(before, look()), "${style?.sky}")
+    }
+
+    @Test
+    fun `a clear report after one with rain tells the moving sky the rain just stopped`() {
+        val reports = MutableStateFlow<WeatherReport?>(rain)
+        val earlier = MutableStateFlow<WeatherReport?>(null)
+        val lively = Appearance(movingSky = MovingSkySettings(MovingSkyMode.Lively))
+        show(Settings(appearance = lively, weather = weatherOn(true)), reports = reports, earlier = earlier)
+        compose.waitUntil { style?.movingSky?.weather == SkyWeather.Rain }
+        assertFalse(style?.movingSky?.rainJustStopped == true)
+
+        earlier.value = rain
+        reports.value = rain.copy(weatherCode = 0, fetchedAt = Instant.now())
+
+        compose.waitUntil { style?.movingSky?.rainJustStopped == true }
+        assertEquals(SkyWeather.Clear, style?.movingSky?.weather)
+    }
+
+    @Test
+    fun `the rain just stopped also for a theme built anew, as in a recreated activity`() {
+        // The weather as the app has it: rain, then clear.
+        val codes = listOf(63, 0).iterator()
+        val weather =
+            WeatherRepository(
+                settings = flowOf(weatherOn(true)),
+                client =
+                    OpenMeteoClient(
+                        HttpGet {
+                            """{"current":{"temperature_2m":9.0,"weather_code":${codes.next()},"is_day":1}}"""
+                        },
+                    ),
+                cache = WeatherCache(File(folder.root, "weather.json")),
+                location = { null },
+            )
+        runBlocking { weather.refreshIfStale() }
+        val lively = Appearance(movingSky = MovingSkySettings(MovingSkyMode.Lively))
+        show(
+            Settings(appearance = lively, weather = weatherOn(true)),
+            reports = weather.report,
+            earlier = weather.earlier,
+        )
+        compose.waitUntil { style?.movingSky?.weather == SkyWeather.Rain }
+
+        // Recreated while it rains, and again while the rainbow shows (e.g. the dark theme switched on).
+        generation++
+        assertIs<RefreshResult.Updated>(runBlocking { weather.refreshIfStale(force = true) })
+        compose.waitUntil { style?.movingSky?.rainJustStopped == true }
+        style = null
+        generation++
+
+        compose.waitUntil { style?.movingSky?.weather == SkyWeather.Clear }
+        assertTrue(style?.movingSky?.rainJustStopped == true)
     }
 
     @Test

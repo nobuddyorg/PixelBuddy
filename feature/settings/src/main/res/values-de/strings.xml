@@ -115,7 +115,7 @@
     <string name="moving_sky_lively">Lebhaft</string>
     <string name="moving_sky_off_summary">Der Himmel bleibt still.</string>
     <string name="moving_sky_calm_summary">Wolken, Sterne und der Mond, ganz ruhig.</string>
-    <string name="moving_sky_lively_summary">Mehr Wolken und nachts ab und zu eine Sternschnuppe oder ein Satellit.</string>
+    <string name="moving_sky_lively_summary">Mehr Wolken, Vögel, Sternschnuppen, ein seltenes UFO, das Wetter und die Jahreszeiten.</string>
     <string name="moving_sky_speed">Tempo</string>
     <string name="moving_sky_speed_slow">Langsam</string>
     <string name="moving_sky_speed_normal">Normal</string>
@@ -128,7 +128,16 @@
     <string name="moving_sky_clouds_summary">Ziehen über den oberen Himmel; mehr und grauer, wenn es bewölkt ist</string>
     <string name="moving_sky_night">Nachthimmel</string>
     <string name="moving_sky_night_summary">Der Mond in seiner echten Phase und funkelnde Sterne</string>
-    <string name="moving_sky_night_summary_lively">Der Mond in seiner echten Phase, funkelnde Sterne, Sternschnuppen und ein Satellit</string>
+    <string name="moving_sky_night_summary_lively">Der Mond in seiner echten Phase, funkelnde Sterne, Sternschnuppen, ein Satellit und ab und zu ein Polarlicht</string>
+    <string name="moving_sky_birds">Vögel und Vorbeiziehendes</string>
+    <string name="moving_sky_birds_summary">Tagsüber ein Vogelschwarm, ab und zu ein Ballon, ein Luftschiff oder ein Papierflieger</string>
+    <string name="moving_sky_ufo">UFO</string>
+    <string name="moving_sky_ufo_summary">Ein seltener Besuch in der Nacht</string>
+    <string name="moving_sky_weather">Wetter</string>
+    <string name="moving_sky_weather_summary">Regen, Schnee, Blitze, Nebel und ein Regenbogen nach dem Wetter auf dem Startbildschirm</string>
+    <string name="moving_sky_weather_needs">Erscheint, sobald das Wetter an ist</string>
+    <string name="moving_sky_seasons">Jahreszeiten</string>
+    <string name="moving_sky_seasons_summary">Fallende Blätter im Herbst, Schneeflocken im Winter, Glühwürmchen an Sommerabenden</string>
     <string name="moving_sky_pauses">Der Himmel bewegt sich nur, während du auf den Startbildschirm schaust. Sind die Animationen in Android aus oder ist der Energiesparmodus an, bleibt er still.</string>
 
     <string name="clock_format">Uhrzeitformat</string>

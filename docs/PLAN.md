@@ -109,5 +109,5 @@ CI green.
 
 #75 Google Play · #76 premium purchase (Play) · #16 double-tap to lock · #17 app shortcuts · #18 developer verification · #24 notification dots/preview ·
 #25 media controls · #26 widget slot · #27 next calendar event · #28 time-of-day sky gradient ·
-#81 moving sky (clouds, stars and the moon first) · #105 settings in sections (look, home screen,
-behaviour, more) with a search; new pages get their row and search words in `SettingsMenu`
+#81 moving sky (clouds, stars, the moon; lively: birds, UFO, weather, seasons) · #105 settings in sections (look, home
+screen, behaviour, more) with a search; new pages get their row and search words in `SettingsMenu`

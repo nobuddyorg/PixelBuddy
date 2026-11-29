@@ -35,8 +35,9 @@ When weather is on, PixelBuddy talks only to [Open-Meteo](https://open-meteo.com
 Nothing else is sent: no device identifiers, no app list, no account. Open-Meteo's own privacy policy applies to
 those requests: <https://open-meteo.com/en/terms>.
 
-The **moving sky** (Settings → Colours & effects, off by default) makes no requests of its own: it uses the weather
-report already on the phone while the weather is on, and works out the moon's phase from the date.
+The **moving sky** (Settings → Colours & effects, off by default) makes no requests of its own: its rain, snow,
+lightning, fog and rainbow come from the weather report already on the phone while the weather is on, and it works out
+the moon's phase and the season from the date. The last report is kept in memory only, to tell when the rain stopped.
 
 **Web search** in the search (Settings → Search on home, on by default) makes no request either: only when you tap
 "Search the web for …" (or press Enter with no matching app) is the text you typed handed to your phone's web

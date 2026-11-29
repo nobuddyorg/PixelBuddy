@@ -351,7 +351,7 @@ private fun PageContent(
         }
 
         SettingsPage.Appearance -> {
-            AppearancePage(state.settings.appearance, update)
+            AppearancePage(state.settings.appearance, state.settings.weather.enabled, update)
         }
 
         SettingsPage.Clock -> {
