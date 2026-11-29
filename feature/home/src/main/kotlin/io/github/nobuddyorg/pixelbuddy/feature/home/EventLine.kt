@@ -1,6 +1,6 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -55,7 +55,10 @@ internal sealed interface EventTime {
     }
 }
 
-/** The next calendar event under the date, e.g. "► 14:00 Dentist"; tapping it opens the event. */
+/**
+ * The next calendar event under the date, e.g. "► 14:00 Dentist"; tapping it opens the event, a long press
+ * [onLongClick]: its settings (#105).
+ */
 @Composable
 internal fun EventLine(
     event: CalendarEvent,
@@ -64,6 +67,7 @@ internal fun EventLine(
     modifier: Modifier = Modifier,
     /** Where the line sits, like the clock above it. */
     align: Alignment.Horizontal = Alignment.Start,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val title = event.title.ifBlank { stringResource(R.string.home_event_untitled) }
     val text =
@@ -98,9 +102,11 @@ internal fun EventLine(
             modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .clickable(
+                .combinedClickable(
                     role = Role.Button,
                     onClickLabel = stringResource(R.string.home_event_open),
+                    onLongClickLabel = stringResource(R.string.home_open_its_settings),
+                    onLongClick = onLongClick,
                     onClick = onClick,
                 ),
     ) {

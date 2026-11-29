@@ -131,8 +131,10 @@ class ReadmeScreenshots {
         longPressEmptySpace()
         assertNotNull(device.wait(Until.findObject(By.text("App icons")), TIMEOUT_MS), "settings didn't open")
         device.findObject(By.text("App icons")).click()
+        device.wait(Until.findObject(By.text("Style of all icons")), TIMEOUT_MS).click()
         assertNotNull(device.wait(Until.findObject(By.textContains("Apply")), TIMEOUT_MS), "no icon editor")
         snap("icon-editor")
+        device.pressBack()
         device.pressBack()
         device.pressBack()
     }

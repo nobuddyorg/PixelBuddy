@@ -1,7 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
@@ -34,7 +35,8 @@ import kotlin.math.roundToInt
 
 /**
  * Weather in the info line: a pixel glyph and the temperature. Dimmed once the report is 3 hours old and gone
- * after 12 ([Freshness]). [onClickLabel] says what a tap does (refresh or open an app).
+ * after 12 ([Freshness]). [onClickLabel] says what a tap does (refresh or open an app); a long press
+ * [onLongClick]: its settings (#105).
  */
 @Composable
 internal fun WeatherInfo(
@@ -44,8 +46,10 @@ internal fun WeatherInfo(
     onClickLabel: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val freshness = Freshness.of(report, now)
+    val longClickLabel = stringResource(R.string.home_open_its_settings)
     if (freshness == Freshness.Hidden) return
     val degrees = displayDegrees(report.temperatureCelsius, fahrenheit)
     val description =
@@ -62,13 +66,19 @@ internal fun WeatherInfo(
                 // A 48 dp touch target, though the text is small.
                 .heightIn(min = 48.dp)
                 .alpha(if (freshness == Freshness.Dimmed) 0.5f else 1f)
-                .clickable(onClick = onClick)
+                .combinedClickable(onLongClick = onLongClick, onClick = onClick)
                 .clearAndSetSemantics {
                     contentDescription = description
                     role = Role.Button
                     onClick(label = onClickLabel) {
                         onClick()
                         true
+                    }
+                    if (onLongClick != null) {
+                        onLongClick(label = longClickLabel) {
+                            onLongClick()
+                            true
+                        }
                     }
                 },
     ) {

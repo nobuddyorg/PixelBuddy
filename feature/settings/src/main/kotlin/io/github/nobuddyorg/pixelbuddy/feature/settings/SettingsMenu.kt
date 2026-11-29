@@ -1,0 +1,287 @@
+package io.github.nobuddyorg.pixelbuddy.feature.settings
+
+import android.content.res.Resources
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import io.github.nobuddyorg.pixelbuddy.core.data.notifications.NotificationAccess
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkyMode
+import io.github.nobuddyorg.pixelbuddy.core.search.AppSearch
+
+/** The groups of the main page (#105), in this order, each under its [title]. */
+internal enum class SettingsSection(
+    @param:StringRes val title: Int,
+) {
+    /** How home looks. */
+    Look(R.string.section_look),
+
+    /** What home shows besides the clock. */
+    Home(R.string.section_home),
+
+    /** What home does: gestures, the search, and later focus mode (#95), time limits (#97) and cartridges (#102). */
+    Behaviour(R.string.section_behaviour),
+
+    /** Everything around PixelBuddy itself. */
+    More(R.string.section_more),
+}
+
+/**
+ * A row of the main page (#105): it opens [page], under [section], with the page's title and a [summary] of what is
+ * set. [offered] leaves it out where the feature isn't there at all (no widgets, calendar or notification access).
+ * The settings search finds the page by its title and [keywords] (comma-separated, in the phone's language), each of
+ * [settings] (the titles of the settings on the page) and each of [subPages] by its own title.
+ */
+internal class SettingsEntry(
+    val page: SettingsPage,
+    val section: SettingsSection,
+    @param:StringRes val keywords: Int,
+    val settings: List<Int> = emptyList(),
+    val subPages: List<SettingsPage> = emptyList(),
+    val offered: (SettingsState) -> Boolean = { true },
+    val summary: @Composable (SettingsState) -> String,
+)
+
+/**
+ * Every row of the main page, in order (#105). The one place a new page goes: its row, section and what the search
+ * finds there. Pages that open from a page (pickers, the icon editor) have that page as their parent instead.
+ */
+internal val SettingsMenu: List<SettingsEntry> =
+    listOf(
+        SettingsEntry(
+            page = SettingsPage.Appearance,
+            section = SettingsSection.Look,
+            keywords = R.string.keywords_appearance,
+            settings =
+                listOf(
+                    R.string.accent_title,
+                    R.string.scanlines,
+                    R.string.moving_sky_title,
+                    R.string.moving_sky_clouds,
+                    R.string.moving_sky_night,
+                ),
+        ) { state ->
+            val appearance = state.settings.appearance
+            listOfNotNull(
+                stringResource(appearance.accent.label),
+                stringResource(R.string.scanlines).takeIf { appearance.scanlines },
+                stringResource(R.string.moving_sky_title).takeIf { appearance.movingSky.mode != MovingSkyMode.Off },
+            ).joinToString(" · ")
+        },
+        SettingsEntry(
+            page = SettingsPage.Wallpaper,
+            section = SettingsSection.Look,
+            keywords = R.string.keywords_wallpaper,
+            settings =
+                listOf(
+                    R.string.sky_title,
+                    R.string.sky_follows_sun,
+                    R.string.sky_dark_nights,
+                    R.string.dithering,
+                    R.string.wallpaper_set,
+                    R.string.wallpaper_sync,
+                ),
+        ) { state ->
+            val appearance = state.settings.appearance
+            stringResource(if (appearance.skyFollowsSun) R.string.sky_follows_sun else appearance.sky.label)
+        },
+        SettingsEntry(
+            page = SettingsPage.Clock,
+            section = SettingsSection.Look,
+            keywords = R.string.keywords_clock,
+            settings =
+                listOf(
+                    R.string.clock_format,
+                    R.string.clock_shadow,
+                    R.string.clock_position,
+                    R.string.clock_size,
+                    R.string.text_size,
+                    R.string.icon_size,
+                    R.string.info_size,
+                    R.string.favorite_labels,
+                    R.string.last_app,
+                    R.string.last_app_outline,
+                    R.string.rail_size,
+                    R.string.rail_only_while_touched,
+                ),
+        ) { state -> clockFormatLabel(state.settings.appearance.clockFormat, state.systemIs24Hour) },
+        SettingsEntry(
+            page = SettingsPage.Icons,
+            section = SettingsSection.Look,
+            keywords = R.string.keywords_icons,
+            settings = listOf(R.string.icons_style_all, R.string.icons_single_apps),
+        ) { state ->
+            val style = iconStyleName(state.settings.iconStyle)
+            val own = state.settings.iconOverrides.size
+            if (own == 0) style else pluralStringResource(R.plurals.icons_summary_own, own, style, own)
+        },
+        SettingsEntry(
+            page = SettingsPage.Apps,
+            section = SettingsSection.Home,
+            keywords = R.string.keywords_apps,
+            settings = listOf(R.string.favorites_title, R.string.settings_hidden_apps, R.string.settings_renamed_apps),
+        ) { state -> stringResource(R.string.settings_apps_summary, state.favorites.size, state.hiddenApps.size) },
+        SettingsEntry(
+            page = SettingsPage.Widget,
+            section = SettingsSection.Home,
+            keywords = R.string.keywords_widget,
+            settings = listOf(R.string.widget_below, R.string.widget_height),
+            offered = { it.widget != null },
+        ) { state -> state.widget?.label ?: stringResource(R.string.widget_none) },
+        SettingsEntry(
+            page = SettingsPage.Weather,
+            section = SettingsSection.Home,
+            keywords = R.string.keywords_weather,
+            settings =
+                listOf(R.string.weather_show, R.string.weather_location, R.string.weather_unit, R.string.weather_tap),
+        ) { state ->
+            stringResource(
+                when {
+                    !state.settings.weather.enabled -> R.string.weather_off
+
+                    // Said here as well as on the page (#105), like the notification access (#100).
+                    state.weather.missingLocation -> R.string.weather_summary_no_access
+
+                    else -> R.string.weather_on
+                },
+            )
+        },
+        SettingsEntry(
+            page = SettingsPage.Calendar,
+            section = SettingsSection.Home,
+            keywords = R.string.keywords_calendar,
+            settings = listOf(R.string.calendar_next_event, R.string.calendar_all_day, R.string.calendar_calendars),
+            offered = { it.calendars != null },
+        ) { state ->
+            stringResource(
+                when {
+                    !state.settings.calendar.enabled -> R.string.calendar_summary_off
+
+                    // Said here as well as on the page (#105), like the notification access (#100).
+                    !state.calendarAccess -> R.string.calendar_summary_no_access
+
+                    else -> R.string.calendar_summary_on
+                },
+            )
+        },
+        SettingsEntry(
+            page = SettingsPage.Notifications,
+            section = SettingsSection.Home,
+            keywords = R.string.keywords_notifications,
+            settings =
+                listOf(
+                    R.string.notification_dots,
+                    R.string.notification_dots_ignore_silent,
+                    R.string.media_controls,
+                    R.string.notification_access_title,
+                ),
+            offered = { it.notificationAccess != null },
+        ) { state ->
+            val missing = state.notificationAccess == NotificationAccess.NotGranted
+            stringResource(
+                when {
+                    !state.settings.notifications.needsAccess -> R.string.notifications_summary_off
+
+                    // Never a silent failure: said here too, besides home and the page (#100).
+                    missing -> R.string.notifications_summary_no_access
+
+                    else -> R.string.notifications_summary_on
+                },
+            )
+        },
+        SettingsEntry(
+            page = SettingsPage.Gestures,
+            section = SettingsSection.Behaviour,
+            keywords = R.string.keywords_gestures,
+            settings =
+                listOf(
+                    R.string.gesture_swipe_up,
+                    R.string.gesture_swipe_down,
+                    R.string.gesture_swipe_left,
+                    R.string.gesture_swipe_right,
+                    R.string.gesture_double_tap,
+                    R.string.gesture_long_press,
+                    R.string.lock_service_title,
+                ),
+        ) { stringResource(R.string.settings_gestures_summary) },
+        SettingsEntry(
+            page = SettingsPage.Search,
+            section = SettingsSection.Behaviour,
+            keywords = R.string.keywords_search,
+            settings =
+                listOf(
+                    R.string.search_button,
+                    R.string.search_shortcuts,
+                    R.string.search_settings,
+                    R.string.search_contacts,
+                    R.string.web_search,
+                ),
+        ) { stringResource(R.string.settings_search_summary) },
+        SettingsEntry(
+            page = SettingsPage.LaunchPause,
+            section = SettingsSection.Behaviour,
+            keywords = R.string.keywords_launch_pause,
+            settings = listOf(R.string.launch_pause_length),
+        ) { state -> launchPauseSummary(state.settings.launchPause) },
+        SettingsEntry(
+            page = SettingsPage.Backup,
+            section = SettingsSection.More,
+            keywords = R.string.keywords_backup,
+            settings = listOf(R.string.backup_export, R.string.backup_import),
+        ) { stringResource(R.string.backup_summary) },
+        SettingsEntry(
+            page = SettingsPage.About,
+            section = SettingsSection.More,
+            keywords = R.string.keywords_about,
+            settings =
+                listOf(
+                    R.string.source_code,
+                    R.string.privacy,
+                    R.string.coffee_title,
+                    R.string.weather_attribution,
+                    R.string.settings_run_setup,
+                ),
+            subPages = listOf(SettingsPage.Licenses, SettingsPage.CrashReports),
+        ) { state -> stringResource(R.string.settings_about_summary, state.appVersion) },
+    )
+
+/** Something the settings search finds (#105): [label], or one of its [aliases], opens [page]; [path] says where. */
+internal class SettingsSearchItem(
+    val label: String,
+    val aliases: List<String>,
+    val path: String,
+    val page: SettingsPage,
+)
+
+/**
+ * What the settings search can find in [entries], in the language of [resources]: each page by its title and
+ * keywords (its path is its section), the settings and sub-pages on it by their titles (their path is section and
+ * page).
+ */
+internal fun searchItems(
+    entries: List<SettingsEntry>,
+    resources: Resources,
+): List<SettingsSearchItem> =
+    entries.flatMap { entry ->
+        val section = resources.getString(entry.section.title)
+        val title = resources.getString(entry.page.title)
+        val path = "$section · $title"
+        val keywords =
+            resources
+                .getString(entry.keywords)
+                .split(',')
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+        listOf(SettingsSearchItem(title, keywords, section, entry.page)) +
+            entry.settings.map { SettingsSearchItem(resources.getString(it), emptyList(), path, entry.page) } +
+            entry.subPages.map { SettingsSearchItem(resources.getString(it.title), emptyList(), path, it) }
+    }
+
+/**
+ * [items] matching [query] like apps do on home (accents, word starts, initials), best first; nothing for a blank
+ * query.
+ */
+internal fun searchSettings(
+    items: List<SettingsSearchItem>,
+    query: String,
+): List<SettingsSearchItem> = AppSearch.search(items, query, { it.aliases }) { it.label }.map { it.item }

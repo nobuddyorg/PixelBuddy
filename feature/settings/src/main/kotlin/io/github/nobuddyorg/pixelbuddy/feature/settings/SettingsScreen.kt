@@ -39,29 +39,39 @@ data class OpenCrashReport(
     val text: String,
 )
 
-/** The pages of the settings; [parent] is where Back goes. */
+/**
+ * The pages of the settings; [parent] is where Back goes. The main page lists them in sections ([SettingsMenu],
+ * #105); the others open from a page.
+ */
 enum class SettingsPage {
     Main,
     Appearance,
+    Wallpaper,
     Clock,
+
+    /** All app icons: the style of all and the apps with their own (#105). */
     Icons,
-    AppIcons,
+
+    /** The editor of the style of all icons. */
+    IconStyle,
     AppIconEditor,
     Apps,
+    Widget,
+    WidgetPicker,
+    Weather,
+    WeatherPlace,
+    WeatherTap,
+    Calendar,
+    Notifications,
     Gestures,
 
     /** The app a gesture opens (#96), for the gesture in the settings' state. */
     GestureApp,
+
+    /** What the search on home finds, and its ▲ Search button (#105: out of the gestures). */
+    Search,
     LaunchPause,
-    Notifications,
-    Calendar,
-    Widget,
-    WidgetPicker,
-    Wallpaper,
-    Weather,
     Backup,
-    WeatherPlace,
-    WeatherTap,
     About,
     Licenses,
     CrashReports,
@@ -72,11 +82,11 @@ enum class SettingsPage {
         get() =
             when (this) {
                 Main -> Main
+                IconStyle, AppIconEditor -> Icons
+                WidgetPicker -> Widget
                 WeatherPlace, WeatherTap -> Weather
                 GestureApp -> Gestures
-                AppIconEditor -> AppIcons
                 Licenses, CrashReports, Coffee -> About
-                WidgetPicker -> Widget
                 else -> Main
             }
 }
@@ -115,6 +125,11 @@ data class SettingsState(
     val calendars: List<CalendarInfo>? = null,
     /** The user said no to the calendar permission. */
     val calendarDenied: Boolean = false,
+    /**
+     * Whether the calendar permission is there (#105). Android's settings can take it back, and an imported backup
+     * can turn the next event on without it: then home shows no event, so the row and the page say so.
+     */
+    val calendarAccess: Boolean = true,
     /** The widget slot (#26); null if widgets aren't offered. */
     val widget: WidgetUi? = null,
     /** How long neon and pixel icons took to render on this phone (#29); null where none were rendered. */
@@ -122,6 +137,11 @@ data class SettingsState(
     val pixelTimings: RenderTimings.Summary? = null,
     /** "Buy me a coffee" (#77); null where it isn't offered. */
     val coffee: CoffeeUi? = null,
+    /**
+     * What was typed in the main page's search (#105), where the search starts: kept while a page it found is open,
+     * so Back returns to what it found.
+     */
+    val query: String = "",
 )
 
 /** How a coffee is bought (#77): a page in the browser (GitHub build) or Google Play (Play build). */
@@ -166,7 +186,15 @@ sealed interface SettingsAction {
         val action: WeatherAction,
     ) : SettingsAction
 
+    /** The settings search's text changed (#105), to keep it while a page it found is open. */
+    data class Search(
+        val query: String,
+    ) : SettingsAction
+
     data object OpenSource : SettingsAction
+
+    /** PRIVACY.md in the browser (#105). */
+    data object OpenPrivacy : SettingsAction
 
     /** "Buy me a coffee": the browser page, or the coffee page with Google Play's coffees (#77). */
     data object OpenCoffee : SettingsAction
@@ -253,8 +281,8 @@ sealed interface SettingsAction {
 }
 
 /**
- * Settings (#12): a main page with one row per category, each opening its page. Stateless: [SettingsRoute] holds
- * the state and carries out the [SettingsAction]s.
+ * Settings (#12): a main page with the pages in sections and a search (#105), each opening its page. Stateless:
+ * [SettingsRoute] holds the state and carries out the [SettingsAction]s.
  */
 @Composable
 fun SettingsScreen(
@@ -265,7 +293,8 @@ fun SettingsScreen(
     zone: ZoneId = ZoneId.systemDefault(),
 ) {
     val report = state.openReport
-    // One handler for every page, so Back always goes to the page around this one.
+    // One handler for every page, so Back always goes to the page around this one. (On the main page, the search
+    // has its own: Back empties it first.)
     BackHandler(enabled = report != null || page != SettingsPage.Main) {
         onAction(if (report != null) SettingsAction.CloseReport else SettingsAction.Navigate(page.parent))
     }
@@ -329,8 +358,8 @@ private fun PageContent(
             ClockPage(state.settings.appearance, state.systemIs24Hour, update)
         }
 
-        SettingsPage.AppIcons -> {
-            AppIconsPage(state.apps, state.settings, onAction)
+        SettingsPage.Icons -> {
+            IconsPage(state.apps, state.settings, onAction)
         }
 
         SettingsPage.Apps -> {
@@ -351,7 +380,14 @@ private fun PageContent(
         }
 
         SettingsPage.Calendar -> {
-            CalendarPage(state.settings.calendar, state.calendars.orEmpty(), state.calendarDenied, update, onAction)
+            CalendarPage(
+                state.settings.calendar,
+                state.calendars.orEmpty(),
+                state.calendarDenied,
+                state.calendarAccess,
+                update,
+                onAction,
+            )
         }
 
         SettingsPage.Notifications -> {
@@ -366,6 +402,10 @@ private fun PageContent(
 
         SettingsPage.Gestures -> {
             GesturesPage(state.settings.gestures, state.lockServiceOn, state.apps + state.hiddenApps, update, onAction)
+        }
+
+        SettingsPage.Search -> {
+            SearchPage(state.settings.gestures, update, onAction)
         }
 
         SettingsPage.LaunchPause -> {
@@ -407,7 +447,7 @@ private fun PageContent(
         }
 
         // Shown by SettingsRoute, which holds their state.
-        SettingsPage.Icons,
+        SettingsPage.IconStyle,
         SettingsPage.AppIconEditor,
         SettingsPage.WeatherPlace,
         SettingsPage.WeatherTap,
@@ -416,23 +456,24 @@ private fun PageContent(
     }
 }
 
-private val SettingsPage.title: Int
+/** The page's title, also its row on the main page and in the search (#105). */
+internal val SettingsPage.title: Int
     get() =
         when (this) {
             SettingsPage.Main -> R.string.settings_title
             SettingsPage.Appearance -> R.string.settings_appearance
+            SettingsPage.Wallpaper -> R.string.settings_wallpaper
             SettingsPage.Clock -> R.string.settings_clock
-            SettingsPage.Icons, SettingsPage.AppIconEditor -> R.string.settings_icons
-            SettingsPage.AppIcons -> R.string.icons_single_apps
+            SettingsPage.Icons, SettingsPage.IconStyle, SettingsPage.AppIconEditor -> R.string.settings_icons
             SettingsPage.Apps -> R.string.settings_apps
-            SettingsPage.Gestures, SettingsPage.GestureApp -> R.string.settings_gestures
-            SettingsPage.LaunchPause -> R.string.settings_launch_pause
-            SettingsPage.Notifications -> R.string.settings_notifications
-            SettingsPage.Calendar -> R.string.settings_calendar
             SettingsPage.Widget -> R.string.settings_widget
             SettingsPage.WidgetPicker -> R.string.widget_pick
-            SettingsPage.Wallpaper -> R.string.settings_wallpaper
             SettingsPage.Weather, SettingsPage.WeatherPlace, SettingsPage.WeatherTap -> R.string.weather_title
+            SettingsPage.Calendar -> R.string.settings_calendar
+            SettingsPage.Notifications -> R.string.settings_notifications
+            SettingsPage.Gestures, SettingsPage.GestureApp -> R.string.settings_gestures
+            SettingsPage.Search -> R.string.settings_home_search
+            SettingsPage.LaunchPause -> R.string.settings_launch_pause
             SettingsPage.Backup -> R.string.backup_title
             SettingsPage.About -> R.string.settings_about
             SettingsPage.Licenses -> R.string.licenses

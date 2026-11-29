@@ -55,7 +55,6 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutline
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutlineShape
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LaunchPauseSettings
-import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkyMode
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PauseLength
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
@@ -85,109 +84,34 @@ private fun Update.gestures(change: (Gestures) -> Gestures) = this { it.copy(ges
 /** The next value of an enum, wrapping around: for rows that cycle through their options. */
 private inline fun <reified T : Enum<T>> T.next(): T = enumValues<T>().let { it[(ordinal + 1) % it.size] }
 
+/**
+ * The main page (#105): the search, and while nothing is typed in it every page in its section ([SettingsMenu]), with
+ * a summary of what is set there.
+ */
 @Composable
 internal fun MainPage(
     state: SettingsState,
     onAction: (SettingsAction) -> Unit,
 ) {
-    val settings = state.settings
-    val appearance = settings.appearance
-
-    @Composable
-    fun Category(
-        page: SettingsPage,
-        title: Int,
-        subtitle: String,
-    ) = ListRow(stringResource(title), subtitle, { onAction(SettingsAction.Navigate(page)) })
-
-    Spacer(Modifier.height(16.dp))
-    Category(
-        SettingsPage.Appearance,
-        R.string.settings_appearance,
-        listOfNotNull(
-            stringResource(appearance.accent.label),
-            stringResource(R.string.scanlines).takeIf { appearance.scanlines },
-            stringResource(R.string.moving_sky_title).takeIf { appearance.movingSky.mode != MovingSkyMode.Off },
-        ).joinToString(" · "),
-    )
-    Category(
-        SettingsPage.Clock,
-        R.string.settings_clock,
-        clockFormatLabel(appearance.clockFormat, state.systemIs24Hour),
-    )
-    Category(SettingsPage.Icons, R.string.settings_icons, iconStyleName(settings.iconStyle))
-    Category(
-        SettingsPage.AppIcons,
-        R.string.icons_single_apps,
-        stringResource(R.string.icons_single_apps_summary, settings.iconOverrides.size),
-    )
-    Category(
-        SettingsPage.Apps,
-        R.string.settings_apps,
-        stringResource(R.string.settings_apps_summary, state.favorites.size, state.hiddenApps.size),
-    )
-    Category(SettingsPage.Gestures, R.string.settings_gestures, stringResource(R.string.settings_gestures_summary))
-    Category(SettingsPage.LaunchPause, R.string.settings_launch_pause, launchPauseSummary(settings.launchPause))
-    if (state.widget != null) {
-        Category(
-            SettingsPage.Widget,
-            R.string.settings_widget,
-            state.widget.label ?: stringResource(R.string.widget_none),
-        )
-    }
-    if (state.calendars != null) {
-        Category(
-            SettingsPage.Calendar,
-            R.string.settings_calendar,
-            stringResource(
-                if (settings.calendar.enabled) R.string.calendar_summary_on else R.string.calendar_summary_off,
-            ),
-        )
-    }
-    if (state.notificationAccess != null) {
-        Category(
-            SettingsPage.Notifications,
-            R.string.settings_notifications,
-            stringResource(
-                when {
-                    !settings.notifications.needsAccess -> {
-                        R.string.notifications_summary_off
-                    }
-
-                    // Never a silent failure: said here too, besides home and the page (#100).
-                    state.notificationAccess == NotificationAccess.NotGranted -> {
-                        R.string.notifications_summary_no_access
-                    }
-
-                    else -> {
-                        R.string.notifications_summary_on
-                    }
-                },
-            ),
-        )
-    }
-    Category(
-        SettingsPage.Wallpaper,
-        R.string.settings_wallpaper,
-        stringResource(if (appearance.skyFollowsSun) R.string.sky_follows_sun else appearance.sky.label),
-    )
-    Category(
-        SettingsPage.Weather,
-        R.string.weather_title,
-        stringResource(if (settings.weather.enabled) R.string.weather_on else R.string.weather_off),
-    )
-    Category(SettingsPage.Backup, R.string.backup_title, stringResource(R.string.backup_summary))
-    Category(
-        SettingsPage.About,
-        R.string.settings_about,
-        stringResource(R.string.settings_about_summary, state.appVersion),
-    )
-    if (state.canRunSetup) {
-        ListRow(
-            title = stringResource(R.string.settings_run_setup),
-            subtitle = stringResource(R.string.settings_run_setup_summary),
-            onClick = { onAction(SettingsAction.RunSetup) },
-        )
+    val offered = SettingsMenu.filter { it.offered(state) }
+    SettingsSearch(
+        initial = state.query,
+        entries = offered,
+        onQuery = { onAction(SettingsAction.Search(it)) },
+        onOpen = { onAction(SettingsAction.Navigate(it)) },
+    ) {
+        SettingsSection.entries.forEach { section ->
+            val rows = offered.filter { it.section == section }
+            if (rows.isEmpty()) return@forEach
+            SectionHeader(stringResource(section.title))
+            rows.forEach { entry ->
+                ListRow(
+                    title = stringResource(entry.page.title),
+                    subtitle = entry.summary(state),
+                    onClick = { onAction(SettingsAction.Navigate(entry.page)) },
+                )
+            }
+        }
     }
 }
 
@@ -332,15 +256,24 @@ internal fun ClockPage(
     )
 }
 
-/** Every app, those with their own icon first; a tap opens the editor for that app. */
+/**
+ * All app icons (#105): the style of all of them, which opens the editor, and every app, those with their own icon
+ * first (#14); a tap opens the editor for that app.
+ */
 @Composable
-internal fun AppIconsPage(
+internal fun IconsPage(
     apps: List<LauncherApp>,
     settings: Settings,
     onAction: (SettingsAction) -> Unit,
 ) {
     Column {
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(16.dp))
+        ListRow(
+            title = stringResource(R.string.icons_style_all),
+            subtitle = iconStyleName(settings.iconStyle),
+            onClick = { onAction(SettingsAction.Navigate(SettingsPage.IconStyle)) },
+        )
+        SectionHeader(stringResource(R.string.icons_single_apps))
         BasicText(stringResource(R.string.icons_single_apps_text), style = MutedStyle)
         Spacer(Modifier.height(8.dp))
         val (own, others) = apps.partition { settings.iconOverrideFor(it.key) != null }
@@ -423,7 +356,7 @@ private fun LauncherApp.displayLabel(): String =
 
 /** A 48 dp button showing a single [symbol]; [description] is what TalkBack reads. */
 @Composable
-private fun IconButton(
+internal fun IconButton(
     symbol: String,
     description: String,
     onClick: () -> Unit,
@@ -497,7 +430,22 @@ internal fun GesturesPage(
             )
         }
     }
-    SectionHeader(stringResource(R.string.search_section))
+    if (gestures.usesLock && lockServiceOn != null) {
+        LockServiceInfo(on = lockServiceOn, onTurnOn = { onAction(SettingsAction.TurnOnLockService) })
+    }
+}
+
+/**
+ * What the search on home finds besides apps (#69), and its "▲ Search" button (#90); a page of its own since #105,
+ * not among the gestures, where it was hard to find. Contacts ask for their permission first.
+ */
+@Composable
+internal fun SearchPage(
+    gestures: Gestures,
+    update: Update,
+    onAction: (SettingsAction) -> Unit,
+) {
+    Spacer(Modifier.height(16.dp))
     ToggleRow(
         title = stringResource(R.string.search_button),
         subtitle =
@@ -552,14 +500,11 @@ internal fun GesturesPage(
         on = stringResource(R.string.toggle_on),
         off = stringResource(R.string.toggle_off),
     )
-    if (gestures.usesLock && lockServiceOn != null) {
-        LockServiceInfo(on = lockServiceOn, onTurnOn = { onAction(SettingsAction.TurnOnLockService) })
-    }
 }
 
 /** "Off" while no app has a pause before it opens (#98), else how many have one and how long it is. */
 @Composable
-private fun launchPauseSummary(pause: LaunchPauseSettings): String =
+internal fun launchPauseSummary(pause: LaunchPauseSettings): String =
     if (pause.apps.isEmpty()) {
         stringResource(R.string.launch_pause_summary_off)
     } else {
@@ -809,13 +754,14 @@ internal fun WidgetPickerPage(
 
 /**
  * The next calendar event on home (#27): on/off (asking for the calendar permission when turned on), all-day events,
- * and which calendars.
+ * and which calendars. On without [access], it says so and asks again (#105).
  */
 @Composable
 internal fun CalendarPage(
     calendar: CalendarSettings,
     calendars: List<CalendarInfo>,
     denied: Boolean,
+    access: Boolean,
     update: Update,
     onAction: (SettingsAction) -> Unit,
 ) {
@@ -840,6 +786,15 @@ internal fun CalendarPage(
             style = MutedStyle,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
+    } else if (calendar.enabled && !access) {
+        // Taken back in Android's settings, or never given on this phone (an imported backup): never a silent
+        // failure, like the notification access (#100).
+        BasicText(
+            stringResource(R.string.calendar_no_access),
+            style = MutedStyle,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        TextButton(stringResource(R.string.calendar_allow), { onAction(SettingsAction.EnableCalendar) })
     }
     if (!calendar.enabled) return
     ToggleRow(
@@ -1087,6 +1042,11 @@ internal fun AboutPage(
             subtitle = stringResource(R.string.source_code_link),
             onClick = { onAction(SettingsAction.OpenSource) },
         )
+        ListRow(
+            title = stringResource(R.string.privacy),
+            subtitle = stringResource(R.string.privacy_summary),
+            onClick = { onAction(SettingsAction.OpenPrivacy) },
+        )
         state.coffee?.let { coffee ->
             ListRow(
                 title = stringResource(R.string.coffee_title),
@@ -1114,6 +1074,14 @@ internal fun AboutPage(
                 },
             onClick = { onAction(SettingsAction.Navigate(SettingsPage.CrashReports)) },
         )
+        // Rarely needed, so here rather than on the main page (#105).
+        if (state.canRunSetup) {
+            ListRow(
+                title = stringResource(R.string.settings_run_setup),
+                subtitle = stringResource(R.string.settings_run_setup_summary),
+                onClick = { onAction(SettingsAction.RunSetup) },
+            )
+        }
         IconTimings(state.neonTimings, state.pixelTimings)
     }
 }
@@ -1224,7 +1192,7 @@ internal fun CrashReportsPage(
 }
 
 @Composable
-private fun clockFormatLabel(
+internal fun clockFormatLabel(
     format: ClockFormat,
     systemIs24Hour: Boolean,
 ): String =
@@ -1251,7 +1219,7 @@ internal fun iconStyleName(setting: IconStyleSetting): String {
     return if (setting.custom == null) preset else stringResource(R.string.icons_custom, preset)
 }
 
-private val Accent.label: Int
+internal val Accent.label: Int
     get() =
         when (this) {
             Accent.Orange -> R.string.accent_orange
@@ -1283,7 +1251,7 @@ private fun SkyPhaseStrip(appearance: Appearance) {
     }
 }
 
-private val Sky.label: Int
+internal val Sky.label: Int
     get() =
         when (this) {
             Sky.Dusk -> R.string.sky_dusk

@@ -1,0 +1,102 @@
+package io.github.nobuddyorg.pixelbuddy.feature.settings
+
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** The main page's sections and the settings search (#105). */
+@RunWith(AndroidJUnit4::class)
+class SettingsMenuTest {
+    private val resources get() = ApplicationProvider.getApplicationContext<Application>().resources
+
+    private fun find(query: String) = searchSettings(searchItems(SettingsMenu, resources), query)
+
+    @Test
+    fun `every page is on the main page or opens from one that is`() {
+        val listed = SettingsMenu.map { it.page }.toSet()
+        (SettingsPage.entries - SettingsPage.Main).forEach { page ->
+            var at = page
+            while (at !in listed && at != SettingsPage.Main) at = at.parent
+            assertTrue(at in listed, "$page can't be reached from the main page")
+        }
+    }
+
+    @Test
+    fun `each page has one row, in the order of the sections, and Back goes from it to the main page`() {
+        val pages = SettingsMenu.map { it.page }
+        assertEquals(pages.distinct(), pages)
+        SettingsMenu.forEach { assertEquals(SettingsPage.Main, it.page.parent, "${it.page}") }
+        SettingsSection.entries.forEach { section -> assertTrue(SettingsMenu.any { it.section == section }) }
+        assertEquals(SettingsMenu.sortedBy { it.section }, SettingsMenu)
+    }
+
+    @Test
+    fun `the search finds a page by its title, where it is`() {
+        val weather = find("weather").first()
+
+        assertEquals("Weather", weather.label)
+        assertEquals("Home screen", weather.path)
+        assertEquals(SettingsPage.Weather, weather.page)
+    }
+
+    @Test
+    fun `the search finds the settings on a page by their title, with the page they are on`() {
+        val shadow = find("shadow").single()
+
+        assertEquals("Clock shadow", shadow.label)
+        assertEquals("Look · Clock & typography", shadow.path)
+        assertEquals(SettingsPage.Clock, shadow.page)
+        // A later word, like apps on home.
+        val silent = find("silent").single()
+        assertEquals("Ignore silent notifications", silent.label)
+        assertEquals(SettingsPage.Notifications, silent.page)
+    }
+
+    @Test
+    fun `the search finds a page by its keywords, the title shown`() {
+        val music = find("music").single()
+
+        assertEquals("Notifications & media", music.label)
+        assertEquals(SettingsPage.Notifications, music.page)
+        assertEquals(SettingsPage.Wallpaper, find("background").first().page)
+        assertEquals(SettingsPage.Calendar, find("appointment").first().page)
+    }
+
+    @Test
+    fun `pages that open from a page are found and opened directly`() {
+        assertEquals(SettingsPage.Licenses, find("licences").first().page)
+        assertEquals(SettingsPage.CrashReports, find("crash rep").first().page)
+        assertEquals("More · About", find("crash rep").first().path)
+    }
+
+    @Test
+    fun `nothing is found for nothing or for words no setting has`() {
+        assertEquals(emptyList(), find(""))
+        assertEquals(emptyList(), find("   "))
+        assertEquals(emptyList(), find("xylophone"))
+    }
+
+    @Test
+    fun `a page that isn't offered isn't found`() {
+        val items = searchItems(SettingsMenu.filter { it.page != SettingsPage.Widget }, resources)
+
+        assertEquals(emptyList(), searchSettings(items, "widget"))
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `in German it finds German words, accents forgiven`() {
+        val shadow = find("schatten").single()
+
+        assertEquals("Schatten der Uhr", shadow.label)
+        assertEquals("Aussehen · Uhr & Schrift", shadow.path)
+        assertEquals(SettingsPage.Notifications, find("Musik").first().page)
+        assertEquals(SettingsPage.Clock, find("textgrosse").first().page)
+        assertEquals(SettingsPage.About, find("Datenschutz").first().page)
+    }
+}

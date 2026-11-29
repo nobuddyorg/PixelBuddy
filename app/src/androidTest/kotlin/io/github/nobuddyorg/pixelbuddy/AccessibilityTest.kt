@@ -33,7 +33,7 @@ class AccessibilityTest {
     @Test
     fun theSettingsPagesPassTheChecks() {
         compose.onRoot().tryPerformAccessibilityChecks()
-        listOf("Appearance & themes", "Clock & typography", "Gestures", "Wallpaper & background").forEach { page ->
+        listOf("Colours & effects", "Clock & typography", "Gestures", "Sky & wallpaper", "App icons").forEach { page ->
             compose.onNodeWithText(page).performScrollTo().performClick()
             compose.onRoot().tryPerformAccessibilityChecks()
             compose.onNodeWithText("◄ Back").performClick()
@@ -43,6 +43,7 @@ class AccessibilityTest {
     @Test
     fun theIconEditorPassesTheChecks() {
         compose.onNodeWithText("App icons").performScrollTo().performClick()
+        compose.onNodeWithText("Style of all icons").performClick()
         compose.onRoot().tryPerformAccessibilityChecks()
     }
 }

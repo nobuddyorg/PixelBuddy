@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,14 +30,17 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
@@ -58,7 +62,8 @@ import kotlin.math.roundToInt
  *
  * Swiped aside, either way, it goes at once and [onHide] hides it until something new plays (#103); the music isn't
  * touched. It follows the finger and springs back if let go too early or flicked back (see [MediaSwipe]). Only
- * sideways: swipes up and down on it still reach home (search, shade). TalkBack has "Hide" for it.
+ * sideways: swipes up and down on it still reach home (search, shade). TalkBack has "Hide" for it. A long press
+ * beside the buttons [onLongClick]: its settings (#105), instead of home's long press.
  */
 @Composable
 internal fun MediaRow(
@@ -67,10 +72,14 @@ internal fun MediaRow(
     onAction: (MediaAction) -> Unit,
     onHide: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val description =
         listOf(nowPlaying.title, nowPlaying.artist).filter { it.isNotBlank() }.joinToString(", ")
     val hideLabel = stringResource(R.string.home_media_hide)
+    val settingsLabel = stringResource(R.string.home_open_its_settings)
+    val longClick by rememberUpdatedState(onLongClick)
+    val haptics = LocalHapticFeedback.current
     // Gone in the same frame, without waiting for the data to follow; anything new shows again.
     var hidden by remember(nowPlaying) { mutableStateOf(false) }
     val hide by rememberUpdatedState {
@@ -90,7 +99,18 @@ internal fun MediaRow(
                 .padding(top = 12.dp)
                 // Outside the layer: the touch area stays put while the row moves with the finger.
                 .swipeAside(offset, scope) { hide() }
-                .graphicsLayer {
+                .then(
+                    if (onLongClick != null) {
+                        Modifier.longPress {
+                            // Felt like the long press on the clock, the weather, the next event and the apps
+                            // (combinedClickable's own), which this detector doesn't give by itself.
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            longClick?.invoke()
+                        }
+                    } else {
+                        Modifier
+                    },
+                ).graphicsLayer {
                     translationX = offset.value
                     alpha = MediaSwipe.alpha(offset.value, size.width)
                 },
@@ -117,6 +137,12 @@ internal fun MediaRow(
                                 true
                             },
                         )
+                    if (onLongClick != null) {
+                        onLongClick(label = settingsLabel) {
+                            onLongClick()
+                            true
+                        }
+                    }
                 },
         ) {
             BasicText(
@@ -178,6 +204,20 @@ private fun Modifier.swipeAside(
             // In the same frame as the finger, not one behind (#87).
             scope.launch(start = CoroutineStart.UNDISPATCHED) { offset.snapTo(offset.value + dragAmount.x) }
         }
+    }
+
+/**
+ * [onLongPress] on a long press that isn't on a button (they take their touches first). The press is taken, so home's
+ * own long press (the settings) doesn't fire as well, and so is a tap. Drags still reach the swipe aside and home's
+ * swipes up and down, which don't wait for an untaken press.
+ */
+private fun Modifier.longPress(onLongPress: () -> Unit): Modifier =
+    pointerInput(Unit) {
+        detectTapGestures(
+            // Any press handler takes the press.
+            onPress = {},
+            onLongPress = { onLongPress() },
+        )
     }
 
 /** The media row's swipe aside (#103). Pure, so it is tested without drawing. */

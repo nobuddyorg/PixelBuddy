@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SetupStep
 import io.github.nobuddyorg.pixelbuddy.feature.home.HomeRoute
+import io.github.nobuddyorg.pixelbuddy.feature.home.HomeSettingsPage
 import io.github.nobuddyorg.pixelbuddy.feature.settings.KeepWallpaperInSync
 import io.github.nobuddyorg.pixelbuddy.feature.settings.SettingsPage
 import io.github.nobuddyorg.pixelbuddy.feature.settings.SetupRoute
@@ -57,9 +58,7 @@ class MainActivity : ComponentActivity() {
                             onEditIcon = { app -> openSettings(editIconOf = app.key.id) },
                             screenLock = LockService,
                             appNotifications = NotificationService,
-                            onOpenNotificationSettings = {
-                                openSettings(editIconOf = null, page = SettingsPage.Notifications)
-                            },
+                            onOpenSettingsAt = { at -> openSettings(editIconOf = null, page = at.page) },
                             mediaPlayback = container.mediaPlayback,
                             calendarSource = container.calendar,
                             homeWidgets = container.widgets,
@@ -102,7 +101,7 @@ class MainActivity : ComponentActivity() {
 
     private fun openSettings() = openSettings(editIconOf = null)
 
-    /** The settings; at [page] if given, e.g. the notification page from the access hint (#100). */
+    /** The settings; at [page] if given, e.g. from a long press on the clock (#105) or the access hint (#100). */
     private fun openSettings(
         editIconOf: String?,
         page: SettingsPage? = null,
@@ -123,5 +122,15 @@ class MainActivity : ComponentActivity() {
     companion object {
         internal fun isHomeIntent(intent: Intent): Boolean =
             intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)
+
+        /** The settings page home asks for (#105). */
+        internal val HomeSettingsPage.page: SettingsPage
+            get() =
+                when (this) {
+                    HomeSettingsPage.Clock -> SettingsPage.Clock
+                    HomeSettingsPage.Weather -> SettingsPage.Weather
+                    HomeSettingsPage.NextEvent -> SettingsPage.Calendar
+                    HomeSettingsPage.Notifications -> SettingsPage.Notifications
+                }
     }
 }

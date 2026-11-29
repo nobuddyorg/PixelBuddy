@@ -140,14 +140,17 @@ class IconEditorTest {
         }
     }
 
+    /** The editor of all icons, through the icons page (#105). */
     private fun showEditor() {
         showSettings()
-        compose.onNodeWithText("App icons").performClick()
+        compose.onNodeWithText("App icons").performScrollTo().performClick()
+        compose.onNodeWithText("Style of all icons").performClick()
     }
 
+    /** The editor of one app's icon, from the same page. */
     private fun showAppEditor(label: String) {
         showSettings()
-        compose.onNodeWithText("Icons for single apps").performScrollTo().performClick()
+        compose.onNodeWithText("App icons").performScrollTo().performClick()
         compose.onNodeWithText(label).performScrollTo().performClick()
     }
 
@@ -246,7 +249,8 @@ class IconEditorTest {
         Espresso.pressBack()
         compose.onNodeWithText("► Discard").performClick()
 
-        compose.onNodeWithText("Appearance & themes").assertIsDisplayed()
+        // Back on the icons page.
+        compose.onNodeWithText("Style of all icons").assertIsDisplayed()
         assertEquals(IconStyleSetting(), stored)
         assertEquals(0, changes)
     }
@@ -256,8 +260,10 @@ class IconEditorTest {
         showEditor()
 
         compose.onNodeWithText("◄ Back").performScrollTo().performClick()
+        compose.onNodeWithText("Style of all icons").assertIsDisplayed()
 
-        compose.onNodeWithText("Appearance & themes").assertIsDisplayed()
+        Espresso.pressBack()
+        compose.onNodeWithText("Colours & effects").assertIsDisplayed()
     }
 
     @Test
@@ -271,7 +277,7 @@ class IconEditorTest {
     }
 
     @Test
-    fun `the main page names the stored style`() {
+    fun `the main page and the icons page name the stored style`() {
         settings.value =
             settings.value.copy(iconStyle = IconStyleSetting.of(IconPreset.Neon).edited { it.copy(grid = 32) })
         compose.setContent {
@@ -285,6 +291,8 @@ class IconEditorTest {
         }
 
         compose.onNodeWithText("Custom (based on Neon)").assertIsDisplayed()
+        compose.onNodeWithText("App icons").performScrollTo().performClick()
+        compose.onNodeWithText("Custom (based on Neon)").assertIsDisplayed()
     }
 
     @Test
@@ -293,7 +301,7 @@ class IconEditorTest {
         compose.assertAccessible(48 * compose.density.density)
 
         compose.onNodeWithText("◄ Back").performScrollTo().performClick()
-        compose.onNodeWithText("Icons for single apps").performScrollTo().performClick()
+        compose.onNodeWithText("Style of all icons").assertIsDisplayed()
         compose.assertAccessible(48 * compose.density.density)
         compose.onNodeWithText("Maps").performScrollTo().performClick()
         compose.assertAccessible(48 * compose.density.density)
@@ -321,16 +329,16 @@ class IconEditorTest {
         compose.onNodeWithText("► Like all icons").performClick()
         assertNull(settings.value.iconOverrideFor(maps.key))
         assertEquals(2, changes)
-        compose.onNodeWithText("Icons for single apps").assertIsDisplayed()
+        compose.onNodeWithText("Icons for single apps".uppercase()).assertIsDisplayed()
     }
 
     @Test
     fun `apps with their own icon are listed first`() {
         settings.value = settings.value.withIconOverride(apps[4].key, IconChoice(IconStyleSetting.of(IconPreset.Mono)))
         showSettings()
-        compose.onNodeWithText("Apps with their own icon: 1").assertIsDisplayed()
+        compose.onNodeWithText("16-bit · 1 app with its own icon").assertIsDisplayed()
 
-        compose.onNodeWithText("Icons for single apps").performScrollTo().performClick()
+        compose.onNodeWithText("App icons").performScrollTo().performClick()
 
         compose.onNodeWithText("Own icon · Mono").assertIsDisplayed()
         compose.onAllNodesWithText("Like all icons")[0].assertIsDisplayed()
@@ -429,7 +437,8 @@ class IconEditorTest {
     fun `screenshot neon lines in German`() {
         settings.value = settings.value.copy(iconStyle = IconStyleSetting.of(IconPreset.NeonLines))
         showSettings()
-        compose.onNodeWithText("App-Symbole").performClick()
+        compose.onNodeWithText("App-Symbole").performScrollTo().performClick()
+        compose.onNodeWithText("Stil aller Symbole").performClick()
         compose.onRoot().captureRoboImage("IconEditor_neon_lines_de.png")
     }
 

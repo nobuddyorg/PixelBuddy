@@ -69,7 +69,7 @@ class SmokeTest {
             LONG_PRESS_STEPS,
         )
 
-        assertNotNull(device.wait(Until.findObject(By.text("Appearance & themes")), TIMEOUT_MS), "settings didn't open")
+        assertNotNull(device.wait(Until.findObject(By.text("Colours & effects")), TIMEOUT_MS), "settings didn't open")
     }
 
     @Test
@@ -97,7 +97,9 @@ class SmokeTest {
         )
         assertNotNull(device.wait(Until.findObject(By.text("App icons")), TIMEOUT_MS), "settings didn't open")
         device.findObject(By.text("App icons")).click()
+        device.wait(Until.findObject(By.text("Style of all icons")), TIMEOUT_MS).click()
         device.wait(Until.hasObject(By.textContains("Apply")), TIMEOUT_MS)
+        device.pressBack()
         device.pressBack()
         device.pressBack()
         device.pressHome()

@@ -37,6 +37,9 @@
     <string name="weather_location_none">Nicht festgelegt</string>
     <string name="weather_location_use_approximate">Ungefähren Standort verwenden</string>
     <string name="weather_location_denied">Standort nicht erlaubt. Suche stattdessen einen Ort.</string>
+    <string name="weather_location_no_access">Kein Zugriff auf den Standort, daher zeigt der Startbildschirm kein Wetter. Erlaube ihn oder wähle einen Ort.</string>
+    <string name="weather_location_allow">Standortzugriff erlauben</string>
+    <string name="weather_summary_no_access">An, aber kein Zugriff auf den Standort</string>
     <string name="weather_unit">Einheit</string>
     <string name="weather_unit_system">Automatisch (%1$s)</string>
     <string name="weather_tap">Tippen auf das Wetter</string>
@@ -49,7 +52,7 @@
     <string name="weather_search_failed">Suche nicht möglich. Prüfe die Verbindung.</string>
     <string name="weather_attribution">Wetterdaten von Open-Meteo.com</string>
     <string name="weather_attribution_licence">CC BY 4.0 · Orte: GeoNames</string>
-    <string name="settings_appearance">Aussehen &amp; Themen</string>
+    <string name="settings_appearance">Farben &amp; Effekte</string>
     <string name="settings_clock">Uhr &amp; Schrift</string>
     <string name="settings_icons">App-Symbole</string>
     <string name="settings_apps">Favoriten &amp; ausgeblendete Apps</string>
@@ -67,8 +70,31 @@
     <string name="launch_pause_length">Dauer</string>
     <string name="launch_pause_seconds">%1$d s</string>
     <string name="launch_pause_apps">Apps</string>
-    <string name="settings_wallpaper">Hintergrund</string>
+    <string name="settings_wallpaper">Himmel &amp; Hintergrund</string>
     <string name="settings_about_summary">Version %1$s · Lizenzen · Absturzberichte</string>
+
+    <string name="section_look">Aussehen</string>
+    <string name="section_home">Startbildschirm</string>
+    <string name="section_behaviour">Verhalten</string>
+    <string name="section_more">Mehr</string>
+    <string name="settings_search_hint">Einstellungen durchsuchen</string>
+    <string name="settings_search_clear">Suche leeren</string>
+    <string name="settings_search_empty">Keine Einstellung gefunden</string>
+    <string name="settings_search_summary">Verknüpfungen, Kontakte, Web</string>
+    <string name="keywords_appearance">Akzent, Farbe, Thema, Röhre, CRT, Animation, Sterne, Mond, Sternschnuppe, Satellit</string>
+    <string name="keywords_wallpaper">Hintergrund, Wallpaper, Sperrbildschirm, Verlauf, Sonnenaufgang, Sonnenuntergang, Nacht, Dämmerung</string>
+    <string name="keywords_clock">Zeit, Uhrzeit, 12 h, 24 h, Schrift, Größe, Alphabet, Buchstaben, zuletzt</string>
+    <string name="keywords_icons">Pixel, Neon, 8-Bit, 16-Bit, Stil, Editor, Bild, Foto, Palette, Icons</string>
+    <string name="keywords_apps">ausblenden, einblenden, Reihenfolge, sortieren, umbenennen, Name, Arbeit</string>
+    <string name="keywords_widget">App-Widget, Höhe, unter, über</string>
+    <string name="keywords_weather">Temperatur, Celsius, Fahrenheit, Ort, Stadt, Standort, Open-Meteo, Vorhersage</string>
+    <string name="keywords_calendar">Kalender, Termin, Besprechung, Ereignis, Geburtstag</string>
+    <string name="keywords_notifications">Musik, Podcast, Player, Wiedergabe, Pause, Punkte, Badges</string>
+    <string name="keywords_gestures">wischen, doppelt tippen, lange drücken, Bildschirm sperren, sperren, App öffnen</string>
+    <string name="keywords_search">finden, Verknüpfungen, Kontakte, Web, Google</string>
+    <string name="keywords_launch_pause">Verzögerung, atmen, warten, achtsam, Ablenkung</string>
+    <string name="keywords_backup">Export, Import, Sicherung, Backup, wiederherstellen, Datei, Google Drive, neues Telefon, umziehen</string>
+    <string name="keywords_about">Version, Hilfe, Einrichtung, Lizenzen, Datenschutz, spenden, unterstützen, Kaffee, GitHub, Quellcode</string>
 
     <string name="accent_title">Akzentfarbe</string>
     <string name="accent_orange">Orange</string>
@@ -192,9 +218,12 @@
     <string name="widget_setup_unavailable">Die Einrichtung dieses Widgets lässt sich nicht aus PixelBuddy öffnen, daher wurde es nicht hinzugefügt.</string>
     <string name="calendar_summary_on">Aus deinem Kalender</string>
     <string name="calendar_summary_off">Aus</string>
+    <string name="calendar_summary_no_access">An, aber kein Zugriff auf den Kalender</string>
     <string name="calendar_next_event">Nächster Termin unter dem Datum</string>
     <string name="calendar_next_event_summary">In den nächsten 24 Stunden; antippen öffnet ihn. Der Kalender bleibt auf dem Telefon.</string>
     <string name="calendar_denied">Ohne Zugriff auf den Kalender gibt es keinen Termin anzuzeigen. Du kannst ihn in den Android-Einstellungen → Apps → PixelBuddy → Berechtigungen erlauben.</string>
+    <string name="calendar_no_access">Kein Zugriff auf den Kalender, daher zeigt der Startbildschirm keinen Termin.</string>
+    <string name="calendar_allow">Kalenderzugriff erlauben</string>
     <string name="calendar_all_day">Ganztägige Termine</string>
     <string name="calendar_all_day_summary">Geburtstage, Feiertage und andere Termine ohne Uhrzeit</string>
     <string name="calendar_calendars">Kalender</string>
@@ -222,7 +251,7 @@
     <string name="notification_access_dialog_text">Benachrichtigungspunkte und Mediensteuerung brauchen den Benachrichtigungszugriff von Android. Schalte ihn auf dem nächsten Bildschirm für PixelBuddy ein. PixelBuddy hält Benachrichtigungen nur im Speicher, solange sie angezeigt werden: Sie werden nie gespeichert, protokolliert oder gesendet.</string>
     <string name="notification_access_dialog_later">Nicht jetzt</string>
     <string name="gesture_double_tap">Doppelt auf freie Fläche tippen</string>
-    <string name="search_section">Suche</string>
+    <string name="settings_home_search">Suche auf dem Startbildschirm</string>
     <string name="search_button">„▲ Suchen“ unten anzeigen</string>
     <string name="search_button_summary">Aus: Die Geste öffnet die Suche weiterhin</string>
     <string name="search_button_forced">Trotzdem sichtbar: Keine Geste öffnet die Suche</string>
@@ -273,6 +302,8 @@
     <string name="wallpaper_sync_summary">Setzt den Himmel bei jeder Änderung neu als Hintergrundbild, auch einen Himmel, der dem Sonnenstand folgt (beim Zurückkehren zum Startbildschirm).</string>
 
     <string name="source_code">Quellcode</string>
+    <string name="privacy">Datenschutz</string>
+    <string name="privacy_summary">Was PixelBuddy nutzt und warum</string>
     <string name="coffee_title">Spendier mir einen Kaffee ☕</string>
     <string name="coffee_through_play">Über Google Play</string>
     <string name="coffee_text">Ein Kaffee ist ein kleines Dankeschön an den Entwickler. Er schaltet nichts frei: Alle Funktionen bleiben kostenlos.</string>
@@ -360,7 +391,11 @@
     <string name="icons_image_empty">Das Bild ist vollständig durchsichtig.</string>
     <string name="icons_reset_global">Wie alle Symbole</string>
     <string name="icons_single_apps">Symbole einzelner Apps</string>
-    <string name="icons_single_apps_summary">Apps mit eigenem Symbol: %1$d</string>
+    <string name="icons_style_all">Stil aller Symbole</string>
+    <plurals name="icons_summary_own">
+        <item quantity="one">%1$s · %2$d App mit eigenem Symbol</item>
+        <item quantity="other">%1$s · %2$d Apps mit eigenem Symbol</item>
+    </plurals>
     <string name="icons_single_apps_text">Gib einer App einen eigenen Stil oder ein eigenes Bild. Das gilt vor dem Stil aller Symbole.</string>
     <string name="icons_app_own">Eigenes Symbol</string>
     <string name="icons_app_global">Wie alle Symbole</string>

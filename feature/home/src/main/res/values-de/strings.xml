@@ -37,6 +37,7 @@
     <string name="home_open_alarms">Wecker öffnen</string>
     <string name="home_open_calendar">Kalender öffnen</string>
     <string name="home_open_battery">Akkuverbrauch öffnen</string>
+    <string name="home_open_its_settings">Einstellungen dazu öffnen</string>
     <string name="home_battery">Akku %1$s</string>
     <string name="home_battery_charging">Akku %1$s, wird geladen</string>
     <string name="home_battery_full">Akku voll</string>

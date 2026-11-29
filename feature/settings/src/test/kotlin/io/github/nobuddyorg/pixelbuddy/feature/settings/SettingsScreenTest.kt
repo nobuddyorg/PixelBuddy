@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -34,6 +35,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
@@ -69,7 +71,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconChoice
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconSize
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyleSetting
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutline
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutlineShape
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
@@ -93,6 +97,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetProvider
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
+import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -201,8 +206,11 @@ class SettingsScreenTest {
         )
     }
 
-    private class FakeCalendar : CalendarSource {
-        override fun hasAccess() = true
+    /** The phone's calendars; [access] is the calendar permission as Android has it. */
+    private class FakeCalendar(
+        var access: Boolean = true,
+    ) : CalendarSource {
+        override fun hasAccess() = access
 
         override suspend fun calendars() =
             listOf(CalendarInfo(1, "Family", "me@example.org", 0), CalendarInfo(2, "Work", "me@example.org", 0))
@@ -273,25 +281,46 @@ class SettingsScreenTest {
     // Main page and navigation
 
     @Test
-    fun `the main page lists every category and Back returns to it`() {
+    fun `the main page lists every category in its section and Back returns to it`() {
         showRoute()
 
         listOf(
-            "Appearance & themes",
+            "LOOK",
+            "Colours & effects",
+            "Sky & wallpaper",
             "Clock & typography",
             "App icons",
+            "HOME SCREEN",
             "Favorites & hidden apps",
-            "Gestures",
-            "Wallpaper & background",
             "Weather",
+            "BEHAVIOUR",
+            "Gestures",
+            "Search on home",
+            "Pause before opening",
+            "MORE",
+            "Back up & move",
             "About",
         ).forEach { compose.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
         compose.onNodeWithText("Version 1.2.3 · Licences · Crash reports").assertIsDisplayed()
+        // In order, one after the other.
+        val tops =
+            listOf("LOOK", "App icons", "HOME SCREEN", "Weather", "BEHAVIOUR", "Pause before opening", "MORE", "About")
+                .map {
+                    compose
+                        .onNodeWithText(it)
+                        .fetchSemanticsNode()
+                        .positionInRoot.y
+                }
+        assertEquals(tops.sorted(), tops)
+        // Without their features, their rows are left out; the setup is in About now (#105).
+        listOf("Widget", "Next event", "Notifications & media", "Run setup again").forEach {
+            compose.onNodeWithText(it).assertDoesNotExist()
+        }
 
         open("Gestures")
         compose.onNodeWithText("Swipe up").assertIsDisplayed()
         Espresso.pressBack()
-        compose.onNodeWithText("Appearance & themes").assertIsDisplayed()
+        compose.onNodeWithText("Colours & effects").assertIsDisplayed()
 
         open("About")
         open("Licences")
@@ -313,9 +342,105 @@ class SettingsScreenTest {
             )
         }
 
+        compose.onNodeWithText("About").performScrollTo().performClick()
         compose.onNodeWithText("Run setup again").performScrollTo().performClick()
 
         assertEquals(1, runs)
+    }
+
+    @Test
+    fun `the sections are headings for TalkBack`() {
+        showPage(SettingsPage.Main)
+
+        listOf("LOOK", "HOME SCREEN", "BEHAVIOUR", "MORE").forEach {
+            compose
+                .onNodeWithText(it)
+                .performScrollTo()
+                .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        }
+    }
+
+    // Settings search (#105)
+
+    private val searchField get() = compose.onNode(hasSetTextAction())
+
+    @Test
+    fun `the search finds a setting and opens its page, Back returns to what it found and then empties it`() {
+        showRoute()
+
+        searchField.performTextInput("shadow")
+        compose.onNodeWithText("LOOK").assertDoesNotExist()
+        compose.onNodeWithText("Look · Clock & typography").assertIsDisplayed()
+        compose.onNodeWithText("Clock shadow").performClick()
+
+        compose.onNodeWithText("Clock format").assertIsDisplayed()
+        Espresso.pressBack()
+        compose.onNodeWithText("Clock shadow").assertIsDisplayed()
+        searchField.assert(hasText("shadow"))
+
+        Espresso.pressBack()
+        compose.onNodeWithText("LOOK").assertIsDisplayed()
+        compose.onNodeWithText("Clock shadow").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the search finds pages by more words, sub-pages directly, and Enter opens the first`() {
+        showRoute()
+
+        searchField.performTextInput("crash")
+        compose.onNodeWithText("Crash reports").assertIsDisplayed()
+        compose.onNodeWithText("More · About").assertIsDisplayed()
+        searchField.performImeAction()
+
+        compose.onNodeWithText("Reports stay on this phone", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("◄ Back").performClick()
+        compose.onNodeWithText("Source code").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the search says when it finds nothing, also for pages that aren't offered, and ✕ empties it`() {
+        showRoute()
+
+        searchField.performTextInput("appointment")
+        compose.onNodeWithText("No setting found").assertIsDisplayed()
+
+        compose.onNodeWithContentDescription("Clear the search").performClick()
+        compose.onNodeWithText("No setting found").assertDoesNotExist()
+        compose.onNodeWithText("LOOK").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Clear the search").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the search finds a page that is offered`() {
+        showRoute(calendarSource = FakeCalendar())
+
+        searchField.performTextInput("appointment")
+        compose.onNodeWithText("Next event").performClick()
+
+        compose.onNodeWithText("Next event under the date").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the search is accessible`() {
+        showRoute()
+        searchField.performTextInput("size")
+
+        compose.assertAccessible(48 * compose.density.density)
+    }
+
+    @Test
+    fun `screenshot the search`() {
+        showPage(SettingsPage.Main, sampleState.copy(query = "size"))
+        compose.onNodeWithText("Clock size").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("SettingsScreen_search.png")
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `screenshot the search in German`() {
+        showPage(SettingsPage.Main, sampleState.copy(query = "größe"))
+        compose.onNodeWithText("Größe der Uhr").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("Settings_de_Main_search.png")
     }
 
     // Appearance
@@ -323,7 +448,7 @@ class SettingsScreenTest {
     @Test
     fun `accent and scanlines apply at once`() {
         showRoute()
-        open("Appearance & themes")
+        open("Colours & effects")
 
         compose.onNodeWithContentDescription("Pink").performClick()
         assertEquals(Accent.Pink, settings.value.appearance.accent)
@@ -341,7 +466,7 @@ class SettingsScreenTest {
     @Test
     fun `the moving sky is off until chosen, then mode, speed and elements apply at once`() {
         showRoute()
-        open("Appearance & themes")
+        open("Colours & effects")
         compose.onNodeWithText("The sky stays still.").performScrollTo().assertIsDisplayed()
         // Off: nothing more to set.
         compose.onNodeWithText("Speed").assertDoesNotExist()
@@ -810,7 +935,7 @@ class SettingsScreenTest {
     @Test
     fun `the search's sources can be switched, contacts after the permission`() {
         showRoute()
-        open("Gestures")
+        open("Search on home")
 
         compose.onNodeWithText("Shortcuts in the search").performScrollTo().performClick()
         assertFalse(settings.value.gestures.searchShortcuts)
@@ -828,7 +953,7 @@ class SettingsScreenTest {
     @Test
     fun `the search button can be hidden while a gesture opens the search`() {
         showRoute()
-        open("Gestures")
+        open("Search on home")
         compose.onNodeWithText("Off: the gesture still opens the search").performScrollTo().assertIsDisplayed()
 
         compose.onNodeWithText("Show “▲ Search” at the bottom").performScrollTo().performClick()
@@ -845,7 +970,7 @@ class SettingsScreenTest {
     @Test
     fun `web search in the search can be switched off`() {
         showRoute()
-        open("Gestures")
+        open("Search on home")
         assertTrue(settings.value.gestures.webSearch)
 
         compose.onNodeWithText("Web search").performScrollTo().performClick()
@@ -986,6 +1111,53 @@ class SettingsScreenTest {
 
         compose.onNodeWithText("Next event under the date").performScrollTo().performClick()
         assertFalse(settings.value.calendar.enabled)
+    }
+
+    @Test
+    fun `a calendar access taken back says so on its row and page, and can be allowed again (#105)`() {
+        settings.value = Settings(calendar = CalendarSettings(enabled = true))
+        val calendar = FakeCalendar()
+        showRoute(calendarSource = calendar)
+        compose.onNodeWithText("From your calendar").performScrollTo().assertIsDisplayed()
+
+        // Taken back in Android's settings while PixelBuddy was away.
+        calendar.access = false
+        leaveAndReturn()
+        compose.onNodeWithText("On, but no calendar access").performScrollTo().assertIsDisplayed()
+        open("Next event")
+        compose.onNodeWithText("No calendar access, so home shows no event.").assertIsDisplayed()
+
+        shadowOf(app).grantPermissions(Manifest.permission.READ_CALENDAR)
+        calendar.access = true
+        compose.onNodeWithText("Allow calendar access", substring = true).performClick()
+
+        compose.onNodeWithText("No calendar access, so home shows no event.").assertDoesNotExist()
+        compose.onNodeWithText("Allow calendar access", substring = true).assertDoesNotExist()
+        assertTrue(settings.value.calendar.enabled)
+        Espresso.pressBack()
+        compose.onNodeWithText("From your calendar").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `without the calendar access, the next event off says nothing about it`() {
+        val calendar = FakeCalendar(access = false)
+        showRoute(calendarSource = calendar, startPage = SettingsPage.Calendar)
+
+        compose.onNodeWithText("No calendar access", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("◄ Back").performClick()
+        compose.onNodeWithText("On, but no calendar access").assertDoesNotExist()
+    }
+
+    @Test
+    fun `screenshot calendar without access`() {
+        showPage(
+            SettingsPage.Calendar,
+            sampleState.copy(
+                settings = sampleState.settings.copy(calendar = CalendarSettings(enabled = true)),
+                calendarAccess = false,
+            ),
+        )
+        compose.onRoot().captureRoboImage("SettingsScreen_calendar_no_access.png")
     }
 
     @Test
@@ -1280,7 +1452,7 @@ class SettingsScreenTest {
 
         compose.onNodeWithText("Notification dots").assertIsDisplayed()
         Espresso.pressBack()
-        compose.onNodeWithText("Appearance & themes").assertIsDisplayed()
+        compose.onNodeWithText("Colours & effects").assertIsDisplayed()
     }
 
     @Test
@@ -1386,7 +1558,7 @@ class SettingsScreenTest {
     @Test
     fun `sky and dithering apply at once`() {
         showRoute()
-        open("Wallpaper & background")
+        open("Sky & wallpaper")
 
         compose.onNodeWithContentDescription("Forest").performClick()
         assertEquals(Sky.Forest, settings.value.appearance.sky)
@@ -1397,7 +1569,7 @@ class SettingsScreenTest {
     @Test
     fun `the sky can follow the sun instead of a fixed gradient`() {
         showRoute()
-        open("Wallpaper & background")
+        open("Sky & wallpaper")
         compose
             .onNodeWithText(
                 "From your time zone. Pick a weather place for exact times.",
@@ -1417,7 +1589,7 @@ class SettingsScreenTest {
     fun `with a weather place the sun follows that place`() {
         settings.value = Settings(weather = WeatherSettings(place = berlin))
         showRoute()
-        open("Wallpaper & background")
+        open("Sky & wallpaper")
 
         compose
             .onNodeWithText("Sunrise and sunset at your weather place")
@@ -1427,7 +1599,7 @@ class SettingsScreenTest {
     @Test
     fun `the sky can become the lock screen wallpaper only`() {
         showRoute()
-        open("Wallpaper & background")
+        open("Sky & wallpaper")
 
         compose.onNodeWithText("► Lock screen").performScrollTo().performClick()
 
@@ -1441,7 +1613,7 @@ class SettingsScreenTest {
     fun `a sky that follows the sun can change four times a day and have dark nights`() {
         settings.value = settings.value.copy(appearance = settings.value.appearance.copy(skyFollowsSun = true))
         showRoute()
-        open("Wallpaper & background")
+        open("Sky & wallpaper")
 
         compose.onNodeWithText("Changes per day").performScrollTo()
         compose.onNodeWithText("4").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
@@ -1454,7 +1626,7 @@ class SettingsScreenTest {
     @Test
     fun `the wallpaper can be kept in sync with the sky`() {
         showRoute()
-        open("Wallpaper & background")
+        open("Sky & wallpaper")
         assertEquals(WallpaperSync.Off, settings.value.appearance.wallpaperSync)
 
         compose.onNodeWithText("Keep in sync").performScrollTo()
@@ -1466,7 +1638,7 @@ class SettingsScreenTest {
     @Test
     fun `the sky can become the wallpaper of both screens`() {
         showRoute()
-        open("Wallpaper & background")
+        open("Sky & wallpaper")
 
         compose.onNodeWithText("► Both").performScrollTo().performClick()
 
@@ -1482,7 +1654,7 @@ class SettingsScreenTest {
     fun `a phone that doesn't allow wallpapers says so`() {
         shadowOf(WallpaperManager.getInstance(app)).setIsSetWallpaperAllowed(false)
         showRoute()
-        open("Wallpaper & background")
+        open("Sky & wallpaper")
 
         compose.onNodeWithText("► Home screen").performScrollTo().performClick()
 
@@ -1550,6 +1722,85 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `the approximate location without its permission says so on its row and page, and can be allowed (#105)`() {
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        weather { WeatherSettings(enabled = true, approximateLocation = true) }
+        showRoute()
+        val missing = "No location access, so home shows no weather. Allow it, or choose a place."
+        compose.onNodeWithText("On, but no location access").assertDoesNotExist()
+
+        // Taken back in Android's settings while PixelBuddy was away.
+        shadowOf(app).denyPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        leaveAndReturn()
+        compose.onNodeWithText("On, but no location access").performScrollTo().assertIsDisplayed()
+        open("Weather")
+        compose.onNodeWithText(missing).assertIsDisplayed()
+
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        compose.onNodeWithText("Allow location access", substring = true).performClick()
+
+        compose.onNodeWithText(missing).assertDoesNotExist()
+        assertTrue(settings.value.weather.approximateLocation)
+        Espresso.pressBack()
+        compose.onNodeWithText("On, but no location access").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a place by name needs no location permission`() {
+        weather { WeatherSettings(enabled = true, place = berlin) }
+        showRoute()
+
+        compose.onNodeWithText("On, but no location access").assertDoesNotExist()
+        open("Weather")
+        compose.onNodeWithText("No location access", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `screenshot weather without location access`() {
+        showPage(
+            SettingsPage.Weather,
+            sampleState.copy(
+                weather =
+                    WeatherOptions(
+                        WeatherSettings(enabled = true, approximateLocation = true),
+                        locationAccess = false,
+                    ),
+            ),
+        )
+        compose.onRoot().captureRoboImage("SettingsScreen_weather_no_access.png")
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `screenshot the missing permissions in German`() {
+        val state =
+            sampleState.copy(
+                settings =
+                    sampleState.settings.copy(
+                        calendar = CalendarSettings(enabled = true),
+                        weather = WeatherSettings(enabled = true, approximateLocation = true),
+                    ),
+                weather =
+                    WeatherOptions(
+                        WeatherSettings(enabled = true, approximateLocation = true),
+                        locationAccess = false,
+                    ),
+                calendars = emptyList(),
+                calendarAccess = false,
+            )
+        var page by mutableStateOf(SettingsPage.Calendar)
+        compose.setContent { SettingsScreen(page, state, onAction = {}, zone = ZoneOffset.UTC) }
+        compose.onRoot().captureRoboImage("Settings_de_Calendar_no_access.png")
+        page = SettingsPage.Weather
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("Settings_de_Weather_no_access.png")
+        page = SettingsPage.Main
+        compose.onNodeWithText("An, aber kein Zugriff auf den Kalender").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("An, aber kein Zugriff auf den Standort").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("Settings_de_Main_no_access.png")
+    }
+
+    @Test
     fun `the unit cycles through automatic, Celsius and Fahrenheit`() {
         weather { WeatherSettings(enabled = true, place = berlin) }
         showRoute()
@@ -1602,6 +1853,19 @@ class SettingsScreenTest {
         compose.onNodeWithText("Source code").performClick()
 
         assertEquals("https://github.com/nobuddyorg/PixelBuddy", shadowOf(app).nextStartedActivity.dataString)
+    }
+
+    @Test
+    fun `the privacy link opens PRIVACY_md`() {
+        showRoute()
+        open("About")
+
+        compose.onNodeWithText("Privacy").performScrollTo().performClick()
+
+        assertEquals(
+            "https://github.com/nobuddyorg/PixelBuddy/blob/main/PRIVACY.md",
+            shadowOf(app).nextStartedActivity.dataString,
+        )
     }
 
     @Test
@@ -1822,7 +2086,7 @@ class SettingsScreenTest {
     @Test
     fun `every settings page is accessible`() {
         val pages =
-            SettingsPage.entries - listOf(SettingsPage.Icons, SettingsPage.AppIconEditor) -
+            SettingsPage.entries - listOf(SettingsPage.IconStyle, SettingsPage.AppIconEditor) -
                 listOf(SettingsPage.WeatherPlace, SettingsPage.WeatherTap, SettingsPage.GestureApp)
         var page by mutableStateOf(SettingsPage.Main)
         compose.setContent { SettingsScreen(page, sampleState.copy(apps = sampleState.favorites), onAction = {}) }
@@ -1838,7 +2102,7 @@ class SettingsScreenTest {
     @Config(qualifiers = "+de")
     fun `screenshot every settings page in German`() {
         val pages =
-            SettingsPage.entries - listOf(SettingsPage.Icons, SettingsPage.AppIconEditor) -
+            SettingsPage.entries - listOf(SettingsPage.IconStyle, SettingsPage.AppIconEditor) -
                 listOf(SettingsPage.WeatherPlace, SettingsPage.WeatherTap, SettingsPage.GestureApp)
         var page by mutableStateOf(SettingsPage.Main)
         val state =
@@ -1899,7 +2163,7 @@ class SettingsScreenTest {
     @Config(qualifiers = "+de")
     fun `screenshot German`() {
         showPage(SettingsPage.Main)
-        compose.onNodeWithText("Aussehen & Themen").assertIsDisplayed()
+        compose.onNodeWithText("Farben & Effekte").assertIsDisplayed()
         compose.onRoot().captureRoboImage("SettingsScreen_de.png")
     }
 
@@ -1943,6 +2207,30 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `screenshot icons`() {
+        val maps = launcherApp("Maps")
+        showPage(
+            SettingsPage.Icons,
+            sampleState.copy(
+                apps = sampleState.favorites,
+                settings =
+                    sampleState.settings.withIconOverride(
+                        maps.key,
+                        IconChoice(IconStyleSetting.of(IconPreset.NeonLines)),
+                    ),
+            ),
+        )
+        compose.onNodeWithText("Own icon · Neon lines").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("SettingsScreen_icons.png")
+    }
+
+    @Test
+    fun `screenshot the search page`() {
+        showPage(SettingsPage.Search)
+        compose.onRoot().captureRoboImage("SettingsScreen_search_page.png")
+    }
+
+    @Test
     fun `screenshot gestures`() {
         showPage(SettingsPage.Gestures)
         compose.onRoot().captureRoboImage("SettingsScreen_gestures.png")
@@ -1957,7 +2245,7 @@ class SettingsScreenTest {
                 lockServiceOn = false,
             ),
         )
-        // Below the six gestures and the search: down to the end of the lock service's section.
+        // Below the six gestures: down to the end of the lock service's section.
         compose.onNodeWithText("There, open Installed apps", substring = true).performScrollTo()
         compose.onNodeWithText("LOCK SERVICE").assertIsDisplayed()
         compose.onRoot().captureRoboImage("SettingsScreen_gestures_lock.png")

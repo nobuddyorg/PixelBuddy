@@ -30,10 +30,12 @@ private fun collect(
             SemanticsActions.OnLongClick in config ||
             SemanticsActions.SetProgress in config
     if (interactive) {
+        // An empty text field is named by its hint.
         val label =
             config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString().orEmpty() +
                 config.getOrNull(SemanticsProperties.Text)?.joinToString().orEmpty() +
-                config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
+                config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty() +
+                config.getOrNull(SemanticsProperties.HintText).orEmpty()
         val name = label.ifBlank { config.getOrNull(SemanticsProperties.PaneTitle).orEmpty() }
         if (name.isBlank()) problems += "Node #${node.id} can be used but has no name for TalkBack"
         val size = node.size

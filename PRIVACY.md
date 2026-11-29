@@ -35,10 +35,10 @@ When weather is on, PixelBuddy talks only to [Open-Meteo](https://open-meteo.com
 Nothing else is sent: no device identifiers, no app list, no account. Open-Meteo's own privacy policy applies to
 those requests: <https://open-meteo.com/en/terms>.
 
-The **moving sky** (Settings → Appearance & themes, off by default) makes no requests of its own: it uses the weather
+The **moving sky** (Settings → Colours & effects, off by default) makes no requests of its own: it uses the weather
 report already on the phone while the weather is on, and works out the moon's phase from the date.
 
-**Web search** in the search (Settings → Gestures, on by default) makes no request either: only when you tap
+**Web search** in the search (Settings → Search on home, on by default) makes no request either: only when you tap
 "Search the web for …" (or press Enter with no matching app) is the text you typed handed to your phone's web
 search app, or else your browser. That app's own privacy policy applies.
 
@@ -118,15 +118,16 @@ record when you open apps or for how long, and the pause is only a screen in Pix
 
 ### Contacts in the search (optional)
 
-Settings → Gestures → "Contacts in the search" lets the search find contacts by name. It is off until you turn it
-on, and Android asks you for the contacts permission at that moment.
+Settings → Search on home → "Contacts in the search" lets the search find contacts by name. It is off until you turn
+it on, and Android asks you for the contacts permission at that moment.
 
 - PixelBuddy asks the phone's contacts for names matching what you type, only while the search is open.
 - Nothing is stored, logged or sent; the names are only on screen.
 - Tapping a contact opens it in your contacts app.
 
 The search's shortcuts and settings pages come from the phone itself (the apps' shortcuts, Android's settings
-screens) and need no permission.
+screens) and need no permission. The search on PixelBuddy's own settings page only looks through the names of its
+settings, on the phone.
 
 ## Buy me a coffee (optional)
 
