@@ -10,6 +10,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,6 +55,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelFont
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 // Settings building blocks in the pixel font. Accent-coloured parts follow the user's accent at once.
@@ -227,7 +229,7 @@ internal fun OptionRow(
     }
 }
 
-/** A row of square colour choices; [label] names each for TalkBack. */
+/** A row of square colour choices, one group for TalkBack; [label] names each. */
 @Composable
 internal fun <T> SwatchRow(
     options: List<T>,
@@ -240,7 +242,12 @@ internal fun <T> SwatchRow(
         Box(Modifier.size(32.dp).background(color(option)))
     },
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = modifier.padding(vertical = 8.dp)) {
+    // In more lines when they don't fit in one, like the text colours (#110).
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = modifier.padding(vertical = 8.dp).selectableGroup(),
+    ) {
         options.forEach { option ->
             val description = label(option)
             val isSelected = option == selected
@@ -308,52 +315,121 @@ internal fun PixelSlider(
     onChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val change by rememberUpdatedState(onChange)
-    val steps = range.last - range.first
-    val accent = PixelBuddyTheme.style.accent
     Column(modifier.padding(vertical = 8.dp)) {
         Row {
             BasicText(label, style = BodyStyle, modifier = Modifier.weight(1f))
-            BasicText(valueText, style = BodyStyle.copy(color = accent))
+            BasicText(valueText, style = BodyStyle.copy(color = PixelBuddyTheme.style.accent))
         }
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .pointerInput(range) {
-                        fun set(x: Float) {
-                            change(range.first + (x / size.width * steps).roundToInt().coerceIn(0, steps))
-                        }
-                        detectTapGestures { set(it.x) }
-                    }.pointerInput(range) {
-                        fun set(x: Float) {
-                            change(range.first + (x / size.width * steps).roundToInt().coerceIn(0, steps))
-                        }
-                        detectHorizontalDragGestures { pointer, _ -> set(pointer.position.x) }
-                    }.semantics {
-                        contentDescription = label
-                        stateDescription = valueText
-                        progressBarRangeInfo =
-                            ProgressBarRangeInfo(
-                                value.toFloat(),
-                                range.first.toFloat()..range.last.toFloat(),
-                                steps = maxOf(0, steps - 1),
-                            )
-                        setProgress { target ->
-                            change(target.roundToInt().coerceIn(range))
-                            true
-                        }
-                    }.drawBehind {
-                        val block = 4.dp.toPx()
-                        val top = (size.height - block * 2) / 2
-                        val filled = if (steps == 0) 1f else (value - range.first).toFloat() / steps
-                        drawRect(MutedTextColor.copy(alpha = 0.4f), Offset(0f, top), Size(size.width, block * 2))
-                        drawRect(accent, Offset(0f, top), Size(size.width * filled, block * 2))
-                        val thumb = (size.width - block * 3) * filled
-                        drawRect(TextColor, Offset(thumb, top - block), Size(block * 3, block * 4))
-                    },
-        )
+        PixelSliderBar(label, value, range, valueText, onChange, Modifier.fillMaxWidth())
+    }
+}
+
+/** The bar of a [PixelSlider], 48 dp high; in [filled] colour up to the [value]. */
+@Composable
+internal fun PixelSliderBar(
+    label: String,
+    value: Int,
+    range: IntRange,
+    valueText: String,
+    onChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    filled: Color = PixelBuddyTheme.style.accent,
+) {
+    val change by rememberUpdatedState(onChange)
+    val steps = range.last - range.first
+    Box(
+        modifier =
+            modifier
+                .height(48.dp)
+                .pointerInput(range) {
+                    fun set(x: Float) {
+                        change(range.first + (x / size.width * steps).roundToInt().coerceIn(0, steps))
+                    }
+                    detectTapGestures { set(it.x) }
+                }.pointerInput(range) {
+                    fun set(x: Float) {
+                        change(range.first + (x / size.width * steps).roundToInt().coerceIn(0, steps))
+                    }
+                    detectHorizontalDragGestures { pointer, _ -> set(pointer.position.x) }
+                }.semantics {
+                    contentDescription = label
+                    stateDescription = valueText
+                    progressBarRangeInfo =
+                        ProgressBarRangeInfo(
+                            value.toFloat(),
+                            range.first.toFloat()..range.last.toFloat(),
+                            steps = maxOf(0, steps - 1),
+                        )
+                    setProgress { target ->
+                        change(target.roundToInt().coerceIn(range))
+                        true
+                    }
+                }.drawBehind {
+                    val block = 4.dp.toPx()
+                    val top = (size.height - block * 2) / 2
+                    val share = if (steps == 0) 1f else (value - range.first).toFloat() / steps
+                    drawRect(MutedTextColor.copy(alpha = 0.4f), Offset(0f, top), Size(size.width, block * 2))
+                    drawRect(filled, Offset(0f, top), Size(size.width * share, block * 2))
+                    val thumb = (size.width - block * 3) * share
+                    drawRect(TextColor, Offset(thumb, top - block), Size(block * 3, block * 4))
+                },
+    )
+}
+
+/**
+ * One exact value (#110): [title], the [value] home has now in [unit], and a slider through the [values] that can be
+ * set, with − and + for one step at a time. While it isn't [exact], [auto] says what it follows instead, in muted
+ * colours; setting it makes it exact. ✕ makes it automatic again.
+ */
+@Composable
+internal fun ExactValueRow(
+    title: String,
+    values: List<Int>,
+    value: Int,
+    exact: Boolean,
+    unit: String,
+    auto: String,
+    onSet: (Int) -> Unit,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val accent = PixelBuddyTheme.style.accent
+    // The step home shows now; an automatic value may lie between two of them.
+    val index = values.indices.minBy { abs(values[it] - value) }
+    val valueText = "$value $unit"
+    val state = if (exact) valueText else "$valueText, $auto"
+    val set: (Int) -> Unit = { step -> onSet(values[step.coerceIn(values.indices)]) }
+    Column(modifier.padding(vertical = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp)) {
+            Column(Modifier.weight(1f)) {
+                BasicText(title, style = BodyStyle)
+                if (!exact) BasicText(auto, style = MutedStyle)
+            }
+            BasicText(
+                valueText,
+                style = BodyStyle.copy(color = if (exact) accent else MutedTextColor),
+                modifier = Modifier.padding(start = 8.dp),
+            )
+            // Its place stays while there is nothing to clear, so the values line up.
+            if (exact) {
+                IconButton("✕", stringResource(R.string.advanced_clear, title), onClear)
+            } else {
+                Spacer(Modifier.size(48.dp))
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton("-", stringResource(R.string.advanced_less, title)) { set(index - 1) }
+            PixelSliderBar(
+                label = title,
+                value = index,
+                range = values.indices,
+                valueText = state,
+                onChange = set,
+                modifier = Modifier.weight(1f),
+                filled = if (exact) accent else MutedTextColor,
+            )
+            IconButton("+", stringResource(R.string.advanced_more, title)) { set(index + 1) }
+        }
     }
 }
 

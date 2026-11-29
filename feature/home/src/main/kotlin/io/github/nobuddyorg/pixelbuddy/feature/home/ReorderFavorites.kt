@@ -64,6 +64,8 @@ internal fun ReorderFavorites(
     icon: @Composable (LauncherApp) -> Unit,
     onMove: (LauncherApp, Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** The favorites' margins and gaps (#110), so they stay where they were. */
+    layout: HomeLayout = HomeLayout(),
 ) {
     // The order shown while dragging; stored when the finger lifts.
     var order by remember(favorites) { mutableStateOf(favorites) }
@@ -84,7 +86,7 @@ internal fun ReorderFavorites(
     val upLabel = stringResource(R.string.home_menu_move_up)
     val downLabel = stringResource(R.string.home_menu_move_down)
     LazyColumn(
-        contentPadding = PaddingValues(start = 32.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        contentPadding = PaddingValues(start = layout.sideMargin, end = 8.dp, top = 8.dp, bottom = 8.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
         itemsIndexed(order, key = { _, app -> "reorder/" + app.key.id }) { index, app ->
@@ -92,7 +94,7 @@ internal fun ReorderFavorites(
             val lifted = app.key == dragged
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(layout.iconGap),
                 modifier =
                     Modifier
                         .fillMaxWidth()
@@ -106,7 +108,7 @@ internal fun ReorderFavorites(
                             } else {
                                 Modifier
                             },
-                        ).padding(vertical = 4.dp),
+                        ).padding(vertical = layout.rowGap / 2),
             ) {
                 icon(app)
                 // On one line, ending in "…" if it is too long, as in the other rows (#114).

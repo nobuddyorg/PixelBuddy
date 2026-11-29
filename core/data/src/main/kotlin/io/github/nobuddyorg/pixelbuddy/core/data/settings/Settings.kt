@@ -11,6 +11,7 @@ import io.github.nobuddyorg.pixelbuddy.core.pixelengine.Palette
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.Palettes
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.outline.OutlineColours
 import kotlinx.serialization.Serializable
+import kotlin.math.roundToInt
 
 /**
  * Everything the user sets, stored as one versioned JSON file (see [SettingsSerializer]).
@@ -187,7 +188,170 @@ data class Appearance(
     val wallpaperSync: WallpaperSync = WallpaperSync.Off,
     /** Pixel clouds, stars, the moon and more moving over the sky on home (#81); off until chosen. Never the wallpaper. */
     val movingSky: MovingSkySettings = MovingSkySettings(),
-)
+    /** Exact sizes, spacing and colours (#110); none set until chosen, so the steps above decide. */
+    val advanced: AdvancedLook = AdvancedLook(),
+) {
+    /** What home is drawn with: the [advanced] values where set, else the steps and defaults. */
+    val look: HomeLook
+        get() =
+            HomeLook(
+                clockHeightDp = advanced.clockHeightDp.within(AdvancedLook.CLOCK_HEIGHT_DP) ?: clockSize.clockHeightDp,
+                textScale =
+                    advanced.textSp.within(AdvancedLook.TEXT_SP)?.let { it / HomeLook.BODY_SP } ?: textSize.scale,
+                infoScale =
+                    advanced.infoSp.within(AdvancedLook.INFO_SP)?.let { it / HomeLook.SMALL_SP } ?: infoSize.scale,
+                iconDp = advanced.iconDp.within(AdvancedLook.ICON_DP) ?: iconSize.dp,
+                railSp = advanced.railSp.within(AdvancedLook.RAIL_SP)?.toFloat() ?: railSize.sp,
+                sideMarginDp = advanced.sideMarginDp.within(AdvancedLook.SIDE_MARGIN_DP) ?: HomeLook.SIDE_MARGIN_DP,
+                rowGapDp = advanced.rowGapDp.within(AdvancedLook.ROW_GAP_DP) ?: HomeLook.ROW_GAP_DP,
+                iconGapDp = advanced.iconGapDp.within(AdvancedLook.ICON_GAP_DP) ?: HomeLook.ICON_GAP_DP,
+                headerTopDp = advanced.headerTopDp.within(AdvancedLook.HEADER_TOP_DP) ?: HomeLook.HEADER_TOP_DP,
+                headerBottomDp =
+                    advanced.headerBottomDp.within(AdvancedLook.HEADER_BOTTOM_DP) ?: HomeLook.HEADER_BOTTOM_DP,
+                textArgb = (advanced.textColour ?: TextColour.White).argb,
+                secondaryArgb = (advanced.secondaryColour ?: TextColour.Grey).argb,
+                clockArgb = (advanced.clockColour ?: advanced.textColour ?: TextColour.White).argb,
+            )
+}
+
+/** A value from the file, brought into [range]: a damaged or hand-edited file can't make home unusable. */
+private fun Int?.within(range: IntRange): Int? = this?.coerceIn(range)
+
+/**
+ * Exact values for whoever wants more than the steps (#110), on Settings → Advanced. Each one replaces its size step
+ * or default; null follows them, so nothing changes until a value is set. Sizes are what they say: [textSp] is the
+ * size of the app names (other text on home in proportion), [infoSp] that of the lines under the clock. Only read
+ * through [Appearance.look], which keeps every value in its range: touch targets stay 48 dp, nothing goes off
+ * screen. One property per value, not a map: a value a newer version adds is just ignored here.
+ */
+@Serializable
+data class AdvancedLook(
+    val clockHeightDp: Int? = null,
+    val textSp: Int? = null,
+    val infoSp: Int? = null,
+    val iconDp: Int? = null,
+    val railSp: Int? = null,
+    /** Space at the left and right of home, the search and the list of all apps. */
+    val sideMarginDp: Int? = null,
+    /** Space between two app rows. */
+    val rowGapDp: Int? = null,
+    /** Space between an icon and its name. */
+    val iconGapDp: Int? = null,
+    /** Space above the clock, below the status bar; the moving sky's moon lives there (#81). */
+    val headerTopDp: Int? = null,
+    /** Space between the lines under the clock and the favorites. */
+    val headerBottomDp: Int? = null,
+    val textColour: TextColour? = null,
+    /** The colour of the quieter text: artists, hints, AM/PM. */
+    val secondaryColour: TextColour? = null,
+    /** Null: the clock has the [textColour]. */
+    val clockColour: TextColour? = null,
+) {
+    /** How many values are set, for the settings' summary. */
+    val count: Int
+        get() =
+            listOf(
+                clockHeightDp,
+                textSp,
+                infoSp,
+                iconDp,
+                railSp,
+                sideMarginDp,
+                rowGapDp,
+                iconGapDp,
+                headerTopDp,
+                headerBottomDp,
+                textColour,
+                secondaryColour,
+                clockColour,
+            ).count { it != null }
+
+    companion object {
+        /** Up to where the clock still fits a phone's width; wider, its pixels shrink to fit. */
+        val CLOCK_HEIGHT_DP: IntRange = 32..128
+
+        /** Names stay on one line next to their icon, and the badges after them still fit. */
+        val TEXT_SP: IntRange = 12..32
+        val INFO_SP: IntRange = 8..24
+
+        /** Sizes the icon pipeline draws crisply; rows stay 48 dp touch targets with the smallest. */
+        val ICON_DP: IntRange = 24..80
+
+        /** The 28 letters still fit the rail's height. */
+        val RAIL_SP: IntRange = 8..20
+
+        /** Never at the very edge (where gesture navigation's Back starts), never squeezing the names. */
+        val SIDE_MARGIN_DP: IntRange = 8..64
+        val ROW_GAP_DP: IntRange = 0..32
+        val ICON_GAP_DP: IntRange = 4..40
+
+        /** At least the moon's 11 sky pixels (1.5 dp each, rounded up to whole pixels), so it never covers the clock. */
+        val HEADER_TOP_DP: IntRange = 24..120
+        val HEADER_BOTTOM_DP: IntRange = 0..64
+    }
+}
+
+/**
+ * Colours for the text on home (#110). Light enough to be readable on the dark sky and on the text's drop shadow
+ * (4.5:1), like the defaults [White] (text) and [Grey] (the quieter text). Paler than the [Accent] of the same name:
+ * the rail's letter under the finger, the armed search and the matched letters show only in the accent, so they would
+ * vanish in text of the same colour. Stored in the settings by name: don't rename, the values may change.
+ */
+@Serializable
+enum class TextColour(
+    val argb: Int,
+) {
+    White(0xFFF2EEFF.toInt()),
+    Grey(0xFFB4ADCF.toInt()),
+    Cream(0xFFFFF1C9.toInt()),
+    Yellow(0xFFFFE680.toInt()),
+    Peach(0xFFFFB38A.toInt()),
+    Pink(0xFFFF9FCB.toInt()),
+    Lavender(0xFFCFC0FF.toInt()),
+    Cyan(0xFFA5F0E6.toInt()),
+    Green(0xFFB4F4BC.toInt()),
+}
+
+/**
+ * What home is drawn with (#110): the exact values where set, else the size steps and the defaults. Not stored; see
+ * [Appearance.look].
+ */
+data class HomeLook(
+    val clockHeightDp: Int = SizeStep.Medium.clockHeightDp,
+    /** Factor for the text on home, on top of the phone's font size. */
+    val textScale: Float = SizeStep.Medium.scale,
+    /** Factor for the lines under the clock, apart from [textScale]. */
+    val infoScale: Float = SizeStep.Medium.scale,
+    val iconDp: Int = IconSize.Medium.dp,
+    val railSp: Float = RailSize.Medium.sp,
+    val sideMarginDp: Int = SIDE_MARGIN_DP,
+    val rowGapDp: Int = ROW_GAP_DP,
+    val iconGapDp: Int = ICON_GAP_DP,
+    val headerTopDp: Int = HEADER_TOP_DP,
+    val headerBottomDp: Int = HEADER_BOTTOM_DP,
+    val textArgb: Int = TextColour.White.argb,
+    val secondaryArgb: Int = TextColour.Grey.argb,
+    val clockArgb: Int = TextColour.White.argb,
+) {
+    /** The size of the app names in sp, before the phone's font size; the other text on home is in proportion. */
+    val textSp: Int get() = (textScale * BODY_SP).roundToInt()
+
+    /** The size of the lines under the clock in sp, before the phone's font size. */
+    val infoSp: Int get() = (infoScale * SMALL_SP).roundToInt()
+
+    companion object {
+        /** The size of the app names and of the lines under the clock at 100 %, as in the design system's PixelText. */
+        const val BODY_SP: Float = 20f
+        const val SMALL_SP: Float = 14f
+
+        /** Home's spacing without exact values, in dp. */
+        const val SIDE_MARGIN_DP: Int = 32
+        const val ROW_GAP_DP: Int = 8
+        const val ICON_GAP_DP: Int = 16
+        const val HEADER_TOP_DP: Int = 32
+        const val HEADER_BOTTOM_DP: Int = 16
+    }
+}
 
 /** How often a sky that follows the sun changes a day. Stored in the settings: don't rename. */
 @Serializable

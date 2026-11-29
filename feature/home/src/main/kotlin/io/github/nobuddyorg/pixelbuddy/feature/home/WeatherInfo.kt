@@ -23,7 +23,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
-import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import io.github.nobuddyorg.pixelbuddy.core.weather.Freshness
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherCondition
@@ -83,7 +83,7 @@ internal fun WeatherInfo(
                 },
     ) {
         WeatherGlyph(report.condition)
-        BasicText("$degrees°", style = PixelText.small.copy(color = PixelBuddyColors.Text))
+        BasicText("$degrees°", style = PixelText.small.copy(color = PixelBuddyTheme.style.text))
     }
 }
 
@@ -92,7 +92,7 @@ internal fun WeatherInfo(
 internal fun WeatherGlyph(
     condition: WeatherCondition,
     modifier: Modifier = Modifier,
-    color: Color = PixelBuddyColors.Text,
+    color: Color = PixelBuddyTheme.style.text,
 ) {
     val rows = WeatherGlyphs.of(condition)
     val cell = with(LocalDensity.current) { max(1, 2.dp.toPx().roundToInt()) }

@@ -13,7 +13,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarEvent
-import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import java.time.Instant
 import java.time.ZoneId
@@ -112,7 +112,7 @@ internal fun EventLine(
     ) {
         BasicText(
             "► $text",
-            style = PixelText.small.copy(color = PixelBuddyColors.Text),
+            style = PixelText.small.copy(color = PixelBuddyTheme.style.text),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

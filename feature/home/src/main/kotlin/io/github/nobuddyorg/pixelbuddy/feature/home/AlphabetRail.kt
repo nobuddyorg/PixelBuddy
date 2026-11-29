@@ -205,8 +205,8 @@ internal fun AlphabetRail(
                     val color =
                         when {
                             entry.key == selected -> PixelBuddyTheme.style.accent
-                            entry.active -> PixelBuddyColors.Text
-                            else -> PixelBuddyColors.Text.copy(alpha = 0.4f)
+                            entry.active -> PixelBuddyTheme.style.text
+                            else -> PixelBuddyTheme.style.text.copy(alpha = 0.4f)
                         }
                     Box(
                         contentAlignment = Alignment.Center,

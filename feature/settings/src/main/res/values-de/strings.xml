@@ -429,4 +429,47 @@
     <string name="backup_problem_too_large">Die Datei ist zu groß für PixelBuddy-Einstellungen.</string>
     <string name="backup_problem_unsafe">Die Datei hat verdächtige Inhalte und wurde nicht verwendet.</string>
     <string name="backup_problem_unreadable">Die Einstellungen in der Datei können nicht gelesen werden.</string>
+    <!-- Erweitert (#110) -->
+    <string name="settings_advanced">Erweitert</string>
+    <string name="keywords_advanced">genau, exakt, Pixel, Größe, dp, sp, Abstand, Abstände, Lücke, Rand, Farbe, Schriftfarbe, Textfarbe, Nerd</string>
+    <string name="advanced_summary_off">Aus</string>
+    <plurals name="advanced_summary">
+        <item quantity="one">%d genauer Wert</item>
+        <item quantity="other">%d genaue Werte</item>
+    </plurals>
+    <string name="advanced_intro">Genaue Größen, Abstände und Farben für den Startbildschirm. Werte auf Automatisch folgen den anderen Einstellungen, so ändert sich nichts, bis du einen setzt.</string>
+    <string name="advanced_crisp">Pixelschrift und Uhr bleiben scharf: Sie wachsen in ganzen Pixeln dieses Bildschirms.</string>
+    <string name="advanced_sizes">Größen</string>
+    <string name="advanced_spacing">Abstände</string>
+    <string name="advanced_colours">Farben</string>
+    <string name="advanced_side_margin">Rand links und rechts</string>
+    <string name="advanced_row_gap">Abstand zwischen den Apps</string>
+    <string name="advanced_icon_gap">Abstand zwischen Symbol und Name</string>
+    <string name="advanced_header_top">Abstand über der Uhr</string>
+    <string name="advanced_header_bottom">Abstand über den Favoriten</string>
+    <string name="advanced_text_colour">Textfarbe</string>
+    <string name="advanced_secondary_colour">Zweite Textfarbe</string>
+    <string name="advanced_secondary_colour_summary">Interpreten, Hinweise, AM und PM</string>
+    <string name="advanced_clock_colour">Farbe der Uhr</string>
+    <string name="advanced_clock_like_text">Wie der Text</string>
+    <string name="advanced_auto">Automatisch</string>
+    <string name="advanced_auto_step">Automatisch: %1$s</string>
+    <string name="advanced_less">%1$s: weniger</string>
+    <string name="advanced_more">%1$s: mehr</string>
+    <string name="advanced_clear">%1$s: wieder automatisch</string>
+    <string name="advanced_reset">Alle erweiterten Werte zurücksetzen</string>
+    <string name="advanced_reset_title">Alle erweiterten Werte zurücksetzen?</string>
+    <string name="advanced_reset_text">Größen, Abstände und Farben gehen zurück auf Automatisch.</string>
+    <string name="advanced_reset_confirm">Zurücksetzen</string>
+    <string name="advanced_reset_cancel">Abbrechen</string>
+    <string name="advanced_exact">Genau %1$s (Erweitert)</string>
+    <string name="text_colour_white">Weiß</string>
+    <string name="text_colour_grey">Grau</string>
+    <string name="text_colour_cream">Creme</string>
+    <string name="text_colour_yellow">Gelb</string>
+    <string name="text_colour_peach">Pfirsich</string>
+    <string name="text_colour_pink">Rosa</string>
+    <string name="text_colour_lavender">Lavendel</string>
+    <string name="text_colour_cyan">Cyan</string>
+    <string name="text_colour_green">Grün</string>
 </resources>

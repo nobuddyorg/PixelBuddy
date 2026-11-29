@@ -147,7 +147,7 @@ internal fun MediaRow(
         ) {
             BasicText(
                 nowPlaying.title,
-                style = PixelText.small.copy(color = PixelBuddyColors.Text),
+                style = PixelText.small.copy(color = PixelBuddyTheme.style.text),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

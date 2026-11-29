@@ -87,7 +87,7 @@ internal fun NotificationPreview(
             if (latest.title.isNotBlank()) {
                 BasicText(
                     latest.title,
-                    style = PixelText.small.copy(color = PixelBuddyColors.Text),
+                    style = PixelText.small.copy(color = PixelBuddyTheme.style.text),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -116,7 +116,7 @@ internal fun NotificationPreview(
                         .clickable(role = Role.Button) { onAction(NotificationAction.Dismiss(latest.key)) }
                         .semantics { contentDescription = dismiss },
             ) {
-                BasicText("✕", style = PixelText.body.copy(color = PixelBuddyColors.Text))
+                BasicText("✕", style = PixelText.body.copy(color = PixelBuddyTheme.style.text))
             }
         }
     }

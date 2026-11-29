@@ -111,5 +111,8 @@ The Play build sells two consumable one-time products. Without them its coffee p
 ## APK size budget
 
 `.github/apk-size-budget` holds the maximum release APK size in bytes; CI and the release workflow fail above it,
-and CI shows the size in the job summary. It is the measured size plus about 20 % headroom: 3,340,000 bytes from
-2,781,900 for the complete MVP (#15). Raise it only on purpose, in its own commit with the reason.
+and CI shows the size in the job summary. It was the measured size plus about 20 % headroom: 3,340,000 bytes from
+2,781,900 for the complete MVP (#15). The features after the MVP (#81 to #110: moving sky, notification access,
+gestures, launch pause, rename, settings in sections with a search, advanced settings) brought the release APK to
+3,396,932 bytes, almost all of it code (`classes.dex` is stored uncompressed for faster loading). The budget is now
+3,500,000 bytes, the "under 3.5 MB" the README promises. Raise it only on purpose, in its own commit with the reason.

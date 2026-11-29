@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.HpBar
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelClock
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import java.time.LocalDateTime
@@ -36,7 +37,7 @@ import java.time.LocalDateTime
  * Home header: big pixel clock and the info line (date, battery as HP bar, weather slot for #11).
  * Tapping the clock opens the alarms, a long press [onClockLongClick]: its settings (#105). Tapping the date opens the
  * calendar, tapping the battery [onBatteryClick]: its usage (#89). [clockHeight] and [clockShadow] come from the
- * settings.
+ * settings, the colours from the theme (#110).
  */
 @Composable
 fun HomeHeader(
@@ -72,11 +73,13 @@ fun HomeHeader(
                     onClick = onClockClick,
                 ),
         ) {
+            // AM or PM first: a clock too wide for what is left gets smaller pixels instead (#110).
             PixelClock(
                 text = clockText,
                 height = clockHeight,
                 shadow = if (clockShadow) PixelBuddyColors.Shadow else null,
                 contentDescription = clockText,
+                modifier = Modifier.weight(1f, fill = false),
             )
             if (!is24Hour) {
                 Spacer(Modifier.width(8.dp))
@@ -101,7 +104,7 @@ fun HomeHeader(
             ) {
                 BasicText(
                     text = HeaderFormat.date(now.toLocalDate(), locale),
-                    style = small.copy(color = PixelBuddyColors.Text),
+                    style = small.copy(color = PixelBuddyTheme.style.text),
                 )
             }
             if (battery != null) BatteryIndicator(battery, small, onBatteryClick)
@@ -155,7 +158,7 @@ private fun BatteryIndicator(
                         color = PixelBuddyColors.HpLow,
                     )
                 } else {
-                    style.copy(color = PixelBuddyColors.Text)
+                    style.copy(color = PixelBuddyTheme.style.text)
                 },
         )
     }

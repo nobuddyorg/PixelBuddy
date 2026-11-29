@@ -97,7 +97,7 @@ fun HomeRoute(
     resetKey: Int = 0,
     /** Weather for the info line; null leaves it out. */
     weather: WeatherRepository? = null,
-    /** Clock settings; colours and text size come from the theme. */
+    /** Clock, sizes and gaps (#110); colours and text size come from the theme. */
     appearance: Appearance = Appearance(),
     /** Opens the editor for an app's own icon (#14). */
     onEditIcon: (LauncherApp) -> Unit = {},
@@ -200,6 +200,9 @@ fun HomeRoute(
     ) = Toast.makeText(context, resources.getString(message, app.label), Toast.LENGTH_SHORT).show()
 
     val pausing = pending
+    // The exact sizes and gaps where set (#110), else the steps.
+    val look = appearance.look
+    val iconSize = look.iconDp.dp
     Box(modifier) {
         HomeScreen(
             home = home,
@@ -280,7 +283,8 @@ fun HomeRoute(
             resetKey = resetKey,
             gestures = gestures,
             onWebSearch = if (gestures.webSearch) context::searchWeb else null,
-            railLetterSp = appearance.railSize.sp,
+            railLetterSp = look.railSp,
+            layout = look.layout(),
             favoriteLabels = appearance.favoriteLabels,
             railOnlyWhileTouched = appearance.railOnlyWhileTouched,
             lastApp = home.last.takeIf { appearance.lastApp != LastAppPlacement.Off },
@@ -361,7 +365,7 @@ fun HomeRoute(
                     }
                 }
             },
-            icon = { app -> AppIcon(app, icons, iconStyles.lookFor(app.key), size = appearance.iconSize.dp.dp) },
+            icon = { app -> AppIcon(app, icons, iconStyles.lookFor(app.key), size = iconSize) },
             widget =
                 if (homeWidgets != null && widgetId != null && widgetHeights != null) {
                     { WidgetSlot(homeWidgets, widgetId, widgetSettings.heightDp ?: widgetHeights.default) }
@@ -389,7 +393,6 @@ fun HomeRoute(
             shortcuts = repository::shortcuts,
             shortcutIcon = { shortcut -> ShortcutIcon(shortcut, icons, iconStyles.lookFor(shortcut.app.key).style) },
             moreResults = { query ->
-                val iconSize = appearance.iconSize.dp.dp
                 val sources =
                     SearchSources(
                         gestures = gestures,
@@ -422,7 +425,7 @@ fun HomeRoute(
                 app = launch.app,
                 seconds = launchPause.length.seconds,
                 icon = {
-                    AppIcon(launch.app, icons, iconStyles.lookFor(launch.app.key), size = appearance.iconSize.dp.dp)
+                    AppIcon(launch.app, icons, iconStyles.lookFor(launch.app.key), size = iconSize)
                 },
                 onOpen = { from ->
                     pending = null
@@ -456,8 +459,9 @@ private fun LiveHomeHeader(
             ClockFormat.TwentyFourHour -> true
         }
     val align = appearance.clockPosition.alignment
+    val look = appearance.look
     // The lines under the clock have a size of their own.
-    PixelBuddyTheme(PixelBuddyTheme.style.copy(textScale = appearance.infoSize.scale)) {
+    PixelBuddyTheme(PixelBuddyTheme.style.copy(textScale = look.infoScale)) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = align) {
             HomeHeader(
                 now = now,
@@ -465,7 +469,7 @@ private fun LiveHomeHeader(
                 battery = battery,
                 onClockClick = onClockClick,
                 onDateClick = onDateClick,
-                clockHeight = appearance.clockSize.clockHeightDp.dp,
+                clockHeight = look.clockHeightDp.dp,
                 clockShadow = appearance.clockShadow,
                 align = align,
                 onBatteryClick = onBatteryClick,

@@ -55,6 +55,9 @@ enum class SettingsPage {
     /** The editor of the style of all icons. */
     IconStyle,
     AppIconEditor,
+
+    /** Exact sizes, spacing and colours for home (#110). */
+    Advanced,
     Apps,
     Widget,
     WidgetPicker,
@@ -206,6 +209,9 @@ sealed interface SettingsAction {
     /** Starts the first-start setup again, on home. */
     data object RunSetup : SettingsAction
 
+    /** Asks first, then sets every exact value back to automatic (#110). */
+    data object ResetAdvanced : SettingsAction
+
     data object ExportSettings : SettingsAction
 
     data object ImportSettings : SettingsAction
@@ -355,11 +361,15 @@ private fun PageContent(
         }
 
         SettingsPage.Clock -> {
-            ClockPage(state.settings.appearance, state.systemIs24Hour, update)
+            ClockPage(state.settings.appearance, state.systemIs24Hour, update, onAction)
         }
 
         SettingsPage.Icons -> {
             IconsPage(state.apps, state.settings, onAction)
+        }
+
+        SettingsPage.Advanced -> {
+            AdvancedPage(state.settings.appearance, state.systemIs24Hour, update, onAction)
         }
 
         SettingsPage.Apps -> {
@@ -465,6 +475,7 @@ internal val SettingsPage.title: Int
             SettingsPage.Wallpaper -> R.string.settings_wallpaper
             SettingsPage.Clock -> R.string.settings_clock
             SettingsPage.Icons, SettingsPage.IconStyle, SettingsPage.AppIconEditor -> R.string.settings_icons
+            SettingsPage.Advanced -> R.string.settings_advanced
             SettingsPage.Apps -> R.string.settings_apps
             SettingsPage.Widget -> R.string.settings_widget
             SettingsPage.WidgetPicker -> R.string.widget_pick

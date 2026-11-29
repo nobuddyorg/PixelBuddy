@@ -77,6 +77,8 @@ internal fun SearchPanel(
      * search opens.
      */
     active: Boolean = true,
+    /** Home's margins and gaps (#110), so the results line up with the favorites. */
+    layout: HomeLayout = HomeLayout(),
 ) {
     val state = rememberTextFieldState()
     val query = state.text.toString()
@@ -101,7 +103,7 @@ internal fun SearchPanel(
     LaunchedEffect(active) { if (active) focus.requestFocus() }
     val hint = stringResource(R.string.home_search_hint)
 
-    Column(modifier.fillMaxSize().padding(horizontal = 32.dp)) {
+    Column(modifier.fillMaxSize().padding(horizontal = layout.sideMargin)) {
         BasicText(
             stringResource(R.string.home_search).uppercase(),
             style = PixelText.small.copy(color = PixelBuddyTheme.style.accent),
@@ -148,7 +150,7 @@ internal fun SearchPanel(
                     if (state.text.isEmpty()) {
                         BasicText(
                             hint,
-                            style = PixelText.body.copy(color = PixelBuddyColors.TextMuted),
+                            style = PixelText.body.copy(color = PixelBuddyTheme.style.textMuted),
                         )
                     }
                     field()
@@ -194,7 +196,12 @@ internal fun SearchPanel(
                 hits.groupBy { it.kind }.toSortedMap().forEach { (kind, group) ->
                     item(key = "hits/$kind") { SectionLabel(stringResource(kind.heading).uppercase()) }
                     items(group, key = { "hit/" + it.key }) { hit ->
-                        SearchHitRow(hit, onOpen = { openHit(hit) }, top = noApps && hit === hits.first())
+                        SearchHitRow(
+                            hit,
+                            onOpen = { openHit(hit) },
+                            top = noApps && hit === hits.first(),
+                            layout = layout,
+                        )
                     }
                 }
             }
