@@ -11,6 +11,7 @@ import io.github.nobuddyorg.pixelbuddy.core.pixelengine.Palette
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.Palettes
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.outline.OutlineColours
 import kotlinx.serialization.Serializable
+import java.time.Duration
 
 /**
  * Everything the user sets, stored as one versioned JSON file (see [SettingsSerializer]).
@@ -42,6 +43,8 @@ data class Settings(
     val widget: WidgetSettings = WidgetSettings(),
     /** A short pause before chosen apps open from home (#98); off until an app is chosen. */
     val launchPause: LaunchPauseSettings = LaunchPauseSettings(),
+    /** Daily time limits for single apps (#97); off until the user turns them on and allows the usage access. */
+    val timeLimits: TimeLimitSettings = TimeLimitSettings(),
     /** Where the first-start setup is (#20); [SetupStep.Done] once it was finished or skipped. */
     val setup: SetupStep = SetupStep.HomeApp,
     /**
@@ -54,7 +57,7 @@ data class Settings(
     val appKeys: Set<AppKey>
         get() =
             favorites.toSet() + hidden + iconOverrides.map { it.app } + labels.map { it.app } +
-                listOfNotNull(weather.tapApp) + gestures.appKeys + launchPause.apps
+                listOfNotNull(weather.tapApp) + gestures.appKeys + launchPause.apps + timeLimits.apps
 
     /** Adds [app] at the end of the favorites; unchanged if it is one already. */
     fun withFavorite(app: AppKey): Settings = if (app in favorites) this else copy(favorites = favorites + app)
@@ -110,6 +113,24 @@ data class Settings(
         on: Boolean,
     ): Settings =
         copy(launchPause = launchPause.copy(apps = if (on) launchPause.apps + app else launchPause.apps - app))
+
+    /** [app]'s daily limit (#97), if it has one. */
+    fun timeLimitFor(app: AppKey): AppLimit? = timeLimits.limits.firstOrNull { it.app == app }
+
+    /** Gives [app] a daily limit of [minutes] (#97), in place of an earlier one; null takes it away. */
+    fun withTimeLimit(
+        app: AppKey,
+        minutes: Int?,
+    ): Settings {
+        val limits = timeLimits.limits
+        val changed =
+            when {
+                minutes == null -> limits.filterNot { it.app == app }
+                limits.any { it.app == app } -> limits.map { if (it.app == app) it.copy(minutes = minutes) else it }
+                else -> limits + AppLimit(app, minutes)
+            }
+        return copy(timeLimits = timeLimits.copy(limits = changed))
+    }
 }
 
 /** A name the user gave an app (#99): home, the search and TalkBack use it instead of the app's own. */
@@ -375,6 +396,51 @@ data class LaunchPauseSettings(
     val apps: Set<AppKey> = emptySet(),
     val length: PauseLength = PauseLength.Five,
 )
+
+/**
+ * Daily time limits for single apps (#97). Off by default; the usage access is only asked for once they are turned
+ * on. The [limits] are kept while they are off, so turning them on again brings them back. A list, not a map: a
+ * limit for a group of apps (#91) can sit next to it later.
+ */
+@Serializable
+data class TimeLimitSettings(
+    val enabled: Boolean = false,
+    /** What opening an app from home does once its time is up: soft options only, a launcher can't block apps. */
+    val atLimit: LimitAction = LimitAction.Ask,
+    val limits: List<AppLimit> = emptyList(),
+) {
+    /** The apps with a limit, e.g. to clean up after uninstalls. */
+    val apps: Set<AppKey> get() = limits.mapTo(HashSet()) { it.app }
+
+    /** Without [apps] (they were uninstalled). */
+    fun without(apps: Set<AppKey>): TimeLimitSettings =
+        if (limits.none { it.app in apps }) this else copy(limits = limits.filterNot { it.app in apps })
+}
+
+/** One app's daily limit (#97), in [minutes]. Its use is counted per package: all of the app's screens share it. */
+@Serializable
+data class AppLimit(
+    val app: AppKey,
+    val minutes: Int = 30,
+) {
+    /** The limit, brought into 1 minute to 24 hours, so a damaged file can't break home. */
+    val limit: Duration get() = Duration.ofMinutes(minutes.coerceIn(MIN_MINUTES, MAX_MINUTES).toLong())
+
+    companion object {
+        const val MIN_MINUTES: Int = 1
+        const val MAX_MINUTES: Int = 24 * 60
+    }
+}
+
+/** What happens when an app's time is up (#97). Stored in the settings: don't rename. */
+@Serializable
+enum class LimitAction {
+    /** Its icon on home is greyed out, nothing more. */
+    Mark,
+
+    /** Also "Time's up. Open anyway?" before it opens from home. */
+    Ask,
+}
 
 /** How long the pause before opening an app lasts (#98). Stored in the settings: don't rename. */
 @Serializable
