@@ -6,8 +6,9 @@ PixelBuddy is a launcher. It shows your apps and starts them; it does not collec
 - **No telemetry.** Nothing is sent automatically, including crash reports. Crash reports stay on the phone
   until you choose to share them yourself from the settings.
 - **Data stays on the device.** Settings, favorites, hidden apps, the names you give apps, the apps you chose a
-  pause for, your time limits and icon styles are stored in the app's private storage. Android's backup may include
-  the settings and the pictures you chose as app icons (not caches) if you have device backup turned on.
+  pause for, your time limits, focus mode's apps and schedules and icon styles are stored in the app's private
+  storage. Android's backup may include the settings and the pictures you chose as app icons (not caches) if you have
+  device backup turned on.
 - **Pictures you choose as app icons** come from the system photo picker, which needs no permission and shows
   PixelBuddy only the picture you pick. A small copy (256 × 256) is kept in the app's private storage and
   deleted when you reset that icon or remove the app.
@@ -132,6 +133,13 @@ used. It is off unless you turn time limits on and then allow the access in Andr
 - A launcher can only ask before an app opens from home. It can't stop an app that is already open, or one opened from
   a notification, another app or the recent apps. Apps in a work profile can't get a limit: Android keeps their usage
   apart.
+
+### Focus mode (optional)
+
+Focus mode (Settings → Focus mode) needs no permission. The apps it pauses, how they behave, your schedules and when a
+focus started by hand ends are kept with the other settings, so they are backed up and exported like them (an import
+neither starts nor ends a focus). Nothing is sent, and nothing runs in the background: no alarm, no service. Home
+checks the time while you look at it, and PixelBuddy doesn't record which apps you tried to open.
 
 ### Contacts in the search (optional)
 

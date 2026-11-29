@@ -393,7 +393,7 @@ internal fun AppsPage(
 }
 
 @Composable
-private fun LauncherApp.displayLabel(): String =
+internal fun LauncherApp.displayLabel(): String =
     if (isMainProfile) label else stringResource(R.string.settings_work_app, label)
 
 /** A 48 dp button showing a single [symbol]; [description] is what TalkBack reads. */

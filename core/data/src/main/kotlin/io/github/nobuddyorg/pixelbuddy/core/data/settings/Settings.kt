@@ -1,6 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.settings
 
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.CustomIconStore
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconLayer
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
@@ -46,6 +47,8 @@ data class Settings(
     val launchPause: LaunchPauseSettings = LaunchPauseSettings(),
     /** Daily time limits for single apps (#97); off until the user turns them on and allows the usage access. */
     val timeLimits: TimeLimitSettings = TimeLimitSettings(),
+    /** Focus mode (#95): which apps pause, how and when; nothing changes until apps are chosen. */
+    val focus: FocusSettings = FocusSettings(),
     /** Where the first-start setup is (#20); [SetupStep.Done] once it was finished or skipped. */
     val setup: SetupStep = SetupStep.HomeApp,
     /**
@@ -58,7 +61,7 @@ data class Settings(
     val appKeys: Set<AppKey>
         get() =
             favorites.toSet() + hidden + iconOverrides.map { it.app } + labels.map { it.app } +
-                listOfNotNull(weather.tapApp) + gestures.appKeys + launchPause.apps + timeLimits.apps
+                listOfNotNull(weather.tapApp) + gestures.appKeys + launchPause.apps + timeLimits.apps + focus.apps
 
     /** Adds [app] at the end of the favorites; unchanged if it is one already. */
     fun withFavorite(app: AppKey): Settings = if (app in favorites) this else copy(favorites = favorites + app)
@@ -616,6 +619,75 @@ enum class PauseLength(
     Ten(10),
     Fifteen(15),
 }
+
+/**
+ * Focus mode (#95): the chosen [apps] pause for a while or at set times, as [behavior] says. Whether a focus is on is
+ * worked out from these and the time whenever home looks ([FocusMode.at]); nothing runs in between. Like the pause
+ * before opening, it only applies to apps opened from PixelBuddy.
+ */
+@Serializable
+data class FocusSettings(
+    /** The apps that pause while a focus is on; while there are none, no focus starts. */
+    val apps: Set<AppKey> = emptySet(),
+    val behavior: FocusBehavior = FocusBehavior.GreyOut,
+    /** Weekly times a focus starts and ends by itself, at most [FocusMode.MAX_SCHEDULES]. */
+    val schedules: List<FocusSchedule> = emptyList(),
+    /** How long the last focus started by hand was, offered first the next time; see [FocusMode.DURATIONS]. */
+    val minutes: Int = FocusMode.DEFAULT_MINUTES,
+    /** The focus started by hand, if there was one; one that is over is just ignored. */
+    val session: FocusSession? = null,
+    /** Epoch milliseconds: no schedule starts a focus before this, set when a focus was ended early. */
+    val scheduleOffUntil: Long? = null,
+) {
+    /** [app] pauses during a focus from now on, or no longer if not [on]. */
+    fun withApp(
+        app: AppKey,
+        on: Boolean,
+    ): FocusSettings = copy(apps = if (on) apps + app else apps - app)
+
+    /**
+     * These settings with the focus that is on on [phone]: its focus started by hand and its schedules' rest. An import
+     * (#21) brings the apps and the schedules, but neither starts nor ends a focus.
+     */
+    fun withRunning(phone: FocusSettings): FocusSettings =
+        copy(session = phone.session, scheduleOffUntil = phone.scheduleOffUntil)
+}
+
+/** What a paused app does on home while a focus is on (#95). Stored in the settings: don't rename. */
+@Serializable
+enum class FocusBehavior {
+    /** Gone from home, the list of all apps and the search. */
+    Hide,
+
+    /** In its place, grey and marked; a tap only says until when it is paused. */
+    GreyOut,
+
+    /** Like [GreyOut], but a tap asks whether to open it anyway. */
+    Ask,
+}
+
+/**
+ * A weekly focus time (#95) in the phone's local time: on each of [days] from [start] until [end]. An [end] at or
+ * before [start] is on the next day, so a night runs from the evening it starts. Values out of range, from a damaged
+ * file, are ignored or brought into range by [FocusMode].
+ */
+@Serializable
+data class FocusSchedule(
+    /** ISO weekdays the focus starts on: 1 is Monday, 7 Sunday. */
+    val days: Set<Int> = setOf(1, 2, 3, 4, 5),
+    /** Minutes after midnight. */
+    val start: Int = 9 * 60,
+    /** Minutes after midnight. */
+    val end: Int = 17 * 60,
+    val enabled: Boolean = true,
+)
+
+/** A focus started by hand (#95), in epoch milliseconds: absolute, so moving to another time zone doesn't change it. */
+@Serializable
+data class FocusSession(
+    val startedAt: Long,
+    val endsAt: Long,
+)
 
 /** The next calendar event on home (#27). */
 @Serializable

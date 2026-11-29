@@ -110,6 +110,46 @@
     <string name="limit_minutes">%1$d min</string>
     <string name="limit_hours">%1$d h</string>
     <string name="limit_hours_minutes">%1$d h %2$d min</string>
+    <!-- Focus mode (#95): chosen apps pause for a while or at set times. -->
+    <string name="settings_focus">Focus mode</string>
+    <string name="focus_summary_off">Off</string>
+    <string name="focus_summary">Apps: %1$d · Schedules: %2$d</string>
+    <string name="focus_summary_on">On until %1$s</string>
+    <string name="focus_text">Pause the apps that distract you, for a while or at set times. Everything else works as usual.</string>
+    <string name="focus_apps_title">Apps to pause</string>
+    <string name="focus_apps_choose">Choose apps</string>
+    <string name="focus_apps_chosen">Chosen: %1$d</string>
+    <string name="focus_apps_none">None yet</string>
+    <string name="focus_apps_text">These apps pause while a focus is on.</string>
+    <string name="focus_behavior">Paused apps</string>
+    <string name="focus_behavior_hide">Hide</string>
+    <string name="focus_behavior_hide_summary">Gone from home, the list and the search</string>
+    <string name="focus_behavior_grey">Grey out</string>
+    <string name="focus_behavior_grey_summary">Grey in their place; they don\'t open</string>
+    <string name="focus_behavior_ask">Ask first</string>
+    <string name="focus_behavior_ask_summary">Grey in their place; they open once you confirm</string>
+    <string name="focus_start_title">Start now</string>
+    <string name="focus_duration">Length</string>
+    <string name="focus_minutes">%1$d min</string>
+    <string name="focus_hours">%1$d h</string>
+    <string name="focus_start">Start focus</string>
+    <string name="focus_start_needs_apps">Choose the apps to pause first.</string>
+    <string name="focus_on">Focus is on until %1$s.</string>
+    <string name="focus_locked">Until then, its settings stay as they are. To end it early, tap the countdown under the date on home.</string>
+    <string name="focus_schedules">Schedules</string>
+    <string name="focus_schedules_none">None: a focus starts only when you start it</string>
+    <string name="focus_schedules_all_off">All off</string>
+    <string name="focus_schedules_text">A focus starts and ends by itself at these times. Nothing runs in the background: home checks the time whenever you look at it.</string>
+    <string name="focus_schedule">Schedule %1$d</string>
+    <string name="focus_schedule_days">Days</string>
+    <string name="focus_schedule_no_days">No days</string>
+    <string name="focus_schedule_start">Starts</string>
+    <string name="focus_schedule_end">Ends</string>
+    <string name="focus_schedule_next_day">%1$s (next day)</string>
+    <string name="focus_schedule_remove">Remove schedule</string>
+    <string name="focus_schedule_add">Add schedule</string>
+    <string name="focus_limits_title">Good to know</string>
+    <string name="focus_limits">PixelBuddy can only pause apps on its own home screen, list and search: notifications, widgets, recent apps and other home apps still open them. Your choices stay on this phone.</string>
     <string name="settings_wallpaper">Sky &amp; wallpaper</string>
     <string name="settings_about_summary">Version %1$s · Licences · Crash reports</string>
 
@@ -136,6 +176,7 @@
     <string name="keywords_search">find, shortcuts, contacts, web, Google</string>
     <string name="keywords_launch_pause">delay, breathe, wait, mindful, distraction</string>
     <string name="keywords_time_limits">screen time, usage, daily, Digital Wellbeing, minutes, hours, limit, too much</string>
+    <string name="keywords_focus">focus, concentrate, distraction, block, do not disturb, work, study, schedule, timer, countdown</string>
     <string name="keywords_backup">export, import, backup, restore, file, Google Drive, new phone, transfer</string>
     <string name="keywords_about">version, help, setup, licences, licenses, privacy, donate, support, coffee, GitHub, source</string>
 

@@ -115,4 +115,7 @@ CI green.
 #81 moving sky (clouds, stars, the moon; lively: birds, UFO, weather, seasons) · #105 settings in sections (look, home
 screen, behaviour, more) with a search; new pages get their row and search words in `SettingsMenu` · #110 advanced
 settings: exact sizes, spacing and text colours, each automatic (null) until set and kept in range where home reads them
-(`Appearance.look`) · #97 daily time limits per app (usage access; a time bar, a grey icon, "Open anyway?")
+(`Appearance.look`) · #97 daily time limits per app (usage access; a time bar, a grey icon, "Open anyway?") · #95 focus
+mode: chosen apps hidden, greyed out or asking first, started by hand or by weekday schedules, worked out from the
+settings and the time while home is visible (no alarms, services or permissions); the launch gate in `HomeRoute` asks
+it first, then the time limits (#97), then the pause before opening (#98)

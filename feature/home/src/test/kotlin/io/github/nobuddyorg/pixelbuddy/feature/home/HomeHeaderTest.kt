@@ -40,11 +40,8 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
-import java.time.ZoneId
-import java.time.ZoneOffset
 import java.util.Locale
 import kotlin.test.assertEquals
 
@@ -391,16 +388,6 @@ class HomeHeaderTest {
         app.sendBroadcast(Intent(Intent.ACTION_TIME_TICK))
 
         compose.onNodeWithContentDescription("21:46").assertIsDisplayed()
-    }
-
-    private class MutableClock(
-        var instant: Instant,
-    ) : Clock() {
-        override fun getZone(): ZoneId = ZoneOffset.UTC
-
-        override fun withZone(zone: ZoneId): Clock = this
-
-        override fun instant(): Instant = instant
     }
 
     @Test

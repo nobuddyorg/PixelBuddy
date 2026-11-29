@@ -95,6 +95,7 @@ class SettingsArchiveTest {
                     .withLaunchPause(AppKey("org.feed", "org.feed.Main", 0), on = true)
                     .withTimeLimit(AppKey("org.game", "org.game.Main", 0), 45)
                     .let { it.copy(timeLimits = it.timeLimits.copy(enabled = true, atLimit = LimitAction.Mark)) }
+                    .copy(focus = FocusSettings(apps = setOf(AppKey("org.chat", "org.chat.Main", 0))))
             val file = ByteArrayOutputStream().also { SettingsArchive.write(settings, store, it) }.toByteArray()
 
             val archive = assertIs<SettingsArchive.ReadResult.Read>(read(file)).archive
@@ -110,6 +111,8 @@ class SettingsArchiveTest {
             assertTrue(AppKey("org.feed", "org.feed.Main", 0) in restored.waitingApps)
             // And one with a daily limit (#97).
             assertTrue(AppKey("org.game", "org.game.Main", 0) in restored.waitingApps)
+            // And one that pauses during a focus (#95).
+            assertTrue(AppKey("org.chat", "org.chat.Main", 0) in restored.waitingApps)
             assertEquals(80 / 80 * 32, newPhone.load(restored.iconOverrideFor(maps)!!.image!!, 32)!!.width)
         }
 
@@ -224,5 +227,27 @@ class SettingsArchiveTest {
         val restored = SettingsArchive.restore(archive, current, CustomIconStore(folder.newFolder()))
 
         assertEquals(WidgetSettings(id = 3, below = true, heightDp = 120), restored.widget)
+    }
+
+    @Test
+    fun `an import brings the focus apps and schedules but keeps this phone's focus that is on`() {
+        val imported =
+            FocusSettings(
+                apps = setOf(maps),
+                behavior = FocusBehavior.Hide,
+                schedules = listOf(FocusSchedule()),
+                session = FocusSession(1, 2),
+                scheduleOffUntil = 5,
+            )
+        val running = FocusSettings(apps = setOf(bahn), session = FocusSession(10, 20), scheduleOffUntil = 30)
+        val archive = SettingsArchive.Archive(Settings(focus = imported), emptyMap())
+
+        val restored =
+            SettingsArchive.restore(archive, Settings(focus = running), CustomIconStore(folder.newFolder())).focus
+
+        assertEquals(imported.copy(session = FocusSession(10, 20), scheduleOffUntil = 30), restored)
+        // Also with nothing on here: the file's focus doesn't start one.
+        val calm = SettingsArchive.restore(archive, Settings(), CustomIconStore(folder.newFolder())).focus
+        assertEquals(imported.copy(session = null, scheduleOffUntil = null), calm)
     }
 }

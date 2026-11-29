@@ -101,6 +101,29 @@
     <!-- Under the date while time limits are on without the usage access (#97). -->
     <string name="home_usage_access_missing">Usage access missing: tap to allow</string>
     <string name="home_usage_access_open">Open time limit settings</string>
+    <!-- Focus mode (#95): the countdown under the date, ending it early, and paused apps. -->
+    <string name="home_focus_title">Focus mode</string>
+    <string name="home_focus_until">Focus until %1$s</string>
+    <!-- TalkBack reads the countdown as this: until when, then the minutes left. -->
+    <plurals name="home_focus_description">
+        <item quantity="one">Focus mode until %1$s, %2$d minute left</item>
+        <item quantity="other">Focus mode until %1$s, %2$d minutes left</item>
+    </plurals>
+    <string name="home_focus_end_early">End focus early</string>
+    <plurals name="home_focus_paused_count">
+        <item quantity="one">%1$d app paused until %2$s</item>
+        <item quantity="other">%1$d apps paused until %2$s</item>
+    </plurals>
+    <string name="home_focus_end">End focus</string>
+    <string name="home_focus_keep">Keep focusing</string>
+    <string name="home_focus_ending">Focus ends in %1$d s</string>
+    <!-- Marker after a paused app's name, like "Hidden". -->
+    <string name="home_focus_paused">Paused</string>
+    <string name="home_focus_paused_app">%1$s, paused for focus</string>
+    <string name="home_focus_paused_toast">%1$s is paused until %2$s</string>
+    <string name="home_focus_ask">%1$s is paused until %2$s. Open it anyway?</string>
+    <string name="home_focus_open_anyway">Open anyway</string>
+    <string name="home_focus_favorites_paused">Your favorites are paused while you focus.</string>
     <string name="home_menu_hide">Hide</string>
     <string name="home_menu_unhide">Show again</string>
     <string name="home_hidden_app">Hidden</string>
@@ -177,5 +200,5 @@
     <string name="page_developer">Developer options</string>
     <string name="page_developer_keywords">debugging, usb debugging</string>
     <string name="page_pixelbuddy">PixelBuddy settings</string>
-    <string name="page_pixelbuddy_keywords">launcher, home, wallpaper, icons</string>
+    <string name="page_pixelbuddy_keywords">launcher, home, wallpaper, icons, focus</string>
 </resources>

@@ -251,7 +251,7 @@ class HomeScreenTest {
         onSwipeDown: () -> Boolean = { false },
         gestures: Gestures = Gestures(),
         onLock: () -> Unit = {},
-        onMissingApp: () -> Unit = {},
+        onMissingApp: (AppKey?) -> Unit = {},
         shortcuts: suspend (LauncherApp) -> AppShortcuts = { AppShortcuts.None },
         notifications: List<AppNotification> = emptyList(),
         onNotification: (NotificationAction) -> Unit = {},

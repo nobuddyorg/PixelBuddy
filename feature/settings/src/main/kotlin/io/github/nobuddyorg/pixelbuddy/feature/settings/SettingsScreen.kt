@@ -76,6 +76,11 @@ enum class SettingsPage {
     Search,
     LaunchPause,
 
+    /** Focus mode (#95), and from it the apps it pauses and its schedules. */
+    Focus,
+    FocusApps,
+    FocusSchedules,
+
     /** Daily time limits for single apps (#97). */
     TimeLimits,
     Backup,
@@ -93,6 +98,7 @@ enum class SettingsPage {
                 WidgetPicker -> Widget
                 WeatherPlace, WeatherTap -> Weather
                 GestureApp -> Gestures
+                FocusApps, FocusSchedules -> Focus
                 Licenses, CrashReports, Coffee -> About
                 else -> Main
             }
@@ -156,6 +162,11 @@ data class SettingsState(
      * so Back returns to what it found.
      */
     val query: String = "",
+    /**
+     * When the focus that is on ends (#95), as the settings say it; null while none is. Its settings stay as they are
+     * until then; the apps and schedules pages take it as it was when they opened.
+     */
+    val focusUntil: String? = null,
 )
 
 /** How a coffee is bought (#77): a page in the browser (GitHub build) or Google Play (Play build). */
@@ -222,6 +233,11 @@ sealed interface SettingsAction {
 
     /** Asks first, then sets every exact value back to automatic (#110). */
     data object ResetAdvanced : SettingsAction
+
+    /** Starts a focus of [minutes] now (#95). */
+    data class StartFocus(
+        val minutes: Int,
+    ) : SettingsAction
 
     data object ExportSettings : SettingsAction
 
@@ -444,6 +460,36 @@ private fun PageContent(
             LaunchPausePage(state.settings.launchPause, (state.apps + state.hiddenApps).distinctBy { it.key }, update)
         }
 
+        SettingsPage.Focus -> {
+            FocusPage(
+                state.settings.focus,
+                state.focusUntil,
+                state.settings.appearance.clockFormat
+                    .is24Hour(state.systemIs24Hour),
+                update.focus(),
+                onAction,
+            )
+        }
+
+        SettingsPage.FocusApps -> {
+            FocusAppsPage(
+                state.settings.focus,
+                state.focusUntil,
+                (state.apps + state.hiddenApps).distinctBy { it.key },
+                update.focus(),
+            )
+        }
+
+        SettingsPage.FocusSchedules -> {
+            FocusSchedulesPage(
+                state.settings.focus,
+                state.focusUntil,
+                state.settings.appearance.clockFormat
+                    .is24Hour(state.systemIs24Hour),
+                update.focus(),
+            )
+        }
+
         SettingsPage.TimeLimits -> {
             TimeLimitsPage(
                 limits = state.settings.timeLimits,
@@ -519,6 +565,9 @@ internal val SettingsPage.title: Int
             SettingsPage.Gestures, SettingsPage.GestureApp -> R.string.settings_gestures
             SettingsPage.Search -> R.string.settings_home_search
             SettingsPage.LaunchPause -> R.string.settings_launch_pause
+            SettingsPage.Focus -> R.string.settings_focus
+            SettingsPage.FocusApps -> R.string.focus_apps_title
+            SettingsPage.FocusSchedules -> R.string.focus_schedules
             SettingsPage.TimeLimits -> R.string.settings_time_limits
             SettingsPage.Backup -> R.string.backup_title
             SettingsPage.About -> R.string.settings_about

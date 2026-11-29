@@ -27,7 +27,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -69,6 +71,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CalendarSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusSchedule
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
@@ -289,7 +293,8 @@ class SettingsScreenTest {
 
     @Test
     fun `the main page lists every category in its section and Back returns to it`() {
-        showRoute()
+        // With the usage stats, so time limits (#97) have their row next to focus mode's (#95).
+        showRoute(appUsage = FakeUsage(granted = true))
 
         listOf(
             "LOOK",
@@ -304,6 +309,8 @@ class SettingsScreenTest {
             "Gestures",
             "Search on home",
             "Pause before opening",
+            "Focus mode",
+            "Time limits",
             "MORE",
             "Back up & move",
             "About",
@@ -311,13 +318,23 @@ class SettingsScreenTest {
         compose.onNodeWithText("Version 1.2.3 · Licences · Crash reports").assertIsDisplayed()
         // In order, one after the other.
         val tops =
-            listOf("LOOK", "App icons", "HOME SCREEN", "Weather", "BEHAVIOUR", "Pause before opening", "MORE", "About")
-                .map {
-                    compose
-                        .onNodeWithText(it)
-                        .fetchSemanticsNode()
-                        .positionInRoot.y
-                }
+            listOf(
+                "LOOK",
+                "App icons",
+                "HOME SCREEN",
+                "Weather",
+                "BEHAVIOUR",
+                "Pause before opening",
+                "Focus mode",
+                "Time limits",
+                "MORE",
+                "About",
+            ).map {
+                compose
+                    .onNodeWithText(it)
+                    .fetchSemanticsNode()
+                    .positionInRoot.y
+            }
         assertEquals(tops.sorted(), tops)
         // Without their features, their rows are left out; the setup is in About now (#105).
         listOf("Widget", "Next event", "Notifications & media", "Run setup again").forEach {
@@ -2451,6 +2468,8 @@ class SettingsScreenTest {
                 Settings(
                     appearance = Appearance(accent = Accent.Cyan, scanlines = true, sky = Sky.Dawn),
                     weather = WeatherSettings(enabled = true, place = berlin),
+                    // Apps to pause and a schedule (#95), so its pages show what they hold.
+                    focus = FocusSettings(apps = setOf(launcherApp("Signal").key), schedules = listOf(FocusSchedule())),
                 ),
             favorites = listOf(launcherApp("Maps"), launcherApp("Signal"), launcherApp("Teams", work = true)),
             hiddenApps = listOf(launcherApp("Bloat")),
@@ -2534,6 +2553,21 @@ class SettingsScreenTest {
         pages.forEach {
             page = it
             compose.waitForIdle()
+            // The main page is longer than the screen: past its search, so that its last behaviour rows show, focus
+            // mode (#95) and time limits (#97).
+            if (it == SettingsPage.Main) {
+                val look =
+                    compose
+                        .onNodeWithText("AUSSEHEN")
+                        .fetchSemanticsNode()
+                        .positionInRoot.y
+                val pastSearch = look - 16 * compose.density.density
+                compose
+                    .onNode(hasScrollAction() and hasAnyDescendant(hasText("AUSSEHEN")))
+                    .performSemanticsAction(SemanticsActions.ScrollBy) { by -> by(0f, pastSearch) }
+                compose.onNodeWithText("Zeitlimits").performScrollTo()
+                compose.waitForIdle()
+            }
             compose.onRoot().captureRoboImage("Settings_de_${it.name}.png")
         }
     }

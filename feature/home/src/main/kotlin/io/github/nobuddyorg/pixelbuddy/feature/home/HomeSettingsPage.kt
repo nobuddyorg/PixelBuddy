@@ -19,4 +19,7 @@ enum class HomeSettingsPage {
 
     /** Time limits, from the hint that their usage access is missing (#97). */
     TimeLimits,
+
+    /** Focus mode (#95), from its countdown under the date. */
+    Focus,
 }

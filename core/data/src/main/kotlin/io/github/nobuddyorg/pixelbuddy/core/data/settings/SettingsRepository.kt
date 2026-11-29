@@ -49,12 +49,19 @@ class SettingsRepository(
 
     val timeLimits: Flow<TimeLimitSettings> = settings.map { it.timeLimits }.distinctUntilChanged()
 
+    val focus: Flow<FocusSettings> = settings.map { it.focus }.distinctUntilChanged()
+
     val setupStep: Flow<SetupStep> = settings.map { it.setup }.distinctUntilChanged()
 
     suspend fun update(transform: (Settings) -> Settings): Settings = store.updateData { transform(it) }
 
     suspend fun updateWeather(transform: (WeatherSettings) -> WeatherSettings) {
         update { it.copy(weather = transform(it.weather)) }
+    }
+
+    /** Focus mode (#95): started, ended early or set up. */
+    suspend fun updateFocus(transform: (FocusSettings) -> FocusSettings) {
+        update { it.copy(focus = transform(it.focus)) }
     }
 
     suspend fun addFavorite(app: AppKey) {
@@ -115,6 +122,7 @@ class SettingsRepository(
                 gestures = s.gestures.without(apps),
                 launchPause = s.launchPause.copy(apps = s.launchPause.apps - apps),
                 timeLimits = s.timeLimits.without(apps),
+                focus = s.focus.copy(apps = s.focus.apps - apps),
                 waitingApps = s.waitingApps - apps,
             )
         }
