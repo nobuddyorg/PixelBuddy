@@ -4,11 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -84,10 +87,16 @@ class EventLineTest {
         time: EventTime,
         title: String = "Dentist",
         onClick: () -> Unit = {},
+        onLongClick: (() -> Unit)? = null,
     ) = compose.setContent {
         Column(Modifier.background(PixelBuddyColors.Navy).padding(32.dp)) {
             HomeHeader(LocalDateTime.of(2026, 11, 27, 11, 0), true, BatteryState(58, charging = false), {}, {})
-            EventLine(event("2026-11-27T14:00:00Z", "2026-11-27T15:00:00Z", title = title), time, onClick)
+            EventLine(
+                event("2026-11-27T14:00:00Z", "2026-11-27T15:00:00Z", title = title),
+                time,
+                onClick,
+                onLongClick = onLongClick,
+            )
         }
     }
 
@@ -99,6 +108,20 @@ class EventLineTest {
         compose.onNodeWithText("► Tomorrow 15:00 Dentist").performClick()
 
         assertEquals(1, opened)
+    }
+
+    @Test
+    fun `a long press opens its settings, also for TalkBack`() {
+        var opened = 0
+        var settings = 0
+        show(EventTime.At("15:00", tomorrow = false), onClick = { opened++ }, onLongClick = { settings++ })
+
+        val line = compose.onNodeWithText("► 15:00 Dentist")
+        line.performTouchInput { longClick() }
+
+        assertEquals(0, opened)
+        assertEquals(1, settings)
+        assertEquals("Open its settings", line.fetchSemanticsNode().config[SemanticsActions.OnLongClick].label)
     }
 
     @Test

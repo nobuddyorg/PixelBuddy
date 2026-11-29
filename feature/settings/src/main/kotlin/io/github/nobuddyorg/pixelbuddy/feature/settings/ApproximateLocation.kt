@@ -36,6 +36,7 @@ internal fun rememberApproximateLocation(
     }
 }
 
-private fun Context.hasCoarseLocation() =
+/** Whether the coarse location permission is there, for the weather at the approximate location. */
+internal fun Context.hasCoarseLocation() =
     ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) ==
         PackageManager.PERMISSION_GRANTED

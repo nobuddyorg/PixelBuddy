@@ -89,7 +89,10 @@ class SettingsActivity : ComponentActivity() {
         /** Key id of an app whose icon editor opens right away (from home's long-press menu). */
         const val EXTRA_EDIT_ICON = "io.github.nobuddyorg.pixelbuddy.EDIT_ICON"
 
-        /** The [SettingsPage] (by name) to open at, e.g. the notification page from home's access hint (#100). */
+        /**
+         * The [SettingsPage] (by name) to open at: the page of what was long-pressed on home (#105), or the
+         * notification page from home's access hint (#100).
+         */
         const val EXTRA_PAGE = "io.github.nobuddyorg.pixelbuddy.PAGE"
 
         /** The page [intent] asks for; the main page if none or an unknown one. */

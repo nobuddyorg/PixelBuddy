@@ -7,8 +7,11 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -16,10 +19,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -232,6 +240,102 @@ class MediaRowTest {
         assertEquals(emptyList<MediaAction>(), actions)
         assertEquals(0, hidden)
         compose.onNodeWithContentDescription(track).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a long press beside the buttons opens its settings, not home's, and also for TalkBack`() {
+        val actions = mutableListOf<MediaAction>()
+        var settings = 0
+        var home = 0
+        compose.setContent {
+            // Home's own long press opens the settings' main page.
+            Column(
+                Modifier
+                    .background(PixelBuddyColors.Navy)
+                    .padding(32.dp)
+                    .pointerInput(Unit) { detectTapGestures(onLongPress = { home++ }) },
+            ) {
+                HomeHeader(LocalDateTime.of(2026, 11, 6, 21, 45), true, BatteryState(58, charging = false), {}, {})
+                MediaRow(playing, null, { actions += it }, {}, onLongClick = { settings++ })
+            }
+        }
+
+        compose.onNodeWithContentDescription(track).performTouchInput { longClick() }
+        assertEquals(1, settings)
+        assertEquals(0, home)
+
+        // The buttons keep their touches: held, the button still plays or pauses as before.
+        compose.onNodeWithContentDescription("Pause").performTouchInput { longClick() }
+        assertEquals(1, settings)
+        assertEquals(0, home)
+        assertEquals(listOf<MediaAction>(MediaAction.PlayPause), actions)
+
+        val action =
+            compose
+                .onNodeWithContentDescription(
+                    track,
+                ).fetchSemanticsNode()
+                .config[SemanticsActions.OnLongClick]
+        assertEquals("Open its settings", action.label)
+        compose.runOnUiThread { action.action?.invoke() }
+        assertEquals(2, settings)
+    }
+
+    @Test
+    fun `its long press is felt like the clock's above it`() {
+        val felt = mutableListOf<HapticFeedbackType>()
+        val haptics =
+            object : HapticFeedback {
+                override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                    felt += hapticFeedbackType
+                }
+            }
+        compose.setContent {
+            CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+                Column(Modifier.background(PixelBuddyColors.Navy).padding(32.dp)) {
+                    HomeHeader(
+                        LocalDateTime.of(2026, 11, 6, 21, 45),
+                        true,
+                        BatteryState(58, charging = false),
+                        {},
+                        {},
+                        onClockLongClick = {},
+                    )
+                    MediaRow(playing, null, {}, {}, onLongClick = {})
+                }
+            }
+        }
+
+        compose.onNodeWithContentDescription("21:45").performTouchInput { longClick() }
+        compose.onNodeWithContentDescription(track).performTouchInput { longClick() }
+
+        assertEquals(listOf(HapticFeedbackType.LongPress, HapticFeedbackType.LongPress), felt)
+    }
+
+    @Test
+    fun `with a long press, swipes still hide it or reach home`() {
+        var hidden = 0
+        var settings = 0
+        var homeDrags = 0
+        compose.setContent {
+            // Home's swipes up and down, which don't wait for a press nobody took.
+            Column(
+                Modifier
+                    .background(PixelBuddyColors.Navy)
+                    .padding(32.dp)
+                    .pointerInput(Unit) { detectVerticalDragGestures(onDragEnd = { homeDrags++ }) { _, _ -> } },
+            ) {
+                MediaRow(playing, null, {}, { hidden++ }, onLongClick = { settings++ })
+            }
+        }
+
+        compose.onNodeWithContentDescription(track).performTouchInput { swipeUp() }
+        assertEquals(1, homeDrags)
+        compose.onNodeWithContentDescription(track).assertIsDisplayed()
+        drag(-500f)
+
+        assertEquals(1, hidden)
+        assertEquals(0, settings)
     }
 
     @Test

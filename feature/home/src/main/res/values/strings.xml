@@ -41,6 +41,8 @@
     <string name="home_open_alarms">Open alarms</string>
     <string name="home_open_calendar">Open calendar</string>
     <string name="home_open_battery">Open battery usage</string>
+    <!-- TalkBack: a long press on the clock, the weather, the next event or the media controls opens their settings page (#105). -->
+    <string name="home_open_its_settings">Open its settings</string>
     <string name="home_battery">Battery %1$s</string>
     <string name="home_battery_charging">Battery %1$s, charging</string>
     <string name="home_battery_full">Battery full</string>

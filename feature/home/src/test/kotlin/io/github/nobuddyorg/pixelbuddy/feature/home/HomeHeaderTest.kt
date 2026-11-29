@@ -21,10 +21,12 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
@@ -65,9 +67,18 @@ class HomeHeaderTest {
         onClockClick: () -> Unit = {},
         onDateClick: () -> Unit = {},
         onBatteryClick: (() -> Unit)? = null,
+        onClockLongClick: (() -> Unit)? = null,
     ) = compose.setContent {
         Box(Modifier.background(PixelBuddyColors.Navy).padding(24.dp)) {
-            HomeHeader(FRIDAY_EVENING, is24Hour, battery, onClockClick, onDateClick, onBatteryClick = onBatteryClick)
+            HomeHeader(
+                FRIDAY_EVENING,
+                is24Hour,
+                battery,
+                onClockClick,
+                onDateClick,
+                onBatteryClick = onBatteryClick,
+                onClockLongClick = onClockLongClick,
+            )
         }
     }
 
@@ -91,6 +102,33 @@ class HomeHeaderTest {
 
         assertEquals(1, clock)
         assertEquals(1, date)
+    }
+
+    @Test
+    fun `a long press on the clock opens its settings, also for TalkBack`() {
+        var clock = 0
+        var settings = 0
+        show(onClockClick = { clock++ }, onClockLongClick = { settings++ })
+
+        val node = compose.onNodeWithContentDescription("21:45")
+        node.performTouchInput { longClick() }
+
+        assertEquals(0, clock)
+        assertEquals(1, settings)
+        node.assert(
+            SemanticsMatcher("opens its settings") {
+                it.config.getOrNull(SemanticsActions.OnLongClick)?.label == "Open its settings"
+            },
+        )
+    }
+
+    @Test
+    fun `without a long press action the clock has none`() {
+        show()
+
+        compose
+            .onNodeWithContentDescription("21:45")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnLongClick))
     }
 
     @Test

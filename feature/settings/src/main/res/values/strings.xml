@@ -38,6 +38,10 @@
     <string name="weather_location_none">Not set</string>
     <string name="weather_location_use_approximate">Use approximate location</string>
     <string name="weather_location_denied">Location not allowed. Search for a place instead.</string>
+    <!-- The approximate location is chosen, but the permission isn't there (taken back in Android's settings, or a backup from another phone, #105). -->
+    <string name="weather_location_no_access">No location access, so home shows no weather. Allow it, or choose a place.</string>
+    <string name="weather_location_allow">Allow location access</string>
+    <string name="weather_summary_no_access">On, but no location access</string>
     <string name="weather_unit">Unit</string>
     <string name="weather_unit_system">Automatic (%1$s)</string>
     <string name="weather_tap">Tap on the weather</string>
@@ -50,7 +54,7 @@
     <string name="weather_search_failed">Couldn\'t search. Check the connection.</string>
     <string name="weather_attribution">Weather data by Open-Meteo.com</string>
     <string name="weather_attribution_licence">CC BY 4.0 · Places: GeoNames</string>
-    <string name="settings_appearance">Appearance &amp; themes</string>
+    <string name="settings_appearance">Colours &amp; effects</string>
     <string name="settings_clock">Clock &amp; typography</string>
     <string name="settings_icons">App icons</string>
     <string name="settings_apps">Favorites &amp; hidden apps</string>
@@ -69,8 +73,33 @@
     <string name="launch_pause_length">Length</string>
     <string name="launch_pause_seconds">%1$d s</string>
     <string name="launch_pause_apps">Apps</string>
-    <string name="settings_wallpaper">Wallpaper &amp; background</string>
+    <string name="settings_wallpaper">Sky &amp; wallpaper</string>
     <string name="settings_about_summary">Version %1$s · Licences · Crash reports</string>
+
+    <!-- The main page's sections and search (#105). -->
+    <string name="section_look">Look</string>
+    <string name="section_home">Home screen</string>
+    <string name="section_behaviour">Behaviour</string>
+    <string name="section_more">More</string>
+    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_clear">Clear the search</string>
+    <string name="settings_search_empty">No setting found</string>
+    <string name="settings_search_summary">Shortcuts, contacts, web</string>
+    <!-- More words the settings search finds a page by, comma-separated; the settings on it are found by their titles. -->
+    <string name="keywords_appearance">color, theme, CRT, animation, stars, moon, shooting star, satellite</string>
+    <string name="keywords_wallpaper">background, lock screen, gradient, sunrise, sunset, night, dawn, dusk</string>
+    <string name="keywords_clock">time, 12 h, 24 h, AM, PM, font, size, alphabet, letters, last used</string>
+    <string name="keywords_icons">pixel, neon, 8-bit, 16-bit, style, editor, picture, photo, palette</string>
+    <string name="keywords_apps">favourites, hide, show, order, sort, rename, name, work</string>
+    <string name="keywords_widget">app widget, height, below, above</string>
+    <string name="keywords_weather">temperature, Celsius, Fahrenheit, place, city, location, Open-Meteo, forecast</string>
+    <string name="keywords_calendar">calendar, appointment, meeting, event, agenda, birthday</string>
+    <string name="keywords_notifications">music, podcast, player, play, pause, dots, badges</string>
+    <string name="keywords_gestures">swipe, double tap, long press, lock screen, lock, open an app</string>
+    <string name="keywords_search">find, shortcuts, contacts, web, Google</string>
+    <string name="keywords_launch_pause">delay, breathe, wait, mindful, distraction</string>
+    <string name="keywords_backup">export, import, backup, restore, file, Google Drive, new phone, transfer</string>
+    <string name="keywords_about">version, help, setup, licences, licenses, privacy, donate, support, coffee, GitHub, source</string>
 
     <string name="accent_title">Accent colour</string>
     <string name="accent_orange">Orange</string>
@@ -194,9 +223,13 @@
     <string name="widget_setup_unavailable">This widget\'s setup can\'t be opened from PixelBuddy, so it wasn\'t added.</string>
     <string name="calendar_summary_on">From your calendar</string>
     <string name="calendar_summary_off">Off</string>
+    <string name="calendar_summary_no_access">On, but no calendar access</string>
     <string name="calendar_next_event">Next event under the date</string>
     <string name="calendar_next_event_summary">Within 24 hours; tap it to open it. Your calendar stays on the phone.</string>
     <string name="calendar_denied">Without access to the calendar there is no event to show. You can allow it in Android\'s settings → Apps → PixelBuddy → Permissions.</string>
+    <!-- The next event is on, but the permission isn't there (taken back in Android's settings, or a backup from another phone, #105). -->
+    <string name="calendar_no_access">No calendar access, so home shows no event.</string>
+    <string name="calendar_allow">Allow calendar access</string>
     <string name="calendar_all_day">All-day events</string>
     <string name="calendar_all_day_summary">Birthdays, holidays and other events without a time</string>
     <string name="calendar_calendars">Calendars</string>
@@ -227,7 +260,8 @@
     <string name="notification_access_dialog_text">Notification dots and media controls need Android\'s notification access. On the next screen, turn it on for PixelBuddy. PixelBuddy keeps notifications in memory only while they are shown: it never stores, logs or sends them.</string>
     <string name="notification_access_dialog_later">Not now</string>
     <string name="gesture_double_tap">Double tap on empty space</string>
-    <string name="search_section">Search</string>
+    <!-- The page with what the search on home finds (#105), apart from the search in the settings. -->
+    <string name="settings_home_search">Search on home</string>
     <string name="search_button">Show “▲ Search” at the bottom</string>
     <string name="search_button_summary">Off: the gesture still opens the search</string>
     <string name="search_button_forced">Shown anyway: no gesture opens the search</string>
@@ -279,6 +313,8 @@
 
     <string name="source_code">Source code</string>
     <string name="source_code_link" translatable="false">github.com/nobuddyorg/PixelBuddy</string>
+    <string name="privacy">Privacy</string>
+    <string name="privacy_summary">What PixelBuddy uses and why</string>
     <string name="coffee_title">Buy me a coffee ☕</string>
     <string name="coffee_through_play">Through Google Play</string>
     <string name="coffee_text">A coffee is a small thank-you to the developer. It unlocks nothing: every feature stays free.</string>
@@ -367,7 +403,11 @@
     <string name="icons_image_empty">That picture is completely transparent.</string>
     <string name="icons_reset_global">Like all icons</string>
     <string name="icons_single_apps">Icons for single apps</string>
-    <string name="icons_single_apps_summary">Apps with their own icon: %1$d</string>
+    <string name="icons_style_all">Style of all icons</string>
+    <plurals name="icons_summary_own">
+        <item quantity="one">%1$s · %2$d app with its own icon</item>
+        <item quantity="other">%1$s · %2$d apps with their own icon</item>
+    </plurals>
     <string name="icons_single_apps_text">Give an app its own style or picture. It wins over the style of all icons.</string>
     <string name="icons_app_own">Own icon</string>
     <string name="icons_app_global">Like all icons</string>

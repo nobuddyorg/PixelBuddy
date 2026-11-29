@@ -101,7 +101,7 @@ fun SettingsRoute(
     editIconOf: String? = null,
     /** Leaving the editor opened with [editIconOf] ends the settings. */
     onDone: () -> Unit = {},
-    /** The page to open at, e.g. the notification page from home's access hint (#100). */
+    /** The page to open at: the one of what was long-pressed on home (#105), or notifications from its hint (#100). */
     startPage: SettingsPage = SettingsPage.Main,
     /** Locks the screen (#16); without it, no gesture can be set to lock. */
     screenLock: ScreenLock? = null,
@@ -158,11 +158,23 @@ fun SettingsRoute(
         }
     // Turning a feature on without the access explains it first (#100).
     var explainingAccess by rememberSaveable { mutableStateOf(false) }
+    // Android's settings can take the calendar and location permissions back while PixelBuddy is away: then the next
+    // event or the weather at the approximate location is missing on home, so the settings say so (#105). Asked
+    // whenever they show, e.g. back from Android's settings.
+    var calendarAccess by remember { mutableStateOf(calendarSource?.hasAccess() != false) }
+    var locationAccess by remember { mutableStateOf(context.hasCoarseLocation()) }
+    LaunchedEffect(calendarSource, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            calendarAccess = calendarSource?.hasAccess() != false
+            locationAccess = context.hasCoarseLocation()
+        }
+    }
     var calendarDenied by remember { mutableStateOf(false) }
     var calendarReload by remember { mutableIntStateOf(0) }
     val enableCalendar =
         rememberCalendarAccess(
             onGranted = {
+                calendarAccess = true
                 calendarDenied = false
                 onUpdate { it.copy(calendar = it.calendar.copy(enabled = true)) }
                 calendarReload++
@@ -179,6 +191,8 @@ fun SettingsRoute(
         mutableStateOf(if (editIconOf != null) SettingsPage.AppIconEditor else startPage)
     }
     var iconApp by rememberSaveable { mutableStateOf(editIconOf) }
+    // What was typed in the main page's search (#105), kept while a page it found is open.
+    var query by rememberSaveable { mutableStateOf("") }
     // The gesture whose app is being picked (#96), by name.
     var gestureApp by rememberSaveable { mutableStateOf<String?>(null) }
     var locationDenied by remember { mutableStateOf(false) }
@@ -233,6 +247,7 @@ fun SettingsRoute(
     val useApproximate =
         rememberApproximateLocation(
             onGranted = {
+                locationAccess = true
                 updateWeather { it.copy(enabled = true, approximateLocation = true) }
                 page = SettingsPage.Weather
             },
@@ -281,7 +296,7 @@ fun SettingsRoute(
             return
         }
 
-        SettingsPage.Icons -> {
+        SettingsPage.IconStyle -> {
             val favoriteKeys = favorites.mapTo(HashSet()) { it.key }
             IconEditorRoute(
                 saved = IconChoice(current.iconStyle),
@@ -291,7 +306,7 @@ fun SettingsRoute(
                     onUpdate { it.copy(iconStyle = choice.style) }
                     onIconsChanged()
                 },
-                onLeave = { page = SettingsPage.Main },
+                onLeave = { page = SettingsPage.IconStyle.parent },
                 modifier = modifier,
             )
             return
@@ -299,7 +314,7 @@ fun SettingsRoute(
 
         SettingsPage.AppIconEditor -> {
             val leave = {
-                if (editIconOf != null && iconApp == editIconOf) onDone() else page = SettingsPage.AppIcons
+                if (editIconOf != null && iconApp == editIconOf) onDone() else page = SettingsPage.AppIconEditor.parent
             }
             val app = allApps.firstOrNull { it.key.id == iconApp }
             if (app == null) {
@@ -402,6 +417,11 @@ fun SettingsRoute(
                 page = SettingsPage.WeatherTap
             }
 
+            WeatherAction.AllowLocation -> {
+                locationDenied = false
+                useApproximate()
+            }
+
             WeatherAction.OpenAttribution -> {
                 context.openWebPage(OPEN_METEO_URL)
             }
@@ -491,6 +511,8 @@ fun SettingsRoute(
                     settings = weather,
                     tapAppLabel = weather.tapApp?.let { key -> allApps.firstOrNull { it.key == key }?.label },
                     systemFahrenheit = TemperatureUnit.System.isFahrenheit(LocalConfiguration.current.locales[0]),
+                    locationAccess = locationAccess,
+                    locationDenied = locationDenied,
                 ),
             reports = reports,
             openReport = openReport,
@@ -508,6 +530,7 @@ fun SettingsRoute(
             restrictedSettings = restrictedSettings,
             calendars = if (calendarSource != null) calendars else null,
             calendarDenied = calendarDenied,
+            calendarAccess = calendarAccess,
             widget = widgetUi,
             coffee =
                 when (donations) {
@@ -515,6 +538,7 @@ fun SettingsRoute(
                     is Donations.Shop -> CoffeeUi.Shop(shopState)
                     null -> null
                 },
+            query = query,
         )
 
     Box(modifier) {
@@ -531,6 +555,10 @@ fun SettingsRoute(
                             page = action.page
                             wallpaper = WallpaperStatus.Idle
                         }
+                    }
+
+                    is SettingsAction.Search -> {
+                        query = action.query
                     }
 
                     is SettingsAction.EditAppIcon -> {
@@ -563,6 +591,10 @@ fun SettingsRoute(
 
                     SettingsAction.OpenSource -> {
                         context.openWebPage(SOURCE_URL)
+                    }
+
+                    SettingsAction.OpenPrivacy -> {
+                        context.openWebPage(PRIVACY_URL)
                     }
 
                     SettingsAction.OpenCoffee -> {
@@ -748,6 +780,7 @@ fun SettingsRoute(
 
 private const val OPEN_METEO_URL = "https://open-meteo.com/"
 private const val SOURCE_URL = "https://github.com/nobuddyorg/PixelBuddy"
+private const val PRIVACY_URL = "$SOURCE_URL/blob/main/PRIVACY.md"
 
 /** Bundled by the design system together with the font. */
 private const val FONT_LICENSE_ASSET = "licenses/departure_mono_OFL.txt"

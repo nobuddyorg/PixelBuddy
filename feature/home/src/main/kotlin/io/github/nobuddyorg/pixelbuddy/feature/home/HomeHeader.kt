@@ -1,6 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,8 +34,9 @@ import java.time.LocalDateTime
 
 /**
  * Home header: big pixel clock and the info line (date, battery as HP bar, weather slot for #11).
- * Tapping the clock opens the alarms, tapping the date opens the calendar, tapping the battery [onBatteryClick]: its
- * usage (#89). [clockHeight] and [clockShadow] come from the settings.
+ * Tapping the clock opens the alarms, a long press [onClockLongClick]: its settings (#105). Tapping the date opens the
+ * calendar, tapping the battery [onBatteryClick]: its usage (#89). [clockHeight] and [clockShadow] come from the
+ * settings.
  */
 @Composable
 fun HomeHeader(
@@ -50,6 +52,8 @@ fun HomeHeader(
     align: Alignment.Horizontal = Alignment.Start,
     /** Tapping the battery; null leaves it untappable. */
     onBatteryClick: (() -> Unit)? = null,
+    /** A long press on the clock; null leaves it to nothing. */
+    onClockLongClick: (() -> Unit)? = null,
     weather: (@Composable () -> Unit)? = null,
 ) {
     val locale = LocalConfiguration.current.locales[0]
@@ -60,9 +64,11 @@ fun HomeHeader(
         Row(
             verticalAlignment = Alignment.Bottom,
             modifier =
-                Modifier.clickable(
+                Modifier.combinedClickable(
                     role = Role.Button,
                     onClickLabel = stringResource(R.string.home_open_alarms),
+                    onLongClickLabel = stringResource(R.string.home_open_its_settings),
+                    onLongClick = onClockLongClick,
                     onClick = onClockClick,
                 ),
         ) {

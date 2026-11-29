@@ -7,11 +7,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -46,10 +50,18 @@ class WeatherInfoTest {
         fahrenheit: Boolean = false,
         age: Duration = Duration.ofMinutes(10),
         onClick: () -> Unit = {},
+        onLongClick: (() -> Unit)? = null,
     ) = compose.setContent {
         Box(Modifier.background(PixelBuddyColors.Navy).padding(24.dp)) {
             HomeHeader(LocalDateTime.of(2026, 11, 6, 21, 45), true, BatteryState(58, charging = false), {}, {}) {
-                WeatherInfo(report, fahrenheit, report.fetchedAt + age, "Refresh weather", onClick)
+                WeatherInfo(
+                    report,
+                    fahrenheit,
+                    report.fetchedAt + age,
+                    "Refresh weather",
+                    onClick,
+                    onLongClick = onLongClick,
+                )
             }
         }
     }
@@ -90,6 +102,32 @@ class WeatherInfoTest {
                 .config[SemanticsActions.OnClick]
                 .label
         assertEquals("Refresh weather", label)
+    }
+
+    @Test
+    fun `a long press opens its settings, also for TalkBack`() {
+        var taps = 0
+        var settings = 0
+        show(onClick = { taps++ }, onLongClick = { settings++ })
+
+        val weather = compose.onNodeWithContentDescription("Rain, 4 °C")
+        weather.performTouchInput { longClick() }
+
+        assertEquals(0, taps)
+        assertEquals(1, settings)
+        val action = weather.fetchSemanticsNode().config[SemanticsActions.OnLongClick]
+        assertEquals("Open its settings", action.label)
+        compose.runOnUiThread { action.action?.invoke() }
+        assertEquals(2, settings)
+    }
+
+    @Test
+    fun `without a long press action TalkBack offers none`() {
+        show()
+
+        compose
+            .onNodeWithContentDescription("Rain, 4 °C")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnLongClick))
     }
 
     @Test

@@ -91,6 +91,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSource
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
+import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarEvent
+import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarInfo
+import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarSource
 import io.github.nobuddyorg.pixelbuddy.core.data.contacts.Contact
 import io.github.nobuddyorg.pixelbuddy.core.data.contacts.ContactSource
 import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaAction
@@ -99,6 +102,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.media.NowPlaying
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotifications
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.CalendarSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
@@ -138,6 +142,7 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowToast
 import java.io.File
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDateTime
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
@@ -3064,7 +3069,8 @@ class HomeScreenTest {
     private fun showNotificationRoute(
         notificationSettings: NotificationSettings,
         access: FakeNotifications,
-        onOpenNotificationSettings: () -> Unit = {},
+        onOpenSettingsAt: (HomeSettingsPage) -> Unit = {},
+        onOpenSettings: () -> Unit = {},
     ) {
         val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
         runBlocking {
@@ -3080,9 +3086,9 @@ class HomeScreenTest {
                 AppRepository(WorkingSource, settings),
                 settings,
                 icons,
-                onOpenSettings = {},
+                onOpenSettings = onOpenSettings,
                 appNotifications = access,
-                onOpenNotificationSettings = onOpenNotificationSettings,
+                onOpenSettingsAt = onOpenSettingsAt,
             )
         }
         // The favorites show once the settings are read.
@@ -3120,13 +3126,99 @@ class HomeScreenTest {
 
     @Test
     fun `media controls on without the access say so under the date and open its settings`() {
-        var opened = 0
-        showNotificationRoute(NotificationSettings(media = true), FakeNotifications(granted = false)) { opened++ }
+        val opened = mutableListOf<HomeSettingsPage>()
+        showNotificationRoute(NotificationSettings(media = true), FakeNotifications(granted = false), { opened += it })
 
         compose.waitUntil { accessHints().fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("► Notification access missing: tap to allow").performClick()
 
-        assertEquals(1, opened)
+        assertEquals(listOf(HomeSettingsPage.Notifications), opened)
+    }
+
+    /** A calendar with only [event], read like the phone's. */
+    private class FakeCalendar(
+        private val event: CalendarEvent,
+    ) : CalendarSource {
+        override fun hasAccess() = true
+
+        override suspend fun calendars() = listOf(CalendarInfo(event.calendarId, "Family", "me@example.org", 0))
+
+        override suspend fun events(from: Instant) = listOf(event)
+
+        override fun changes() = emptyFlow<Unit>()
+
+        override fun openIntent(event: CalendarEvent) = Intent()
+    }
+
+    @Test
+    fun `a long press on the clock, weather, event or music opens its page, on empty space the settings (#105)`() {
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
+        runBlocking {
+            settings.update {
+                it.copy(
+                    favorites = listOf(app("Maps").key, app("Signal").key),
+                    notifications = NotificationSettings(media = true),
+                    calendar = CalendarSettings(enabled = true),
+                )
+            }
+            settings.updateWeather {
+                it.copy(enabled = true, place = WeatherPlace("Berlin", latitude = 52.52, longitude = 13.41))
+            }
+        }
+        val weather =
+            WeatherRepository(
+                settings.weather,
+                OpenMeteoClient(HttpGet { """{"current":{"temperature_2m":4.4,"weather_code":3,"is_day":1}}""" }),
+                WeatherCache(File(folder.root, "w.json")),
+                { null },
+            )
+        val soon = Instant.now().plus(Duration.ofHours(1))
+        val dentist = CalendarEvent(7, 1, "Dentist", soon, soon.plus(Duration.ofHours(1)), allDay = false)
+        val opened = mutableListOf<HomeSettingsPage>()
+        var settingsOpened = 0
+        compose.setContent {
+            HomeRoute(
+                AppRepository(WorkingSource, settings),
+                settings,
+                icons,
+                onOpenSettings = { settingsOpened++ },
+                weather = weather,
+                onOpenSettingsAt = { opened += it },
+                mediaPlayback = FakeMedia(song),
+                calendarSource = FakeCalendar(dentist),
+            )
+        }
+        val track = "Chiptune Sunrise, The Pixels"
+        compose.waitUntil(5_000) {
+            listOf("Cloudy", track, "Signal").all {
+                compose.onAllNodesWithContentDescription(it, substring = true).fetchSemanticsNodes().isNotEmpty()
+            } && compose.onAllNodesWithText("Dentist", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        compose
+            .onNode(
+                SemanticsMatcher("opens the alarms") {
+                    it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open alarms"
+                },
+            ).performTouchInput { longClick() }
+        compose.onNodeWithContentDescription("Cloudy", substring = true).performTouchInput { longClick() }
+        compose.onNodeWithText("Dentist", substring = true).performTouchInput { longClick() }
+        compose.onNodeWithContentDescription(track).performTouchInput { longClick() }
+
+        assertEquals(
+            listOf(
+                HomeSettingsPage.Clock,
+                HomeSettingsPage.Weather,
+                HomeSettingsPage.NextEvent,
+                HomeSettingsPage.Notifications,
+            ),
+            opened,
+        )
+        // None of them also opened the settings' main page; empty space still does.
+        assertEquals(0, settingsOpened)
+        compose.onRoot().performTouchInput { longClick(Offset(width * 0.5f, height * 0.6f)) }
+        assertEquals(1, settingsOpened)
+        assertEquals(4, opened.size)
     }
 
     @Test

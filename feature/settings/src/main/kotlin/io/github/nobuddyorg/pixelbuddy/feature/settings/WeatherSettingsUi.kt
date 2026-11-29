@@ -26,7 +26,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -38,12 +40,21 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import kotlinx.coroutines.delay
 import java.io.IOException
 
-/** The weather settings as shown: [tapAppLabel] names the app a tap opens; [systemFahrenheit] is the region's unit. */
+/**
+ * The weather settings as shown: [tapAppLabel] names the app a tap opens; [systemFahrenheit] is the region's unit.
+ * [locationAccess] is whether the approximate location is allowed (#105): Android's settings can take it back, and an
+ * imported backup can choose it without it. [locationDenied]: the user just said no to it.
+ */
 data class WeatherOptions(
     val settings: WeatherSettings = WeatherSettings(),
     val tapAppLabel: String? = null,
     val systemFahrenheit: Boolean = false,
-)
+    val locationAccess: Boolean = true,
+    val locationDenied: Boolean = false,
+) {
+    /** On at the approximate location without the permission: home shows no weather. */
+    val missingLocation: Boolean get() = settings.enabled && settings.approximateLocation && !locationAccess
+}
 
 /** Something the user changed in the weather section. */
 sealed interface WeatherAction {
@@ -54,6 +65,9 @@ sealed interface WeatherAction {
     data object CycleUnit : WeatherAction
 
     data object ChooseTapApp : WeatherAction
+
+    /** Asks for the approximate location again, once it is missing (#105). */
+    data object AllowLocation : WeatherAction
 
     /** Opens Open-Meteo's site (data attribution). */
     data object OpenAttribution : WeatherAction
@@ -82,6 +96,19 @@ internal fun WeatherSection(
             },
         onClick = { onAction(WeatherAction.ChoosePlace) },
     )
+    if (weather.missingLocation) {
+        // Never a silent failure, like the notification access (#100).
+        BasicText(
+            stringResource(
+                if (weather.locationDenied) R.string.weather_location_denied else R.string.weather_location_no_access,
+            ),
+            style = MutedStyle,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        if (!weather.locationDenied) {
+            TextButton(stringResource(R.string.weather_location_allow), { onAction(WeatherAction.AllowLocation) })
+        }
+    }
     val systemUnit = if (weather.systemFahrenheit) "°F" else "°C"
     ListRow(
         title = stringResource(R.string.weather_unit),

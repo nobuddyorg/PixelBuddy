@@ -108,8 +108,11 @@ fun HomeRoute(
      * the hint under the date while a feature needs it (#100).
      */
     appNotifications: AppNotifications? = null,
-    /** Opens the settings at the notification page, from the access hint (#100). */
-    onOpenNotificationSettings: () -> Unit = onOpenSettings,
+    /**
+     * Opens the settings at a page: the one of what was long-pressed (the clock, the weather, the next event, the
+     * media controls, #105), or notifications from the access hint (#100).
+     */
+    onOpenSettingsAt: (HomeSettingsPage) -> Unit = { onOpenSettings() },
     /** The playing media (#25), only read while the controls are turned on. */
     mediaPlayback: MediaPlayback? = null,
     /** The phone's calendar for the next event (#27), only read while it is turned on. */
@@ -295,6 +298,7 @@ fun HomeRoute(
                 LiveHomeHeader(
                     appearance = appearance,
                     onClockClick = context::openAlarms,
+                    onClockLongClick = { onOpenSettingsAt(HomeSettingsPage.Clock) },
                     onDateClick = context::openCalendar,
                     onBatteryClick = context::openBatteryUsage,
                     below = { now, is24Hour ->
@@ -306,6 +310,7 @@ fun HomeRoute(
                                     time = EventTime.of(event, instant, ZoneId.systemDefault(), is24Hour),
                                     onClick = { context.openInCalendar(calendarSource.openIntent(event)) },
                                     align = appearance.clockPosition.alignment,
+                                    onLongClick = { onOpenSettingsAt(HomeSettingsPage.NextEvent) },
                                 )
                             }
                         }
@@ -315,11 +320,16 @@ fun HomeRoute(
                                 art,
                                 onAction = { action -> mediaPlayback?.control(action) },
                                 onHide = { mediaPlayback?.hide() },
+                                onLongClick = { onOpenSettingsAt(HomeSettingsPage.Notifications) },
                             )
                         }
                         // A feature on without the access says so, where the media controls would be (#100).
                         accessHint?.let { hint ->
-                            AccessHintLine(hint, onOpenNotificationSettings, align = appearance.clockPosition.alignment)
+                            AccessHintLine(
+                                hint,
+                                { onOpenSettingsAt(HomeSettingsPage.Notifications) },
+                                align = appearance.clockPosition.alignment,
+                            )
                         }
                     },
                 ) { now ->
@@ -346,6 +356,7 @@ fun HomeRoute(
                                     }
                                 }
                             },
+                            onLongClick = { onOpenSettingsAt(HomeSettingsPage.Weather) },
                         )
                     }
                 }
@@ -428,6 +439,7 @@ fun HomeRoute(
 private fun LiveHomeHeader(
     appearance: Appearance,
     onClockClick: () -> Unit,
+    onClockLongClick: () -> Unit,
     onDateClick: () -> Unit,
     onBatteryClick: () -> Unit,
     /** Under the info line: the next event (#27), the media controls (#25) or the access hint (#100). */
@@ -457,6 +469,7 @@ private fun LiveHomeHeader(
                 clockShadow = appearance.clockShadow,
                 align = align,
                 onBatteryClick = onBatteryClick,
+                onClockLongClick = onClockLongClick,
             ) {
                 weather(now.atZone(ZoneId.systemDefault()).toInstant())
             }
