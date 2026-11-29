@@ -18,6 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowMediaSessionManager
+import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -129,35 +130,130 @@ class MediaSessionsTest {
             }
         }
 
-    @Test
-    fun `play and pause toggle, skips skip`() {
+    /** A player that writes down what it was asked to do. */
+    private class RecordingPlayer : Player {
         val calls = mutableListOf<String>()
-        val player =
-            object : Player {
-                override fun play() {
-                    calls += "play"
-                }
 
-                override fun pause() {
-                    calls += "pause"
-                }
+        override fun play() {
+            calls += "play"
+        }
 
-                override fun previous() {
-                    calls += "previous"
-                }
+        override fun pause() {
+            calls += "pause"
+        }
 
-                override fun next() {
-                    calls += "next"
-                }
-            }
+        override fun previous() {
+            calls += "previous"
+        }
 
-        perform(MediaAction.PlayPause, playing = true, player)
-        perform(MediaAction.PlayPause, playing = false, player)
-        perform(MediaAction.Next, playing = true, player)
-        perform(MediaAction.Previous, playing = true, player)
+        override fun next() {
+            calls += "next"
+        }
 
-        assertEquals(listOf("pause", "play", "next", "previous"), calls)
+        override fun stop() {
+            calls += "stop"
+        }
     }
+
+    private fun MediaController.changeState(state: Int) {
+        val playback = PlaybackState.Builder().setState(state, 0, 1f).build()
+        shadowOf(this).setPlaybackState(playback)
+        shadowOf(this).executeOnPlaybackStateChanged(playback)
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun `play and pause toggle, skips skip, stop stops`() {
+        val recorder = RecordingPlayer()
+
+        perform(MediaAction.PlayPause, playing = true, recorder)
+        perform(MediaAction.PlayPause, playing = false, recorder)
+        perform(MediaAction.Next, playing = true, recorder)
+        perform(MediaAction.Previous, playing = true, recorder)
+        perform(MediaAction.Stop, playing = true, recorder)
+
+        assertEquals(listOf("pause", "play", "next", "previous", "stop"), recorder.calls)
+    }
+
+    @Test
+    fun `a swipe stops the player and hides the controls at once, a player that keeps playing is paused`() =
+        runTest {
+            val recorder = RecordingPlayer()
+            val media = MediaSessions(app) { recorder }
+            player("org.example.music", "Chiptune", PlaybackState.STATE_PLAYING)
+
+            media.nowPlaying().test {
+                assertNotNull(awaitItem())
+                media.control(MediaAction.Stop)
+                assertNull(awaitItem())
+                assertEquals(listOf("stop"), recorder.calls)
+
+                // Still playing a moment later: it didn't stop, so it gets paused.
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+                assertEquals(listOf("stop", "pause"), recorder.calls)
+                // Hidden controls don't reach it.
+                media.control(MediaAction.PlayPause)
+                assertEquals(listOf("stop", "pause"), recorder.calls)
+            }
+        }
+
+    @Test
+    fun `a player that stopped is left alone`() =
+        runTest {
+            val recorder = RecordingPlayer()
+            val media = MediaSessions(app) { recorder }
+            val controller = player("org.example.music", "Chiptune", PlaybackState.STATE_PLAYING)
+
+            media.nowPlaying().test {
+                assertNotNull(awaitItem())
+                media.control(MediaAction.Stop)
+                assertNull(awaitItem())
+                controller.changeState(PlaybackState.STATE_STOPPED)
+                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+
+                assertEquals(listOf("stop"), recorder.calls)
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `swiped aside, a paused player stays hidden until it plays again`() =
+        runTest {
+            val controller = player("org.example.music", "Chiptune", PlaybackState.STATE_PLAYING)
+
+            media.nowPlaying().test {
+                assertNotNull(awaitItem())
+                media.control(MediaAction.Stop)
+                assertNull(awaitItem())
+                // Stop taken as a pause: the card stays away.
+                controller.changeState(PlaybackState.STATE_PAUSED)
+                expectNoEvents()
+
+                controller.changeState(PlaybackState.STATE_PLAYING)
+                val back = assertNotNull(awaitItem())
+                assertEquals("Chiptune", back.title)
+                assertTrue(back.playing)
+            }
+        }
+
+    @Test
+    fun `swiped aside, another app that starts playing shows`() =
+        runTest {
+            val music = player("org.example.music", "Chiptune", PlaybackState.STATE_PLAYING)
+            val podcast = player("org.example.podcast", "Episode 12", PlaybackState.STATE_PAUSED)
+
+            media.nowPlaying().test {
+                assertEquals("Chiptune", assertNotNull(awaitItem()).title)
+                media.control(MediaAction.Stop)
+                assertNull(awaitItem())
+                // The swipe cleared the controls: the paused podcast doesn't take their place.
+                music.changeState(PlaybackState.STATE_STOPPED)
+                expectNoEvents()
+
+                podcast.changeState(PlaybackState.STATE_PLAYING)
+                assertEquals("Episode 12", assertNotNull(awaitItem()).title)
+            }
+        }
 
     @Test
     fun `controls without a shown session do nothing`() {

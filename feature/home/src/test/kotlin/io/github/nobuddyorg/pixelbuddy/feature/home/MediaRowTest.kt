@@ -9,14 +9,25 @@ import android.graphics.Shader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeWithVelocity
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -34,6 +45,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDateTime
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -55,6 +67,9 @@ class MediaRowTest {
             canSkipNext = true,
             art = null,
         )
+
+    /** What TalkBack reads for [playing]. */
+    private val track = "Chiptune Sunrise, The Pixels"
 
     /** Synthetic album art (no real covers in tests), pixelated like on home. */
     private fun art(): ImageBitmap {
@@ -113,6 +128,117 @@ class MediaRowTest {
         compose.onNodeWithContentDescription("Play").assertIsDisplayed()
         compose.onNodeWithContentDescription("Next").assertDoesNotExist()
         compose.onNodeWithContentDescription("Previous").assertDoesNotExist()
+    }
+
+    /** Drags the row sideways by [dx] px from the title's far side, so the finger stays on the screen. */
+    private fun drag(
+        dx: Float,
+        description: String = track,
+    ) = compose.onNodeWithContentDescription(description).performTouchInput {
+        val start = Offset(if (dx < 0) right else left, centerY)
+        swipe(start, start + Offset(dx, 0f), durationMillis = 300)
+    }
+
+    @Test
+    fun `swiped aside either way, the row stops the player and goes at once, and something new shows again`() {
+        val actions = mutableListOf<MediaAction>()
+        var nowPlaying by mutableStateOf(playing)
+        compose.setContent { MediaRow(nowPlaying, null, onAction = { actions += it }) }
+
+        drag(-500f)
+
+        assertEquals(listOf(MediaAction.Stop), actions)
+        compose.onNodeWithContentDescription(track).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Pause").assertDoesNotExist()
+
+        nowPlaying = playing.copy(title = "Next Level")
+        compose.onNodeWithContentDescription("Next Level, The Pixels").assertIsDisplayed()
+        drag(500f, "Next Level, The Pixels")
+
+        assertEquals(listOf(MediaAction.Stop, MediaAction.Stop), actions)
+        compose.onNodeWithContentDescription("Next Level, The Pixels").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a quick flick stops the player too`() {
+        val actions = mutableListOf<MediaAction>()
+        show(onAction = { actions += it })
+
+        compose.onNodeWithContentDescription(track).performTouchInput {
+            swipeWithVelocity(center, center - Offset(100f, 0f), endVelocity = 4000f)
+        }
+
+        assertEquals(listOf(MediaAction.Stop), actions)
+    }
+
+    @Test
+    fun `the row follows the finger and springs back when let go too early`() {
+        val actions = mutableListOf<MediaAction>()
+        show(onAction = { actions += it })
+        val rest = compose.onNodeWithContentDescription(track).getBoundsInRoot().left
+
+        compose.onNodeWithContentDescription(track).performTouchInput {
+            down(center)
+            repeat(3) { moveBy(Offset(-60f, 0f), delayMillis = 100) }
+        }
+        // Past the touch slop it follows the finger, short of a third of its width.
+        val held = compose.onNodeWithContentDescription(track).getBoundsInRoot().left
+        assertTrue(held < rest - 40.dp, "the row moves with the finger: $held, at rest $rest")
+
+        // The finger rests, then lifts: no flick.
+        compose.onNodeWithContentDescription(track).performTouchInput {
+            moveBy(Offset.Zero, delayMillis = 200)
+            up()
+        }
+
+        assertEquals(emptyList<MediaAction>(), actions)
+        assertEquals(rest, compose.onNodeWithContentDescription(track).getBoundsInRoot().left)
+        compose.onNodeWithContentDescription("Pause").performClick()
+        assertEquals(listOf(MediaAction.PlayPause), actions)
+    }
+
+    @Test
+    fun `swipes up and down are left to home`() {
+        val actions = mutableListOf<MediaAction>()
+        show(onAction = { actions += it })
+
+        compose.onNodeWithContentDescription(track).performTouchInput { swipeUp() }
+        compose.onNodeWithContentDescription(track).performTouchInput { swipeDown() }
+
+        assertEquals(emptyList<MediaAction>(), actions)
+        compose.onNodeWithContentDescription(track).assertIsDisplayed()
+    }
+
+    @Test
+    fun `TalkBack can stop and hide it`() {
+        val actions = mutableListOf<MediaAction>()
+        show(onAction = { actions += it })
+
+        val stop =
+            compose
+                .onNodeWithContentDescription(track)
+                .fetchSemanticsNode()
+                .config[SemanticsActions.CustomActions]
+                .single()
+        assertEquals("Stop and hide", stop.label)
+        compose.runOnUiThread { stop.action() }
+
+        assertEquals(listOf(MediaAction.Stop), actions)
+        compose.onNodeWithContentDescription(track).assertDoesNotExist()
+    }
+
+    @Test
+    fun `screenshot media row swiped aside`() {
+        show(art = art())
+
+        compose.onNodeWithContentDescription(track).performTouchInput {
+            down(center)
+            // Short of the threshold, so it doesn't stop on the way; the cover half off the left edge.
+            repeat(2) { moveBy(Offset(-90f, 0f), delayMillis = 100) }
+        }
+
+        compose.onRoot().captureRoboImage("HomeHeader_media_swiping.png")
+        compose.onNodeWithContentDescription(track).performTouchInput { cancel() }
     }
 
     @Test

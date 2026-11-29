@@ -147,6 +147,7 @@ The most important gestures:
 | Double-tap empty space | Nothing, or e.g. lock the screen (opt-in) |
 | Tap an app's notification dot | Shows its newest notification to open or dismiss (opt-in) |
 | Play/pause, skip below the date | Controls the playing music or podcast (opt-in) |
+| Swipe the music controls aside | Stops the music; the controls come back when something plays |
 | Tap the next event below the date | Opens it in the calendar (opt-in) |
 | A widget with the favorites | Any app's widget, above or below them (Settings → Widget) |
 | Tap the clock / the date / the battery / the weather | Alarms / calendar / battery usage / refresh (or an app you choose) |

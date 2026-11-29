@@ -9,6 +9,7 @@ import android.os.Process
 import android.os.UserHandle
 import android.provider.Settings
 import android.view.View
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -52,6 +53,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeWithVelocity
@@ -77,6 +79,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.contacts.Contact
 import io.github.nobuddyorg.pixelbuddy.core.data.contacts.ContactSource
+import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaAction
+import io.github.nobuddyorg.pixelbuddy.core.data.media.NowPlaying
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
@@ -174,6 +178,18 @@ class HomeScreenTest {
 
     private val actions = mutableListOf<AppAction>()
 
+    /** Music for the controls below the date (#103). */
+    private val song =
+        NowPlaying(
+            packageName = "org.example.music",
+            title = "Chiptune Sunrise",
+            artist = "The Pixels",
+            playing = true,
+            canSkipPrevious = true,
+            canSkipNext = true,
+            art = null,
+        )
+
     private var resetKey by mutableIntStateOf(0)
 
     // How many rows show an app's icon right now, by label: on home, in the search, or both while one fades.
@@ -199,6 +215,8 @@ class HomeScreenTest {
         widgetBelow: Boolean = false,
         onWebSearch: ((String) -> Unit)? = null,
         moreResults: @Composable (String) -> List<SearchHit> = { emptyList() },
+        nowPlaying: NowPlaying? = null,
+        onMedia: (MediaAction) -> Unit = {},
     ) = compose.setContent {
         val view = LocalView.current
         SideEffect { composeView = view }
@@ -212,13 +230,16 @@ class HomeScreenTest {
             onOpenNotifications = onSwipeDown,
             onLock = onLock,
             header = {
-                HomeHeader(
-                    LocalDateTime.of(2026, 11, 6, 21, 45),
-                    true,
-                    BatteryState(58, charging = false),
-                    {},
-                    {},
-                )
+                Column {
+                    HomeHeader(
+                        LocalDateTime.of(2026, 11, 6, 21, 45),
+                        true,
+                        BatteryState(58, charging = false),
+                        {},
+                        {},
+                    )
+                    nowPlaying?.let { MediaRow(it, null, onMedia) }
+                }
             },
             icon = { app ->
                 DisposableEffect(app.label) {
@@ -640,6 +661,38 @@ class HomeScreenTest {
         compose.onRoot().performTouchInput { swipeUp(startY = height * 0.2f, endY = height * 0.05f) }
 
         searchField().assertIsFocused()
+    }
+
+    @Test
+    fun `on the music controls, swipes down and up still pull the shade and open the search`() {
+        val media = mutableListOf<MediaAction>()
+        var pulled = 0
+        show(favorites = favorites, onSwipeDown = { pulled++ > -1 }, nowPlaying = song, onMedia = { media += it })
+        val controls = compose.onNodeWithContentDescription("Chiptune Sunrise, The Pixels")
+
+        controls.performTouchInput { swipeDown(startY = centerY, endY = centerY + 300f) }
+        assertEquals(1, pulled)
+        controls.performTouchInput { swipeUp(startY = centerY, endY = centerY - 300f) }
+
+        searchField().assertIsFocused()
+        assertEquals(emptyList<MediaAction>(), media)
+    }
+
+    @Test
+    fun `a sideways swipe on the music controls stops the music and opens nothing`() {
+        val media = mutableListOf<MediaAction>()
+        var pulled = 0
+        show(favorites = favorites, onSwipeDown = { pulled++ > -1 }, nowPlaying = song, onMedia = { media += it })
+
+        compose.onNodeWithContentDescription("Chiptune Sunrise, The Pixels").performTouchInput {
+            // A little up on the way: the swipe is sideways all the same.
+            swipe(Offset(right, centerY), Offset(right - 500f, centerY - 60f), durationMillis = 300)
+        }
+
+        assertEquals(listOf(MediaAction.Stop), media)
+        assertEquals(0, pulled)
+        searchField().assertDoesNotExist()
+        assertEquals(favorites.map { it.label }, appRowLabels())
     }
 
     @Test
