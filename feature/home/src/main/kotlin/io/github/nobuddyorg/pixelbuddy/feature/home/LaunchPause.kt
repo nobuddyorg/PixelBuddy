@@ -170,7 +170,7 @@ internal fun LaunchPause(
                     )
                 }
             }
-            PauseButton("◄ " + stringResource(R.string.home_pause_cancel), PixelBuddyColors.Text, onClick = cancel)
+            PauseButton("◄ " + stringResource(R.string.home_pause_cancel), PixelBuddyTheme.style.text, onClick = cancel)
         }
     }
 }

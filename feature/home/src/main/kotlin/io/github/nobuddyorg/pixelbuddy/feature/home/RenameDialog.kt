@@ -113,7 +113,7 @@ internal fun RenameDialog(
                         if (state.text.isEmpty()) {
                             BasicText(
                                 app.originalLabel,
-                                style = PixelText.body.copy(color = PixelBuddyColors.TextMuted),
+                                style = PixelText.body.copy(color = PixelBuddyTheme.style.textMuted),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -126,7 +126,11 @@ internal fun RenameDialog(
             if (app.isRenamed) {
                 MenuItem(stringResource(R.string.home_rename_original), detail = app.originalLabel) { onSave(null) }
             }
-            MenuItem(stringResource(R.string.home_rename_cancel), color = PixelBuddyColors.Text, onClick = onDismiss)
+            MenuItem(
+                stringResource(R.string.home_rename_cancel),
+                color = PixelBuddyTheme.style.text,
+                onClick = onDismiss,
+            )
         }
     }
 }

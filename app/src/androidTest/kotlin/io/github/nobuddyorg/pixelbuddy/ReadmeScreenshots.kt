@@ -250,7 +250,7 @@ class ReadmeScreenshots {
                 iconDp =
                     container.settings.appearance
                         .first()
-                        .iconSize.dp,
+                        .look.iconDp,
             )
         }
 

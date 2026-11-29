@@ -89,6 +89,27 @@ class SettingsMenuTest {
     }
 
     @Test
+    fun `the advanced page is found by its settings and its words (#110)`() {
+        val gap = find("space between apps").first()
+
+        assertEquals("Space between apps", gap.label)
+        assertEquals("Look · Advanced", gap.path)
+        assertEquals(SettingsPage.Advanced, gap.page)
+        assertEquals(SettingsPage.Advanced, find("geek").single().page)
+        assertEquals(SettingsPage.Advanced, find("text colour").first().page)
+        // The sizes are found on Clock & typography, where their steps are.
+        assertEquals(SettingsPage.Clock, find("icon size").first().page)
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `in German the advanced page is found by German words`() {
+        assertEquals(SettingsPage.Advanced, find("abstande").first().page)
+        val colour = find("Textfarbe").first { it.label == "Textfarbe" }
+        assertEquals("Aussehen · Erweitert", colour.path)
+    }
+
+    @Test
     @Config(qualifiers = "+de")
     fun `in German it finds German words, accents forgiven`() {
         val shadow = find("schatten").single()

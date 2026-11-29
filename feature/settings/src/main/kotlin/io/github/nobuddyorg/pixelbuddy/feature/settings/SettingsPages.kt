@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -74,6 +75,7 @@ import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlin.math.roundToInt
 
 private typealias Update = ((Settings) -> Settings) -> Unit
 
@@ -148,6 +150,7 @@ internal fun ClockPage(
     appearance: Appearance,
     systemIs24Hour: Boolean,
     update: Update,
+    onAction: (SettingsAction) -> Unit,
 ) {
     val is24Hour =
         when (appearance.clockFormat) {
@@ -155,10 +158,13 @@ internal fun ClockPage(
             ClockFormat.TwelveHour -> false
             ClockFormat.TwentyFourHour -> true
         }
+    val look = appearance.look
+    val advanced = appearance.advanced
     SectionHeader(stringResource(R.string.preview))
     PixelClock(
         text = if (is24Hour) "21:09" else "9:09",
-        height = appearance.clockSize.clockHeightDp.dp,
+        height = look.clockHeightDp.dp,
+        color = Color(look.clockArgb),
         shadow = if (appearance.clockShadow) PixelBuddyColors.Shadow else null,
     )
     Spacer(Modifier.height(16.dp))
@@ -189,25 +195,42 @@ internal fun ClockPage(
         },
         onSelect = { position -> update.appearance { it.copy(clockPosition = position) } },
     )
+    // A step an exact value replaces (#110) says so, and a tap opens Advanced, where that value is: changing the step
+    // would do nothing on home, and come back unseen once the value is automatic again.
+    val openAdvanced = { onAction(SettingsAction.Navigate(SettingsPage.Advanced)) }
     ListRow(
         title = stringResource(R.string.clock_size),
-        subtitle = stringResource(appearance.clockSize.label),
-        onClick = { update.appearance { it.copy(clockSize = it.clockSize.next()) } },
+        subtitle = exactOr(advanced.clockHeightDp?.let { "${look.clockHeightDp} dp" }, appearance.clockSize.label),
+        onClick =
+            stepOr(advanced.clockHeightDp, openAdvanced) {
+                update.appearance { it.copy(clockSize = it.clockSize.next()) }
+            },
     )
     ListRow(
         title = stringResource(R.string.text_size),
-        subtitle = stringResource(appearance.textSize.label) + " · " + stringResource(R.string.text_size_summary),
-        onClick = { update.appearance { it.copy(textSize = it.textSize.next()) } },
+        subtitle =
+            exactOr(advanced.textSp?.let { "${look.textSp} sp" }, appearance.textSize.label) + " · " +
+                stringResource(R.string.text_size_summary),
+        onClick =
+            stepOr(advanced.textSp, openAdvanced) {
+                update.appearance { it.copy(textSize = it.textSize.next()) }
+            },
     )
     ListRow(
         title = stringResource(R.string.icon_size),
-        subtitle = stringResource(appearance.iconSize.label),
-        onClick = { update.appearance { it.copy(iconSize = it.iconSize.next()) } },
+        subtitle = exactOr(advanced.iconDp?.let { "${look.iconDp} dp" }, appearance.iconSize.label),
+        onClick =
+            stepOr(advanced.iconDp, openAdvanced) {
+                update.appearance { it.copy(iconSize = it.iconSize.next()) }
+            },
     )
     ListRow(
         title = stringResource(R.string.info_size),
-        subtitle = stringResource(appearance.infoSize.label),
-        onClick = { update.appearance { it.copy(infoSize = it.infoSize.next()) } },
+        subtitle = exactOr(advanced.infoSp?.let { "${look.infoSp} sp" }, appearance.infoSize.label),
+        onClick =
+            stepOr(advanced.infoSp, openAdvanced) {
+                update.appearance { it.copy(infoSize = it.infoSize.next()) }
+            },
     )
     ToggleRow(
         title = stringResource(R.string.favorite_labels),
@@ -244,8 +267,11 @@ internal fun ClockPage(
     }
     ListRow(
         title = stringResource(R.string.rail_size),
-        subtitle = stringResource(appearance.railSize.label),
-        onClick = { update.appearance { it.copy(railSize = it.railSize.next()) } },
+        subtitle = exactOr(advanced.railSp?.let { "${look.railSp.roundToInt()} sp" }, appearance.railSize.label),
+        onClick =
+            stepOr(advanced.railSp, openAdvanced) {
+                update.appearance { it.copy(railSize = it.railSize.next()) }
+            },
     )
     ToggleRow(
         title = stringResource(R.string.rail_only_while_touched),
@@ -256,6 +282,21 @@ internal fun ClockPage(
         off = stringResource(R.string.toggle_off),
     )
 }
+
+/** What a tap on a step's row does: [openAdvanced] while an [exact] value replaces the step (#110), else [next]. */
+private fun stepOr(
+    exact: Int?,
+    openAdvanced: () -> Unit,
+    next: () -> Unit,
+): () -> Unit = if (exact != null) openAdvanced else next
+
+/** "Exactly [exact] (Advanced)" while an exact value replaces a step (#110), else the [step]'s name. */
+@Composable
+@ReadOnlyComposable
+private fun exactOr(
+    exact: String?,
+    step: Int,
+): String = if (exact != null) stringResource(R.string.advanced_exact, exact) else stringResource(step)
 
 /**
  * All app icons (#105): the style of all of them, which opens the editor, and every app, those with their own icon
@@ -1288,7 +1329,7 @@ private val LastAppPlacement.label: Int
             LastAppPlacement.Bottom -> R.string.last_app_bottom
         }
 
-private val RailSize.label: Int
+internal val RailSize.label: Int
     get() =
         when (this) {
             RailSize.Small -> R.string.size_small
@@ -1297,7 +1338,7 @@ private val RailSize.label: Int
             RailSize.ExtraLarge -> R.string.size_extra_large
         }
 
-private val IconSize.label: Int
+internal val IconSize.label: Int
     get() =
         when (this) {
             IconSize.Small -> R.string.size_small
@@ -1305,7 +1346,7 @@ private val IconSize.label: Int
             IconSize.Large -> R.string.size_large
         }
 
-private val SizeStep.label: Int
+internal val SizeStep.label: Int
     get() =
         when (this) {
             SizeStep.ExtraSmall -> R.string.size_extra_small

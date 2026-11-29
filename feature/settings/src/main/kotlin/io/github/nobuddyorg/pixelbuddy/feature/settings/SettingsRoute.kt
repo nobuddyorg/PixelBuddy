@@ -46,6 +46,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaPlayback
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotifications
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.NotificationAccess
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.connectAgain
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.AdvancedLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconChoice
@@ -158,6 +159,8 @@ fun SettingsRoute(
         }
     // Turning a feature on without the access explains it first (#100).
     var explainingAccess by rememberSaveable { mutableStateOf(false) }
+    // "Reset all advanced values" asks first (#110): they may have taken a while to get right.
+    var confirmingReset by rememberSaveable { mutableStateOf(false) }
     // Android's settings can take the calendar and location permissions back while PixelBuddy is away: then the next
     // event or the weather at the approximate location is missing on home, so the settings say so (#105). Asked
     // whenever they show, e.g. back from Android's settings.
@@ -551,6 +554,9 @@ fun SettingsRoute(
                         if (explainingAccess) {
                             // Back while the access is explained is "Not now": the page under it stays (#100).
                             explainingAccess = false
+                        } else if (confirmingReset) {
+                            // Back while the reset asks is "Cancel" (#110).
+                            confirmingReset = false
                         } else {
                             page = action.page
                             wallpaper = WallpaperStatus.Idle
@@ -699,6 +705,10 @@ fun SettingsRoute(
                         onRunSetup?.invoke()
                     }
 
+                    SettingsAction.ResetAdvanced -> {
+                        confirmingReset = true
+                    }
+
                     is SettingsAction.OpenReport -> {
                         openId = action.id
                     }
@@ -740,6 +750,19 @@ fun SettingsRoute(
                     context.openNotificationAccess(appNotifications)
                 },
                 onCancel = { explainingAccess = false },
+            )
+        }
+        if (confirmingReset) {
+            ConfirmDialog(
+                title = stringResource(R.string.advanced_reset_title),
+                text = stringResource(R.string.advanced_reset_text),
+                confirm = stringResource(R.string.advanced_reset_confirm),
+                cancel = stringResource(R.string.advanced_reset_cancel),
+                onConfirm = {
+                    confirmingReset = false
+                    onUpdate { it.copy(appearance = it.appearance.copy(advanced = AdvancedLook())) }
+                },
+                onCancel = { confirmingReset = false },
             )
         }
         pendingImport?.let { archive ->

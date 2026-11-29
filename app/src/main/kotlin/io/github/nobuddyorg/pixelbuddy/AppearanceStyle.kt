@@ -45,20 +45,25 @@ import java.time.ZoneId
 
 /**
  * The design-system style for the user's [Appearance] settings; [phase] replaces the sky while it follows the sun,
- * [movingSky] is what moves over it on home (#81).
+ * [movingSky] is what moves over it on home (#81). The text size and colours are the exact ones where set (#110).
  */
 internal fun Appearance.toStyle(
     phase: SkyPhase? = null,
     movingSky: SkyScene? = null,
-): PixelBuddyStyle =
-    PixelBuddyStyle(
+): PixelBuddyStyle {
+    val home = look
+    return PixelBuddyStyle(
         accent = Color(accent.argb),
         scanlines = scanlines,
         sky = (phase?.stops(darkNights) ?: sky.stops.toList()).map { Color(it) },
         dithering = dithering,
-        textScale = textSize.scale,
+        textScale = home.textScale,
+        text = Color(home.textArgb),
+        textMuted = Color(home.secondaryArgb),
+        clock = Color(home.clockArgb),
         movingSky = movingSky,
     )
+}
 
 /**
  * What the moving sky shows (#81) at [now] in [place]; null while it is off. The time of day comes from the real sun

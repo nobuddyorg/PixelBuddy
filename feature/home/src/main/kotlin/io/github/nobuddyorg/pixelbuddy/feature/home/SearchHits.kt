@@ -58,12 +58,14 @@ internal fun SearchHitRow(
     hit: SearchHit,
     onOpen: () -> Unit,
     top: Boolean = false,
+    /** The gaps of the app rows around it (#110). */
+    layout: HomeLayout = HomeLayout(),
 ) {
     val accent = PixelBuddyTheme.style.accent
     val description = listOfNotNull(hit.label, hit.detail).joinToString(", ")
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(layout.iconGap),
         modifier =
             Modifier
                 .fillMaxWidth()
@@ -71,7 +73,7 @@ internal fun SearchHitRow(
                 .clickable(role = Role.Button, onClick = onOpen)
                 .semantics(mergeDescendants = true) { contentDescription = description }
                 .then(if (top) Modifier.background(accent.copy(alpha = 0.16f)) else Modifier)
-                .padding(vertical = 4.dp),
+                .padding(vertical = layout.rowGap / 2),
     ) {
         hit.icon()
         val badge = SpanStyle(color = accent, fontSize = PixelText.small.fontSize)

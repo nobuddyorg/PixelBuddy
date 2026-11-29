@@ -62,6 +62,9 @@ as they are. It only replaces the look of the home screen and the app list, and 
   CRT scanlines, clock, text and icon sizes. The sky can also become your wallpaper (home and lock screen). An
   optional moving sky lets pixel clouds drift and stars twinkle over home, with the moon in its real phase; lively,
   birds, a rare UFO, the weather (rain, snow, lightning, fog, a rainbow) and the seasons join in.
+- **For tinkerers:** Settings → Advanced sets the clock, text, icon and alphabet sizes to the exact dp or sp, the
+  margins and gaps, and the colours of the text and the clock, from colours that stay readable on every sky. Each
+  value is automatic until you set it, so nothing changes otherwise.
 - **Settings that are easy to find:** grouped into look, home screen, behaviour and more, with a search that finds
   every page and setting by name, in the phone's language. Long-press the clock, the weather, the next event or the
   music controls to go straight to their settings.
@@ -164,6 +167,7 @@ The most important gestures:
 | The last started app | Shown above or below the favorites with a coloured outline, rounded like the icons or square (opt-in, Settings → Clock & typography) |
 | Open an app with a pause | A few seconds to breathe, then ► Open or ◄ Cancel. Only when opened from PixelBuddy (also by a gesture, a shortcut or the notification in the app's menu), not from Android's notification shade (opt-in per app, Settings → Pause before opening) |
 | The sky | Pixel clouds drift, stars twinkle and the moon shows its real phase. Lively, now and then a shooting star, a satellite or an aurora at night, birds and a balloon, blimp or paper plane by day, and a rare UFO that zips away when you tap it; with the weather on, its rain, snow, lightning, fog or a rainbow; and the season's leaves, snowflakes or fireflies. Each can be turned off. Only while you look at home (opt-in, Settings → Colours & effects) |
+| Sizes, gaps and text colours | Exact to the dp: clock, text, icons, alphabet, margins and gaps, and the colours of the text and the clock (opt-in, Settings → Advanced) |
 
 Each swipe (up, down, left, right), the double tap and the long press can open the search, the list of all apps, the
 notifications, the settings or an app you choose, or lock the screen: Settings → Gestures. The ▲ Search button (it stays

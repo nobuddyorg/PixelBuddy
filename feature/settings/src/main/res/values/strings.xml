@@ -441,4 +441,48 @@
     <string name="backup_problem_too_large">That file is too large to be PixelBuddy settings.</string>
     <string name="backup_problem_unsafe">That file has suspicious contents and wasn\'t used.</string>
     <string name="backup_problem_unreadable">The settings in that file can\'t be read.</string>
+    <!-- Advanced (#110) -->
+    <string name="settings_advanced">Advanced</string>
+    <string name="keywords_advanced">exact, precise, pixel, size, dp, sp, spacing, gap, distance, margin, padding, colour, color, font colour, text colour, geek</string>
+    <string name="advanced_summary_off">Off</string>
+    <plurals name="advanced_summary">
+        <item quantity="one">%d exact value</item>
+        <item quantity="other">%d exact values</item>
+    </plurals>
+    <string name="advanced_intro">Exact sizes, spacing and colours for home. Values on automatic follow the other settings, so nothing changes until you set one.</string>
+    <string name="advanced_crisp">The pixel font and the clock stay sharp: they grow in whole pixels of this screen.</string>
+    <string name="advanced_sizes">Sizes</string>
+    <string name="advanced_spacing">Spacing</string>
+    <string name="advanced_colours">Colours</string>
+    <string name="advanced_side_margin">Margin left and right</string>
+    <string name="advanced_row_gap">Space between apps</string>
+    <string name="advanced_icon_gap">Space between icon and name</string>
+    <string name="advanced_header_top">Space above the clock</string>
+    <string name="advanced_header_bottom">Space above the favorites</string>
+    <string name="advanced_text_colour">Text colour</string>
+    <string name="advanced_secondary_colour">Second text colour</string>
+    <string name="advanced_secondary_colour_summary">Artists, hints, AM and PM</string>
+    <string name="advanced_clock_colour">Clock colour</string>
+    <string name="advanced_clock_like_text">Like the text</string>
+    <string name="advanced_colour_choice" translatable="false">%1$s: %2$s</string>
+    <string name="advanced_auto">Automatic</string>
+    <string name="advanced_auto_step">Automatic: %1$s</string>
+    <string name="advanced_less">%1$s: less</string>
+    <string name="advanced_more">%1$s: more</string>
+    <string name="advanced_clear">%1$s: back to automatic</string>
+    <string name="advanced_reset">Reset all advanced values</string>
+    <string name="advanced_reset_title">Reset all advanced values?</string>
+    <string name="advanced_reset_text">Sizes, spacing and colours go back to automatic.</string>
+    <string name="advanced_reset_confirm">Reset</string>
+    <string name="advanced_reset_cancel">Cancel</string>
+    <string name="advanced_exact">Exactly %1$s (Advanced)</string>
+    <string name="text_colour_white">White</string>
+    <string name="text_colour_grey">Grey</string>
+    <string name="text_colour_cream">Cream</string>
+    <string name="text_colour_yellow">Yellow</string>
+    <string name="text_colour_peach">Peach</string>
+    <string name="text_colour_pink">Pink</string>
+    <string name="text_colour_lavender">Lavender</string>
+    <string name="text_colour_cyan">Cyan</string>
+    <string name="text_colour_green">Green</string>
 </resources>

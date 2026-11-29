@@ -116,6 +116,32 @@ internal val SettingsMenu: List<SettingsEntry> =
             if (own == 0) style else pluralStringResource(R.plurals.icons_summary_own, own, style, own)
         },
         SettingsEntry(
+            page = SettingsPage.Advanced,
+            section = SettingsSection.Look,
+            keywords = R.string.keywords_advanced,
+            // The sizes have the titles of their steps on Clock & typography: the search finds them there, and this
+            // page by its keywords.
+            settings =
+                listOf(
+                    R.string.advanced_side_margin,
+                    R.string.advanced_row_gap,
+                    R.string.advanced_icon_gap,
+                    R.string.advanced_header_top,
+                    R.string.advanced_header_bottom,
+                    R.string.advanced_text_colour,
+                    R.string.advanced_secondary_colour,
+                    R.string.advanced_clock_colour,
+                    R.string.advanced_reset,
+                ),
+        ) { state ->
+            val count = state.settings.appearance.advanced.count
+            if (count == 0) {
+                stringResource(R.string.advanced_summary_off)
+            } else {
+                pluralStringResource(R.plurals.advanced_summary, count, count)
+            }
+        },
+        SettingsEntry(
             page = SettingsPage.Apps,
             section = SettingsSection.Home,
             keywords = R.string.keywords_apps,

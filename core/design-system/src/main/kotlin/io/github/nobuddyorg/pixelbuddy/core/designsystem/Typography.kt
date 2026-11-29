@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -34,6 +35,20 @@ fun snapToPixelGrid(
     return multiple * PIXEL_FONT_GRID_PX / (density * fontScale)
 }
 
+/**
+ * The whole sp values in [range] that Departure Mono shows at different crisp sizes on this screen
+ * ([snapToPixelGrid]), one per size, the one nearest to it: steps of a size setting that all show (#110). Neighbouring
+ * sp values often snap to the same size, so a step of 1 sp would often change nothing.
+ */
+fun crispTextSizes(
+    range: IntRange,
+    density: Float,
+    fontScale: Float,
+): List<Int> =
+    range
+        .groupBy { snapToPixelGrid(it.toFloat(), density, fontScale) }
+        .map { (crisp, values) -> values.minBy { abs(it - crisp) } }
+
 /** A text size near [sp] that renders Departure Mono crisply on this screen. */
 @Composable
 @ReadOnlyComposable
@@ -44,14 +59,14 @@ fun pixelTextSize(sp: Float): TextUnit {
 
 /**
  * Text styles in the pixel font, scaled by [PixelBuddyStyle.textScale] unless not [scaled] (text with a size setting
- * of its own), with a one-font-pixel drop shadow.
+ * of its own), with a one-font-pixel drop shadow. In the theme's text colours (#110) unless another is given.
  */
 object PixelText {
     @Composable
     @ReadOnlyComposable
     fun style(
         sp: Float,
-        color: Color = PixelBuddyColors.Text,
+        color: Color = PixelBuddyTheme.style.text,
         scaled: Boolean = true,
     ): TextStyle {
         val size = pixelTextSize(if (scaled) sp * PixelBuddyTheme.style.textScale else sp)
@@ -75,7 +90,7 @@ object PixelText {
     /** Secondary lines, info line. */
     val small: TextStyle
         @Composable @ReadOnlyComposable
-        get() = style(14f, PixelBuddyColors.TextMuted)
+        get() = style(14f, PixelBuddyTheme.style.textMuted)
 
     val title: TextStyle
         @Composable @ReadOnlyComposable

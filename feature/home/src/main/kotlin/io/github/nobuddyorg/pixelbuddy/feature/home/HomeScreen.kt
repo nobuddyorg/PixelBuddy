@@ -79,6 +79,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -195,6 +196,8 @@ fun HomeScreen(
     covered: Boolean = false,
     /** Where the moving sky is (#81); for tests. */
     movingSkyState: MovingSkyState = rememberMovingSkyState(),
+    /** Margins and gaps (#110), the same for the favorites, the list of all apps and the search. */
+    layout: HomeLayout = HomeLayout(),
 ) {
     val title = stringResource(R.string.home_screen_title)
     val openSettingsLabel = stringResource(R.string.home_open_settings)
@@ -356,6 +359,7 @@ fun HomeScreen(
         AppEntry(
             app = app,
             home = home,
+            layout = layout,
             hidden = app.key in hiddenKeys,
             note = if (lastRow) stringResource(R.string.home_last_app) else null,
             // A favorite that was started last has no row of its own: its icon gets the outline instead (#93).
@@ -458,7 +462,7 @@ fun HomeScreen(
                 paused = view != Rail.FAVORITES || pulling || menuRow != null || renaming != null || covered,
                 topInset = barsTop,
                 // The moon stays in the strip above the header, where there is no text.
-                moonBand = HeaderTop,
+                moonBand = layout.headerTop,
                 state = movingSkyState,
             )
         }
@@ -478,6 +482,7 @@ fun HomeScreen(
                     view = Rail.FAVORITES
                 },
                 entry = entry,
+                layout = layout,
                 modifier =
                     Modifier
                         .safeDrawingPadding()
@@ -530,7 +535,12 @@ fun HomeScreen(
             ) {
                 // Full width, so the header can sit left, centred or right.
                 Box(
-                    Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = HeaderTop, bottom = 16.dp),
+                    Modifier.fillMaxWidth().padding(
+                        start = layout.sideMargin,
+                        end = layout.sideMargin,
+                        top = layout.headerTop,
+                        bottom = layout.headerBottom,
+                    ),
                 ) { header() }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     // Up to the letters; the rows' own end padding keeps them off the letters.
@@ -539,6 +549,7 @@ fun HomeScreen(
                             AllApps(
                                 home = home,
                                 state = allApps,
+                                sideMargin = layout.sideMargin,
                                 entry = { rowId, app -> entry(rowId, app, emptyList(), false) },
                                 modifier = Modifier.weight(1f),
                             )
@@ -546,12 +557,14 @@ fun HomeScreen(
                             ReorderFavorites(
                                 favorites = home.favorites,
                                 icon = icon,
+                                layout = layout,
                                 onMove = { app, offset -> onAppAction(AppAction.MoveFavorite(app, offset)) },
                                 modifier = Modifier.weight(1f),
                             )
                         } else {
                             Favorites(
                                 home = home,
+                                sideMargin = layout.sideMargin,
                                 lastApp = lastApp?.takeIf { last -> home.favorites.none { it.key == last.key } },
                                 lastAppOnTop = lastAppOnTop,
                                 swipes = { swipes },
@@ -590,7 +603,7 @@ fun HomeScreen(
                                             val held = if (searching) heldLift.floatValue else 0f
                                             translationY = -(pull.value + held) / 2
                                         },
-                                        color = if (armed) PixelBuddyTheme.style.accent else PixelBuddyColors.Text,
+                                        color = if (armed) PixelBuddyTheme.style.accent else PixelBuddyTheme.style.text,
                                     ) { view = SEARCH }
                                 }
                             }
@@ -647,12 +660,13 @@ private fun sectionStarts(home: HomeApps): Map<String, Int> {
 private fun AllApps(
     home: HomeApps,
     state: LazyListState,
+    sideMargin: Dp,
     entry: @Composable (rowId: String, app: LauncherApp) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
         state = state,
-        contentPadding = PaddingValues(start = 32.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        contentPadding = PaddingValues(start = sideMargin, end = 8.dp, top = 8.dp, bottom = 8.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
         home.apps.groupBy { it.section }.forEach { (section, apps) ->
@@ -666,6 +680,7 @@ private fun AllApps(
 @Composable
 private fun Favorites(
     home: HomeApps,
+    sideMargin: Dp,
     swipes: () -> VerticalSwipes,
     entry: @Composable (rowId: String, app: LauncherApp) -> Unit,
     modifier: Modifier = Modifier,
@@ -676,7 +691,7 @@ private fun Favorites(
 ) {
     val overscroll = rememberOverscrollSwipes(swipes)
     LazyColumn(
-        contentPadding = PaddingValues(start = 32.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        contentPadding = PaddingValues(start = sideMargin, end = 8.dp, top = 8.dp, bottom = 8.dp),
         modifier = modifier.fillMaxWidth().nestedScroll(overscroll),
     ) {
         if (widget != null && !widgetBelow) item(key = "widget") { widget() }
@@ -866,7 +881,7 @@ private val SectionPlate = PixelBuddyColors.Shadow.copy(alpha = 0.85f)
 private fun BottomButton(
     text: String,
     modifier: Modifier = Modifier,
-    color: Color = PixelBuddyColors.Text,
+    color: Color = PixelBuddyTheme.style.text,
     onClick: () -> Unit,
 ) {
     Box(
@@ -893,14 +908,12 @@ private val HomeLift = 24.dp
 private const val EDGE_ALPHA = 0.7f
 private val SearchScrim = PixelBuddyColors.Navy.copy(alpha = 0.82f)
 
-/** Space above the header, below the status bar; the moving sky's moon lives there (#81). */
-private val HeaderTop = 32.dp
-
 /** An app row with its menu while [menuOpen]; [onMenu] gets the app to open the menu, null to close it. */
 @Composable
 private fun AppEntry(
     app: LauncherApp,
     home: HomeApps,
+    layout: HomeLayout,
     menuOpen: Boolean,
     icon: @Composable (LauncherApp) -> Unit,
     onAppClick: (LauncherApp, LaunchFrom?) -> Unit,
@@ -921,6 +934,7 @@ private fun AppEntry(
 ) {
     AppRow(
         app = app,
+        layout = layout,
         showLabel = showLabel,
         hidden = hidden,
         note = note,
@@ -958,6 +972,7 @@ private fun HomeApps.favoritePosition(app: LauncherApp): FavoritePosition? {
 @Composable
 private fun AppRow(
     app: LauncherApp,
+    layout: HomeLayout,
     icon: @Composable () -> Unit,
     onClick: (LaunchFrom?) -> Unit,
     onLongClick: () -> Unit,
@@ -999,11 +1014,12 @@ private fun AppRow(
         }
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(layout.iconGap),
         modifier =
             Modifier
                 .fillMaxWidth()
-                // A touch target at least; the icon and its padding set the height (56 dp with 48 dp icons).
+                // A touch target at least, whatever the icon size and the gap (#110); the icon and the gap set the
+                // height (56 dp with 48 dp icons).
                 .heightIn(min = 48.dp)
                 .combinedClickable(
                     role = Role.Button,
@@ -1013,7 +1029,7 @@ private fun AppRow(
                 ).semantics(mergeDescendants = true) { contentDescription = description }
                 // The top search result is what Enter opens.
                 .then(if (top) Modifier.background(PixelBuddyTheme.style.accent.copy(alpha = 0.16f)) else Modifier)
-                .padding(vertical = 4.dp),
+                .padding(vertical = layout.rowGap / 2),
     ) {
         Box(
             Modifier

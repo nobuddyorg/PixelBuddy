@@ -204,7 +204,7 @@ internal fun AppMenu(
                 AppShortcuts.NeedsHomeApp -> {
                     BasicText(
                         text = stringResource(R.string.home_menu_shortcuts_need_home),
-                        style = PixelText.small.copy(color = PixelBuddyColors.TextMuted),
+                        style = PixelText.small.copy(color = PixelBuddyTheme.style.textMuted),
                         // Wraps within the menu instead of widening it.
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).widthIn(max = 220.dp),
                     )
@@ -301,7 +301,7 @@ private fun ShortcutItem(
                 .padding(horizontal = 16.dp),
     ) {
         icon(shortcut)
-        BasicText(shortcut.label, style = PixelText.body.copy(color = PixelBuddyColors.Text), maxLines = 1)
+        BasicText(shortcut.label, style = PixelText.body.copy(color = PixelBuddyTheme.style.text), maxLines = 1)
     }
 }
 

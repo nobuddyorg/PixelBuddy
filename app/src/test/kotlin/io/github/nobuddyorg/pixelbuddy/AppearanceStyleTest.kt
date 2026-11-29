@@ -1,18 +1,23 @@
 package io.github.nobuddyorg.pixelbuddy
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import androidx.compose.ui.graphics.luminance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Accent
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.AdvancedLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkyMode
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySpeed
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SizeStep
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Sky
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.TextColour
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.GeoPoint
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.MoonPhase
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.SkyPhase
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkySeason
@@ -25,6 +30,8 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.math.pow
+import kotlin.math.sqrt
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -272,5 +279,77 @@ class AppearanceStyleTest {
         const val RAIN = 63
         const val SHOWERS = 80
         const val THUNDER = 95
+    }
+
+    // Exact values (#110)
+
+    @Test
+    fun `exact text sizes and colours reach the style, the clock in the text's colour`() {
+        val style =
+            Appearance(
+                textSize = SizeStep.Small,
+                advanced = AdvancedLook(textSp = 25, textColour = TextColour.Cyan, secondaryColour = TextColour.Pink),
+            ).toStyle()
+
+        assertEquals(1.25f, style.textScale)
+        assertEquals(Color(TextColour.Cyan.argb), style.text)
+        assertEquals(Color(TextColour.Pink.argb), style.textMuted)
+        assertEquals(Color(TextColour.Cyan.argb), style.clock)
+        val ownClock = Appearance(advanced = AdvancedLook(clockColour = TextColour.Yellow)).toStyle()
+        assertEquals(Color(TextColour.Yellow.argb), ownClock.clock)
+        assertEquals(PixelBuddyColors.Text, ownClock.text)
+    }
+
+    @Test
+    fun `the automatic text colours are the design system's`() {
+        assertEquals(PixelBuddyColors.Text, Color(TextColour.White.argb))
+        assertEquals(PixelBuddyColors.TextMuted, Color(TextColour.Grey.argb))
+    }
+
+    @Test
+    fun `every text colour is readable on every sky, as text and as the clock`() {
+        // The rule of the design system's contrast test (#15): 4.5:1 on the dark sky and on the text's own drop
+        // shadow, which keeps it readable on the bright end of a sky. The clock and the lines under it sit at the top
+        // of the sky, which is dark in every gradient and every phase of the sun.
+        val tops =
+            Sky.entries.map { Color(it.stops.first()) } +
+                SkyPhase.entries.flatMap { phase -> listOf(false, true).map { Color(phase.stops(it).first()) } }
+        TextColour.entries.forEach { colour ->
+            val text = Color(colour.argb)
+            assertReadable(text, PixelBuddyColors.Navy, "$colour on the sky")
+            assertReadable(text, PixelBuddyColors.Shadow, "$colour on its shadow")
+            tops.forEach { assertReadable(text, it, "$colour on the top of the sky $it") }
+        }
+    }
+
+    @Test
+    fun `every text colour is clearly apart from every accent, so the highlights in the accent still show`() {
+        // The rail's letter under the finger, the armed search and the matched letters in the search differ from the
+        // text only by the accent's colour. 20 is a difference seen at a glance (CIE76 in Lab).
+        TextColour.entries.forEach { text ->
+            Accent.entries.forEach { accent ->
+                val difference = difference(Color(text.argb), Color(accent.argb))
+                assertTrue(difference >= 20f, "$text text, $accent accent: difference $difference is below 20")
+            }
+        }
+    }
+
+    private fun difference(
+        one: Color,
+        other: Color,
+    ): Float {
+        val (l1, a1, b1) = one.convert(ColorSpaces.CieLab)
+        val (l2, a2, b2) = other.convert(ColorSpaces.CieLab)
+        return sqrt((l1 - l2).pow(2) + (a1 - a2).pow(2) + (b1 - b2).pow(2))
+    }
+
+    private fun assertReadable(
+        text: Color,
+        background: Color,
+        name: String,
+    ) {
+        val (light, dark) = listOf(text.luminance(), background.luminance()).sortedDescending()
+        val ratio = (light + 0.05f) / (dark + 0.05f)
+        assertTrue(ratio >= 4.5f, "$name: contrast $ratio is below 4.5")
     }
 }

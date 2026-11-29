@@ -94,7 +94,8 @@ class AppContainer(
 
     /**
      * After an icon style change: renders all apps in the styles now in use, in the background, and removes cached
-     * icons of other styles. Home renders the icons on screen itself, first.
+     * icons of other styles. Home renders the icons on screen itself, first. At the size home draws with, the exact
+     * one where set (#110): smooth neon icons are cached per size, so any other size would drop the ones home shows.
      */
     fun refreshIcons(densityDpi: Int) {
         appScope.launch {
@@ -107,7 +108,7 @@ class AppContainer(
             val iconDp =
                 settings.appearance
                     .first()
-                    .iconSize.dp
+                    .look.iconDp
             iconRepository.prewarm(apps, settings.iconStyles.first(), densityDpi, iconDp)
         }
     }

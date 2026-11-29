@@ -18,6 +18,11 @@ data class PixelBuddyStyle(
     val dithering: Boolean = true,
     /** Factor for [PixelText] sizes, on top of the system font size. */
     val textScale: Float = 1f,
+    /** The colour of [PixelText], and of [PixelText.small]'s quieter lines (#110). */
+    val text: Color = PixelBuddyColors.Text,
+    val textMuted: Color = PixelBuddyColors.TextMuted,
+    /** The big [PixelClock]'s colour (#110). */
+    val clock: Color = PixelBuddyColors.Text,
     /**
      * What moves over the sky on home (#81); null while that is off. Only home and its preview draw it, with
      * [MovingSky]: [DitheredSky] and the wallpaper stay still.
@@ -27,7 +32,7 @@ data class PixelBuddyStyle(
 
 private val LocalPixelBuddyStyle = staticCompositionLocalOf { PixelBuddyStyle() }
 
-/** Provides the user's style (accent colour, sky, scanlines, text size) to all PixelBuddy components. */
+/** Provides the user's style (accent colour, sky, scanlines, text size and colours) to all PixelBuddy components. */
 @Composable
 fun PixelBuddyTheme(
     style: PixelBuddyStyle = PixelBuddyStyle(),
