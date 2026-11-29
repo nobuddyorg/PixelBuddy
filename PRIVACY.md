@@ -76,8 +76,8 @@ then grant the access in Android's settings.
   and text, which you can open or dismiss.
 - With media controls on, home shows the playing track (title, artist, album art) while home is visible and sends
   play/pause/skip to that player when you tap them.
-- Notifications and track details are held in memory only while they are shown: never stored, logged, put into crash reports or sent
-  anywhere.
+- Notifications and track details are held in memory only while they are shown (and a track you swiped aside, while
+  it is hidden): never stored, logged, put into crash reports or sent anywhere.
 - When you turn both off, PixelBuddy lets go of the access (it disconnects). You can also revoke it in Android's
   settings at any time; then nothing is shown.
 

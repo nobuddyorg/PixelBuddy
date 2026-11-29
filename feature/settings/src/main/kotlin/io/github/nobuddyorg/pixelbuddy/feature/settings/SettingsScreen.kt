@@ -181,6 +181,11 @@ sealed interface SettingsAction {
     /** Opens the system screen to grant the notification access (#24). */
     data object AllowNotificationAccess : SettingsAction
 
+    /** Turns the media controls on or off (#25); switched on, a track swiped aside on home shows again (#103). */
+    data class SetMediaControls(
+        val on: Boolean,
+    ) : SettingsAction
+
     /** Turns the next calendar event on, asking for the calendar permission first (#27). */
     data object EnableCalendar : SettingsAction
 

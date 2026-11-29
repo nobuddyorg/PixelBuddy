@@ -27,6 +27,7 @@
     <string name="home_media_pause">Pause</string>
     <string name="home_media_previous">Previous</string>
     <string name="home_media_next">Next</string>
+    <string name="home_media_hide">Hide</string>
     <string name="home_lock_needs_service">To lock the screen, turn on PixelBuddy\'s lock service: Settings → Gestures</string>
     <string name="home_launch_failed">Couldn\'t open %1$s</string>
     <!-- Marker after apps from the work profile. -->

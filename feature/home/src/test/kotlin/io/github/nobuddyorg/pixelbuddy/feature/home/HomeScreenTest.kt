@@ -9,6 +9,7 @@ import android.os.Process
 import android.os.UserHandle
 import android.provider.Settings
 import android.view.View
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -52,6 +53,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeWithVelocity
@@ -77,12 +79,16 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.contacts.Contact
 import io.github.nobuddyorg.pixelbuddy.core.data.contacts.ContactSource
+import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaAction
+import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaPlayback
+import io.github.nobuddyorg.pixelbuddy.core.data.media.NowPlaying
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TemperatureUnit
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
@@ -96,6 +102,8 @@ import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherCache
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -174,6 +182,18 @@ class HomeScreenTest {
 
     private val actions = mutableListOf<AppAction>()
 
+    /** Music for the controls below the date (#103). */
+    private val song =
+        NowPlaying(
+            packageName = "org.example.music",
+            title = "Chiptune Sunrise",
+            artist = "The Pixels",
+            playing = true,
+            canSkipPrevious = true,
+            canSkipNext = true,
+            art = null,
+        )
+
     private var resetKey by mutableIntStateOf(0)
 
     // How many rows show an app's icon right now, by label: on home, in the search, or both while one fades.
@@ -199,6 +219,9 @@ class HomeScreenTest {
         widgetBelow: Boolean = false,
         onWebSearch: ((String) -> Unit)? = null,
         moreResults: @Composable (String) -> List<SearchHit> = { emptyList() },
+        nowPlaying: NowPlaying? = null,
+        onMedia: (MediaAction) -> Unit = {},
+        onHideMedia: () -> Unit = {},
     ) = compose.setContent {
         val view = LocalView.current
         SideEffect { composeView = view }
@@ -212,13 +235,16 @@ class HomeScreenTest {
             onOpenNotifications = onSwipeDown,
             onLock = onLock,
             header = {
-                HomeHeader(
-                    LocalDateTime.of(2026, 11, 6, 21, 45),
-                    true,
-                    BatteryState(58, charging = false),
-                    {},
-                    {},
-                )
+                Column {
+                    HomeHeader(
+                        LocalDateTime.of(2026, 11, 6, 21, 45),
+                        true,
+                        BatteryState(58, charging = false),
+                        {},
+                        {},
+                    )
+                    nowPlaying?.let { MediaRow(it, null, onMedia, onHideMedia) }
+                }
             },
             icon = { app ->
                 DisposableEffect(app.label) {
@@ -640,6 +666,55 @@ class HomeScreenTest {
         compose.onRoot().performTouchInput { swipeUp(startY = height * 0.2f, endY = height * 0.05f) }
 
         searchField().assertIsFocused()
+    }
+
+    @Test
+    fun `on the music controls, swipes down and up still pull the shade and open the search`() {
+        val media = mutableListOf<MediaAction>()
+        var hidden = 0
+        var pulled = 0
+        show(
+            favorites = favorites,
+            onSwipeDown = { pulled++ > -1 },
+            nowPlaying = song,
+            onMedia = { media += it },
+            onHideMedia = { hidden++ },
+        )
+        val controls = compose.onNodeWithContentDescription("Chiptune Sunrise, The Pixels")
+
+        controls.performTouchInput { swipeDown(startY = centerY, endY = centerY + 300f) }
+        assertEquals(1, pulled)
+        controls.performTouchInput { swipeUp(startY = centerY, endY = centerY - 300f) }
+
+        searchField().assertIsFocused()
+        assertEquals(emptyList<MediaAction>(), media)
+        assertEquals(0, hidden)
+    }
+
+    @Test
+    fun `a sideways swipe on the music controls only hides them and opens nothing`() {
+        val media = mutableListOf<MediaAction>()
+        var hidden = 0
+        var pulled = 0
+        show(
+            favorites = favorites,
+            onSwipeDown = { pulled++ > -1 },
+            nowPlaying = song,
+            onMedia = { media += it },
+            onHideMedia = { hidden++ },
+        )
+
+        compose.onNodeWithContentDescription("Chiptune Sunrise, The Pixels").performTouchInput {
+            // A little up on the way: the swipe is sideways all the same.
+            swipe(Offset(right, centerY), Offset(right - 500f, centerY - 60f), durationMillis = 300)
+        }
+
+        assertEquals(1, hidden)
+        assertEquals(emptyList<MediaAction>(), media)
+        compose.onNodeWithContentDescription("Chiptune Sunrise, The Pixels").assertDoesNotExist()
+        assertEquals(0, pulled)
+        searchField().assertDoesNotExist()
+        assertEquals(favorites.map { it.label }, appRowLabels())
     }
 
     @Test
@@ -2181,6 +2256,55 @@ class HomeScreenTest {
                         true
                 }
         }
+    }
+
+    /** Media for the route: shows [song] until hidden, and writes down what it was asked to do. */
+    private class FakeMedia(
+        song: NowPlaying,
+    ) : MediaPlayback {
+        val playing = MutableStateFlow<NowPlaying?>(song)
+        val calls = mutableListOf<String>()
+
+        override fun nowPlaying(): Flow<NowPlaying?> = playing
+
+        override fun control(action: MediaAction) {
+            calls += action.name
+        }
+
+        override fun hide() {
+            calls += "hide"
+            playing.value = null
+        }
+
+        override fun show() {
+            calls += "show"
+        }
+    }
+
+    @Test
+    fun `with media controls on, the route shows the music and passes on taps and the swipe aside`() {
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
+        runBlocking { settings.update { it.copy(notifications = NotificationSettings(media = true)) } }
+        val media = FakeMedia(song)
+        compose.setContent {
+            HomeRoute(
+                AppRepository(FailingSource, settings),
+                settings,
+                icons,
+                onOpenSettings = {},
+                mediaPlayback = media,
+            )
+        }
+        val track = "Chiptune Sunrise, The Pixels"
+        compose.waitUntil { compose.onAllNodesWithContentDescription(track).fetchSemanticsNodes().isNotEmpty() }
+
+        compose.onNodeWithContentDescription("Pause").performClick()
+        compose.onNodeWithContentDescription(track).performTouchInput {
+            swipe(Offset(right, centerY), Offset(right - 500f, centerY), durationMillis = 300)
+        }
+
+        assertEquals(listOf("PlayPause", "hide"), media.calls)
+        compose.onNodeWithContentDescription(track).assertDoesNotExist()
     }
 
     private fun hasPaneTitle(title: String) = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title)

@@ -527,7 +527,7 @@ internal fun NotificationsPage(
         title = stringResource(R.string.media_controls),
         subtitle = stringResource(R.string.media_controls_summary),
         checked = notifications.media,
-        onChange = { on -> update { it.copy(notifications = it.notifications.copy(media = on)) } },
+        onChange = { on -> onAction(SettingsAction.SetMediaControls(on)) },
         on = stringResource(R.string.toggle_on),
         off = stringResource(R.string.toggle_off),
     )

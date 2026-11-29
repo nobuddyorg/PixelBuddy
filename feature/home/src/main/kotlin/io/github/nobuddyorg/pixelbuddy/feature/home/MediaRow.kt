@@ -1,8 +1,12 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,42 +16,84 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaAction
 import io.github.nobuddyorg.pixelbuddy.core.data.media.NowPlaying
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
  * What is playing (#25), below the info line: pixelated [art], title, artist and the controls. Skip buttons only
  * when the player offers them.
+ *
+ * Swiped aside, either way, it goes at once and [onHide] hides it until something new plays (#103); the music isn't
+ * touched. It follows the finger and springs back if let go too early or flicked back (see [MediaSwipe]). Only
+ * sideways: swipes up and down on it still reach home (search, shade). TalkBack has "Hide" for it.
  */
 @Composable
 internal fun MediaRow(
     nowPlaying: NowPlaying,
     art: ImageBitmap?,
     onAction: (MediaAction) -> Unit,
+    onHide: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val description =
         listOf(nowPlaying.title, nowPlaying.artist).filter { it.isNotBlank() }.joinToString(", ")
+    val hideLabel = stringResource(R.string.home_media_hide)
+    // Gone in the same frame, without waiting for the data to follow; anything new shows again.
+    var hidden by remember(nowPlaying) { mutableStateOf(false) }
+    val hide by rememberUpdatedState {
+        hidden = true
+        onHide()
+    }
+    // How far the row is pulled aside, px.
+    val offset = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    if (hidden) return
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = modifier.fillMaxWidth().padding(top = 12.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp)
+                // Outside the layer: the touch area stays put while the row moves with the finger.
+                .swipeAside(offset, scope) { hide() }
+                .graphicsLayer {
+                    translationX = offset.value
+                    alpha = MediaSwipe.alpha(offset.value, size.width)
+                },
     ) {
         Box(Modifier.size(ArtSize)) {
             art?.let {
@@ -62,7 +108,16 @@ internal fun MediaRow(
         Column(
             Modifier
                 .weight(1f)
-                .semantics(mergeDescendants = true) { contentDescription = description },
+                .semantics(mergeDescendants = true) {
+                    contentDescription = description
+                    customActions =
+                        listOf(
+                            CustomAccessibilityAction(hideLabel) {
+                                hide()
+                                true
+                            },
+                        )
+                },
         ) {
             BasicText(
                 nowPlaying.title,
@@ -85,6 +140,75 @@ internal fun MediaRow(
             ControlButton(NEXT, stringResource(R.string.home_media_next)) { onAction(MediaAction.Next) }
         }
     }
+}
+
+/**
+ * Drags the row sideways with the finger, [offset] in px. Let go when [MediaSwipe.hides], it calls [onHide] and is
+ * back in place for whatever shows next; otherwise it springs back. Locked to sideways, so a swipe up or down is
+ * left to home. The tracker gets the down and the up too, as on home (#87).
+ */
+private fun Modifier.swipeAside(
+    offset: Animatable<Float, AnimationVector1D>,
+    scope: CoroutineScope,
+    onHide: () -> Unit,
+): Modifier =
+    pointerInput(offset) {
+        val tracker = VelocityTracker()
+        detectDragGestures(
+            orientationLock = Orientation.Horizontal,
+            onDragStart = { down, _, _ ->
+                tracker.resetTracking()
+                tracker.addPointerInputChange(down)
+            },
+            onDragEnd = { up ->
+                tracker.addPointerInputChange(up)
+                val velocity = tracker.calculateVelocity()
+                if (MediaSwipe.hides(offset.value, velocity, size.width.toFloat(), SWIPE_VELOCITY)) {
+                    onHide()
+                    scope.launch { offset.snapTo(0f) }
+                } else {
+                    scope.launch { offset.animateTo(0f) }
+                }
+            },
+            onDragCancel = { scope.launch { offset.animateTo(0f) } },
+        ) { change, dragAmount ->
+            change.consume()
+            tracker.addPointerInputChange(change)
+            // In the same frame as the finger, not one behind (#87).
+            scope.launch(start = CoroutineStart.UNDISPATCHED) { offset.snapTo(offset.value + dragAmount.x) }
+        }
+    }
+
+/** The media row's swipe aside (#103). Pure, so it is tested without drawing. */
+internal object MediaSwipe {
+    /** A swipe let go past this share of the row's width hides it. */
+    const val THRESHOLD = 1f / 3
+
+    /**
+     * Whether a swipe let go at [offset] (px, right positive) with [velocity] (px/s) hides the row: past the
+     * [THRESHOLD] of the row's [width] either way, or flicked quicker than [minVelocity] the way it was dragged and
+     * more sideways than up or down. A third of the width, so a slip of the finger doesn't hide it until the next
+     * track. Flicked back that quick, it never hides, however far out: the finger changed its mind, as with a
+     * notification.
+     */
+    fun hides(
+        offset: Float,
+        velocity: Velocity,
+        width: Float,
+        minVelocity: Float,
+    ): Boolean {
+        val quick = abs(velocity.x) > minVelocity
+        val outward = offset * velocity.x > 0f
+        val flungBack = quick && offset * velocity.x < 0f
+        val flicked = quick && outward && abs(velocity.x) > abs(velocity.y)
+        return !flungBack && (abs(offset) > width * THRESHOLD || flicked)
+    }
+
+    /** The row fades as it moves aside: half gone at the threshold, so letting go there looks like what it does. */
+    fun alpha(
+        offset: Float,
+        width: Float,
+    ): Float = if (width <= 0f) 1f else (1f - abs(offset) / (2 * THRESHOLD * width)).coerceIn(0f, 1f)
 }
 
 /** A control drawn as pixel art from [glyph] (rows of '#'), so it matches the font and never becomes an emoji. */

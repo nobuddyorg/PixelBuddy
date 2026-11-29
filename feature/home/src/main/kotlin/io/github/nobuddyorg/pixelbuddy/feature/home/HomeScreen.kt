@@ -731,7 +731,9 @@ private fun BottomButton(
 }
 
 private val SwipeDistance = 64.dp
-private const val SWIPE_VELOCITY = 1500f
+
+/** A swipe let go quicker than this, px/s, acts like a long one: on home (#87) and on the media row (#103). */
+internal const val SWIPE_VELOCITY = 1500f
 
 /** The search glides in from this far below while home lifts by as much, mirrored (#86). */
 private val PanelRise = 24.dp

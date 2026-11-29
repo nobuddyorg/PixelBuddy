@@ -59,6 +59,7 @@ class SettingsActivity : ComponentActivity() {
                     onDone = ::finish,
                     screenLock = LockService,
                     appNotifications = NotificationService,
+                    mediaPlayback = container.mediaPlayback,
                     calendarSource = container.calendar,
                     homeWidgets = container.widgets,
                     donations = donations,
