@@ -1815,6 +1815,19 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `while reordering the favorites a long name ends in an ellipsis too`() {
+        val long = app("Bundesagentur für Arbeit Jobsuche")
+        show(apps = longApps, favorites = listOf(long, app("Signal")))
+
+        openMenu(long.label)
+        compose.onNodeWithText("Reorder favorites", substring = true).performClick()
+
+        assertNameFits(long.label)
+        assertTrue(layoutOf(long.label).isLineEllipsized(0))
+        compose.onNodeWithContentDescription("Move ${long.label}").assertIsDisplayed()
+    }
+
+    @Test
     @Config(qualifiers = "+de")
     fun `long names in the German search keep their marks and details`() {
         show(

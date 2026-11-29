@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
@@ -108,7 +109,15 @@ internal fun ReorderFavorites(
                         ).padding(vertical = 4.dp),
             ) {
                 icon(app)
-                BasicText(app.label, style = PixelText.body, maxLines = 1, modifier = Modifier.weight(1f))
+                // On one line, ending in "…" if it is too long, as in the other rows (#114).
+                BasicText(
+                    app.label,
+                    style = PixelText.body,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
                 val grip = stringResource(R.string.home_reorder_grip, app.label)
                 Grip(
                     Modifier
