@@ -77,6 +77,17 @@
     </plurals>
     <string name="home_pause_open">%1$s öffnen</string>
     <string name="home_pause_cancel">Abbrechen</string>
+    <string name="home_limit_left">Heute noch %1$s von %2$s</string>
+    <string name="home_limit_reached">Tageslimit erreicht</string>
+    <string name="home_limit_title">Die Zeit für %1$s ist um</string>
+    <string name="home_limit_text">Heute genutzt: %1$s von %2$s.</string>
+    <string name="home_limit_open">Trotzdem öffnen</string>
+    <string name="home_limit_cancel">Nicht jetzt</string>
+    <string name="home_duration_minutes">%1$d Min.</string>
+    <string name="home_duration_hours">%1$d Std.</string>
+    <string name="home_duration_hours_minutes">%1$d Std. %2$d Min.</string>
+    <string name="home_usage_access_missing">Zugriff auf Nutzungsdaten fehlt: Tippen, um ihn zu erlauben</string>
+    <string name="home_usage_access_open">Einstellungen für Zeitlimits öffnen</string>
     <string name="home_menu_hide">Ausblenden</string>
     <string name="home_menu_unhide">Wieder einblenden</string>
     <string name="home_hidden_app">Ausgeblendet</string>

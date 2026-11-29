@@ -93,6 +93,8 @@ class SettingsArchiveTest {
                     .withIconOverride(bahn, IconChoice(layer = IconLayer.Monochrome))
                     .withLabel(AppKey("org.renamed", "org.renamed.Main", 0), "Trains")
                     .withLaunchPause(AppKey("org.feed", "org.feed.Main", 0), on = true)
+                    .withTimeLimit(AppKey("org.game", "org.game.Main", 0), 45)
+                    .let { it.copy(timeLimits = it.timeLimits.copy(enabled = true, atLimit = LimitAction.Mark)) }
             val file = ByteArrayOutputStream().also { SettingsArchive.write(settings, store, it) }.toByteArray()
 
             val archive = assertIs<SettingsArchive.ReadResult.Read>(read(file)).archive
@@ -106,6 +108,8 @@ class SettingsArchiveTest {
             assertTrue(clock in restored.waitingApps)
             // So does an app with a pause before it opens (#98).
             assertTrue(AppKey("org.feed", "org.feed.Main", 0) in restored.waitingApps)
+            // And one with a daily limit (#97).
+            assertTrue(AppKey("org.game", "org.game.Main", 0) in restored.waitingApps)
             assertEquals(80 / 80 * 32, newPhone.load(restored.iconOverrideFor(maps)!!.image!!, 32)!!.width)
         }
 

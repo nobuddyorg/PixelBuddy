@@ -5,6 +5,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AppLimit
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LimitAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TimeLimitSettings
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -124,28 +125,32 @@ class TimeLimitsTest {
     @Test
     fun `home reads at once, at every midnight and whenever the time or zone is set`() =
         runTest {
-            val start = Instant.parse("2026-11-29T21:00:00Z")
+            // The phone's clock, moved along with the test's.
+            var clock = Instant.parse("2026-11-29T21:00:00Z")
             var zone = berlin
             val changes = MutableSharedFlow<Unit>()
-            val ticks = todayTicks(changes, now = { start.plusMillis(testScheduler.currentTime) }, zone = { zone })
+            val ticks = todayTicks(changes, now = { clock }, zone = { zone })
 
             ticks.test {
                 awaitItem()
                 // Two hours to midnight in Berlin.
-                testScheduler.advanceTimeBy(Duration.ofHours(2).toMillis() - 1)
+                delay(Duration.ofHours(2).toMillis() - 1)
                 expectNoEvents()
-                testScheduler.advanceTimeBy(2)
+                clock = clock.plus(Duration.ofHours(2))
+                delay(2)
                 awaitItem()
                 // And the next one a day later.
-                testScheduler.advanceTimeBy(Duration.ofHours(24).toMillis() + 1)
+                clock = clock.plus(Duration.ofHours(24))
+                delay(Duration.ofHours(24).toMillis())
                 awaitItem()
                 // A flight to New York: read now, and next at New York's midnight, six hours after Berlin's.
                 zone = ZoneId.of("America/New_York")
                 changes.emit(Unit)
                 awaitItem()
-                testScheduler.advanceTimeBy(Duration.ofHours(6).toMillis() - 3)
+                delay(Duration.ofHours(6).toMillis() - 1)
                 expectNoEvents()
-                testScheduler.advanceTimeBy(2)
+                clock = clock.plus(Duration.ofHours(6))
+                delay(2)
                 awaitItem()
                 cancelAndIgnoreRemainingEvents()
             }

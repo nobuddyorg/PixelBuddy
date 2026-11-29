@@ -31,6 +31,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetHeights
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetProvider
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
+import java.time.Duration
 import java.time.ZoneId
 
 /** A crash report opened for reading. */
@@ -71,6 +72,9 @@ enum class SettingsPage {
     /** What the search on home finds, and its ▲ Search button (#105: out of the gestures). */
     Search,
     LaunchPause,
+
+    /** Daily time limits for single apps (#97). */
+    TimeLimits,
     Backup,
     About,
     Licenses,
@@ -119,8 +123,12 @@ data class SettingsState(
     val lockServiceOn: Boolean? = null,
     /** How far the notification access is (#24, #100); null if the notification features aren't offered. */
     val notificationAccess: NotificationAccess? = null,
-    /** Android 13+ may restrict the access of this build (an APK): explain how to allow it (#100). */
+    /** Android 13+ may restrict the access of this build (an APK): explain how to allow it (#100, #97). */
     val restrictedSettings: Boolean = false,
+    /** Whether the usage access for the time limits is allowed (#97); null if time limits aren't offered. */
+    val usageAccess: Boolean? = null,
+    /** Today's time of each app by package, while the time limits page shows (#97); empty while not read. */
+    val usageToday: Map<String, Duration> = emptyMap(),
     /** The phone's calendars to choose from (#27); null if the next event isn't offered. */
     val calendars: List<CalendarInfo>? = null,
     /** The user said no to the calendar permission. */
@@ -244,6 +252,17 @@ sealed interface SettingsAction {
     data class SetMediaControls(
         val on: Boolean,
     ) : SettingsAction
+
+    /**
+     * Turns the time limits on or off (#97). Switched on without the usage access, a dialog explains it and opens
+     * Android's page for it, like the notification access (#100).
+     */
+    data class SetTimeLimits(
+        val on: Boolean,
+    ) : SettingsAction
+
+    /** Opens Android's usage access for PixelBuddy (#97), to allow it or take it back. */
+    data object OpenUsageAccess : SettingsAction
 
     /** Turns the next calendar event on, asking for the calendar permission first (#27). */
     data object EnableCalendar : SettingsAction
@@ -412,6 +431,18 @@ private fun PageContent(
             LaunchPausePage(state.settings.launchPause, (state.apps + state.hiddenApps).distinctBy { it.key }, update)
         }
 
+        SettingsPage.TimeLimits -> {
+            TimeLimitsPage(
+                limits = state.settings.timeLimits,
+                apps = (state.apps + state.hiddenApps).distinctBy { it.key },
+                access = state.usageAccess,
+                usageToday = state.usageToday,
+                restrictedSettings = state.restrictedSettings,
+                update = update,
+                onAction = onAction,
+            )
+        }
+
         SettingsPage.Wallpaper -> {
             WallpaperPage(
                 appearance = state.settings.appearance,
@@ -474,6 +505,7 @@ internal val SettingsPage.title: Int
             SettingsPage.Gestures, SettingsPage.GestureApp -> R.string.settings_gestures
             SettingsPage.Search -> R.string.settings_home_search
             SettingsPage.LaunchPause -> R.string.settings_launch_pause
+            SettingsPage.TimeLimits -> R.string.settings_time_limits
             SettingsPage.Backup -> R.string.backup_title
             SettingsPage.About -> R.string.settings_about
             SettingsPage.Licenses -> R.string.licenses

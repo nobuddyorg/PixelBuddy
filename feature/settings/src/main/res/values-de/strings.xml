@@ -70,6 +70,40 @@
     <string name="launch_pause_length">Dauer</string>
     <string name="launch_pause_seconds">%1$d s</string>
     <string name="launch_pause_apps">Apps</string>
+    <string name="settings_time_limits">Zeitlimits</string>
+    <string name="time_limits_summary_off">Aus</string>
+    <string name="time_limits_summary_no_access">An, aber der Zugriff auf Nutzungsdaten fehlt</string>
+    <string name="time_limits_summary_none">An, noch keine App mit Limit</string>
+    <plurals name="time_limits_summary_on">
+        <item quantity="one">%1$d App mit Limit</item>
+        <item quantity="other">%1$d Apps mit Limit</item>
+    </plurals>
+    <string name="time_limits_enabled">Tägliche Zeitlimits</string>
+    <string name="time_limits_enabled_summary">Gib einzelnen Apps eine Zeit pro Tag. Ihr Symbol auf dem Startbildschirm zeigt, wenn sie knapp wird, und wird grau, sobald sie um ist.</string>
+    <string name="time_limits_at_limit">Wenn die Zeit um ist</string>
+    <string name="time_limits_at_limit_mark">Nur graues Symbol</string>
+    <string name="time_limits_at_limit_ask">Vor dem Öffnen fragen</string>
+    <string name="time_limits_only_home">PixelBuddy kann nur fragen, wenn du eine App vom Startbildschirm öffnest. Eine schon offene App oder eine, die du über eine Benachrichtigung, eine andere App oder die zuletzt genutzten Apps öffnest, kann es nicht aufhalten.</string>
+    <string name="time_limits_midnight">Jeder Tag beginnt um Mitternacht neu, in der Zeitzone des Telefons.</string>
+    <string name="time_limits_apps">Apps</string>
+    <string name="time_limits_apps_text">Tippe auf eine App, um ihr Limit festzulegen.</string>
+    <string name="time_limits_none">Kein Limit</string>
+    <string name="time_limits_per_day">%1$s am Tag</string>
+    <string name="time_limits_app_summary">%1$s · heute %2$s</string>
+    <string name="time_limits_daily">Tageslimit für %1$s</string>
+    <string name="time_limits_work_apps">Apps im Arbeitsprofil können kein Limit bekommen: Android hält ihre Nutzung getrennt.</string>
+    <string name="usage_access_title">Zugriff auf Nutzungsdaten</string>
+    <string name="usage_access_on">Erteilt</string>
+    <string name="usage_access_off">Nicht erteilt: Erlaube ihn für PixelBuddy in den Android-Einstellungen.</string>
+    <string name="usage_access_explanation">Mit dem Zugriff auf Nutzungsdaten von Android sieht eine App, wann und wie lange du jede App nutzt. PixelBuddy liest nur die heutige Zeit deiner Apps, nur solange der Startbildschirm oder diese Seite zu sehen ist, und speichert, protokolliert oder sendet sie nie.</string>
+    <string name="usage_access_allow">Zugriff auf Nutzungsdaten erlauben</string>
+    <string name="usage_access_still_on">Der Zugriff auf Nutzungsdaten ist noch erlaubt. Solange Zeitlimits aus sind, liest PixelBuddy nichts; du kannst ihn in den Android-Einstellungen zurücknehmen.</string>
+    <string name="usage_access_open">Zugriff auf Nutzungsdaten öffnen</string>
+    <string name="usage_access_dialog_title">Zugriff auf Nutzungsdaten erlauben?</string>
+    <string name="usage_access_dialog_text">Zeitlimits brauchen den Zugriff auf Nutzungsdaten von Android. Schalte ihn auf dem nächsten Bildschirm für PixelBuddy ein. PixelBuddy liest nur die heutige Zeit deiner Apps, auf dem Telefon, und speichert, protokolliert oder sendet sie nie.</string>
+    <string name="limit_minutes">%1$d Min.</string>
+    <string name="limit_hours">%1$d Std.</string>
+    <string name="limit_hours_minutes">%1$d Std. %2$d Min.</string>
     <string name="settings_wallpaper">Himmel &amp; Hintergrund</string>
     <string name="settings_about_summary">Version %1$s · Lizenzen · Absturzberichte</string>
 
@@ -93,6 +127,7 @@
     <string name="keywords_gestures">wischen, doppelt tippen, lange drücken, Bildschirm sperren, sperren, App öffnen</string>
     <string name="keywords_search">finden, Verknüpfungen, Kontakte, Web, Google</string>
     <string name="keywords_launch_pause">Verzögerung, atmen, warten, achtsam, Ablenkung</string>
+    <string name="keywords_time_limits">Bildschirmzeit, Nutzung, täglich, Digital Wellbeing, Digitales Wohlbefinden, Minuten, Stunden, Limit, zu viel</string>
     <string name="keywords_backup">Export, Import, Sicherung, Backup, wiederherstellen, Datei, Google Drive, neues Telefon, umziehen</string>
     <string name="keywords_about">Version, Hilfe, Einrichtung, Lizenzen, Datenschutz, spenden, unterstützen, Kaffee, GitHub, Quellcode</string>
 

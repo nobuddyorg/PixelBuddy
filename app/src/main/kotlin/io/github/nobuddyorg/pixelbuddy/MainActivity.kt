@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
                             calendarSource = container.calendar,
                             homeWidgets = container.widgets,
                             contactSource = container.contacts,
+                            appUsage = container.appUsage,
                         )
                     }
 
@@ -105,7 +106,9 @@ class MainActivity : ComponentActivity() {
 
     private fun openSettings() = openSettings(editIconOf = null)
 
-    /** The settings; at [page] if given, e.g. from a long press on the clock (#105) or the access hint (#100). */
+    /**
+     * The settings; at [page] if given, e.g. from a long press on the clock (#105) or an access hint (#100, #97).
+     */
     private fun openSettings(
         editIconOf: String?,
         page: SettingsPage? = null,
@@ -135,6 +138,7 @@ class MainActivity : ComponentActivity() {
                     HomeSettingsPage.Weather -> SettingsPage.Weather
                     HomeSettingsPage.NextEvent -> SettingsPage.Calendar
                     HomeSettingsPage.Notifications -> SettingsPage.Notifications
+                    HomeSettingsPage.TimeLimits -> SettingsPage.TimeLimits
                 }
     }
 }

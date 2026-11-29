@@ -38,6 +38,7 @@ class SettingsSerializerTest {
                     iconOverrides = listOf(IconOverride(maps, IconStyleSetting.of(IconPreset.Mono))),
                     labels = listOf(AppLabel(teams, "Work chat")),
                     launchPause = LaunchPauseSettings(setOf(maps, teams), PauseLength.Ten),
+                    timeLimits = TimeLimitSettings(true, LimitAction.Mark, listOf(AppLimit(maps, 45))),
                     weather =
                         WeatherSettings(
                             enabled = true,
@@ -95,6 +96,24 @@ class SettingsSerializerTest {
             // A length from a newer version is the default one.
             val newer = serializer.read("""{"version":1,"launchPause":{"length":"Minute"}}""")
             assertEquals(LaunchPauseSettings(), newer.launchPause)
+        }
+
+    @Test
+    fun `time limits are off by default, also in files from before #97, the reaction stored by name`() =
+        runTest {
+            val serializer = SettingsSerializer()
+            val old = serializer.read("""{"version":1,"launchPause":{"length":"Ten"}}""")
+            assertEquals(TimeLimitSettings(), old.timeLimits)
+            assertEquals(false, Settings().timeLimits.enabled)
+
+            val settings = Settings(timeLimits = TimeLimitSettings(enabled = true, atLimit = LimitAction.Mark))
+            val json = serializer.write(settings)
+
+            assertTrue(""""atLimit":"Mark"""" in json, json)
+            assertEquals(settings, serializer.read(json))
+            // A reaction from a newer version, like a hard block, asks instead.
+            val newer = serializer.read("""{"version":1,"timeLimits":{"enabled":true,"atLimit":"Block"}}""")
+            assertEquals(TimeLimitSettings(enabled = true, atLimit = LimitAction.Ask), newer.timeLimits)
         }
 
     @Test

@@ -14,6 +14,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.LauncherIconLoader
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
+import io.github.nobuddyorg.pixelbuddy.core.data.usage.UsageStatsSource
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.HomeWidgets
 import io.github.nobuddyorg.pixelbuddy.core.weather.OpenMeteoClient
 import io.github.nobuddyorg.pixelbuddy.core.weather.PlatformLocationSource
@@ -88,6 +89,9 @@ class AppContainer(
 
     /** The playing media for the controls on home (#25); only with the notification access. */
     val mediaPlayback: MediaSessions = MediaSessions(context)
+
+    /** Today's use of the apps for the time limits (#97); only with the usage access, read only while they are on. */
+    val appUsage: UsageStatsSource = UsageStatsSource(context)
 
     /** Work that should finish even if the screen that started it closes; lives as long as the process. */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

@@ -224,6 +224,13 @@ internal val SettingsMenu: List<SettingsEntry> =
             settings = listOf(R.string.launch_pause_length),
         ) { state -> launchPauseSummary(state.settings.launchPause) },
         SettingsEntry(
+            page = SettingsPage.TimeLimits,
+            section = SettingsSection.Behaviour,
+            keywords = R.string.keywords_time_limits,
+            settings = listOf(R.string.time_limits_enabled, R.string.time_limits_at_limit, R.string.usage_access_title),
+            offered = { it.usageAccess != null },
+        ) { state -> timeLimitsSummary(state.settings.timeLimits, state.usageAccess == true) },
+        SettingsEntry(
             page = SettingsPage.Backup,
             section = SettingsSection.More,
             keywords = R.string.keywords_backup,

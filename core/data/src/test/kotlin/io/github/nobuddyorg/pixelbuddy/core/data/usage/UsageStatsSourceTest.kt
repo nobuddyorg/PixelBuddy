@@ -66,11 +66,12 @@ class UsageStatsSourceTest {
     @Test
     fun `without the usage access nothing is read`() =
         runTest {
+            allow(AppOpsManager.MODE_IGNORED)
             day()
 
             assertFalse(source().hasAccess())
             assertNull(source().usageToday(setOf("pkg.maps"), now, berlin))
-            allow(AppOpsManager.MODE_IGNORED)
+            allow(AppOpsManager.MODE_ERRORED)
             assertNull(source().usageToday(setOf("pkg.maps"), now, berlin))
         }
 

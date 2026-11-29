@@ -61,10 +61,13 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyles
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LaunchPauseSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.LimitAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.TimeLimitSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WidgetSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.usage.AppUsage
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.HomeWidgets
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherRepository
@@ -82,9 +85,10 @@ import java.time.ZoneId
 
 /**
  * Home with state. Apps, settings, time and battery are only observed while home is visible (no background
- * work). Menu actions change the [settings] or open system screens. Every app home opens goes through one gate,
- * which first shows the pause before apps that have one (#98): also its shortcuts and its notification opened from
- * its menu. Notifications opened in Android's notification shade don't pass through home, so they open at once.
+ * work). Menu actions change the [settings] or open system screens. Every app home opens goes through one gate:
+ * an app whose daily time is up asks first, if so chosen (#97), then the pause shows before apps that have one
+ * (#98); also its shortcuts and its notification opened from its menu. Notifications opened in Android's
+ * notification shade don't pass through home, so they open at once.
  */
 @Composable
 fun HomeRoute(
@@ -121,6 +125,8 @@ fun HomeRoute(
     homeWidgets: HomeWidgets? = null,
     /** Contacts for the search (#69), only read while that is turned on. */
     contactSource: ContactSource? = null,
+    /** How long apps were used today, for the time limits (#97); only read while they are on. */
+    appUsage: AppUsage? = null,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -180,18 +186,36 @@ fun HomeRoute(
     val launchPause by settings.launchPause.collectAsStateWithLifecycle(initialValue = LaunchPauseSettings())
     // The pause before an app opens (#98) and what opens after it; Home ends it like any other view.
     var pending by remember(resetKey) { mutableStateOf<PendingLaunch?>(null) }
+    val limitSettings by settings.timeLimits.collectAsStateWithLifecycle(initialValue = TimeLimitSettings())
+    val limits by rememberLimits(appUsage, limitSettings)
+    // The question before an app whose time is up opens (#97); Home ends it too.
+    var asking by remember(resetKey) { mutableStateOf<PendingLimit?>(null) }
+
+    /** [launch] at once from [from], or after the pause for apps that have one (#98), then from the pause's icon. */
+    fun afterPause(
+        app: LauncherApp,
+        from: LaunchFrom?,
+        launch: (LaunchFrom?) -> Unit,
+    ) {
+        if (app.key in launchPause.apps) pending = PendingLaunch(app, launch) else launch(from)
+    }
 
     /**
      * The one way home opens an app, also one a gesture opens (#96), its shortcuts (#17) and its notification from
-     * its menu (#92): [launch] runs at once from [from], or after the pause for apps that have one (#98), then from
-     * the pause's icon. Time limits (#97) and focus mode (#95) can ask here first.
+     * its menu (#92): an app whose daily time is up asks first, if so chosen (#97); then it opens [afterPause]. Work
+     * apps have no limit: Android keeps their use apart. Focus mode (#95) can ask here too.
      */
     fun guarded(
         app: LauncherApp,
         from: LaunchFrom? = null,
         launch: (LaunchFrom?) -> Unit,
     ) {
-        if (app.key in launchPause.apps) pending = PendingLaunch(app, launch) else launch(from)
+        val upToday = limits.states[app.key]?.takeIf { app.isMainProfile && it.reached }
+        if (upToday != null && limitSettings.atLimit == LimitAction.Ask) {
+            asking = PendingLimit(app, upToday) { afterPause(app, from, launch) }
+        } else {
+            afterPause(app, from, launch)
+        }
     }
 
     fun toast(
@@ -331,6 +355,14 @@ fun HomeRoute(
                                 align = appearance.clockPosition.alignment,
                             )
                         }
+                        // Time limits too, without the usage access (#97).
+                        if (limits.accessMissing) {
+                            AccessHintLine(
+                                AccessHint.UsageMissing,
+                                { onOpenSettingsAt(HomeSettingsPage.TimeLimits) },
+                                align = appearance.clockPosition.alignment,
+                            )
+                        }
                     },
                 ) { now ->
                     val current = report
@@ -415,7 +447,8 @@ fun HomeRoute(
                 moreSearchResults(query, sources)
             },
             launchPauses = launchPause.apps,
-            covered = pausing != null,
+            limits = limits.states,
+            covered = pausing != null || asking != null,
         )
         pausing?.let { launch ->
             LaunchPause(
@@ -429,6 +462,17 @@ fun HomeRoute(
                     launch.launch(from)
                 },
                 onCancel = { pending = null },
+            )
+        }
+        asking?.let { limit ->
+            LimitDialog(
+                app = limit.app,
+                state = limit.state,
+                onOpen = {
+                    asking = null
+                    limit.open()
+                },
+                onDismiss = { asking = null },
             )
         }
     }
