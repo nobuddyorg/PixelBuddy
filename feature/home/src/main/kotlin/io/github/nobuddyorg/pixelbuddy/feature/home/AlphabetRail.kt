@@ -29,11 +29,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -41,7 +45,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
@@ -51,7 +57,8 @@ import kotlin.math.roundToInt
 /**
  * The alphabet rail: ★ (favorites), A–Z and #. Touching or dragging selects the entry under the finger (skipping
  * letters without apps) through [onSelect]; while dragging, entries near the finger grow in a stepped wave, a
- * pixel speech bubble shows the letter and every change ticks. Lifting keeps the selection.
+ * pixel speech bubble shows the letter and every change ticks. Lifting keeps the selection. Its touch area can reach
+ * past the letters to the screen edge ([edgeTouch]).
  *
  * Drag positions are only read in the draw and layout phases, so a drag redraws the rail without recomposing it;
  * only a letter change recomposes.
@@ -66,6 +73,12 @@ internal fun AlphabetRail(
     letterSp: Float = DEFAULT_LETTER_SP,
     /** The letters show only while the rail is touched; the rail still answers touches where it is. */
     onlyWhileTouched: Boolean = false,
+    /**
+     * How far past the letters, towards the screen edge, the rail still answers touches (#84). The letters stay where
+     * they are; a touch there selects once it moves up or down or lifts, and a sideways swipe is left to the system's
+     * Back.
+     */
+    edgeTouch: Dp = 0.dp,
 ) {
     val haptics = LocalHapticFeedback.current
     val reducedMotion = rememberReducedMotion()
@@ -94,90 +107,136 @@ internal fun AlphabetRail(
         }
     val selectedLabel =
         if (selected == Rail.FAVORITES) stringResource(R.string.home_rail_favorites) else selected
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
-    Box(modifier.width(RailWidth).fillMaxHeight()) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight()
-                    .onSizeChanged { height = it.height }
-                    .clearAndSetSemantics {
-                        contentDescription = railLabel
-                        stateDescription = selectedLabel
-                        customActions = actions
-                    }.pointerInput(Unit) {
-                        fun update(position: Offset) {
-                            val y = position.y
-                            fingerY.floatValue = y
-                            fingerX.floatValue = position.x
-                            val list = currentEntries
-                            val index =
-                                Rail.nearestActive(Rail.indexAt(y, size.height.toFloat(), list.size), list)
-                                    ?: return
-                            val key = list[index].key
-                            if (key != dragKey) {
-                                if (dragKey != null) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                dragKey = key
-                                select(key)
-                            }
-                        }
-                        awaitEachGesture {
-                            val down = awaitFirstDown()
-                            down.consume()
-                            dragging = true
-                            dragKey = null
-                            update(down.position)
-                            do {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                if (!change.pressed) break
-                                change.consume()
-                                update(change.position)
-                            } while (true)
-                            dragging = false
-                        }
-                    },
-        ) {
-            entries.forEachIndexed { index, entry ->
-                val color =
-                    when {
-                        entry.key == selected -> PixelBuddyTheme.style.accent
-                        entry.active -> PixelBuddyColors.Text
-                        else -> PixelBuddyColors.Text.copy(alpha = 0.4f)
-                    }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .graphicsLayer {
-                                alpha = if (onlyWhileTouched && !dragging) 0f else 1f
-                                if (!dragging || reducedMotion) return@graphicsLayer
-                                val cell = if (entries.isEmpty()) 1f else height.toFloat() / entries.size
-                                val distance = (fingerY.floatValue / cell) - (index + 0.5f)
-                                val scale = Rail.waveScale(distance)
-                                scaleX = scale
-                                scaleY = scale
-                                transformOrigin = TransformOrigin(1f, 0.5f)
-                                // A little bend always; more, up to MaxBend, as the finger moves left of the rail.
-                                val pull = (BaseBend.toPx() - fingerX.floatValue).coerceIn(0f, MaxBend.toPx())
-                                translationX =
-                                    -(scale - 1f) * WaveShift.toPx() - Rail.bend(distance, pull, BendStep.toPx())
-                            },
-                ) {
-                    // Letters without apps are faded; without their drop shadow, which stays dark and made them look
-                    // like dark smudges instead of faded letters.
-                    val style = PixelText.style(letterSp, color, scaled = false).copy(textAlign = TextAlign.Center)
-                    BasicText(entry.key, style = if (entry.active) style else style.copy(shadow = null))
+    Box(
+        modifier.width(RailWidth + edgeTouch).fillMaxHeight().pointerInput(edgeTouch, rtl) {
+            // Where the letters are in this box; the strip by the screen edge is the rest.
+            val railStart = if (rtl) edgeTouch.toPx() else 0f
+            val railEnd = railStart + RailWidth.toPx()
+
+            fun update(position: Offset) {
+                val y = position.y
+                fingerY.floatValue = y
+                fingerX.floatValue = position.x - railStart
+                val list = currentEntries
+                val index = Rail.nearestActive(Rail.indexAt(y, size.height.toFloat(), list.size), list) ?: return
+                val key = list[index].key
+                if (key != dragKey) {
+                    if (dragKey != null) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    dragKey = key
+                    select(key)
                 }
             }
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                down.consume()
+                dragKey = null
+                var at = down.position
+                if (down.position.x !in railStart..railEnd) {
+                    // Beside the letters, in the back-swipe strip by the screen edge (#84): nothing is selected on
+                    // down, so a swipe in from the edge stays the system's Back and doesn't flash the list of all apps.
+                    while (true) {
+                        val change =
+                            awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                        if (!change.pressed) {
+                            // A lift is a tap; a cancel (the system took the touch for Back) comes consumed: nothing.
+                            if (change.changedToUp()) update(down.position)
+                            change.consume()
+                            return@awaitEachGesture
+                        }
+                        change.consume()
+                        val moved = change.position - down.position
+                        val move = Rail.edgeMove(moved.x, moved.y, viewConfiguration.touchSlop)
+                        if (move == EdgeMove.Sideways) {
+                            consumeUntilUp(down.id)
+                            return@awaitEachGesture
+                        }
+                        if (move == EdgeMove.Scrub) {
+                            at = change.position
+                            break
+                        }
+                    }
+                }
+                dragging = true
+                update(at)
+                do {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) break
+                    change.consume()
+                    update(change.position)
+                } while (true)
+                dragging = false
+            }
+        },
+    ) {
+        // The letters, where they always were; the strip beside them only takes touches.
+        Box(Modifier.align(Alignment.TopStart).width(RailWidth).fillMaxHeight()) {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight()
+                        .onSizeChanged { height = it.height }
+                        .clearAndSetSemantics {
+                            contentDescription = railLabel
+                            stateDescription = selectedLabel
+                            customActions = actions
+                        },
+            ) {
+                entries.forEachIndexed { index, entry ->
+                    val color =
+                        when {
+                            entry.key == selected -> PixelBuddyTheme.style.accent
+                            entry.active -> PixelBuddyColors.Text
+                            else -> PixelBuddyColors.Text.copy(alpha = 0.4f)
+                        }
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .graphicsLayer {
+                                    alpha = if (onlyWhileTouched && !dragging) 0f else 1f
+                                    if (!dragging || reducedMotion) return@graphicsLayer
+                                    val cell = if (entries.isEmpty()) 1f else height.toFloat() / entries.size
+                                    val distance = (fingerY.floatValue / cell) - (index + 0.5f)
+                                    val scale = Rail.waveScale(distance)
+                                    scaleX = scale
+                                    scaleY = scale
+                                    transformOrigin = TransformOrigin(1f, 0.5f)
+                                    // A little bend always; more, up to MaxBend, as the finger moves left of the rail.
+                                    val pull = (BaseBend.toPx() - fingerX.floatValue).coerceIn(0f, MaxBend.toPx())
+                                    translationX =
+                                        -(scale - 1f) * WaveShift.toPx() - Rail.bend(distance, pull, BendStep.toPx())
+                                },
+                    ) {
+                        // Letters without apps are faded; without their drop shadow, which stays dark and made them
+                        // look like dark smudges instead of faded letters.
+                        val style = PixelText.style(letterSp, color, scaled = false).copy(textAlign = TextAlign.Center)
+                        BasicText(entry.key, style = if (entry.active) style else style.copy(shadow = null))
+                    }
+                }
+            }
+            if (dragging) {
+                val key = dragKey
+                if (key != null) SpeechBubble(key, fingerY = { fingerY.floatValue }, fingerX = { fingerX.floatValue })
+            }
         }
-        if (dragging) {
-            val key = dragKey
-            if (key != null) SpeechBubble(key, fingerY = { fingerY.floatValue }, fingerX = { fingerX.floatValue })
-        }
+    }
+}
+
+/**
+ * Takes the rest of [pointer]'s gesture until it lifts, so nothing else on home acts on a swipe the rail left to the
+ * system (#84).
+ */
+private suspend fun AwaitPointerEventScope.consumeUntilUp(pointer: PointerId) {
+    while (true) {
+        val change = awaitPointerEvent().changes.firstOrNull { it.id == pointer } ?: return
+        change.consume()
+        if (!change.pressed) return
     }
 }
 

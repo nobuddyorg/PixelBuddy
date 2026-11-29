@@ -79,4 +79,25 @@ class RailTest {
         assertEquals(0f, Rail.bend(0f, pull = 0f, step = 2f))
         assertEquals(45f, Rail.bend(2f, pull = 60f, step = 0f), 0.01f)
     }
+
+    @Test
+    fun `a touch beside the letters is a scrub once it moves up or down, sideways goes to Back`() {
+        fun move(
+            dx: Float,
+            dy: Float,
+        ) = Rail.edgeMove(dx, dy, slop = 8f)
+
+        // Within the slop it hasn't decided.
+        assertNull(move(0f, 5f))
+        assertNull(move(3f, 3f))
+        assertNull(move(-8f, 8f))
+        assertEquals(EdgeMove.Scrub, move(0f, 9f))
+        assertEquals(EdgeMove.Scrub, move(0f, -9f))
+        assertEquals(EdgeMove.Sideways, move(9f, 0f))
+        assertEquals(EdgeMove.Sideways, move(-9f, 3f))
+        assertEquals(EdgeMove.Sideways, move(-20f, 12f))
+        // A tie counts as up or down: the rail wins it.
+        assertEquals(EdgeMove.Scrub, move(9f, 9f))
+        assertEquals(EdgeMove.Scrub, move(-12f, -20f))
+    }
 }
