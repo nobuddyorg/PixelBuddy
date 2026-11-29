@@ -20,6 +20,7 @@ internal fun app(
 internal class FakeAppPreferences : AppPreferences {
     override val favorites = MutableStateFlow(emptyList<AppKey>())
     override val hidden = MutableStateFlow(emptySet<AppKey>())
+    override val labels = MutableStateFlow(emptyMap<AppKey, String>())
     val forgotten = mutableListOf<Set<AppKey>>()
 
     override suspend fun storedApps(): Set<AppKey> = favorites.value.toSet() + hidden.value

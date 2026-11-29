@@ -118,7 +118,8 @@ internal const val ALL_APPS = "all"
  * [onOpenNotifications] opens the notification shade and returns false if it can't, then the search opens
  * instead. A double tap does nothing unless [gestures] give it an action, so single
  * taps aren't delayed. [onLock] locks the screen (#16). Tapping an app starts it, a long press opens its menu
- * ([AppMenu]). TalkBack always offers opening the settings, and locking when a gesture locks.
+ * ([AppMenu]); its "Rename" asks for the new name here ([RenameDialog], #99), which goes to [onAppAction] as
+ * [AppAction.SetLabel]. TalkBack always offers opening the settings, and locking when a gesture locks.
  */
 @Composable
 fun HomeScreen(
@@ -218,6 +219,8 @@ fun HomeScreen(
     var menuRow by rememberSaveable(resetKey) { mutableStateOf<String?>(null) }
     // The row whose notification preview is open.
     var previewRow by rememberSaveable(resetKey) { mutableStateOf<String?>(null) }
+    // The app (key id) the rename dialog is open for (#99).
+    var renaming by rememberSaveable(resetKey) { mutableStateOf<String?>(null) }
     val sections = remember(home.apps) { home.apps.mapTo(LinkedHashSet()) { it.section } }
     val railEntries = remember(sections) { Rail.entries(sections) }
     // Where each section starts in the list of all apps: its label, then its apps.
@@ -300,11 +303,19 @@ fun HomeScreen(
                 if (view == SEARCH) view = Rail.FAVORITES
             },
             onAppAction = { action ->
-                if (action is AppAction.ReorderFavorites) {
-                    view = Rail.FAVORITES
-                    reordering = true
-                } else {
-                    onAppAction(action)
+                when (action) {
+                    is AppAction.ReorderFavorites -> {
+                        view = Rail.FAVORITES
+                        reordering = true
+                    }
+
+                    is AppAction.Rename -> {
+                        renaming = action.app.key.id
+                    }
+
+                    else -> {
+                        onAppAction(action)
+                    }
                 }
             },
             onMenu = { menuRow = it?.let { rowId } },
@@ -402,6 +413,18 @@ fun HomeScreen(
                 active = searching,
             )
         }
+        renaming
+            ?.let { id -> (home.apps + home.hidden).firstOrNull { it.app.key.id == id }?.app }
+            ?.let { app ->
+                RenameDialog(
+                    app = app,
+                    onSave = { label ->
+                        renaming = null
+                        onAppAction(AppAction.SetLabel(app, label))
+                    },
+                    onDismiss = { renaming = null },
+                )
+            }
         if (homeShown) {
             Column(
                 Modifier

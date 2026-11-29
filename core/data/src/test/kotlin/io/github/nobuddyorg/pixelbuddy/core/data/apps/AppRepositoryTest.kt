@@ -15,6 +15,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.Locale
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -117,6 +118,51 @@ class AppRepositoryTest {
                 // Only the search finds it.
                 assertEquals(listOf("Maps"), home.hidden.map { it.app.label })
             }
+        }
+
+    @Test
+    fun `renamed apps show and sort by their new name everywhere, and keep their own (#99)`() =
+        runTest {
+            val (bahn, maps, zug) = listOf(app("Bahn"), app("Maps"), app("Zug"))
+            source.apps = listOf(bahn, maps, zug)
+            preferences.favorites.value = listOf(zug.key, maps.key)
+            var loads = 0
+            val repository =
+                AppRepository(
+                    source,
+                    preferences,
+                    locale = { Locale.GERMANY },
+                    dispatcher = StandardTestDispatcher(testScheduler),
+                    onReload = { loads++ },
+                )
+
+            repository.home.test {
+                assertEquals(listOf("Bahn", "Maps", "Zug"), awaitItem().apps.map { it.app.label })
+
+                preferences.labels.value = mapOf(zug.key to "Abfahrt", maps.key to "Karten")
+                val home = awaitItem()
+                assertEquals(listOf("Abfahrt", "Bahn", "Karten"), home.apps.map { it.app.label })
+                assertEquals(listOf("A", "B", "K"), home.apps.map { it.section })
+                assertEquals(listOf("Abfahrt", "Karten"), home.favorites.map { it.label })
+                val renamed = home.favorites.first()
+                assertEquals("Zug", renamed.originalLabel)
+                assertTrue(renamed.isRenamed)
+                assertEquals(zug.key, renamed.key)
+                assertFalse(
+                    home.apps
+                        .single { it.app.key == bahn.key }
+                        .app.isRenamed,
+                )
+
+                // A hidden app keeps its name: the search finds it by that.
+                preferences.hidden.value = setOf(maps.key)
+                assertEquals(listOf("Karten"), awaitItem().hidden.map { it.app.label })
+
+                preferences.labels.value = emptyMap()
+                assertEquals(listOf("Bahn", "Zug"), awaitItem().apps.map { it.app.label })
+            }
+            // A new name only sorts again: the apps aren't loaded again for it.
+            assertEquals(1, loads)
         }
 
     @Test
@@ -320,6 +366,7 @@ class AppRepositoryTest {
 
             repository.home.test { awaitItem() }
 
-            assertEquals(listOf("Bank", "Maps"), loaded.last())
+            // As loaded: sorting comes after, with the names the user gave apps (#99).
+            assertEquals(setOf("Bank", "Maps"), loaded.last().toSet())
         }
 }

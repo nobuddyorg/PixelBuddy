@@ -22,6 +22,7 @@ data class AppKey(
 /** A launchable activity of a visible profile (main or work profile). */
 data class LauncherApp(
     val key: AppKey,
+    /** The name shown and read by TalkBack: the one the user gave the app (#99), or else its own. */
     val label: String,
     val component: ComponentName,
     val user: UserHandle,
@@ -29,7 +30,12 @@ data class LauncherApp(
     val isMainProfile: Boolean,
     /** False for system apps, which can only be disabled. */
     val canUninstall: Boolean = true,
-)
+    /** The app's own name, also while the user calls it something else (#99); the search finds both. */
+    val originalLabel: String = label,
+) {
+    /** Whether the user gave the app a name of its own (#99). */
+    val isRenamed: Boolean get() = label != originalLabel
+}
 
 /** A [LauncherApp] with its alphabet-rail section: `A`–`Z` or [AppSorter.OTHER_SECTION]. */
 data class AppListEntry(

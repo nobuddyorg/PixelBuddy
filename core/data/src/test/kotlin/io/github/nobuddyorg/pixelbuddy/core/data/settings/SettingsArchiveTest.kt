@@ -21,6 +21,7 @@ import java.util.zip.ZipOutputStream
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -81,6 +82,7 @@ class SettingsArchiveTest {
                     setup = SetupStep.Done,
                 ).withIconOverride(maps, IconChoice(IconStyleSetting.of(IconPreset.Neon), image = picture))
                     .withIconOverride(bahn, IconChoice(layer = IconLayer.Monochrome))
+                    .withLabel(AppKey("org.renamed", "org.renamed.Main", 0), "Trains")
             val file = ByteArrayOutputStream().also { SettingsArchive.write(settings, store, it) }.toByteArray()
 
             val archive = assertIs<SettingsArchive.ReadResult.Read>(read(file)).archive
@@ -88,6 +90,8 @@ class SettingsArchiveTest {
             val restored = SettingsArchive.restore(archive, Settings(setup = SetupStep.Favorites), newPhone)
 
             assertEquals(settings.copy(setup = SetupStep.Favorites, waitingApps = settings.appKeys), restored)
+            // A renamed app that isn't installed yet keeps its name until it is (#99).
+            assertTrue(AppKey("org.renamed", "org.renamed.Main", 0) in restored.waitingApps)
             assertEquals(80 / 80 * 32, newPhone.load(restored.iconOverrideFor(maps)!!.image!!, 32)!!.width)
         }
 

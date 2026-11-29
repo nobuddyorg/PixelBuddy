@@ -89,7 +89,7 @@ data class SettingsState(
     val fontLicense: String? = null,
     /** Whether "Run setup again" is offered. */
     val canRunSetup: Boolean = true,
-    /** Every app, for choosing one to give its own icon. */
+    /** Every app, for choosing one to give its own icon; with [hiddenApps] also the ones renamed (#99). */
     val apps: List<LauncherApp> = emptyList(),
     /** The outcome of the last export or import, as a message. */
     val backupMessage: Int? = null,
@@ -303,7 +303,12 @@ private fun PageContent(
         }
 
         SettingsPage.Apps -> {
-            AppsPage(state.favorites, state.hiddenApps, update)
+            AppsPage(
+                state.favorites,
+                state.hiddenApps,
+                update,
+                renamed = (state.apps + state.hiddenApps).filter { it.isRenamed },
+            )
         }
 
         SettingsPage.Widget -> {

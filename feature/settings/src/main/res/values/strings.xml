@@ -26,6 +26,9 @@
     <string name="settings_hidden_apps_empty">No hidden apps. Long-press an app on home to hide it.</string>
     <string name="settings_hidden_app_show">Tap to show it on home again</string>
     <string name="settings_work_app">%1$s (work)</string>
+    <!-- Apps the user gave a name of their own (#99). -->
+    <string name="settings_renamed_apps">Renamed apps</string>
+    <string name="settings_renamed_app_reset">Tap to name it %1$s again</string>
     <string name="weather_title">Weather</string>
     <string name="weather_show">Weather on home</string>
     <string name="weather_on">On</string>

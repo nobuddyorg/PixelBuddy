@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -76,6 +77,17 @@ sealed interface AppAction {
     /** Opens the editor for this app's own icon (#14). */
     data class EditIcon(
         override val app: LauncherApp,
+    ) : AppAction
+
+    /** Asks for a name of the app's own (#99); home shows the [RenameDialog], which sends [SetLabel]. */
+    data class Rename(
+        override val app: LauncherApp,
+    ) : AppAction
+
+    /** Gives the app the name [label] (#99); null goes back to its own. */
+    data class SetLabel(
+        override val app: LauncherApp,
+        val label: String?,
     ) : AppAction
 
     data class AppInfo(
@@ -188,6 +200,7 @@ internal fun AppMenu(
                 MenuItem(stringResource(R.string.home_menu_remove_favorite)) { pick(AppAction.RemoveFavorite(app)) }
             }
             MenuItem(stringResource(R.string.home_menu_edit_icon)) { pick(AppAction.EditIcon(app)) }
+            MenuItem(stringResource(R.string.home_menu_rename)) { pick(AppAction.Rename(app)) }
             if (!hidden) MenuItem(stringResource(R.string.home_menu_hide)) { pick(AppAction.Hide(app)) }
             MenuItem(stringResource(R.string.home_menu_app_info)) { pick(AppAction.AppInfo(app)) }
             if (app.canUninstall) {
@@ -197,13 +210,19 @@ internal fun AppMenu(
     }
 }
 
+/**
+ * "► [text]" in [color], the accent by default, with a small [detail] under it; also the buttons of the
+ * [RenameDialog].
+ */
 @Composable
-private fun MenuItem(
+internal fun MenuItem(
     text: String,
+    color: Color = PixelBuddyTheme.style.accent,
+    detail: String? = null,
     onClick: () -> Unit,
 ) {
-    Box(
-        contentAlignment = Alignment.CenterStart,
+    Column(
+        verticalArrangement = Arrangement.Center,
         modifier =
             Modifier
                 .fillMaxWidth()
@@ -211,7 +230,22 @@ private fun MenuItem(
                 .clickable(role = Role.Button, onClick = onClick)
                 .padding(horizontal = 16.dp),
     ) {
-        BasicText("► $text", style = PixelText.body.copy(color = PixelBuddyTheme.style.accent), maxLines = 1)
+        BasicText(
+            "► $text",
+            style = PixelText.body.copy(color = color),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (detail != null) {
+            // Under the text, past the cursor.
+            BasicText(
+                detail,
+                style = PixelText.small,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 24.dp, bottom = 4.dp),
+            )
+        }
     }
 }
 
@@ -256,8 +290,8 @@ private fun MenuDivider() {
     )
 }
 
-private val ShadowOffset = 4.dp
-private val MenuBackground = Color(0xFF0D0F24)
+internal val ShadowOffset = 4.dp
+internal val MenuBackground = Color(0xFF0D0F24)
 
 /** Below the anchor if it fits, otherwise above it; always inside the window. */
 internal object BelowOrAboveAnchor : PopupPositionProvider {

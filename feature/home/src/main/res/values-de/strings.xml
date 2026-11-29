@@ -56,6 +56,12 @@
     <string name="home_menu_move_up">Nach oben</string>
     <string name="home_menu_move_down">Nach unten</string>
     <string name="home_menu_edit_icon">Symbol bearbeiten</string>
+    <string name="home_menu_rename">Umbenennen</string>
+    <string name="home_rename_title">%1$s umbenennen</string>
+    <string name="home_rename_field">Neuer Name</string>
+    <string name="home_rename_save">Speichern</string>
+    <string name="home_rename_original">Originalname</string>
+    <string name="home_rename_cancel">Abbrechen</string>
     <string name="home_menu_hide">Ausblenden</string>
     <string name="home_menu_unhide">Wieder einblenden</string>
     <string name="home_hidden_app">Ausgeblendet</string>

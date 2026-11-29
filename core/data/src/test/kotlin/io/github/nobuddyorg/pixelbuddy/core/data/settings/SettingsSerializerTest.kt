@@ -36,6 +36,7 @@ class SettingsSerializerTest {
                     appearance = Appearance(ClockFormat.TwentyFourHour),
                     iconStyle = IconStyleSetting.of(IconPreset.Pocket),
                     iconOverrides = listOf(IconOverride(maps, IconStyleSetting.of(IconPreset.Mono))),
+                    labels = listOf(AppLabel(teams, "Work chat")),
                     weather =
                         WeatherSettings(
                             enabled = true,
@@ -75,6 +76,8 @@ class SettingsSerializerTest {
             assertTrue(settings.gestures.searchButton)
             assertEquals(LastAppOutline.Red, settings.appearance.lastAppOutline)
             assertEquals(LastAppOutline.Red, Appearance().lastAppOutline)
+            // Nor names for apps (#99).
+            assertEquals(emptyList(), settings.labels)
         }
 
     @Test

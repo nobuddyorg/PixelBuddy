@@ -22,6 +22,12 @@ class SettingsRepository(
 
     override val hidden: Flow<Set<AppKey>> = settings.map { it.hidden }.distinctUntilChanged()
 
+    /** Cleaned again, so names from an imported file (#21) can't break home. */
+    override val labels: Flow<Map<AppKey, String>> =
+        settings
+            .map { s -> s.labels.mapNotNull { entry -> AppLabel.clean(entry.label)?.let { entry.app to it } }.toMap() }
+            .distinctUntilChanged()
+
     val iconStyles: Flow<IconStyles> =
         settings
             .map { s -> IconStyles(s.iconStyle.style, s.iconOverrides.associate { it.app to it.look }) }
@@ -70,6 +76,14 @@ class SettingsRepository(
         update { it.withShown(app) }
     }
 
+    /** Gives [app] its own name (#99); null goes back to the app's own. */
+    suspend fun rename(
+        app: AppKey,
+        label: String?,
+    ) {
+        update { it.withLabel(app, label) }
+    }
+
     override suspend fun storedApps(): Set<AppKey> = settings.first().let { it.appKeys - it.waitingApps }
 
     override suspend fun installed(apps: Set<AppKey>) {
@@ -84,6 +98,7 @@ class SettingsRepository(
                 favorites = s.favorites - apps,
                 hidden = s.hidden - apps,
                 iconOverrides = s.iconOverrides.filterNot { it.app in apps },
+                labels = s.labels.filterNot { it.app in apps },
                 weather = if (s.weather.tapApp in apps) s.weather.copy(tapApp = null) else s.weather,
                 waitingApps = s.waitingApps - apps,
             )
