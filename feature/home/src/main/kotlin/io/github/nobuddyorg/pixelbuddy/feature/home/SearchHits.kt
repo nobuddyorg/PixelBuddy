@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,7 +52,7 @@ data class SearchHit(
     val open: () -> Unit,
 )
 
-/** One [SearchHit]: icon, label (matches in the accent colour) and its detail, like an app row. */
+/** One [SearchHit]: icon, label (matches in the accent colour) and its detail, like an app row (#114). */
 @Composable
 internal fun SearchHitRow(
     hit: SearchHit,
@@ -77,15 +76,17 @@ internal fun SearchHitRow(
         hit.icon()
         val badge = SpanStyle(color = accent, fontSize = PixelText.small.fontSize)
         val matched = SpanStyle(color = accent)
-        BasicText(
-            text =
+        // A long label ends in "…" before its detail, which always shows (#114). The detail is a name too (the
+        // shortcut's app): when both don't fit, the detail gets at most half.
+        NameWithBadges(
+            name =
                 buildAnnotatedString {
                     append(hit.label)
                     hit.highlight.forEach { addStyle(matched, it.first, it.last + 1) }
-                    hit.detail?.let { withStyle(badge) { append("  $it") } }
                 },
-            style = PixelText.body,
-            maxLines = 1,
+            badges = buildAnnotatedString { hit.detail?.let { withStyle(badge) { append("  $it") } } },
+            modifier = Modifier.weight(1f, fill = false),
+            badgesShare = 0.5f,
         )
     }
 }

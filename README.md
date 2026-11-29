@@ -51,10 +51,10 @@ as they are. It only replaces the look of the home screen and the app list, and 
 ## Features
 
 - **Home:** big pixel clock, date, battery as an HP bar and optional weather; your favorite apps; an alphabet rail
-  on the side to jump to any app, with a small vibration per letter.
+  by the screen edge to jump to any app, with a small vibration per letter.
 - **Search:** swipe up and type. Finds apps, their shortcuts, settings pages and, if you allow it, contacts; it
   forgives missing accents and matches word starts and initials (`wa` → WhatsApp). Nothing found? It searches the
-  web instead.
+  web instead. Prefer scrolling? Any gesture can open the list of all apps, A to Z, instead.
 - **Pixel icons:** every app icon pixelated in one of five presets or drawn as glowing neon lines, or your own style
   made in the live editor. Single apps can get their own style, a picture of your choice or a name of your own; the
   search still finds them by their old one.
@@ -138,7 +138,7 @@ The most important gestures:
 | Tap an app | Opens it |
 | Long-press an app | Its newest notification and shortcuts (e.g. "New message"), favorite, move, edit icon, rename, pause before opening, hide, app info, uninstall |
 | Tap or drag the alphabet rail | All apps, at that letter (◄ Back returns) |
-| Swipe up / ▲ Search | Search; Enter opens the top match, or searches the web when no app matches |
+| Swipe up / ▲ Search | Search, rising with your finger; a light tick tells you that letting go opens it. Enter opens the top match, or searches the web when no app matches |
 | Swipe down | Notifications |
 | **Long-press empty space** | **Settings** |
 
@@ -156,15 +156,15 @@ The most important gestures:
 | Tap the next event below the date | Opens it in the calendar (opt-in) |
 | A widget with the favorites | Any app's widget, above or below them (Settings → Widget) |
 | Tap the clock / the date / the battery / the weather | Alarms / calendar / battery usage / refresh (or an app you choose) |
-| The last started app | Shown above or below the favorites with a coloured outline (opt-in, Settings → Clock & typography) |
+| The last started app | Shown above or below the favorites with a coloured outline, rounded like the icons or square (opt-in, Settings → Clock & typography) |
 | Open an app with a pause | A few seconds to breathe, then ► Open or ◄ Cancel. Only when opened from PixelBuddy (also by a gesture, a shortcut or the notification in the app's menu), not from Android's notification shade (opt-in per app, Settings → Pause before opening) |
 | The sky | Pixel clouds drift, stars twinkle and the moon shows its real phase; lively, now and then a shooting star or a satellite crosses the night. Only while you look at home (opt-in, Settings → Appearance & themes) |
 
-Each swipe (up, down, left, right), the double tap and the long press can open the search, the notifications, the
-settings or an app you choose, or lock the screen: Settings → Gestures, where the ▲ Search button and the web search
-line are too. Sideways swipes work on the favorites, not from the screen edges (that's Android's Back). Locking the
-screen needs PixelBuddy's lock service, an accessibility service that does nothing else (see
-[PRIVACY.md](PRIVACY.md)).
+Each swipe (up, down, left, right), the double tap and the long press can open the search, the list of all apps, the
+notifications, the settings or an app you choose, or lock the screen: Settings → Gestures, where the ▲ Search button
+and the web search line are too; the button stays while no gesture opens the search. Sideways swipes work on the
+favorites, not from the screen edges (that's Android's Back). Locking the screen needs PixelBuddy's lock service, an
+accessibility service that does nothing else (see [PRIVACY.md](PRIVACY.md)).
 
 </details>
 

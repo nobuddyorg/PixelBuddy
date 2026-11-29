@@ -165,6 +165,8 @@ data class Appearance(
      * "Last used" mark (#93); only while [lastApp] isn't off. Red by default, as it is easy to spot.
      */
     val lastAppOutline: LastAppOutline = LastAppOutline.Red,
+    /** The outline's corners: rounded like the pixel icons' plate, or square (#112). */
+    val lastAppOutlineShape: LastAppOutlineShape = LastAppOutlineShape.Rounded,
     /** Size of the letters on the alphabet rail, apart from the text size. */
     val railSize: RailSize = RailSize.Medium,
     /** The alphabet rail's letters show only while it is touched. */
@@ -275,6 +277,13 @@ enum class LastAppOutline(
     Cyan(0xFF4FD6E8.toInt()),
     White(0xFFF2EEFF.toInt()),
 }
+
+/**
+ * The corners of the last started app's outline (#112): [Rounded] runs parallel to the pixel-rounded plate of the
+ * icons, [Square] is the plain frame of #93. Stored in the settings: don't rename.
+ */
+@Serializable
+enum class LastAppOutlineShape { Rounded, Square }
 
 /** Size of the alphabet rail's letters, in sp. Stored in the settings: don't rename. */
 @Serializable
@@ -523,11 +532,17 @@ data class Gestures(
 /** The gestures on home, to read and change what each does. Not stored: [Gestures] has a property for each. */
 enum class Gesture { SwipeUp, SwipeDown, SwipeLeft, SwipeRight, DoubleTap, LongPress }
 
-/** What a gesture does. Stored in the settings: don't rename. */
+/** What a gesture does, in the order Settings → Gestures goes through them. Stored in the settings: don't rename. */
 @Serializable
 enum class GestureAction {
     Nothing,
     Search,
+
+    /**
+     * Opens the list of all apps, A to Z, at the top, like a letter on the rail does (#117). Not the search: the ▲
+     * Search button stays while no gesture opens that.
+     */
+    AllApps,
     Notifications,
     Settings,
 

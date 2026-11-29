@@ -134,6 +134,9 @@
     <string name="last_app_outline_yellow">Yellow</string>
     <string name="last_app_outline_cyan">Cyan</string>
     <string name="last_app_outline_white">White</string>
+    <string name="last_app_outline_shape">Shape of the outline</string>
+    <string name="last_app_outline_rounded">Rounded</string>
+    <string name="last_app_outline_square">Square</string>
     <string name="rail_size">Alphabet letters on the side</string>
     <string name="rail_only_while_touched">Alphabet only while touched</string>
     <string name="rail_only_while_touched_summary">The letters stay hidden until you touch the right edge of home</string>
@@ -165,6 +168,7 @@
     <string name="gesture_long_press_forced">Opens the settings while no swipe does</string>
     <string name="gesture_nothing">Nothing</string>
     <string name="gesture_search">Search</string>
+    <string name="gesture_all_apps">All apps</string>
     <string name="gesture_notifications">Notifications</string>
     <string name="gesture_settings">Settings</string>
     <string name="gesture_lock">Lock screen</string>
