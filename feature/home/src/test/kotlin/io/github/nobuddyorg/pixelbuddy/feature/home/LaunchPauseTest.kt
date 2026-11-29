@@ -2,6 +2,7 @@ package io.github.nobuddyorg.pixelbuddy.feature.home
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.PowerManager
@@ -52,9 +53,12 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSource
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
+import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
+import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotifications
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PauseLength
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TemperatureUnit
@@ -66,6 +70,7 @@ import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherCache
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -444,17 +449,32 @@ class LaunchPauseTest {
         source: RecordingSource = RecordingSource(),
         length: PauseLength = PauseLength.Five,
         gestures: Gestures = Gestures(),
+        /** With the notification dots on, and Maps and Signal as favorites (#92). */
+        notifications: AppNotifications? = null,
         weather: (SettingsRepository) -> WeatherRepository? = { null },
     ): SettingsRepository {
         val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
         runBlocking {
             settings.setLaunchPause(signal.key, on = true)
             settings.update { it.copy(launchPause = it.launchPause.copy(length = length), gestures = gestures) }
+            if (notifications != null) {
+                settings.update {
+                    it.copy(favorites = listOf(maps.key, signal.key), notifications = NotificationSettings(dots = true))
+                }
+            }
         }
         val repository = AppRepository(source, settings)
         val forecast = weather(settings)
         compose.setContent {
-            HomeRoute(repository, settings, icons, onOpenSettings = {}, resetKey = resetKey, weather = forecast)
+            HomeRoute(
+                repository,
+                settings,
+                icons,
+                onOpenSettings = {},
+                resetKey = resetKey,
+                weather = forecast,
+                appNotifications = notifications,
+            )
         }
         compose.waitUntil { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
         return settings
@@ -553,6 +573,69 @@ class LaunchPauseTest {
         compose.onNodeWithText("▲ SEARCH").assertIsDisplayed()
 
         assertEquals(listOf("New message", "New message"), source.shortcuts)
+        assertEquals(emptyList(), source.started)
+    }
+
+    /** One notification each for Maps and Signal, always connected; records which ones are opened. */
+    private class FakeNotifications : AppNotifications {
+        val opened = mutableListOf<String>()
+        override val connected = MutableStateFlow(true)
+        override val active =
+            MutableStateFlow(
+                listOf(app("Maps") to "Route ready", app("Signal") to "Ada").map { (app, title) ->
+                    AppNotification(
+                        key = "${app.label}/$title",
+                        packageName = app.component.packageName,
+                        user = app.user,
+                        title = title,
+                        text = "",
+                        postedAt = 0,
+                        clearable = true,
+                    )
+                },
+            )
+
+        override fun open(key: String): Boolean {
+            opened += key
+            return true
+        }
+
+        override fun dismiss(key: String) = Unit
+
+        override fun settingsIntent() = Intent()
+    }
+
+    @Test
+    fun `a notification opened from the app's menu waits for its pause, others open at once`() {
+        val source = RecordingSource()
+        val notifications = FakeNotifications()
+        showRoute(source, notifications = notifications)
+        val openFromMenu = { app: String, title: String ->
+            compose.waitUntil {
+                compose.onAllNodesWithContentDescription("$app, 1 notification").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithContentDescription("$app, 1 notification").performTouchInput { longClick() }
+            compose.onNodeWithText(title).performClick()
+        }
+
+        // Maps has no pause: at once.
+        openFromMenu("Maps", "Route ready")
+        assertEquals(listOf("Maps/Route ready"), notifications.opened)
+
+        openFromMenu("Signal", "Ada")
+        compose.waitUntil { pauseShows() }
+        assertEquals(listOf("Maps/Route ready"), notifications.opened)
+        openAfterThePause()
+        assertEquals(listOf("Maps/Route ready", "Signal/Ada"), notifications.opened)
+
+        // Cancelled, it isn't opened.
+        openFromMenu("Signal", "Ada")
+        compose.waitUntil { pauseShows() }
+        compose.onNodeWithText("◄ Cancel").performClick()
+        compose.waitUntil { !pauseShows() }
+        compose.mainClock.advanceTimeBy(10_000)
+        assertEquals(listOf("Maps/Route ready", "Signal/Ada"), notifications.opened)
+        // Only the notifications opened: home started no app itself.
         assertEquals(emptyList(), source.started)
     }
 

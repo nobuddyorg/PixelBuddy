@@ -7,9 +7,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -19,17 +17,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotifications
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.NotificationAccess
+import io.github.nobuddyorg.pixelbuddy.core.data.notifications.ReconnectGrace
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.access
+import io.github.nobuddyorg.pixelbuddy.core.data.notifications.connectAgain
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import java.time.Duration
+import kotlinx.coroutines.flow.collectLatest
 
 /** What home says about a notification access that is missing, so a feature never fails silently (#100). */
 internal enum class AccessHint { Missing, Disconnected }
@@ -52,8 +50,10 @@ internal fun accessHint(
 
 /**
  * The [AccessHint] while home is resumed. Each time home shows it asks Android whether the access is granted, and
- * asks it to connect a dropped listener again (#92); only if that didn't work after [DisconnectedGrace] does it say
- * so, so a normal reconnect never flickers. Nothing runs while home is hidden.
+ * asks it to connect a listener that isn't connected again (#92): at once, and if that didn't work after
+ * [ReconnectGrace], once more by force ([connectAgain]). Only if that didn't work either after another grace does it
+ * say so, so a normal reconnect never flickers; a hint already showing stays while it's still not connected, so the
+ * app list doesn't jump each time home shows. Nothing runs while home is hidden.
  */
 @Composable
 internal fun rememberAccessHint(
@@ -61,27 +61,28 @@ internal fun rememberAccessHint(
     settings: NotificationSettings,
 ): State<AccessHint?> {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val connectedFlow = remember(notifications) { notifications?.connected ?: MutableStateFlow(false) }
-    val connected by connectedFlow.collectAsStateWithLifecycle()
-    return produceState<AccessHint?>(null, notifications, settings, connected, lifecycle) {
+    return produceState<AccessHint?>(null, notifications, settings, lifecycle) {
         if (notifications == null || !settings.needsAccess) {
             value = null
             return@produceState
         }
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            val access = notifications.access()
-            value = accessHint(settings, access, waited = false)
-            if (access == NotificationAccess.Disconnected && settings.dots) {
-                notifications.reconnect()
-                delay(DisconnectedGrace.toMillis())
-                value = accessHint(settings, notifications.access(), waited = true)
+            // The force is the last resort: at most once each time home shows.
+            var forced = false
+            notifications.connected.collectLatest {
+                val access = notifications.access()
+                value = accessHint(settings, access, waited = value == AccessHint.Disconnected)
+                if (access == NotificationAccess.Disconnected && settings.dots) {
+                    if (notifications.connectAgain(mayForce = !forced)) {
+                        forced = true
+                        delay(ReconnectGrace.toMillis())
+                    }
+                    value = accessHint(settings, notifications.access(), waited = true)
+                }
             }
         }
     }
 }
-
-/** How long Android has to connect a granted listener again before home says it isn't connected. */
-private val DisconnectedGrace = Duration.ofSeconds(5)
 
 /**
  * "► Notification access missing: tap to allow" under the date, in place of the media controls that can't show

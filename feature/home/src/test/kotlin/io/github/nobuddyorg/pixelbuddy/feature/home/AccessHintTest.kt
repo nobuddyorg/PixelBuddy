@@ -110,7 +110,8 @@ class AccessHintTest {
     fun `screenshot access hint in German, centred`() {
         show(AccessHint.Disconnected, align = Alignment.CenterHorizontally)
 
-        compose.onNodeWithText("► Benachrichtigungszugriff nicht verbunden: zum Beheben tippen").assertIsDisplayed()
+        val hint = "► Benachrichtigungszugriff nicht verbunden: Tippen, um das zu beheben"
+        compose.onNodeWithText(hint).assertIsDisplayed()
         compose.onRoot().captureRoboImage("HomeHeader_access_hint_de.png")
     }
 }

@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
@@ -29,8 +30,10 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 sealed interface NotificationAction {
     val key: String
 
+    /** Opens it from the menu of [app], so like the app itself only after its pause, if it has one (#98). */
     data class Open(
         override val key: String,
+        val app: LauncherApp,
     ) : NotificationAction
 
     data class Dismiss(
@@ -55,11 +58,12 @@ internal fun NotificationDot(modifier: Modifier = Modifier) {
 }
 
 /**
- * The newest of an app's [notifications], at the top of its long-press menu (#92): tap opens it, ✕ dismisses it (if
+ * The newest of [app]'s [notifications], at the top of its long-press menu (#92): tap opens it, ✕ dismisses it (if
  * it can be), "+N more" says how many there are besides. The text is only on screen: nothing of it is kept.
  */
 @Composable
 internal fun NotificationPreview(
+    app: LauncherApp,
     notifications: List<AppNotification>,
     onAction: (NotificationAction) -> Unit,
     modifier: Modifier = Modifier,
@@ -76,7 +80,7 @@ internal fun NotificationPreview(
                 .clickable(
                     role = Role.Button,
                     onClickLabel = stringResource(R.string.home_notification_open),
-                ) { onAction(NotificationAction.Open(latest.key)) }
+                ) { onAction(NotificationAction.Open(latest.key, app)) }
                 // Lined up with the menu's title and entries.
                 .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
         ) {

@@ -83,7 +83,8 @@ import java.time.ZoneId
 /**
  * Home with state. Apps, settings, time and battery are only observed while home is visible (no background
  * work). Menu actions change the [settings] or open system screens. Every app home opens goes through one gate,
- * which first shows the pause before apps that have one (#98).
+ * which first shows the pause before apps that have one (#98): also its shortcuts and its notification opened from
+ * its menu. Notifications opened in Android's notification shade don't pass through home, so they open at once.
  */
 @Composable
 fun HomeRoute(
@@ -178,9 +179,9 @@ fun HomeRoute(
     var pending by remember(resetKey) { mutableStateOf<PendingLaunch?>(null) }
 
     /**
-     * The one way home opens an app, also one a gesture opens (#96): [launch] runs at once from [from], or after the
-     * pause for apps that have one (#98), then from the pause's icon. Time limits (#97) and focus mode (#95) can ask
-     * here first.
+     * The one way home opens an app, also one a gesture opens (#96), its shortcuts (#17) and its notification from
+     * its menu (#92): [launch] runs at once from [from], or after the pause for apps that have one (#98), then from
+     * the pause's icon. Time limits (#97) and focus mode (#95) can ask here first.
      */
     fun guarded(
         app: LauncherApp,
@@ -360,8 +361,11 @@ fun HomeRoute(
             onNotification = { action ->
                 when (action) {
                     is NotificationAction.Open -> {
-                        if (appNotifications?.open(action.key) != true) {
-                            Toast.makeText(context, R.string.home_notification_gone, Toast.LENGTH_SHORT).show()
+                        // From the app's menu, like its shortcuts there: after its pause, if it has one (#98).
+                        guarded(action.app) {
+                            if (appNotifications?.open(action.key) != true) {
+                                Toast.makeText(context, R.string.home_notification_gone, Toast.LENGTH_SHORT).show()
+                            }
                         }
                     }
 

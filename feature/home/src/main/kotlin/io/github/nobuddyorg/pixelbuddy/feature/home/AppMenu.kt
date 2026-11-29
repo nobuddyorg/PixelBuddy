@@ -145,6 +145,7 @@ internal fun AppMenu(
     pause: Boolean = false,
     /** The app's notifications, newest first, for the dot on its icon (#92); the newest shows here. */
     notifications: List<AppNotification> = emptyList(),
+    /** Opening one carries [app]: it opens like the app's shortcuts, after the app's pause if it has one (#98). */
     onNotification: (NotificationAction) -> Unit = {},
 ) {
     Popup(
@@ -179,6 +180,7 @@ internal fun AppMenu(
             )
             if (notifications.isNotEmpty()) {
                 NotificationPreview(
+                    app,
                     notifications,
                     onAction = { action ->
                         if (action is NotificationAction.Open) onDismiss()

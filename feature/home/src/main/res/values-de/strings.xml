@@ -14,8 +14,8 @@
     <string name="home_notification_open">Benachrichtigung öffnen</string>
     <string name="home_notification_dismiss">Benachrichtigung schließen</string>
     <string name="home_notification_gone">Die Benachrichtigung ist nicht mehr da</string>
-    <string name="home_access_missing">Benachrichtigungszugriff fehlt: zum Erlauben tippen</string>
-    <string name="home_access_disconnected">Benachrichtigungszugriff nicht verbunden: zum Beheben tippen</string>
+    <string name="home_access_missing">Benachrichtigungszugriff fehlt: Tippen, um ihn zu erlauben</string>
+    <string name="home_access_disconnected">Benachrichtigungszugriff nicht verbunden: Tippen, um das zu beheben</string>
     <string name="home_access_open">Benachrichtigungseinstellungen öffnen</string>
     <string name="home_event_today">%1$s %2$s</string>
     <string name="home_event_tomorrow">Morgen %1$s %2$s</string>
