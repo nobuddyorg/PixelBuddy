@@ -34,6 +34,9 @@ android {
     androidResources {
         // Per-app language support: generates locales_config.xml from the values-* folders (#19).
         generateLocaleConfig = true
+        // PixelBuddy speaks English and German only, so the libraries' strings in about 85 other languages would
+        // never show next to ours. Dropping them keeps them out of the APK.
+        localeFilters += setOf("en", "de")
     }
 
     buildTypes {
