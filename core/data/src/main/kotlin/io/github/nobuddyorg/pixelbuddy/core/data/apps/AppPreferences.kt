@@ -1,13 +1,17 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.apps
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
-/** The stored choices [AppRepository] needs: favorites, hidden apps and the cleanup after uninstalls. */
+/** The stored choices [AppRepository] needs: favorites, hidden apps, names and the cleanup after uninstalls. */
 interface AppPreferences {
     /** Favorites in the user's order. */
     val favorites: Flow<List<AppKey>>
 
     val hidden: Flow<Set<AppKey>>
+
+    /** Names the user gave apps (#99), shown instead of their own. */
+    val labels: Flow<Map<AppKey, String>> get() = flowOf(emptyMap())
 
     /** Every app the stored settings refer to, except apps still waiting to be installed. */
     suspend fun storedApps(): Set<AppKey>

@@ -192,6 +192,13 @@ fun HomeRoute(
                     onEditIcon(app)
                 }
 
+                // Home itself asks for the new name first.
+                is AppAction.Rename -> {}
+
+                is AppAction.SetLabel -> {
+                    scope.launch { settings.rename(app.key, action.label) }
+                }
+
                 is AppAction.Hide -> {
                     scope.launch { settings.hide(app.key) }
                     toast(R.string.home_app_hidden, app)

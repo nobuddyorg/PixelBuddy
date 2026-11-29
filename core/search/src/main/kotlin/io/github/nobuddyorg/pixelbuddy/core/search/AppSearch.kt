@@ -34,6 +34,11 @@ public data class Match(
 public data class SearchResult<T>(
     val item: T,
     val match: Match,
+    /**
+     * The other name of [item] that matched instead of its label (e.g. an app's own name while the user calls it
+     * something else, #99); the [match]'s ranges are in this name then. Null: the label matched.
+     */
+    val alias: String? = null,
 )
 
 /**
@@ -42,25 +47,34 @@ public data class SearchResult<T>(
  */
 public object AppSearch {
     /**
-     * [items] whose [label] matches [query], best first. Equal matches keep the order of [items] (already sorted),
-     * except that an earlier match position wins. A blank query matches nothing.
+     * [items] whose [label] or one of their [aliases] matches [query], best first, each once with its best match
+     * (the label's on a tie). Equal matches keep the order of [items] (already sorted), except that an earlier
+     * match position wins, and then a match on the label over one on an alias. A blank query matches nothing.
      */
     public fun <T> search(
         items: List<T>,
         query: String,
+        aliases: (T) -> List<String> = { emptyList() },
         label: (T) -> String,
     ): List<SearchResult<T>> {
         val prepared = Query.of(query) ?: return emptyList()
         return items
-            .mapNotNull { item -> match(FoldedLabel.of(label(item)), prepared)?.let { SearchResult(item, it) } }
-            .sortedWith(
-                compareBy({ it.match.kind }, {
-                    it.match.ranges
-                        .first()
-                        .first
-                }),
-            )
+            .mapNotNull { item ->
+                val byLabel = match(FoldedLabel.of(label(item)), prepared)?.let { SearchResult(item, it) }
+                val byAlias =
+                    aliases(item).mapNotNull { alias ->
+                        match(FoldedLabel.of(alias), prepared)?.let { SearchResult(item, it, alias) }
+                    }
+                (listOfNotNull(byLabel) + byAlias).minWithOrNull(ranking)
+            }.sortedWith(ranking)
     }
+
+    /**
+     * Better kinds first, then earlier match positions, then the label over an alias: the top result, which Enter
+     * opens, is one whose name shows the match, not an app renamed away from it (#99).
+     */
+    private val ranking: Comparator<SearchResult<*>> =
+        compareBy({ it.match.kind }, { it.match.ranges[0].first }, { it.alias != null })
 
     /** How [label] matches [query], or null. */
     public fun match(

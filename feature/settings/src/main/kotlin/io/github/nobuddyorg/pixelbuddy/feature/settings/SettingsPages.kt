@@ -326,11 +326,13 @@ internal fun AppIconsPage(
     }
 }
 
+/** Favorites, hidden apps and, while there are any, the [renamed] apps (#99), each back to its own name with a tap. */
 @Composable
 internal fun AppsPage(
     favorites: List<LauncherApp>,
     hiddenApps: List<LauncherApp>,
     update: Update,
+    renamed: List<LauncherApp> = emptyList(),
 ) {
     SectionHeader(stringResource(R.string.favorites_title))
     if (favorites.isEmpty()) {
@@ -365,6 +367,18 @@ internal fun AppsPage(
         val showAgain = stringResource(R.string.settings_hidden_app_show)
         hiddenApps.forEach { app ->
             ListRow(title = app.displayLabel(), subtitle = showAgain, onClick = { update { it.withShown(app.key) } })
+        }
+    }
+
+    // Renaming is in the long-press menu on home: nothing to explain while no app has a name of its own.
+    if (renamed.isNotEmpty()) {
+        SectionHeader(stringResource(R.string.settings_renamed_apps))
+        renamed.forEach { app ->
+            ListRow(
+                title = app.displayLabel(),
+                subtitle = stringResource(R.string.settings_renamed_app_reset, app.originalLabel),
+                onClick = { update { it.withLabel(app.key, null) } },
+            )
         }
     }
 }

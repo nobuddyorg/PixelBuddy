@@ -59,6 +59,13 @@
     <string name="home_menu_move_up">Move up</string>
     <string name="home_menu_move_down">Move down</string>
     <string name="home_menu_edit_icon">Edit icon</string>
+    <string name="home_menu_rename">Rename</string>
+    <!-- The dialog that gives an app a name of its own (#99). -->
+    <string name="home_rename_title">Rename %1$s</string>
+    <string name="home_rename_field">New name</string>
+    <string name="home_rename_save">Save</string>
+    <string name="home_rename_original">Original name</string>
+    <string name="home_rename_cancel">Cancel</string>
     <string name="home_menu_hide">Hide</string>
     <string name="home_menu_unhide">Show again</string>
     <string name="home_hidden_app">Hidden</string>

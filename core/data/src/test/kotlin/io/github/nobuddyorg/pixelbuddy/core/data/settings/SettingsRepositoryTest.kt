@@ -111,16 +111,68 @@ class SettingsRepositoryTest {
                     iconOverrides = listOf(IconOverride(maps, IconStyleSetting.of(IconPreset.Mono))),
                 )
             }
-            assertEquals(setOf(maps, zug, bahn), settings.storedApps())
+            val renamed = key("renamed")
+            settings.rename(renamed, "Trains")
+            settings.rename(zug, "Train")
+            assertEquals(setOf(maps, zug, bahn, renamed), settings.storedApps())
 
-            settings.forget(setOf(maps, bahn))
+            settings.forget(setOf(maps, bahn, renamed))
             settings.forget(emptySet())
 
             val after = settings.settings.first()
             assertEquals(listOf(zug), after.favorites)
             assertEquals(emptySet(), after.hidden)
             assertEquals(emptyList(), after.iconOverrides)
+            assertEquals(listOf(AppLabel(zug, "Train")), after.labels)
             assertEquals(null, after.weather.tapApp)
+            job.cancel()
+        }
+
+    @Test
+    fun `apps are renamed and get their own names back`() =
+        runTest {
+            val job = Job()
+            val settings = open(job)
+
+            settings.labels.test {
+                assertEquals(emptyMap(), awaitItem())
+                settings.rename(maps, "  Karten ")
+                assertEquals(mapOf(maps to "Karten"), awaitItem())
+                settings.rename(bahn, "Zug")
+                assertEquals(mapOf(maps to "Karten", bahn to "Zug"), awaitItem())
+                settings.rename(maps, "Navi")
+                assertEquals(mapOf(maps to "Navi", bahn to "Zug"), awaitItem())
+                settings.rename(bahn, null)
+                assertEquals(mapOf(maps to "Navi"), awaitItem())
+                settings.rename(maps, " ")
+                assertEquals(emptyMap(), awaitItem())
+                // Unchanged settings elsewhere don't emit again.
+                settings.addFavorite(zug)
+                expectNoEvents()
+            }
+            job.cancel()
+        }
+
+    @Test
+    fun `names from a file are cleaned up before home shows them`() =
+        runTest {
+            val job = Job()
+            val settings = open(job)
+            settings.update {
+                it.copy(
+                    labels =
+                        listOf(
+                            AppLabel(maps, "Two\nlines"),
+                            AppLabel(bahn, " \t "),
+                            AppLabel(zug, "x".repeat(99)),
+                        ),
+                )
+            }
+
+            assertEquals(
+                mapOf(maps to "Two lines", zug to "x".repeat(AppLabel.MAX_LENGTH)),
+                settings.labels.first(),
+            )
             job.cancel()
         }
 

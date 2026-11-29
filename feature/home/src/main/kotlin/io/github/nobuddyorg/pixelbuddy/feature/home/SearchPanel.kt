@@ -80,10 +80,15 @@ internal fun SearchPanel(
 ) {
     val state = rememberTextFieldState()
     val query = state.text.toString()
-    // Recomputed per keystroke only; ~200 labels take well under a millisecond.
+    // Recomputed per keystroke only; ~200 labels take well under a millisecond. A renamed app is found by its own
+    // name too (#99).
     val results =
         remember(apps, hidden, query) {
-            if (query.isBlank()) null else AppSearch.search(apps + hidden, query) { it.app.label }
+            if (query.isBlank()) {
+                null
+            } else {
+                AppSearch.search(apps + hidden, query, aliases = { it.app.aliases }) { it.app.label }
+            }
         }
     // Always called while open, so what it loads (e.g. the shortcuts) stays while the query is cleared and retyped;
     // not before, so a pull that springs back loads nothing (#86).
@@ -178,7 +183,9 @@ internal fun SearchPanel(
                 else -> {
                     items(results, key = { "result/" + it.item.app.key.id }) { result ->
                         val app = result.item.app
-                        entry("result/" + app.key.id, app, result.match.ranges, result === results.first())
+                        // Found by its own name: nothing of the name shown to mark.
+                        val highlight = if (result.alias == null) result.match.ranges else emptyList()
+                        entry("result/" + app.key.id, app, highlight, result === results.first())
                     }
                 }
             }
@@ -223,3 +230,7 @@ private fun WebSearchRow(
 }
 
 private val FieldBackground = Color(0xFF0D0F24)
+
+/** The app's own name while the user calls it something else (#99). */
+private val LauncherApp.aliases: List<String>
+    get() = if (isRenamed) listOf(originalLabel) else emptyList()

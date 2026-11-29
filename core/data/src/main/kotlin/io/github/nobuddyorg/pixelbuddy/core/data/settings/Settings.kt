@@ -30,6 +30,8 @@ data class Settings(
     val iconStyle: IconStyleSetting = IconStyleSetting(),
     /** Per-app styles that replace [iconStyle] (#14). */
     val iconOverrides: List<IconOverride> = emptyList(),
+    /** Names the user gave apps (#99), shown instead of their own. */
+    val labels: List<AppLabel> = emptyList(),
     val weather: WeatherSettings = WeatherSettings(),
     val gestures: Gestures = Gestures(),
     /** What home shows from notifications (#24, #25); everything off until the user opts in. */
@@ -48,7 +50,9 @@ data class Settings(
 ) {
     /** Every app this file refers to, e.g. to clean up after uninstalls. */
     val appKeys: Set<AppKey>
-        get() = favorites.toSet() + hidden + iconOverrides.map { it.app } + listOfNotNull(weather.tapApp)
+        get() =
+            favorites.toSet() + hidden + iconOverrides.map { it.app } + labels.map { it.app } +
+                listOfNotNull(weather.tapApp)
 
     /** Adds [app] at the end of the favorites; unchanged if it is one already. */
     fun withFavorite(app: AppKey): Settings = if (app in favorites) this else copy(favorites = favorites + app)
@@ -84,6 +88,48 @@ data class Settings(
 
     /** Imported images the overrides use, so others can be deleted. */
     val iconImages: Set<String> get() = iconOverrides.mapNotNullTo(HashSet()) { it.image }
+
+    /**
+     * Gives [app] its own name (#99), cleaned up by [AppLabel.clean] and replacing an earlier one; null or a blank
+     * name goes back to the app's own.
+     */
+    fun withLabel(
+        app: AppKey,
+        label: String?,
+    ): Settings {
+        val others = labels.filterNot { it.app == app }
+        val clean = label?.let(AppLabel::clean) ?: return copy(labels = others)
+        return copy(labels = others + AppLabel(app, clean))
+    }
+}
+
+/** A name the user gave an app (#99): home, the search and TalkBack use it instead of the app's own. */
+@Serializable
+data class AppLabel(
+    val app: AppKey,
+    val label: String,
+) {
+    companion object {
+        /** Longer names are cut: home shows a name on one line. */
+        const val MAX_LENGTH: Int = 40
+
+        /**
+         * [name] as stored: on one line, without spaces around it, without half emojis and at most [MAX_LENGTH]
+         * characters; null if nothing is left. Also for names from a file (#21), which may come from anywhere.
+         */
+        fun clean(name: String): String? {
+            // A text field that cuts at the limit can keep half an emoji, wherever the cursor was.
+            val line = name.replace(LONE_HALVES, "").replace(LINE_BREAKS_AND_CONTROLS, " ").trim()
+            // Nor cut between the two halves of one here.
+            val end = MAX_LENGTH - if (line.length > MAX_LENGTH && line[MAX_LENGTH - 1].isHighSurrogate()) 1 else 0
+            return line.take(end).trimEnd().ifEmpty { null }
+        }
+
+        private val LINE_BREAKS_AND_CONTROLS = Regex("[\\p{Cc}\\p{Zl}\\p{Zp}]+")
+
+        /** Halves of a character without the other one (an emoji is two `Char`s); a pair is one code point. */
+        private val LONE_HALVES = Regex("\\p{Cs}")
+    }
 }
 
 /** Home look (#12). Colours are ARGB values, so this module needs no UI library. */

@@ -49,6 +49,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaPlayback
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotifications
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Accent
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.AppLabel
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CalendarSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
@@ -148,6 +149,7 @@ class SettingsScreenTest {
         calendarSource: CalendarSource? = null,
         homeWidgets: HomeWidgets? = null,
         donations: Donations? = null,
+        apps: List<LauncherApp> = listOf(launcherApp("Clock"), launcherApp("Teams", work = true)),
     ) = compose.setContent {
         SettingsRoute(
             store = store,
@@ -156,7 +158,7 @@ class SettingsScreenTest {
             onUpdate = { change -> settings.value = change(settings.value) },
             favoriteApps = favorites,
             hiddenApps = hidden,
-            apps = flowOf(listOf(launcherApp("Clock"), launcherApp("Teams", work = true))),
+            apps = flowOf(apps),
             searchPlaces = { name ->
                 searched += name
                 searchFailure?.let { throw it }
@@ -425,6 +427,26 @@ class SettingsScreenTest {
 
         compose.onNodeWithText("No favorites. Long-press an app on home to add one.").assertIsDisplayed()
         compose.onNodeWithText("No hidden apps. Long-press an app on home to hide it.").assertIsDisplayed()
+        // Renaming is explained by the menu on home itself.
+        compose.onNodeWithText("RENAMED APPS").assertDoesNotExist()
+    }
+
+    @Test
+    fun `renamed apps are listed and get their own name back`() {
+        val browser = launcherApp("Firefox").copy(label = "Browser")
+        val junk = launcherApp("Bloat").copy(label = "Junk")
+        settings.value =
+            Settings(hidden = setOf(junk.key)).withLabel(browser.key, "Browser").withLabel(junk.key, "Junk")
+        hidden.value = listOf(junk)
+        showRoute(apps = listOf(browser, launcherApp("Maps")))
+        open("Favorites & hidden apps")
+
+        compose.onNodeWithText("RENAMED APPS").performScrollTo().assertIsDisplayed()
+        // A hidden one too.
+        compose.onNodeWithText("Tap to name it Bloat again").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Tap to name it Firefox again").performScrollTo().performClick()
+
+        assertEquals(listOf(AppLabel(junk.key, "Junk")), settings.value.labels)
     }
 
     // Gestures
@@ -1267,6 +1289,27 @@ class SettingsScreenTest {
     fun `screenshot favorites and hidden apps`() {
         showPage(SettingsPage.Apps)
         compose.onRoot().captureRoboImage("SettingsScreen_apps.png")
+    }
+
+    private val renamedState =
+        sampleState.copy(
+            apps = listOf(launcherApp("Firefox").copy(label = "Browser"), launcherApp("Maps")),
+            hiddenApps = listOf(launcherApp("Bloat"), launcherApp("Teams", work = true).copy(label = "Office chat")),
+        )
+
+    @Test
+    fun `screenshot renamed apps`() {
+        showPage(SettingsPage.Apps, renamedState)
+        compose.onNodeWithText("RENAMED APPS").performScrollTo().assertIsDisplayed()
+        compose.onRoot().captureRoboImage("SettingsScreen_apps_renamed.png")
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `screenshot renamed apps German`() {
+        showPage(SettingsPage.Apps, renamedState)
+        compose.onNodeWithText("UMBENANNTE APPS").performScrollTo().assertIsDisplayed()
+        compose.onRoot().captureRoboImage("Settings_de_Apps_renamed.png")
     }
 
     @Test

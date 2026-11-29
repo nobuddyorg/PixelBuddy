@@ -27,7 +27,11 @@ data class HomeApps(
     val last: LauncherApp? = null,
 )
 
-/** All launchable apps, sorted and live-updated, combined with the user's favorites and hidden apps. */
+/**
+ * All launchable apps, sorted and live-updated, combined with the user's favorites, hidden apps and the names the
+ * user gave apps (#99): everything that gets an app from here (home, the search, the settings) shows those names
+ * and sorts by them.
+ */
 class AppRepository(
     private val source: AppSource,
     private val preferences: AppPreferences,
@@ -40,7 +44,10 @@ class AppRepository(
     /** Remembers the last app started, for home (#69). */
     private val history: LaunchHistory = InMemoryLaunchHistory(),
 ) {
-    /** Every installed app, hidden ones included; reloads on every package or profile change. */
+    /**
+     * Every installed app, hidden ones included, under the name the user gave it; reloads on every package or
+     * profile change. A new name only sorts the list again: no reload, no cleanup.
+     */
     private val installed: Flow<List<AppListEntry>> =
         source
             .changes()
@@ -48,10 +55,12 @@ class AppRepository(
             .conflate()
             .map {
                 onReload()
-                AppSorter(locale()).sort(source.loadApps()).also { entries ->
-                    forgetRemoved(entries)
-                    onLoaded(entries.map { it.app })
+                source.loadApps().also { apps ->
+                    forgetRemoved(apps)
+                    onLoaded(apps)
                 }
+            }.combine(preferences.labels) { apps, labels ->
+                AppSorter(locale()).sort(apps.map { app -> labels[app.key]?.let { app.copy(label = it) } ?: app })
             }.flowOn(dispatcher)
 
     /** Home content. Collect only while home is visible. */
@@ -74,11 +83,11 @@ class AppRepository(
         }.distinctUntilChanged()
 
     /**
-     * Drops stored entries (favorites, hidden apps, overrides) of uninstalled apps. Only apps that are really
+     * Drops stored entries (favorites, hidden apps, overrides, names) of uninstalled apps. Only apps that are really
      * gone count: not ones on a paused work profile, still being restored, or on unmounted storage.
      */
-    private suspend fun forgetRemoved(apps: List<AppListEntry>) {
-        val present = apps.mapTo(HashSet()) { it.app.key }
+    private suspend fun forgetRemoved(apps: List<LauncherApp>) {
+        val present = apps.mapTo(HashSet()) { it.key }
         preferences.installed(present)
         val stored = preferences.storedApps()
         if (stored.isEmpty()) return

@@ -56,7 +56,8 @@ as they are. It only replaces the look of the home screen and the app list, and 
   forgives missing accents and matches word starts and initials (`wa` → WhatsApp). Nothing found? It searches the
   web instead.
 - **Pixel icons:** every app icon pixelated in one of five presets or drawn as glowing neon lines, or your own style
-  made in the live editor. Single apps can get their own style or a picture of your choice.
+  made in the live editor. Single apps can get their own style, a picture of your choice or a name of your own; the
+  search still finds them by their old one.
 - **Your look:** accent colours, six sky gradients or a sky that follows the sun (night, dawn, day, dusk), dithering,
   CRT scanlines, clock, text and icon sizes. The sky can also become your wallpaper (home and lock screen).
 - **Extras (all off until you turn them on):** notification dots with a preview, music controls, your next calendar
@@ -133,7 +134,7 @@ The most important gestures:
 | On home | Does |
 |---|---|
 | Tap an app | Opens it |
-| Long-press an app | Its shortcuts (e.g. "New message"), favorite, move, edit icon, hide, app info, uninstall |
+| Long-press an app | Its shortcuts (e.g. "New message"), favorite, move, edit icon, rename, hide, app info, uninstall |
 | Tap or drag the alphabet rail | All apps, at that letter (◄ Back returns) |
 | Swipe up / ▲ Search | Search; Enter opens the top match, or searches the web when no app matches |
 | Swipe down | Notifications |

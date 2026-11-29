@@ -131,6 +131,74 @@ class AppSearchTest {
         assertEquals("cafe", AppSearch.fold("Café"))
     }
 
+    // Renamed apps (#99): found by the name the user gave them and by their own.
+
+    private val renamed = listOf("Browser" to "Firefox", "Chat" to "Signal", "Mail" to "Proton Mail")
+
+    private fun searchRenamed(query: String) =
+        AppSearch.search(renamed, query, aliases = { listOf(it.second) }) { it.first }
+
+    @Test
+    fun `items are found by an alias too, which the result names`() {
+        val byLabel = searchRenamed("brow").single()
+        val byAlias = searchRenamed("fire").single()
+
+        assertEquals("Browser" to "Firefox", byLabel.item)
+        assertNull(byLabel.alias)
+        assertEquals("Firefox", byAlias.alias)
+        // The ranges are in the alias.
+        assertEquals(Match(MatchKind.Prefix, listOf(0..3)), byAlias.match)
+    }
+
+    @Test
+    fun `an item matched by label and alias comes once, with its best match`() {
+        val results = searchRenamed("mail")
+
+        assertEquals(listOf("Mail"), results.map { it.item.first })
+        // Exact on the label beats the word start in "Proton Mail".
+        assertEquals(MatchKind.Exact, results.single().match.kind)
+        assertNull(results.single().alias)
+
+        // A prefix of the alias beats the label's "sig" inside "Design".
+        val byBetterAlias =
+            AppSearch.search(listOf("Design" to "Signal"), "sig", aliases = { listOf(it.second) }) {
+                it.first
+            }
+        assertEquals("Signal", byBetterAlias.single().alias)
+        assertEquals(MatchKind.Prefix, byBetterAlias.single().match.kind)
+    }
+
+    @Test
+    fun `on a tie the label wins over an alias`() {
+        val result = AppSearch.search(listOf("Maps"), "ma", aliases = { listOf("Maps", "Mail") }) { it }.single()
+
+        assertNull(result.alias)
+        assertEquals(MatchKind.Prefix, result.match.kind)
+    }
+
+    @Test
+    fun `between items, the label wins over an alias on a tie too`() {
+        // Enter opens the first one: the app whose name shows the match, not one renamed away from it.
+        val items = listOf("Browser" to "Firefox", "Files" to null)
+
+        val results = AppSearch.search(items, "f", aliases = { listOfNotNull(it.second) }) { it.first }
+
+        assertEquals(listOf("Files", "Browser"), results.map { it.item.first })
+        assertEquals(listOf(null, "Firefox"), results.map { it.alias })
+    }
+
+    @Test
+    fun `alias matches are ranked with the others`() {
+        val items = listOf("Zug" to "Bahn", "Bahnhof" to "Station", "Fahrplan" to "Bahn Info")
+
+        val results = AppSearch.search(items, "bahn", aliases = { listOf(it.second) }) { it.first }
+
+        // Exact (alias "Bahn"), then the prefixes in list order.
+        assertEquals(listOf("Zug", "Bahnhof", "Fahrplan"), results.map { it.item.first })
+        assertEquals(listOf("Bahn", null, "Bahn Info"), results.map { it.alias })
+        assertEquals(emptyList(), AppSearch.search(items, " ", aliases = { listOf(it.second) }) { it.first })
+    }
+
     @Test
     fun `labels without letters or digits match nothing`() {
         assertNull(AppSearch.match("✈️", "a"))

@@ -82,16 +82,10 @@ internal fun <T> searchWithAliases(
     query: String,
     label: (T) -> String,
     aliases: (T) -> List<String>,
-): List<Pair<T, List<IntRange>>> {
-    val candidates =
-        items.flatMap { item ->
-            listOf(Triple(item, label(item), true)) + aliases(item).map { Triple(item, it, false) }
-        }
-    return AppSearch
-        .search(candidates, query) { it.second }
-        .distinctBy { it.item.first }
-        .map { result -> result.item.first to if (result.item.third) result.match.ranges else emptyList() }
-}
+): List<Pair<T, List<IntRange>>> =
+    AppSearch
+        .search(items, query, aliases, label)
+        .map { result -> result.item to if (result.alias == null) result.match.ranges else emptyList() }
 
 /** The comma-separated keywords of a page, trimmed, without empty ones. */
 internal fun keywordList(keywords: String): List<String> =
