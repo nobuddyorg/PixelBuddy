@@ -4,7 +4,11 @@ import android.content.Intent
 import android.os.Process
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
@@ -28,13 +32,15 @@ class AppNotificationsTest {
         silent = silent,
     )
 
-    /** Only what [access] reads; [granted] null keeps the interface's own grant check. */
+    /** Only what [access] reads; [granted] null keeps the interface's own grant check. Counts the reconnects. */
     private class FakeNotifications(
         connected: Boolean,
         private val granted: Boolean? = null,
     ) : AppNotifications {
         override val connected = MutableStateFlow(connected)
         override val active = MutableStateFlow(emptyList<AppNotification>())
+        var reconnects = 0
+        var forced = 0
 
         override fun open(key: String) = false
 
@@ -43,6 +49,14 @@ class AppNotificationsTest {
         override fun settingsIntent() = Intent()
 
         override fun isGranted() = granted ?: super.isGranted()
+
+        override fun reconnect() {
+            reconnects++
+        }
+
+        override fun forceReconnect() {
+            forced++
+        }
     }
 
     @Test
@@ -71,8 +85,61 @@ class AppNotificationsTest {
         notifications.connected.value = true
 
         assertTrue(notifications.isGranted())
-        // Nothing to reconnect by default.
-        notifications.reconnect()
         assertEquals(NotificationAccess.Connected, notifications.access())
     }
+
+    @Test
+    fun `by default there is nothing to connect again`() {
+        val notifications =
+            object : AppNotifications {
+                override val connected = MutableStateFlow(true)
+                override val active = MutableStateFlow(emptyList<AppNotification>())
+
+                override fun open(key: String) = false
+
+                override fun dismiss(key: String) = Unit
+
+                override fun settingsIntent() = Intent()
+            }
+
+        notifications.reconnect()
+        notifications.forceReconnect()
+
+        assertEquals(NotificationAccess.Connected, notifications.access())
+    }
+
+    @Test
+    fun `connecting again asks at once and forces only if that didn't work after the grace`() =
+        runTest {
+            val notifications = FakeNotifications(connected = false, granted = true)
+
+            val forcing = async { notifications.connectAgain(mayForce = true) }
+            yield()
+            assertEquals(1, notifications.reconnects)
+            // Virtual time: just before the grace is over, it hasn't forced yet.
+            delay(ReconnectGrace.toMillis() - 1)
+            assertEquals(0, notifications.forced)
+
+            assertTrue(forcing.await())
+            assertEquals(1, notifications.forced)
+        }
+
+    @Test
+    fun `connected within the grace, or not allowed to, it doesn't force`() =
+        runTest {
+            val connecting = FakeNotifications(connected = false, granted = true)
+            val waiting = async { connecting.connectAgain(mayForce = true) }
+            yield()
+            connecting.connected.value = true
+            assertFalse(waiting.await())
+            assertEquals(0, connecting.forced)
+
+            val forcedAlready = FakeNotifications(connected = false, granted = true)
+            assertFalse(forcedAlready.connectAgain(mayForce = false))
+            assertEquals(1, forcedAlready.reconnects)
+            assertEquals(0, forcedAlready.forced)
+
+            // Taken away meanwhile: nothing to force.
+            assertFalse(FakeNotifications(connected = false, granted = false).connectAgain(mayForce = true))
+        }
 }

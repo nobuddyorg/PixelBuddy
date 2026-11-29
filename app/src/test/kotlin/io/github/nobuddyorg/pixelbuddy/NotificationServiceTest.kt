@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Looper
 import android.provider.Settings
 import android.service.notification.NotificationListenerService.Ranking
@@ -20,6 +21,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowApplicationPackageManager
 import org.robolectric.shadows.ShadowNotificationListenerService
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
@@ -246,6 +252,66 @@ class NotificationServiceTest {
         assertEquals(before, ShadowNotificationListenerService.getRebindRequestCount())
     }
 
+    // A listener Android dropped by itself: requestRebind can't bring it back (#92).
+
+    private val listener get() = ComponentName(app, NotificationService::class.java)
+
+    private fun grant(granted: Boolean) =
+        shadowOf(app.getSystemService(NotificationManager::class.java))
+            .setNotificationListenerAccessGranted(listener, granted)
+
+    /** What the app does with its components from now on; Robolectric enables them at start itself. */
+    private fun watchComponents() =
+        Shadow.extract<RecordingPackageManager>(app.packageManager).changes.apply { clear() }
+
+    @Test
+    @Config(shadows = [RecordingPackageManager::class])
+    fun `granted but not connected, forcing switches the listener off and on, so Android binds it anew`() {
+        grant(true)
+        val changes = watchComponents()
+
+        NotificationService.forceReconnect()
+
+        assertEquals(
+            listOf(
+                Triple(listener, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP),
+                Triple(listener, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP),
+            ),
+            changes,
+        )
+        // Left on.
+        assertEquals(
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+            app.packageManager.getComponentEnabledSetting(listener),
+        )
+    }
+
+    @Test
+    @Config(shadows = [RecordingPackageManager::class])
+    fun `forcing switches nothing without the grant or while connected`() {
+        val changes = watchComponents()
+        NotificationService.forceReconnect()
+        assertEquals(emptyList(), changes)
+
+        grant(true)
+        connect()
+        NotificationService.forceReconnect()
+
+        assertEquals(emptyList(), changes)
+    }
+
+    @Test
+    @Config(shadows = [RecordingPackageManager::class])
+    fun `asking to reconnect only asks Android, it switches nothing`() {
+        grant(true)
+        val changes = watchComponents()
+
+        NotificationService.reconnect()
+
+        assertTrue(ShadowNotificationListenerService.getRebindRequestCount() >= 1)
+        assertEquals(emptyList(), changes)
+    }
+
     @Test
     fun `the settings intent opens this app's notification access page`() {
         val intent = NotificationService.settingsIntent()
@@ -268,5 +334,21 @@ class NotificationServiceTest {
 
         assertFalse(NotificationService.connected.value)
         assertTrue(NotificationService.active.value.isEmpty())
+    }
+}
+
+/** Records the states the app gives its own components, in order (#92). */
+@Implements(className = "android.app.ApplicationPackageManager", isInAndroidSdk = false)
+class RecordingPackageManager : ShadowApplicationPackageManager() {
+    val changes = mutableListOf<Triple<ComponentName, Int, Int>>()
+
+    @Implementation
+    override fun setComponentEnabledSetting(
+        componentName: ComponentName,
+        newState: Int,
+        flags: Int,
+    ) {
+        changes += Triple(componentName, newState, flags)
+        super.setComponentEnabledSetting(componentName, newState, flags)
     }
 }

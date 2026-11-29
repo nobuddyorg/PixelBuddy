@@ -82,7 +82,10 @@ then grant the access in Android's settings.
 - When you turn both off, PixelBuddy lets go of the access (it disconnects). You can also revoke it in Android's
   settings at any time; then nothing is shown.
 - While one of them is on, PixelBuddy asks Android whether the access is granted, only while home or the settings
-  are on screen, to tell you when it's missing. If Android dropped the connection, home asks it to connect again.
+  are on screen, to tell you when it's missing. If it is granted but not connected while the dots are on, home and
+  the settings ask Android to connect it again; if it still isn't connected after 5 seconds, PixelBuddy switches its
+  own notification listener off and on, which makes Android connect it anew. That happens at most once each time
+  home or the settings come on screen, never in the background.
 
 ### Widget (optional)
 

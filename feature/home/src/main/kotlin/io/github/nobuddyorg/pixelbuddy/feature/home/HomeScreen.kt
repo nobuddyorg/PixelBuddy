@@ -150,6 +150,7 @@ fun HomeScreen(
     shortcutIcon: @Composable (AppShortcut) -> Unit = {},
     /** Notifications for the dots on the icons and the menus (#24, #92); empty without the opt-in access. */
     notifications: List<AppNotification> = emptyList(),
+    /** Opening one names the app whose menu it is in, for its pause (#98), which is the caller's like the app's. */
     onNotification: (NotificationAction) -> Unit = {},
     /** The widget in the slot with the favorites (#26), if there is one. */
     widget: (@Composable () -> Unit)? = null,

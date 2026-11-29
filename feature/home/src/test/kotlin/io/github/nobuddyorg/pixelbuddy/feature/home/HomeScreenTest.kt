@@ -10,6 +10,7 @@ import android.os.Process
 import android.os.UserHandle
 import android.provider.Settings
 import android.view.View
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -42,7 +43,7 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -70,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -173,8 +175,9 @@ private val sampleApps: List<AppListEntry> =
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = S24)
 class HomeScreenTest {
+    // An activity of its own, to move it to the background and back (#100).
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     @get:Rule
     val folder = TemporaryFolder()
@@ -2171,7 +2174,10 @@ class HomeScreenTest {
         compose.onNodeWithText("Rename", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Download complete").performClick()
 
-        assertEquals(listOf<NotificationAction>(NotificationAction.Open("Firefox/Download complete")), actions)
+        assertEquals(
+            listOf<NotificationAction>(NotificationAction.Open("Firefox/Download complete", app("Firefox"))),
+            actions,
+        )
         // Opening closes the menu.
         compose.onNodeWithText("Download complete").assertDoesNotExist()
         compose.onNode(hasPaneTitle("Firefox")).assertDoesNotExist()
@@ -2639,6 +2645,7 @@ class HomeScreenTest {
         override val connected = MutableStateFlow(connected)
         override val active = MutableStateFlow(notifications)
         var reconnects = 0
+        var forced = 0
 
         override fun open(key: String) = false
 
@@ -2650,6 +2657,10 @@ class HomeScreenTest {
 
         override fun reconnect() {
             reconnects++
+        }
+
+        override fun forceReconnect() {
+            forced++
         }
     }
 
@@ -2685,6 +2696,31 @@ class HomeScreenTest {
 
     private fun accessHints() = compose.onAllNodesWithText("Notification access", substring = true)
 
+    private val disconnectedHint = "► Notification access not connected: tap to fix"
+
+    /** Lets Android's and home's clocks run on by [seconds]. */
+    private fun passSeconds(seconds: Long) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(seconds))
+        compose.mainClock.advanceTimeBy(seconds * 1_000)
+    }
+
+    /** Home goes to the background for a moment, e.g. under Android's settings, and shows again. */
+    private fun leaveAndReturn() {
+        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+    }
+
+    /** Dots on, granted but not connected: home asks, then forces, then says so (#92, #100). */
+    private fun showDisconnectedHint(access: FakeNotifications) {
+        showNotificationRoute(NotificationSettings(dots = true), access)
+        compose.waitUntil { access.reconnects == 1 }
+        passSeconds(6)
+        compose.waitUntil { access.forced == 1 }
+        passSeconds(6)
+        compose.waitUntil { accessHints().fetchSemanticsNodes().isNotEmpty() }
+    }
+
     @Test
     fun `media controls on without the access say so under the date and open its settings`() {
         var opened = 0
@@ -2709,20 +2745,99 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `a dropped listener is connected again when home shows, and said only if that doesn't work`() {
+    fun `a dropped listener is connected again when home shows, by force if needed, and said only if that fails`() {
         val access = FakeNotifications(granted = true, connected = false)
         showNotificationRoute(NotificationSettings(dots = true), access)
 
         compose.waitUntil { access.reconnects == 1 }
         accessHints().assertCountEquals(0)
+        assertEquals(0, access.forced)
 
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(6))
-        compose.mainClock.advanceTimeBy(6_000)
+        // Asking didn't work: forced once, and given the same time.
+        passSeconds(6)
+        compose.waitUntil { access.forced == 1 }
+        accessHints().assertCountEquals(0)
+        passSeconds(6)
         compose.waitUntil { accessHints().fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("► Notification access not connected: tap to fix").assertIsDisplayed()
+        compose.onNodeWithText(disconnectedHint).assertIsDisplayed()
+        assertEquals(1, access.forced)
 
         access.connected.value = true
         compose.waitUntil { accessHints().fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun `a forced reconnect that works says nothing`() {
+        val access = FakeNotifications(granted = true, connected = false)
+        showNotificationRoute(NotificationSettings(dots = true), access)
+        passSeconds(6)
+        compose.waitUntil { access.forced == 1 }
+
+        access.connected.value = true
+        passSeconds(6)
+
+        accessHints().assertCountEquals(0)
+    }
+
+    @Test
+    fun `the hint stays while home shows again still not connected, which is asked and forced once more`() {
+        val access = FakeNotifications(granted = true, connected = false)
+        showDisconnectedHint(access)
+
+        leaveAndReturn()
+
+        // Asked again, with the hint still there: the app list doesn't jump.
+        compose.waitUntil { access.reconnects == 2 }
+        compose.onNodeWithText(disconnectedHint).assertIsDisplayed()
+        passSeconds(6)
+        compose.waitUntil { access.forced == 2 }
+        compose.onNodeWithText(disconnectedHint).assertIsDisplayed()
+        passSeconds(6)
+        compose.onNodeWithText(disconnectedHint).assertIsDisplayed()
+        assertEquals(2, access.forced)
+
+        // Still checked each time: taken away meanwhile, it says so at once.
+        access.granted = false
+        leaveAndReturn()
+        compose.onNodeWithText("► Notification access missing: tap to allow").assertIsDisplayed()
+        assertEquals(2, access.reconnects)
+    }
+
+    @Test
+    fun `the force runs at most once each time home shows`() {
+        val access = FakeNotifications(granted = true, connected = false)
+        showNotificationRoute(NotificationSettings(dots = true), access)
+        passSeconds(6)
+        compose.waitUntil { access.forced == 1 }
+
+        // Connected by it, then dropped again while home still shows: only asked.
+        access.connected.value = true
+        compose.waitForIdle()
+        access.connected.value = false
+        compose.waitUntil { access.reconnects == 2 }
+        passSeconds(6)
+        compose.waitUntil { accessHints().fetchSemanticsNodes().isNotEmpty() }
+        passSeconds(30)
+        assertEquals(1, access.forced)
+
+        leaveAndReturn()
+        passSeconds(6)
+        compose.waitUntil { access.forced == 2 }
+    }
+
+    @Test
+    fun `allowed while home was away, the missing hint goes once home shows again`() {
+        val access = FakeNotifications(granted = false)
+        showNotificationRoute(NotificationSettings(dots = true), access)
+        compose.waitUntil { accessHints().fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("► Notification access missing: tap to allow").assertIsDisplayed()
+
+        // Allowed in Android's settings, but Android hasn't connected the listener yet.
+        access.granted = true
+        leaveAndReturn()
+
+        compose.waitUntil { accessHints().fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil { access.reconnects == 1 }
     }
 
     @Test

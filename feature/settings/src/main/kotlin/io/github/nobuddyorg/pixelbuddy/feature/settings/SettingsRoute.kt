@@ -28,8 +28,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
-import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarInfo
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarSource
@@ -43,6 +45,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.lock.ScreenLock
 import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaPlayback
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotifications
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.NotificationAccess
+import io.github.nobuddyorg.pixelbuddy.core.data.notifications.connectAgain
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconChoice
@@ -59,7 +62,11 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -128,13 +135,19 @@ fun SettingsRoute(
     // Granted is not the same as connected: Android may not have connected the listener yet, or let it go (#100).
     // Asked whenever the settings show, e.g. back from Android's page, and whenever the connection changes.
     var notificationGranted by remember { mutableStateOf(appNotifications?.isGranted() == true) }
-    val dotsOn = stored?.notifications?.dots == true
-    LifecycleResumeEffect(appNotifications, notificationConnected, dotsOn) {
-        val granted = appNotifications?.isGranted() == true
-        notificationGranted = granted
-        // The dots need the listener: one Android dropped is asked to connect again (#92).
-        if (dotsOn && granted && !notificationConnected) appNotifications.reconnect()
-        onPauseOrDispose {}
+    val dotsOn = remember(settings) { settings.map { it.notifications.dots }.distinctUntilChanged() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(appNotifications, dotsOn, lifecycle) {
+        val access = appNotifications ?: return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            // The dots need the listener: one that isn't connected is asked to connect again, and once each time the
+            // settings show also by force (#92).
+            var forced = false
+            access.connected.combine(dotsOn, ::Pair).collectLatest { (connected, dots) ->
+                notificationGranted = access.isGranted()
+                if (dots && notificationGranted && !connected && access.connectAgain(mayForce = !forced)) forced = true
+            }
+        }
     }
     val notificationAccess =
         when {

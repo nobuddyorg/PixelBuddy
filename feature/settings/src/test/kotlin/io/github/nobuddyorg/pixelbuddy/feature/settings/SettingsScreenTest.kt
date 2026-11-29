@@ -11,7 +11,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
+import android.os.Looper
 import android.os.Process
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -26,7 +28,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -35,6 +37,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -97,6 +100,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.util.ReflectionHelpers
 import java.io.IOException
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlin.test.assertEquals
@@ -125,8 +129,9 @@ private fun launcherApp(
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = S24)
 class SettingsScreenTest {
+    // An activity of its own, to move it to the background and back (#100).
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     @get:Rule
     val folder = TemporaryFolder()
@@ -210,6 +215,7 @@ class SettingsScreenTest {
         override val connected = MutableStateFlow(connected)
         override val active = MutableStateFlow(emptyList<AppNotification>())
         var reconnects = 0
+        var forced = 0
 
         override fun open(key: String) = false
 
@@ -221,6 +227,10 @@ class SettingsScreenTest {
 
         override fun reconnect() {
             reconnects++
+        }
+
+        override fun forceReconnect() {
+            forced++
         }
     }
 
@@ -1019,6 +1029,74 @@ class SettingsScreenTest {
 
         access.connected.value = true
         compose.onNodeWithText("Granted").assertIsDisplayed()
+    }
+
+    /** Lets Android's and the settings' clocks run on by [seconds]. */
+    private fun passSeconds(seconds: Long) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(seconds))
+        compose.mainClock.advanceTimeBy(seconds * 1_000)
+    }
+
+    /** The settings go to the background, e.g. under Android's notification access page, and show again. */
+    private fun leaveAndReturn() {
+        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `allowed in Android's settings, coming back shows it granted, not connected yet`() {
+        settings.value = Settings(notifications = NotificationSettings(dots = true))
+        val access = FakeNotifications(granted = false)
+        showRoute(appNotifications = access, startPage = SettingsPage.Notifications)
+        compose.onNodeWithText("Not granted: Android asks once you allow it.").performScrollTo().assertIsDisplayed()
+
+        // Allowed there, but Android hasn't connected the listener yet.
+        access.granted = true
+        leaveAndReturn()
+
+        compose.onNodeWithText("Granted, but not connected yet.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Not granted: Android asks once you allow it.").assertDoesNotExist()
+        assertEquals(1, access.reconnects)
+    }
+
+    @Test
+    fun `a listener that stays disconnected is forced once each time the settings show`() {
+        settings.value = Settings(notifications = NotificationSettings(dots = true))
+        val access = FakeNotifications(granted = true, connected = false)
+        showRoute(appNotifications = access, startPage = SettingsPage.Notifications)
+        compose.waitUntil { access.reconnects == 1 }
+        assertEquals(0, access.forced)
+
+        passSeconds(6)
+        compose.waitUntil { access.forced == 1 }
+        // Not again while the settings stay, also with the dots off and on.
+        compose.onNodeWithText("Notification dots").performClick()
+        compose.onNodeWithText("Notification dots").performClick()
+        compose.waitUntil { access.reconnects == 2 }
+        passSeconds(30)
+        assertEquals(1, access.forced)
+
+        leaveAndReturn()
+        compose.waitUntil { access.reconnects == 3 }
+        passSeconds(6)
+        compose.waitUntil { access.forced == 2 }
+    }
+
+    @Test
+    fun `connected or without the grant, nothing is forced`() {
+        settings.value = Settings(notifications = NotificationSettings(dots = true))
+        val access = FakeNotifications(granted = false)
+        showRoute(appNotifications = access, startPage = SettingsPage.Notifications)
+        passSeconds(6)
+
+        access.granted = true
+        access.connected.value = true
+        leaveAndReturn()
+        passSeconds(6)
+
+        assertEquals(0, access.reconnects)
+        assertEquals(0, access.forced)
     }
 
     @Test

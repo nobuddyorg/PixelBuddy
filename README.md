@@ -156,7 +156,7 @@ The most important gestures:
 | A widget with the favorites | Any app's widget, above or below them (Settings → Widget) |
 | Tap the clock / the date / the battery / the weather | Alarms / calendar / battery usage / refresh (or an app you choose) |
 | The last started app | Shown above or below the favorites with a coloured outline (opt-in, Settings → Clock & typography) |
-| Open an app with a pause | A few seconds to breathe, then ► Open or ◄ Cancel. Only when opened from PixelBuddy (also by a gesture), not from notifications (opt-in per app, Settings → Pause before opening) |
+| Open an app with a pause | A few seconds to breathe, then ► Open or ◄ Cancel. Only when opened from PixelBuddy (also by a gesture, a shortcut or the notification in the app's menu), not from Android's notification shade (opt-in per app, Settings → Pause before opening) |
 
 Each swipe (up, down, left, right), the double tap and the long press can open the search, the notifications, the
 settings or an app you choose, or lock the screen: Settings → Gestures, where the ▲ Search button and the web search
