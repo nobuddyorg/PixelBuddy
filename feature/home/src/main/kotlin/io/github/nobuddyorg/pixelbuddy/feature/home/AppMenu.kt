@@ -246,13 +246,15 @@ internal fun AppMenu(
 
 /**
  * "► [text]" in [color], the accent by default, with a small [detail] under it; also the buttons of the
- * [RenameDialog].
+ * [RenameDialog] and of the question at an app's limit ([LimitDialog]), whose answers may take [maxLines] with the
+ * largest font (#97).
  */
 @Composable
 internal fun MenuItem(
     text: String,
     color: Color = PixelBuddyTheme.style.accent,
     detail: String? = null,
+    maxLines: Int = 1,
     onClick: () -> Unit,
 ) {
     Column(
@@ -267,7 +269,7 @@ internal fun MenuItem(
         BasicText(
             "► $text",
             style = PixelText.body.copy(color = color),
-            maxLines = 1,
+            maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
         )
         if (detail != null) {

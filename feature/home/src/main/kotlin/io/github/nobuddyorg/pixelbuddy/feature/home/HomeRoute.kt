@@ -114,7 +114,7 @@ fun HomeRoute(
     appNotifications: AppNotifications? = null,
     /**
      * Opens the settings at a page: the one of what was long-pressed (the clock, the weather, the next event, the
-     * media controls, #105), or notifications from the access hint (#100).
+     * media controls, #105), or the page of the feature whose access the hint says is missing (#100, #97).
      */
     onOpenSettingsAt: (HomeSettingsPage) -> Unit = { onOpenSettings() },
     /** The playing media (#25), only read while the controls are turned on. */

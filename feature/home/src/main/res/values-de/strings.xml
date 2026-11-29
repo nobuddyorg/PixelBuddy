@@ -80,7 +80,7 @@
     <string name="home_limit_left">Heute noch %1$s von %2$s</string>
     <string name="home_limit_reached">Tageslimit erreicht</string>
     <string name="home_limit_title">Die Zeit für %1$s ist um</string>
-    <string name="home_limit_text">Heute genutzt: %1$s von %2$s.</string>
+    <string name="home_limit_text">Heute %1$s von %2$s genutzt.</string>
     <string name="home_limit_open">Trotzdem öffnen</string>
     <string name="home_limit_cancel">Nicht jetzt</string>
     <string name="home_duration_minutes">%1$d Min.</string>

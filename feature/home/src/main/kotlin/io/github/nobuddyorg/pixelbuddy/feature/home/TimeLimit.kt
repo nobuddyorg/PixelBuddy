@@ -108,17 +108,17 @@ internal fun Modifier.timeLeftBar(state: LimitState): Modifier =
 /** The rectangles of a [timeLeftBar]. Pure, so the shape is tested without drawing. */
 internal object TimeBar {
     /**
-     * For an icon of [size] with [left] of its time (1 to 0): the dark track, an eighth of the icon in from each side
-     * and a sixteenth up from the bottom, and the fill inside it, at least a pixel while any time is left, none once
-     * it is up. In whole pixels.
+     * For an icon of [size] with [left] of its time (1 to 0): the dark track, three sixteenths of the icon in from
+     * each side and an eighth up from the bottom, above the plate's rounded corners, and the fill inside it, at least a
+     * pixel while any time is left, none once it is up. In whole pixels.
      */
     fun rects(
         size: Size,
         left: Float,
     ): Pair<Rect, Rect?> {
         val side = size.minDimension
-        val inset = (side / 8).roundToInt().toFloat()
-        val bottom = (side / 16).roundToInt().toFloat()
+        val inset = (side * 3 / 16).roundToInt().toFloat()
+        val bottom = (side / 8).roundToInt().toFloat()
         val height = (side / 12).roundToInt().coerceAtLeast(3).toFloat()
         val border = (height / 5).roundToInt().coerceAtLeast(1).toFloat()
         val track = Rect(Offset(inset, size.height - bottom - height), Size(size.width - 2 * inset, height))
@@ -231,8 +231,13 @@ internal fun LimitDialog(
                 style = PixelText.small,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
             )
-            MenuItem(stringResource(R.string.home_limit_open), onClick = onOpen)
-            MenuItem(stringResource(R.string.home_limit_cancel), color = PixelBuddyColors.Text, onClick = onDismiss)
+            MenuItem(stringResource(R.string.home_limit_open), maxLines = 2, onClick = onOpen)
+            MenuItem(
+                stringResource(R.string.home_limit_cancel),
+                color = PixelBuddyColors.Text,
+                maxLines = 2,
+                onClick = onDismiss,
+            )
         }
     }
 }
