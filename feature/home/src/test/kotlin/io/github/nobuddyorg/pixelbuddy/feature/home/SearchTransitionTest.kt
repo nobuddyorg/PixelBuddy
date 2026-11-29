@@ -2,6 +2,7 @@ package io.github.nobuddyorg.pixelbuddy.feature.home
 
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class SearchTransitionTest {
     private val threshold = 168f
@@ -13,6 +14,35 @@ class SearchTransitionTest {
         assertEquals(1f, SearchTransition.pullProgress(3 * threshold, threshold))
         assertEquals(1f, SearchTransition.pullProgress(10 * threshold, threshold))
         assertEquals(0f, SearchTransition.pullProgress(-5f, threshold))
+    }
+
+    @Test
+    fun `the search fades in early and then quickly completes`() {
+        val steps = (0..30).map { it / 30f }
+        val search = steps.map(SearchTransition::searchAlpha)
+
+        // Above an even fade all the way (#112): half there at the swipe threshold, a third of the way.
+        steps.drop(1).dropLast(1).forEach { assertTrue(SearchTransition.searchAlpha(it) > it, "at $it") }
+        assertTrue(SearchTransition.searchAlpha(1f / 3f) > 0.5f)
+        assertEquals(search.sorted(), search)
+        // Ease-out: each step adds less than the one before.
+        val gains = search.zipWithNext { a, b -> b - a }
+        gains.zipWithNext { a, b -> assertTrue(b <= a + 0.000001f, "$a then $b") }
+    }
+
+    @Test
+    fun `during a pull the search rises exactly with the finger`() {
+        val span = threshold * SearchTransition.PULL_SPAN
+
+        assertEquals(span, SearchTransition.panelOffset(0f, span))
+        assertEquals(0f, SearchTransition.panelOffset(1f, span))
+        // Each pixel the finger pulls up, the search comes a pixel closer, until it is in place.
+        listOf(0f, 10f, 168f, 300f, 503f).forEach { px ->
+            val cover = SearchTransition.pullProgress(px, threshold)
+            assertEquals(span - px, SearchTransition.panelOffset(cover, span), 0.01f)
+        }
+        assertEquals(0f, SearchTransition.panelOffset(SearchTransition.pullProgress(900f, threshold), span))
+        assertEquals(span, SearchTransition.panelOffset(-0.5f, span))
     }
 
     @Test

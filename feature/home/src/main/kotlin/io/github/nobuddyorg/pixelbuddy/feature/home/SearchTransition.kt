@@ -3,8 +3,8 @@ package io.github.nobuddyorg.pixelbuddy.feature.home
 import kotlin.math.roundToInt
 
 /**
- * How the search covers home (#86, #87): one progress, 0 (home) to 1 (search), for the blocks, home and the search.
- * It follows the finger while it pulls, then the rise. Pure, so it is tested without drawing.
+ * How the search covers home (#86, #87, #112): one progress, 0 (home) to 1 (search), for the blocks, home and the
+ * search. It follows the finger while it pulls, then the rise. Pure, so it is tested without drawing.
  */
 internal object SearchTransition {
     /** A pull covers the whole screen at this many swipe distances. */
@@ -25,10 +25,27 @@ internal object SearchTransition {
         threshold: Float,
     ): Float = (px / (threshold * PULL_SPAN)).coerceIn(0f, 1f)
 
-    /** Home fades out as the search fades in: the two mirror each other (#86). */
-    fun homeAlpha(cover: Float): Float = 1f - cover.coerceIn(0f, 1f)
+    /** Home fades out as the search fades in: the two mirror each other (#86), so home is mostly gone early too. */
+    fun homeAlpha(cover: Float): Float = 1f - searchAlpha(cover)
 
-    fun searchAlpha(cover: Float): Float = cover.coerceIn(0f, 1f)
+    /**
+     * The search fades in on an ease-out curve, not evenly (#112): it shows early, half there at the swipe threshold
+     * (a third of the way), and then completes quickly, so a pull shows at once what letting go opens.
+     */
+    fun searchAlpha(cover: Float): Float {
+        val rest = 1f - cover.coerceIn(0f, 1f)
+        return 1f - rest * rest
+    }
+
+    /**
+     * How far below its place the search is at [cover], in px: [span] (the pull's whole way, [PULL_SPAN] swipe
+     * distances) at 0, none at 1. So during a pull it rises exactly with the finger, and then on at the finger's
+     * speed (#87, #112).
+     */
+    fun panelOffset(
+        cover: Float,
+        span: Float,
+    ): Float = (1f - cover.coerceIn(0f, 1f)) * span
 
     /**
      * How long the blocks take from [from] to the top: at [speed] (cover per second, the finger's speed when it let

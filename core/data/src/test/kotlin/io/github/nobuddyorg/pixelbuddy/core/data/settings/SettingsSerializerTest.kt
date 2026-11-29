@@ -148,6 +148,37 @@ class SettingsSerializerTest {
         }
 
     @Test
+    fun `the outline is rounded by default, its shape stored by name`() =
+        runTest {
+            val serializer = SettingsSerializer()
+            // Files from before #112 don't have it yet.
+            val old = serializer.read("""{"version":1,"appearance":{"lastAppOutline":"Cyan"}}""")
+            assertEquals(LastAppOutlineShape.Rounded, old.appearance.lastAppOutlineShape)
+            assertEquals(LastAppOutlineShape.Rounded, Appearance().lastAppOutlineShape)
+
+            val settings = Settings(appearance = Appearance(lastAppOutlineShape = LastAppOutlineShape.Square))
+            val json = serializer.write(settings)
+
+            assertTrue(""""lastAppOutlineShape":"Square"""" in json, json)
+            assertEquals(settings, serializer.read(json))
+            // A shape from a newer version is the default one.
+            val newer = serializer.read("""{"version":1,"appearance":{"lastAppOutlineShape":"Hexagon"}}""")
+            assertEquals(LastAppOutlineShape.Rounded, newer.appearance.lastAppOutlineShape)
+        }
+
+    @Test
+    fun `a gesture to the list of all apps is stored by name`() =
+        runTest {
+            val serializer = SettingsSerializer()
+            val settings = Settings(gestures = Gestures(swipeUp = GestureAction.AllApps))
+
+            val json = serializer.write(settings)
+
+            assertTrue(""""swipeUp":"AllApps"""" in json, json)
+            assertEquals(settings, serializer.read(json))
+        }
+
+    @Test
     fun `missing properties get their defaults`() =
         runTest {
             val settings =

@@ -56,9 +56,9 @@ import kotlin.math.roundToInt
 
 /**
  * The alphabet rail: ★ (favorites), A–Z and #. Touching or dragging selects the entry under the finger (skipping
- * letters without apps) through [onSelect]; while dragging, entries near the finger grow in a stepped wave, a
- * pixel speech bubble shows the letter and every change ticks. Lifting keeps the selection. Its touch area can reach
- * past the letters to the screen edge ([edgeTouch]).
+ * letters without apps) through [onSelect]; while dragging, the selected entry and its neighbours grow in a stepped
+ * wave, a pixel speech bubble shows the letter and every change ticks. Lifting keeps the selection. Its touch area can
+ * reach past the letters to the screen edge ([edgeTouch]).
  *
  * Drag positions are only read in the draw and layout phases, so a drag redraws the rail without recomposing it;
  * only a letter change recomposes.
@@ -79,6 +79,11 @@ internal fun AlphabetRail(
      * Back.
      */
     edgeTouch: Dp = 0.dp,
+    /**
+     * How far the system's Back strip reaches in from the screen edge (#112). The letters may reach into it; a touch
+     * that starts there is handled like one beside the letters, so a swipe in from the edge stays Back.
+     */
+    backStrip: Dp = 0.dp,
 ) {
     val haptics = LocalHapticFeedback.current
     val reducedMotion = rememberReducedMotion()
@@ -90,6 +95,8 @@ internal fun AlphabetRail(
     val fingerX = remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
     var dragKey by remember { mutableStateOf<String?>(null) }
+    // Where the selected entry is: the top of the wave (#113). Read while drawing only.
+    val dragIndex = remember { mutableIntStateOf(-1) }
 
     val railLabel = stringResource(R.string.home_rail)
     val actions =
@@ -110,10 +117,17 @@ internal fun AlphabetRail(
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
     Box(
-        modifier.width(RailWidth + edgeTouch).fillMaxHeight().pointerInput(edgeTouch, rtl) {
+        modifier.width(Rail.WIDTH + edgeTouch).fillMaxHeight().pointerInput(edgeTouch, backStrip, rtl) {
             // Where the letters are in this box; the strip by the screen edge is the rest.
             val railStart = if (rtl) edgeTouch.toPx() else 0f
-            val railEnd = railStart + RailWidth.toPx()
+            val railEnd = railStart + Rail.WIDTH.toPx()
+            val strip = backStrip.toPx()
+
+            // Beside the letters, or in the system's Back strip, also on the letters' outer half (#112).
+            fun byEdge(x: Float): Boolean {
+                val inStrip = if (rtl) x < strip else x > size.width - strip
+                return x !in railStart..railEnd || inStrip
+            }
 
             fun update(position: Offset) {
                 val y = position.y
@@ -122,6 +136,7 @@ internal fun AlphabetRail(
                 val list = currentEntries
                 val index = Rail.nearestActive(Rail.indexAt(y, size.height.toFloat(), list.size), list) ?: return
                 val key = list[index].key
+                dragIndex.intValue = index
                 if (key != dragKey) {
                     if (dragKey != null) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                     dragKey = key
@@ -133,9 +148,9 @@ internal fun AlphabetRail(
                 down.consume()
                 dragKey = null
                 var at = down.position
-                if (down.position.x !in railStart..railEnd) {
-                    // Beside the letters, in the back-swipe strip by the screen edge (#84): nothing is selected on
-                    // down, so a swipe in from the edge stays the system's Back and doesn't flash the list of all apps.
+                if (byEdge(down.position.x)) {
+                    // In the back-swipe strip by the screen edge (#84, #112): nothing is selected on down, so a swipe
+                    // in from the edge stays the system's Back and doesn't flash the list of all apps.
                     while (true) {
                         val change =
                             awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
@@ -172,7 +187,7 @@ internal fun AlphabetRail(
         },
     ) {
         // The letters, where they always were; the strip beside them only takes touches.
-        Box(Modifier.align(Alignment.TopStart).width(RailWidth).fillMaxHeight()) {
+        Box(Modifier.align(Alignment.TopStart).width(Rail.WIDTH).fillMaxHeight()) {
             Column(
                 modifier =
                     Modifier
@@ -203,7 +218,9 @@ internal fun AlphabetRail(
                                     if (!dragging || reducedMotion) return@graphicsLayer
                                     val cell = if (entries.isEmpty()) 1f else height.toFloat() / entries.size
                                     val distance = (fingerY.floatValue / cell) - (index + 0.5f)
-                                    val scale = Rail.waveScale(distance)
+                                    // Stepped from the selected entry, the only one at the largest size (#113); the
+                                    // bend follows the finger smoothly.
+                                    val scale = Rail.waveScale(index - dragIndex.intValue)
                                     scaleX = scale
                                     scaleY = scale
                                     transformOrigin = TransformOrigin(1f, 0.5f)
@@ -284,7 +301,6 @@ internal fun rememberReducedMotion(): Boolean {
 }
 
 internal const val DEFAULT_LETTER_SP = 12f
-private val RailWidth = 40.dp
 private val WaveShift = 16.dp
 private val BubbleSize = 64.dp
 private val BubbleGap = 20.dp

@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -61,6 +62,7 @@ import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -90,6 +92,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.notifications.of
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutlineShape
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.DitheredSky
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
@@ -115,10 +118,11 @@ internal const val ALL_APPS = "all"
  *
  * The list shows the favorites. A rail letter shows every app, scrolled to that letter, with a back button; there
  * the list scrolls freely and swipes do nothing, until ★, the back button, a tap on empty space, Back or Home
- * ([resetKey] changes) go back to the favorites. "Search" opens the search with the keyboard, unless
- * [Gestures.showsSearchButton] hides it (#90); TalkBack then has a Search action. On the favorites, swipes up and
- * down and a long press on empty space do what [gestures] say; a swipe follows the finger and acts on release; an
- * upward swipe fades the search in as it fades home out (#86). Sideways swipes (#96) count only once [gestures] give
+ * ([resetKey] changes) go back to the favorites; a gesture can open that list too, at the top (#117). "Search" opens
+ * the search with the keyboard, unless [Gestures.showsSearchButton] hides it (#90); TalkBack then has a Search action.
+ * On the favorites, swipes up and down and a long press on empty space do what [gestures] say; a swipe follows the
+ * finger and acts on release; an upward swipe slides the search in with the finger as it fades home out (#86, #112),
+ * with a light tick once letting go opens it. Sideways swipes (#96) count only once [gestures] give
  * them an action, and only on the favorites, away from the screen edges' Back strips, the rail and the music
  * controls (which swipe aside themselves, #103).
  * [onOpenNotifications] opens the notification shade and returns false if it can't, then the search opens
@@ -176,6 +180,8 @@ fun HomeScreen(
      * used" mark (#93); null: no outline, the mark in the accent colour.
      */
     lastAppOutline: Color? = null,
+    /** The outline's corners: rounded like the icons' plate, or square (#112). */
+    lastAppOutlineShape: LastAppOutlineShape = LastAppOutlineShape.Rounded,
     /** Apps that open only after a short pause (#98), for their menu. */
     launchPauses: Set<AppKey> = emptySet(),
 ) {
@@ -196,6 +202,9 @@ fun HomeScreen(
     val threshold = with(LocalDensity.current) { SwipeDistance.toPx() }
     // Pulled far enough: letting go opens the search.
     val armed by remember { derivedStateOf { pull.value >= threshold } }
+    // A light tick as the pull gets there: "▲ LET GO" is under the thumb, the finger feels it instead (#112).
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(armed) { if (armed) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) }
     // A pull shows the search fading in, before it opens (#86).
     val pulling by remember { derivedStateOf { pull.value > 0f } }
     // How fast the finger went up when it let go of a swipe that opens the search, px/s (#87).
@@ -204,10 +213,12 @@ fun HomeScreen(
     val heldLift = remember { mutableFloatStateOf(0f) }
     val edge = PixelBuddyTheme.style.accent.copy(alpha = EDGE_ALPHA)
     val searching = view == SEARCH
-    // With gesture navigation, a swipe in from the right edge goes back: the letters stay out of that strip, so a
-    // finger on them can move left freely (#69); their touch area still reaches the screen edge (#84).
+    // With gesture navigation, a swipe in from the right edge goes back. The letters reach half into that strip, by
+    // the edge (#112); a touch there scrubs once it moves up or down, so the finger can then move left freely (#69).
+    // Their touch area reaches the screen edge (#84).
     val gestureEdge =
         WindowInsets.systemGestures.asPaddingValues().calculateEndPadding(LocalLayoutDirection.current)
+    val railInset = Rail.lettersInset(gestureEdge)
     // Once the search opens, the blocks finish rising from where the pull left them.
     val reveal = remember { Animatable(0f) }
     LaunchedEffect(searching) {
@@ -269,6 +280,7 @@ fun HomeScreen(
         when (gestures.action(gesture)) {
             GestureAction.Nothing -> Unit
             GestureAction.Search -> view = SEARCH
+            GestureAction.AllApps -> sectionStarts.keys.firstOrNull()?.let(showSection)
             GestureAction.Notifications -> if (!onOpenNotifications()) view = SEARCH
             GestureAction.Settings -> openSettings()
             GestureAction.Lock -> onLock()
@@ -332,6 +344,7 @@ fun HomeScreen(
                 lastAppOutline?.takeIf {
                     lastRow || (rowId.startsWith(FAVORITE_ROW) && app.key == lastApp?.key)
                 },
+            roundOutline = lastAppOutlineShape == LastAppOutlineShape.Rounded,
             showLabel = favoriteLabels || !rowId.startsWith(FAVORITE_ROW),
             menuOpen = rowId == menuRow,
             icon = icon,
@@ -436,10 +449,11 @@ fun HomeScreen(
                     Modifier
                         .safeDrawingPadding()
                         .graphicsLayer {
-                            // The panel glides and fades in as home lifts and fades out, mirrored.
+                            // The panel rises with the finger and fades in as home lifts and fades out, mirrored
+                            // (#112).
                             val covered = cover()
                             alpha = SearchTransition.searchAlpha(covered)
-                            translationY = (1f - covered) * PanelRise.toPx()
+                            translationY = SearchTransition.panelOffset(covered, threshold * SearchTransition.PULL_SPAN)
                         }
                         // Only shown by a pull: not there for TalkBack until it opens.
                         .then(if (searching) Modifier else Modifier.clearAndSetSemantics {}),
@@ -486,7 +500,8 @@ fun HomeScreen(
                     Modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, top = 32.dp, bottom = 16.dp),
                 ) { header() }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    Column(Modifier.fillMaxSize().padding(end = 40.dp + gestureEdge)) {
+                    // Up to the letters; the rows' own end padding keeps them off the letters.
+                    Column(Modifier.fillMaxSize().padding(end = railInset + Rail.WIDTH - 4.dp)) {
                         if (view == ALL_APPS) {
                             AllApps(
                                 home = home,
@@ -555,7 +570,8 @@ fun HomeScreen(
                         modifier = Modifier.align(Alignment.CenterEnd).padding(top = 8.dp, bottom = 8.dp),
                         letterSp = railLetterSp,
                         onlyWhileTouched = railOnlyWhileTouched,
-                        edgeTouch = 4.dp + gestureEdge,
+                        edgeTouch = railInset,
+                        backStrip = gestureEdge,
                     )
                 }
             }
@@ -670,6 +686,7 @@ private fun Modifier.verticalSwipes(swipes: () -> VerticalSwipes): Modifier =
         var total = 0f
         val threshold = SwipeDistance.toPx()
         val tracker = VelocityTracker()
+        val minVelocity = SwipeVelocity.toPx()
         // The tracker gets the down and the up too, as on the favorites: a finger that rests before it lifts has no
         // speed left. Without the up, it kept the speed of its last moves and a short flick held still acted (#87).
         detectDragGestures(
@@ -682,7 +699,7 @@ private fun Modifier.verticalSwipes(swipes: () -> VerticalSwipes): Modifier =
             onDragEnd = { up ->
                 tracker.addPointerInputChange(up)
                 val velocity = tracker.calculateVelocity().y
-                when (SearchTransition.swipeEnd(total, velocity, threshold, SWIPE_VELOCITY)) {
+                when (SearchTransition.swipeEnd(total, velocity, threshold, minVelocity)) {
                     SwipeEnd.Up -> swipes().onUp((-velocity).coerceAtLeast(0f))
                     SwipeEnd.Down -> swipes().onDown()
                     SwipeEnd.None -> swipes().onRelease()
@@ -712,6 +729,7 @@ private fun Modifier.sidewaysSwipes(
         var fromEdge = false
         val threshold = SwipeDistance.toPx()
         val tracker = VelocityTracker()
+        val minVelocity = SwipeVelocity.toPx()
         detectDragGestures(
             orientationLock = Orientation.Horizontal,
             onDragStart = { down, _, _ ->
@@ -723,7 +741,7 @@ private fun Modifier.sidewaysSwipes(
             },
             onDragEnd = { up ->
                 tracker.addPointerInputChange(up)
-                if (!fromEdge) onSwipe(SideSwipes.end(total, tracker.calculateVelocity().x, threshold, SWIPE_VELOCITY))
+                if (!fromEdge) onSwipe(SideSwipes.end(total, tracker.calculateVelocity().x, threshold, minVelocity))
             },
         ) { change, dragAmount ->
             change.consume()
@@ -741,7 +759,8 @@ private fun Modifier.sidewaysSwipes(
 private fun rememberOverscrollSwipes(swipes: () -> VerticalSwipes): NestedScrollConnection {
     val current by rememberUpdatedState(swipes)
     val threshold = with(LocalDensity.current) { SwipeDistance.toPx() }
-    return remember(threshold) {
+    val minVelocity = with(LocalDensity.current) { SwipeVelocity.toPx() }
+    return remember(threshold, minVelocity) {
         object : NestedScrollConnection {
             // How far the finger went past the end of the list in this gesture, net (finger up = negative y). A
             // held finger trembles in both directions; resetting on every turn made the pull snap back.
@@ -773,7 +792,7 @@ private fun rememberOverscrollSwipes(swipes: () -> VerticalSwipes): NestedScroll
                     if (scrolled) {
                         SwipeEnd.None
                     } else {
-                        SearchTransition.swipeEnd(pulled, available.y, threshold, SWIPE_VELOCITY)
+                        SearchTransition.swipeEnd(pulled, available.y, threshold, minVelocity)
                     }
                 when (end) {
                     SwipeEnd.Up -> current().onUp((-available.y).coerceAtLeast(0f))
@@ -830,11 +849,13 @@ private fun BottomButton(
 
 private val SwipeDistance = 64.dp
 
-/** A swipe let go quicker than this, px/s, acts like a long one: on home (#87) and on the media row (#103). */
-internal const val SWIPE_VELOCITY = 1500f
+/**
+ * A swipe let go quicker than this a second acts like a long one: on home (#87) and on the media row (#103). In dp,
+ * so it is the same on every screen; it was 1500 px/s, about 570 dp/s on the S24 (#112).
+ */
+internal val SwipeVelocity = 500.dp
 
-/** The search glides in from this far below while home lifts by as much, mirrored (#86). */
-private val PanelRise = 24.dp
+/** Home lifts by this much as the search rises over it (#86). */
 private val HomeLift = 24.dp
 private const val EDGE_ALPHA = 0.7f
 private val SearchScrim = PixelBuddyColors.Navy.copy(alpha = 0.82f)
@@ -859,6 +880,7 @@ private fun AppEntry(
     hidden: Boolean = false,
     note: String? = null,
     outline: Color? = null,
+    roundOutline: Boolean = true,
     pause: Boolean = false,
 ) {
     AppRow(
@@ -867,6 +889,7 @@ private fun AppEntry(
         hidden = hidden,
         note = note,
         outline = outline,
+        roundOutline = roundOutline,
         icon = { icon(app) },
         onClick = { from -> onAppClick(app, from) },
         onLongClick = { onMenu(app) },
@@ -914,6 +937,8 @@ private fun AppRow(
     note: String? = null,
     /** A frame around the icon in this colour, also for the [note] (#93); null for none. */
     outline: Color? = null,
+    /** The frame's corners are rounded like the icon's plate (#112), else square. */
+    roundOutline: Boolean = true,
 ) {
     // Where the icon is, so the app can open out of it.
     var iconBounds by remember { mutableStateOf<IntRect?>(null) }
@@ -957,22 +982,26 @@ private fun AppRow(
         Box(
             Modifier
                 .onGloballyPositioned { iconBounds = it.boundsInWindow().roundToIntRect() }
-                .then(if (outline != null) Modifier.pixelOutline(outline) else Modifier),
+                .then(if (outline != null) Modifier.pixelOutline(outline, roundOutline) else Modifier),
         ) {
             icon()
             // On the icon's top-right corner (#92), inside the last app's outline if it has one (#93): that frame
-            // is 2 dp further out, so the dot sits in its corner. Still within the row's padding.
-            if (notifications > 0) NotificationDot(Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp))
+            // is 2 dp further out, so the dot sits in its corner; a rounded one has no corner there, so the dot sits
+            // on its curve (#112). Still within the row's padding.
+            val dotOut = if (outline != null && roundOutline) 4.dp else 2.dp
+            if (notifications > 0) NotificationDot(Modifier.align(Alignment.TopEnd).offset(x = dotOut, y = -dotOut))
         }
-        val style = PixelText.body
         val badge = SpanStyle(color = PixelBuddyTheme.style.accent, fontSize = PixelText.small.fontSize)
         val matched = SpanStyle(color = PixelBuddyTheme.style.accent)
         if (showLabel) {
-            BasicText(
-                text =
+            NameWithBadges(
+                name =
                     buildAnnotatedString {
                         append(app.label)
                         highlight.forEach { addStyle(matched, it.first, it.last + 1) }
+                    },
+                badges =
+                    buildAnnotatedString {
                         if (!app.isMainProfile) {
                             withStyle(badge) { append("  $workLabel") }
                         }
@@ -981,8 +1010,6 @@ private fun AppRow(
                         }
                         note?.let { withStyle(badge.copy(color = outline ?: badge.color)) { append("  $it") } }
                     },
-                style = style,
-                maxLines = 1,
                 modifier = Modifier.weight(1f, fill = false),
             )
         }

@@ -1,5 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
 import kotlin.math.PI
 import kotlin.math.abs
@@ -57,20 +59,37 @@ internal object Rail {
     }
 
     /**
-     * Magnification of an entry [distance] cells away from the finger: a stepped wave (×2, ×1.5, ×1.25) like
-     * pixel sprites, flat without motion.
+     * Magnification of an entry [cells] entries away from the selected one: a stepped wave (×2, ×1.5, ×1.25) like
+     * pixel sprites, flat without motion. In whole entries from the selection, so only the selected letter is at
+     * the largest size: measured from the finger, the letter under it and its neighbour on the finger's side were
+     * both less than a cell away, and both at ×2 (#113).
      */
     fun waveScale(
-        distance: Float,
+        cells: Int,
         reducedMotion: Boolean = false,
     ): Float =
         when {
             reducedMotion -> 1f
-            abs(distance) < 1f -> 2f
-            abs(distance) < 2f -> 1.5f
-            abs(distance) < 3f -> 1.25f
+            cells == 0 -> 2f
+            abs(cells) == 1 -> 1.5f
+            abs(cells) == 2 -> 1.25f
             else -> 1f
         }
+
+    /**
+     * How far from the screen edge the letters end, with the system's Back strip [backStrip] wide there (0 with
+     * 3-button navigation) (#112): their centres on the strip's inner edge, so half of each letter reaches into it and
+     * the letters sit by the edge, but never closer than [MIN_INSET]. A touch that starts in the strip selects only
+     * once it moves up or down or lifts, as beside the letters (#84): a sideways swipe there stays Back, and once a
+     * touch moved up or down first, the system's Back lets go of it, so the finger can still move left (#69).
+     */
+    fun lettersInset(backStrip: Dp): Dp = maxOf(MIN_INSET, backStrip - WIDTH / 2)
+
+    /** The width of the letters' column. */
+    val WIDTH: Dp = 40.dp
+
+    /** The letters keep at least this far from the screen edge. */
+    val MIN_INSET: Dp = 4.dp
 
     /** How many cells above and below the finger the rail bends. */
     const val BEND_CELLS = 6f

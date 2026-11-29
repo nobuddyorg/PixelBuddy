@@ -283,6 +283,7 @@ fun HomeRoute(
             lastApp = home.last.takeIf { appearance.lastApp != LastAppPlacement.Off },
             lastAppOnTop = appearance.lastApp == LastAppPlacement.Top,
             lastAppOutline = appearance.lastAppOutline.argb?.let(::Color),
+            lastAppOutlineShape = appearance.lastAppOutlineShape,
             onOpenNotifications = context::expandNotificationShade,
             onLock = {
                 if (screenLock?.lock() != true) {
