@@ -7,8 +7,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -606,12 +607,17 @@ private fun Modifier.verticalSwipes(swipes: () -> VerticalSwipes): Modifier =
         var total = 0f
         val threshold = SwipeDistance.toPx()
         val tracker = VelocityTracker()
-        detectVerticalDragGestures(
-            onDragStart = {
+        // The tracker gets the down and the up too, as on the favorites: a finger that rests before it lifts has no
+        // speed left. Without the up, it kept the speed of its last moves and a short flick held still acted (#87).
+        detectDragGestures(
+            orientationLock = Orientation.Vertical,
+            onDragStart = { down, _, _ ->
                 total = 0f
                 tracker.resetTracking()
+                tracker.addPointerInputChange(down)
             },
-            onDragEnd = {
+            onDragEnd = { up ->
+                tracker.addPointerInputChange(up)
                 val velocity = tracker.calculateVelocity().y
                 when (SearchTransition.swipeEnd(total, velocity, threshold, SWIPE_VELOCITY)) {
                     SwipeEnd.Up -> swipes().onUp((-velocity).coerceAtLeast(0f))
@@ -620,13 +626,12 @@ private fun Modifier.verticalSwipes(swipes: () -> VerticalSwipes): Modifier =
                 }
             },
             onDragCancel = { swipes().onRelease() },
-            onVerticalDrag = { change, dragAmount ->
-                change.consume()
-                tracker.addPointerInputChange(change)
-                total += dragAmount
-                swipes().onPull(-total)
-            },
-        )
+        ) { change, dragAmount ->
+            change.consume()
+            tracker.addPointerInputChange(change)
+            total += dragAmount.y
+            swipes().onPull(-total)
+        }
     }
 
 /**

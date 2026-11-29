@@ -1512,6 +1512,38 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `a quick flick on the header that rests before it lifts springs back`() {
+        show(favorites = favorites)
+        val button = searchButton().fetchSemanticsNode().boundsInRoot
+
+        compose.onRoot().performTouchInput {
+            down(Offset(centerX, height * 0.12f))
+            repeat(3) { moveBy(Offset(0f, -40f)) }
+            // The finger rests: it has no speed left when it lifts.
+            advanceEventTime(300)
+            up()
+        }
+
+        searchField().assertDoesNotExist()
+        assertEquals(button, searchButton().fetchSemanticsNode().boundsInRoot)
+    }
+
+    @Test
+    fun `a quick flick down on the header that rests before it lifts doesn't pull the shade`() {
+        var pulled = 0
+        show(favorites = favorites, onSwipeDown = { pulled++ > -1 })
+
+        compose.onRoot().performTouchInput {
+            down(Offset(centerX, height * 0.06f))
+            repeat(3) { moveBy(Offset(0f, 40f)) }
+            advanceEventTime(300)
+            up()
+        }
+
+        assertEquals(0, pulled)
+    }
+
+    @Test
     fun `after a quick flick the search rises at the finger's speed`() {
         show(favorites = favorites)
 
