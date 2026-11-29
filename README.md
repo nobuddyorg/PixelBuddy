@@ -70,7 +70,8 @@ as they are. It only replaces the look of the home screen and the app list, and 
   music controls to go straight to their settings.
 - **Extras (all off until you turn them on):** notification dots on the app icons, with the newest in the app's menu,
   music controls, your next calendar event, one widget, double tap to lock the screen, swipe sideways to open an app
-  you choose, a short breathing pause before chosen apps open, daily time limits for apps you choose.
+  you choose, a short breathing pause before chosen apps open, daily time limits for apps you choose, a focus mode
+  that pauses distracting apps for a while or on a schedule, with a pixel countdown.
 - **Private by design:** no tracking, no ads, no accounts. The only network access is the optional weather. Details in
   [PRIVACY.md](PRIVACY.md).
 - **Light on the battery:** no background work, no services running when you don't look at it.
@@ -168,6 +169,8 @@ The most important gestures:
 | Open an app with a pause | A few seconds to breathe, then ► Open or ◄ Cancel. Only when opened from PixelBuddy (also by a gesture, a shortcut or the notification in the app's menu), not from Android's notification shade (opt-in per app, Settings → Pause before opening) |
 | A bar on an app's icon | Its daily time limit is half used; the bar drains, red in the last quarter. Once the time is up the icon turns grey and opening it from PixelBuddy asks "Open anyway?" first, or only greys it if you choose. A launcher can't stop an app opened elsewhere (opt-in, Settings → Time limits) |
 | "Usage access missing" below the date | Time limits are on without Android's usage access: tap to allow it |
+| A pixel countdown below the date | Focus mode is on: the apps you chose are hidden, greyed out or ask first until it ends. Started for 25 min to 4 h, or by up to three weekday schedules (opt-in, Settings → Focus mode) |
+| Tap the focus countdown | End focus early, after a 10-second wait you can still call off; long-press it for its settings |
 | The sky | Pixel clouds drift, stars twinkle and the moon shows its real phase. Lively, now and then a shooting star, a satellite or an aurora at night, birds and a balloon, blimp or paper plane by day, and a rare UFO that zips away when you tap it; with the weather on, its rain, snow, lightning, fog or a rainbow; and the season's leaves, snowflakes or fireflies. Each can be turned off. Only while you look at home (opt-in, Settings → Colours & effects) |
 | Sizes, gaps and text colours | Exact to the dp: clock, text, icons, alphabet, margins and gaps, and the colours of the text and the clock (opt-in, Settings → Advanced) |
 
@@ -176,7 +179,8 @@ notifications, the settings or an app you choose, or lock the screen: Settings �
 while no gesture opens the search) and what the search finds besides apps (shortcuts, settings pages, contacts, the
 web) are under Settings → Search on home. Sideways swipes work on the favorites, not from the screen edges (that's
 Android's Back). Locking the screen needs PixelBuddy's lock service, an accessibility service that does nothing else
-(see [PRIVACY.md](PRIVACY.md)).
+(see [PRIVACY.md](PRIVACY.md)). Focus mode, like the pause before opening, only works where PixelBuddy opens apps (home,
+the list, the search, gestures, shortcuts): notifications, widgets, recent apps and other home apps still open them.
 
 </details>
 

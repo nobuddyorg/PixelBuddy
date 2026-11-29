@@ -121,6 +121,28 @@ class AppRepositoryTest {
         }
 
     @Test
+    fun `without some apps they are nowhere on home, not as the last app either (#95)`() {
+        val (maps, bahn, game) = listOf(app("Maps"), app("Bahn"), app("Game"))
+        val sorted = AppSorter(Locale.GERMANY).sort(listOf(maps, bahn, game))
+        val home =
+            HomeApps(
+                favorites = listOf(maps, bahn),
+                apps = sorted.filter { it.app != game },
+                hidden = sorted.filter { it.app == game },
+                last = maps,
+            )
+
+        val focused = home.without(setOf(maps.key, game.key))
+
+        assertEquals(listOf(bahn), focused.favorites)
+        assertEquals(listOf("Bahn"), focused.apps.map { it.app.label })
+        assertEquals(emptyList(), focused.hidden)
+        assertEquals(null, focused.last)
+        assertEquals(maps, home.without(setOf(bahn.key)).last)
+        assertTrue(home.without(emptySet()) === home)
+    }
+
+    @Test
     fun `renamed apps show and sort by their new name everywhere, and keep their own (#99)`() =
         runTest {
             val (bahn, maps, zug) = listOf(app("Bahn"), app("Maps"), app("Zug"))

@@ -115,4 +115,7 @@ and CI shows the size in the job summary. It was the measured size plus about 20
 2,781,900 for the complete MVP (#15). The features after the MVP (#81 to #110: moving sky, notification access,
 gestures, launch pause, rename, settings in sections with a search, advanced settings) brought the release APK to
 3,396,932 bytes, almost all of it code (`classes.dex` is stored uncompressed for faster loading). The budget is now
-3,500,000 bytes, the "under 3.5 MB" the README promises. Raise it only on purpose, in its own commit with the reason.
+3,500,000 bytes, the "under 3.5 MB" the README promises. Time limits (#97) and focus mode (#95) took it to
+3,525,308 bytes. Keeping only the English and German resources (`localeFilters` in `app/build.gradle.kts`) then
+dropped the libraries' strings in about 85 other languages and brought it down to 3,240,400 bytes. Raise the budget only
+on purpose, in its own commit with the reason.

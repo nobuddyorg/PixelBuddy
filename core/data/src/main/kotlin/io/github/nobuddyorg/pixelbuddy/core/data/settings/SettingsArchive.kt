@@ -152,8 +152,8 @@ object SettingsArchive {
 
     /**
      * The settings to store for [archive], replacing [current]: the archive's pictures go into [images] (decoded
-     * again, so they get this phone's names), apps it refers to wait for their install, and the setup stays as it
-     * is. Overrides whose picture is missing or broken use the app's icon. Blocking.
+     * again, so they get this phone's names), apps it refers to wait for their install, and the setup and a focus that
+     * is on stay as they are. Overrides whose picture is missing or broken use the app's icon. Blocking.
      */
     fun restore(
         archive: Archive,
@@ -173,6 +173,8 @@ object SettingsArchive {
             waitingApps = imported.appKeys,
             // A widget only exists on the phone it was added on: this phone keeps its own, in the imported place.
             widget = current.widget.copy(below = imported.widget.below),
+            // A focus that is on belongs to this phone (#95): an import neither starts nor ends it.
+            focus = imported.focus.withRunning(current.focus),
         )
     }
 

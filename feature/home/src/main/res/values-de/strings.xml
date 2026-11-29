@@ -88,6 +88,26 @@
     <string name="home_duration_hours_minutes">%1$d Std. %2$d Min.</string>
     <string name="home_usage_access_missing">Zugriff auf Nutzungsdaten fehlt: Tippen, um ihn zu erlauben</string>
     <string name="home_usage_access_open">Einstellungen für Zeitlimits öffnen</string>
+    <string name="home_focus_title">Fokusmodus</string>
+    <string name="home_focus_until">Fokus bis %1$s</string>
+    <plurals name="home_focus_description">
+        <item quantity="one">Fokusmodus bis %1$s, noch %2$d Minute</item>
+        <item quantity="other">Fokusmodus bis %1$s, noch %2$d Minuten</item>
+    </plurals>
+    <string name="home_focus_end_early">Fokus früher beenden</string>
+    <plurals name="home_focus_paused_count">
+        <item quantity="one">%1$d App bis %2$s pausiert</item>
+        <item quantity="other">%1$d Apps bis %2$s pausiert</item>
+    </plurals>
+    <string name="home_focus_end">Fokus beenden</string>
+    <string name="home_focus_keep">Dranbleiben</string>
+    <string name="home_focus_ending">Fokus endet in %1$d s</string>
+    <string name="home_focus_paused">Pausiert</string>
+    <string name="home_focus_paused_app">%1$s, im Fokus pausiert</string>
+    <string name="home_focus_paused_toast">%1$s ist bis %2$s pausiert</string>
+    <string name="home_focus_ask">%1$s ist bis %2$s pausiert. Trotzdem öffnen?</string>
+    <string name="home_focus_open_anyway">Trotzdem öffnen</string>
+    <string name="home_focus_favorites_paused">Deine Favoriten sind im Fokus pausiert.</string>
     <string name="home_menu_hide">Ausblenden</string>
     <string name="home_menu_unhide">Wieder einblenden</string>
     <string name="home_hidden_app">Ausgeblendet</string>
@@ -162,5 +182,5 @@
     <string name="page_developer">Entwickleroptionen</string>
     <string name="page_developer_keywords">debugging, usb-debugging</string>
     <string name="page_pixelbuddy">PixelBuddy-Einstellungen</string>
-    <string name="page_pixelbuddy_keywords">launcher, startbildschirm, hintergrund, symbole</string>
+    <string name="page_pixelbuddy_keywords">launcher, startbildschirm, hintergrund, symbole, fokus</string>
 </resources>

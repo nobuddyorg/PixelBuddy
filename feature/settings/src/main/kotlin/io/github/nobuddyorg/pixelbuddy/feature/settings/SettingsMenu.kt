@@ -19,7 +19,7 @@ internal enum class SettingsSection(
     /** What home shows besides the clock. */
     Home(R.string.section_home),
 
-    /** What home does: gestures, the search, and later focus mode (#95), time limits (#97) and cartridges (#102). */
+    /** What home does: gestures, the search, focus mode (#95), time limits (#97) and later cartridges (#102). */
     Behaviour(R.string.section_behaviour),
 
     /** Everything around PixelBuddy itself. */
@@ -249,6 +249,13 @@ internal val SettingsMenu: List<SettingsEntry> =
             keywords = R.string.keywords_launch_pause,
             settings = listOf(R.string.launch_pause_length),
         ) { state -> launchPauseSummary(state.settings.launchPause) },
+        SettingsEntry(
+            page = SettingsPage.Focus,
+            section = SettingsSection.Behaviour,
+            keywords = R.string.keywords_focus,
+            settings = listOf(R.string.focus_behavior, R.string.focus_start),
+            subPages = listOf(SettingsPage.FocusApps, SettingsPage.FocusSchedules),
+        ) { state -> focusSummary(state.settings.focus, state.focusUntil) },
         SettingsEntry(
             page = SettingsPage.TimeLimits,
             section = SettingsSection.Behaviour,

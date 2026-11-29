@@ -29,6 +29,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -56,7 +57,10 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSource
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
+import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusBehavior
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
@@ -78,7 +82,9 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowToast
 import java.io.File
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -158,6 +164,7 @@ class TimeLimitTest {
         icon: @Composable (LauncherApp) -> Unit = { AppIcon(it, icons, IconPreset.Default.style) },
         lastApp: LauncherApp? = null,
         notifications: List<AppNotification> = emptyList(),
+        paused: Set<AppKey> = emptySet(),
     ) = compose.setContent {
         HomeScreen(
             home = HomeApps(favorites, AppSorter(Locale.GERMANY).sort(favorites + listOfNotNull(lastApp))),
@@ -170,6 +177,7 @@ class TimeLimitTest {
             lastAppOutline = PixelBuddyColors.HpLow,
             notifications = notifications,
             limits = limits,
+            paused = paused,
         )
     }
 
@@ -255,6 +263,33 @@ class TimeLimitTest {
         assertTrue(middle.red < 0.4f && abs(middle.red - middle.green) < 0.1f, "$middle")
         assertNotEquals(PixelBuddyColors.Text, up[28, 104])
         assertTrue(up[28, 104].red < 0.2f, "${up[28, 104]}")
+    }
+
+    @Test
+    fun `paused by a focus too, an app keeps its time bar and greys out only once (#95)`() {
+        showHome(
+            mapOf(
+                maps.key to state(minutes(30)),
+                signal.key to state(minutes(30)),
+                firefox.key to state(minutes(20)),
+            ),
+            icon = redIcon,
+            paused = setOf(signal.key, firefox.key),
+        )
+
+        // Up and paused: as grey as up alone, not faded twice.
+        val up = iconPixels("Maps")[63, 50]
+        val both = iconPixels("Signal")[63, 50]
+        assertTrue(abs(up.red - both.red) < 0.05f && abs(up.green - both.green) < 0.05f, "$up $both")
+        // Paused with time left: grey, and the bar over it in its own colour.
+        val paused = iconPixels("Firefox")
+        val middle = paused[63, 50]
+        assertTrue(middle.red < 0.4f && abs(middle.red - middle.green) < 0.1f, "$middle")
+        assertEquals(PixelBuddyColors.Text, paused[28, 104])
+        // TalkBack hears both.
+        compose.onNodeWithContentDescription("Signal, paused for focus").assert(hasState("Daily limit reached"))
+        val tenLeft = hasState("10 min of 30 min left today")
+        compose.onNodeWithContentDescription("Firefox, paused for focus").assert(tenLeft)
     }
 
     @Test
@@ -366,6 +401,8 @@ class TimeLimitTest {
         gestures: Gestures = Gestures(),
         lifecycle: LifecycleOwner? = null,
         onOpenSettingsAt: (HomeSettingsPage) -> Unit = {},
+        focus: FocusSettings = FocusSettings(),
+        clock: Clock? = null,
     ): SettingsRepository {
         val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
         runBlocking {
@@ -375,6 +412,7 @@ class TimeLimitTest {
                     favorites = listOf(maps.key, signal.key),
                     timeLimits = limited.timeLimits.copy(enabled = enabled, atLimit = atLimit),
                     gestures = gestures,
+                    focus = focus,
                 )
             }
             if (pause) settings.setLaunchPause(signal.key, on = true)
@@ -390,6 +428,7 @@ class TimeLimitTest {
                     resetKey = resetKey,
                     onOpenSettingsAt = onOpenSettingsAt,
                     appUsage = usage,
+                    clock = clock,
                 )
             }
         }
@@ -398,6 +437,15 @@ class TimeLimitTest {
     }
 
     private fun asks() = compose.onAllNodes(hasPaneTitle("Time's up for Signal")).fetchSemanticsNodes().isNotEmpty()
+
+    // Monday 30 November 2026, 10:00 in UTC, for focus mode (#95).
+    private val focusClock = MutableClock(Instant.parse("2026-11-30T10:00:00Z"))
+
+    /** Signal paused by a focus for an hour from now (#95), as [behavior] says. */
+    private fun focusing(behavior: FocusBehavior) =
+        FocusMode.start(FocusSettings(apps = setOf(signal.key), behavior = behavior), focusClock.instant(), 60)
+
+    private fun focusAsks() = compose.onAllNodes(hasPaneTitle("Focus mode")).fetchSemanticsNodes().isNotEmpty()
 
     /** Waits until home knows Signal's time is up. */
     private fun waitForTheLimit() =
@@ -482,6 +530,61 @@ class TimeLimitTest {
         compose.onNodeWithText("► Open Signal").performClick()
 
         assertEquals(listOf("Signal"), source.started)
+    }
+
+    @Test
+    fun `paused by a focus that asks first, it asks once, past Open anyway straight to the pause (#95)`() {
+        val source = RecordingSource()
+        showRoute(source = source, pause = true, focus = focusing(FocusBehavior.Ask), clock = focusClock)
+        waitForTheLimit()
+        // Both show: TalkBack hears the focus with the name and the limit as its state.
+        compose
+            .onNodeWithContentDescription("Signal, paused for focus")
+            .assert(hasState("Daily limit reached"))
+
+        // Focus mode asks first; kept focusing, the limit doesn't ask after it.
+        compose.onNodeWithContentDescription("Signal, paused for focus").performClick()
+        compose.waitUntil { focusAsks() }
+        assertFalse(asks())
+        compose.onNodeWithText("► Keep focusing").performClick()
+        compose.waitUntil { !focusAsks() }
+        assertFalse(asks())
+        assertEquals(emptyList(), source.started)
+
+        // Opened anyway past the focus, that was the one question: the pause before opening (#98) comes next.
+        compose.onNodeWithContentDescription("Signal, paused for focus").performClick()
+        compose.waitUntil { focusAsks() }
+        compose.onNodeWithText("► Open anyway").performClick()
+        compose.waitUntil { compose.onAllNodesWithText("Take a breath.").fetchSemanticsNodes().isNotEmpty() }
+        assertFalse(asks())
+        assertEquals(emptyList(), source.started)
+        compose.mainClock.advanceTimeBy(5_500)
+        compose.onNodeWithText("► Open Signal").performClick()
+
+        assertEquals(listOf("Signal"), source.started)
+        assertFalse(asks())
+    }
+
+    @Test
+    fun `kept shut by a focus, it never gets as far as its limit (#95)`() {
+        val source = RecordingSource()
+        showRoute(source = source, focus = focusing(FocusBehavior.GreyOut), clock = focusClock)
+        waitForTheLimit()
+
+        compose.onNodeWithContentDescription("Signal, paused for focus").performClick()
+
+        compose.waitUntil { ShadowToast.getTextOfLatestToast()?.startsWith("Signal is paused until 11:00") == true }
+        assertFalse(asks())
+        assertEquals(emptyList(), source.started)
+        // Once the focus is over, its limit asks again.
+        focusClock.instant = Instant.parse("2026-11-30T11:01:00Z")
+        context.sendBroadcast(Intent(Intent.ACTION_TIME_TICK))
+        compose.waitUntil {
+            compose.onAllNodesWithContentDescription("Signal, paused for focus").fetchSemanticsNodes().isEmpty()
+        }
+        tapSignal()
+        compose.waitUntil { asks() }
+        assertEquals(emptyList(), source.started)
     }
 
     @Test

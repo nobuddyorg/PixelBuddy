@@ -22,15 +22,17 @@ import java.time.LocalDateTime
 
 /**
  * The current minute, updated by `ACTION_TIME_TICK` only while home is visible (started); no background work.
- * Time, time-zone and 12/24 h changes also refresh it.
+ * Time, time-zone and 12/24 h changes also refresh it. Without a [clock], the phone's, in the time zone it has at
+ * that moment.
  */
 @Composable
-fun rememberCurrentTime(clock: Clock = Clock.systemDefaultZone()): State<LocalDateTime> {
+fun rememberCurrentTime(clock: Clock? = null): State<LocalDateTime> {
     val context = LocalContext.current
-    val state = remember { mutableStateOf(LocalDateTime.now(clock)) }
+    val now = { if (clock == null) LocalDateTime.now() else LocalDateTime.now(clock) }
+    val state = remember { mutableStateOf(now()) }
     LifecycleStartEffect(clock) {
-        state.value = LocalDateTime.now(clock)
-        val receiver = register(context, TIME_EVENTS) { state.value = LocalDateTime.now(clock) }
+        state.value = now()
+        val receiver = register(context, TIME_EVENTS) { state.value = now() }
         onStopOrDispose { context.unregisterReceiver(receiver) }
     }
     return state

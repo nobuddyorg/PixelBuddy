@@ -39,6 +39,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReport
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReportStore
 import io.github.nobuddyorg.pixelbuddy.core.data.donations.CoffeeShop
 import io.github.nobuddyorg.pixelbuddy.core.data.donations.Donations
+import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
+import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusText
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.CustomIconStore
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.lock.ScreenLock
@@ -72,7 +74,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.time.Clock
 import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
 import android.provider.Settings as AndroidSettings
 
 /**
@@ -126,6 +131,8 @@ fun SettingsRoute(
     /** How long apps were used today, for the time limits (#97); without it, they aren't offered. */
     appUsage: AppUsage? = null,
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /** The time and its zone, for tests; null for the phone's. */
+    clock: Clock? = null,
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current
@@ -183,6 +190,9 @@ fun SettingsRoute(
             usageAccess = appUsage?.hasAccess() == true
         }
     }
+    // Whether a focus is on (#95) is judged anew whenever the settings show, besides each change and page.
+    var shows by remember { mutableIntStateOf(0) }
+    LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { shows++ } }
     var calendarDenied by remember { mutableStateOf(false) }
     var calendarReload by remember { mutableIntStateOf(0) }
     val enableCalendar =
@@ -292,6 +302,21 @@ fun SettingsRoute(
         return
     }
     val weather = current.weather
+    val locale = LocalConfiguration.current.locales[0]
+    // No ticking while the settings show: a focus that ends meanwhile unlocks with the next change, page or visit.
+    // The apps and schedules pages judge it once per visit: a focus that a change there starts (an app chosen, or a
+    // schedule switched on, in a schedule's time) doesn't lock them mid-edit, so the next app or a mistaken switch can
+    // still be set. The focus page and the main page lock at once.
+    val editsFocus = page == SettingsPage.FocusApps || page == SettingsPage.FocusSchedules
+    val focusUntil =
+        remember(current.focus.takeUnless { editsFocus }, current.appearance.clockFormat, page, shows, locale) {
+            val now = clock?.instant() ?: Instant.now()
+            val zone = clock?.zone ?: ZoneId.systemDefault()
+            FocusMode.at(current.focus, now, zone)?.let { running ->
+                val is24Hour = current.appearance.clockFormat.is24Hour(systemIs24Hour)
+                FocusText.until(running.end, now, zone, is24Hour, locale)
+            }
+        }
 
     when (page) {
         SettingsPage.WeatherPlace -> {
@@ -540,7 +565,7 @@ fun SettingsRoute(
                 WeatherOptions(
                     settings = weather,
                     tapAppLabel = weather.tapApp?.let { key -> allApps.firstOrNull { it.key == key }?.label },
-                    systemFahrenheit = TemperatureUnit.System.isFahrenheit(LocalConfiguration.current.locales[0]),
+                    systemFahrenheit = TemperatureUnit.System.isFahrenheit(locale),
                     locationAccess = locationAccess,
                     locationDenied = locationDenied,
                 ),
@@ -571,6 +596,7 @@ fun SettingsRoute(
                     null -> null
                 },
             query = query,
+            focusUntil = focusUntil,
         )
 
     Box(modifier) {
@@ -748,6 +774,11 @@ fun SettingsRoute(
                         confirmingReset = true
                     }
 
+                    is SettingsAction.StartFocus -> {
+                        val now = clock?.instant() ?: Instant.now()
+                        onUpdate { it.copy(focus = FocusMode.start(it.focus, now, action.minutes)) }
+                    }
+
                     is SettingsAction.OpenReport -> {
                         openId = action.id
                     }
@@ -841,6 +872,7 @@ fun SettingsRoute(
                                         iconOverrides = archive.settings.iconOverrides.map { it.copy(image = null) },
                                         setup = current.setup,
                                         waitingApps = archive.settings.appKeys,
+                                        focus = archive.settings.focus.withRunning(current.focus),
                                     )
                             }
                         onUpdate { now -> restored.copy(setup = now.setup) }

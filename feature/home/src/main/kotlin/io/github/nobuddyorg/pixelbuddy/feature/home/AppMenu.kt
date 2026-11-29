@@ -160,12 +160,7 @@ internal fun AppMenu(
         Column(
             modifier =
                 Modifier
-                    .padding(end = ShadowOffset, bottom = ShadowOffset)
-                    .drawBehind {
-                        val offset = ShadowOffset.toPx()
-                        drawRect(PixelBuddyColors.Shadow, topLeft = Offset(offset, offset), size = size)
-                    }.background(MenuBackground)
-                    .border(3.dp, PixelBuddyColors.Text)
+                    .pixelPanel()
                     .semantics { paneTitle = app.label }
                     .widthIn(min = 220.dp)
                     .width(IntrinsicSize.Max)
@@ -328,6 +323,15 @@ private fun MenuDivider() {
 
 internal val ShadowOffset = 4.dp
 internal val MenuBackground = Color(0xFF0D0F24)
+
+/** The menu's look: dark, a light pixel frame and a hard shadow at its bottom right, also for focus mode's (#95). */
+internal fun Modifier.pixelPanel(): Modifier =
+    padding(end = ShadowOffset, bottom = ShadowOffset)
+        .drawBehind {
+            val offset = ShadowOffset.toPx()
+            drawRect(PixelBuddyColors.Shadow, topLeft = Offset(offset, offset), size = size)
+        }.background(MenuBackground)
+        .border(3.dp, PixelBuddyColors.Text)
 
 /** Below the anchor if it fits, otherwise above it; always inside the window. */
 internal object BelowOrAboveAnchor : PopupPositionProvider {

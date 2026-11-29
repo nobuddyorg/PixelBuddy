@@ -32,6 +32,7 @@ class SettingsActivityTest {
                 SettingsPage.Calendar,
                 SettingsPage.Notifications,
                 SettingsPage.TimeLimits,
+                SettingsPage.Focus,
             ),
             pages,
         )

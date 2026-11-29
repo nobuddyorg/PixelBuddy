@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -143,7 +144,10 @@ internal const val ALL_APPS = "all"
  * icon greyed out once it is up; asking before they open is the caller's too. TalkBack always offers opening the
  * settings, and locking when a gesture locks. The theme's moving sky (#81) moves over the sky while home shows the
  * favorites and stops while the search, the list of all apps, a menu or something else ([covered]) lies over it.
- * The one touch it takes is a tap on its rare saucer, which zips away; any other tap does what it always did.
+ * The one touch it takes is a tap on its rare saucer, which zips away; any other tap does what it always did. Apps
+ * [paused] by a focus (#95) stay where they are, grey and marked, without their notification dot; a tap on one goes to
+ * [onAppClick] like any other, which keeps it shut, so the search stays open, until a new [closeSearch] says it was
+ * opened anyway. While a focus hides every favorite, [favoritesPaused] says so in their place.
  */
 @Composable
 fun HomeScreen(
@@ -156,8 +160,11 @@ fun HomeScreen(
     gestures: Gestures = Gestures(),
     onOpenNotifications: () -> Boolean = { false },
     onLock: () -> Unit = {},
-    /** The app a gesture opens (#96) isn't there: uninstalled, disabled or not installed yet after an import. */
-    onMissingApp: () -> Unit = {},
+    /**
+     * The app a gesture opens (#96) isn't there: uninstalled, disabled, not installed yet after an import, or hidden
+     * by a focus (#95). Its key, if the gesture has one.
+     */
+    onMissingApp: (AppKey?) -> Unit = {},
     header: @Composable () -> Unit = {},
     icon: @Composable (LauncherApp) -> Unit = {},
     /** An app's shortcuts for its menu (#17), read when the menu opens. */
@@ -203,6 +210,12 @@ fun HomeScreen(
     movingSkyState: MovingSkyState = rememberMovingSkyState(),
     /** Margins and gaps (#110), the same for the favorites, the list of all apps and the search. */
     layout: HomeLayout = HomeLayout(),
+    /** Apps paused by the focus that is on (#95), shown grey and marked; empty while none is or it hides them. */
+    paused: Set<AppKey> = emptySet(),
+    /** A focus hides every favorite (#95): home says so instead of how to add favorites. */
+    favoritesPaused: Boolean = false,
+    /** A new value ends the search, as when an app starts: a paused app was opened anyway after its question (#95). */
+    closeSearch: Int = 0,
 ) {
     val title = stringResource(R.string.home_screen_title)
     val openSettingsLabel = stringResource(R.string.home_open_settings)
@@ -289,6 +302,15 @@ fun HomeScreen(
         }
     }
     BackHandler(enabled = view != Rail.FAVORITES) { view = Rail.FAVORITES }
+    // A paused app opened anyway ends the search (#95). Only a new value does: the first one, also after a rotation,
+    // leaves the search as it is.
+    var searchClosed by remember { mutableIntStateOf(closeSearch) }
+    LaunchedEffect(closeSearch) {
+        if (closeSearch != searchClosed) {
+            searchClosed = closeSearch
+            if (view == SEARCH) view = Rail.FAVORITES
+        }
+    }
     val showSection: (String) -> Unit = { key ->
         railLetter = key
         if (key == Rail.FAVORITES) {
@@ -301,7 +323,7 @@ fun HomeScreen(
     val openApp: (AppKey?) -> Unit = { key ->
         // Hidden apps too: the gesture was set up for that app on purpose.
         val app = key?.let { wanted -> (home.apps + home.hidden).firstOrNull { it.app.key == wanted }?.app }
-        if (app == null) onMissingApp() else onAppClick(app, null)
+        if (app == null) onMissingApp(key) else onAppClick(app, null)
     }
     val perform: (Gesture) -> Unit = { gesture ->
         when (gestures.action(gesture)) {
@@ -361,6 +383,7 @@ fun HomeScreen(
     val hiddenKeys = remember(home.hidden) { home.hidden.mapTo(HashSet()) { it.app.key } }
     val entry: SearchEntry = { rowId, app, highlight, top ->
         val lastRow = rowId.startsWith(LAST_ROW)
+        val isPaused = app.key in paused
         AppEntry(
             app = app,
             home = home,
@@ -378,8 +401,8 @@ fun HomeScreen(
             icon = icon,
             onAppClick = { app, from ->
                 onAppClick(app, from)
-                // A search is done once an app starts.
-                if (view == SEARCH) view = Rail.FAVORITES
+                // A search is done once an app starts; a paused one doesn't (#95), so what was typed stays.
+                if (view == SEARCH && !isPaused) view = Rail.FAVORITES
             },
             onAppAction = { action ->
                 when (action) {
@@ -392,10 +415,11 @@ fun HomeScreen(
                         renaming = action.app.key.id
                     }
 
-                    // Like an app, a shortcut ends the search; also when a pause shows before it (#98).
+                    // Like an app, a shortcut ends the search; also when a pause shows before it (#98), not while a
+                    // focus keeps its app shut (#95).
                     is AppAction.OpenShortcut -> {
                         onAppAction(action)
-                        if (view == SEARCH) view = Rail.FAVORITES
+                        if (view == SEARCH && !isPaused) view = Rail.FAVORITES
                     }
 
                     else -> {
@@ -408,11 +432,13 @@ fun HomeScreen(
             top = top,
             shortcuts = shortcuts,
             shortcutIcon = shortcutIcon,
-            notifications = notifications.of(app),
+            // A paused app's dot and newest notification would only call it back, or open it past the focus (#95).
+            notifications = if (isPaused) emptyList() else notifications.of(app),
             pause = app.key in launchPauses,
             onNotification = onNotification,
             // Android keeps a work app's use apart: it has no limit (#97).
             limit = limits[app.key]?.takeIf { app.isMainProfile },
+            paused = isPaused,
         )
     }
 
@@ -486,7 +512,7 @@ fun HomeScreen(
                 onLaunch = { app ->
                     // Enter in the search: no icon was tapped.
                     onAppClick(app, null)
-                    view = Rail.FAVORITES
+                    if (app.key !in paused) view = Rail.FAVORITES
                 },
                 entry = entry,
                 layout = layout,
@@ -579,6 +605,7 @@ fun HomeScreen(
                                 modifier = Modifier.weight(1f),
                                 widget = widget,
                                 widgetBelow = widgetBelow,
+                                favoritesPaused = favoritesPaused,
                             )
                         }
                         if (home.apps.isNotEmpty()) {
@@ -695,6 +722,7 @@ private fun Favorites(
     widgetBelow: Boolean = false,
     lastApp: LauncherApp? = null,
     lastAppOnTop: Boolean = true,
+    favoritesPaused: Boolean = false,
 ) {
     val overscroll = rememberOverscrollSwipes(swipes)
     LazyColumn(
@@ -709,7 +737,9 @@ private fun Favorites(
         if (home.favorites.isEmpty() && home.apps.isNotEmpty()) {
             item(key = "favorites-hint") {
                 BasicText(
-                    stringResource(R.string.home_favorites_hint),
+                    stringResource(
+                        if (favoritesPaused) R.string.home_focus_favorites_paused else R.string.home_favorites_hint,
+                    ),
                     style = PixelText.small,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
@@ -939,6 +969,7 @@ private fun AppEntry(
     roundOutline: Boolean = true,
     pause: Boolean = false,
     limit: LimitState? = null,
+    paused: Boolean = false,
 ) {
     AppRow(
         app = app,
@@ -955,6 +986,7 @@ private fun AppEntry(
         highlight = highlight,
         top = top,
         notifications = notifications.size,
+        paused = paused,
     )
     if (menuOpen) {
         val appShortcuts by produceState<AppShortcuts?>(null, app) { value = shortcuts(app) }
@@ -1001,13 +1033,16 @@ private fun AppRow(
     roundOutline: Boolean = true,
     /** How far the app is into its daily limit (#97): a time bar on the icon from half of it, grey once it is up. */
     limit: LimitState? = null,
+    /** Paused by a focus (#95): grey, marked and read as such; its menu still opens. */
+    paused: Boolean = false,
 ) {
     // Where the icon is, so the app can open out of it.
     var iconBounds by remember { mutableStateOf<IntRect?>(null) }
     val workLabel = stringResource(R.string.home_work_app)
     val hiddenLabel = stringResource(R.string.home_hidden_app)
+    val pausedLabel = stringResource(R.string.home_focus_paused)
     val optionsLabel = stringResource(R.string.home_app_options)
-    val name =
+    val profileName =
         if (app.isMainProfile) {
             app.label
         } else {
@@ -1016,6 +1051,7 @@ private fun AppRow(
                 app.label,
             )
         }
+    val name = if (paused) stringResource(R.string.home_focus_paused_app, profileName) else profileName
     // The dot is only drawn; TalkBack says it with the name, e.g. "Firefox, 2 notifications".
     val description =
         if (notifications > 0) {
@@ -1051,10 +1087,14 @@ private fun AppRow(
             Modifier
                 .onGloballyPositioned { iconBounds = it.boundsInWindow().roundToIntRect() }
                 .then(if (outline != null) Modifier.pixelOutline(outline, roundOutline) else Modifier)
-                .then(if (limit?.shown == true) Modifier.timeLeftBar(limit) else Modifier),
+                // Over the paused look, so the time left stays readable on a paused app too (#97, #95).
+                .then(if (limit?.shown == true) Modifier.timeLeftBar(limit) else Modifier)
+                // Inside the outline: that still marks the last app (#93).
+                .then(if (paused) Modifier.pausedLook() else Modifier),
         ) {
-            // Only the icon greys out once its time is up (#97); the outline and the dot keep their colours.
-            Box(if (limit?.reached == true) Modifier.greyedOut() else Modifier) { icon() }
+            // Only the icon greys out once its time is up (#97); the outline and the dot keep their colours. A paused
+            // one is grey already (#95): once is enough.
+            Box(if (limit?.reached == true && !paused) Modifier.greyedOut() else Modifier) { icon() }
             // On the icon's top-right corner (#92), inside the last app's outline if it has one (#93): that frame
             // is 2 dp further out, so the dot sits in its corner. A rounded one curves away there: the dot sits on
             // the curve instead, 2 dp further out (#112). Still within the row's padding.
@@ -1068,6 +1108,7 @@ private fun AppRow(
                 name =
                     buildAnnotatedString {
                         append(app.label)
+                        if (paused) addStyle(SpanStyle(color = PixelBuddyTheme.style.textMuted), 0, length)
                         highlight.forEach { addStyle(matched, it.first, it.last + 1) }
                     },
                 badges =
@@ -1077,6 +1118,9 @@ private fun AppRow(
                         }
                         if (hidden) {
                             withStyle(badge) { append("  $hiddenLabel") }
+                        }
+                        if (paused) {
+                            withStyle(badge) { append("  $pausedLabel") }
                         }
                         note?.let { withStyle(badge.copy(color = outline ?: badge.color)) { append("  $it") } }
                     },

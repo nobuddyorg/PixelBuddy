@@ -25,7 +25,18 @@ data class HomeApps(
     val hidden: List<AppListEntry> = emptyList(),
     /** The last app started (#69), unless it is hidden or gone. */
     val last: LauncherApp? = null,
-)
+) {
+    /** Home without [apps]: not among the favorites, the list, the hidden ones or as the last app (#95). */
+    fun without(apps: Set<AppKey>): HomeApps {
+        if (apps.isEmpty()) return this
+        return HomeApps(
+            favorites = favorites.filterNot { it.key in apps },
+            apps = this.apps.filterNot { it.app.key in apps },
+            hidden = hidden.filterNot { it.app.key in apps },
+            last = last?.takeUnless { it.key in apps },
+        )
+    }
+}
 
 /**
  * All launchable apps, sorted and live-updated, combined with the user's favorites, hidden apps and the names the

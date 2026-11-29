@@ -29,6 +29,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.icons.CustomIconStore
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconLayer
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Accent
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusBehavior
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusSession
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconChoice
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SetupStep
@@ -142,6 +145,27 @@ class BackupTest {
         compose.onNodeWithText("Settings imported").assertIsDisplayed()
         assertEquals(oldPhone.copy(waitingApps = oldPhone.appKeys), phones[1].value)
         assertEquals(1, iconChanges)
+    }
+
+    @Test
+    fun `an import brings the apps a focus pauses but keeps a focus that is on here (#95)`() {
+        phones[0].value = oldPhone.copy(focus = FocusSettings(apps = setOf(maps), behavior = FocusBehavior.Ask))
+        phones[1].value = Settings(setup = SetupStep.Done, focus = FocusSettings(session = FocusSession(1, 2)))
+        show()
+        val file = export()
+
+        phone = 1
+        compose.waitForIdle()
+        openBackup()
+        compose.onNodeWithText("► Import settings").performClick()
+        answerPicker(file)
+        compose.onNodeWithText("► Replace").performClick()
+
+        compose.onNodeWithText("Settings imported").assertIsDisplayed()
+        assertEquals(
+            FocusSettings(apps = setOf(maps), behavior = FocusBehavior.Ask, session = FocusSession(1, 2)),
+            phones[1].value.focus,
+        )
     }
 
     @Test

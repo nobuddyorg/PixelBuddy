@@ -123,9 +123,11 @@ class SettingsRepositoryTest {
             settings.setLaunchPause(zug, on = true)
             val limited = key("limited")
             settings.update { it.withTimeLimit(limited, 30).withTimeLimit(zug, 60) }
-            assertEquals(setOf(maps, zug, bahn, renamed, paused, limited), settings.storedApps())
+            val focusing = key("focusing")
+            settings.updateFocus { it.withApp(focusing, on = true).withApp(zug, on = true) }
+            assertEquals(setOf(maps, zug, bahn, renamed, paused, limited, focusing), settings.storedApps())
 
-            settings.forget(setOf(maps, bahn, renamed, paused, limited))
+            settings.forget(setOf(maps, bahn, renamed, paused, limited, focusing))
             settings.forget(emptySet())
 
             val after = settings.settings.first()
@@ -135,6 +137,7 @@ class SettingsRepositoryTest {
             assertEquals(listOf(AppLabel(zug, "Train")), after.labels)
             assertEquals(setOf(zug), after.launchPause.apps)
             assertEquals(listOf(AppLimit(zug, 60)), after.timeLimits.limits)
+            assertEquals(setOf(zug), after.focus.apps)
             assertEquals(null, after.weather.tapApp)
             // The swipe still opens an app, but none: home says so (#96). The double tap's app is still there.
             assertEquals(GestureAction.App, after.gestures.swipeLeft)
@@ -333,6 +336,24 @@ class SettingsRepositoryTest {
                 settings.updateWeather { it.copy(enabled = true, approximateLocation = true) }
                 val on = awaitItem()
                 assertTrue(on.enabled && on.hasLocation)
+            }
+            job.cancel()
+        }
+
+    @Test
+    fun `focus settings are observed and updated on their own`() =
+        runTest {
+            val job = Job()
+            val settings = open(job)
+
+            settings.focus.test {
+                assertEquals(FocusSettings(), awaitItem())
+                settings.updateFocus { it.withApp(maps, on = true).copy(behavior = FocusBehavior.Hide) }
+                assertEquals(FocusSettings(apps = setOf(maps), behavior = FocusBehavior.Hide), awaitItem())
+                // Other settings don't touch it.
+                settings.addFavorite(bahn)
+                settings.updateFocus { it.withApp(maps, on = false) }
+                assertEquals(FocusSettings(behavior = FocusBehavior.Hide), awaitItem())
             }
             job.cancel()
         }

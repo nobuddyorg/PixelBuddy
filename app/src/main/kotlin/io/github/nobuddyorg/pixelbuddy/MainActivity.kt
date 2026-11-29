@@ -139,6 +139,7 @@ class MainActivity : ComponentActivity() {
                     HomeSettingsPage.NextEvent -> SettingsPage.Calendar
                     HomeSettingsPage.Notifications -> SettingsPage.Notifications
                     HomeSettingsPage.TimeLimits -> SettingsPage.TimeLimits
+                    HomeSettingsPage.Focus -> SettingsPage.Focus
                 }
     }
 }

@@ -103,6 +103,23 @@ class SettingsMenuTest {
     }
 
     @Test
+    fun `focus mode is found by its words, its apps and schedules on their own pages (#95)`() {
+        assertEquals(SettingsPage.Focus, find("concentrate").single().page)
+        assertEquals(SettingsPage.Focus, find("focus").first().page)
+        val schedules = find("schedules").single()
+        assertEquals(SettingsPage.FocusSchedules, schedules.page)
+        assertEquals("Behaviour · Focus mode", schedules.path)
+        assertEquals(SettingsPage.FocusApps, find("apps to pause").first().page)
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `in German focus mode is found by German words`() {
+        assertEquals(SettingsPage.Focus, find("Ablenkung").first { it.page == SettingsPage.Focus }.page)
+        assertEquals(SettingsPage.FocusSchedules, find("Zeitpläne").single().page)
+    }
+
+    @Test
     @Config(qualifiers = "+de")
     fun `in German the advanced page is found by German words`() {
         assertEquals(SettingsPage.Advanced, find("abstande").first().page)

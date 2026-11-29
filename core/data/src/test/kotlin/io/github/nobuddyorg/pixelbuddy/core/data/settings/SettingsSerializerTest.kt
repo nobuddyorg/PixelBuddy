@@ -39,6 +39,15 @@ class SettingsSerializerTest {
                     labels = listOf(AppLabel(teams, "Work chat")),
                     launchPause = LaunchPauseSettings(setOf(maps, teams), PauseLength.Ten),
                     timeLimits = TimeLimitSettings(true, LimitAction.Mark, listOf(AppLimit(maps, 45))),
+                    focus =
+                        FocusSettings(
+                            apps = setOf(teams),
+                            behavior = FocusBehavior.Ask,
+                            schedules = listOf(FocusSchedule(days = setOf(6, 7), start = 22 * 60, end = 7 * 60)),
+                            minutes = 25,
+                            session = FocusSession(1_000, 2_500_000),
+                            scheduleOffUntil = 3_000_000,
+                        ),
                     weather =
                         WeatherSettings(
                             enabled = true,
@@ -114,6 +123,26 @@ class SettingsSerializerTest {
             // A reaction from a newer version, like a hard block, asks instead.
             val newer = serializer.read("""{"version":1,"timeLimits":{"enabled":true,"atLimit":"Block"}}""")
             assertEquals(TimeLimitSettings(enabled = true, atLimit = LimitAction.Ask), newer.timeLimits)
+        }
+
+    @Test
+    fun `focus mode is off by default, also in files from before #95, its behaviour stored by name`() =
+        runTest {
+            val serializer = SettingsSerializer()
+            val old = serializer.read("""{"version":1,"favorites":[]}""")
+
+            assertEquals(FocusSettings(), old.focus)
+            assertEquals(emptySet(), FocusSettings().apps)
+            assertEquals(emptyList(), FocusSettings().schedules)
+            assertEquals(FocusBehavior.GreyOut, FocusSettings().behavior)
+            assertEquals(60, FocusSettings().minutes)
+            assertEquals(null, FocusSettings().session)
+            val json = serializer.write(Settings(focus = FocusSettings(behavior = FocusBehavior.Hide)))
+            assertTrue(""""behavior":"Hide"""" in json, json)
+            // A behaviour from a newer version is the default one; a schedule without values gets its defaults.
+            val newer =
+                serializer.read("""{"version":1,"focus":{"behavior":"Lock","schedules":[{}],"groups":["Games"]}}""")
+            assertEquals(FocusSettings(schedules = listOf(FocusSchedule())), newer.focus)
         }
 
     @Test
