@@ -6,12 +6,15 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -33,7 +36,6 @@ import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -49,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
@@ -60,6 +63,10 @@ import kotlin.math.roundToInt
  * wave, a pixel speech bubble shows the letter and every change ticks. Lifting keeps the selection. Its touch area can
  * reach past the letters to the screen edge ([edgeTouch]).
  *
+ * Like Niagara's, the entries don't spread over the rail's height: they sit close together in a block low on it, in
+ * the thumb's reach ([Rail.block]). A touch above or below the block is home's; a drag that started on it goes on
+ * selecting past its ends.
+ *
  * Drag positions are only read in the draw and layout phases, so a drag redraws the rail without recomposing it;
  * only a letter change recomposes.
  */
@@ -69,7 +76,10 @@ internal fun AlphabetRail(
     selected: String,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
-    /** Letter size in sp: a setting of its own, not scaled with the text. */
+    /**
+     * Letter size in sp: a setting of its own, not scaled with the text. Smaller where the block wouldn't fit, down to
+     * [MIN_LETTER_SP].
+     */
     letterSp: Float = DEFAULT_LETTER_SP,
     /** The letters show only while the rail is touched; the rail still answers touches where it is. */
     onlyWhileTouched: Boolean = false,
@@ -86,11 +96,49 @@ internal fun AlphabetRail(
      */
     backStrip: Dp = 0.dp,
 ) {
+    BoxWithConstraints(modifier.width(Rail.WIDTH + edgeTouch).fillMaxHeight()) {
+        val density = LocalDensity.current
+        val height = constraints.maxHeight
+        val block =
+            remember(height, entries.size, letterSp, density) {
+                Rail.block(
+                    height = height,
+                    count = entries.size,
+                    letterPx = Rail.letterPx(letterSp, density.density, density.fontScale),
+                    minLetterPx = Rail.letterPx(MIN_LETTER_SP, density.density, density.fontScale),
+                    topGap = with(density) { Rail.TOP_GAP.roundToPx() },
+                    bottomGap = with(density) { Rail.BOTTOM_GAP.roundToPx() },
+                )
+            }
+        LetterBlock(
+            entries = entries,
+            block = block,
+            selected = selected,
+            onSelect = onSelect,
+            onlyWhileTouched = onlyWhileTouched,
+            edgeTouch = edgeTouch,
+            backStrip = backStrip,
+            modifier = Modifier.offset { IntOffset(0, block.top) },
+        )
+    }
+}
+
+/** The rail's [entries] as laid out in [block]: the letters and their touch area, which is the block's height only. */
+@Composable
+private fun LetterBlock(
+    entries: List<RailEntry>,
+    block: RailBlock,
+    selected: String,
+    onSelect: (String) -> Unit,
+    onlyWhileTouched: Boolean,
+    edgeTouch: Dp,
+    backStrip: Dp,
+    modifier: Modifier = Modifier,
+) {
     val haptics = LocalHapticFeedback.current
     val reducedMotion = rememberReducedMotion()
     val currentEntries by rememberUpdatedState(entries)
     val select by rememberUpdatedState(onSelect)
-    var height by remember { mutableIntStateOf(0) }
     val fingerY = remember { mutableFloatStateOf(0f) }
     // The finger's x on the rail: negative left of it, where the letters bend towards it.
     val fingerX = remember { mutableFloatStateOf(0f) }
@@ -116,9 +164,32 @@ internal fun AlphabetRail(
     val selectedLabel =
         if (selected == Rail.FAVORITES) stringResource(R.string.home_rail_favorites) else selected
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val density = LocalDensity.current
+    val pitch = with(density) { block.pitch.toDp() }
+    val blockHeight = with(density) { block.height.toDp() }
+    // The letters' size, maybe smaller than asked so the block fits: in sp, as PixelText takes it.
+    val letterSp = block.letterPx / (density.density * density.fontScale)
+    val waveShift = Rail.waveShift(block.letterPx)
+    val baseBend = with(density) { BaseBend.toPx() }
+    val maxBend = with(density) { MaxBend.toPx() }
+    val bendStep = with(density) { BendStep.toPx() }
+
+    // A little bend always; more, up to MaxBend, as the finger moves left of the rail.
+    fun pull() = (baseBend - fingerX.floatValue).coerceIn(0f, maxBend)
+
+    // Left of the grown letter, whatever its size: half a letter covers its half width at twice the size. Without
+    // motion the letters neither grow nor bend, so the bubble stays by their column.
+    val bubbleGap = with(density) { BubbleGap.toPx() } + block.letterPx / 2f + if (reducedMotion) 0f else waveShift
+
+    // How far the selected letter bends towards the finger.
+    fun selectedBend() = if (reducedMotion) 0f else Rail.bend(0f, pull(), bendStep)
+
+    // The centres of the first and last entries.
+    val firstCentre = block.pitch / 2f
+    val lastCentre = maxOf(firstCentre, block.height - firstCentre)
 
     Box(
-        modifier.width(Rail.WIDTH + edgeTouch).fillMaxHeight().pointerInput(edgeTouch, backStrip, rtl) {
+        modifier.width(Rail.WIDTH + edgeTouch).height(blockHeight).pointerInput(edgeTouch, backStrip, rtl) {
             // Where the letters are in this box; the strip by the screen edge is the rest.
             val railStart = if (rtl) edgeTouch.toPx() else 0f
             val railEnd = railStart + Rail.WIDTH.toPx()
@@ -194,7 +265,6 @@ internal fun AlphabetRail(
                     Modifier
                         .fillMaxWidth()
                         .fillMaxHeight()
-                        .onSizeChanged { height = it.height }
                         .clearAndSetSemantics {
                             contentDescription = railLabel
                             stateDescription = selectedLabel
@@ -213,34 +283,44 @@ internal fun AlphabetRail(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .weight(1f)
+                                .height(pitch)
                                 .graphicsLayer {
                                     alpha = if (onlyWhileTouched && !dragging) 0f else 1f
                                     if (!dragging || reducedMotion) return@graphicsLayer
-                                    val cell = if (entries.isEmpty()) 1f else height.toFloat() / entries.size
-                                    val distance = (fingerY.floatValue / cell) - (index + 0.5f)
+                                    val distance = (fingerY.floatValue / block.pitch) - (index + 0.5f)
                                     // Stepped from the selected entry, the only one at the largest size (#113); the
                                     // bend follows the finger smoothly.
                                     val scale = Rail.waveScale(index - dragIndex.intValue)
                                     scaleX = scale
                                     scaleY = scale
                                     transformOrigin = TransformOrigin(1f, 0.5f)
-                                    // A little bend always; more, up to MaxBend, as the finger moves left of the rail.
-                                    val pull = (BaseBend.toPx() - fingerX.floatValue).coerceIn(0f, MaxBend.toPx())
-                                    translationX =
-                                        -(scale - 1f) * WaveShift.toPx() - Rail.bend(distance, pull, BendStep.toPx())
+                                    translationX = -(scale - 1f) * waveShift - Rail.bend(distance, pull(), bendStep)
                                 },
                     ) {
                         // Letters without apps are faded; without their drop shadow, which stays dark and made them
                         // look like dark smudges instead of faded letters.
                         val style = PixelText.style(letterSp, color, scaled = false).copy(textAlign = TextAlign.Center)
-                        BasicText(entry.key, style = if (entry.active) style else style.copy(shadow = null))
+                        // A line of the font is taller than a letter: it may reach into the neighbours' cells. Its
+                        // capitals are in its middle, so they sit in the middle of their cell.
+                        BasicText(
+                            entry.key,
+                            style = if (entry.active) style else style.copy(shadow = null),
+                            modifier = Modifier.wrapContentHeight(unbounded = true),
+                        )
                     }
                 }
             }
             if (dragging) {
                 val key = dragKey
-                if (key != null) SpeechBubble(key, fingerY = { fingerY.floatValue }, fingerX = { fingerX.floatValue })
+                if (key != null) {
+                    // Left of the selected letter, also as it bends towards the finger, and left of the finger. At
+                    // the finger's height, but not past the letters: it shows the entry that is selected.
+                    SpeechBubble(
+                        key = key,
+                        left = { bubbleGap + maxOf(selectedBend(), -fingerX.floatValue) },
+                        y = { fingerY.floatValue.coerceIn(firstCentre, lastCentre) },
+                    )
+                }
             }
         }
     }
@@ -258,16 +338,15 @@ private suspend fun AwaitPointerEventScope.consumeUntilUp(pointer: PointerId) {
     }
 }
 
-/** A pixel speech bubble left of the rail (and of the finger) at the finger's height, pointing at the rail. */
+/** A pixel speech bubble centred [y] px down the rail, pointing at it, [left] px left of the letters. */
 @Composable
 private fun SpeechBubble(
     key: String,
-    fingerY: () -> Float,
-    fingerX: () -> Float,
+    left: () -> Float,
+    y: () -> Float,
 ) {
     val density = LocalDensity.current
     val side = with(density) { BubbleSize.roundToPx() }
-    val gap = with(density) { (BubbleGap + WaveShift).roundToPx() }
     Box(
         contentAlignment = Alignment.Center,
         modifier =
@@ -275,8 +354,7 @@ private fun SpeechBubble(
                 // Wider than the rail: lay out at full size from the rail's top left corner, then move left.
                 .wrapContentSize(Alignment.TopStart, unbounded = true)
                 .offset {
-                    val x = minOf(-side - gap, (fingerX() - side - gap).roundToInt())
-                    IntOffset(x, (fingerY() - side / 2f).roundToInt())
+                    IntOffset(-side - left().roundToInt(), (y() - side / 2f).roundToInt())
                 }.size(BubbleSize)
                 .drawBehind {
                     val step = 4.dp.toPx()
@@ -301,10 +379,17 @@ internal fun rememberReducedMotion(): Boolean {
     }
 }
 
-internal const val DEFAULT_LETTER_SP = 12f
-private val WaveShift = 16.dp
+/** The letters' size without a setting: Medium, like in the settings. */
+internal val DEFAULT_LETTER_SP: Float = RailSize.Medium.sp
+
+/**
+ * As small as the letters get where the block doesn't fit, as on a phone held sideways: Small, the size the old rail
+ * had, crowded there but readable. Smaller only if asked for.
+ */
+internal val MIN_LETTER_SP: Float = RailSize.Small.sp
+
 private val BubbleSize = 64.dp
-private val BubbleGap = 20.dp
+private val BubbleGap = 12.dp
 
 /** The bend at the finger while it is on the rail, and at most as it moves left of it. */
 private val BaseBend = 12.dp

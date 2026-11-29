@@ -365,6 +365,7 @@ fun HomeRoute(
             layout = look.layout(),
             favoriteLabels = appearance.favoriteLabels,
             railOnlyWhileTouched = appearance.railOnlyWhileTouched,
+            railOnlyLettersWithApps = appearance.railOnlyLettersWithApps,
             lastApp = shown.last.takeIf { appearance.lastApp != LastAppPlacement.Off },
             lastAppOnTop = appearance.lastApp == LastAppPlacement.Top,
             lastAppOutline = appearance.lastAppOutline.argb?.let(::Color),

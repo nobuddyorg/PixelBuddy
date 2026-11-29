@@ -185,6 +185,8 @@ fun HomeScreen(
     favoriteLabels: Boolean = true,
     /** The alphabet rail's letters show only while it is touched. */
     railOnlyWhileTouched: Boolean = false,
+    /** The alphabet rail leaves out letters without apps, instead of fading them. */
+    railOnlyLettersWithApps: Boolean = false,
     /** What else the search finds for a query: shortcuts, contacts, settings pages (#69). */
     moreResults: @Composable (String) -> List<SearchHit> = { emptyList() },
     /**
@@ -285,7 +287,8 @@ fun HomeScreen(
     // The app (key id) the rename dialog is open for (#99).
     var renaming by rememberSaveable(resetKey) { mutableStateOf<String?>(null) }
     val sections = remember(home.apps) { home.apps.mapTo(LinkedHashSet()) { it.section } }
-    val railEntries = remember(sections) { Rail.entries(sections) }
+    // Built once for the letters, the touches and TalkBack, so they always agree on what is where.
+    val railEntries = remember(sections, railOnlyLettersWithApps) { Rail.entries(sections, railOnlyLettersWithApps) }
     // Where each section starts in the list of all apps: its label, then its apps.
     val sectionStarts = remember(home.apps) { sectionStarts(home) }
     // The letter picked on the rail; it stays marked while its section is on screen.
@@ -647,7 +650,7 @@ fun HomeScreen(
                         entries = railEntries,
                         selected = if (view == ALL_APPS) visibleSection else view,
                         onSelect = showSection,
-                        modifier = Modifier.align(Alignment.CenterEnd).padding(top = 8.dp, bottom = 8.dp),
+                        modifier = Modifier.align(Alignment.CenterEnd),
                         letterSp = railLetterSp,
                         onlyWhileTouched = railOnlyWhileTouched,
                         edgeTouch = railInset,

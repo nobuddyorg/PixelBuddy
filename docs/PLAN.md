@@ -15,7 +15,7 @@ is the source of truth for progress; each sub-issue is one small, independently 
 | Toolchain | AGP 9.5 with built-in Kotlin, Gradle 9.9, Kotlin 2.4, Compose BOM 2026.11, Java/Kotlin target 17 (exact versions in `gradle/libs.versions.toml`) |
 | Languages | English (default) and German |
 | Font | Departure Mono (OFL), mixed case; big clock drawn from custom pixel digit glyphs |
-| Alphabet rail | Niagara-style (★, A–Z, #) with stepped wave/magnification |
+| Alphabet rail | Niagara-style (★, A–Z, #) with stepped wave/magnification; a compact block low by the edge, in thumb reach, letters as big as Niagara's; optionally only the letters with apps |
 | Default icon preset | 16-bit, pixel-rounded mask, 1 px outline (outline icons from #29 are presets too; the default is revisited after testing them on the S24) |
 | Lock screen | Wallpaper only (no clock/lock-screen replacement) |
 | Weather | Open-Meteo, no key, no account; city search or approximate location; no background work |

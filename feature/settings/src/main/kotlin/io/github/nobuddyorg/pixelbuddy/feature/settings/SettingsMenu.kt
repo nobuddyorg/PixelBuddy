@@ -103,6 +103,7 @@ internal val SettingsMenu: List<SettingsEntry> =
                     R.string.last_app_outline,
                     R.string.rail_size,
                     R.string.rail_only_while_touched,
+                    R.string.rail_only_letters_with_apps,
                 ),
         ) { state -> clockFormatLabel(state.settings.appearance.clockFormat, state.systemIs24Hour) },
         SettingsEntry(

@@ -37,6 +37,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.media.NowPlaying
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AdvancedLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.HomeLook
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TextColour
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
@@ -302,6 +303,26 @@ class HomeAdvancedTest {
         assertTrue(clock.height <= 40 * compose.density.density, "clock ${clock.height} px high")
         assertDp(16.dp, clock.left, "clock left")
         assertDp(24.dp, clock.top, "clock top")
+    }
+
+    @Test
+    fun `the route sizes the alphabet and leaves out letters without apps as set`() {
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
+        val appearance = Appearance(railSize = RailSize.Small, railOnlyLettersWithApps = true)
+        compose.setContent {
+            HomeRoute(AppRepository(Apps, settings), settings, icons, onOpenSettings = {}, appearance = appearance)
+        }
+
+        fun rail() = compose.onNodeWithContentDescription("Alphabet").fetchSemanticsNode()
+
+        fun actions() = rail().config[SemanticsActions.CustomActions].map { it.label }
+        // Once the apps are there.
+        compose.waitUntil { actions().size > 1 }
+
+        // Maps and Signal: only ★, M and S.
+        assertEquals(listOf("Favorites", "Apps with M", "Apps with S"), actions())
+        // Small: 12 sp, 33 px on the S24, and as far apart.
+        assertEquals(3 * 33f, rail().boundsInRoot.height, 1f)
     }
 
     /** The big clock: its description is the time. */
