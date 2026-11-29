@@ -35,6 +35,9 @@ When weather is on, PixelBuddy talks only to [Open-Meteo](https://open-meteo.com
 Nothing else is sent: no device identifiers, no app list, no account. Open-Meteo's own privacy policy applies to
 those requests: <https://open-meteo.com/en/terms>.
 
+The **moving sky** (Settings → Appearance & themes, off by default) makes no requests of its own: it uses the weather
+report already on the phone while the weather is on, and works out the moon's phase from the date.
+
 **Web search** in the search (Settings → Gestures, on by default) makes no request either: only when you tap
 "Search the web for …" (or press Enter with no matching app) is the text you typed handed to your phone's web
 search app, or else your browser. That app's own privacy policy applies.

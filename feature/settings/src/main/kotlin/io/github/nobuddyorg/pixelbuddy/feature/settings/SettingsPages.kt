@@ -54,6 +54,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyleSetting
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutline
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LaunchPauseSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkyMode
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PauseLength
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
@@ -105,6 +106,7 @@ internal fun MainPage(
         listOfNotNull(
             stringResource(appearance.accent.label),
             stringResource(R.string.scanlines).takeIf { appearance.scanlines },
+            stringResource(R.string.moving_sky_title).takeIf { appearance.movingSky.mode != MovingSkyMode.Off },
         ).joinToString(" · "),
     )
     Category(
@@ -210,6 +212,9 @@ internal fun AppearancePage(
         on = stringResource(R.string.toggle_on),
         off = stringResource(R.string.toggle_off),
     )
+    MovingSkySection(appearance) { edit ->
+        update.appearance { it.copy(movingSky = edit(it.movingSky)) }
+    }
 }
 
 @Composable

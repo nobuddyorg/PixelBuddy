@@ -16,15 +16,25 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkyMode
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySpeed
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SkySteps
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.GeoPoint
+import io.github.nobuddyorg.pixelbuddy.core.data.sky.MoonPhase
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.SkyLocation
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.SkyPhase
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkySeason
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyTime
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyWeather
+import io.github.nobuddyorg.pixelbuddy.core.weather.Freshness
+import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherCondition
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherReport
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,20 +43,80 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 
-/** The design-system style for the user's [Appearance] settings; [phase] replaces the sky while it follows the sun. */
-internal fun Appearance.toStyle(phase: SkyPhase? = null): PixelBuddyStyle =
+/**
+ * The design-system style for the user's [Appearance] settings; [phase] replaces the sky while it follows the sun,
+ * [movingSky] is what moves over it on home (#81).
+ */
+internal fun Appearance.toStyle(
+    phase: SkyPhase? = null,
+    movingSky: SkyScene? = null,
+): PixelBuddyStyle =
     PixelBuddyStyle(
         accent = Color(accent.argb),
         scanlines = scanlines,
         sky = (phase?.stops(darkNights) ?: sky.stops.toList()).map { Color(it) },
         dithering = dithering,
         textScale = textSize.scale,
+        movingSky = movingSky,
     )
 
 /**
+ * What the moving sky shows (#81) at [now] in [place]; null while it is off. The time of day comes from the real sun
+ * ([phase], one of all eight), also over a fixed gradient: with the sun 4° up it is day, so no stars show in a sunlit
+ * sky. The weather only comes from a fresh [report] (the sky asks for none of its own). The day is the seed, so each
+ * day's clouds start in other places.
+ */
+internal fun MovingSkySettings.scene(
+    phase: SkyPhase,
+    place: GeoPoint,
+    now: Instant,
+    zone: ZoneId,
+    report: WeatherReport?,
+): SkyScene? {
+    if (mode == MovingSkyMode.Off) return null
+    val southern = place.latitude < 0
+    val day = now.atZone(zone).toLocalDate()
+    return SkyScene(
+        time =
+            when (phase) {
+                SkyPhase.Night -> SkyTime.Night
+
+                SkyPhase.EarlyDawn, SkyPhase.Dawn -> SkyTime.Dawn
+
+                // The sun is 4° to 10° up: daylight, and in the far north in winter it climbs no higher.
+                SkyPhase.Morning, SkyPhase.Day, SkyPhase.Evening -> SkyTime.Day
+
+                SkyPhase.Dusk, SkyPhase.LateDusk -> SkyTime.Dusk
+            },
+        moonPhase = MoonPhase.at(now).toFloat(),
+        southern = southern,
+        weather = report?.takeIf { Freshness.of(it, now) == Freshness.Fresh }?.skyWeather(),
+        season = SkySeason.of(day.monthValue, southern),
+        lively = mode == MovingSkyMode.Lively,
+        slow = speed == MovingSkySpeed.Slow,
+        clouds = clouds,
+        nightSky = nightSky,
+        seed = day.toEpochDay().toInt(),
+    )
+}
+
+/** The report's weather as the moving sky knows it. */
+internal fun WeatherReport.skyWeather(): SkyWeather =
+    when (condition) {
+        WeatherCondition.ClearDay, WeatherCondition.ClearNight -> SkyWeather.Clear
+        WeatherCondition.PartlyCloudy -> SkyWeather.PartlyCloudy
+        WeatherCondition.Cloudy -> SkyWeather.Cloudy
+        WeatherCondition.Fog -> SkyWeather.Fog
+        WeatherCondition.Rain -> SkyWeather.Rain
+        WeatherCondition.Snow -> SkyWeather.Snow
+        WeatherCondition.Thunder -> SkyWeather.Thunder
+    }
+
+/**
  * [PixelBuddyTheme] with the stored appearance, so every change applies at once. Until the settings are read only
- * the plain background shows, so the default look never flashes up. A sky that follows the sun (#28) takes its
- * place from the weather (its [weatherReport] for an approximate location).
+ * the plain background shows, so the default look never flashes up. A sky that follows the sun (#28) and the moving
+ * sky (#81) take their place from the weather (its [weatherReport] for an approximate location); the moving sky also
+ * its weather, while that is on. With neither of them on, none of this runs.
  */
 @Composable
 internal fun StoredAppearanceTheme(
@@ -60,15 +130,29 @@ internal fun StoredAppearanceTheme(
         Box(Modifier.fillMaxSize().background(PixelBuddyColors.Navy))
         return
     }
-    val phase =
-        if (current.skyFollowsSun) {
+    val style =
+        if (current.skyFollowsSun || current.movingSky.mode != MovingSkyMode.Off) {
             val weather by settings.weather.collectAsStateWithLifecycle(initialValue = WeatherSettings())
             val report by weatherReport.collectAsStateWithLifecycle()
-            rememberSkyPhase(weatherPlace(weather, report), fourSteps = current.skySteps == SkySteps.Four)
+            val zone = ZoneId.systemDefault()
+            val near = weatherPlace(weather, report)
+            val place = remember(near, zone) { SkyLocation.resolve(near, zone, Instant.now()) }
+            // The moving sky needs all eight phases, so its stars go once the sun is 4° up; a gradient of four steps
+            // still shows only four looks.
+            val movingSky = current.movingSky.mode != MovingSkyMode.Off
+            val fourSteps = current.skySteps == SkySteps.Four
+            val now = rememberSkyNow(place, fourSteps = !movingSky && (!current.skyFollowsSun || fourSteps))
+            val forecast = report.takeIf { weather.enabled }
+            val scene =
+                remember(current.movingSky, now, place, zone, forecast) {
+                    current.movingSky.scene(now.phase, place, now.time, zone, forecast)
+                }
+            val gradient = if (fourSteps) now.phase.main else now.phase
+            current.toStyle(gradient.takeIf { current.skyFollowsSun }, scene)
         } else {
-            null
+            current.toStyle()
         }
-    PixelBuddyTheme(current.toStyle(phase)) { content(current) }
+    PixelBuddyTheme(style) { content(current) }
 }
 
 /** The weather's place for the sun: the chosen city, or where the last approximate-location weather was for. */
@@ -81,31 +165,38 @@ internal fun weatherPlace(
         else -> weather.place?.let { GeoPoint(it.latitude, it.longitude) }
     }
 
+/** The sky's [phase] and the [time] it was checked. */
+private data class SkyNow(
+    val phase: SkyPhase,
+    val time: Instant,
+)
+
 /**
- * The sky's phase now, updated at each phase change (a few times a day) while the screen is visible: no
- * background work, no animation.
+ * The sky's phase now, updated at each phase change (a few times a day) and at least once an hour while the screen is
+ * visible, so the moon and an old weather report are caught up too: no background work, no animation.
  */
 @Composable
-private fun rememberSkyPhase(
-    weatherPlace: GeoPoint?,
+private fun rememberSkyNow(
+    place: GeoPoint,
     fourSteps: Boolean,
-): SkyPhase {
-    val zone = ZoneId.systemDefault()
-    val place = remember(weatherPlace, zone) { SkyLocation.resolve(weatherPlace, zone, Instant.now()) }
-    var phase by remember(place, fourSteps) { mutableStateOf(SkyPhase.at(Instant.now(), place, fourSteps)) }
+): SkyNow {
+    var now by remember(place, fourSteps) {
+        val time = Instant.now()
+        mutableStateOf(SkyNow(SkyPhase.at(time, place, fourSteps), time))
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(place, fourSteps, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                val now = Instant.now()
-                phase = SkyPhase.at(now, place, fourSteps)
+                val time = Instant.now()
+                now = SkyNow(SkyPhase.at(time, place, fourSteps), time)
                 // At most an hour, so a changed clock or time zone is caught too.
-                val next = SkyPhase.nextChange(now, place, fourSteps) ?: now.plus(MAX_WAIT)
-                delay(Duration.between(now, next).coerceIn(MIN_WAIT, MAX_WAIT).toMillis())
+                val next = SkyPhase.nextChange(time, place, fourSteps) ?: time.plus(MAX_WAIT)
+                delay(Duration.between(time, next).coerceIn(MIN_WAIT, MAX_WAIT).toMillis())
             }
         }
     }
-    return phase
+    return now
 }
 
 private val MIN_WAIT = Duration.ofSeconds(1)

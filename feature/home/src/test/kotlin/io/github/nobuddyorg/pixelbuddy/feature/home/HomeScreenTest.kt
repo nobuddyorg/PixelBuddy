@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
@@ -102,8 +103,11 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TemperatureUnit
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSkyState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyTime
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import io.github.nobuddyorg.pixelbuddy.core.weather.HttpGet
 import io.github.nobuddyorg.pixelbuddy.core.weather.OpenMeteoClient
@@ -216,6 +220,9 @@ class HomeScreenTest {
     // The view Compose reads the window insets from.
     private var composeView: View? = null
 
+    /** Something over home, like the pause before an app opens (#98). */
+    private var covered by mutableStateOf(false)
+
     private fun show(
         apps: List<AppListEntry> = sampleApps,
         favorites: List<LauncherApp> = emptyList(),
@@ -236,47 +243,54 @@ class HomeScreenTest {
         nowPlaying: NowPlaying? = null,
         onMedia: (MediaAction) -> Unit = {},
         onHideMedia: () -> Unit = {},
+        movingSky: SkyScene? = null,
+        movingSkyState: MovingSkyState = MovingSkyState(),
     ) = compose.setContent {
         val view = LocalView.current
         SideEffect { composeView = view }
-        HomeScreen(
-            home = HomeApps(favorites, apps, hidden),
-            onAppClick = { app, _ -> onAppClick(app) },
-            onAppAction = { actions += it },
-            onOpenSettings = onOpenSettings,
-            resetKey = resetKey,
-            gestures = gestures,
-            onOpenNotifications = onSwipeDown,
-            onLock = onLock,
-            onMissingApp = onMissingApp,
-            header = {
-                Column {
-                    HomeHeader(
-                        LocalDateTime.of(2026, 11, 6, 21, 45),
-                        true,
-                        BatteryState(58, charging = false),
-                        {},
-                        {},
-                    )
-                    nowPlaying?.let { MediaRow(it, null, onMedia, onHideMedia) }
-                }
-            },
-            icon = { app ->
-                DisposableEffect(app.label) {
-                    iconRows[app.label] = iconsShown(app.label) + 1
-                    onDispose { iconRows[app.label] = iconsShown(app.label) - 1 }
-                }
-                AppIcon(app, icons, IconPreset.Default.style)
-            },
-            shortcuts = shortcuts,
-            shortcutIcon = { shortcut -> ShortcutIcon(shortcut, icons, IconPreset.Default.style) },
-            notifications = notifications,
-            onNotification = onNotification,
-            widget = widget,
-            widgetBelow = widgetBelow,
-            onWebSearch = onWebSearch,
-            moreResults = moreResults,
-        )
+        // The moving sky (#81) comes with the theme, like on the phone.
+        PixelBuddyTheme(PixelBuddyStyle(movingSky = movingSky)) {
+            HomeScreen(
+                home = HomeApps(favorites, apps, hidden),
+                onAppClick = { app, _ -> onAppClick(app) },
+                onAppAction = { actions += it },
+                onOpenSettings = onOpenSettings,
+                resetKey = resetKey,
+                gestures = gestures,
+                onOpenNotifications = onSwipeDown,
+                onLock = onLock,
+                onMissingApp = onMissingApp,
+                header = {
+                    Column {
+                        HomeHeader(
+                            LocalDateTime.of(2026, 11, 6, 21, 45),
+                            true,
+                            BatteryState(58, charging = false),
+                            {},
+                            {},
+                        )
+                        nowPlaying?.let { MediaRow(it, null, onMedia, onHideMedia) }
+                    }
+                },
+                icon = { app ->
+                    DisposableEffect(app.label) {
+                        iconRows[app.label] = iconsShown(app.label) + 1
+                        onDispose { iconRows[app.label] = iconsShown(app.label) - 1 }
+                    }
+                    AppIcon(app, icons, IconPreset.Default.style)
+                },
+                shortcuts = shortcuts,
+                shortcutIcon = { shortcut -> ShortcutIcon(shortcut, icons, IconPreset.Default.style) },
+                notifications = notifications,
+                onNotification = onNotification,
+                widget = widget,
+                widgetBelow = widgetBelow,
+                onWebSearch = onWebSearch,
+                moreResults = moreResults,
+                covered = covered,
+                movingSkyState = movingSkyState,
+            )
+        }
     }
 
     /** Sends the window insets of [type] to home, as the system does with gesture navigation or the keyboard. */
@@ -2869,6 +2883,118 @@ class HomeScreenTest {
             compose.onAllNodesWithContentDescription("Signal, 1 notification").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithContentDescription("Maps").assertExists()
+    }
+
+    // The moving sky (#81)
+
+    private val night = SkyScene(time = SkyTime.Night, lively = true, moonPhase = 0.3f, seed = 5)
+
+    private fun screenPixels(): List<Int> {
+        compose.mainClock.advanceTimeByFrame()
+        return compose
+            .onRoot()
+            .captureToImage()
+            .toPixelMap()
+            .buffer
+            .toList()
+    }
+
+    /** Whether the moving sky goes on for a second now. */
+    private fun skyMoves(state: MovingSkyState): Boolean {
+        // With the clock moved by hand, a change made between frames (a tap, Back) is only sent on here, and it
+        // reaches the sky in the next frames.
+        Snapshot.sendApplyNotifications()
+        compose.mainClock.advanceTimeBy(300)
+        val step = state.step
+        compose.mainClock.advanceTimeBy(1_000)
+        return state.step > step
+    }
+
+    @Test
+    fun `without the moving sky home runs no frame loop and stays as it is`() {
+        compose.mainClock.autoAdvance = false
+        val state = MovingSkyState()
+        show(favorites = favorites, movingSkyState = state)
+        val before = screenPixels()
+
+        compose.mainClock.advanceTimeBy(3_000)
+
+        assertEquals(0, state.step)
+        assertEquals(before, screenPixels())
+    }
+
+    @Test
+    fun `the moving sky moves on the favorites`() {
+        compose.mainClock.autoAdvance = false
+        val state = MovingSkyState()
+        show(favorites = favorites, movingSky = night, movingSkyState = state)
+        val before = screenPixels()
+
+        compose.mainClock.advanceTimeBy(3_000)
+
+        assertTrue(state.step in 20L..24L, "${state.step} steps")
+        assertNotEquals(before, screenPixels())
+    }
+
+    @Test
+    fun `the moving sky stops under the search, the list of all apps and a menu, and goes on after them`() {
+        compose.mainClock.autoAdvance = false
+        val state = MovingSkyState()
+        show(favorites = favorites, movingSky = night, movingSkyState = state)
+        assertTrue(skyMoves(state))
+
+        searchButton().performClick()
+        assertFalse(skyMoves(state), "under the search")
+        Espresso.pressBack()
+        assertTrue(skyMoves(state), "back on the favorites")
+
+        tapRail("M")
+        assertFalse(skyMoves(state), "under the list of all apps")
+        Espresso.pressBack()
+        assertTrue(skyMoves(state), "back on the favorites")
+
+        compose.onNodeWithContentDescription("Firefox").performSemanticsAction(SemanticsActions.OnLongClick)
+        assertFalse(skyMoves(state), "under a menu")
+    }
+
+    @Test
+    fun `the moving sky stops while something covers home, like the pause before an app opens`() {
+        compose.mainClock.autoAdvance = false
+        val state = MovingSkyState()
+        show(favorites = favorites, movingSky = night, movingSkyState = state)
+        assertTrue(skyMoves(state))
+
+        Snapshot.withMutableSnapshot { covered = true }
+        assertFalse(skyMoves(state))
+        Snapshot.withMutableSnapshot { covered = false }
+        assertTrue(skyMoves(state))
+    }
+
+    @Test
+    fun `the moving sky takes no touches and TalkBack doesn't see it`() {
+        var settingsOpened = 0
+        val opened = mutableListOf<String>()
+        show(
+            favorites = favorites,
+            onAppClick = { opened += it.label },
+            onOpenSettings = { settingsOpened++ },
+            gestures = sidewaysToMaps,
+            movingSky = night,
+        )
+
+        assertAccessible()
+        compose.onRoot().performTouchInput { longClick(Offset(width * 0.78f, 20f)) }
+        assertEquals(1, settingsOpened)
+        compose.onRoot().performTouchInput { swipeLeft(startX = width * 0.7f, endX = width * 0.2f) }
+        compose.onNodeWithContentDescription("Signal").performClick()
+        assertEquals(listOf("Maps", "Signal"), opened)
+    }
+
+    @Test
+    fun `screenshot the moving sky on home at night`() {
+        show(favorites = favorites, movingSky = night, movingSkyState = MovingSkyState(initialStep = 600))
+
+        compose.onRoot().captureRoboImage("HomeScreen_moving_sky.png")
     }
 
     private fun hasPaneTitle(title: String) = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title)

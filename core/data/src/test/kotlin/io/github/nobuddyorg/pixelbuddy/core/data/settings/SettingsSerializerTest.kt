@@ -136,6 +136,32 @@ class SettingsSerializerTest {
         }
 
     @Test
+    fun `the moving sky is off by default, also in files from before #81`() =
+        runTest {
+            val settings = SettingsSerializer().read("""{"version":1,"appearance":{"scanlines":true}}""")
+
+            assertEquals(MovingSkySettings(), settings.appearance.movingSky)
+            assertEquals(MovingSkyMode.Off, Appearance().movingSky.mode)
+            assertEquals(MovingSkySpeed.Normal, Appearance().movingSky.speed)
+            // Every group is on: the mode alone decides what shows.
+            assertTrue(settings.appearance.movingSky.clouds && settings.appearance.movingSky.nightSky)
+        }
+
+    @Test
+    fun `moving sky settings survive a round trip, stored by name`() =
+        runTest {
+            val serializer = SettingsSerializer()
+            val sky = MovingSkySettings(MovingSkyMode.Lively, MovingSkySpeed.Slow, clouds = false)
+            val settings = Settings(appearance = Appearance(movingSky = sky))
+
+            val json = serializer.write(settings)
+
+            assertTrue(""""mode":"Lively"""" in json, json)
+            assertTrue(""""speed":"Slow"""" in json, json)
+            assertEquals(settings, serializer.read(json))
+        }
+
+    @Test
     fun `the outline colour is stored by name`() =
         runTest {
             val serializer = SettingsSerializer()
@@ -177,7 +203,8 @@ class SettingsSerializerTest {
             val settings =
                 SettingsSerializer().read(
                     """{"version":1,"appearance":{"accent":"Ultraviolet","sky":"Mars","clockSize":"Huge",""" +
-                        """"lastAppOutline":"Magenta","scanlines":true},""" +
+                        """"lastAppOutline":"Magenta","scanlines":true,""" +
+                        """"movingSky":{"mode":"Hyper","speed":"Warp","birds":false}},""" +
                         """"gestures":{"swipeUp":"Teleport","longPress":"Search"}}""",
                 )
 

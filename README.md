@@ -59,7 +59,8 @@ as they are. It only replaces the look of the home screen and the app list, and 
   made in the live editor. Single apps can get their own style, a picture of your choice or a name of your own; the
   search still finds them by their old one.
 - **Your look:** accent colours, six sky gradients or a sky that follows the sun (night, dawn, day, dusk), dithering,
-  CRT scanlines, clock, text and icon sizes. The sky can also become your wallpaper (home and lock screen).
+  CRT scanlines, clock, text and icon sizes. The sky can also become your wallpaper (home and lock screen). An
+  optional moving sky lets pixel clouds drift and stars twinkle over home, with the moon in its real phase.
 - **Extras (all off until you turn them on):** notification dots on the app icons, with the newest in the app's menu,
   music controls, your next calendar event, one widget, double tap to lock the screen, swipe sideways to open an app
   you choose, a short breathing pause before chosen apps open.
@@ -157,6 +158,7 @@ The most important gestures:
 | Tap the clock / the date / the battery / the weather | Alarms / calendar / battery usage / refresh (or an app you choose) |
 | The last started app | Shown above or below the favorites with a coloured outline (opt-in, Settings → Clock & typography) |
 | Open an app with a pause | A few seconds to breathe, then ► Open or ◄ Cancel. Only when opened from PixelBuddy (also by a gesture, a shortcut or the notification in the app's menu), not from Android's notification shade (opt-in per app, Settings → Pause before opening) |
+| The sky | Pixel clouds drift, stars twinkle and the moon shows its real phase; lively, now and then a shooting star or a satellite crosses the night. Only while you look at home (opt-in, Settings → Appearance & themes) |
 
 Each swipe (up, down, left, right), the double tap and the long press can open the search, the notifications, the
 settings or an app you choose, or lock the screen: Settings → Gestures, where the ▲ Search button and the web search
@@ -200,7 +202,8 @@ restricted settings, then allow the access again. Some apps, such as some video 
 play, so no controls show for them.
 
 **Will it drain my battery?** No. It runs nothing in the background; weather is only refreshed when the home screen
-opens.
+opens. The optional moving sky only moves while you look at home, a few steps a second, and stands still in battery
+saver.
 
 **Does it change my lock screen?** Only if you choose to use the pixel sky as your lock screen wallpaper.
 

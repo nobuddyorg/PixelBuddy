@@ -403,6 +403,7 @@ fun HomeRoute(
                 moreSearchResults(query, sources)
             },
             launchPauses = launchPause.apps,
+            covered = pausing != null,
         )
         pausing?.let { launch ->
             LaunchPause(

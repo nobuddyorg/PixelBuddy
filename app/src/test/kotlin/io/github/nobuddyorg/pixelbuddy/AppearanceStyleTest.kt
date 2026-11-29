@@ -3,19 +3,32 @@ package io.github.nobuddyorg.pixelbuddy
 import androidx.compose.ui.graphics.Color
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Accent
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkyMode
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySpeed
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SizeStep
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Sky
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.GeoPoint
+import io.github.nobuddyorg.pixelbuddy.core.data.sky.MoonPhase
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.SkyPhase
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkySeason
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyTime
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyWeather
 import io.github.nobuddyorg.pixelbuddy.core.weather.Coordinates
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherReport
 import org.junit.Test
+import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class AppearanceStyleTest {
     @Test
@@ -68,5 +81,139 @@ class AppearanceStyleTest {
         )
         assertNull(weatherPlace(WeatherSettings(approximateLocation = true), null))
         assertNull(weatherPlace(WeatherSettings(), report))
+    }
+
+    // The moving sky (#81)
+
+    private val berlin = GeoPoint(52.52, 13.41)
+    private val sydney = GeoPoint(-33.87, 151.21)
+    private val evening = Instant.parse("2026-07-01T08:00:00Z")
+
+    private fun report(
+        code: Int,
+        age: Duration = Duration.ofMinutes(20),
+        isDay: Boolean = true,
+    ) = WeatherReport(12.0, code, isDay, Coordinates(-33.87, 151.21), evening.minus(age))
+
+    @Test
+    fun `off, the moving sky gives no scene and the style has none`() {
+        assertNull(MovingSkySettings().scene(SkyPhase.Night, berlin, evening, ZoneId.of("Europe/Berlin"), null))
+        assertNull(Appearance().toStyle().movingSky)
+        assertNull(Appearance(movingSky = MovingSkySettings(MovingSkyMode.Off)).toStyle(SkyPhase.Night).movingSky)
+    }
+
+    @Test
+    fun `the moving sky takes the time of day, the moon, the season and fresh weather`() {
+        val scene =
+            MovingSkySettings(MovingSkyMode.Lively)
+                .scene(SkyPhase.LateDusk, sydney, evening, ZoneId.of("Australia/Sydney"), report(RAIN))
+
+        assertEquals(
+            SkyScene(
+                time = SkyTime.Dusk,
+                moonPhase = MoonPhase.at(evening).toFloat(),
+                southern = true,
+                weather = SkyWeather.Rain,
+                season = SkySeason.Winter,
+                lively = true,
+                seed = LocalDate.of(2026, 7, 1).toEpochDay().toInt(),
+            ),
+            scene,
+        )
+        assertEquals(scene, Appearance().toStyle(movingSky = scene).movingSky)
+    }
+
+    @Test
+    fun `every phase of the sun gives one of four times of day, north of the equator in summer`() {
+        val calm = MovingSkySettings(MovingSkyMode.Calm)
+        val times =
+            SkyPhase.entries.map { phase ->
+                calm.scene(phase, berlin, evening, ZoneId.of("Europe/Berlin"), null)!!.time
+            }
+
+        assertEquals(
+            listOf(
+                SkyTime.Night,
+                SkyTime.Dawn,
+                SkyTime.Dawn,
+                SkyTime.Day,
+                SkyTime.Day,
+                SkyTime.Day,
+                SkyTime.Dusk,
+                SkyTime.Dusk,
+            ),
+            times,
+        )
+        val scene = calm.scene(SkyPhase.Night, berlin, evening, ZoneId.of("Europe/Berlin"), null)!!
+        assertEquals(SkySeason.Summer, scene.season)
+        assertFalse(scene.southern || scene.lively)
+    }
+
+    @Test
+    fun `with the sun 4 degrees up it is day, so no stars show in the morning and the evening`() {
+        val calm = MovingSkySettings(MovingSkyMode.Calm)
+        // Stockholm at noon in December: the sun only climbs to about 6°, the morning look, all day.
+        val stockholm = GeoPoint(59.33, 18.07)
+        val noon = Instant.parse("2026-12-21T10:30:00Z")
+        assertEquals(SkyPhase.Morning, SkyPhase.at(noon, stockholm))
+
+        listOf(SkyPhase.Morning, SkyPhase.Evening).forEach { phase ->
+            // A day has no stars and no moon (SkyMotionTest); dawn and dusk have dim ones.
+            assertEquals(SkyTime.Day, calm.scene(phase, stockholm, noon, ZoneId.of("Europe/Stockholm"), null)?.time)
+        }
+    }
+
+    @Test
+    fun `old weather doesn't reach the sky`() {
+        val zone = ZoneId.of("Australia/Sydney")
+        val calm = MovingSkySettings(MovingSkyMode.Calm)
+
+        assertEquals(SkyWeather.Rain, calm.scene(SkyPhase.Day, sydney, evening, zone, report(RAIN))?.weather)
+        assertNull(calm.scene(SkyPhase.Day, sydney, evening, zone, report(RAIN, Duration.ofHours(4)))?.weather)
+        assertNull(calm.scene(SkyPhase.Day, sydney, evening, zone, null)?.weather)
+    }
+
+    @Test
+    fun `speed and turned off groups reach the scene`() {
+        val scene =
+            MovingSkySettings(MovingSkyMode.Calm, MovingSkySpeed.Slow, clouds = false, nightSky = false)
+                .scene(SkyPhase.Night, berlin, evening, ZoneId.of("Europe/Berlin"), null)!!
+
+        assertTrue(scene.slow)
+        assertFalse(scene.clouds || scene.nightSky)
+        assertEquals(250, scene.stepMillis)
+    }
+
+    @Test
+    fun `the report's weather is the sky's weather`() {
+        assertEquals(
+            listOf(
+                SkyWeather.Clear,
+                SkyWeather.Clear,
+                SkyWeather.PartlyCloudy,
+                SkyWeather.Cloudy,
+                SkyWeather.Fog,
+                SkyWeather.Rain,
+                SkyWeather.Rain,
+                SkyWeather.Snow,
+                SkyWeather.Thunder,
+            ),
+            listOf(
+                0 to true,
+                0 to false,
+                2 to true,
+                3 to true,
+                45 to true,
+                61 to true,
+                80 to true,
+                71 to true,
+                95 to true,
+            ).map { (code, day) -> report(code, isDay = day).skyWeather() },
+        )
+    }
+
+    private companion object {
+        /** WMO: moderate rain. */
+        const val RAIN = 63
     }
 }

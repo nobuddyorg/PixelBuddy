@@ -72,6 +72,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutline
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkyMode
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySpeed
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PauseLength
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
@@ -86,6 +89,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WidgetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.HomeWidgets
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetProvider
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -325,6 +331,96 @@ class SettingsScreenTest {
         compose.onNodeWithText("Scanlines").performClick()
         assertTrue(settings.value.appearance.scanlines)
         compose.onNodeWithText("[ON]").assertIsDisplayed()
+    }
+
+    // The moving sky (#81)
+
+    private val movingSky get() = settings.value.appearance.movingSky
+
+    @Test
+    fun `the moving sky is off until chosen, then mode, speed and elements apply at once`() {
+        showRoute()
+        open("Appearance & themes")
+        compose.onNodeWithText("The sky stays still.").performScrollTo().assertIsDisplayed()
+        // Off: nothing more to set.
+        compose.onNodeWithText("Speed").assertDoesNotExist()
+        compose.onNodeWithText("Elements").assertDoesNotExist()
+
+        compose.onNodeWithText("Calm").performScrollTo().performClick()
+        assertEquals(MovingSkyMode.Calm, movingSky.mode)
+        compose.onNodeWithText("Clouds, stars and the moon, slowly.").assertExists()
+        compose.onNodeWithText("Slow").performScrollTo().performClick()
+        assertEquals(MovingSkySpeed.Slow, movingSky.speed)
+
+        // The elements are folded away until asked for.
+        compose.onNodeWithText("Clouds").assertDoesNotExist()
+        compose.onNodeWithText("Elements").performScrollTo().performClick()
+        compose.onNodeWithText("Clouds").performScrollTo().performClick()
+        assertEquals(MovingSkySettings(MovingSkyMode.Calm, MovingSkySpeed.Slow, clouds = false), movingSky)
+        compose.onNodeWithText("The moon in its real phase and twinkling stars").assertExists()
+
+        compose.onNodeWithText("Lively").performScrollTo().performClick()
+        assertEquals(MovingSkyMode.Lively, movingSky.mode)
+        compose
+            .onNodeWithText(
+                "The moon in its real phase, twinkling stars, shooting stars and a satellite",
+            ).assertExists()
+        compose.onNodeWithText("Night sky").performScrollTo().performClick()
+        assertFalse(movingSky.nightSky)
+
+        compose.onNodeWithText("Off").performScrollTo().performClick()
+        assertEquals(MovingSkyMode.Off, movingSky.mode)
+        compose.onNodeWithText("Speed").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the main page names the moving sky while it is on`() {
+        showRoute()
+        compose.onNodeWithText("Orange").assertIsDisplayed()
+
+        settings.value = Settings(appearance = Appearance(movingSky = MovingSkySettings(MovingSkyMode.Calm)))
+
+        compose.onNodeWithText("Orange · Moving sky").assertIsDisplayed()
+    }
+
+    /** The appearance page with the moving sky in [mode] and its elements unfolded with a tap on [elements]. */
+    private fun showMovingSky(
+        mode: MovingSkyMode,
+        elements: String = "Elements",
+        last: String = "Night sky",
+    ) {
+        val appearance = sampleState.settings.appearance.copy(movingSky = MovingSkySettings(mode))
+        compose.setContent {
+            PixelBuddyTheme(PixelBuddyStyle(movingSky = SkyScene(moonPhase = 0.3f, seed = 1))) {
+                SettingsScreen(
+                    SettingsPage.Appearance,
+                    sampleState.copy(settings = sampleState.settings.copy(appearance = appearance)),
+                    onAction = {},
+                )
+            }
+        }
+        compose.onNodeWithText(elements).performScrollTo().performClick()
+        compose.onNodeWithText(last).performScrollTo()
+    }
+
+    @Test
+    fun `the moving sky's settings are accessible`() {
+        showMovingSky(MovingSkyMode.Lively)
+
+        compose.assertAccessible(48 * compose.density.density)
+    }
+
+    @Test
+    fun `screenshot the moving sky`() {
+        showMovingSky(MovingSkyMode.Calm)
+        compose.onRoot().captureRoboImage("SettingsScreen_moving_sky.png")
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `screenshot the moving sky in German`() {
+        showMovingSky(MovingSkyMode.Lively, elements = "Elemente", last = "Nachthimmel")
+        compose.onRoot().captureRoboImage("Settings_de_moving_sky.png")
     }
 
     @Test
