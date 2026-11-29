@@ -37,7 +37,10 @@ class MediaSessions internal constructor(
     /** The session shown, for the controls; only touched on the main thread. */
     private var shown: MediaController? = null
 
-    /** The controls swiped aside (#103), until something plays again; only touched on the main thread. */
+    /**
+     * The controls swiped aside (#103), until home sees something play again, at most while the app runs; only
+     * touched on the main thread.
+     */
     private var dismissal: MediaDismissal? = null
 
     /** Picks again and sends the result while [nowPlaying] is collected. */

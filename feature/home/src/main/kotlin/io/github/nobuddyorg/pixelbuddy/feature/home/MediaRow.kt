@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaAction
 import io.github.nobuddyorg.pixelbuddy.core.data.media.NowPlaying
@@ -56,8 +57,8 @@ import kotlin.math.roundToInt
  * when the player offers them.
  *
  * Swiped aside, either way, it stops the player and goes at once (#103); it follows the finger and springs back if
- * let go too early (see [MediaSwipe]). Only sideways: swipes up and down on it still reach home (search, shade).
- * TalkBack has "Stop and hide" for it.
+ * let go too early or flicked back (see [MediaSwipe]). Only sideways: swipes up and down on it still reach home
+ * (search, shade). TalkBack has "Stop and hide" for it.
  */
 @Composable
 internal fun MediaRow(
@@ -141,9 +142,9 @@ internal fun MediaRow(
 }
 
 /**
- * Drags the row sideways with the finger, [offset] in px. Let go past the threshold or after a quick flick, it
- * calls [onStop] and is back in place for whatever shows next; otherwise it springs back. Locked to sideways, so a
- * swipe up or down is left to home. The tracker gets the down and the up too, as on home (#87).
+ * Drags the row sideways with the finger, [offset] in px. Let go when [MediaSwipe.stops], it calls [onStop] and is
+ * back in place for whatever shows next; otherwise it springs back. Locked to sideways, so a swipe up or down is
+ * left to home. The tracker gets the down and the up too, as on home (#87).
  */
 private fun Modifier.swipeAside(
     offset: Animatable<Float, AnimationVector1D>,
@@ -160,7 +161,7 @@ private fun Modifier.swipeAside(
             },
             onDragEnd = { up ->
                 tracker.addPointerInputChange(up)
-                val velocity = tracker.calculateVelocity().x
+                val velocity = tracker.calculateVelocity()
                 if (MediaSwipe.stops(offset.value, velocity, size.width.toFloat(), SWIPE_VELOCITY)) {
                     onStop()
                     scope.launch { offset.snapTo(0f) }
@@ -184,18 +185,22 @@ internal object MediaSwipe {
 
     /**
      * Whether a swipe let go at [offset] (px, right positive) with [velocity] (px/s) stops the player: past the
-     * [THRESHOLD] of the row's [width] either way, or quicker than [minVelocity] in the direction it was dragged.
-     * A third of the width, so a slip of the finger doesn't cut the music.
+     * [THRESHOLD] of the row's [width] either way, or flicked quicker than [minVelocity] the way it was dragged and
+     * more sideways than up or down. A third of the width, so a slip of the finger doesn't cut the music. Flicked
+     * back that quick, it never stops, however far out: the finger changed its mind, as with a notification.
      */
     fun stops(
         offset: Float,
-        velocity: Float,
+        velocity: Velocity,
         width: Float,
         minVelocity: Float,
-    ): Boolean =
-        abs(offset) > width * THRESHOLD ||
-            (offset < 0f && velocity < -minVelocity) ||
-            (offset > 0f && velocity > minVelocity)
+    ): Boolean {
+        val quick = abs(velocity.x) > minVelocity
+        val outward = offset * velocity.x > 0f
+        val flungBack = quick && offset * velocity.x < 0f
+        val flicked = quick && outward && abs(velocity.x) > abs(velocity.y)
+        return !flungBack && (abs(offset) > width * THRESHOLD || flicked)
+    }
 
     /** The row fades as it moves aside: half gone at the threshold, so letting go there looks like what it does. */
     fun alpha(

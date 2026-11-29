@@ -198,6 +198,25 @@ class MediaRowTest {
     }
 
     @Test
+    fun `dragged far out and flicked back, it keeps playing`() {
+        val actions = mutableListOf<MediaAction>()
+        show(onAction = { actions += it })
+        val rest = compose.onNodeWithContentDescription(track).getBoundsInRoot().left
+
+        compose.onNodeWithContentDescription(track).performTouchInput {
+            down(Offset(right, centerY))
+            // Well past a third of the width, slowly.
+            repeat(3) { moveBy(Offset(-200f, 0f), delayMillis = 100) }
+            // A quick flick back, let go while still past it.
+            repeat(3) { moveBy(Offset(50f, 0f), delayMillis = 10) }
+            up()
+        }
+
+        assertEquals(emptyList<MediaAction>(), actions)
+        assertEquals(rest, compose.onNodeWithContentDescription(track).getBoundsInRoot().left)
+    }
+
+    @Test
     fun `swipes up and down are left to home`() {
         val actions = mutableListOf<MediaAction>()
         show(onAction = { actions += it })
