@@ -40,6 +40,8 @@ data class Settings(
     val calendar: CalendarSettings = CalendarSettings(),
     /** The one widget on home (#26). */
     val widget: WidgetSettings = WidgetSettings(),
+    /** A short pause before chosen apps open from home (#98); off until an app is chosen. */
+    val launchPause: LaunchPauseSettings = LaunchPauseSettings(),
     /** Where the first-start setup is (#20); [SetupStep.Done] once it was finished or skipped. */
     val setup: SetupStep = SetupStep.HomeApp,
     /**
@@ -52,7 +54,7 @@ data class Settings(
     val appKeys: Set<AppKey>
         get() =
             favorites.toSet() + hidden + iconOverrides.map { it.app } + labels.map { it.app } +
-                listOfNotNull(weather.tapApp) + gestures.appKeys
+                listOfNotNull(weather.tapApp) + gestures.appKeys + launchPause.apps
 
     /** Adds [app] at the end of the favorites; unchanged if it is one already. */
     fun withFavorite(app: AppKey): Settings = if (app in favorites) this else copy(favorites = favorites + app)
@@ -101,6 +103,13 @@ data class Settings(
         val clean = label?.let(AppLabel::clean) ?: return copy(labels = others)
         return copy(labels = others + AppLabel(app, clean))
     }
+
+    /** [app] opens from home only after the pause from now on (#98), or again at once if not [on]. */
+    fun withLaunchPause(
+        app: AppKey,
+        on: Boolean,
+    ): Settings =
+        copy(launchPause = launchPause.copy(apps = if (on) launchPause.apps + app else launchPause.apps - app))
 }
 
 /** A name the user gave an app (#99): home, the search and TalkBack use it instead of the app's own. */
@@ -303,6 +312,27 @@ data class WidgetSettings(
     /** Chosen height in dp; null for the widget's own. */
     val heightDp: Int? = null,
 )
+
+/**
+ * A short pause before the chosen [apps] open from home (#98), to think twice. It only applies to apps opened from
+ * PixelBuddy: notifications, other apps and other launchers open them as always.
+ */
+@Serializable
+data class LaunchPauseSettings(
+    val apps: Set<AppKey> = emptySet(),
+    val length: PauseLength = PauseLength.Five,
+)
+
+/** How long the pause before opening an app lasts (#98). Stored in the settings: don't rename. */
+@Serializable
+enum class PauseLength(
+    val seconds: Int,
+) {
+    Three(3),
+    Five(5),
+    Ten(10),
+    Fifteen(15),
+}
 
 /** The next calendar event on home (#27). */
 @Serializable

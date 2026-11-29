@@ -67,6 +67,19 @@
     <string name="home_rename_save">Save</string>
     <string name="home_rename_original">Original name</string>
     <string name="home_rename_cancel">Cancel</string>
+    <!-- Long-press menu: a short pause before the app opens from home (#98), or none again. -->
+    <string name="home_menu_pause">Pause before opening</string>
+    <string name="home_menu_no_pause">No pause before opening</string>
+    <!-- The pause before an app opens (#98). The title is for TalkBack. -->
+    <string name="home_pause_title">Pause before %1$s</string>
+    <string name="home_pause_breathe">Take a breath.</string>
+    <string name="home_pause_ready">Ready when you are.</string>
+    <plurals name="home_pause_seconds_left">
+        <item quantity="one">%1$d second left</item>
+        <item quantity="other">%1$d seconds left</item>
+    </plurals>
+    <string name="home_pause_open">Open %1$s</string>
+    <string name="home_pause_cancel">Cancel</string>
     <string name="home_menu_hide">Hide</string>
     <string name="home_menu_unhide">Show again</string>
     <string name="home_hidden_app">Hidden</string>

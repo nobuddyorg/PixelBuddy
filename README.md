@@ -61,7 +61,8 @@ as they are. It only replaces the look of the home screen and the app list, and 
 - **Your look:** accent colours, six sky gradients or a sky that follows the sun (night, dawn, day, dusk), dithering,
   CRT scanlines, clock, text and icon sizes. The sky can also become your wallpaper (home and lock screen).
 - **Extras (all off until you turn them on):** notification dots with a preview, music controls, your next calendar
-  event, one widget, double tap to lock the screen, swipe sideways to open an app you choose.
+  event, one widget, double tap to lock the screen, swipe sideways to open an app you choose, a short breathing pause
+  before chosen apps open.
 - **Private by design:** no tracking, no ads, no accounts. The only network access is the optional weather. Details in
   [PRIVACY.md](PRIVACY.md).
 - **Light on the battery:** no background work, no services running when you don't look at it.
@@ -134,7 +135,7 @@ The most important gestures:
 | On home | Does |
 |---|---|
 | Tap an app | Opens it |
-| Long-press an app | Its shortcuts (e.g. "New message"), favorite, move, edit icon, rename, hide, app info, uninstall |
+| Long-press an app | Its shortcuts (e.g. "New message"), favorite, move, edit icon, rename, pause before opening, hide, app info, uninstall |
 | Tap or drag the alphabet rail | All apps, at that letter (◄ Back returns) |
 | Swipe up / ▲ Search | Search; Enter opens the top match, or searches the web when no app matches |
 | Swipe down | Notifications |
@@ -154,6 +155,7 @@ The most important gestures:
 | A widget with the favorites | Any app's widget, above or below them (Settings → Widget) |
 | Tap the clock / the date / the battery / the weather | Alarms / calendar / battery usage / refresh (or an app you choose) |
 | The last started app | Shown above or below the favorites with a coloured outline (opt-in, Settings → Clock & typography) |
+| Open an app with a pause | A few seconds to breathe, then ► Open or ◄ Cancel. Only when opened from PixelBuddy (also by a gesture), not from notifications (opt-in per app, Settings → Pause before opening) |
 
 Each swipe (up, down, left, right), the double tap and the long press can open the search, the notifications, the
 settings or an app you choose, or lock the screen: Settings → Gestures, where the ▲ Search button and the web search

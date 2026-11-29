@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,6 +92,12 @@ sealed interface AppAction {
         val label: String?,
     ) : AppAction
 
+    /** [app] opens from home only after a short pause from now on (#98), or again at once if not [on]. */
+    data class SetLaunchPause(
+        override val app: LauncherApp,
+        val on: Boolean,
+    ) : AppAction
+
     data class AppInfo(
         override val app: LauncherApp,
     ) : AppAction
@@ -118,7 +126,8 @@ internal data class FavoritePosition(
 /**
  * The long-press menu of [app], shown below its row (or above, near the bottom of the screen). [favorite] is its
  * place among the favorites, or null if it is none. The app's [shortcuts] come first (null while loading), each
- * with its [shortcutIcon]. Back or a tap outside closes it.
+ * with its [shortcutIcon]. Back or a tap outside closes it. Where it is taller than the screen, e.g. with four
+ * shortcuts and the largest font, it scrolls.
  */
 @Composable
 internal fun AppMenu(
@@ -130,6 +139,8 @@ internal fun AppMenu(
     shortcutIcon: @Composable (AppShortcut) -> Unit = {},
     /** A hidden app, found by the search: it can be shown again, but is no favorite until then. */
     hidden: Boolean = false,
+    /** The app opens only after a short pause (#98): the entry takes it away again. */
+    pause: Boolean = false,
 ) {
     Popup(
         popupPositionProvider = BelowOrAboveAnchor,
@@ -152,6 +163,7 @@ internal fun AppMenu(
                     .semantics { paneTitle = app.label }
                     .widthIn(min = 220.dp)
                     .width(IntrinsicSize.Max)
+                    .verticalScroll(rememberScrollState())
                     .padding(vertical = 8.dp),
         ) {
             BasicText(
@@ -201,6 +213,9 @@ internal fun AppMenu(
             }
             MenuItem(stringResource(R.string.home_menu_edit_icon)) { pick(AppAction.EditIcon(app)) }
             MenuItem(stringResource(R.string.home_menu_rename)) { pick(AppAction.Rename(app)) }
+            MenuItem(stringResource(if (pause) R.string.home_menu_no_pause else R.string.home_menu_pause)) {
+                pick(AppAction.SetLaunchPause(app, on = !pause))
+            }
             if (!hidden) MenuItem(stringResource(R.string.home_menu_hide)) { pick(AppAction.Hide(app)) }
             MenuItem(stringResource(R.string.home_menu_app_info)) { pick(AppAction.AppInfo(app)) }
             if (app.canUninstall) {

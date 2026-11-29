@@ -122,9 +122,11 @@ internal const val ALL_APPS = "all"
  * [onOpenNotifications] opens the notification shade and returns false if it can't, then the search opens
  * instead. A double tap does nothing unless [gestures] give it an action, so single
  * taps aren't delayed. [onLock] locks the screen (#16). A gesture that opens an app (#96) starts it like a tap
- * ([onAppClick]), or calls [onMissingApp] if it isn't there. Tapping an app starts it, a long press opens its menu
- * ([AppMenu]); its "Rename" asks for the new name here ([RenameDialog], #99), which goes to [onAppAction] as
- * [AppAction.SetLabel]. TalkBack always offers opening the settings, and locking when a gesture locks.
+ * ([onAppClick], so also after its pause, #98), or calls [onMissingApp] if it isn't there. Tapping an app starts it,
+ * a long press opens its menu ([AppMenu]); its "Rename" asks for the new name here ([RenameDialog], #99), which goes
+ * to [onAppAction] as [AppAction.SetLabel]. The menu of an app in [launchPauses] takes its pause before opening away
+ * again (#98); the pause itself is the caller's, like opening the app. TalkBack always offers opening the settings,
+ * and locking when a gesture locks.
  */
 @Composable
 fun HomeScreen(
@@ -171,6 +173,8 @@ fun HomeScreen(
      * used" mark (#93); null: no outline, the mark in the accent colour.
      */
     lastAppOutline: Color? = null,
+    /** Apps that open only after a short pause (#98), for their menu. */
+    launchPauses: Set<AppKey> = emptySet(),
 ) {
     val title = stringResource(R.string.home_screen_title)
     val openSettingsLabel = stringResource(R.string.home_open_settings)
@@ -346,6 +350,12 @@ fun HomeScreen(
                         renaming = action.app.key.id
                     }
 
+                    // Like an app, a shortcut ends the search; also when a pause shows before it (#98).
+                    is AppAction.OpenShortcut -> {
+                        onAppAction(action)
+                        if (view == SEARCH) view = Rail.FAVORITES
+                    }
+
                     else -> {
                         onAppAction(action)
                     }
@@ -357,6 +367,7 @@ fun HomeScreen(
             shortcuts = shortcuts,
             shortcutIcon = shortcutIcon,
             notifications = notifications.of(app),
+            pause = app.key in launchPauses,
             previewOpen = rowId == previewRow,
             onPreview = { previewRow = if (previewRow == rowId) null else rowId },
             onNotification = { action ->
@@ -855,6 +866,7 @@ private fun AppEntry(
     hidden: Boolean = false,
     note: String? = null,
     outline: Color? = null,
+    pause: Boolean = false,
 ) {
     AppRow(
         app = app,
@@ -886,6 +898,7 @@ private fun AppEntry(
             shortcuts = appShortcuts,
             shortcutIcon = shortcutIcon,
             hidden = hidden,
+            pause = pause,
         )
     }
 }

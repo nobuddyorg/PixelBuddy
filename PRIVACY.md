@@ -5,9 +5,9 @@ PixelBuddy is a launcher. It shows your apps and starts them; it does not collec
 - **No tracking, no analytics, no ads, no accounts.**
 - **No telemetry.** Nothing is sent automatically, including crash reports. Crash reports stay on the phone
   until you choose to share them yourself from the settings.
-- **Data stays on the device.** Settings, favorites, hidden apps, the names you give apps and icon styles are
-  stored in the app's private storage. Android's backup may include the settings and the pictures you chose as app
-  icons (not caches) if you have device backup turned on.
+- **Data stays on the device.** Settings, favorites, hidden apps, the names you give apps, the apps you chose a
+  pause for and icon styles are stored in the app's private storage. Android's backup may include the settings and
+  the pictures you chose as app icons (not caches) if you have device backup turned on.
 - **Pictures you choose as app icons** come from the system photo picker, which needs no permission and shows
   PixelBuddy only the picture you pick. A small copy (256 × 256) is kept in the app's private storage and
   deleted when you reset that icon or remove the app.
@@ -100,6 +100,12 @@ and Android asks you for the calendar permission at that moment.
 
 To show the last started app on home (Settings → Clock & typography), PixelBuddy keeps which app you started last,
 one app only, on the phone. It isn't backed up, exported or sent anywhere.
+
+### Pause before opening (optional)
+
+The pause before chosen apps open (long-press an app → "Pause before opening", or Settings → Pause before opening)
+needs no permission. PixelBuddy keeps which apps you chose and the pause's length with the other settings; it doesn't
+record when you open apps or for how long, and the pause is only a screen in PixelBuddy before it starts the app.
 
 ### Contacts in the search (optional)
 

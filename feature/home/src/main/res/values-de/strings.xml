@@ -63,6 +63,17 @@
     <string name="home_rename_save">Speichern</string>
     <string name="home_rename_original">Originalname</string>
     <string name="home_rename_cancel">Abbrechen</string>
+    <string name="home_menu_pause">Pause vor dem Öffnen</string>
+    <string name="home_menu_no_pause">Keine Pause vor dem Öffnen</string>
+    <string name="home_pause_title">Pause vor %1$s</string>
+    <string name="home_pause_breathe">Atme einmal durch.</string>
+    <string name="home_pause_ready">Wenn du so weit bist.</string>
+    <plurals name="home_pause_seconds_left">
+        <item quantity="one">Noch %1$d Sekunde</item>
+        <item quantity="other">Noch %1$d Sekunden</item>
+    </plurals>
+    <string name="home_pause_open">%1$s öffnen</string>
+    <string name="home_pause_cancel">Abbrechen</string>
     <string name="home_menu_hide">Ausblenden</string>
     <string name="home_menu_unhide">Wieder einblenden</string>
     <string name="home_hidden_app">Ausgeblendet</string>

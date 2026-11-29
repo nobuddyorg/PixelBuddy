@@ -56,6 +56,17 @@
     <string name="settings_apps_summary">Favoriten: %1$d · Ausgeblendet: %2$d</string>
     <string name="settings_gestures">Gesten</string>
     <string name="settings_gestures_summary">Wischen, doppelt tippen, lange drücken</string>
+    <string name="settings_launch_pause">Pause vor dem Öffnen</string>
+    <string name="launch_pause_summary_off">Aus</string>
+    <plurals name="launch_pause_summary">
+        <item quantity="one">%1$d App · %2$d s</item>
+        <item quantity="other">%1$d Apps · %2$d s</item>
+    </plurals>
+    <string name="launch_pause_explanation">Die Apps, die du wählst, öffnen sich erst nach einer kurzen Pause, einem Moment zum Durchatmen. Dann öffnest du die App oder brichst ab. Wähle sie unten oder halte eine App auf dem Startbildschirm gedrückt: „Pause vor dem Öffnen“.</string>
+    <string name="launch_pause_only_here">Nur für Apps, die du in PixelBuddy öffnest: Benachrichtigungen, andere Apps und andere Startbildschirm-Apps öffnen sie wie immer.</string>
+    <string name="launch_pause_length">Dauer</string>
+    <string name="launch_pause_seconds">%1$d s</string>
+    <string name="launch_pause_apps">Apps</string>
     <string name="settings_wallpaper">Hintergrund</string>
     <string name="settings_about_summary">Version %1$s · Lizenzen · Absturzberichte</string>
 

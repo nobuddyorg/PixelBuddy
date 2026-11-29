@@ -45,6 +45,8 @@ class SettingsRepository(
 
     val widget: Flow<WidgetSettings> = settings.map { it.widget }.distinctUntilChanged()
 
+    val launchPause: Flow<LaunchPauseSettings> = settings.map { it.launchPause }.distinctUntilChanged()
+
     val setupStep: Flow<SetupStep> = settings.map { it.setup }.distinctUntilChanged()
 
     suspend fun update(transform: (Settings) -> Settings): Settings = store.updateData { transform(it) }
@@ -84,6 +86,14 @@ class SettingsRepository(
         update { it.withLabel(app, label) }
     }
 
+    /** [app] opens from home only after a short pause (#98), or again at once if not [on]. */
+    suspend fun setLaunchPause(
+        app: AppKey,
+        on: Boolean,
+    ) {
+        update { it.withLaunchPause(app, on) }
+    }
+
     override suspend fun storedApps(): Set<AppKey> = settings.first().let { it.appKeys - it.waitingApps }
 
     override suspend fun installed(apps: Set<AppKey>) {
@@ -101,6 +111,7 @@ class SettingsRepository(
                 labels = s.labels.filterNot { it.app in apps },
                 weather = if (s.weather.tapApp in apps) s.weather.copy(tapApp = null) else s.weather,
                 gestures = s.gestures.without(apps),
+                launchPause = s.launchPause.copy(apps = s.launchPause.apps - apps),
                 waitingApps = s.waitingApps - apps,
             )
         }

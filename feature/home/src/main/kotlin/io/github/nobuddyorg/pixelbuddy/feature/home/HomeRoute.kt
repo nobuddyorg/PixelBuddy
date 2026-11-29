@@ -10,15 +10,18 @@ import android.provider.AlarmClock
 import android.provider.CalendarContract
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
@@ -55,6 +59,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyles
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.LaunchPauseSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
@@ -76,7 +81,8 @@ import java.time.ZoneId
 
 /**
  * Home with state. Apps, settings, time and battery are only observed while home is visible (no background
- * work). Menu actions change the [settings] or open system screens.
+ * work). Menu actions change the [settings] or open system screens. Every app home opens goes through one gate,
+ * which first shows the pause before apps that have one (#98).
  */
 @Composable
 fun HomeRoute(
@@ -158,194 +164,244 @@ fun HomeRoute(
         }
     }
     val tapApp = weatherSettings.tapApp?.let { key -> home.apps.firstOrNull { it.app.key == key }?.app }
+    val launchPause by settings.launchPause.collectAsStateWithLifecycle(initialValue = LaunchPauseSettings())
+    // The pause before an app opens (#98) and what opens after it; Home ends it like any other view.
+    var pending by remember(resetKey) { mutableStateOf<PendingLaunch?>(null) }
+
+    /**
+     * The one way home opens an app, also one a gesture opens (#96): [launch] runs at once from [from], or after the
+     * pause for apps that have one (#98), then from the pause's icon. Time limits (#97) and focus mode (#95) can ask
+     * here first.
+     */
+    fun guarded(
+        app: LauncherApp,
+        from: LaunchFrom? = null,
+        launch: (LaunchFrom?) -> Unit,
+    ) {
+        if (app.key in launchPause.apps) pending = PendingLaunch(app, launch) else launch(from)
+    }
 
     fun toast(
         message: Int,
         app: LauncherApp,
     ) = Toast.makeText(context, resources.getString(message, app.label), Toast.LENGTH_SHORT).show()
 
-    HomeScreen(
-        home = home,
-        onAppClick = { app, from ->
-            // The app opens out of the tapped icon.
-            val animation = from?.let { launchAnimation(view, it) }
-            if (repository.launch(app, animation?.sourceBounds, animation?.options) is LaunchResult.Failed) {
-                toast(R.string.home_launch_failed, app)
-            }
-        },
-        onAppAction = { action ->
-            val app = action.app
-            when (action) {
-                is AppAction.AddFavorite -> {
-                    scope.launch { settings.addFavorite(app.key) }
+    val pausing = pending
+    Box(modifier) {
+        HomeScreen(
+            home = home,
+            onAppClick = { app, tapped ->
+                guarded(app, tapped) { from ->
+                    // The app opens out of the icon on screen: the tapped one, or the pause's after it.
+                    val animation = from?.let { launchAnimation(view, it) }
+                    val result = repository.launch(app, animation?.sourceBounds, animation?.options)
+                    if (result is LaunchResult.Failed) toast(R.string.home_launch_failed, app)
                 }
+            },
+            onAppAction = { action ->
+                val app = action.app
+                when (action) {
+                    is AppAction.AddFavorite -> {
+                        scope.launch { settings.addFavorite(app.key) }
+                    }
 
-                is AppAction.RemoveFavorite -> {
-                    scope.launch { settings.removeFavorite(app.key) }
-                }
+                    is AppAction.RemoveFavorite -> {
+                        scope.launch { settings.removeFavorite(app.key) }
+                    }
 
-                is AppAction.MoveFavorite -> {
-                    scope.launch { settings.moveFavorite(app.key, action.offset) }
-                }
+                    is AppAction.MoveFavorite -> {
+                        scope.launch { settings.moveFavorite(app.key, action.offset) }
+                    }
 
-                is AppAction.EditIcon -> {
-                    onEditIcon(app)
-                }
+                    is AppAction.EditIcon -> {
+                        onEditIcon(app)
+                    }
 
-                // Home itself asks for the new name first.
-                is AppAction.Rename -> {}
+                    // Home itself asks for the new name first.
+                    is AppAction.Rename -> {}
 
-                is AppAction.SetLabel -> {
-                    scope.launch { settings.rename(app.key, action.label) }
-                }
+                    is AppAction.SetLabel -> {
+                        scope.launch { settings.rename(app.key, action.label) }
+                    }
 
-                is AppAction.Hide -> {
-                    scope.launch { settings.hide(app.key) }
-                    toast(R.string.home_app_hidden, app)
-                }
+                    is AppAction.Hide -> {
+                        scope.launch { settings.hide(app.key) }
+                        toast(R.string.home_app_hidden, app)
+                    }
 
-                is AppAction.Unhide -> {
-                    scope.launch { settings.unhide(app.key) }
-                }
+                    is AppAction.Unhide -> {
+                        scope.launch { settings.unhide(app.key) }
+                    }
 
-                // Home itself switches to reordering; nothing to store yet.
-                is AppAction.ReorderFavorites -> {}
+                    is AppAction.SetLaunchPause -> {
+                        scope.launch { settings.setLaunchPause(app.key, action.on) }
+                    }
 
-                is AppAction.AppInfo -> {
-                    if (repository.openDetails(app) is LaunchResult.Failed) toast(R.string.home_action_failed, app)
-                }
+                    // Home itself switches to reordering; nothing to store yet.
+                    is AppAction.ReorderFavorites -> {}
 
-                is AppAction.Uninstall -> {
-                    if (repository.uninstall(app) is LaunchResult.Failed) toast(R.string.home_action_failed, app)
-                }
+                    is AppAction.AppInfo -> {
+                        val result = repository.openDetails(app)
+                        if (result is LaunchResult.Failed) toast(R.string.home_action_failed, app)
+                    }
 
-                is AppAction.OpenShortcut -> {
-                    val shortcut = action.shortcut
-                    if (repository.launch(shortcut) is LaunchResult.Failed) {
-                        val message = resources.getString(R.string.home_launch_failed, shortcut.label)
-                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                    is AppAction.Uninstall -> {
+                        val result = repository.uninstall(app)
+                        if (result is LaunchResult.Failed) toast(R.string.home_action_failed, app)
+                    }
+
+                    is AppAction.OpenShortcut -> {
+                        val shortcut = action.shortcut
+                        guarded(shortcut.app) {
+                            if (repository.launch(shortcut) is LaunchResult.Failed) {
+                                val message = resources.getString(R.string.home_launch_failed, shortcut.label)
+                                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     }
                 }
-            }
-        },
-        onOpenSettings = onOpenSettings,
-        modifier = modifier,
-        resetKey = resetKey,
-        gestures = gestures,
-        onWebSearch = if (gestures.webSearch) context::searchWeb else null,
-        railLetterSp = appearance.railSize.sp,
-        favoriteLabels = appearance.favoriteLabels,
-        railOnlyWhileTouched = appearance.railOnlyWhileTouched,
-        lastApp = home.last.takeIf { appearance.lastApp != LastAppPlacement.Off },
-        lastAppOnTop = appearance.lastApp == LastAppPlacement.Top,
-        lastAppOutline = appearance.lastAppOutline.argb?.let(::Color),
-        onOpenNotifications = context::expandNotificationShade,
-        onLock = {
-            if (screenLock?.lock() != true) {
-                Toast.makeText(context, R.string.home_lock_needs_service, Toast.LENGTH_LONG).show()
-            }
-        },
-        onMissingApp = { Toast.makeText(context, R.string.home_gesture_app_gone, Toast.LENGTH_LONG).show() },
-        header = {
-            LiveHomeHeader(
-                appearance = appearance,
-                onClockClick = context::openAlarms,
-                onDateClick = context::openCalendar,
-                onBatteryClick = context::openBatteryUsage,
-                below = { now, is24Hour ->
-                    val instant = now.atZone(ZoneId.systemDefault()).toInstant()
-                    if (calendarSource != null) {
-                        nextEvent(events, instant, calendarSettings)?.let { event ->
-                            EventLine(
-                                event = event,
-                                time = EventTime.of(event, instant, ZoneId.systemDefault(), is24Hour),
-                                onClick = { context.openInCalendar(calendarSource.openIntent(event)) },
-                                align = appearance.clockPosition.alignment,
+            },
+            onOpenSettings = onOpenSettings,
+            // While the pause shows, it is all TalkBack finds: home below is only its backdrop.
+            modifier = if (pausing != null) Modifier.clearAndSetSemantics {} else Modifier,
+            resetKey = resetKey,
+            gestures = gestures,
+            onWebSearch = if (gestures.webSearch) context::searchWeb else null,
+            railLetterSp = appearance.railSize.sp,
+            favoriteLabels = appearance.favoriteLabels,
+            railOnlyWhileTouched = appearance.railOnlyWhileTouched,
+            lastApp = home.last.takeIf { appearance.lastApp != LastAppPlacement.Off },
+            lastAppOnTop = appearance.lastApp == LastAppPlacement.Top,
+            lastAppOutline = appearance.lastAppOutline.argb?.let(::Color),
+            onOpenNotifications = context::expandNotificationShade,
+            onLock = {
+                if (screenLock?.lock() != true) {
+                    Toast.makeText(context, R.string.home_lock_needs_service, Toast.LENGTH_LONG).show()
+                }
+            },
+            onMissingApp = { Toast.makeText(context, R.string.home_gesture_app_gone, Toast.LENGTH_LONG).show() },
+            header = {
+                LiveHomeHeader(
+                    appearance = appearance,
+                    onClockClick = context::openAlarms,
+                    onDateClick = context::openCalendar,
+                    onBatteryClick = context::openBatteryUsage,
+                    below = { now, is24Hour ->
+                        val instant = now.atZone(ZoneId.systemDefault()).toInstant()
+                        if (calendarSource != null) {
+                            nextEvent(events, instant, calendarSettings)?.let { event ->
+                                EventLine(
+                                    event = event,
+                                    time = EventTime.of(event, instant, ZoneId.systemDefault(), is24Hour),
+                                    onClick = { context.openInCalendar(calendarSource.openIntent(event)) },
+                                    align = appearance.clockPosition.alignment,
+                                )
+                            }
+                        }
+                        nowPlaying?.let { playing ->
+                            MediaRow(
+                                playing,
+                                art,
+                                onAction = { action -> mediaPlayback?.control(action) },
+                                onHide = { mediaPlayback?.hide() },
                             )
                         }
-                    }
-                    nowPlaying?.let { playing ->
-                        MediaRow(
-                            playing,
-                            art,
-                            onAction = { action -> mediaPlayback?.control(action) },
-                            onHide = { mediaPlayback?.hide() },
+                    },
+                ) { now ->
+                    val current = report
+                    if (weather != null && weatherSettings.enabled && current != null) {
+                        WeatherInfo(
+                            report = current,
+                            fahrenheit = weatherSettings.unit.isFahrenheit(LocalConfiguration.current.locales[0]),
+                            now = now,
+                            onClickLabel =
+                                if (tapApp == null) {
+                                    stringResource(R.string.home_weather_refresh)
+                                } else {
+                                    stringResource(R.string.home_weather_open_app, tapApp.label)
+                                },
+                            onClick = {
+                                if (tapApp == null) {
+                                    scope.launch { weather.refreshIfStale(force = true) }
+                                } else {
+                                    guarded(tapApp) {
+                                        if (repository.launch(tapApp) is LaunchResult.Failed) {
+                                            toast(R.string.home_launch_failed, tapApp)
+                                        }
+                                    }
+                                }
+                            },
                         )
                     }
-                },
-            ) { now ->
-                val current = report
-                if (weather != null && weatherSettings.enabled && current != null) {
-                    WeatherInfo(
-                        report = current,
-                        fahrenheit = weatherSettings.unit.isFahrenheit(LocalConfiguration.current.locales[0]),
-                        now = now,
-                        onClickLabel =
-                            if (tapApp == null) {
-                                stringResource(R.string.home_weather_refresh)
-                            } else {
-                                stringResource(R.string.home_weather_open_app, tapApp.label)
-                            },
-                        onClick = {
-                            if (tapApp == null) {
-                                scope.launch { weather.refreshIfStale(force = true) }
-                            } else if (repository.launch(tapApp) is LaunchResult.Failed) {
-                                toast(R.string.home_launch_failed, tapApp)
-                            }
-                        },
-                    )
                 }
-            }
-        },
-        icon = { app -> AppIcon(app, icons, iconStyles.lookFor(app.key), size = appearance.iconSize.dp.dp) },
-        widget =
-            if (homeWidgets != null && widgetId != null && widgetHeights != null) {
-                { WidgetSlot(homeWidgets, widgetId, widgetSettings.heightDp ?: widgetHeights.default) }
-            } else {
-                null
             },
-        widgetBelow = widgetSettings.below,
-        notifications = notifications,
-        onNotification = { action ->
-            when (action) {
-                is NotificationAction.Open -> {
-                    if (appNotifications?.open(action.key) != true) {
-                        Toast.makeText(context, R.string.home_notification_gone, Toast.LENGTH_SHORT).show()
+            icon = { app -> AppIcon(app, icons, iconStyles.lookFor(app.key), size = appearance.iconSize.dp.dp) },
+            widget =
+                if (homeWidgets != null && widgetId != null && widgetHeights != null) {
+                    { WidgetSlot(homeWidgets, widgetId, widgetSettings.heightDp ?: widgetHeights.default) }
+                } else {
+                    null
+                },
+            widgetBelow = widgetSettings.below,
+            notifications = notifications,
+            onNotification = { action ->
+                when (action) {
+                    is NotificationAction.Open -> {
+                        if (appNotifications?.open(action.key) != true) {
+                            Toast.makeText(context, R.string.home_notification_gone, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+
+                    is NotificationAction.Dismiss -> {
+                        appNotifications?.dismiss(action.key)
                     }
                 }
-
-                is NotificationAction.Dismiss -> {
-                    appNotifications?.dismiss(action.key)
-                }
-            }
-        },
-        shortcuts = repository::shortcuts,
-        shortcutIcon = { shortcut -> ShortcutIcon(shortcut, icons, iconStyles.lookFor(shortcut.app.key).style) },
-        moreResults = { query ->
-            val iconSize = appearance.iconSize.dp.dp
-            val sources =
-                SearchSources(
-                    gestures = gestures,
-                    apps = home.apps.map { it.app },
-                    loadShortcuts = repository::allShortcuts,
-                    openShortcut = { shortcut ->
-                        if (repository.launch(shortcut) is LaunchResult.Failed) {
-                            val message = resources.getString(R.string.home_launch_failed, shortcut.label)
-                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    contacts = contactSource,
-                    openIntent = { intent -> context.startFirstAvailable(intent) },
-                    onOpenSettings = onOpenSettings,
-                    iconSize = iconSize,
-                    appIcon = { app -> AppIcon(app, icons, iconStyles.lookFor(app.key), size = iconSize) },
-                    shortcutIcon = { shortcut ->
-                        ShortcutIcon(shortcut, icons, iconStyles.lookFor(shortcut.app.key).style, size = iconSize)
-                    },
-                )
-            moreSearchResults(query, sources)
-        },
-    )
+            },
+            shortcuts = repository::shortcuts,
+            shortcutIcon = { shortcut -> ShortcutIcon(shortcut, icons, iconStyles.lookFor(shortcut.app.key).style) },
+            moreResults = { query ->
+                val iconSize = appearance.iconSize.dp.dp
+                val sources =
+                    SearchSources(
+                        gestures = gestures,
+                        apps = home.apps.map { it.app },
+                        loadShortcuts = repository::allShortcuts,
+                        openShortcut = { shortcut ->
+                            guarded(shortcut.app) {
+                                if (repository.launch(shortcut) is LaunchResult.Failed) {
+                                    val message = resources.getString(R.string.home_launch_failed, shortcut.label)
+                                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
+                        contacts = contactSource,
+                        openIntent = { intent -> context.startFirstAvailable(intent) },
+                        onOpenSettings = onOpenSettings,
+                        iconSize = iconSize,
+                        appIcon = { app -> AppIcon(app, icons, iconStyles.lookFor(app.key), size = iconSize) },
+                        shortcutIcon = { shortcut ->
+                            ShortcutIcon(shortcut, icons, iconStyles.lookFor(shortcut.app.key).style, size = iconSize)
+                        },
+                    )
+                moreSearchResults(query, sources)
+            },
+            launchPauses = launchPause.apps,
+        )
+        pausing?.let { launch ->
+            LaunchPause(
+                app = launch.app,
+                seconds = launchPause.length.seconds,
+                icon = {
+                    AppIcon(launch.app, icons, iconStyles.lookFor(launch.app.key), size = appearance.iconSize.dp.dp)
+                },
+                onOpen = { from ->
+                    pending = null
+                    launch.launch(from)
+                },
+                onCancel = { pending = null },
+            )
+        }
+    }
 }
 
 /** Reads time and battery itself, so a new minute only recomposes the header, not the app list. */
