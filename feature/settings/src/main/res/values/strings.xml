@@ -158,7 +158,7 @@
     <string name="notification_dots">Notification dots</string>
     <string name="notification_dots_summary">A dot next to apps with notifications; tap it to read the newest, open or dismiss it</string>
     <string name="media_controls">Media controls</string>
-    <string name="media_controls_summary">What\'s playing, with play/pause and skip, below the date; swipe it aside to stop</string>
+    <string name="media_controls_summary">What\'s playing, with play/pause and skip, below the date; swipe it aside to hide it until something new plays or you turn this off and on again</string>
     <string name="notification_access_title">Notification access</string>
     <string name="notification_access_on">Granted</string>
     <string name="notification_access_off">Not granted: Android asks once you allow it.</string>

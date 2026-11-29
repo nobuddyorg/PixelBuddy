@@ -1,7 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.media
 
 import org.junit.Test
-import kotlin.test.assertNotNull
+import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class MediaDismissalTest {
@@ -16,39 +16,35 @@ class MediaDismissalTest {
             art = null,
         )
 
-    private val swiped = MediaDismissal.of(song)
+    private val hidden = MediaDismissal.of(song)
 
     @Test
-    fun `right after the swipe the song may still report playing, it stays hidden`() {
-        assertNotNull(swiped.after(song))
-        assertNotNull(swiped.after(song)?.after(song))
-    }
-
-    @Test
-    fun `a player that only pauses on stop stays hidden while paused`() {
+    fun `the hidden song stays hidden while it plays on, pauses and resumes`() {
         val paused = song.copy(playing = false)
 
-        assertNotNull(swiped.after(song)?.after(paused)?.after(paused))
+        assertEquals(hidden, hidden.after(song))
+        assertEquals(hidden, hidden.after(paused)?.after(paused)?.after(song))
     }
 
     @Test
-    fun `the swiped song playing again after a pause, a stop or its end shows again`() {
-        assertNull(swiped.after(song.copy(playing = false))?.after(song))
-        assertNull(swiped.after(null)?.after(song))
+    fun `the next track or another app playing shows at once`() {
+        assertNull(hidden.after(song.copy(title = "Next Level")))
+        assertNull(hidden.after(song.copy(artist = "Someone else")))
+        assertNull(hidden.after(song.copy(packageName = "org.example.podcast", title = "Episode 12")))
     }
 
     @Test
-    fun `another track or another app playing shows at once`() {
-        assertNull(swiped.after(song.copy(title = "Next Level")))
-        assertNull(swiped.after(song.copy(artist = "Someone else")))
-        assertNull(swiped.after(song.copy(packageName = "org.example.podcast", title = "Episode 12")))
-    }
-
-    @Test
-    fun `another app's paused session stays hidden until something plays`() {
+    fun `another paused card doesn't take its place, it shows once it plays`() {
         val podcast = song.copy(packageName = "org.example.podcast", title = "Episode 12", playing = false)
+        val nextTrackPaused = song.copy(title = "Next Level", playing = false)
 
-        val hidden = assertNotNull(swiped.after(podcast))
-        assertNull(hidden.after(podcast.copy(playing = true)))
+        assertEquals(hidden, hidden.after(podcast))
+        assertEquals(hidden, hidden.after(nextTrackPaused))
+        assertNull(hidden.after(podcast)?.after(podcast.copy(playing = true)))
+    }
+
+    @Test
+    fun `once nothing is left to show, the same song playing again is new`() {
+        assertNull(hidden.after(null))
     }
 }

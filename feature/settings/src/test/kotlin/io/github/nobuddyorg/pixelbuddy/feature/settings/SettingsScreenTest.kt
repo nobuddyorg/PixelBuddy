@@ -44,6 +44,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.donations.CoffeeStatus
 import io.github.nobuddyorg.pixelbuddy.core.data.donations.Donations
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.RenderTimings
 import io.github.nobuddyorg.pixelbuddy.core.data.lock.ScreenLock
+import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaAction
+import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaPlayback
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotifications
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Accent
@@ -142,6 +144,7 @@ class SettingsScreenTest {
     private fun showRoute(
         screenLock: ScreenLock? = null,
         appNotifications: AppNotifications? = null,
+        mediaPlayback: MediaPlayback? = null,
         calendarSource: CalendarSource? = null,
         homeWidgets: HomeWidgets? = null,
         donations: Donations? = null,
@@ -162,6 +165,7 @@ class SettingsScreenTest {
             ioDispatcher = Dispatchers.Unconfined,
             screenLock = screenLock,
             appNotifications = appNotifications,
+            mediaPlayback = mediaPlayback,
             calendarSource = calendarSource,
             homeWidgets = homeWidgets,
             donations = donations,
@@ -192,6 +196,21 @@ class SettingsScreenTest {
         override fun dismiss(key: String) = Unit
 
         override fun settingsIntent() = Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+    }
+
+    /** Media controls that count how often they are told to show a hidden track again. */
+    private class FakeMedia : MediaPlayback {
+        var shown = 0
+
+        override fun nowPlaying() = flowOf(null)
+
+        override fun control(action: MediaAction) = Unit
+
+        override fun hide() = Unit
+
+        override fun show() {
+            shown++
+        }
     }
 
     private class FakeScreenLock(
@@ -656,6 +675,22 @@ class SettingsScreenTest {
         assertTrue(settings.value.notifications.media)
         assertFalse(settings.value.notifications.dots)
         compose.onNodeWithText("Granted").assertIsDisplayed()
+    }
+
+    @Test
+    fun `media controls switched off and on again show a track swiped aside on home`() {
+        settings.value = Settings(notifications = NotificationSettings(media = true))
+        val media = FakeMedia()
+        showRoute(appNotifications = FakeNotifications(granted = true), mediaPlayback = media)
+        open("Notifications & media")
+
+        compose.onNodeWithText("Media controls").performClick()
+        assertFalse(settings.value.notifications.media)
+        assertEquals(0, media.shown)
+        compose.onNodeWithText("Media controls").performClick()
+
+        assertTrue(settings.value.notifications.media)
+        assertEquals(1, media.shown)
     }
 
     @Test

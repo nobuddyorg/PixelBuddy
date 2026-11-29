@@ -39,6 +39,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.donations.Donations
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.CustomIconStore
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.lock.ScreenLock
+import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaPlayback
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotifications
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconChoice
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
@@ -92,6 +93,8 @@ fun SettingsRoute(
     screenLock: ScreenLock? = null,
     /** The notification access (#24); without it, the notification features aren't offered. */
     appNotifications: AppNotifications? = null,
+    /** The media controls on home (#25), to show a track swiped aside again once they are switched on (#103). */
+    mediaPlayback: MediaPlayback? = null,
     /** The phone's calendars (#27); without it, the next event isn't offered. */
     calendarSource: CalendarSource? = null,
     /** The widget slot (#26); without it, widgets aren't offered. */
@@ -564,6 +567,12 @@ fun SettingsRoute(
 
                     SettingsAction.AllowNotificationAccess -> {
                         appNotifications?.let { context.startSafely(it.settingsIntent()) }
+                    }
+
+                    is SettingsAction.SetMediaControls -> {
+                        onUpdate { it.copy(notifications = it.notifications.copy(media = action.on)) }
+                        // Off and on again is the way back for controls swiped aside by accident (#103).
+                        if (action.on) mediaPlayback?.show()
                     }
 
                     SettingsAction.TurnOnLockService -> {

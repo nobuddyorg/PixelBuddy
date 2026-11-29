@@ -158,7 +158,7 @@
     <string name="notification_dots">Benachrichtigungspunkte</string>
     <string name="notification_dots_summary">Ein Punkt neben Apps mit Benachrichtigungen; antippen zeigt die neueste zum Öffnen oder Schließen</string>
     <string name="media_controls">Mediensteuerung</string>
-    <string name="media_controls_summary">Was gerade läuft, mit Abspielen/Pause und Springen, unter dem Datum; zum Stoppen zur Seite wischen</string>
+    <string name="media_controls_summary">Was gerade läuft, mit Abspielen/Pause und Springen, unter dem Datum; zur Seite wischen blendet es aus, bis etwas Neues läuft oder du sie aus- und wieder einschaltest</string>
     <string name="notification_access_title">Benachrichtigungszugriff</string>
     <string name="notification_access_on">Erteilt</string>
     <string name="notification_access_off">Nicht erteilt: Android fragt, sobald du ihn erlaubst.</string>

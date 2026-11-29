@@ -257,7 +257,12 @@ fun HomeRoute(
                         }
                     }
                     nowPlaying?.let { playing ->
-                        MediaRow(playing, art, onAction = { action -> mediaPlayback?.control(action) })
+                        MediaRow(
+                            playing,
+                            art,
+                            onAction = { action -> mediaPlayback?.control(action) },
+                            onHide = { mediaPlayback?.hide() },
+                        )
                     }
                 },
             ) { now ->

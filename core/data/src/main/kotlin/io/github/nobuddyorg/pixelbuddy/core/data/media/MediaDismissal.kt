@@ -1,28 +1,24 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.media
 
 /**
- * The media controls swiped aside (#103). They stay hidden until something starts playing: another app, another
- * track, or the swiped one again after it was seen not playing. Right after the swipe a player may still report
- * playing for a moment; that doesn't bring them back. A paused session of another app stays hidden too: the swipe
- * cleared the controls, it shouldn't swap in the next card. Held in memory only, never in the settings.
+ * The media controls swiped aside (#103): this track of this app is hidden until something new plays. Another track
+ * or another app that plays shows at once. A pause and a resume of the hidden track is the same playback, so it
+ * stays hidden; another paused card doesn't take its place either, the swipe cleared the controls. Once nothing is
+ * left to show (the player stopped, went away or paused too long, #104), whatever plays next is new, even the same
+ * track again. Switching the controls off and on in the settings ends it too ([MediaPlayback.show]). Held in memory
+ * only, never in the settings.
  */
 data class MediaDismissal(
     private val packageName: String,
     private val title: String,
     private val artist: String,
-    /** Seen not playing since the swipe: playing now is a new start. */
-    private val quiet: Boolean = false,
 ) {
-    /** This dismissal once [now] is what plays (null: nothing); null when it ends and [now] shows again. */
+    /** This dismissal once [now] is what would show (null: nothing); null when it ends and [now] shows again. */
     fun after(now: NowPlaying?): MediaDismissal? =
         when {
-            // Only the first playing session is ever shown: when none shows playing, the swiped one doesn't play.
-            now == null || !now.playing -> copy(quiet = true)
-
-            now.packageName != packageName || now.title != title || now.artist != artist -> null
-
-            quiet -> null
-
+            now == null -> null
+            now.packageName == packageName && now.title == title && now.artist == artist -> this
+            now.playing -> null
             else -> this
         }
 

@@ -56,30 +56,31 @@ import kotlin.math.roundToInt
  * What is playing (#25), below the info line: pixelated [art], title, artist and the controls. Skip buttons only
  * when the player offers them.
  *
- * Swiped aside, either way, it stops the player and goes at once (#103); it follows the finger and springs back if
- * let go too early or flicked back (see [MediaSwipe]). Only sideways: swipes up and down on it still reach home
- * (search, shade). TalkBack has "Stop and hide" for it.
+ * Swiped aside, either way, it goes at once and [onHide] hides it until something new plays (#103); the music isn't
+ * touched. It follows the finger and springs back if let go too early or flicked back (see [MediaSwipe]). Only
+ * sideways: swipes up and down on it still reach home (search, shade). TalkBack has "Hide" for it.
  */
 @Composable
 internal fun MediaRow(
     nowPlaying: NowPlaying,
     art: ImageBitmap?,
     onAction: (MediaAction) -> Unit,
+    onHide: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val description =
         listOf(nowPlaying.title, nowPlaying.artist).filter { it.isNotBlank() }.joinToString(", ")
-    val stopLabel = stringResource(R.string.home_media_stop)
-    // Gone at once when swiped aside, without waiting for the player to report the stop; anything new shows again.
-    var stopped by remember(nowPlaying) { mutableStateOf(false) }
-    val stop by rememberUpdatedState {
-        stopped = true
-        onAction(MediaAction.Stop)
+    val hideLabel = stringResource(R.string.home_media_hide)
+    // Gone in the same frame, without waiting for the data to follow; anything new shows again.
+    var hidden by remember(nowPlaying) { mutableStateOf(false) }
+    val hide by rememberUpdatedState {
+        hidden = true
+        onHide()
     }
     // How far the row is pulled aside, px.
     val offset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    if (stopped) return
+    if (hidden) return
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -88,7 +89,7 @@ internal fun MediaRow(
                 .fillMaxWidth()
                 .padding(top = 12.dp)
                 // Outside the layer: the touch area stays put while the row moves with the finger.
-                .swipeAside(offset, scope) { stop() }
+                .swipeAside(offset, scope) { hide() }
                 .graphicsLayer {
                     translationX = offset.value
                     alpha = MediaSwipe.alpha(offset.value, size.width)
@@ -111,8 +112,8 @@ internal fun MediaRow(
                     contentDescription = description
                     customActions =
                         listOf(
-                            CustomAccessibilityAction(stopLabel) {
-                                stop()
+                            CustomAccessibilityAction(hideLabel) {
+                                hide()
                                 true
                             },
                         )
@@ -142,14 +143,14 @@ internal fun MediaRow(
 }
 
 /**
- * Drags the row sideways with the finger, [offset] in px. Let go when [MediaSwipe.stops], it calls [onStop] and is
+ * Drags the row sideways with the finger, [offset] in px. Let go when [MediaSwipe.hides], it calls [onHide] and is
  * back in place for whatever shows next; otherwise it springs back. Locked to sideways, so a swipe up or down is
  * left to home. The tracker gets the down and the up too, as on home (#87).
  */
 private fun Modifier.swipeAside(
     offset: Animatable<Float, AnimationVector1D>,
     scope: CoroutineScope,
-    onStop: () -> Unit,
+    onHide: () -> Unit,
 ): Modifier =
     pointerInput(offset) {
         val tracker = VelocityTracker()
@@ -162,8 +163,8 @@ private fun Modifier.swipeAside(
             onDragEnd = { up ->
                 tracker.addPointerInputChange(up)
                 val velocity = tracker.calculateVelocity()
-                if (MediaSwipe.stops(offset.value, velocity, size.width.toFloat(), SWIPE_VELOCITY)) {
-                    onStop()
+                if (MediaSwipe.hides(offset.value, velocity, size.width.toFloat(), SWIPE_VELOCITY)) {
+                    onHide()
                     scope.launch { offset.snapTo(0f) }
                 } else {
                     scope.launch { offset.animateTo(0f) }
@@ -180,16 +181,17 @@ private fun Modifier.swipeAside(
 
 /** The media row's swipe aside (#103). Pure, so it is tested without drawing. */
 internal object MediaSwipe {
-    /** A swipe let go past this share of the row's width stops the player. */
+    /** A swipe let go past this share of the row's width hides it. */
     const val THRESHOLD = 1f / 3
 
     /**
-     * Whether a swipe let go at [offset] (px, right positive) with [velocity] (px/s) stops the player: past the
+     * Whether a swipe let go at [offset] (px, right positive) with [velocity] (px/s) hides the row: past the
      * [THRESHOLD] of the row's [width] either way, or flicked quicker than [minVelocity] the way it was dragged and
-     * more sideways than up or down. A third of the width, so a slip of the finger doesn't cut the music. Flicked
-     * back that quick, it never stops, however far out: the finger changed its mind, as with a notification.
+     * more sideways than up or down. A third of the width, so a slip of the finger doesn't hide it until the next
+     * track. Flicked back that quick, it never hides, however far out: the finger changed its mind, as with a
+     * notification.
      */
-    fun stops(
+    fun hides(
         offset: Float,
         velocity: Velocity,
         width: Float,

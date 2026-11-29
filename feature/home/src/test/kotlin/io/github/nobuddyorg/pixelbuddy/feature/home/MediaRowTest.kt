@@ -101,10 +101,11 @@ class MediaRowTest {
         nowPlaying: NowPlaying = playing,
         art: ImageBitmap? = null,
         onAction: (MediaAction) -> Unit = {},
+        onHide: () -> Unit = {},
     ) = compose.setContent {
         Column(Modifier.background(PixelBuddyColors.Navy).padding(32.dp)) {
             HomeHeader(LocalDateTime.of(2026, 11, 6, 21, 45), true, BatteryState(58, charging = false), {}, {})
-            MediaRow(nowPlaying, art, onAction)
+            MediaRow(nowPlaying, art, onAction, onHide)
         }
     }
 
@@ -140,14 +141,15 @@ class MediaRowTest {
     }
 
     @Test
-    fun `swiped aside either way, the row stops the player and goes at once, and something new shows again`() {
+    fun `swiped aside either way, the row goes at once without touching the music, and something new shows again`() {
         val actions = mutableListOf<MediaAction>()
+        var hidden = 0
         var nowPlaying by mutableStateOf(playing)
-        compose.setContent { MediaRow(nowPlaying, null, onAction = { actions += it }) }
+        compose.setContent { MediaRow(nowPlaying, null, onAction = { actions += it }, onHide = { hidden++ }) }
 
         drag(-500f)
 
-        assertEquals(listOf(MediaAction.Stop), actions)
+        assertEquals(1, hidden)
         compose.onNodeWithContentDescription(track).assertDoesNotExist()
         compose.onNodeWithContentDescription("Pause").assertDoesNotExist()
 
@@ -155,26 +157,28 @@ class MediaRowTest {
         compose.onNodeWithContentDescription("Next Level, The Pixels").assertIsDisplayed()
         drag(500f, "Next Level, The Pixels")
 
-        assertEquals(listOf(MediaAction.Stop, MediaAction.Stop), actions)
+        assertEquals(2, hidden)
         compose.onNodeWithContentDescription("Next Level, The Pixels").assertDoesNotExist()
+        assertEquals(emptyList<MediaAction>(), actions)
     }
 
     @Test
-    fun `a quick flick stops the player too`() {
-        val actions = mutableListOf<MediaAction>()
-        show(onAction = { actions += it })
+    fun `a quick flick hides it too`() {
+        var hidden = 0
+        show(onHide = { hidden++ })
 
         compose.onNodeWithContentDescription(track).performTouchInput {
             swipeWithVelocity(center, center - Offset(100f, 0f), endVelocity = 4000f)
         }
 
-        assertEquals(listOf(MediaAction.Stop), actions)
+        assertEquals(1, hidden)
     }
 
     @Test
     fun `the row follows the finger and springs back when let go too early`() {
         val actions = mutableListOf<MediaAction>()
-        show(onAction = { actions += it })
+        var hidden = 0
+        show(onAction = { actions += it }, onHide = { hidden++ })
         val rest = compose.onNodeWithContentDescription(track).getBoundsInRoot().left
 
         compose.onNodeWithContentDescription(track).performTouchInput {
@@ -191,16 +195,16 @@ class MediaRowTest {
             up()
         }
 
-        assertEquals(emptyList<MediaAction>(), actions)
+        assertEquals(0, hidden)
         assertEquals(rest, compose.onNodeWithContentDescription(track).getBoundsInRoot().left)
         compose.onNodeWithContentDescription("Pause").performClick()
         assertEquals(listOf(MediaAction.PlayPause), actions)
     }
 
     @Test
-    fun `dragged far out and flicked back, it keeps playing`() {
-        val actions = mutableListOf<MediaAction>()
-        show(onAction = { actions += it })
+    fun `dragged far out and flicked back, it stays`() {
+        var hidden = 0
+        show(onHide = { hidden++ })
         val rest = compose.onNodeWithContentDescription(track).getBoundsInRoot().left
 
         compose.onNodeWithContentDescription(track).performTouchInput {
@@ -212,37 +216,41 @@ class MediaRowTest {
             up()
         }
 
-        assertEquals(emptyList<MediaAction>(), actions)
+        assertEquals(0, hidden)
         assertEquals(rest, compose.onNodeWithContentDescription(track).getBoundsInRoot().left)
     }
 
     @Test
     fun `swipes up and down are left to home`() {
         val actions = mutableListOf<MediaAction>()
-        show(onAction = { actions += it })
+        var hidden = 0
+        show(onAction = { actions += it }, onHide = { hidden++ })
 
         compose.onNodeWithContentDescription(track).performTouchInput { swipeUp() }
         compose.onNodeWithContentDescription(track).performTouchInput { swipeDown() }
 
         assertEquals(emptyList<MediaAction>(), actions)
+        assertEquals(0, hidden)
         compose.onNodeWithContentDescription(track).assertIsDisplayed()
     }
 
     @Test
-    fun `TalkBack can stop and hide it`() {
+    fun `TalkBack can hide it`() {
         val actions = mutableListOf<MediaAction>()
-        show(onAction = { actions += it })
+        var hidden = 0
+        show(onAction = { actions += it }, onHide = { hidden++ })
 
-        val stop =
+        val hide =
             compose
                 .onNodeWithContentDescription(track)
                 .fetchSemanticsNode()
                 .config[SemanticsActions.CustomActions]
                 .single()
-        assertEquals("Stop and hide", stop.label)
-        compose.runOnUiThread { stop.action() }
+        assertEquals("Hide", hide.label)
+        compose.runOnUiThread { hide.action() }
 
-        assertEquals(listOf(MediaAction.Stop), actions)
+        assertEquals(1, hidden)
+        assertEquals(emptyList<MediaAction>(), actions)
         compose.onNodeWithContentDescription(track).assertDoesNotExist()
     }
 
@@ -252,7 +260,7 @@ class MediaRowTest {
 
         compose.onNodeWithContentDescription(track).performTouchInput {
             down(center)
-            // Short of the threshold, so it doesn't stop on the way; the cover half off the left edge.
+            // Short of the threshold, so it doesn't hide on the way; the cover half off the left edge.
             repeat(2) { moveBy(Offset(-90f, 0f), delayMillis = 100) }
         }
 
