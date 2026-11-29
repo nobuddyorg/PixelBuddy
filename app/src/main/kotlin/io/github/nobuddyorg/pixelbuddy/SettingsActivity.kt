@@ -31,7 +31,11 @@ class SettingsActivity : ComponentActivity() {
         val donations = storeDonations(this).also { this.donations = it }
         setContent {
             // The accent and sky apply here too, as soon as they change.
-            StoredAppearanceTheme(container.settings, container.weatherRepository.report) {
+            StoredAppearanceTheme(
+                settings = container.settings,
+                weatherReport = container.weatherRepository.report,
+                earlierReport = container.weatherRepository.earlier,
+            ) {
                 SettingsRoute(
                     store = container.crashReports,
                     appVersion = container.deviceInfo.appVersionName,

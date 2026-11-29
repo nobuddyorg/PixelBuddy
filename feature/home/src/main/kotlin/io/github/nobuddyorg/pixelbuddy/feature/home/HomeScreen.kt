@@ -138,7 +138,8 @@ internal const val ALL_APPS = "all"
  * [launchPauses] takes its pause before opening away again (#98); the pause itself is the caller's, like opening the
  * app. TalkBack always offers opening the settings, and locking when a gesture locks. The theme's moving sky (#81)
  * moves over the sky while home shows the favorites and stops while the search, the list of all apps, a menu or
- * something else ([covered]) lies over it; it never takes a touch.
+ * something else ([covered]) lies over it. The one touch it takes is a tap on its rare saucer, which zips away; any
+ * other tap does what it always did.
  */
 @Composable
 fun HomeScreen(
@@ -409,9 +410,10 @@ fun HomeScreen(
             modifier
                 .fillMaxSize()
                 .background(PixelBuddyColors.Navy)
-                .pointerInput(hasDoubleTap) {
+                .pointerInput(hasDoubleTap, movingSkyState) {
                     detectTapGestures(
-                        onTap = { view = Rail.FAVORITES },
+                        // The moving sky's saucer is the one thing in the sky a tap can catch (#81).
+                        onTap = { if (!movingSkyState.tap(it)) view = Rail.FAVORITES },
                         onDoubleTap = if (hasDoubleTap) ({ doubleTap() }) else null,
                         onLongPress = { longPress() },
                     )

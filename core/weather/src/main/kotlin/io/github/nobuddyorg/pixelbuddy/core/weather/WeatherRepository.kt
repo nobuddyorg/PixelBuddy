@@ -78,14 +78,22 @@ class WeatherRepository(
     private val mutex = Mutex()
     private var loaded = false
     private val current = MutableStateFlow<WeatherReport?>(null)
+    private val previous = MutableStateFlow<WeatherReport?>(null)
 
     /** The last report, or null before the first one. */
     val report: StateFlow<WeatherReport?> = current.asStateFlow()
 
+    /**
+     * The report before [report], for the moving sky's rainbow (#81): whether the rain just stopped. Kept in memory
+     * for as long as the app's process lives, so home and the settings see the same one, also after an activity is
+     * recreated; after a restart there is none until the next new report.
+     */
+    val earlier: StateFlow<WeatherReport?> = previous.asStateFlow()
+
     suspend fun refreshIfStale(force: Boolean = false): RefreshResult =
         mutex.withLock {
             if (!loaded) {
-                current.value = withContext(io) { cache.read() }
+                show(withContext(io) { cache.read() })
                 loaded = true
             }
             val weather = settings.first()
@@ -111,13 +119,23 @@ class WeatherRepository(
                             now,
                         )
                     cache.write(report)
-                    current.value = report
+                    show(report)
                     RefreshResult.Updated(report)
                 } catch (e: WeatherError) {
                     RefreshResult.Failed(e)
                 }
             }
         }
+
+    /**
+     * Shows [next] as the [report], the one it replaces as the [earlier] one. That one goes first, so a reader never
+     * sees the new report with the one before the last.
+     */
+    private fun show(next: WeatherReport?) {
+        if (next == current.value) return
+        previous.value = current.value
+        current.value = next
+    }
 
     /** Places for the settings' name search: only called when the user searches. */
     suspend fun searchPlaces(

@@ -81,6 +81,78 @@ class ContrastTest {
     }
 
     @Test
+    fun `the lively sky's sprites keep text readable, in every accent colour`() {
+        // Birds, the weather, the seasons, the aurora and the saucer with its beam (#81): no exception for the saucer.
+        val fixed =
+            listOf(SkySprites.Bird, SkySprites.Raindrop, SkySprites.UfoBeam) + SkySprites.Leaves + SkySprites.Aurora
+        fixed.forEach { assertReadable(PixelBuddyColors.Text, it, "sprite $it") }
+        val accents =
+            listOf(
+                PixelBuddyColors.Orange,
+                Color(0xFFFF6FAE),
+                Color(0xFFFFD23F),
+                Color(0xFF7CE38B),
+                Color(0xFF4FD6E8),
+                Color(0xFFB69CFF),
+                Color.White,
+            )
+        val sprites =
+            listOf(
+                SkySprite.Bird,
+                SkySprite.Balloon,
+                SkySprite.Blimp,
+                SkySprite.PaperPlane,
+                SkySprite.Ufo,
+                SkySprite.Beam,
+            )
+        accents.forEach { accent ->
+            sprites.forEach { sprite ->
+                listOf(0, 1).forEach { level ->
+                    SkySprites.palette(sprite, level, accent).forEach {
+                        assertReadable(PixelBuddyColors.Text, it, "$sprite in $accent: $it")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `veils over the sky are never brighter than the sky there or the text-safe limit`() {
+        // Fog, the rainbow and a lightning flash (#81), over dark, bright, grey and warm skies.
+        val skies =
+            PixelBuddyColors.Sky +
+                listOf(Color(0xFF0B0E24), Color(0xFF14275C), Color(0xFF4F8FBF), Color(0xFF6A6A78), Color.White)
+        skies.forEach { sky ->
+            val limit = maxOf(sky.luminance(), SkySprites.TEXT_SAFE_LUMINANCE) + 0.001f
+            assertTrue(SkySprites.fogColor(sky).luminance() <= limit, "fog over $sky")
+            // Snow and fireflies too: light where the sky is, never lighter than it.
+            assertTrue(SkySprites.snowColor(sky).luminance() <= limit, "snow over $sky")
+            listOf(1, 2).forEach { level ->
+                assertTrue(SkySprites.fireflyColor(level, sky).luminance() <= limit, "firefly $level over $sky")
+            }
+            SkySprites.RainbowBands.indices.forEach { band ->
+                assertTrue(SkySprites.rainbowColor(band, sky).luminance() <= limit, "band $band over $sky")
+            }
+            val alpha = SkySprites.flashAlpha(sky)
+            assertTrue(alpha in 0f..SkySprites.FLASH_ALPHA, "flash over $sky: $alpha")
+            assertTrue(SkySprites.mix(sky, Color.White, alpha).luminance() <= limit, "flash over $sky")
+        }
+        // The dark night sky gets the whole flash, a sky that is bright already none.
+        assertTrue(SkySprites.flashAlpha(Color(0xFF0B0E24)) == SkySprites.FLASH_ALPHA)
+        // Colours have 8 bits a channel: a veil too faint to change one is no flash.
+        assertTrue(SkySprites.flashAlpha(PixelBuddyColors.Orange) < 0.01f)
+        // A veil still shows: the fog, snow and fireflies are lighter than the dark sky they lie over.
+        val navy = PixelBuddyColors.Navy.luminance()
+        assertTrue(SkySprites.fogColor(PixelBuddyColors.Navy).luminance() > navy)
+        assertTrue(SkySprites.snowColor(PixelBuddyColors.Navy).luminance() > navy)
+        assertTrue(SkySprites.fireflyColor(1, PixelBuddyColors.Navy).luminance() > navy)
+        assertTrue(
+            SkySprites.fireflyColor(2, PixelBuddyColors.Navy).luminance() >
+                SkySprites.fireflyColor(1, PixelBuddyColors.Navy).luminance(),
+        )
+    }
+
+    @Test
     fun `text-safe colours only ever get darker, and keep their hue`() {
         val dark = Color(0xFF202848)
         assertTrue(SkySprites.textSafe(dark) == dark)

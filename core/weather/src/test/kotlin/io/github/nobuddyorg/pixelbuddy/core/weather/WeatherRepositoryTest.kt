@@ -147,6 +147,38 @@ class WeatherRepositoryTest {
         }
 
     @Test
+    fun `the report before the last one is kept, for the moving sky's rainbow`() =
+        runTest {
+            val repository = repository()
+            val first = assertIs<RefreshResult.Updated>(repository.refreshIfStale()).report
+            assertNull(repository.earlier.value)
+
+            // The same report again changes nothing, a new one moves the last one back.
+            assertEquals(RefreshResult.UpToDate, repository.refreshIfStale())
+            assertNull(repository.earlier.value)
+            clock.now += Duration.ofMinutes(30)
+            http.temperature = 6.0
+            val second = assertIs<RefreshResult.Updated>(repository.refreshIfStale()).report
+
+            assertEquals(first, repository.earlier.value)
+            assertEquals(second, repository.report.value)
+        }
+
+    @Test
+    fun `after a restart the cached report is the one before the next`() =
+        runTest {
+            val cached = assertIs<RefreshResult.Updated>(repository().refreshIfStale()).report
+
+            val restarted = repository()
+            clock.now += Duration.ofMinutes(10)
+            assertEquals(RefreshResult.UpToDate, restarted.refreshIfStale())
+            assertNull(restarted.earlier.value)
+            restarted.refreshIfStale(force = true)
+
+            assertEquals(cached, restarted.earlier.value)
+        }
+
+    @Test
     fun `the cached report is shown after a restart without a request`() =
         runTest {
             repository().refreshIfStale()

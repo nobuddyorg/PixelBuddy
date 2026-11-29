@@ -17,28 +17,48 @@ data class SkyScene(
     val southern: Boolean = false,
     /** From a fresh weather report; null with the weather off or too old. */
     val weather: SkyWeather? = null,
-    /** For elements of the seasons; none of them is drawn yet. */
+    /** From the date and the hemisphere: leaves in autumn, snowflakes in winter, fireflies in summer. */
     val season: SkySeason = SkySeason.Summer,
-    /** Lively instead of calm: more clouds, livelier stars, shooting stars and a satellite. */
+    /**
+     * Lively instead of calm: more clouds, livelier stars, shooting stars and a satellite; only lively, the groups
+     * [birds], [ufo], [weatherEffects] and [seasons] show.
+     */
     val lively: Boolean = false,
     /** Half the speed: a step every [SLOW_STEP_MILLIS] instead of every [STEP_MILLIS]. */
     val slow: Boolean = false,
     val clouds: Boolean = true,
-    /** The moon and the stars; while [lively], also shooting stars and a satellite. */
+    /** The moon and the stars; while [lively], also shooting stars, a satellite and now and then an aurora. */
     val nightSky: Boolean = true,
+    /** A flock of birds now and then, and by day a rare balloon, blimp or paper plane. */
+    val birds: Boolean = true,
+    /** A rare saucer at night, which zips away when it is tapped. */
+    val ufo: Boolean = true,
+    /** Rain, snow, lightning, fog and a rainbow from the [weather]. */
+    val weatherEffects: Boolean = true,
+    /** Leaves, snowflakes or fireflies of the [season]. */
+    val seasons: Boolean = true,
+    /** The rain of the last report stopped less than an hour ago: by day a rainbow shows. */
+    val rainJustStopped: Boolean = false,
     /** Where clouds start and when rare things pass; the app takes the day, so each day looks a little different. */
     val seed: Int = 0,
 ) {
     /** How long one step of the sky takes: whole sky pixels a few times a second, like an old game. */
     val stepMillis: Long get() = if (slow) SLOW_STEP_MILLIS else STEP_MILLIS
 
-    /** Clouds, fog or precipitation cover the stars and the moon. */
+    /** Clouds, fog or precipitation cover the stars and the moon; sun and showers don't. */
     internal val overcast: Boolean
-        get() = weather != null && weather != SkyWeather.Clear && weather != SkyWeather.PartlyCloudy
+        get() = weather != null && weather !in OPEN_SKY
+
+    /** Rain, showers, a thunderstorm or snow: no birds or passers-by, no leaves or fireflies. */
+    internal val precipitation: Boolean
+        get() = weather in PRECIPITATION
 
     companion object {
         const val STEP_MILLIS: Long = 125
         const val SLOW_STEP_MILLIS: Long = 250
+
+        private val OPEN_SKY = setOf(SkyWeather.Clear, SkyWeather.PartlyCloudy, SkyWeather.Showers)
+        private val PRECIPITATION = setOf(SkyWeather.Rain, SkyWeather.Showers, SkyWeather.Thunder, SkyWeather.Snow)
     }
 }
 
@@ -46,7 +66,18 @@ data class SkyScene(
 enum class SkyTime { Night, Dawn, Day, Dusk }
 
 /** The weather for the moving sky (#81), from the weather on home. */
-enum class SkyWeather { Clear, PartlyCloudy, Cloudy, Fog, Rain, Snow, Thunder }
+enum class SkyWeather {
+    Clear,
+    PartlyCloudy,
+    Cloudy,
+    Fog,
+    Rain,
+
+    /** Sun and showers by day: rain falls, and a rainbow shows. */
+    Showers,
+    Snow,
+    Thunder,
+}
 
 /** The season for the moving sky (#81). */
 enum class SkySeason {

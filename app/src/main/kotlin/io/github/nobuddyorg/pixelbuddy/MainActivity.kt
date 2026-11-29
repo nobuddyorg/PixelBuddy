@@ -39,7 +39,11 @@ class MainActivity : ComponentActivity() {
         val homeApp = RoleHomeAppAccess(this)
         val launchableApps = container.appRepository.home.map { home -> home.apps.map { it.app } }
         setContent {
-            StoredAppearanceTheme(container.settings, container.weatherRepository.report) { appearance ->
+            StoredAppearanceTheme(
+                settings = container.settings,
+                weatherReport = container.weatherRepository.report,
+                earlierReport = container.weatherRepository.earlier,
+            ) { appearance ->
                 val setup by container.settings.setupStep.collectAsStateWithLifecycle(initialValue = null)
                 when (setup) {
                     // Still reading: the theme's plain background shows.

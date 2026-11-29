@@ -182,6 +182,51 @@ class AppearanceStyleTest {
         assertTrue(scene.slow)
         assertFalse(scene.clouds || scene.nightSky)
         assertEquals(250, scene.stepMillis)
+        // The lively groups are on until turned off, each on its own.
+        assertTrue(scene.birds && scene.ufo && scene.weatherEffects && scene.seasons)
+        val off =
+            MovingSkySettings(MovingSkyMode.Lively, birds = false, ufo = false, weatherEffects = false, seasons = false)
+                .scene(SkyPhase.Night, berlin, evening, ZoneId.of("Europe/Berlin"), null)!!
+        assertFalse(off.birds || off.ufo || off.weatherEffects || off.seasons)
+        assertTrue(off.lively && off.clouds && off.nightSky)
+    }
+
+    @Test
+    fun `the rain just stopped when an earlier report had rain and a fresh one within the hour has none`() {
+        val now = evening
+
+        fun at(
+            code: Int,
+            age: Duration,
+        ) = report(code, age)
+        val rain = at(RAIN, Duration.ofMinutes(90))
+        val clear = at(CLEAR, Duration.ofMinutes(20))
+
+        assertTrue(rainJustStopped(rain, clear, now))
+        assertTrue(rainJustStopped(at(SHOWERS, Duration.ofMinutes(90)), at(PARTLY_CLOUDY, Duration.ZERO), now))
+        assertTrue(rainJustStopped(at(THUNDER, Duration.ofMinutes(90)), clear, now))
+        // More than an hour ago, it isn't "just" any more.
+        assertFalse(rainJustStopped(rain, at(CLEAR, Duration.ofMinutes(61)), now))
+        // Still raining, still cloudy, never rained, or nothing to compare with.
+        assertFalse(rainJustStopped(rain, at(RAIN, Duration.ofMinutes(20)), now))
+        assertFalse(rainJustStopped(rain, at(CLOUDY, Duration.ofMinutes(20)), now))
+        assertFalse(rainJustStopped(at(CLOUDY, Duration.ofMinutes(90)), clear, now))
+        assertFalse(rainJustStopped(null, clear, now))
+        assertFalse(rainJustStopped(rain, null, now))
+        // The rain report is too old to count.
+        assertFalse(rainJustStopped(at(RAIN, Duration.ofHours(4)), clear, now))
+    }
+
+    @Test
+    fun `a rain that just stopped reaches the scene, for a rainbow`() {
+        val zone = ZoneId.of("Australia/Sydney")
+        val lively = MovingSkySettings(MovingSkyMode.Lively)
+        val rain = report(RAIN, Duration.ofMinutes(90))
+        val clear = report(CLEAR)
+
+        assertTrue(lively.scene(SkyPhase.Day, sydney, evening, zone, clear, earlier = rain)!!.rainJustStopped)
+        assertFalse(lively.scene(SkyPhase.Day, sydney, evening, zone, clear)!!.rainJustStopped)
+        assertFalse(lively.scene(SkyPhase.Day, sydney, evening, zone, rain, earlier = clear)!!.rainJustStopped)
     }
 
     @Test
@@ -193,6 +238,9 @@ class AppearanceStyleTest {
                 SkyWeather.PartlyCloudy,
                 SkyWeather.Cloudy,
                 SkyWeather.Fog,
+                SkyWeather.Rain,
+                SkyWeather.Showers,
+                SkyWeather.Showers,
                 SkyWeather.Rain,
                 SkyWeather.Rain,
                 SkyWeather.Snow,
@@ -206,6 +254,10 @@ class AppearanceStyleTest {
                 45 to true,
                 61 to true,
                 80 to true,
+                81 to true,
+                // Violent showers, or showers at night: rain, no rainbow.
+                82 to true,
+                80 to false,
                 71 to true,
                 95 to true,
             ).map { (code, day) -> report(code, isDay = day).skyWeather() },
@@ -213,7 +265,12 @@ class AppearanceStyleTest {
     }
 
     private companion object {
-        /** WMO: moderate rain. */
+        /** WMO codes: clear, partly cloudy, overcast, moderate rain, slight rain showers, thunderstorm. */
+        const val CLEAR = 0
+        const val PARTLY_CLOUDY = 2
+        const val CLOUDY = 3
         const val RAIN = 63
+        const val SHOWERS = 80
+        const val THUNDER = 95
     }
 }
