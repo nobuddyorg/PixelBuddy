@@ -170,6 +170,7 @@
     <string name="keywords_focus">Fokus, konzentrieren, Ablenkung, sperren, nicht stören, Arbeit, lernen, Zeitplan, Timer, Countdown</string>
     <string name="keywords_backup">Export, Import, Sicherung, Backup, wiederherstellen, Datei, Google Drive, neues Telefon, umziehen</string>
     <string name="keywords_about">Version, Hilfe, Einrichtung, Lizenzen, Datenschutz, spenden, unterstützen, Kaffee, GitHub, Quellcode</string>
+    <string name="keywords_home_app">Startbildschirm, Startbildschirm-App, Standard, Standard-App, Launcher, Home-Taste</string>
 
     <string name="accent_title">Akzentfarbe</string>
     <string name="accent_orange">Orange</string>
@@ -432,6 +433,8 @@
     <string name="setup_weather_place">Ort auswählen</string>
     <string name="settings_run_setup">Einrichtung wiederholen</string>
     <string name="settings_run_setup_summary">Startbildschirm-App, Favoriten, Wetter</string>
+    <string name="settings_make_home_app">PixelBuddy als Startbildschirm festlegen</string>
+    <string name="settings_make_home_app_summary">Die Home-Taste öffnet noch eine andere App</string>
     <string name="icons_custom">Eigener Stil (aus %1$s)</string>
     <string name="icons_preview">Vorschau deiner Symbole in diesem Stil</string>
     <string name="icons_preview_originals">Deine Symbole, wie die Apps sie zeichnen</string>

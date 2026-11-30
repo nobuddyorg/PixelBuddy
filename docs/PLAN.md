@@ -33,7 +33,7 @@ accent colour (orange default). Icons: pixel presets (#6) and automatic neon out
 ## Architecture
 
 ```
-:app                  HOME + settings activities, manual wiring (AppContainer)
+:app                  HOME, app-list entry and settings activities, manual wiring (AppContainer)
 :feature:home         clock header, favorites/app list, alphabet rail, search, long-press menu
 :feature:settings     settings screens (sections and search in SettingsMenu), icon style editor, first-start setup
 :core:data            LauncherApps discovery/launch, package events, DataStore, icon loading + cache, export/import
@@ -123,7 +123,13 @@ settings: exact sizes, spacing and text colours, each automatic (null) until set
 (`Appearance.look`) · #97 daily time limits per app (usage access; a time bar, a grey icon, "Open anyway?") · #95 focus
 mode: chosen apps hidden, greyed out or asking first, started by hand or by weekday schedules, worked out from the
 settings and the time while home is visible (no alarms, services or permissions); the launch gate in `HomeRoute` asks
-it first, then the time limits (#97), then the pause before opening (#98) · the search: most used apps before typing
-(on by default), counted at the end of that launch gate with a 7-day half-life, in their own file outside backups and
+it first, then the time limits (#97), then the pause before opening (#98) · the search: most used apps before typing (on
+by default), counted at the end of that launch gate with a 7-day half-life, in their own file outside backups and
 exports (`MostUsedApps`), deleted when turned off; a swipe up changes nothing until the swipe distance, then one
-key-press click as letting go opens it (on by default)
+key-press click as letting go opens it (on by default) · in the phone's app list (`EntryActivity`, no screen of its
+own): home while PixelBuddy isn't the home app, which then offers to become it (also at the top of the settings, "Not
+now" until next time, in memory only), its settings while it is; `MainActivity` stays the HOME activity as it was, and
+Back leaves it only when it was opened like an app while another app is the home app. Opened like an app, it is a second
+home next to the Home button's (Android keeps them apart): it stays out of Recents like home, the widget host listens
+while either is visible, and it goes once out of sight after PixelBuddy became the home app; focus mode and time limits
+leave PixelBuddy's own row out

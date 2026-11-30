@@ -90,6 +90,8 @@
     <string name="home_duration_hours_minutes">%1$d Std. %2$d Min.</string>
     <string name="home_usage_access_missing">Zugriff auf Nutzungsdaten fehlt: Tippen, um ihn zu erlauben</string>
     <string name="home_usage_access_open">Einstellungen für Zeitlimits öffnen</string>
+    <string name="home_make_home_app">Zum Startbildschirm machen</string>
+    <string name="home_make_home_app_not_now">Nicht jetzt</string>
     <string name="home_focus_title">Fokusmodus</string>
     <string name="home_focus_until">Fokus bis %1$s</string>
     <plurals name="home_focus_description">

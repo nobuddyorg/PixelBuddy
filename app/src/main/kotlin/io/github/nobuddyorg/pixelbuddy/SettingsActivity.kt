@@ -29,6 +29,7 @@ class SettingsActivity : ComponentActivity() {
         val launchableApps = home.map { apps -> apps.apps.map { it.app } }
         val favoriteApps = home.map { it.favorites }
         val donations = storeDonations(this).also { this.donations = it }
+        val homeApp = RoleHomeAppAccess(this)
         setContent {
             // The accent and sky apply here too, as soon as they change.
             StoredAppearanceTheme(
@@ -73,6 +74,7 @@ class SettingsActivity : ComponentActivity() {
                     homeWidgets = container.widgets,
                     donations = donations,
                     appUsage = container.appUsage,
+                    homeApp = homeApp,
                     onRunSetup = {
                         lifecycleScope.launch {
                             // Stored first, then home shows the setup.

@@ -179,6 +179,7 @@
     <string name="keywords_focus">focus, concentrate, distraction, block, do not disturb, work, study, schedule, timer, countdown</string>
     <string name="keywords_backup">export, import, backup, restore, file, Google Drive, new phone, transfer</string>
     <string name="keywords_about">version, help, setup, licences, licenses, privacy, donate, support, coffee, GitHub, source</string>
+    <string name="keywords_home_app">home app, home screen, default launcher, launcher, default app, Home button</string>
 
     <string name="accent_title">Accent colour</string>
     <string name="accent_orange">Orange</string>
@@ -450,6 +451,9 @@
     <string name="setup_weather_place">Choose a place</string>
     <string name="settings_run_setup">Run setup again</string>
     <string name="settings_run_setup_summary">Home app, favorites, weather</string>
+    <!-- At the top of the main page while PixelBuddy isn't the home app. -->
+    <string name="settings_make_home_app">Make PixelBuddy your home app</string>
+    <string name="settings_make_home_app_summary">The Home button still opens another app</string>
     <string name="icons_custom">Custom (based on %1$s)</string>
     <string name="icons_preview">Preview of your icons in this style</string>
     <string name="icons_preview_originals">Your icons as the apps draw them</string>

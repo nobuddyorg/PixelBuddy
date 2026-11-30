@@ -4,7 +4,7 @@ import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
-import io.github.nobuddyorg.pixelbuddy.feature.settings.HomeAppAccess
+import io.github.nobuddyorg.pixelbuddy.core.data.home.HomeAppAccess
 
 /** What to do to become the default home app. */
 sealed interface HomeRoleAction {
@@ -46,7 +46,7 @@ object HomeRole {
     fun homeSettingsIntent(): Intent = Intent(Settings.ACTION_HOME_SETTINGS)
 }
 
-/** The setup's view of the home role, through [HomeRole]. */
+/** The home role as the setup, home and the settings see it, through [HomeRole]. */
 class RoleHomeAppAccess(
     private val context: Context,
 ) : HomeAppAccess {

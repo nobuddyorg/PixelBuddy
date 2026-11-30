@@ -1,6 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.widgets
 
 import android.app.Application
+import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
@@ -14,6 +15,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.util.ReflectionHelpers
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -157,5 +159,27 @@ class HomeWidgetsTest {
         widgets.startListening()
         widgets.stopListening()
         widgets.remove(1)
+    }
+
+    private val listening get() = shadowOf(ReflectionHelpers.getField<AppWidgetHost>(widgets, "host")).isListening
+
+    @Test
+    fun `widgets update while one home or the other is visible`() {
+        // Home opened from the app list, then the Home button's: Android starts the second before it stops the first.
+        widgets.startListening()
+        widgets.startListening()
+        widgets.stopListening()
+        assertTrue(listening)
+
+        widgets.stopListening()
+        assertFalse(listening)
+    }
+
+    @Test
+    fun `a stop too many doesn't keep the next start from listening`() {
+        widgets.stopListening()
+        widgets.startListening()
+
+        assertTrue(listening)
     }
 }

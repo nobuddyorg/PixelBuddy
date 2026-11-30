@@ -88,7 +88,7 @@ private inline fun <reified T : Enum<T>> T.next(): T = enumValues<T>().let { it[
 
 /**
  * The main page (#105): the search, and while nothing is typed in it every page in its section ([SettingsMenu]), with
- * a summary of what is set there.
+ * a summary of what is set there. Above them, the rows that do something right away ([mainPageActions]).
  */
 @Composable
 internal fun MainPage(
@@ -96,12 +96,23 @@ internal fun MainPage(
     onAction: (SettingsAction) -> Unit,
 ) {
     val offered = SettingsMenu.filter { it.offered(state) }
+    val actions = mainPageActions(state)
     SettingsSearch(
         initial = state.query,
         entries = offered,
         onQuery = { onAction(SettingsAction.Search(it)) },
-        onOpen = { onAction(SettingsAction.Navigate(it)) },
+        onOpen = onAction,
+        actions = actions,
     ) {
+        // Above the sections: while PixelBuddy isn't the home app, that comes first.
+        actions.forEach { row ->
+            ListRow(
+                title = stringResource(row.title),
+                subtitle = stringResource(row.summary),
+                onClick = { onAction(row.action) },
+                modifier = Modifier.padding(top = 16.dp),
+            )
+        }
         SettingsSection.entries.forEach { section ->
             val rows = offered.filter { it.section == section }
             if (rows.isEmpty()) return@forEach

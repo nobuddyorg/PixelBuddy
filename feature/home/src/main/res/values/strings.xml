@@ -104,6 +104,9 @@
     <!-- Under the date while time limits are on without the usage access (#97). -->
     <string name="home_usage_access_missing">Usage access missing: tap to allow</string>
     <string name="home_usage_access_open">Open time limit settings</string>
+    <!-- Under the date while PixelBuddy isn't the home app, e.g. opened from the phone's app list. -->
+    <string name="home_make_home_app">Make PixelBuddy your home app</string>
+    <string name="home_make_home_app_not_now">Not now</string>
     <!-- Focus mode (#95): the countdown under the date, ending it early, and paused apps. -->
     <string name="home_focus_title">Focus mode</string>
     <string name="home_focus_until">Focus until %1$s</string>

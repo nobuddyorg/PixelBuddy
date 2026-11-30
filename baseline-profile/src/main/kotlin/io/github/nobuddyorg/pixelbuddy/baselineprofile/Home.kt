@@ -12,7 +12,10 @@ internal const val PACKAGE = "io.github.nobuddyorg.pixelbuddy"
 
 private const val TIMEOUT_MS = 10_000L
 
-/** Home as the launcher starts it: an explicit intent, since a launcher has no launcher icon of its own. */
+/**
+ * Home as Android starts it for the Home button: the HOME intent, explicit to PixelBuddy. Its row in the app list would
+ * open the settings or home depending on which app is the home app.
+ */
 internal fun homeIntent(): Intent =
     Intent(Intent.ACTION_MAIN)
         .addCategory(Intent.CATEGORY_HOME)
