@@ -247,4 +247,20 @@
     <string name="home_pet_tired">Tired, the battery is low</string>
     <string name="home_pet_charging">Snacking while the phone charges</string>
     <string name="home_pet_hello">Say hello</string>
+    <!-- "Your day" on a tap on the sky, if chosen (#101) -->
+    <string name="home_your_day">Your day</string>
+    <string name="home_day_in_apps">In apps today: %1$s</string>
+    <string name="home_day_last_hour">In the last hour: %1$s</string>
+    <string name="home_day_unlocks">Unlocks today: %1$d</string>
+    <string name="home_day_goal">Your daily goal: %1$s</string>
+    <string name="home_day_clear">Clear sky: a calm half hour.</string>
+    <string name="home_day_few">A few light clouds.</string>
+    <string name="home_day_cloudy">Clouds are gathering. They clear when the phone rests.</string>
+    <string name="home_day_overcast">A busy half hour. The sky clears when the phone rests.</string>
+    <string name="home_day_storm">A storm cloud: a time limit is near.</string>
+    <string name="home_day_starry">Calm for three hours: the stars are out.</string>
+    <string name="home_day_focus">Focus mode is on: the sky stays calm.</string>
+    <string name="home_day_no_access">Usage access is missing, so the sky can\'t see your day.</string>
+    <string name="home_day_settings">Settings</string>
+    <string name="home_day_close">Close</string>
 </resources>

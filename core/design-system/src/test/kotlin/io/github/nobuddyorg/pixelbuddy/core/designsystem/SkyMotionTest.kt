@@ -793,6 +793,10 @@ class SkyMotionTest {
         // By day no stars, at dawn and dusk a few.
         assertTrue(SkyElement.Stars !in SkyMotion.elements(starry.copy(time = SkyTime.Day)))
         assertEquals(6, frame(starry.copy(time = SkyTime.Dusk)).count { it.sprite == SkySprite.Star })
+        // "Your day" asks the same, so it never says the stars are out where none are drawn (#101).
+        assertTrue(starry.starsCanShow && starry.copy(time = SkyTime.Dusk).starsCanShow)
+        assertFalse(starry.copy(weather = SkyWeather.Cloudy).starsCanShow)
+        assertFalse(starry.copy(time = SkyTime.Day).starsCanShow)
     }
 
     @Test

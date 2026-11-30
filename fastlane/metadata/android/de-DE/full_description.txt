@@ -1,12 +1,12 @@
-PixelBuddy macht deinen Startbildschirm zu einem ruhigen Retro-Spielbildschirm in Pixel-Art: eine große Pixeluhr, dein Akku als Lebensbalken wie im Spiel, ein gerasterter Abendhimmel und jedes App-Icon neu gezeichnet, in Pixeln oder als Neonlinien.
+PixelBuddy macht deinen Startbildschirm zu einem ruhigen Retro-Spielbildschirm in Pixel-Art: eine große Pixeluhr, dein Akku als Lebensbalken wie im Spiel, ein gerasterter Abendhimmel und jedes App-Icon neu gezeichnet, in Pixeln oder als Neonlinien. Auf Wunsch wird er zur ruhigen Pixelwelt, die stiller wird, je weniger du dein Telefon nutzt.
 
 PixelBuddy ist ein Launcher: Wähle ihn nach der Installation als Startbildschirm-App. Deine Apps, Benachrichtigungen und dein Sperrbildschirm bleiben, wie sie sind, und du kannst jederzeit zurückwechseln.
 
 STARTBILDSCHIRM
 • Große Pixeluhr, Datum, Akku als Lebensbalken und auf Wunsch das Wetter
 • Deine Lieblings-Apps und eine Buchstabenleiste am Rand, um zu jeder App zu springen
-• App-Gruppen: fasse Apps unter einem Pixelsymbol zusammen, etwa Spiele oder Chats; Vorschläge kommen aus den Kategorien der Apps
-• Lange auf eine App drücken: ihre Verknüpfungen, ausblenden, verschieben, umbenennen oder ihr ein eigenes Icon geben
+• App-Gruppen unter einem Pixelsymbol, etwa Spiele oder Chats, mit Vorschlägen aus den Kategorien der Apps
+• Lange auf eine App drücken: Verknüpfungen, ausblenden, verschieben, umbenennen, eigenes Icon
 
 SUCHE
 • Nach oben wischen und tippen: findet Apps, ihre Verknüpfungen, deine Gruppen, Einstellungsseiten und, wenn du es erlaubst, Kontakte
@@ -19,16 +19,18 @@ PIXEL-ICONS
 
 DEIN LOOK
 • Akzentfarben, sechs Himmelsverläufe oder ein Himmel, der der Sonne folgt
-• Dithering, CRT-Scanlines, Größe von Uhr, Text und Icons
+• Dithering, CRT-Scanlines, Größe von Uhr, Text und Icons, für Bastler auch ganz genau
 • Der Himmel als Hintergrund, auch auf dem Sperrbildschirm
-• Auf Wunsch ein bewegter Himmel: ziehende Wolken, funkelnde Sterne, der Mond in seiner echten Phase, dazu Vögel, ein seltenes UFO, das Wetter und die Jahreszeiten
-• Für Bastler: genaue Größen, Ränder und Abstände, dazu Text- und Uhrfarben, die auf jedem Himmel lesbar bleiben
+
+EINE RUHIGE PIXELWELT, AUF WUNSCH
+• Ein bewegter Himmel: Wolken, Sterne, der Mond in seiner echten Phase, Vögel, ein seltenes UFO, Wetter und Jahreszeiten
+• Dein Tag am Himmel: Wolken ziehen auf, während du dein Telefon nutzt, und verziehen sich, wenn du es weglegst. Nach einem ruhigen Abend kommen die Sterne.
+• Ein kleines Pixel-Haustier neben der Suche, das schläft, wenn es ruhig ist
+• Zahlen nur auf Wunsch, mit einem Tippen auf den Himmel. Ein Schalter macht alles aus.
 
 EXTRAS, ALLE AUS, BIS DU SIE EINSCHALTEST
-• Benachrichtigungspunkte auf den Icons, die neueste Benachrichtigung im Menü der App
-• Musiksteuerung auf dem Startbildschirm
-• Dein nächster Termin unter dem Datum
-• Ein Widget neben deinen Favoriten
+• Benachrichtigungspunkte auf den Icons, die neueste im Menü der App
+• Musiksteuerung, dein nächster Termin und ein Widget auf dem Startbildschirm
 • Gesten: Doppeltippen sperrt den Bildschirm, seitliches Wischen öffnet eine App deiner Wahl
 • Eine kurze Atempause, bevor ausgewählte Apps starten
 • Tägliche Zeitlimits für die Apps, die du wählst
@@ -36,17 +38,16 @@ EXTRAS, ALLE AUS, BIS DU SIE EINSCHALTEST
 
 PRIVAT UND SPARSAM BEIM AKKU
 • Keine Werbung, kein Tracking, keine Konten
-• PixelBuddy selbst sendet keine Telemetrie und geht nur für das optionale Wetter ins Internet
-• PixelBuddy selbst arbeitet nie im Hintergrund
+• PixelBuddy selbst sendet keine Telemetrie, arbeitet nie im Hintergrund und geht nur für das optionale Wetter ins Internet
 • Benachrichtigungen, App-Nutzung, Termine und Kontakte werden nur auf dem Telefon gelesen und nie gespeichert oder gesendet
 
 ZUGRIFFE, DIE DU IN DEN ANDROID-EINSTELLUNGEN ERLAUBST
 Manche Extras brauchen einen Zugriff, den Android nur in seinen eigenen Einstellungen gibt. PixelBuddy erklärt jeden und fragt vorher nach deiner Zustimmung; sagst du nein, ändert sich nichts.
 • Bildschirm sperren: Das erlaubt Android nur über einen Bedienungshilfen-Dienst. Die „PixelBuddy-Sperre“ macht nichts anderes: Sie bekommt keine Bedienungshilfen-Ereignisse, sieht weder den Bildschirm noch deine Eingaben und erfasst keine Daten.
 • Benachrichtigungspunkte und Musiksteuerung: der Benachrichtigungszugriff, nur um sie anzuzeigen.
-• Zeitlimits: der Zugriff auf Nutzungsdaten, nur um die heutige Zeit deiner Apps zu lesen.
+• Zeitlimits und die Pixelwelt: der Zugriff auf Nutzungsdaten, nur um zu lesen, wann und wie lange Apps offen waren und wann das Telefon entsperrt wurde.
 
 KOSTENLOS UND OPEN SOURCE
-PixelBuddy ist kostenlos und Open Source unter der MIT-Lizenz: github.com/nobuddyorg/PixelBuddy. Es gibt nichts freizuschalten. Wenn dir PixelBuddy gefällt, kannst du dem Entwickler unter Einstellungen → Über einen Kaffee spendieren. Google Play wickelt die Zahlung ab, und ein Kaffee schaltet nichts frei.
+PixelBuddy ist kostenlos und Open Source unter der MIT-Lizenz: github.com/nobuddyorg/PixelBuddy. Gefällt dir PixelBuddy, kannst du dem Entwickler unter Einstellungen → Über einen Kaffee spendieren. Google Play wickelt die Zahlung ab, und ein Kaffee schaltet nichts frei.
 
 Auf Deutsch und Englisch. Braucht Android 10 oder neuer.

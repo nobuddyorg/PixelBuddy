@@ -57,7 +57,7 @@ About → *Privacy policy* opens it. The developer named there (NoBuddy) must ma
 |---|---|---|
 | Approximate location | Collected, optional, processed ephemerally, for app functionality; encrypted in transit | Only when the weather uses the approximate location: rounded coordinates go to Open-Meteo for the forecast. A city chosen by name sends that city's coordinates instead |
 | Shared | No | Open-Meteo only answers the request for a feature the user turned on (the conservative answer is "shared, app functionality": the owner's choice) |
-| Installed apps, app usage (time limits), notifications and media, calendar events, contacts, photos picked as icons, settings, crash logs | Not collected | They stay on the phone. Notifications, today's app usage and calendar events are read only while shown and never stored or sent; a crash log leaves the phone only when the user shares it |
+| Installed apps, app usage (time limits, the pixel world), notifications and media, calendar events, contacts, photos picked as icons, settings, crash logs | Not collected | They stay on the phone. Notifications, today's app usage (for the pixel world also the unlocks) and calendar events are read only while shown and never stored or sent; a crash log leaves the phone only when the user shares it |
 | Purchases (coffees) | Not collected by PixelBuddy | Google Play handles the payment; PixelBuddy keeps and sends nothing. *Assumption*: Google publishes no Data safety guidance for the Play Billing Library. It comes with Google's logging component (`com.google.android.datatransport`, which can schedule its own uploads once the coffee page has set the library up), so check Google's current guidance for the library before you answer |
 | Account deletion | Not needed | No accounts |
 
@@ -90,9 +90,9 @@ settings" opens them, and "No, thanks", Back or a tap outside open nothing.
 
 Each gets the same kind of question before Android's settings open ("Allow notification access?", "Allow usage
 access?"): what the access can read, what PixelBuddy uses it for, that it is never stored, logged, sent or shared, and
-that only "Agree and open settings" opens Android's page. It shows when the dots, the media controls or the time limits
-are turned on without the access, and from "Allow notification access" / "Allow usage access". *Assumption*: Play has
-no declaration form for notification listeners or `PACKAGE_USAGE_STATS`.
+that only "Agree and open settings" opens Android's page. It shows when the dots, the media controls, the time limits
+or the pixel world's "Reacts to your day" are turned on without the access, and from "Allow notification access" /
+"Allow usage access". *Assumption*: Play has no declaration form for notification listeners or `PACKAGE_USAGE_STATS`.
 
 ## The coffee (#76)
 

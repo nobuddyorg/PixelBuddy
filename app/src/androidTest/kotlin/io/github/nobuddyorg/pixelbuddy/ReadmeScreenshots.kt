@@ -16,10 +16,12 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyleSetting
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkyMode
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SetupStep
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TemperatureUnit
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.WorldSettings
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import io.github.nobuddyorg.pixelbuddy.core.weather.Coordinates
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherCache
@@ -91,6 +93,7 @@ class ReadmeScreenshots {
     fun restore() {
         if (InstrumentationRegistry.getArguments().getString(ARGUMENT) != "true") return
         demo("exit")
+        shell("appops set $pkg $USAGE_STATS default")
         shell("dumpsys battery reset")
         shell("wm density reset")
         shell("wm size reset")
@@ -121,6 +124,15 @@ class ReadmeScreenshots {
         moveSky(MovingSkySettings(MovingSkyMode.Lively))
         snap("home-moving-sky")
         moveSky(MovingSkySettings())
+
+        // The pixel world (#101): the calm moving sky, the pet and the sky that reacts to the day. Nothing was used in
+        // the three hours before 21:45 on the clock set back, so the evening is calm: the stars are out and the pet
+        // naps. The usage access is allowed from the shell, as a person would in Android's settings, and taken back.
+        shell("appops set $pkg $USAGE_STATS allow")
+        showWorld(on = true)
+        snap("home-world")
+        showWorld(on = false)
+        shell("appops set $pkg $USAGE_STATS default")
 
         runBlocking {
             context.appContainer.settings.update { it.copy(iconStyle = IconStyleSetting(IconPreset.NeonLines.name)) }
@@ -292,6 +304,21 @@ class ReadmeScreenshots {
             context.appContainer.settings.update { it.copy(appearance = it.appearance.copy(movingSky = sky)) }
         }
 
+    /** The pixel world with its calm moving sky, the pet and the sky reacting to the day; or all of it off again. */
+    private fun showWorld(on: Boolean) =
+        runBlocking {
+            context.appContainer.settings.update {
+                it.copy(
+                    appearance =
+                        it.appearance.copy(
+                            movingSky = if (on) MovingSkySettings(MovingSkyMode.Calm) else MovingSkySettings(),
+                        ),
+                    world = WorldSettings(habits = on),
+                    pet = PetSettings(enabled = on),
+                )
+            }
+        }
+
     private companion object {
         const val TAG = "ReadmeScreenshots"
         const val ARGUMENT = "readmeScreenshots"
@@ -303,6 +330,9 @@ class ReadmeScreenshots {
         const val BATTERY = 58
         const val BATTERY_DISCHARGING = 3
         const val CLEAR_SKY = 0
+
+        /** The app op behind Android's usage access. */
+        const val USAGE_STATS = "GET_USAGE_STATS"
         const val TIMEOUT_MS = 10_000L
         const val STILL_TIMEOUT_MS = 20_000L
         const val STILL_INTERVAL_MS = 1_500L

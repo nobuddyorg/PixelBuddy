@@ -279,6 +279,7 @@ class HomeScreenTest {
         mostUsed: List<LauncherApp>? = null,
         skyHabit: SkyHabit? = null,
         pet: (@Composable () -> Unit)? = null,
+        onSkyTap: (() -> Unit)? = null,
     ) = compose.setContent {
         val view = LocalView.current
         SideEffect { composeView = view }
@@ -328,6 +329,7 @@ class HomeScreenTest {
                 mostUsed = mostUsed,
                 skyHabit = skyHabit,
                 pet = pet ?: petSlot,
+                onSkyTap = onSkyTap,
             )
         }
     }
@@ -4052,6 +4054,7 @@ class HomeScreenTest {
         onOpenSettings: () -> Unit = {},
         onLock: () -> Unit = {},
         gestures: Gestures = Gestures(),
+        onSkyTap: (() -> Unit)? = null,
     ): Pair<MovingSkyState, androidx.compose.ui.geometry.Rect> {
         compose.mainClock.autoAdvance = false
         val probe = MovingSkyState()
@@ -4063,6 +4066,7 @@ class HomeScreenTest {
             gestures = gestures,
             movingSky = ufoNight,
             movingSkyState = probe,
+            onSkyTap = onSkyTap,
         )
         compose.mainClock.advanceTimeByFrame()
         val size = compose.onRoot().fetchSemanticsNode().size
@@ -4128,6 +4132,139 @@ class HomeScreenTest {
 
         assertEquals(1, locked)
         assertNotNull(state.saucerAt())
+    }
+
+    @Test
+    fun `the saucer takes its tap before Your day, a tap beside it opens it`() {
+        var days = 0
+        val (state, saucer) = showSaucer(onSkyTap = { days++ })
+
+        compose.onRoot().performTouchInput { click(saucer.center) }
+        compose.mainClock.advanceTimeByFrame()
+        assertNull(state.saucerAt(), "zipping away")
+        assertEquals(0, days)
+
+        compose.onRoot().performTouchInput { click(saucer.center - Offset(0f, saucer.height * 3)) }
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals(1, days)
+    }
+
+    // "Your day" (#101) on a tap on empty sky.
+
+    /** Empty sky under the favorites, as in the gesture tests. */
+    private fun tapSky() = compose.onRoot().performTouchInput { click(Offset(width * 0.5f, height * 0.6f)) }
+
+    @Test
+    fun `a tap on empty sky opens Your day on the favorites, and nothing else`() {
+        var days = 0
+        var settingsOpened = 0
+        val opened = mutableListOf<String>()
+        show(
+            favorites = favorites,
+            onAppClick = { opened += it.label },
+            onOpenSettings = { settingsOpened++ },
+            onSkyTap = { days++ },
+        )
+
+        tapSky()
+
+        assertEquals(1, days)
+        assertEquals(emptyList(), opened)
+        assertEquals(0, settingsOpened)
+        assertEquals(favorites.map { it.label }, appRowLabels())
+        // A tap on an app is still the app's.
+        compose.onNodeWithContentDescription("Signal").performClick()
+        assertEquals(listOf("Signal"), opened)
+        assertEquals(1, days)
+    }
+
+    @Test
+    fun `from the list of all apps a tap on the sky goes back to the favorites first`() {
+        var days = 0
+        show(favorites = favorites, onSkyTap = { days++ })
+        tapRail("S")
+        assertInOrder(allLabels, appRowLabels())
+
+        compose.onRoot().performTouchInput { click(Offset(width / 2f, height * 0.15f)) }
+
+        assertEquals(favorites.map { it.label }, appRowLabels())
+        assertEquals(0, days)
+        tapSky()
+        assertEquals(1, days)
+    }
+
+    @Test
+    fun `while the favorites are reordered or something covers home a tap on the sky opens nothing`() {
+        var days = 0
+        show(favorites = favorites, onSkyTap = { days++ })
+        openMenu("Signal")
+        compose.onNodeWithText("Reorder favorites", substring = true).performClick()
+
+        tapSky()
+
+        assertEquals(0, days)
+        compose.onNodeWithText("► DONE").assertIsDisplayed().performClick()
+        Snapshot.withMutableSnapshot { covered = true }
+        tapSky()
+        assertEquals(0, days)
+        Snapshot.withMutableSnapshot { covered = false }
+        tapSky()
+        assertEquals(1, days)
+    }
+
+    @Test
+    fun `a double tap keeps its gesture and a long press the settings, a single tap opens Your day`() {
+        var days = 0
+        var locked = 0
+        var settingsOpened = 0
+        show(
+            favorites = favorites,
+            gestures = Gestures(doubleTap = GestureAction.Lock),
+            onLock = { locked++ },
+            onOpenSettings = { settingsOpened++ },
+            onSkyTap = { days++ },
+        )
+
+        compose.onRoot().performTouchInput { doubleClick(Offset(width * 0.5f, height * 0.6f)) }
+        assertEquals(1, locked)
+        compose.onRoot().performTouchInput { longClick(Offset(width * 0.5f, height * 0.6f)) }
+        assertEquals(1, settingsOpened)
+        assertEquals(0, days)
+
+        // After the double tap's wait, as single taps are while a double tap has an action.
+        tapSky()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        assertEquals(1, days)
+        assertEquals(1, locked)
+    }
+
+    @Test
+    fun `TalkBack can open Your day, which empty sky can't offer it`() {
+        var days = 0
+        show(favorites = favorites, onSkyTap = { days++ })
+
+        val action =
+            compose
+                .onNode(hasPaneTitle("Home screen"))
+                .fetchSemanticsNode()
+                .config[SemanticsActions.CustomActions]
+                .single { it.label == "Your day" }
+        compose.runOnIdle { action.action() }
+
+        assertEquals(1, days)
+    }
+
+    @Test
+    fun `without Your day a tap on the sky does what it always did`() {
+        show(favorites = favorites)
+
+        tapSky()
+
+        assertEquals(favorites.map { it.label }, appRowLabels())
+        compose
+            .onNode(hasPaneTitle("Home screen"))
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.CustomActions))
     }
 
     @Test

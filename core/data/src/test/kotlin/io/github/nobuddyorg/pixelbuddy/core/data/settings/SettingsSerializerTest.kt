@@ -54,7 +54,14 @@ class SettingsSerializerTest {
                             session = FocusSession(1_000, 2_500_000),
                             scheduleOffUntil = 3_000_000,
                         ),
-                    world = WorldSettings(enabled = false, habits = true, goalMinutes = 90, notifications = true),
+                    world =
+                        WorldSettings(
+                            enabled = false,
+                            habits = true,
+                            goalMinutes = 90,
+                            notifications = true,
+                            details = true,
+                        ),
                     pet = PetSettings(enabled = true, skin = PetSkin.Plum, name = "Pixel"),
                     weather =
                         WeatherSettings(
@@ -144,6 +151,8 @@ class SettingsSerializerTest {
             assertTrue(old.world.enabled)
             assertFalse(old.world.habits)
             assertFalse(old.world.notifications)
+            // No numbers unless chosen (#101).
+            assertFalse(old.world.details)
             assertEquals(120, old.world.goalMinutes)
             assertEquals(MovingSkyMode.Calm, old.appearance.movingSky.mode)
             // What a newer version adds to it is ignored.
@@ -176,6 +185,15 @@ class SettingsSerializerTest {
         assertFalse(WorldSettings().reacts)
         assertTrue(WorldSettings(habits = true).reacts)
         assertFalse(WorldSettings(enabled = false, habits = true).reacts)
+    }
+
+    @Test
+    fun `the details on tap show only while the sky reacts to the day`() {
+        assertFalse(WorldSettings().showsDetails)
+        assertFalse(WorldSettings(details = true).showsDetails)
+        assertFalse(WorldSettings(habits = true).showsDetails)
+        assertTrue(WorldSettings(habits = true, details = true).showsDetails)
+        assertFalse(WorldSettings(enabled = false, habits = true, details = true).showsDetails)
     }
 
     @Test

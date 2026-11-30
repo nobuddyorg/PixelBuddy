@@ -34,6 +34,7 @@ class SettingsActivityTest {
                 SettingsPage.TimeLimits,
                 SettingsPage.Focus,
                 SettingsPage.Cartridges,
+                SettingsPage.World,
             ),
             pages,
         )

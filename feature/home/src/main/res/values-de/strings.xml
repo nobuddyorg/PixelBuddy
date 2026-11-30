@@ -220,4 +220,20 @@
     <string name="home_pet_tired">Müde, der Akku ist fast leer</string>
     <string name="home_pet_charging">Nascht, während das Telefon lädt</string>
     <string name="home_pet_hello">Hallo sagen</string>
+    <!-- „Dein Tag“ beim Tippen auf den Himmel, wenn gewählt (#101) -->
+    <string name="home_your_day">Dein Tag</string>
+    <string name="home_day_in_apps">Heute in Apps: %1$s</string>
+    <string name="home_day_last_hour">In der letzten Stunde: %1$s</string>
+    <string name="home_day_unlocks">Entsperrungen heute: %1$d</string>
+    <string name="home_day_goal">Dein Tagesziel: %1$s</string>
+    <string name="home_day_clear">Klarer Himmel: eine ruhige halbe Stunde.</string>
+    <string name="home_day_few">Ein paar leichte Wolken.</string>
+    <string name="home_day_cloudy">Wolken ziehen auf. Sie verziehen sich, wenn das Telefon ruht.</string>
+    <string name="home_day_overcast">Viel los in der letzten halben Stunde. Der Himmel klart auf, wenn das Telefon ruht.</string>
+    <string name="home_day_storm">Eine Gewitterwolke: Ein Zeitlimit ist nah.</string>
+    <string name="home_day_starry">Seit drei Stunden ruhig: Die Sterne sind da.</string>
+    <string name="home_day_focus">Der Fokusmodus ist an: Der Himmel bleibt ruhig.</string>
+    <string name="home_day_no_access">Der Zugriff auf Nutzungsdaten fehlt, daher sieht der Himmel deinen Tag nicht.</string>
+    <string name="home_day_settings">Einstellungen</string>
+    <string name="home_day_close">Schließen</string>
 </resources>
