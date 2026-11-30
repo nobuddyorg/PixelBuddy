@@ -41,6 +41,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.donations.CoffeeShop
 import io.github.nobuddyorg.pixelbuddy.core.data.donations.Donations
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusText
+import io.github.nobuddyorg.pixelbuddy.core.data.home.HomeAppAccess
+import io.github.nobuddyorg.pixelbuddy.core.data.home.nextRequests
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.CustomIconStore
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.lock.ScreenLock
@@ -130,6 +132,8 @@ fun SettingsRoute(
     donations: Donations? = null,
     /** How long apps were used today, for the time limits (#97); without it, they aren't offered. */
     appUsage: AppUsage? = null,
+    /** Whether PixelBuddy is the home app, and the way to make it one; without it, that isn't offered. */
+    homeApp: HomeAppAccess? = null,
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** The time and its zone, for tests; null for the phone's. */
     clock: Clock? = null,
@@ -183,13 +187,23 @@ fun SettingsRoute(
     var locationAccess by remember { mutableStateOf(context.hasCoarseLocation()) }
     // The usage access too (#97): e.g. back from allowing it.
     var usageAccess by remember { mutableStateOf(appUsage?.hasAccess() == true) }
-    LaunchedEffect(calendarSource, appUsage, lifecycle) {
+    // And whether PixelBuddy is the home app: e.g. back from Android's settings, where that can change too.
+    var isDefaultHome by remember { mutableStateOf(homeApp?.isDefault()) }
+    LaunchedEffect(calendarSource, appUsage, homeApp, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             calendarAccess = calendarSource?.hasAccess() != false
             locationAccess = context.hasCoarseLocation()
             usageAccess = appUsage?.hasAccess() == true
+            isDefaultHome = homeApp?.isDefault()
         }
     }
+    // Android's dialog came back without PixelBuddy as the home app: the next request opens its settings instead.
+    var homeRefused by remember { mutableStateOf(false) }
+    val homeRequest =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            isDefaultHome = homeApp?.isDefault()
+            homeRefused = isDefaultHome == false
+        }
     // Whether a focus is on (#95) is judged anew whenever the settings show, besides each change and page.
     var shows by remember { mutableIntStateOf(0) }
     LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { shows++ } }
@@ -607,6 +621,7 @@ fun SettingsRoute(
                 },
             query = query,
             focusUntil = focusUntil,
+            isDefaultHome = isDefaultHome,
         )
 
     Box(modifier) {
@@ -794,6 +809,10 @@ fun SettingsRoute(
                         onRunSetup?.invoke()
                     }
 
+                    SettingsAction.MakeHomeApp -> {
+                        homeApp?.let { homeRequest.launchFirst(it.nextRequests(homeRefused)) }
+                    }
+
                     SettingsAction.ResetAdvanced -> {
                         confirmingReset = true
                     }
@@ -929,6 +948,17 @@ private fun <I> ActivityResultLauncher<I>.launchSafely(input: I) {
         // No document picker on this phone.
     }
 }
+
+/** Starts the first of [intents] that something can open; false if none can. */
+internal fun ActivityResultLauncher<Intent>.launchFirst(intents: List<Intent>): Boolean =
+    intents.any { intent ->
+        try {
+            launch(intent)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        }
+    }
 
 /** Writes the archive to [uri]; false if that failed. */
 private fun Context.exportTo(

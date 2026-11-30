@@ -71,10 +71,22 @@ class HomeWidgets(
     /** Increases when widget apps change, so the slot re-checks whether its widget is still there. */
     val changes: StateFlow<Int> = changeCount.asStateFlow()
 
-    /** Call while home is visible (onStart/onStop), so widgets update only then. */
-    fun startListening() = host.startListening()
+    /** How many homes are visible right now; the host listens while at least one is. */
+    private var visibleHomes = 0
 
-    fun stopListening() = host.stopListening()
+    /**
+     * Call while home is visible (onStart/onStop), so widgets update only then. Counted: home opened from the phone's
+     * app list is a second home next to the one the Home button opens, and Android starts the next before it stops the
+     * last, so one stopping mustn't stop the other's widgets.
+     */
+    fun startListening() {
+        if (visibleHomes++ == 0) host.startListening()
+    }
+
+    fun stopListening() {
+        if (visibleHomes == 0) return
+        if (--visibleHomes == 0) host.stopListening()
+    }
 
     /** Every widget of the main and work profile, by app and name. */
     fun providers(): List<WidgetProvider> {

@@ -53,6 +53,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.calendar.nextEvent
 import io.github.nobuddyorg.pixelbuddy.core.data.contacts.ContactSource
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusText
+import io.github.nobuddyorg.pixelbuddy.core.data.home.HomeAppAccess
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.lock.ScreenLock
 import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaPlayback
@@ -144,6 +145,8 @@ fun HomeRoute(
      * Null leaves them out: the search then lists every app.
      */
     mostUsed: MostUsedApps? = null,
+    /** Whether PixelBuddy is the home app; while it isn't, home offers to become it ([rememberHomeAppOffer]). */
+    homeApp: HomeAppAccess? = null,
     /** The time and its zone, for tests; null for the phone's, read anew at every minute tick. */
     clock: Clock? = null,
 ) {
@@ -258,6 +261,8 @@ fun HomeRoute(
     var asking by remember(resetKey) { mutableStateOf<FocusQuestion?>(null) }
     // Opened anyway from the search, the app ends it like any other that starts.
     var closeSearch by remember { mutableIntStateOf(0) }
+    // Here, not in the header, which leaves while the search covers home: "Not now" outlasts a search.
+    val homeAppOffer = homeApp?.let { rememberHomeAppOffer(it, resetKey) }
 
     /**
      * The one way home opens an app, also one a gesture opens (#96), its shortcuts (#17) and its notification from
@@ -489,6 +494,14 @@ fun HomeRoute(
                             AccessHintLine(
                                 AccessHint.UsageMissing,
                                 { onOpenSettingsAt(HomeSettingsPage.TimeLimits) },
+                                align = appearance.clockPosition.alignment,
+                            )
+                        }
+                        // Not the home app, e.g. opened from the phone's app list: the offer to become it.
+                        homeAppOffer?.let { offer ->
+                            HomeAppHintLine(
+                                onMake = offer.onMake,
+                                onNotNow = offer.onNotNow,
                                 align = appearance.clockPosition.alignment,
                             )
                         }

@@ -104,7 +104,19 @@ class MainActivityTest {
     @Test
     fun `back on home does nothing`() {
         homeRoleHeldBy(app.packageName)
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val activity = Robolectric.buildActivity(MainActivity::class.java, home).setup().get()
+
+        activity.onBackPressedDispatcher.onBackPressed()
+
+        assertFalse(activity.isFinishing)
+    }
+
+    @Test
+    fun `back on home does nothing also when picked as home just once`() {
+        homeRoleHeldBy("")
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val activity = Robolectric.buildActivity(MainActivity::class.java, home).setup().get()
 
         activity.onBackPressedDispatcher.onBackPressed()
 

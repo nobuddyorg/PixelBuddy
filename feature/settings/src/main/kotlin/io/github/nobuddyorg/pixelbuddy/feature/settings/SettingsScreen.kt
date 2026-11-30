@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -167,6 +168,11 @@ data class SettingsState(
      * until then; the apps and schedules pages take it as it was when they opened.
      */
     val focusUntil: String? = null,
+    /**
+     * Whether PixelBuddy is the home app; null where that isn't asked. While it isn't, the main page offers to make it
+     * one first ([mainPageActions]).
+     */
+    val isDefaultHome: Boolean? = null,
 )
 
 /** How a coffee is bought (#77): a page in the browser (GitHub build) or Google Play (Play build). */
@@ -230,6 +236,9 @@ sealed interface SettingsAction {
 
     /** Starts the first-start setup again, on home. */
     data object RunSetup : SettingsAction
+
+    /** Asks Android to make PixelBuddy the home app, with its dialog or its settings. */
+    data object MakeHomeApp : SettingsAction
 
     /** Asks first, then sets every exact value back to automatic (#110). */
     data object ResetAdvanced : SettingsAction
@@ -395,6 +404,7 @@ private fun PageContent(
     zone: ZoneId,
 ) {
     val update: ((Settings) -> Settings) -> Unit = { onAction(SettingsAction.Update(it)) }
+    val ownPackage = LocalContext.current.packageName
     when (page) {
         SettingsPage.Main -> {
             MainPage(state, onAction)
@@ -481,7 +491,7 @@ private fun PageContent(
             FocusAppsPage(
                 state.settings.focus,
                 state.focusUntil,
-                (state.apps + state.hiddenApps).distinctBy { it.key },
+                state.gatedApps(ownPackage),
                 update.focus(),
             )
         }
@@ -499,7 +509,7 @@ private fun PageContent(
         SettingsPage.TimeLimits -> {
             TimeLimitsPage(
                 limits = state.settings.timeLimits,
-                apps = (state.apps + state.hiddenApps).distinctBy { it.key },
+                apps = state.gatedApps(ownPackage),
                 access = state.usageAccess,
                 usageToday = state.usageToday,
                 restrictedSettings = state.restrictedSettings,
@@ -551,6 +561,14 @@ private fun PageContent(
         -> {}
     }
 }
+
+/**
+ * The apps focus mode (#95) and the time limits (#97) can be set for, hidden ones too: all but PixelBuddy's own row in
+ * the app list. That row opens these settings, so neither should stand in its way, and its time would be the time on
+ * home.
+ */
+private fun SettingsState.gatedApps(ownPackage: String): List<LauncherApp> =
+    (apps + hiddenApps).distinctBy { it.key }.filterNot { it.key.packageName == ownPackage }
 
 /** The page's title, also its row on the main page and in the search (#105). */
 internal val SettingsPage.title: Int

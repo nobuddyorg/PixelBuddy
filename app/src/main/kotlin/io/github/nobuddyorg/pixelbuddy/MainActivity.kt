@@ -23,20 +23,24 @@ class MainActivity : ComponentActivity() {
     /** Counts Home presses while home is shown; each one resets home to the favorites. */
     private var homePresses by mutableIntStateOf(0)
 
+    private val homeApp = RoleHomeAppAccess(this)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdgeOnDark()
         super.onCreate(savedInstanceState)
 
-        // Back on home does nothing, like on any launcher.
+        // Back on home does nothing, like on any launcher. Opened like an app from the phone's app list while another
+        // app is the home app, Back leaves like in any app (the Home button goes to that other one anyway).
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
-                override fun handleOnBackPressed() = Unit
+                override fun handleOnBackPressed() {
+                    if (!isHomeIntent(intent) && !homeApp.isDefault()) finish()
+                }
             },
         )
 
         val container = appContainer
-        val homeApp = RoleHomeAppAccess(this)
         val launchableApps = container.appRepository.home.map { home -> home.apps.map { it.app } }
         setContent {
             StoredAppearanceTheme(
@@ -69,6 +73,7 @@ class MainActivity : ComponentActivity() {
                             contactSource = container.contacts,
                             appUsage = container.appUsage,
                             mostUsed = container.mostUsed,
+                            homeApp = homeApp,
                         )
                     }
 
@@ -95,14 +100,17 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         appContainer.widgets.stopListening()
         super.onStop()
+        // Opened from the phone's app list, this is a second home next to the one the Home button opens: Android keeps
+        // the two apart. Once PixelBuddy is the home app, nothing leads back here (the app list opens the settings
+        // then), so it goes once out of sight. The setup is stored at every step and goes on in the other one.
+        if (!isHomeIntent(intent) && !isChangingConfigurations && homeApp.isDefault()) finish()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (isHomeIntent(intent)) {
-            onHomePressed()
-        }
+        // Home pressed, or opened again from the phone's app list (EntryActivity): back to the favorites.
+        onHomePressed()
     }
 
     private fun openSettings() = openSettings(editIconOf = null)
@@ -122,7 +130,10 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    /** Home pressed (also when coming back from an app): show the favorites again. */
+    /**
+     * Home pressed (also when coming back from an app), or opened again from the app list: show the favorites again,
+     * and the offer to become the home app, if "Not now" hid it.
+     */
     private fun onHomePressed() {
         homePresses++
     }

@@ -93,6 +93,9 @@ file comes from the official [releases page](https://github.com/nobuddyorg/Pixel
 3. Tap **Install**, then **Open**. A short setup lets you make PixelBuddy your home screen, pick favorites and choose
    the weather; every step can be skipped.
 
+PixelBuddy also shows in your app list. Opened there while it isn't your home screen yet, it shows its home and offers
+to become your home screen; once it is, it opens its settings.
+
 Needs Android 10 or newer. The main test phone is a Galaxy S24 (One UI 9); it is also tested on emulators with
 Android 10, 13 and 17.
 
@@ -172,6 +175,7 @@ The most important gestures:
 | Open an app with a pause | A few seconds to breathe, then ► Open or ◄ Cancel. Only when opened from PixelBuddy (also by a gesture, a shortcut or the notification in the app's menu), not from Android's notification shade (opt-in per app, Settings → Pause before opening) |
 | A bar on an app's icon | Its daily time limit is half used; the bar drains, red in the last quarter. Once the time is up the icon turns grey and opening it from PixelBuddy asks "Open anyway?" first, or only greys it if you choose. A launcher can't stop an app opened elsewhere (opt-in, Settings → Time limits) |
 | "Usage access missing" below the date | Time limits are on without Android's usage access: tap to allow it |
+| "► Make PixelBuddy your home app" below the date | PixelBuddy isn't your home screen yet (opened from the app list): tap to make it one, or *Not now* until you open it again. The top of Settings offers it too |
 | A pixel countdown below the date | Focus mode is on: the apps you chose are hidden, greyed out or ask first until it ends. Started for 25 min to 4 h, or by up to three weekday schedules (opt-in, Settings → Focus mode) |
 | Tap the focus countdown | End focus early, after a 10-second wait you can still call off; long-press it for its settings |
 | The sky | Pixel clouds drift, stars twinkle and the moon shows its real phase. Lively, now and then a shooting star, a satellite or an aurora at night, birds and a balloon, blimp or paper plane by day, and a rare UFO that zips away when you tap it; with the weather on, its rain, snow, lightning, fog or a rainbow; and the season's leaves, snowflakes or fireflies. Each can be turned off. Only while you look at home (opt-in, Settings → Colours & effects) |
@@ -202,7 +206,8 @@ other. Export your settings (e.g. to Google Drive), uninstall PixelBuddy, instal
 ## Going back to your old home screen
 
 - **Switch:** Settings → Apps → Choose default apps → Home app, and pick your old launcher (on Samsung: *One UI
-  Home*). PixelBuddy stays installed and keeps your settings.
+  Home*). PixelBuddy stays installed and keeps your settings; to switch back, open it from your app list and tap
+  *Make PixelBuddy your home app*.
 - **Remove:** Settings → Apps → PixelBuddy → Uninstall. Android falls back to the phone's own launcher.
 
 ## FAQ

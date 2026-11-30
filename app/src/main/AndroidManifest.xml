@@ -56,6 +56,21 @@
             </intent-filter>
         </activity>
 
+        <!--
+            PixelBuddy in the phone's app list, and what Google Play's and the installer's "Open" start: home while
+            PixelBuddy isn't the home app, its settings while it is. No screen of its own; see EntryActivity.
+        -->
+        <activity
+            android:name=".EntryActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".SettingsActivity"
             android:exported="false"

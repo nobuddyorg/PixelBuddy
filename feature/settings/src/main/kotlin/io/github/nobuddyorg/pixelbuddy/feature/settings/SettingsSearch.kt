@@ -39,18 +39,19 @@ import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 
 /**
- * The main page's search (#105) over [entries]: it finds pages by their title and a few keywords and the settings on
- * them by their title, forgiving like the search on home. While something is typed, what it finds takes the place of
- * the [sections]; a tap, or Enter for the first, opens that page ([onOpen]). Back or "✕" empty it. It starts with
- * [initial], what was typed before a page it found was opened, and tells [onQuery] every change. No keyboard until
- * it is tapped: most visits are for a row below it.
+ * The main page's search (#105) over [entries] and [actions]: it finds pages by their title and a few keywords and the
+ * settings on them by their title, forgiving like the search on home. While something is typed, what it finds takes
+ * the place of the [sections]; a tap, or Enter for the first, opens that page, or does what the main page's row does
+ * ([onOpen]). Back or "✕" empty it. It starts with [initial], what was typed before a page it found was opened, and
+ * tells [onQuery] every change. No keyboard until it is tapped: most visits are for a row below it.
  */
 @Composable
 internal fun SettingsSearch(
     initial: String,
     entries: List<SettingsEntry>,
     onQuery: (String) -> Unit,
-    onOpen: (SettingsPage) -> Unit,
+    onOpen: (SettingsAction) -> Unit,
+    actions: List<MainPageAction> = emptyList(),
     sections: @Composable () -> Unit,
 ) {
     val field = rememberTextFieldState(initial)
@@ -60,12 +61,12 @@ internal fun SettingsSearch(
     BackHandler(enabled = query.isNotEmpty()) { field.clearText() }
     val resources = LocalResources.current
     val locale = LocalConfiguration.current.locales[0]
-    val items = remember(resources, locale, entries) { searchItems(entries, resources) }
+    val items = remember(resources, locale, entries, actions) { searchItems(entries, resources, actions) }
     val found = remember(items, query) { searchSettings(items, query) }
     val keyboard = LocalSoftwareKeyboardController.current
-    val open: (SettingsPage) -> Unit = { page ->
+    val open: (SettingsSearchItem) -> Unit = { item ->
         keyboard?.hide()
-        onOpen(page)
+        onOpen(item.action)
     }
     val hint = stringResource(R.string.settings_search_hint)
 
@@ -85,7 +86,7 @@ internal fun SettingsSearch(
                 cursorBrush = SolidColor(PixelBuddyTheme.style.accent),
                 lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                onKeyboardAction = { found.firstOrNull()?.let { open(it.page) } },
+                onKeyboardAction = { found.firstOrNull()?.let(open) },
                 // A hint, not a description: TalkBack reads what is typed, and the hint while nothing is.
                 modifier = Modifier.weight(1f).semantics { hintText = hint },
                 decorator = { input ->
@@ -120,6 +121,6 @@ internal fun SettingsSearch(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
-        found.forEach { item -> ListRow(item.label, item.path, { open(item.page) }) }
+        found.forEach { item -> ListRow(item.label, item.path, { open(item) }) }
     }
 }

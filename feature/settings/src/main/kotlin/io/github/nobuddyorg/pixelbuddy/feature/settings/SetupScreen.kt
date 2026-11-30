@@ -1,7 +1,5 @@
 package io.github.nobuddyorg.pixelbuddy.feature.settings
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,20 +33,14 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
+import io.github.nobuddyorg.pixelbuddy.core.data.home.HomeAppAccess
+import io.github.nobuddyorg.pixelbuddy.core.data.home.nextRequests
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SetupStep
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
-
-/** Whether PixelBuddy is the home app, and the screens to make it one. Implemented by the app. */
-interface HomeAppAccess {
-    fun isDefault(): Boolean
-
-    /** Screens that let the user pick the home app, best first: the system's role dialog, then settings. */
-    fun requestIntents(): List<Intent>
-}
 
 /**
  * The first-start setup (#20): home app, favorites, weather. Every choice is stored at once, and so is the step,
@@ -150,16 +142,8 @@ fun SetupRoute(
                 }
 
                 SetupAction.MakeHomeApp -> {
-                    val opened =
-                        homeApp.requestIntents().any { intent ->
-                            try {
-                                homeRequest.launch(intent)
-                                true
-                            } catch (_: ActivityNotFoundException) {
-                                false
-                            }
-                        }
-                    if (!opened) homeNotYet = true
+                    // Once the dialog came back without the role, the next try opens Android's settings.
+                    if (!homeRequest.launchFirst(homeApp.nextRequests(refused = homeNotYet))) homeNotYet = true
                 }
 
                 is SetupAction.ToggleFavorite -> {
