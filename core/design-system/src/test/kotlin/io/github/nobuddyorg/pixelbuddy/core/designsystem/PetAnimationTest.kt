@@ -1,6 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.core.designsystem
 
 import org.junit.Test
+import kotlin.random.Random
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -79,5 +80,107 @@ class PetAnimationTest {
             assertTrue(script.any { it.frame == PetAnimation.rest(mood) }, "$mood")
             assertFalse(script.any { it.hello }, "$mood")
         }
+    }
+
+    // Walks (#94)
+
+    private fun walk(
+        mood: PetMood = PetMood.Happy,
+        from: Int = 0,
+        reach: Int = 100,
+        seed: Int = 1,
+    ) = PetAnimation.walk(mood, from, reach, Random(seed))
+
+    /** Where a walk from [from] ends, and every spot on the way. */
+    private fun spots(
+        from: Int,
+        steps: List<PetStep>,
+    ) = steps.runningFold(from) { at, step -> at + step.move }
+
+    @Test
+    fun `scripts with the longest walk still end within seconds, and no step flickers`() {
+        PetMood.entries.forEach { mood ->
+            listOf(true, false).forEach { hello ->
+                repeat(20) { seed ->
+                    // Far from both ends, so it may walk as far as it ever does.
+                    val script = PetAnimation.script(mood, hello, true, from = 500, reach = 1_000, Random(seed))
+                    assertTrue(script.sumOf { it.millis } <= PetAnimation.MAX_SCRIPT_MILLIS, "$mood, hello $hello")
+                    assertTrue(script.all { it.millis >= PetAnimation.MIN_STEP_MILLIS }, "$mood, hello $hello")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `awake it walks a few pixels to a new spot in its lane, one pixel a step, then stands`() {
+        repeat(50) { seed ->
+            listOf(0, 7, 40).forEach { from ->
+                val steps = walk(from = from, reach = 40, seed = seed)
+                val path = spots(from, steps)
+                val distance = kotlin.math.abs(path.last() - from)
+
+                assertTrue(distance in PetAnimation.MIN_WALK..PetAnimation.HAPPY_WALK, "$from: $distance")
+                assertTrue(path.all { it in 0..40 }, "$path")
+                assertTrue(steps.all { kotlin.math.abs(it.move) == 1 && it.millis == PetAnimation.HAPPY_PACE })
+                // One way only, its paws taking turns.
+                assertEquals(1, steps.map { it.move }.toSet().size)
+                steps.forEachIndexed { i, step ->
+                    assertEquals(if (i % 2 == 0) PetFrame.Walk else PetFrame.WalkStep, step.frame)
+                }
+            }
+        }
+        // At an end of its lane it can only walk back.
+        assertTrue(walk(from = 40, reach = 40).all { it.move == -1 })
+        assertTrue(walk(from = 0, reach = 40).all { it.move == 1 })
+    }
+
+    @Test
+    fun `a spot beyond a lane that got narrower counts as its end`() {
+        val steps = walk(from = 300, reach = 40)
+
+        assertTrue(spots(40, steps).all { it in 0..40 })
+        assertTrue(steps.all { it.move == -1 })
+    }
+
+    @Test
+    fun `without room for a walk it stays put`() {
+        assertEquals(emptyList(), walk(reach = 0))
+        assertEquals(emptyList(), walk(reach = PetAnimation.MIN_WALK - 1))
+        assertTrue(walk(reach = PetAnimation.MIN_WALK).isNotEmpty())
+    }
+
+    @Test
+    fun `asleep, tired or snacking it stays put, resting it only strolls a little, slowly`() {
+        listOf(PetMood.Sleepy, PetMood.Tired, PetMood.Charging).forEach { mood ->
+            assertEquals(emptyList(), walk(mood, from = 50), "$mood")
+            val script = PetAnimation.script(mood, hello = true, motion = true, from = 50, reach = 100)
+            assertTrue(script.all { it.move == 0 }, "$mood")
+        }
+        repeat(20) { seed ->
+            val stroll = walk(PetMood.Resting, from = 50, seed = seed)
+            assertTrue(stroll.size in PetAnimation.MIN_WALK..4, "${stroll.size}")
+            assertTrue(stroll.all { it.millis > PetAnimation.HAPPY_PACE })
+        }
+    }
+
+    @Test
+    fun `it walks in its own script, never in the hello, and never without motion`() {
+        PetMood.entries.forEach { mood ->
+            listOf(true, false).forEach { hello ->
+                val script = PetAnimation.script(mood, hello, motion = true, from = 50, reach = 100)
+                assertTrue(script.filter { it.hello }.all { it.move == 0 }, "$mood")
+                // It ends standing on its mood's still picture.
+                assertEquals(0, script.last().move, "$mood")
+                assertTrue(
+                    PetAnimation.script(mood, hello, motion = false, from = 50, reach = 100).all { it.move == 0 },
+                )
+            }
+        }
+        assertTrue(
+            PetAnimation.script(PetMood.Happy, hello = false, motion = true, from = 0, reach = 100).any {
+                it.move !=
+                    0
+            },
+        )
     }
 }

@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -117,6 +118,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.TemperatureUnit
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSkyState
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetAnimation
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetMood
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
@@ -247,7 +249,7 @@ class HomeScreenTest {
     private var skyState by mutableStateOf<MovingSkyState?>(null)
 
     /** Replaces the pixel pet while home shows, like turning it on in the settings (#94). */
-    private var petSlot by mutableStateOf<(@Composable () -> Unit)?>(null)
+    private var petSlot by mutableStateOf<(@Composable ((Int) -> Int) -> Unit)?>(null)
 
     /** Replaces the rail's letter size while home shows, like a new size in the settings. */
     private var railSp by mutableStateOf<Float?>(null)
@@ -278,59 +280,62 @@ class HomeScreenTest {
         railOnlyLettersWithApps: Boolean = false,
         mostUsed: List<LauncherApp>? = null,
         skyHabit: SkyHabit? = null,
-        pet: (@Composable () -> Unit)? = null,
+        pet: (@Composable ((Int) -> Int) -> Unit)? = null,
         onSkyTap: (() -> Unit)? = null,
+        direction: LayoutDirection? = null,
     ) = compose.setContent {
         val view = LocalView.current
         SideEffect { composeView = view }
         // The moving sky (#81) comes with the theme, like on the phone.
-        PixelBuddyTheme(PixelBuddyStyle(movingSky = movingSky)) {
-            HomeScreen(
-                home = HomeApps(favorites, apps, hidden),
-                onAppClick = { app, _ -> onAppClick(app) },
-                onAppAction = { actions += it },
-                onOpenSettings = onOpenSettings,
-                resetKey = resetKey,
-                gestures = gestures,
-                onOpenNotifications = onSwipeDown,
-                onLock = onLock,
-                onMissingApp = onMissingApp,
-                header = {
-                    Column {
-                        HomeHeader(
-                            LocalDateTime.of(2026, 11, 6, 21, 45),
-                            true,
-                            BatteryState(58, charging = false),
-                            {},
-                            {},
-                        )
-                        nowPlaying?.let { MediaRow(it, null, onMedia, onHideMedia) }
-                    }
-                },
-                icon = { app ->
-                    DisposableEffect(app.label) {
-                        iconRows[app.label] = iconsShown(app.label) + 1
-                        onDispose { iconRows[app.label] = iconsShown(app.label) - 1 }
-                    }
-                    AppIcon(app, icons, IconPreset.Default.style)
-                },
-                shortcuts = shortcuts,
-                shortcutIcon = { shortcut -> ShortcutIcon(shortcut, icons, IconPreset.Default.style) },
-                notifications = notifications,
-                onNotification = onNotification,
-                widget = widget,
-                widgetBelow = widgetBelow,
-                onWebSearch = onWebSearch,
-                moreResults = moreResults,
-                covered = covered,
-                movingSkyState = skyState ?: movingSkyState,
-                railLetterSp = railSp ?: railLetterSp,
-                railOnlyLettersWithApps = railOnlyLettersWithApps,
-                mostUsed = mostUsed,
-                skyHabit = skyHabit,
-                pet = pet ?: petSlot,
-                onSkyTap = onSkyTap,
-            )
+        CompositionLocalProvider(LocalLayoutDirection provides (direction ?: LocalLayoutDirection.current)) {
+            PixelBuddyTheme(PixelBuddyStyle(movingSky = movingSky)) {
+                HomeScreen(
+                    home = HomeApps(favorites, apps, hidden),
+                    onAppClick = { app, _ -> onAppClick(app) },
+                    onAppAction = { actions += it },
+                    onOpenSettings = onOpenSettings,
+                    resetKey = resetKey,
+                    gestures = gestures,
+                    onOpenNotifications = onSwipeDown,
+                    onLock = onLock,
+                    onMissingApp = onMissingApp,
+                    header = {
+                        Column {
+                            HomeHeader(
+                                LocalDateTime.of(2026, 11, 6, 21, 45),
+                                true,
+                                BatteryState(58, charging = false),
+                                {},
+                                {},
+                            )
+                            nowPlaying?.let { MediaRow(it, null, onMedia, onHideMedia) }
+                        }
+                    },
+                    icon = { app ->
+                        DisposableEffect(app.label) {
+                            iconRows[app.label] = iconsShown(app.label) + 1
+                            onDispose { iconRows[app.label] = iconsShown(app.label) - 1 }
+                        }
+                        AppIcon(app, icons, IconPreset.Default.style)
+                    },
+                    shortcuts = shortcuts,
+                    shortcutIcon = { shortcut -> ShortcutIcon(shortcut, icons, IconPreset.Default.style) },
+                    notifications = notifications,
+                    onNotification = onNotification,
+                    widget = widget,
+                    widgetBelow = widgetBelow,
+                    onWebSearch = onWebSearch,
+                    moreResults = moreResults,
+                    covered = covered,
+                    movingSkyState = skyState ?: movingSkyState,
+                    railLetterSp = railSp ?: railLetterSp,
+                    railOnlyLettersWithApps = railOnlyLettersWithApps,
+                    mostUsed = mostUsed,
+                    skyHabit = skyHabit,
+                    pet = pet ?: petSlot,
+                    onSkyTap = onSkyTap,
+                )
+            }
         }
     }
 
@@ -4333,7 +4338,7 @@ class HomeScreenTest {
     private fun pet(
         mood: PetMood = PetMood.Happy,
         skin: PetSkin = PetSkin.Ember,
-    ): @Composable () -> Unit = { HomePet(mood, skin.petColors(), "Pixel", still = true) }
+    ): @Composable ((Int) -> Int) -> Unit = { HomePet(mood, skin.petColors(), "Pixel", still = true) }
 
     private fun petNode() = compose.onNodeWithContentDescription("Pixel, your pixel pet")
 
@@ -4387,6 +4392,74 @@ class HomeScreenTest {
         show(favorites = favorites, gestures = Gestures(searchButton = false), pet = pet())
 
         petNode().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+    }
+
+    private val petSpot = mutableIntStateOf(0)
+
+    /** A pet that walks in the lane home gives it, standing [from] its pixels in. */
+    private fun walkingPet(from: Int = 0): @Composable ((Int) -> Int) -> Unit {
+        petSpot.intValue = from
+        return { lane ->
+            HomePet(PetMood.Happy, PetSkin.Ember.petColors(), "Pixel", still = false, lane = lane, spot = petSpot)
+        }
+    }
+
+    @Test
+    fun `the pet walks before Search and never onto its label`() {
+        compose.mainClock.autoAdvance = false
+        show(favorites = favorites, pet = walkingPet(from = 10_000))
+        compose.mainClock.advanceTimeByFrame()
+        val label = compose.onNodeWithText("▲ SEARCH", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val icon = compose.onNodeWithText("Signal").fetchSemanticsNode().boundsInRoot
+
+        // As far as it may go: still a gap before the label.
+        val end = petNode().fetchSemanticsNode().boundsInRoot
+        assertTrue(end.right <= label.left - 8 * compose.density.density + 0.5f, "$end, $label")
+        assertTrue(end.left > icon.left)
+
+        compose.mainClock.advanceTimeBy(15_000)
+
+        val after = petNode().fetchSemanticsNode().boundsInRoot
+        assertTrue(after.left < end.left && after.left >= icon.left - 0.5f, "$after")
+        assertEquals(end.bottom, after.bottom, 0.5f)
+    }
+
+    @Test
+    fun `without the search button it walks across the row, off the rail`() {
+        compose.mainClock.autoAdvance = false
+        show(favorites = favorites, gestures = Gestures(searchButton = false), pet = walkingPet(from = 10_000))
+        compose.mainClock.advanceTimeByFrame()
+
+        val end = petNode().fetchSemanticsNode().boundsInRoot
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        // Past the middle, and the rail's touch area (its letters and the strip by the edge) stays free.
+        val rail = (Rail.WIDTH + Rail.MIN_INSET).value * compose.density.density
+        assertTrue(end.left > screen.width / 2, "$end")
+        assertTrue(end.right <= screen.right - rail, "$end")
+    }
+
+    @Test
+    fun `right to left the pet walks in the mirrored lane, before Search`() {
+        compose.mainClock.autoAdvance = false
+        show(favorites = favorites, pet = walkingPet(from = 10_000), direction = LayoutDirection.Rtl)
+        compose.mainClock.advanceTimeByFrame()
+        val label = compose.onNodeWithText("▲ SEARCH", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val icon = compose.onNodeWithText("Signal").fetchSemanticsNode().boundsInRoot
+
+        val end = petNode().fetchSemanticsNode().boundsInRoot
+        assertTrue(end.left >= label.right, "$end, $label")
+        assertTrue(end.right < icon.right)
+    }
+
+    @Test
+    fun `screenshot the pet on a walk, facing left`() {
+        compose.mainClock.autoAdvance = false
+        show(favorites = favorites, pet = walkingPet(from = 10_000))
+        compose.mainClock.advanceTimeByFrame()
+        // Its blink, then three steps of its walk back towards the start.
+        compose.mainClock.advanceTimeBy(1_650 + 2 * PetAnimation.HAPPY_PACE + 50)
+
+        compose.onRoot().captureRoboImage("HomeScreen_pet_walking.png")
     }
 
     @Test

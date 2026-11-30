@@ -178,5 +178,7 @@ default, hidden by its switch): a small cat-like critter next to ▲ Search, und
 and with an optional name; its mood comes from one pure function (`PetMoods`): asleep 22:00–07:00 by the clock, also
 under the sky (whose night follows the sun, so the world's mood still shows on winter evenings), tired on a low battery
 like the HP bar, snacking while charging, then the world's mood (asleep when calm, resting, lively); short scripts that
-end play when home is resumed, the mood changes or it is tapped (a hello in a speech bubble), then it holds still, and
-stays still without animations or in battery saver
+end play when home is resumed, the mood changes or it is tapped (a hello in a speech bubble), awake with a little walk
+(resting a short stroll) along the bottom row in whole pixels (before ▲ Search's label, off the rail, mirrored right to
+left, facing its way, its spot kept in memory only), then it holds still, and stays still without animations or in
+battery saver

@@ -85,6 +85,20 @@ class PetSpritesTest {
     }
 
     @Test
+    fun `walking it looks the way it goes, one paw tucked up and then the other`() {
+        val walk = PetSprites.rows(PetFrame.Walk)
+        val step = PetSprites.rows(PetFrame.WalkStep)
+
+        // Only the eyes and the paws change.
+        assertEquals(listOf(7, 8, 15), rest.indices.filter { rest[it] != walk[it] })
+        assertEquals(listOf(15), walk.indices.filter { walk[it] != step[it] })
+        // The eyes a pixel to the right, the way the picture walks.
+        listOf(7, 8).forEach { y -> assertEquals(rest[y].substring(2, 11), walk[y].substring(3, 12)) }
+        assertTrue(rest.last()[3] == 'b' && walk.last()[3] == 'o' && step.last()[3] == 'b')
+        assertTrue(rest.last()[10] == 'b' && walk.last()[10] == 'b' && step.last()[10] == 'o')
+    }
+
+    @Test
     fun `the heart in the bubble is a mirrored picture`() {
         PetSprites.HEART.forEach { row -> assertEquals(row, row.reversed()) }
     }

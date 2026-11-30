@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,6 +43,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSkin
 import io.github.nobuddyorg.pixelbuddy.core.data.world.WorldMood
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetAnimation
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetFrame
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetMood
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
@@ -49,6 +51,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyTime
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.petPixel
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberMotionAllowed
 import org.junit.Rule
 import org.junit.Test
@@ -382,6 +385,203 @@ class PetTest {
         assertTrue(bubble.left >= screen.left && bubble.right <= screen.right, "$bubble on $screen")
         // It ends where the pet starts, as it starts there left to right.
         assertEquals(pet.fetchSemanticsNode().boundsInRoot.right, bubble.right, absoluteTolerance = 0.5f)
+    }
+
+    // Its walks along the row (#94)
+
+    private val spot = mutableIntStateOf(0)
+
+    /** The pet at the bottom of the screen, free to walk across it, standing [from] its pixels in. */
+    private fun showWalking(
+        mood: PetMood = PetMood.Happy,
+        from: Int = 0,
+        lane: (Int) -> Int = { it },
+        lifecycle: LifecycleOwner? = null,
+        direction: LayoutDirection = LayoutDirection.Ltr,
+    ) {
+        spot.intValue = from
+        shownMood = mood
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalLifecycleOwner provides (lifecycle ?: LocalLifecycleOwner.current),
+                LocalLayoutDirection provides direction,
+            ) {
+                Box(contentAlignment = Alignment.BottomStart, modifier = Modifier.fillMaxSize()) {
+                    HomePet(
+                        mood = shownMood,
+                        colors = PetSkin.Ember.petColors(),
+                        name = "Pixel",
+                        still = !rememberMotionAllowed(),
+                        lane = lane,
+                        spot = spot,
+                        onFrame = { frames += it },
+                    )
+                }
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+    }
+
+    private fun petBounds() = pet.fetchSemanticsNode().boundsInRoot
+
+    private val screen get() = compose.onRoot().fetchSemanticsNode().boundsInRoot
+
+    private val pixel get() = compose.density.petPixel()
+
+    @Test
+    fun `awake it walks along the row in whole pixels of its own, and stays on it`() {
+        showWalking()
+        val before = petBounds()
+
+        compose.mainClock.advanceTimeBy(15_000)
+
+        val after = petBounds()
+        assertTrue(spot.intValue >= PetAnimation.MIN_WALK, "${spot.intValue}")
+        assertEquals(before.left + spot.intValue * pixel, after.left, absoluteTolerance = 0.5f)
+        assertTrue(after.right <= screen.right, "$after on $screen")
+        assertTrue(PetFrame.Walk in frames && PetFrame.WalkStep in frames)
+        // Then it stands there: nothing more is drawn or moved.
+        val played = frames.size
+        compose.mainClock.advanceTimeBy(60_000)
+        assertEquals(played, frames.size)
+        assertEquals(after, petBounds())
+    }
+
+    @Test
+    fun `from the end of its lane it walks back, and never past either end`() {
+        // Its lane ends 300 dp in; it stood further, where a wider lane once let it.
+        val lane = (300 * compose.density.density).toInt()
+        showWalking(from = 10_000, lane = { lane })
+        val end = petBounds()
+        assertTrue(end.right <= lane, "$end in $lane")
+        assertTrue(end.right > lane - pixel, "$end in $lane")
+
+        compose.mainClock.advanceTimeBy(15_000)
+
+        val after = petBounds()
+        assertTrue(after.left < end.left && after.left >= 0f, "$after")
+    }
+
+    @Test
+    fun `in a lane narrower than two of it, it stays put`() {
+        showWalking(lane = { (90 * compose.density.density).toInt() })
+
+        compose.mainClock.advanceTimeBy(15_000)
+
+        assertEquals(0, spot.intValue)
+        assertTrue(PetFrame.Walk !in frames)
+    }
+
+    @Test
+    fun `asleep, tired or snacking it stays where it is`() {
+        showWalking(PetMood.Sleepy, from = 5)
+        val before = petBounds()
+        listOf(PetMood.Sleepy, PetMood.Tired, PetMood.Charging).forEach { mood ->
+            shownMood = mood
+            compose.waitForIdle()
+
+            compose.mainClock.advanceTimeBy(15_000)
+
+            assertEquals(5, spot.intValue, "$mood")
+            assertEquals(before, petBounds(), "$mood")
+        }
+        assertTrue(PetFrame.Walk !in frames && PetFrame.WalkStep !in frames)
+    }
+
+    @Test
+    fun `it doesn't walk while home isn't resumed, and walks on from its spot when it is again`() {
+        val owner = TestLifecycle()
+        showWalking(from = 5, lifecycle = owner)
+        compose.mainClock.advanceTimeBy(15_000)
+        assertEquals(5, spot.intValue)
+
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
+        compose.mainClock.advanceTimeBy(15_000)
+        val walked = spot.intValue
+        assertTrue(walked != 5)
+
+        // Behind an app it holds still, and back home it goes on from there.
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.STARTED }
+        compose.mainClock.advanceTimeBy(15_000)
+        assertEquals(walked, spot.intValue)
+        frames.clear()
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals(walked, spot.intValue)
+    }
+
+    @Test
+    fun `with animations removed it doesn't walk`() {
+        Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        showWalking(from = 5)
+        val before = petBounds()
+
+        compose.mainClock.advanceTimeBy(15_000)
+        pet.performClick()
+        compose.mainClock.advanceTimeBy(15_000)
+
+        assertEquals(5, spot.intValue)
+        assertEquals(before, petBounds())
+    }
+
+    @Test
+    fun `right to left it walks from the right towards the left`() {
+        showWalking(direction = LayoutDirection.Rtl)
+        val before = petBounds()
+        assertEquals(screen.right, before.right, absoluteTolerance = 0.5f)
+
+        compose.mainClock.advanceTimeBy(15_000)
+
+        val after = petBounds()
+        assertEquals(before.right - spot.intValue * pixel, after.right, absoluteTolerance = 0.5f)
+        assertTrue(after.left >= screen.left)
+    }
+
+    /** Taps the pet where it stands now and returns the hello's bubble. */
+    private fun sayHello(): androidx.compose.ui.geometry.Rect {
+        pet.performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        return compose.onNodeWithTag(PET_BUBBLE, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+    }
+
+    /** At the far end of the row, a tap says hello there; the bubble grows back towards the middle, on screen. */
+    private fun helloAtTheFarEnd(direction: LayoutDirection) {
+        showWalking(from = 10_000, direction = direction)
+        val at = petBounds()
+
+        val bubble = sayHello()
+
+        assertEquals(at, petBounds())
+        assertTrue(bubble.left >= screen.left && bubble.right <= screen.right, "$bubble on $screen")
+        assertTrue(bubble.bottom <= at.top)
+        // From the pet's outer side back towards the middle.
+        if (direction == LayoutDirection.Ltr) {
+            assertEquals(at.right, bubble.right, absoluteTolerance = 0.5f)
+        } else {
+            assertEquals(at.left, bubble.left, absoluteTolerance = 0.5f)
+        }
+    }
+
+    @Test
+    fun `a tap at the far end says hello there, the bubble growing back on screen`() =
+        helloAtTheFarEnd(LayoutDirection.Ltr)
+
+    @Test
+    fun `right to left a tap at the far end says hello there, the bubble growing back on screen`() =
+        helloAtTheFarEnd(LayoutDirection.Rtl)
+
+    @Test
+    fun `after a walk a tap says hello where it went`() {
+        showWalking()
+        compose.mainClock.advanceTimeBy(15_000)
+        val at = petBounds()
+        assertTrue(at.left > 0f)
+
+        val bubble = sayHello()
+
+        assertEquals(at.left, bubble.left, absoluteTolerance = 0.5f)
+        assertTrue(bubble.right <= screen.right)
     }
 
     private fun screenshotHello(
