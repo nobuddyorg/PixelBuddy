@@ -57,7 +57,7 @@ About → *Privacy policy* opens it. The developer named there (NoBuddy) must ma
 |---|---|---|
 | Approximate location | Collected, optional, processed ephemerally, for app functionality; encrypted in transit | Only when the weather uses the approximate location: rounded coordinates go to Open-Meteo for the forecast. A city chosen by name sends that city's coordinates instead |
 | Shared | No | Open-Meteo only answers the request for a feature the user turned on (the conservative answer is "shared, app functionality": the owner's choice) |
-| Precise location, Wi-Fi names (cartridges, #102) | Not collected | Only the name of the Wi-Fi the phone is on is read, on the phone: when the user adds it to a cartridge, and while home is on screen, to put that cartridge in. Where the phone is, is never read. The names the user adds stay in the settings on the phone (and in the user's own exports); nothing is sent |
+| Precise location, Wi-Fi names, places (cartridges, #102) | Not collected | Read on the phone only: the name of the Wi-Fi the phone is on, and, for a cartridge with a place, where the phone is, when the user adds a Wi-Fi or a place and while home is on screen, to put that cartridge in. Where the phone is, is compared on the phone with the saved places and dropped. The names and places the user adds stay in the settings on the phone (and in the user's own exports); nothing is sent |
 | Installed apps, app usage (time limits, the pixel world), notifications and media, calendar events, contacts, photos picked as icons, settings (also cartridges and the random ids their NFC tags hold), crash logs | Not collected | They stay on the phone. Notifications, today's app usage (for the pixel world also the unlocks) and calendar events are read only while shown and never stored or sent; a crash log leaves the phone only when the user shares it |
 | Purchases (coffees) | Not collected by PixelBuddy | Google Play handles the payment; PixelBuddy keeps and sends nothing. *Assumption*: Google publishes no Data safety guidance for the Play Billing Library. It comes with Google's logging component (`com.google.android.datatransport`, which can schedule its own uploads once the coffee page has set the library up), so check Google's current guidance for the library before you answer |
 | Account deletion | Not needed | No accounts |
@@ -89,22 +89,27 @@ settings" opens them, and "No, thanks", Back or a tap outside open nothing.
 
 ## Precise location (cartridges, #102)
 
-PixelBuddy asks for `ACCESS_FINE_LOCATION` (with `ACCESS_COARSE_LOCATION`, as Android 12+ wants) only when a Wi-Fi is
-added to a cartridge: Android tells an app the Wi-Fi's name only with precise location. It is used only then and while
-home is on screen; `ACCESS_BACKGROUND_LOCATION` is never requested (`MainActivityTest` pins that).
+PixelBuddy asks for `ACCESS_FINE_LOCATION` (with `ACCESS_COARSE_LOCATION`, as Android 12+ wants) only when a Wi-Fi or
+a place is added to a cartridge: Android tells an app the Wi-Fi's name only with precise location, and approximate
+location can be kilometres off, too rough for a place. It is used only then and while home is on screen (the Wi-Fi
+while it shows, where the phone is once as it comes on screen); `ACCESS_BACKGROUND_LOCATION` is never requested
+(`MainActivityTest` pins that).
 
 - **Declaration:** Play Console's location permissions declaration (Policy → App content → Sensitive app permissions)
-  is for background location, so none is needed. *Assumption*: check whether the form asks anyway when it is filled in;
-  if it does, answer "foreground only: reads the connected Wi-Fi's name for an optional feature the user sets up".
-- **Prominent disclosure:** before Android's permission question, PixelBuddy asks "Allow precise location?": why the
-  Wi-Fi's name needs it, that only that name is read (to add it, and while home is on screen), never where the phone
-  is and never in the background, and that only the names the user adds are kept. Only "Agree and continue" leads to
+  is for background location, so none is needed: places are checked as home comes on screen, with no geofencing.
+  *Assumption*: check whether the form asks anyway when it is filled in; if it does, answer "foreground only: reads the
+  connected Wi-Fi's name and, as the home screen opens, where the phone is, for an optional feature the user sets up".
+- **Prominent disclosure:** before Android's permission question, PixelBuddy asks "Allow precise location?": why a
+  cartridge's Wi-Fi and place need it, that only the Wi-Fi's name and, for a place, where the phone is are read (when
+  one is added, and while home is on screen), never in the background, that only the Wi-Fi names and places the user
+  adds are kept, and that where the phone is is compared on the phone and dropped. Only "Agree and continue" leads to
   Android's question; "No, thanks", Back or a tap outside ask nothing, and the cartridge's page shows how to allow it
-  later. It shows from "Add the Wi-Fi you're on" and "Allow precise location" (Settings → Cartridges → a cartridge →
-  Wi-Fi).
-- **Video,** if review asks for one: open a cartridge's page, tap "► Add the Wi-Fi you're on", scroll through the
+  later. It shows from "Add the Wi-Fi you're on", "Use where you are now" and "Allow precise location" (Settings →
+  Cartridges → a cartridge → Wi-Fi or Place).
+- **Video,** if review asks for one: open a cartridge's page, tap "► Use where you are now", scroll through the
   question, tap "► No, thanks" (nothing is asked), tap the button again, "► Agree and continue", choose "Precise" in
-  Android's question; the Wi-Fi's name appears in the list. Back on home, the cartridge goes in.
+  Android's question; "Within 250 m of the place you saved" appears. Back on home, the cartridge goes in. The same
+  works with "► Add the Wi-Fi you're on".
 
 ## Notification access and usage access
 

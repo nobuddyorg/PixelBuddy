@@ -79,6 +79,7 @@ class SettingsActivity : ComponentActivity() {
                     homeApp = homeApp,
                     cartridgeTags = container.cartridgeTags,
                     wifiSource = container.wifi,
+                    placeSource = container.places,
                     onRunSetup = {
                         lifecycleScope.launch {
                             // Stored first, then home shows the setup.

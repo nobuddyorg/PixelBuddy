@@ -439,6 +439,7 @@ class SettingsSerializerTest {
                         limits = CartridgeLimits(TimeLimitSettings(enabled = true), LaunchPauseSettings(setOf(maps))),
                     ),
                     wifi = listOf("Office"),
+                    place = CartridgePlace(52.52, 13.405, 500),
                 )
             val settings =
                 Settings(
@@ -450,8 +451,9 @@ class SettingsSerializerTest {
                             applied = setOf("Apps", "Look"),
                             usual = CartridgeContent(apps = CartridgeApps(listOf(maps))),
                             showOnHome = false,
-                            cause = CartridgeCause.Wifi,
+                            cause = CartridgeCause.Place,
                             seenWifi = work.id,
+                            seenPlace = work.id,
                         ),
                 )
 
@@ -459,7 +461,8 @@ class SettingsSerializerTest {
 
             assertTrue(""""applied":["Apps","Look"]""" in json, json)
             assertTrue(""""wifi":["Office"]""" in json, json)
-            assertTrue(""""cause":"Wifi"""" in json, json)
+            assertTrue(""""cause":"Place"""" in json, json)
+            assertTrue(""""place":{"latitude":52.52,"longitude":13.405,"radiusMeters":500}""" in json, json)
             assertEquals(settings, serializer.read(json))
         }
 
@@ -472,6 +475,7 @@ class SettingsSerializerTest {
             assertTrue(settings.cartridges.showOnHome)
             assertEquals(CartridgeCause.Manual, settings.cartridges.cause)
             assertEquals(null, settings.cartridges.seenWifi)
+            assertEquals(null, settings.cartridges.seenPlace)
         }
 
     @Test

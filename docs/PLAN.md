@@ -60,12 +60,12 @@ Shared build configuration lives in `build-logic` as convention plugins:
 ## Permissions
 
 `INTERNET` (weather only), `ACCESS_COARSE_LOCATION` (if chosen for weather, or with `ACCESS_FINE_LOCATION` for a
-cartridge's Wi-Fi), `REQUEST_DELETE_PACKAGES`, `SET_WALLPAPER`, `SET_WALLPAPER_HINTS`, `EXPAND_STATUS_BAR`;
+cartridge's Wi-Fi or place), `REQUEST_DELETE_PACKAGES`, `SET_WALLPAPER`, `SET_WALLPAPER_HINTS`, `EXPAND_STATUS_BAR`;
 `PACKAGE_USAGE_STATS` only for time limits (#97) and the pixel world's sky that reacts to the day (#101), allowed by the
 user as usage access in Android's settings; `NFC` for cartridge tags (#102), with `android.hardware.nfc` not required;
-`ACCESS_FINE_LOCATION` only for a cartridge's Wi-Fi (#102), asked when one is added, with `ACCESS_NETWORK_STATE` and,
-on Android 10 and 11, `ACCESS_WIFI_STATE` to read its name while home is on screen. Never `ACCESS_BACKGROUND_LOCATION`.
-No services, no background work.
+`ACCESS_FINE_LOCATION` only for a cartridge's Wi-Fi or place (#102), asked when one is added, with
+`ACCESS_NETWORK_STATE` and, on Android 10 and 11, `ACCESS_WIFI_STATE` to read the Wi-Fi's name while home is on screen.
+Never `ACCESS_BACKGROUND_LOCATION`. No services, no background work.
 
 ## Quality
 
@@ -108,20 +108,26 @@ No services, no background work.
   Usage access covers the main profile only, so work apps get no limit.
 - Google Play (#75): an access Android gives only in its own settings (lock service, notification access, usage
   access) is explained in the app and agreed to before those settings open, one question each (`Disclosure`), and so
-  is precise location for a cartridge's Wi-Fi before Android's question; the lock service also needs Play's
+  is precise location for a cartridge's Wi-Fi or place before Android's question; the lock service also needs Play's
   accessibility declaration and video ([docs/PLAY.md](PLAY.md)).
 - Cartridges (#102) are copies of parts of the settings (favorites and hidden apps, look, icon style, gestures, focus
   mode, time limits and pauses), like a game save: putting one in writes them into the settings, so everything else
   reads the settings as before (`CartridgeSwitch`); what they replaced comes back on eject, and what changed while one
   was in is kept in it. A focus that is on is never changed by one: its part waits until the focus has ended (#95).
-  Switched by hand (the slot under the date, Settings → Cartridges), by an NFC tag or by a cartridge's Wi-Fi. A tag
-  holds a MIME record of PixelBuddy's own type with the cartridge's random id, then the app record (`CartridgeTag`).
-  Android starts the invisible `CartridgeTagActivity` for it, which only its NFC service may (`DISPATCH_NFC_MESSAGE`,
-  required from Android 17); a tag is written in reader mode, only while the write page is in front. A tap on a tag
-  counts as picking by hand. Home follows the Wi-Fi only while it is on screen (`CartridgeTriggers`): only a change of
-  Wi-Fi acts, so a cartridge picked by hand stays until the next one, and a Wi-Fi that drops for under 5 seconds
-  changes nothing. Android tells the Wi-Fi's name only with precise location and location on. Places follow, still
-  without background work.
+  Switched by hand (the slot under the date, Settings → Cartridges), by an NFC tag, by a cartridge's Wi-Fi or by its
+  place. A tag holds a MIME record of PixelBuddy's own type with the cartridge's random id, then the app record
+  (`CartridgeTag`). Android starts the invisible `CartridgeTagActivity` for it, which only its NFC service may
+  (`DISPATCH_NFC_MESSAGE`, required from Android 17); a tag is written in reader mode, only while the write page is in
+  front. A tap on a tag counts as picking by hand. Home follows the Wi-Fi only while it is on screen, and checks the
+  place as it comes on screen (`CartridgeTriggers`): only a change acts, so a cartridge picked by hand stays until the
+  next one, a Wi-Fi that drops for under 5 seconds changes nothing, and a place counts 100 m (or the fix's accuracy)
+  beyond its radius once the phone is there. The Wi-Fi goes first: on a cartridge's Wi-Fi, arriving at a place puts
+  nothing in, and leaving either one puts in the cartridge the other still sees. Android tells the Wi-Fi's name only
+  with precise location and location on; a place is one location on the platform `LocationManager` (`DeviceLocation`,
+  shared with the weather), one Android remembers or at most one new fix every 10 minutes, never geofencing or Google
+  Play services. Still no background work. Not in #102, still to do: its optional step 5 (a Bluetooth device or the
+  time of day as triggers, cartridges shared as a file or a QR code), groups, the widget and the pixel pet as parts of a
+  cartridge, a Wi-Fi added by its typed name, and a gesture that opens the cartridge picker.
 
 ## Definition of done (MVP)
 

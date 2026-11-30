@@ -21,6 +21,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeCause
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeContent
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeLook
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgePlace
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Sky
@@ -33,8 +34,8 @@ import java.time.ZoneOffset
 import kotlin.test.assertTrue
 
 /**
- * What puts a cartridge in by itself, in its editor (#102): one section for its NFC tag and its Wi-Fi, each where the
- * phone offers it, and none where it offers neither.
+ * What puts a cartridge in by itself, in its editor (#102): one section for its NFC tag, its Wi-Fi and its place, each
+ * where the phone offers it, and none where it offers none of them.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -45,7 +46,7 @@ class CartridgeTriggersSettingsTest {
 
     private val chat = AppKey("pkg.chat", "pkg.chat.Main", 0)
 
-    // Both ways set up: a tag was written, and the office's Wi-Fi puts it in.
+    // All three ways set up: a tag was written, and the office's Wi-Fi and the office itself put it in.
     private val work =
         Cartridge(
             "00000000000000a1",
@@ -56,6 +57,7 @@ class CartridgeTriggersSettingsTest {
             ),
             nfcTag = true,
             wifi = listOf("Office"),
+            place = CartridgePlace(52.5201, 13.405),
         )
     private val night = Cartridge("00000000000000b2", "Night", CartridgeContent(look = CartridgeLook(sky = Sky.Night)))
 
@@ -64,6 +66,7 @@ class CartridgeTriggersSettingsTest {
     private var page by mutableStateOf(SettingsPage.CartridgeEditor)
     private var nfc by mutableStateOf<CartridgeNfcUi?>(CartridgeNfcUi(NfcState.On))
     private var wifi by mutableStateOf<CartridgeWifiUi?>(CartridgeWifiUi())
+    private var place by mutableStateOf<CartridgePlaceUi?>(CartridgePlaceUi())
 
     private fun show(slot: CartridgeSettings = cartridges) =
         compose.setContent {
@@ -74,16 +77,20 @@ class CartridgeTriggersSettingsTest {
                     openCartridge = work,
                     cartridgeNfc = nfc,
                     cartridgeWifi = wifi,
+                    cartridgePlace = place,
                 )
             SettingsScreen(page, state, onAction = {}, zone = ZoneOffset.UTC)
         }
 
+    /** What the phone offers: an NFC tag, Wi-Fi and places, each where it isn't null. */
     private fun offers(
         nfc: CartridgeNfcUi?,
         wifi: CartridgeWifiUi?,
+        place: CartridgePlaceUi? = null,
     ) {
         this.nfc = nfc
         this.wifi = wifi
+        this.place = place
         compose.waitForIdle()
     }
 
@@ -104,15 +111,19 @@ class CartridgeTriggersSettingsTest {
             "One you pick by hand stays until the next one goes in by itself."
     private val writeTag = "► Write another tag"
     private val addWifi = "► Add the Wi-Fi you're on"
+    private val placeSet = "Within 250 m of the place you saved"
+    private val removePlace = "► Remove place"
 
     @Test
     fun `with NFC and Wi-Fi, one section holds both, the tag first, then the Wi-Fi, before Delete`() {
         show()
+        offers(nfc = CartridgeNfcUi(NfcState.On), wifi = CartridgeWifiUi())
 
         count(header, 1)
         count(intro, 1)
         count(writeTag, 1)
         count(addWifi, 1)
+        count(placeSet, 0)
         // The Wi-Fi is part of it, not a section of its own.
         count("WI-FI", 0)
         assertTrue(top(header) < top(intro))
@@ -121,6 +132,30 @@ class CartridgeTriggersSettingsTest {
         assertTrue(top(writeTag) < top("Wi-Fi"))
         assertTrue(top("Wi-Fi") < top(addWifi))
         assertTrue(top(addWifi) < top("► Delete cartridge"))
+    }
+
+    @Test
+    fun `with NFC, Wi-Fi and places, one section holds all three, the tag, the Wi-Fi, then the place, before Delete`() {
+        show()
+
+        count(header, 1)
+        count(intro, 1)
+        count(writeTag, 1)
+        count(addWifi, 1)
+        count(placeSet, 1)
+        count(removePlace, 1)
+        // The place is part of it too, titled like the others, not a section of its own.
+        count("PLACE", 0)
+        count("Place", 1)
+        assertTrue(top(header) < top(intro))
+        assertTrue(top(intro) < top("NFC tag"))
+        assertTrue(top("NFC tag") < top(writeTag))
+        assertTrue(top(writeTag) < top("Wi-Fi"))
+        assertTrue(top("Wi-Fi") < top(addWifi))
+        assertTrue(top(addWifi) < top("Place"))
+        assertTrue(top("Place") < top(placeSet))
+        assertTrue(top(placeSet) < top(removePlace))
+        assertTrue(top(removePlace) < top("► Delete cartridge"))
     }
 
     @Test
@@ -133,6 +168,7 @@ class CartridgeTriggersSettingsTest {
         count(writeTag, 1)
         count(addWifi, 0)
         count("Wi-Fi", 0)
+        count("Place", 0)
     }
 
     @Test
@@ -145,28 +181,81 @@ class CartridgeTriggersSettingsTest {
         count(addWifi, 1)
         count(writeTag, 0)
         count("NFC tag", 0)
+        count("Place", 0)
         assertTrue(top(header) < top("Wi-Fi"))
     }
 
     @Test
-    fun `with neither, there is no section`() {
+    fun `with NFC and places, the section has the tag, then the place`() {
         show()
-        offers(nfc = null, wifi = null)
+        offers(nfc = CartridgeNfcUi(NfcState.On), wifi = null, place = CartridgePlaceUi())
+
+        count(header, 1)
+        count(intro, 1)
+        count(writeTag, 1)
+        count(placeSet, 1)
+        count(addWifi, 0)
+        count("Wi-Fi", 0)
+        assertTrue(top(intro) < top("NFC tag"))
+        assertTrue(top(writeTag) < top("Place"))
+        assertTrue(top(removePlace) < top("► Delete cartridge"))
+    }
+
+    @Test
+    fun `with Wi-Fi and places, the section has the Wi-Fi, then the place`() {
+        show()
+        offers(nfc = null, wifi = CartridgeWifiUi(), place = CartridgePlaceUi())
+
+        count(header, 1)
+        count(intro, 1)
+        count(addWifi, 1)
+        count(placeSet, 1)
+        count(writeTag, 0)
+        count("NFC tag", 0)
+        assertTrue(top(intro) < top("Wi-Fi"))
+        assertTrue(top(addWifi) < top("Place"))
+        assertTrue(top(removePlace) < top("► Delete cartridge"))
+    }
+
+    @Test
+    fun `with places alone, the section has only the place`() {
+        show()
+        offers(nfc = null, wifi = null, place = CartridgePlaceUi())
+
+        count(header, 1)
+        count(intro, 1)
+        count(placeSet, 1)
+        count(removePlace, 1)
+        count(writeTag, 0)
+        count(addWifi, 0)
+        count("NFC tag", 0)
+        count("Wi-Fi", 0)
+        assertTrue(top(header) < top(intro))
+        assertTrue(top(intro) < top("Place"))
+        assertTrue(top(removePlace) < top("► Delete cartridge"))
+    }
+
+    @Test
+    fun `with none of them, there is no section`() {
+        show()
+        offers(nfc = null, wifi = null, place = null)
 
         count(header, 0)
         count(intro, 0)
         count(writeTag, 0)
         count(addWifi, 0)
+        count(placeSet, 0)
+        count("Place", 0)
         compose.onNodeWithText("► Delete cartridge").performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun `the list says a cartridge has a tag and a Wi-Fi`() {
+    fun `the list says a cartridge has a tag, a Wi-Fi and a place`() {
         page = SettingsPage.Cartridges
         show()
 
-        count("Favorites, Look · NFC tag · Wi-Fi", 1)
-        // One without either has no marks.
+        count("Favorites, Look · NFC tag · Wi-Fi · Place", 1)
+        // One without any has no marks.
         count("Look", 1)
     }
 
@@ -180,7 +269,7 @@ class CartridgeTriggersSettingsTest {
     // Screenshots
 
     @Test
-    fun `screenshot the editor with a tag and a Wi-Fi`() {
+    fun `screenshot the editor with a tag, a Wi-Fi and a place`() {
         show()
         compose.onNodeWithText("► Delete cartridge").performScrollTo()
         compose.onRoot().captureRoboImage("SettingsScreen_cartridge_triggers.png")
@@ -188,14 +277,22 @@ class CartridgeTriggersSettingsTest {
 
     @Test
     @Config(qualifiers = "+de")
-    fun `screenshot the editor with a tag and a Wi-Fi in German`() {
+    fun `screenshot the editor with a tag, a Wi-Fi and a place in German`() {
         show()
         compose.onNodeWithText("► Kassette löschen").performScrollTo()
         compose.onRoot().captureRoboImage("Settings_de_cartridge_triggers.png")
     }
 
     @Test
-    fun `screenshot the list with a tag and a Wi-Fi, the Wi-Fi's cartridge in`() {
+    fun `screenshot the editor with only places offered`() {
+        show()
+        offers(nfc = null, wifi = null, place = CartridgePlaceUi())
+        compose.onNodeWithText("► Delete cartridge").performScrollTo()
+        compose.onRoot().captureRoboImage("SettingsScreen_cartridge_triggers_place.png")
+    }
+
+    @Test
+    fun `screenshot the list with a tag, a Wi-Fi and a place, the Wi-Fi's cartridge in`() {
         page = SettingsPage.Cartridges
         show(cartridges.copy(loaded = work.id, applied = setOf("Apps", "Look"), cause = CartridgeCause.Wifi))
         compose.onNodeWithText("Put in by its Wi-Fi").performScrollTo()

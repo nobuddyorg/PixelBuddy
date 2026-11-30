@@ -60,9 +60,9 @@ data class CartridgeWifiUi(
 )
 
 /**
- * The Wi-Fi networks that put [cartridge] in (#102), in its editor's section with its NFC tag: each with a way to
- * remove it, adding the one the phone is on, and what keeps Android from telling its name, with the way to allow it.
- * That shows once it matters: when the cartridge has a Wi-Fi, or one was to be added.
+ * The Wi-Fi networks that put [cartridge] in (#102), in its editor's section with its NFC tag and its place: each with
+ * a way to remove it, adding the one the phone is on, and what keeps Android from telling its name, with the way to
+ * allow it. That shows once it matters: when the cartridge has a Wi-Fi, or one was to be added.
  */
 @Composable
 internal fun CartridgeWifiSection(
@@ -72,7 +72,7 @@ internal fun CartridgeWifiSection(
     onAction: (SettingsAction) -> Unit,
 ) {
     Column {
-        // A title like the NFC tag's above it: both are part of the section that puts the cartridge in by itself.
+        // A title like the NFC tag's above it and the place's below: all are part of the section that puts it in.
         BasicText(stringResource(R.string.cartridge_wifi), style = BodyStyle, modifier = Modifier.padding(top = 8.dp))
         BasicText(stringResource(R.string.cartridge_wifi_text), style = MutedStyle)
         cartridge.wifi.forEach { ssid ->
@@ -113,8 +113,11 @@ internal fun CartridgeWifiSection(
     }
 }
 
-/** What keeps Android from telling the Wi-Fi's name (#102), and the way to allow it. */
-private enum class WifiBlock(
+/**
+ * What keeps Android from telling the Wi-Fi's name (#102), and the way to allow it; a place needs the same
+ * ([CartridgePlaceSection]).
+ */
+internal enum class WifiBlock(
     val text: Int,
     val button: Int,
     val action: SettingsAction,
@@ -129,7 +132,7 @@ private enum class WifiBlock(
     ),
 }
 
-private val CartridgeWifiUi.block: WifiBlock?
+internal val CartridgeWifiUi.block: WifiBlock?
     get() =
         when {
             precise -> if (locationOn) null else WifiBlock.LocationOff
@@ -152,6 +155,11 @@ internal class CartridgeWifi(
     val allow: () -> Unit,
     /** "Agree" on PixelBuddy's question: Android's own question follows. */
     val agreed: () -> Unit,
+    /**
+     * Precise location for the place of the cartridge with this id (#102): true if where the phone is can be read now.
+     * Without it, it is asked like for [add], and once Android allows it, the place goes on.
+     */
+    val askForPlace: (String) -> Boolean,
 )
 
 /**
@@ -160,23 +168,27 @@ internal class CartridgeWifi(
  * Precise location is asked only when a Wi-Fi is added (or allowed from its line), after PixelBuddy has said why:
  * [onAskFirst] shows that question ([Disclosure.CartridgeWifi], #75), and [CartridgeWifi.agreed] goes on to Android's,
  * with the approximate location as Android wants them together. Then the Wi-Fi is read once, and [onAdd] adds it; it
- * says false if the cartridge has it already, so the editor says so rather than nothing. Null without [source]: Wi-Fi
- * isn't offered.
+ * says false if the cartridge has it already, so the editor says so rather than nothing. Without [source], no Wi-Fi is
+ * read. A cartridge's place needs the same precise location and asks the same way ([CartridgeWifi.askForPlace]): once
+ * Android allows it, [onPlaceAllowed] goes on with that cartridge's place.
  */
 @Composable
 internal fun rememberCartridgeWifi(
     source: WifiSource?,
     onAdd: (id: String, ssid: String) -> Boolean,
     onAskFirst: () -> Unit,
-): CartridgeWifi? {
+    onPlaceAllowed: (id: String) -> Unit = {},
+): CartridgeWifi {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val add by rememberUpdatedState(onAdd)
     val askFirst by rememberUpdatedState(onAskFirst)
+    val placeAllowed by rememberUpdatedState(onPlaceAllowed)
     var ui by remember { mutableStateOf(context.wifiAccess(CartridgeWifiUi())) }
-    // The cartridge whose Wi-Fi waits for Android's answer, also across a rotation.
+    // The cartridge whose Wi-Fi, or whose place, waits for Android's answer, also across a rotation.
     var waiting by rememberSaveable { mutableStateOf<String?>(null) }
+    var waitingPlace by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { ui = context.wifiAccess(ui).copy(message = null) }
     }
@@ -206,6 +218,7 @@ internal fun rememberCartridgeWifi(
         ui = context.wifiAccess(ui).copy(addingTo = id, message = null)
         if (!ui.precise) {
             waiting = id
+            waitingPlace = null
             askFirst()
         } else if (ui.locationOn) {
             // Off, the section says so, with the way to turn it on.
@@ -213,29 +226,43 @@ internal fun rememberCartridgeWifi(
         }
     }
 
+    fun askForPlace(id: String): Boolean {
+        ui = context.wifiAccess(ui)
+        if (!ui.precise) {
+            waiting = null
+            waitingPlace = id
+            askFirst()
+        }
+        // Off, the place says so, with the way to turn it on.
+        return ui.precise && ui.locationOn
+    }
+
     val request =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             val answer = context.wifiAccess(ui)
             val id = waiting
+            val place = waitingPlace
             waiting = null
+            waitingPlace = null
             ui = answer.copy(denied = !answer.precise && !answer.approximate)
             if (answer.precise && id != null) addTo(id)
+            if (answer.precise && answer.locationOn && place != null) placeAllowed(place)
         }
-    return source?.let {
-        CartridgeWifi(
-            ui = ui,
-            add = ::addTo,
-            allow = {
-                waiting = null
-                askFirst()
-            },
-            agreed = {
-                request.launch(
-                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-                )
-            },
-        )
-    }
+    return CartridgeWifi(
+        ui = ui,
+        add = ::addTo,
+        allow = {
+            waiting = null
+            waitingPlace = null
+            askFirst()
+        },
+        agreed = {
+            request.launch(
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+            )
+        },
+        askForPlace = ::askForPlace,
+    )
 }
 
 /** [ui] with what Android allows now; once precise location is allowed, an earlier no is forgotten. */
@@ -249,11 +276,11 @@ private fun Context.wifiAccess(ui: CartridgeWifiUi): CartridgeWifiUi {
     )
 }
 
-/** Whether precise location is allowed, for a cartridge's Wi-Fi (#102). */
+/** Whether precise location is allowed, for a cartridge's Wi-Fi or place (#102). */
 internal fun Context.hasPreciseLocation(): Boolean =
     ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
         PackageManager.PERMISSION_GRANTED
 
-/** Whether location is on: without it, Android doesn't tell the Wi-Fi's name either (#102). */
+/** Whether location is on: without it, Android doesn't tell the Wi-Fi's name or where the phone is either (#102). */
 internal fun Context.isLocationOn(): Boolean =
     getSystemService(LocationManager::class.java)?.let(LocationManagerCompat::isLocationEnabled) == true

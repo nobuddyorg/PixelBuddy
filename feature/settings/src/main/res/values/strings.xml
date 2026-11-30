@@ -318,7 +318,7 @@
     <string name="cartridge_nfc_replaces">What the tag held is replaced by this cartridge\'s random number and PixelBuddy\'s name: not the cartridge\'s name, nothing about you.</string>
     <!-- A cartridge's Wi-Fi (#102): it goes in when the phone joins one of them, while home is on screen. -->
     <string name="cartridge_wifi">Wi-Fi</string>
-    <string name="cartridge_wifi_text">Goes in when the phone joins one of these Wi-Fi networks, and comes out when it leaves, if the Wi-Fi put it in. That happens once home is on screen. One picked by hand stays until the Wi-Fi changes. Each Wi-Fi puts in one cartridge.</string>
+    <string name="cartridge_wifi_text">Goes in when the phone joins one of these Wi-Fi networks, and comes out when it leaves, if the Wi-Fi put it in. That happens once home is on screen. Each Wi-Fi puts in one cartridge.</string>
     <string name="cartridge_wifi_add">Add the Wi-Fi you\'re on</string>
     <string name="cartridge_wifi_remove">Remove %1$s</string>
     <string name="cartridge_wifi_full">That\'s the most Wi-Fi networks a cartridge keeps (%1$d).</string>
@@ -333,14 +333,36 @@
     <string name="cartridge_wifi_app_info">Open App info</string>
     <string name="cartridge_wifi_location_off">Location is off, and without it Android doesn\'t tell the Wi-Fi\'s name.</string>
     <string name="cartridge_wifi_location_on">Turn on location</string>
-    <string name="cartridge_wifi_why">PixelBuddy reads only the Wi-Fi\'s name, never where you are: when you add one here, and while home is on screen. It keeps only the names you add here.</string>
+    <string name="cartridge_wifi_why">For a Wi-Fi, PixelBuddy reads only its name, not where you are: when you add one here, and while home is on screen. It keeps only the names you add here.</string>
     <!-- In the list of cartridges, after what it changes: "Favorites, Look · Wi-Fi". -->
     <string name="cartridge_wifi_short">Wi-Fi</string>
     <!-- Under the name of the cartridge in the slot. -->
     <string name="cartridge_wifi_put_in">Put in by its Wi-Fi</string>
     <string name="cartridge_wifi_dialog_title">Allow precise location?</string>
-    <string name="cartridge_wifi_dialog_text">To put a cartridge in when the phone joins a Wi-Fi, PixelBuddy needs the Wi-Fi\'s name. Android tells it only to apps with precise location, which can also find where you are.\n\nPixelBuddy reads only the name of the Wi-Fi the phone is on: now, to add it, and while home is on screen, to put the cartridge in or take it out. It never reads where you are and never looks in the background. It keeps only the names you add, with your settings, and never logs, sends or shares them.\n\nIf you agree, Android asks about location: choose “Precise” there.</string>
+    <string name="cartridge_wifi_dialog_text">To put a cartridge in when the phone joins its Wi-Fi or arrives at its place, PixelBuddy needs precise location: only with it does Android tell the Wi-Fi\'s name, and approximate location can be kilometres off.\n\nPixelBuddy reads only the Wi-Fi\'s name and, for a place, where you are: when you add one, and while home is on screen, never in the background. It keeps only the Wi-Fi names and places you add; where you are is compared on the phone, then dropped, never sent or shared.\n\nIf you agree, Android asks about location: choose “Precise” there.</string>
     <string name="cartridge_wifi_dialog_agree">Agree and continue</string>
+    <!-- A cartridge's place (#102): it goes in when the phone is there, as home comes on screen. -->
+    <string name="cartridge_place">Place</string>
+    <string name="cartridge_place_text">Goes in when you arrive at this place, and comes out when you leave, if the place put it in. Home checks as it comes on screen; a cartridge\'s Wi-Fi goes first.</string>
+    <string name="cartridge_place_here">Use where you are now</string>
+    <!-- %1$s: the radius, "250 m" or "1 km". -->
+    <string name="cartridge_place_set">Within %1$s of the place you saved</string>
+    <string name="cartridge_place_radius">Radius</string>
+    <string name="cartridge_place_meters">%1$d m</string>
+    <string name="cartridge_place_km">%1$d km</string>
+    <string name="cartridge_place_remove">Remove place</string>
+    <string name="cartridge_place_finding">Finding where you are…</string>
+    <string name="cartridge_place_failed">Couldn\'t find where you are closely enough. Try again in a moment, outdoors or near a window.</string>
+    <string name="cartridge_place_needs_precise">A place needs precise location: approximate location can be kilometres off.</string>
+    <!-- Android's App info of PixelBuddy: Permissions → Location → "Use precise location". -->
+    <string name="cartridge_place_approximate">Only approximate location is allowed, which can be kilometres off. In App info, turn on Permissions → Location → Use precise location.</string>
+    <string name="cartridge_place_denied">Location isn\'t allowed. In App info, allow Permissions → Location, with Use precise location on.</string>
+    <string name="cartridge_place_location_off">Location is off, so PixelBuddy can\'t tell where you are.</string>
+    <string name="cartridge_place_why">PixelBuddy looks where you are only when you save a place here, and as home comes on screen (a fresh reading at most every 10 minutes). It keeps only the place you save, to about 11 m, never where you were.</string>
+    <!-- In the list of cartridges, after what it changes: "Favorites, Look · Place". -->
+    <string name="cartridge_place_short">Place</string>
+    <!-- Under the name of the cartridge in the slot. -->
+    <string name="cartridge_place_put_in">Put in by its place</string>
     <string name="settings_wallpaper">Sky &amp; wallpaper</string>
     <string name="settings_about_summary">Version %1$s · Licences · Crash reports</string>
 
@@ -369,7 +391,7 @@
     <string name="keywords_launch_pause">delay, breathe, wait, mindful, distraction</string>
     <string name="keywords_time_limits">screen time, usage, daily, Digital Wellbeing, minutes, hours, limit, too much</string>
     <string name="keywords_focus">focus, concentrate, distraction, block, do not disturb, work, study, schedule, timer, countdown</string>
-    <string name="keywords_cartridges">profile, slot, mode, setup, preset, game save, switch, swap, work, night, travel, NFC, tag, sticker, Wi-Fi, wifi, WLAN</string>
+    <string name="keywords_cartridges">profile, slot, mode, setup, preset, game save, switch, swap, work, night, travel, NFC, tag, sticker, Wi-Fi, wifi, WLAN, place, location, GPS</string>
     <string name="keywords_backup">export, import, backup, restore, file, Google Drive, new phone, transfer</string>
     <string name="keywords_about">version, help, setup, licences, licenses, privacy, donate, support, coffee, GitHub, source</string>
     <string name="keywords_home_app">home app, home screen, default launcher, launcher, default app, Home button</string>

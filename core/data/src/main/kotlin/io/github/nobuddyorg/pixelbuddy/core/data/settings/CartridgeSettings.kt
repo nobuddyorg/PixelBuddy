@@ -1,9 +1,12 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.settings
 
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.sky.GeoPoint
 import kotlinx.serialization.Serializable
 import java.security.SecureRandom
 import java.util.Random
+import kotlin.math.abs
+import kotlin.math.round
 
 /**
  * What a cartridge can change (#102), in the order the settings list them. Stored by name in
@@ -34,8 +37,7 @@ enum class CartridgePart {
  * parts into the settings, so everything else reads the settings as always; what they replaced is kept as the [usual]
  * setup and comes back when it is ejected. What changes of its parts while it is in is saved into it when it comes out.
  * None until the user makes one, so nothing changes before. Holding the phone to a cartridge's NFC tag puts it in
- * too, and its Wi-Fi puts it in by itself while home looks ([seenWifi]); places come later, each a property with a
- * default here.
+ * too, and its Wi-Fi or its place puts it in by itself while home looks ([seenWifi], [seenPlace]).
  */
 @Serializable
 data class CartridgeSettings(
@@ -52,14 +54,19 @@ data class CartridgeSettings(
     val usual: CartridgeContent = CartridgeContent(),
     /** The slot under the date on home, while there is a cartridge. */
     val showOnHome: Boolean = true,
-    /** How the cartridge in the slot got there: one its Wi-Fi put in comes out again when the phone leaves it. */
+    /** How the cartridge in the slot got there: one its Wi-Fi or its place put in comes out when the phone leaves. */
     val cause: CartridgeCause = CartridgeCause.Manual,
     /**
      * The cartridge whose Wi-Fi the phone was on when home last looked; null for none. Only a change puts one in or
-     * takes one out, so a cartridge picked by hand stays until the Wi-Fi changes. An id, never the Wi-Fi's name. It
-     * belongs to this phone: an import keeps it.
+     * takes one out, so a cartridge picked by hand stays until the Wi-Fi or the place changes. An id, never the Wi-Fi's
+     * name. It belongs to this phone: an import keeps it.
      */
     val seenWifi: String? = null,
+    /**
+     * The cartridge whose place the phone was at when home last looked; null for none. Like [seenWifi]: only a change
+     * acts, and it belongs to this phone. An id, never where the phone was.
+     */
+    val seenPlace: String? = null,
 ) {
     /** The cartridges to show and switch: one per id, none with an empty id (only in a damaged file). */
     val cartridges: List<Cartridge> get() = list.filter { it.id.isNotEmpty() }.distinctBy { it.id }
@@ -81,6 +88,9 @@ data class CartridgeSettings(
 
     /** A cartridge has a Wi-Fi that puts it in: home follows the Wi-Fi while it shows, and only then. */
     val watchesWifi: Boolean get() = cartridges.any { it.wifi.isNotEmpty() }
+
+    /** A cartridge has a place that puts it in: home looks where the phone is as it comes on screen, and only then. */
+    val watchesPlace: Boolean get() = cartridges.any { it.place != null }
 
     /** Every app a cartridge or the usual setup refers to, e.g. to clean up after uninstalls. */
     val appKeys: Set<AppKey> get() = list.flatMapTo(HashSet()) { it.content.appKeys } + usual.appKeys
@@ -124,11 +134,38 @@ data class CartridgeSettings(
         return copy(list = freed.map { if (it.id == id) it.copy(wifi = it.wifi + ssid) else it })
     }
 
-    /** The Wi-Fi [ssid] no longer puts the cartridge [id] in. */
+    /**
+     * The Wi-Fi [ssid] no longer puts the cartridge [id] in. Once it has no Wi-Fi left, that the phone was on its Wi-Fi
+     * ([seenWifi]) is forgotten: nothing follows the Wi-Fi for it any more, and it would keep places out.
+     */
     fun withoutWifi(
         id: String,
         ssid: String,
-    ): CartridgeSettings = copy(list = list.map { if (it.id == id) it.copy(wifi = it.wifi - ssid) else it })
+    ): CartridgeSettings {
+        val updated = copy(list = list.map { if (it.id == id) it.copy(wifi = it.wifi - ssid) else it })
+        val left = updated.cartridge(id)?.wifi.orEmpty()
+        return if (seenWifi == id && left.isEmpty()) updated.copy(seenWifi = null) else updated
+    }
+
+    /**
+     * The cartridge [id] goes in at [place], or at none (null). Kept to 4 decimals, about 11 m: enough for a place,
+     * no more of where the phone was than that. The radius is one of [CartridgePlace.RADII]. With none, that the phone
+     * was at its place ([seenPlace]) is forgotten, so leaving a Wi-Fi doesn't put it back in there.
+     */
+    fun withPlace(
+        id: String,
+        place: CartridgePlace?,
+    ): CartridgeSettings =
+        copy(
+            list = list.map { if (it.id == id && id.isNotEmpty()) it.copy(place = place?.clean()) else it },
+            seenPlace = seenPlace.takeUnless { place == null && it == id },
+        )
+
+    /** The cartridge [id]'s place reaches [meters] around it, the nearest of [CartridgePlace.RADII]; none: unchanged. */
+    fun withPlaceRadius(
+        id: String,
+        meters: Int,
+    ): CartridgeSettings = withPlace(id, cartridge(id)?.place?.copy(radiusMeters = meters) ?: return this)
 
     /** Without [apps] (they were uninstalled), in every cartridge and in the usual setup. */
     fun withoutApps(apps: Set<AppKey>): CartridgeSettings {
@@ -159,6 +196,8 @@ data class Cartridge(
     val nfcTag: Boolean = false,
     /** The names of the Wi-Fi networks that put it in, as Android tells them, at most [MAX_WIFI]. */
     val wifi: List<String> = emptyList(),
+    /** Where it goes in by itself; null for nowhere. */
+    val place: CartridgePlace? = null,
 ) {
     /** What it changes. */
     val parts: Set<CartridgePart> get() = content.parts
@@ -213,6 +252,43 @@ enum class CartridgeCause {
 
     /** The phone joined one of its Wi-Fi networks: it comes out when the phone leaves that Wi-Fi. */
     Wifi,
+
+    /** The phone arrived at its place: it comes out when the phone leaves it. */
+    Place,
+}
+
+/**
+ * Where a cartridge goes in by itself (#102): within [radiusMeters] of the point the user saved there. Never where the
+ * phone is now: that is compared and dropped.
+ */
+@Serializable
+data class CartridgePlace(
+    val latitude: Double = 0.0,
+    val longitude: Double = 0.0,
+    val radiusMeters: Int = DEFAULT_RADIUS,
+) {
+    val point: GeoPoint get() = GeoPoint(latitude, longitude)
+
+    /**
+     * Kept to 4 decimals, about 11 m, with the nearest radius of [RADII]: as it is saved, and as it is read, since one
+     * from a file (#21) may come from anywhere.
+     */
+    fun clean(): CartridgePlace =
+        CartridgePlace(
+            round(latitude * DECIMALS) / DECIMALS,
+            round(longitude * DECIMALS) / DECIMALS,
+            RADII.minBy { abs(it - radiusMeters) },
+        )
+
+    companion object {
+        /** A house and its street: a fix indoors is often 50 to 100 m off. */
+        const val DEFAULT_RADIUS: Int = 250
+
+        /** From one building to a part of town. */
+        val RADII: List<Int> = listOf(100, DEFAULT_RADIUS, 500, 1000)
+
+        private const val DECIMALS = 10_000.0
+    }
 }
 
 /**

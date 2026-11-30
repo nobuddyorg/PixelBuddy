@@ -44,6 +44,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcuts
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSource
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeSlot
+import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.PlaceFix
+import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.PlaceSource
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.WifiReading
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.WifiSource
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
@@ -52,10 +54,12 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Cartridge
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeCause
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeContent
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgePlace
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
+import io.github.nobuddyorg.pixelbuddy.core.data.sky.GeoPoint
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import kotlinx.coroutines.Dispatchers
@@ -254,6 +258,7 @@ class CartridgeTest {
         onSettingsAt: (HomeSettingsPage) -> Unit = {},
         lifecycle: LifecycleOwner? = null,
         wifi: WifiSource? = null,
+        places: PlaceSource? = null,
     ): SettingsRepository {
         val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
         runBlocking { settings.update { it.copy(favorites = listOf(maps.key), cartridges = cartridges) } }
@@ -267,7 +272,7 @@ class CartridgeTest {
                     resetKey = resetKey,
                     appearance = Appearance(clockFormat = ClockFormat.TwentyFourHour),
                     onOpenSettingsAt = onSettingsAt,
-                    cartridgeSlot = CartridgeSlot(settings, clock = clock, wifi = wifi),
+                    cartridgeSlot = CartridgeSlot(settings, clock = clock, wifi = wifi, places = places),
                     clock = clock,
                 )
             }
@@ -383,7 +388,42 @@ class CartridgeTest {
         assertEquals(null, stored(settings).cartridges.loaded)
     }
 
+    @Test
+    fun `as home comes on screen, a cartridge's place puts it in, and leaving takes it out the next time`() {
+        val office = GeoPoint(52.52, 13.405)
+        val here = FakePlace(office)
+        val owner = TestLifecycle()
+        val settings =
+            showRoute(
+                CartridgeSettings(list = listOf(work.copy(place = CartridgePlace(52.52, 13.405)), night)),
+                lifecycle = owner,
+                places = here,
+            )
+
+        compose.waitUntil { shows("Cartridge: Work") && shows("Signal") && !shows("Maps") }
+        assertEquals(CartridgeCause.Place, stored(settings).cartridges.cause)
+
+        // Left while home was away: Work comes out as home shows again.
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
+        here.at = GeoPoint(52.53, 13.405)
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
+
+        compose.waitUntil { shows("No cartridge") && shows("Maps") }
+        assertEquals(null, stored(settings).cartridges.loaded)
+    }
+
     private fun stored(settings: SettingsRepository) = runBlocking { settings.settings.first() }
+
+    /** Where the phone is, as a test sets it: a location Android remembers, never a new fix. */
+    private class FakePlace(
+        var at: GeoPoint,
+    ) : PlaceSource {
+        override fun canRead() = true
+
+        override fun remembered() = PlaceFix(at, 30f)
+
+        override suspend fun fresh(): PlaceFix? = null
+    }
 
     /** The Wi-Fi the phone is on, as a test sets it; who follows it shows in its subscribers. */
     private class FakeWifi(

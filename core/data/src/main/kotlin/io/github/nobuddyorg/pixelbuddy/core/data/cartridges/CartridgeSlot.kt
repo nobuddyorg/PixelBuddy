@@ -12,8 +12,8 @@ import java.time.ZoneId
 /**
  * The slot on home (#102): puts cartridges in and out through [CartridgeSwitch], each as one change of the stored
  * settings, and says [onIconStyleChanged] when a switch brought another icon style, so the other icons render ahead.
- * While home [watch]es, the Wi-Fi puts cartridges in by itself ([CartridgeTriggers]). An NFC tag puts its cartridge in
- * through [insert], as picked by hand. The settings switch them through their own updates.
+ * While home [watch]es, the Wi-Fi and places put cartridges in by themselves ([CartridgeTriggers]). An NFC tag puts its
+ * cartridge in through [insert], as picked by hand. The settings switch them through their own updates.
  */
 class CartridgeSlot(
     private val settings: SettingsRepository,
@@ -22,8 +22,15 @@ class CartridgeSlot(
     private val clock: Clock? = null,
     /** The Wi-Fi the phone is on, followed only while home [watch]es; null: no cartridge goes in by its Wi-Fi. */
     wifi: WifiSource? = null,
+    /** Where the phone is, looked at as home starts to [watch]; null: no cartridge goes in by its place. */
+    places: PlaceSource? = null,
 ) {
-    private val triggers = wifi?.let { CartridgeTriggerWatch(settings.cartridges, it, ::onWifi) }
+    private val triggers =
+        if (wifi != null || places != null) {
+            CartridgeTriggerWatch(settings.cartridges, wifi, places, ::onPlace, onWifi = ::onWifi)
+        } else {
+            null
+        }
 
     /**
      * Cartridge [id] in the slot, put in by [cause]; it is returned, or null if there is no cartridge [id] and nothing
@@ -52,9 +59,15 @@ class CartridgeSlot(
         change { s, now, zone -> CartridgeTriggers.onWifi(s, ssid, now, zone) }
     }
 
+    /** The phone is where [fix] says: arriving at a place puts its cartridge in, leaving takes it out. */
+    suspend fun onPlace(fix: PlaceFix) {
+        change { s, now, zone -> CartridgeTriggers.onPlace(s, fix, now, zone) }
+    }
+
     /**
-     * Follows the Wi-Fi until cancelled, while a cartridge has one: home does this only while it is on screen, so
-     * nothing runs in the background. Returns at once without a Wi-Fi to follow.
+     * Follows the Wi-Fi until cancelled, while a cartridge has one, and looks once where the phone is, while one has a
+     * place: home does this only while it is on screen, so nothing runs in the background. Returns at once for a slot
+     * made without either.
      */
     suspend fun watch() {
         triggers?.watch()

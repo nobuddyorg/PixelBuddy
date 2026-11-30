@@ -208,6 +208,8 @@ data class SettingsState(
     val cartridgeNfc: CartridgeNfcUi? = null,
     /** A cartridge's Wi-Fi in its editor (#102); null if Wi-Fi isn't offered. */
     val cartridgeWifi: CartridgeWifiUi? = null,
+    /** A cartridge's place in its editor (#102); null if places aren't offered. */
+    val cartridgePlace: CartridgePlaceUi? = null,
     /** Groups to suggest from the apps' categories (#91), most apps first; only added with a tap. */
     val groupSuggestions: List<GroupSuggestion> = emptyList(),
 )
@@ -324,8 +326,16 @@ sealed interface SettingsAction {
     /** Asks for precise location for a cartridge's Wi-Fi (#102), after saying why, like [AddCartridgeWifi]. */
     data object AllowCartridgeWifi : SettingsAction
 
-    /** Android's location settings, to turn location on for a cartridge's Wi-Fi (#102). */
+    /** Android's location settings, to turn location on for a cartridge's Wi-Fi or place (#102). */
     data object OpenLocationSettings : SettingsAction
+
+    /**
+     * Saves where the phone is as the place of the cartridge [id] (#102). Without precise location, it is asked like
+     * for [AddCartridgeWifi].
+     */
+    data class SetCartridgePlace(
+        val id: String,
+    ) : SettingsAction
 
     /** Starts a focus of [minutes] now (#95). */
     data class StartFocus(
@@ -685,6 +695,7 @@ private fun PageContent(
                     onAction = onAction,
                     nfc = state.cartridgeNfc,
                     wifi = state.cartridgeWifi,
+                    place = state.cartridgePlace,
                 )
             }
         }

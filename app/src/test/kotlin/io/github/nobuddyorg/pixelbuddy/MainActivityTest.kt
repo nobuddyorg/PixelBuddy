@@ -132,7 +132,7 @@ class MainActivityTest {
     }
 
     @Test
-    fun `a cartridge's Wi-Fi needs precise location, never background location, and no Wi-Fi to install (#102)`() {
+    fun `a cartridge's Wi-Fi or place needs precise location, never background location, no Wi-Fi to install (#102)`() {
         val info =
             app.packageManager.getPackageInfo(
                 app.packageName,

@@ -291,20 +291,23 @@ class SettingsArchiveTest {
         }
 
     @Test
-    fun `the cartridges' Wi-Fi moves with them, the Wi-Fi this phone saw stays (#102)`() =
+    fun `the cartridges' Wi-Fi and places move with them, what this phone saw stays (#102)`() =
         runTest {
             val (images, _) = pictureStore()
-            val work = Cartridge("00000000000000a1", "Work", wifi = listOf("Office"))
+            val work =
+                Cartridge("00000000000000a1", "Work", wifi = listOf("Office"), place = CartridgePlace(52.52, 13.4))
             val home = Cartridge("00000000000000b2", "Home", wifi = listOf("Home"))
             val out = ByteArrayOutputStream()
-            val exported = CartridgeSettings(list = listOf(work, home), seenWifi = work.id)
+            val exported = CartridgeSettings(list = listOf(work, home), seenWifi = work.id, seenPlace = work.id)
             SettingsArchive.write(Settings(cartridges = exported), images, out)
             val archive = assertIs<SettingsArchive.ReadResult.Read>(read(out.toByteArray())).archive
 
             val here = Settings(cartridges = CartridgeSettings(seenWifi = home.id))
             val restored = SettingsArchive.restore(archive, here, images)
 
-            assertEquals(exported.copy(seenWifi = home.id), restored.cartridges)
-            assertNull(SettingsArchive.restore(archive, Settings(), images).cartridges.seenWifi)
+            assertEquals(exported.copy(seenWifi = home.id, seenPlace = null), restored.cartridges)
+            val elsewhere = SettingsArchive.restore(archive, Settings(), images).cartridges
+            assertNull(elsewhere.seenWifi)
+            assertNull(elsewhere.seenPlace)
         }
 }

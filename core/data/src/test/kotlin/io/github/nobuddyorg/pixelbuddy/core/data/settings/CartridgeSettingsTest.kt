@@ -242,6 +242,67 @@ class CartridgeSettingsTest {
         assertFalse(CartridgeSettings(list = listOf(Cartridge(wifi = listOf("Office")))).watchesWifi)
     }
 
+    @Test
+    fun `that the phone was on a cartridge's Wi-Fi is forgotten once it has none left`() {
+        val home = cartridge(1, "Home")
+        val work = cartridge(2, "Work")
+        val onWifi =
+            CartridgeSettings(list = listOf(home, work), seenWifi = work.id)
+                .withWifi(work.id, "Office")
+                .withWifi(work.id, "Office 5G")
+                .withWifi(home.id, "Home")
+
+        // One of two removed: the other may still be the one the phone is on.
+        val one = onWifi.withoutWifi(work.id, "Office")
+        assertEquals(work.id, one.seenWifi)
+        assertEquals(work.id, one.withoutWifi(home.id, "Home").seenWifi)
+        assertNull(one.withoutWifi(work.id, "Office 5G").seenWifi)
+    }
+
+    @Test
+    fun `a place is kept to about 11 m with one of the radii, home looks for places only while there are any`() {
+        val home = cartridge(1, "Home")
+        val work = cartridge(2, "Work")
+        val none = CartridgeSettings(list = listOf(home, work))
+        assertFalse(none.watchesPlace)
+
+        val office = none.withPlace(work.id, CartridgePlace(52.520_073_9, 13.404_954_2, 300))
+        assertEquals(CartridgePlace(52.5201, 13.405, 250), office.cartridge(work.id)?.place)
+        assertTrue(office.watchesPlace)
+        assertNull(office.cartridge(home.id)?.place)
+
+        assertEquals(
+            1000,
+            office
+                .withPlaceRadius(work.id, 900)
+                .cartridge(work.id)
+                ?.place
+                ?.radiusMeters,
+        )
+        assertEquals(
+            100,
+            office
+                .withPlaceRadius(work.id, 20)
+                .cartridge(work.id)
+                ?.place
+                ?.radiusMeters,
+        )
+        // No place, no radius; an unknown cartridge changes nothing.
+        assertEquals(office, office.withPlaceRadius(home.id, 500))
+        assertEquals(office, office.withPlace("ffffffffffffffff", CartridgePlace(1.0, 2.0)))
+
+        val removed = office.withPlace(work.id, null)
+        assertEquals(none, removed)
+        assertFalse(removed.watchesPlace)
+        // That the phone was at it is forgotten with it; at another's, it stays.
+        assertNull(office.copy(seenPlace = work.id).withPlace(work.id, null).seenPlace)
+        assertEquals(home.id, office.copy(seenPlace = home.id).withPlace(work.id, null).seenPlace)
+        assertEquals(work.id, office.copy(seenPlace = work.id).withPlaceRadius(work.id, 500).seenPlace)
+        // A cartridge without an id (a damaged file) goes in nowhere.
+        assertFalse(CartridgeSettings(list = listOf(Cartridge(place = CartridgePlace()))).watchesPlace)
+        assertEquals(CartridgePlace(-33.8568, 151.2153, 500), CartridgePlace(-33.856_849, 151.215_27, 500).clean())
+    }
+
     /** A [Random] whose bytes are [bytes]. */
     private class FixedBytes(
         vararg val bytes: Byte,

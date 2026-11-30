@@ -362,10 +362,14 @@ class CartridgeSwitchTest {
     }
 
     @Test
-    fun `a deleted cartridge's Wi-Fi is forgotten (#102)`() {
-        val seen = usual.withCartridges { it.copy(seenWifi = workId) }
+    fun `a deleted cartridge's Wi-Fi and place are forgotten (#102)`() {
+        val seen = usual.withCartridges { it.copy(seenWifi = workId, seenPlace = workId) }
 
-        assertNull(CartridgeSwitch.delete(seen, workId, now, zone).cartridges.seenWifi)
-        assertEquals(workId, CartridgeSwitch.delete(seen, nightId, now, zone).cartridges.seenWifi)
+        val deleted = CartridgeSwitch.delete(seen, workId, now, zone).cartridges
+        assertNull(deleted.seenWifi)
+        assertNull(deleted.seenPlace)
+        val other = CartridgeSwitch.delete(seen, nightId, now, zone).cartridges
+        assertEquals(workId, other.seenWifi)
+        assertEquals(workId, other.seenPlace)
     }
 }
