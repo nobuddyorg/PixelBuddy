@@ -54,11 +54,13 @@ as they are. It only replaces the look of the home screen and the app list, and 
   low by the screen edge, where your thumb is, to jump to any app, with a small vibration per letter. It can leave out
   the letters without apps.
 - **Search:** swipe up and type; before you type it shows your most used apps, counted on the phone. Finds apps,
-  their shortcuts, settings pages and, if you allow it, contacts; it forgives missing accents and matches word starts
-  and initials (`wa` → WhatsApp). Nothing found? It searches the web instead. Prefer scrolling? Any gesture can open
-  the list of all apps, A to Z, instead.
+  their shortcuts, your groups, settings pages and, if you allow it, contacts; it forgives missing accents and matches
+  word starts and initials (`wa` → WhatsApp). Nothing found? It searches the web instead. Prefer scrolling? Any gesture
+  can open the list of all apps, A to Z, instead.
 - **App groups:** put apps together, like games, chats or work, under a pixel symbol. Groups sit at the top, at the
-  bottom or A to Z in the list of all apps and open in place; their apps show only there, or in the list too.
+  bottom or A to Z in the list of all apps and open in place; their apps show only there, or in the list too. The
+  alphabet has a ■ for them, the search finds them by name, and apps that name their category get groups suggested,
+  added only with a tap.
 - **Pixel icons:** every app icon pixelated in one of five presets or drawn as glowing neon lines, or your own style
   made in the live editor. Single apps can get their own style, a picture of your choice or a name of your own; the
   search still finds them by their old one.
@@ -160,7 +162,7 @@ The most important gestures:
 |---|---|
 | Tap an app | Opens it |
 | Long-press an app | Its newest notification and shortcuts (e.g. "New message"), favorite, move, add to a group, edit icon, rename, pause before opening, hide, app info, uninstall |
-| Tap or drag the alphabet rail (low on the right) | All apps, at that letter (◄ Back returns) |
+| Tap or drag the alphabet rail (low on the right) | All apps, at that letter, or ■ at your groups (◄ Back returns) |
 | Swipe up / ▲ Search | Search, rising with your finger once it has moved a little; a short click, like a key press, tells you that letting go opens it. It starts with your most used apps; Enter opens the top match, or searches the web when no app matches |
 | Swipe down | Notifications |
 | **Long-press empty space** | **Settings** (the search at the top finds any setting) |
@@ -170,7 +172,7 @@ The most important gestures:
 
 | On home | Does |
 |---|---|
-| Tap / long-press a group in the list of all apps | Opens or closes it in place / edits it: name, symbol, apps (Settings → App groups) |
+| Tap / long-press a group in the list of all apps | Opens or closes it in place / edits it: name, symbol, apps (Settings → App groups); a closed one shows its apps' notification dot (opt-in) |
 | Double-tap empty space | Nothing, or e.g. lock the screen (opt-in) |
 | Swipe left / right | Nothing, or e.g. open an app you choose (opt-in) |
 | A dot on an app's icon | It has notifications; long-press it to read, open or dismiss the newest (opt-in) |

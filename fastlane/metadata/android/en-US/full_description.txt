@@ -5,11 +5,11 @@ PixelBuddy is a launcher: after installing, choose it as your home app. Your app
 HOME
 • Big pixel clock, date, battery as an HP bar and optional weather
 • Your favorite apps, and an alphabet rail by the screen edge to jump to any app
-• App groups: put apps together under a pixel symbol, like games or chats
+• App groups: put apps together under a pixel symbol, like games or chats; suggestions come from the apps' categories
 • Long-press an app for its shortcuts, to hide, move or rename it, or to give it its own icon
 
 SEARCH
-• Swipe up and type: finds apps, their shortcuts, settings pages and, if you allow it, contacts
+• Swipe up and type: finds apps, their shortcuts, your groups, settings pages and, if you allow it, contacts
 • Forgives missing accents and matches word starts and initials
 • Nothing found? Search the web instead
 

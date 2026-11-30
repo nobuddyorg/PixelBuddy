@@ -66,6 +66,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -92,6 +93,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcuts
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.ListItem
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.of
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
@@ -108,6 +110,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelSymbol
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyHabit
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberMovingSkyState
+import io.github.nobuddyorg.pixelbuddy.core.search.AppSearch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -156,8 +159,10 @@ internal const val ALL_APPS = "all"
  * The list of all apps has the user's groups (#91) where [HomeApps.sections] puts them, each with its [groupIcon]; so
  * does the search while it lists every app. A tap opens or closes a group in place, and it stays open while
  * PixelBuddy runs, also after Home; a long press edits it ([onEditGroup]). Its apps show in it like anywhere else,
- * with their marks, limits and focus looks. An app's menu puts it into a group or starts a new one with it
- * ([AppAction.SetGroup], [AppAction.NewGroup]).
+ * with their marks, limits and focus looks; closed, it has a dot for their notifications. An app's menu puts it into a
+ * group or starts a new one with it ([AppAction.SetGroup], [AppAction.NewGroup]). While the groups sit above or below
+ * the letters, the rail has ■ for them. A typed search finds them by name, before the shortcuts, and opens one in the
+ * list of all apps; the apps it finds say which group they are in.
  * The day on the sky ([skyHabit], #101) decides the clouds, the stars and a storm cloud of the theme's moving sky,
  * or of its still layer when only the day is on the sky.
  */
@@ -312,10 +317,14 @@ fun HomeScreen(
     var menuRow by rememberSaveable(resetKey) { mutableStateOf<String?>(null) }
     // The app (key id) the rename dialog is open for (#99).
     var renaming by rememberSaveable(resetKey) { mutableStateOf<String?>(null) }
-    // The list's sections, also the groups' (#91), which have no entry on the rail: Rail.entries knows only its keys.
+    // The list's sections, also the groups' (#91): ■ on the rail while they sit above or below the letters.
     val sections = remember(home.sections) { home.sections.mapTo(LinkedHashSet()) { it.key } }
+    val groupsOnRail = remember(home.sections) { GroupsOnRail.of(home.sections.map { it.key }) }
     // Built once for the letters, the touches and TalkBack, so they always agree on what is where.
-    val railEntries = remember(sections, railOnlyLettersWithApps) { Rail.entries(sections, railOnlyLettersWithApps) }
+    val railEntries =
+        remember(sections, railOnlyLettersWithApps, groupsOnRail) {
+            Rail.entries(sections, railOnlyLettersWithApps, groupsOnRail)
+        }
     // The groups open in the list of all apps (#91): while PixelBuddy runs, not reset by Home, never stored.
     var openGroups by rememberSaveable(stateSaver = OpenGroupsSaver) { mutableStateOf(emptySet<String>()) }
     val rows = remember(home.sections, openGroups) { listRows(home.sections, openGroups) }
@@ -352,6 +361,17 @@ fun HomeScreen(
             view = ALL_APPS
             sectionStarts[key]?.let { index -> scope.launch { allApps.scrollToItem(index) } }
         }
+    }
+    // A group found by the search (#91): open in the list of all apps, at its header, under its section on the rail.
+    val openGroup: (HomeGroup) -> Unit = { group ->
+        val open = openGroups + group.id
+        openGroups = open
+        home.sections
+            .firstOrNull { section -> section.items.any { (it as? ListItem.Group)?.group?.id == group.id } }
+            ?.let { railLetter = it.key }
+        view = ALL_APPS
+        val header = listRows(home.sections, open).indexOfFirst { it is ListRow.Group && it.group.id == group.id }
+        if (header >= 0) scope.launch { allApps.scrollToItem(header) }
     }
     val openApp: (AppKey?) -> Unit = { key ->
         // Hidden apps too: the gesture was set up for that app on purpose.
@@ -431,12 +451,15 @@ fun HomeScreen(
     val entry: SearchEntry = { rowId, app, highlight, top ->
         val lastRow = rowId.startsWith(LAST_ROW)
         val isPaused = app.key in paused
+        // A search result says which group the app is in (#91): that is where it is in the list.
+        val groupNote = if (rowId.startsWith(RESULT_ROW)) groupOf[app.key]?.name else null
         AppEntry(
             app = app,
             home = home,
             layout = layout,
             hidden = app.key in hiddenKeys,
-            note = if (lastRow) stringResource(R.string.home_last_app) else null,
+            note = if (lastRow) stringResource(R.string.home_last_app) else groupNote,
+            noteIsName = !lastRow && groupNote != null,
             // A favorite that was started last has no row of its own: its icon gets the outline instead (#93).
             outline =
                 lastAppOutline?.takeIf {
@@ -490,7 +513,8 @@ fun HomeScreen(
             group = groupOf[app.key],
         )
     }
-    // A group's header in the list of all apps and in the search's list of every app (#91).
+    // A group's header in the list of all apps and in the search's list of every app (#91). Closed, its dot counts
+    // its apps' notifications, not those of apps a focus pauses (#95): open, the apps show their own.
     val groupRow: @Composable (ListRow.Group) -> Unit = { row ->
         val id = row.group.id
         GroupRow(
@@ -500,7 +524,34 @@ fun HomeScreen(
             onToggle = { openGroups = if (row.open) openGroups - id else openGroups + id },
             onEdit = { onEditGroup(row.group) },
             layout = layout,
+            notifications =
+                if (row.open || notifications.isEmpty()) {
+                    0
+                } else {
+                    // Each one once: a notification is a package's, and two of its activities can be in one group.
+                    val shown = row.group.apps.filterNot { it.key in paused }
+                    notifications.count { n ->
+                        shown.any { it.component.packageName == n.packageName && it.user == n.user }
+                    }
+                },
         )
+    }
+    // Groups found by their name (#91), above the shortcuts, contacts and settings: closest to the apps. Only those
+    // home shows, i.e. with apps. Enter opens the best one while no app matches.
+    val resources = LocalResources.current
+    val groupHits: (String) -> List<SearchHit> = { query ->
+        AppSearch.search(home.groups.filter { it.apps.isNotEmpty() }, query) { it.name }.map { result ->
+            val group = result.item
+            SearchHit(
+                key = "group/" + group.id,
+                kind = HitKind.Group,
+                label = group.name,
+                detail = resources.getQuantityString(R.plurals.home_group_apps, group.apps.size, group.apps.size),
+                highlight = result.match.ranges,
+                icon = { groupIcon(group) },
+                open = { openGroup(group) },
+            )
+        }
     }
 
     Box(
@@ -571,8 +622,9 @@ fun HomeScreen(
                 apps = home.apps,
                 hidden = home.hidden,
                 mostUsed = mostUsed,
-                moreResults = moreResults,
-                onHitOpened = { view = Rail.FAVORITES },
+                moreResults = { query -> groupHits(query) + moreResults(query) },
+                // A group opens in the list of all apps instead (#91).
+                onHitOpened = { hit -> if (hit.kind != HitKind.Group) view = Rail.FAVORITES },
                 onLaunch = { app ->
                     // Enter in the search: no icon was tapped.
                     onAppClick(app, null)
@@ -1047,6 +1099,7 @@ private fun AppEntry(
     showLabel: Boolean = true,
     hidden: Boolean = false,
     note: String? = null,
+    noteIsName: Boolean = false,
     outline: Color? = null,
     roundOutline: Boolean = true,
     pause: Boolean = false,
@@ -1061,6 +1114,7 @@ private fun AppEntry(
         showLabel = showLabel,
         hidden = hidden,
         note = note,
+        noteIsName = noteIsName,
         outline = outline,
         roundOutline = roundOutline,
         limit = limit,
@@ -1113,6 +1167,8 @@ private fun AppRow(
     hidden: Boolean = false,
     /** A small mark after the name, e.g. "Last used". */
     note: String? = null,
+    /** The [note] is a name too, a group's (#91): when both don't fit, each gets half, like a search hit's (#114). */
+    noteIsName: Boolean = false,
     /** A frame around the icon in this colour, also for the [note] (#93); null for none. */
     outline: Color? = null,
     /** The frame's corners are rounded like the icon's plate (#112), else square. */
@@ -1211,6 +1267,7 @@ private fun AppRow(
                         note?.let { withStyle(badge.copy(color = outline ?: badge.color)) { append("  $it") } }
                     },
                 modifier = Modifier.weight(1f, fill = false),
+                badgesShare = if (noteIsName) NAME_BADGES_SHARE else BADGES_SHARE,
             )
         }
     }

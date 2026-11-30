@@ -135,6 +135,7 @@ class LauncherAppsSource(
             user = user,
             isMainProfile = user == Process.myUserHandle(),
             canUninstall = applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM == 0,
+            category = AppCategory.of(applicationInfo),
         )
 
     override fun changes(): Flow<Unit> =

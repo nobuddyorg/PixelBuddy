@@ -76,4 +76,10 @@ private fun Placeable.baseline(): Int = this[FirstBaseline].takeIf { it != Align
  * The most of a row's width the badges take by default: "Work", "Hidden" and "Last used" are short, even together
  * and in German they fit, and a name keeps a third.
  */
-private const val BADGES_SHARE = 0.7f
+internal const val BADGES_SHARE = 0.7f
+
+/**
+ * The most of a row's width badges take that hold a name too, e.g. a shortcut's app (#114) or an app's group (#91):
+ * half. Such a name can be as long as the row's own, which would end in "…" after a few letters with [BADGES_SHARE].
+ */
+internal const val NAME_BADGES_SHARE = 0.5f

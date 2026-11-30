@@ -73,6 +73,10 @@
         <item quantity="one">%1$s, Gruppe, %2$d App</item>
         <item quantity="other">%1$s, Gruppe, %2$d Apps</item>
     </plurals>
+    <plurals name="home_group_apps">
+        <item quantity="one">%1$d App</item>
+        <item quantity="other">%1$d Apps</item>
+    </plurals>
     <string name="home_group_open">Geöffnet</string>
     <string name="home_group_closed">Geschlossen</string>
     <string name="home_group_edit">Gruppe bearbeiten</string>

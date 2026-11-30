@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSuggestion
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarInfo
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReport
@@ -199,6 +200,8 @@ data class SettingsState(
     val openCartridge: Cartridge? = null,
     /** A new cartridge: its name takes the keyboard, selected, so typing replaces it (#102). */
     val focusCartridgeName: Boolean = false,
+    /** Groups to suggest from the apps' categories (#91), most apps first; only added with a tap. */
+    val groupSuggestions: List<GroupSuggestion> = emptyList(),
 )
 
 /** How a coffee is bought (#77): a page in the browser (GitHub build) or Google Play (Play build). */
@@ -528,6 +531,7 @@ private fun PageContent(
                 apps = (state.apps + state.hiddenApps).distinctBy { it.key },
                 update = update.groups(),
                 onAction = onAction,
+                suggestions = state.groupSuggestions,
             )
         }
 

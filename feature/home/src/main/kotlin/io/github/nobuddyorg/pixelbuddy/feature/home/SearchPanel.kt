@@ -46,6 +46,9 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import io.github.nobuddyorg.pixelbuddy.core.search.AppSearch
 
+/** Row ids of the apps a query found start with this. */
+internal const val RESULT_ROW = "result/"
+
 /** A search result row: [highlight] are the matched characters of the label, [top] marks the Enter target. */
 internal typealias SearchEntry = @Composable (
     rowId: String,
@@ -59,9 +62,9 @@ internal typealias SearchEntry = @Composable (
  * Without a query it shows the [mostUsed] apps under their heading, so the full list isn't there twice (the rail has
  * it); while those are off, every app is listed under its section, as [browse] lists them (with the groups, #91). A
  * query looks through all apps either way, those in groups too. Below the apps come the [moreResults] for the query
- * (shortcuts, contacts, settings pages), each kind under its heading. Enter (Go) opens the top result; with nothing
- * found it searches the web, if [onWebSearch] is given, which also adds a line for that at the end. Without a query
- * there is no top result: Enter does nothing.
+ * (groups, shortcuts, contacts, settings pages), each kind under its heading. Enter (Go) opens the top result; with
+ * nothing found it searches the web, if [onWebSearch] is given, which also adds a line for that at the end. Without a
+ * query there is no top result: Enter does nothing.
  */
 @Composable
 internal fun SearchPanel(
@@ -74,8 +77,8 @@ internal fun SearchPanel(
     hidden: List<AppListEntry> = emptyList(),
     /** What else the query finds; may load in the background and fill in later. */
     moreResults: @Composable (query: String) -> List<SearchHit> = { emptyList() },
-    /** Closes the search after a [SearchHit] was opened. */
-    onHitOpened: () -> Unit = {},
+    /** After a [SearchHit] was opened, e.g. to close the search. */
+    onHitOpened: (SearchHit) -> Unit = {},
     /**
      * Off while a pull only shows it fading in (#86): no keyboard, and nothing loaded for [moreResults], until the
      * search opens.
@@ -108,7 +111,7 @@ internal fun SearchPanel(
     val hits = if (active) moreResults(query.trim()) else emptyList()
     val openHit: (SearchHit) -> Unit = { hit ->
         hit.open()
-        onHitOpened()
+        onHitOpened(hit)
     }
     val focus = remember { FocusRequester() }
     LaunchedEffect(active) { if (active) focus.requestFocus() }
@@ -215,11 +218,11 @@ internal fun SearchPanel(
                 }
 
                 else -> {
-                    items(results, key = { "result/" + it.item.app.key.id }) { result ->
+                    items(results, key = { RESULT_ROW + it.item.app.key.id }) { result ->
                         val app = result.item.app
                         // Found by its own name: nothing of the name shown to mark.
                         val highlight = if (result.alias == null) result.match.ranges else emptyList()
-                        entry("result/" + app.key.id, app, highlight, result === results.first())
+                        entry(RESULT_ROW + app.key.id, app, highlight, result === results.first())
                     }
                 }
             }

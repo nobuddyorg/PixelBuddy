@@ -14,9 +14,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -30,8 +33,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.width
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -46,6 +52,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeList
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
+import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
@@ -108,8 +115,9 @@ class HomeGroupsTest {
     private fun home(
         settings: GroupSettings = GroupSettings(listOf(chats, games, work)),
         hidden: List<LauncherApp> = emptyList(),
+        all: List<LauncherApp> = apps,
     ): HomeApps {
-        val visible = sorter.sort(apps - hidden.toSet())
+        val visible = sorter.sort(all - hidden.toSet())
         val groups = HomeList.groups(visible, settings, sorter)
         return HomeApps(
             favorites = listOf(firefox),
@@ -129,6 +137,7 @@ class HomeGroupsTest {
         home: HomeApps = home(),
         paused: Set<AppKey> = emptySet(),
         limits: Map<AppKey, LimitState> = emptyMap(),
+        notifications: List<AppNotification> = emptyList(),
     ) {
         shown = home
         compose.setContent {
@@ -145,6 +154,7 @@ class HomeGroupsTest {
                 mostUsed = mostUsed,
                 paused = paused,
                 limits = limits,
+                notifications = notifications,
             )
         }
     }
@@ -184,7 +194,7 @@ class HomeGroupsTest {
         openList()
 
         compose.onNode(hasText("GROUPS") and isHeading()).assertIsDisplayed()
-        // The rail has no entry for them yet; TalkBack names them, not "■".
+        // The rail marks their ■, which TalkBack names, not "■".
         compose.onNodeWithContentDescription("Alphabet").assert(hasState("Groups"))
         // By name; one without apps isn't shown.
         group("Chats").assert(hasContentDescription("Chats, group, 2 apps")).assert(hasState("Closed"))
@@ -433,6 +443,254 @@ class HomeGroupsTest {
         compose.onNodeWithText("► Gruppe ändern").performClick()
         compose.onNodeWithText("► Aus Chats entfernen").assertIsDisplayed()
         compose.onNodeWithText("► Neue Gruppe").assertIsDisplayed()
+    }
+
+    // The rail (#91)
+
+    /** What TalkBack offers on the rail: its entries. */
+    private fun railActions() =
+        compose
+            .onNodeWithContentDescription("Alphabet")
+            .fetchSemanticsNode()
+            .config[SemanticsActions.CustomActions]
+            .map { it.label }
+
+    /** Where [key] is on the rail of [keys], in the rail's coordinates. */
+    private fun TouchInjectionScope.railAt(
+        key: String,
+        keys: List<String>,
+    ) = Offset(centerX, (keys.indexOf(key) + 0.5f) * height / keys.size)
+
+    private fun tapRail(
+        key: String,
+        keys: List<String>,
+    ) = compose.onNodeWithContentDescription("Alphabet").performTouchInput { click(railAt(key, keys)) }
+
+    @Test
+    fun `the rail's square leads to the groups at the top, right below the favorites, and is never faded`() {
+        show()
+        val keys = Rail.keys(GroupsOnRail.Top)
+        // The letters with apps: those in groups aren't among them.
+        assertEquals(listOf("Favorites", "Groups", "Apps with F", "Apps with M", "Apps with Z"), railActions())
+        assertEquals(listOf("★", "■", "A"), keys.take(3))
+
+        tapRail("■", keys)
+
+        compose.onNode(hasText("GROUPS") and isHeading()).assertIsDisplayed()
+        group("Chats").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Alphabet").assert(hasState("Groups"))
+        tapRail("Z", keys)
+        compose.onNodeWithContentDescription("Alphabet").assert(hasState("Z"))
+        // TalkBack's Groups goes there too.
+        compose.runOnIdle {
+            compose
+                .onNodeWithContentDescription("Alphabet")
+                .fetchSemanticsNode()
+                .config[SemanticsActions.CustomActions]
+                .first { it.label == "Groups" }
+                .action()
+        }
+        compose.onNodeWithContentDescription("Alphabet").assert(hasState("Groups"))
+    }
+
+    @Test
+    fun `at the bottom the square comes after #, sorted A–Z there is none, nor without groups to show`() {
+        // Enough apps that the groups at the bottom are off screen at first.
+        val many = apps + ('A'..'Y').map { app("$it App") }
+        show(home(GroupSettings(listOf(chats, games), GroupPlacement.Bottom), all = many))
+        val keys = Rail.keys(GroupsOnRail.Bottom)
+        assertEquals("Groups", railActions().last())
+        assertEquals(listOf("#", "■"), keys.takeLast(2))
+
+        tapRail("■", keys)
+
+        compose.onNode(hasText("GROUPS") and isHeading()).assertIsDisplayed()
+        group("Spiele").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Alphabet").assert(hasState("Groups"))
+
+        shown = home(GroupSettings(listOf(chats, games), GroupPlacement.Sorted))
+        compose.waitForIdle()
+        assertEquals(
+            listOf("Favorites", "Apps with C", "Apps with F", "Apps with M", "Apps with S"),
+            railActions().take(5),
+        )
+        assertTrue("Groups" !in railActions())
+        shown = home(GroupSettings(listOf(work)))
+        compose.waitForIdle()
+        assertTrue("Groups" !in railActions())
+    }
+
+    @Test
+    fun `screenshot the rail's square, dragged`() {
+        show()
+        val keys = Rail.keys(GroupsOnRail.Top)
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput {
+            down(railAt("C", keys))
+            moveTo(railAt("■", keys))
+        }
+        compose.onNodeWithContentDescription("Alphabet").assert(hasState("Groups"))
+
+        compose.onRoot().captureRoboImage("HomeScreen_rail_groups.png")
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput { up() }
+    }
+
+    // The search (#91)
+
+    private fun search(query: String) {
+        compose.onNodeWithText("▲ SEARCH").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput(query)
+    }
+
+    @Test
+    fun `the search finds a group by its name and opens it in the list of all apps, at its place`() {
+        // Enough apps that the groups at the bottom are off screen at first.
+        val many = apps + ('A'..'Y').map { app("$it App") }
+        show(home(GroupSettings(listOf(chats, games, work), GroupPlacement.Bottom), all = many))
+        search("spi")
+
+        compose.onNode(hasText("GROUPS") and isHeading()).assertIsDisplayed()
+        // With how many apps it shows; one without any isn't found.
+        compose.onNodeWithContentDescription("Spiele, 1 app").assertIsDisplayed().performClick()
+
+        group("Spiele").assertIsDisplayed().assert(hasState("Open"))
+        compose.onNodeWithContentDescription("Chess").assertIsDisplayed()
+        compose.onNodeWithText("◄ BACK").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Alphabet").assert(hasState("Groups"))
+        compose.onNodeWithText("▲ SEARCH").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("arb")
+        compose.onNodeWithText("No apps found").assertIsDisplayed()
+    }
+
+    @Test
+    fun `sorted among the apps, a group found opens under its letter`() {
+        show(home(GroupSettings(listOf(chats, games), GroupPlacement.Sorted)))
+        search("chats")
+        compose.onNodeWithContentDescription("Chats, 2 apps").performClick()
+
+        group("Chats").assert(hasState("Open"))
+        compose.onNodeWithContentDescription("Signal").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Alphabet").assert(hasState("C"))
+    }
+
+    @Test
+    fun `Enter opens the best group while no app matches, an app otherwise`() {
+        show()
+        search("chat")
+        compose.onNode(hasSetTextAction()).performImeAction()
+
+        group("Chats").assert(hasState("Open"))
+        assertEquals(emptyList(), launched)
+
+        compose.onNodeWithText("◄ BACK").performClick()
+        search("ch")
+        compose.onNodeWithContentDescription("Chats, 2 apps").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performImeAction()
+        assertEquals(listOf(chess), launched)
+    }
+
+    @Test
+    fun `a search result says which group its app is in, the list of every app doesn't`() {
+        show()
+        search("sig")
+
+        compose.onNode(hasText("Signal") and hasText("Chats", substring = true)).assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performTextClearance()
+        group("Chats").performClick()
+        compose.onNode(hasText("Signal") and hasText("Chats", substring = true)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `screenshot a group found by the search`() {
+        show()
+        // Chess, which says its group, and the group Chats.
+        search("ch")
+        compose.onNode(hasText("GROUPS") and isHeading()).assertIsDisplayed()
+        compose.onRoot().captureRoboImage("HomeScreen_search_groups.png")
+    }
+
+    @Test
+    fun `a long group's name after a result leaves the app's name half the row`() {
+        val jobs = app("Bundesagentur für Arbeit Jobsuche")
+        val forms = AppGroup("forms", "Government, forms and services", GroupIcon.Work, listOf(jobs.key))
+        assertEquals(AppGroup.MAX_NAME, forms.name.length)
+        show(home(GroupSettings(listOf(forms)), all = apps + jobs))
+        search("bund")
+
+        // Both too long: each gets half and ends in "…". Before, the group's name took 70 % like "Last used": the
+        // app's kept a few letters, and its match could end up in the "…" (#114).
+        val name = compose.onNode(hasText(jobs.label), useUnmergedTree = true).getBoundsInRoot()
+        val note = compose.onNode(hasText("  " + forms.name), useUnmergedTree = true).getBoundsInRoot()
+        assertTrue(name.width >= note.width, "${jobs.label} is ${name.width} wide, its group ${note.width}")
+        compose.onRoot().captureRoboImage("HomeScreen_search_groups_long.png")
+    }
+
+    // Notification dots (#24, #92)
+
+    private fun notification(
+        app: LauncherApp,
+        title: String,
+    ) = AppNotification(
+        key = app.label + "/" + title,
+        packageName = app.component.packageName,
+        user = app.user,
+        title = title,
+        text = "",
+        postedAt = 0,
+        clearable = true,
+    )
+
+    @Test
+    fun `a closed group's dot counts its apps' notifications, open its apps show theirs, paused ones none`() {
+        show(
+            notifications =
+                listOf(
+                    notification(signal, "Ada"),
+                    notification(signal, "Bo"),
+                    notification(threema, "Cy"),
+                    notification(chess, "Your move"),
+                ),
+            paused = setOf(chess.key),
+        )
+        openList()
+
+        group("Chats").assert(hasContentDescription("Chats, group, 2 apps, 3 notifications"))
+        // Paused by a focus, its notifications would only call it back (#95).
+        group("Spiele").assert(hasContentDescription("Spiele, group, 1 app"))
+        group("Chats").performClick()
+
+        group("Chats").assert(hasContentDescription("Chats, group, 2 apps"))
+        compose.onNodeWithContentDescription("Signal, 2 notifications").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Threema, 1 notification").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a closed group counts a notification once, also with two of its package's activities in it`() {
+        // One package, two entry points, like an office app's documents and its sheets.
+        val docs = app("Office")
+        val sheets =
+            docs.copy(
+                key = docs.key.copy(activityName = "pkg.office.Sheets"),
+                label = "Sheets",
+                originalLabel = "Sheets",
+                component = ComponentName("pkg.office", "pkg.office.Sheets"),
+            )
+        val office = AppGroup("office", "Büro", GroupIcon.Work, listOf(docs.key, sheets.key))
+        show(
+            home(GroupSettings(listOf(office)), all = apps + docs + sheets),
+            notifications = listOf(notification(docs, "Shared with you")),
+        )
+        openList()
+
+        group("Büro").assert(hasContentDescription("Büro, group, 2 apps, 1 notification"))
+    }
+
+    @Test
+    fun `screenshot a closed group's dot`() {
+        show(notifications = listOf(notification(signal, "Ada"), notification(threema, "Cy")))
+        openList()
+        group("Chats").assert(hasContentDescription("Chats, group, 2 apps, 2 notifications"))
+
+        compose.onRoot().captureRoboImage("HomeScreen_groups_dot.png")
     }
 
     // With the stored settings.

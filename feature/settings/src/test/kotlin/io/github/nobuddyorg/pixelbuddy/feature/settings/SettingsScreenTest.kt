@@ -52,10 +52,12 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppCategory
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSuggestion
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarEvent
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarInfo
@@ -2957,6 +2959,16 @@ class SettingsScreenTest {
                     groups = GroupSettings(listOf(sampleGroup, AppGroup("games", "Spiele", GroupIcon.Games))),
                 ),
             openGroup = sampleGroup,
+            // Two suggested groups (#91), to see their rows and "Add all".
+            groupSuggestions =
+                listOf(
+                    GroupSuggestion(
+                        AppCategory.Productivity,
+                        "Productivity",
+                        listOf(launcherApp("Teams", work = true).key, launcherApp("Bloat").key),
+                    ),
+                    GroupSuggestion(AppCategory.Social, "Communication", listOf(launcherApp("Signal").key)),
+                ),
             favorites = listOf(launcherApp("Maps"), launcherApp("Signal"), launcherApp("Teams", work = true)),
             hiddenApps = listOf(launcherApp("Bloat")),
             reports =
@@ -3016,6 +3028,10 @@ class SettingsScreenTest {
         val state =
             sampleState.copy(
                 apps = sampleState.favorites,
+                groupSuggestions =
+                    sampleState.groupSuggestions.zip(listOf("Produktivität", "Kommunikation")) { suggestion, name ->
+                        suggestion.copy(name = name)
+                    },
                 // A gesture that opens an app (#96), to see its name fit in German; time limits on, one app with a
                 // limit, without the usage access (#97).
                 settings =

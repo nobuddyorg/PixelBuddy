@@ -36,6 +36,30 @@ class RailTest {
     }
 
     @Test
+    fun `the groups get a square right below ★ or after #, where the list has them, never faded (#91)`() {
+        assertEquals(GroupsOnRail.Top, GroupsOnRail.of(listOf("■", "A", "B")))
+        assertEquals(GroupsOnRail.Bottom, GroupsOnRail.of(listOf("A", "B", "■")))
+        // Sorted A–Z among the apps they have no section of their own; nor without groups or apps.
+        assertEquals(GroupsOnRail.None, GroupsOnRail.of(listOf("A", "C", "S")))
+        assertEquals(GroupsOnRail.None, GroupsOnRail.of(emptyList()))
+        // Only groups, no other app: at the top.
+        assertEquals(GroupsOnRail.Top, GroupsOnRail.of(listOf("■")))
+
+        assertEquals(Rail.KEYS, Rail.keys())
+        assertEquals(listOf("★", "■", "A"), Rail.keys(GroupsOnRail.Top).take(3))
+        assertEquals(Rail.KEYS + "■", Rail.keys(GroupsOnRail.Bottom))
+        val top = Rail.entries(setOf("■", "A"), groups = GroupsOnRail.Top)
+        assertEquals(29, top.size)
+        assertEquals(listOf("★", "■", "A"), top.filter { it.active }.map { it.key })
+        // Also with only letters with apps, and whatever the sections say.
+        assertEquals(
+            listOf("★", "A", "■"),
+            Rail.entries(setOf("A"), onlyWithApps = true, groups = GroupsOnRail.Bottom).map { it.key },
+        )
+        assertEquals(Rail.KEYS, Rail.entries(setOf("■", "A")).map { it.key })
+    }
+
+    @Test
     fun `positions map to equal cells and are clamped`() {
         // 28 cells of 10 px.
         assertEquals(0, Rail.indexAt(0f, 280f, 28))
@@ -201,6 +225,14 @@ class RailTest {
         assertEquals(21, tiny.top)
         assertEquals(1, block(height = 0).pitch)
         assertEquals(0, block(height = 0).top)
+    }
+
+    @Test
+    fun `the groups' square is an entry like a letter, also where the block must fit (#91)`() {
+        // On the S24 it adds one pitch to the block, which still ends above ▲ Search.
+        assertEquals(RailBlock(top = 1872 - 168 - 29 * 55, pitch = 55, count = 29, letterPx = 55), block(count = 29))
+        // Held sideways, the entries move a px closer than the 28 letters; the letters keep their readable size.
+        assertEquals(RailBlock(top = 21, pitch = 19, count = 29, letterPx = 33), block(count = 29, height = 613))
     }
 
     @Test
