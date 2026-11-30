@@ -676,7 +676,9 @@ fun HomeScreen(
                                     ) { reordering = false }
                                     return@Row
                                 }
-                                if (view == ALL_APPS) {
+                                // Back goes with "▲ Search" when that is hidden: the bar stays empty, and Android's
+                                // Back or ★ on the rail return.
+                                if (view == ALL_APPS && gestures.showsSearchButton) {
                                     BottomButton(
                                         "◄ " + stringResource(R.string.home_back).uppercase(),
                                         Modifier.weight(1f),
@@ -709,7 +711,9 @@ fun HomeScreen(
                         onSelect = showSection,
                         modifier = Modifier.align(Alignment.CenterEnd),
                         letterSp = railLetterSp,
-                        onlyWhileTouched = railOnlyWhileTouched,
+                        // In the list of all apps the letters stay: it was opened from them, and they are its
+                        // index.
+                        onlyWhileTouched = railOnlyWhileTouched && view != ALL_APPS,
                         edgeTouch = railInset,
                         backStrip = gestureEdge,
                     )

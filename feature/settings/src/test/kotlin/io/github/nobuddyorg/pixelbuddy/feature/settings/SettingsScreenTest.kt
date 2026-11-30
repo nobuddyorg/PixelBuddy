@@ -1070,7 +1070,8 @@ class SettingsScreenTest {
     fun `the search button can be hidden while a gesture opens the search`() {
         showRoute()
         open("Search on home")
-        compose.onNodeWithText("Off: the gesture still opens the search").performScrollTo().assertIsDisplayed()
+        val buttonOff = "Off: “◄ Back” in the list of all apps goes too; the gesture still opens the search"
+        compose.onNodeWithText(buttonOff).performScrollTo().assertIsDisplayed()
 
         compose.onNodeWithText("Show “▲ Search” at the bottom").performScrollTo().performClick()
         assertFalse(settings.value.gestures.searchButton)
@@ -1080,7 +1081,7 @@ class SettingsScreenTest {
         compose.onNodeWithText("Shown anyway: no gesture opens the search").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Show “▲ Search” at the bottom").performClick()
         assertTrue(settings.value.gestures.searchButton)
-        compose.onNodeWithText("Off: the gesture still opens the search").assertIsDisplayed()
+        compose.onNodeWithText(buttonOff).assertIsDisplayed()
     }
 
     @Test

@@ -314,7 +314,7 @@
     <string name="last_app_outline_square">Square</string>
     <string name="rail_size">Alphabet letters on the side</string>
     <string name="rail_only_while_touched">Alphabet only while touched</string>
-    <string name="rail_only_while_touched_summary">The letters stay hidden until you touch them, low on the right edge of home</string>
+    <string name="rail_only_while_touched_summary">On home the letters stay hidden until you touch them, low on the right edge; the list of all apps always shows them</string>
     <string name="rail_only_letters_with_apps">Only letters with apps</string>
     <string name="rail_only_letters_with_apps_summary">Letters without apps are left out instead of faded</string>
     <string name="info_size">Text size under the clock</string>
@@ -417,7 +417,7 @@
     <!-- The page with what the search on home finds (#105), apart from the search in the settings. -->
     <string name="settings_home_search">Search on home</string>
     <string name="search_button">Show “▲ Search” at the bottom</string>
-    <string name="search_button_summary">Off: the gesture still opens the search</string>
+    <string name="search_button_summary">Off: “◄ Back” in the list of all apps goes too; the gesture still opens the search</string>
     <string name="search_button_forced">Shown anyway: no gesture opens the search</string>
     <string name="search_most_used">Most used apps</string>
     <string name="search_most_used_summary">Shown instead of all apps when the search opens. Counted on this phone only</string>
