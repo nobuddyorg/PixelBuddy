@@ -106,7 +106,9 @@ import java.time.ZoneId
  * from its menu. Notifications opened in Android's notification shade don't pass through home, so they open at once.
  * Whether a focus is on is worked out from its settings at every minute tick while home shows, nothing runs in
  * between. An app that really opened at the end of the gate counts for the most used apps in the search, if they are
- * on; one kept shut or called off at a question or the pause doesn't.
+ * on; one kept shut or called off at a question or the pause doesn't. While the pixel world reacts to the day (#101),
+ * home reads the recent use of the phone when it shows and every few minutes while it does, and turns it, a focus, a
+ * limit that is near, an app let go at the pause and, if chosen, the notifications with a dot into the day on the sky.
  */
 @Composable
 fun HomeRoute(
@@ -147,7 +149,10 @@ fun HomeRoute(
     homeWidgets: HomeWidgets? = null,
     /** Contacts for the search (#69), only read while that is turned on. */
     contactSource: ContactSource? = null,
-    /** How long apps were used today, for the time limits (#97); only read while they are on. */
+    /**
+     * How long apps were used today, for the time limits (#97), and the recent use of the phone for the pixel world
+     * (#101); each only read while it is on.
+     */
     appUsage: AppUsage? = null,
     /**
      * Counts the apps home opens, for the most used apps in the search while nothing is typed; only while they are on.
@@ -288,6 +293,21 @@ fun HomeRoute(
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 snapshotFlow { focus == null }.filter { it }.collect { cartridgeSlot.settle() }
             }
+        }
+    }
+
+    // The calm world (#101): one state for the sky (and later the pet), from the recent use while home is visible.
+    val world by settings.world.collectAsStateWithLifecycle(initialValue = null)
+    val phoneUse by rememberPhoneUse(appUsage, world?.reacts == true, clock)
+    // An app let go at the pause (#98) clears the sky a little for a while; in memory only.
+    var mindfulAt by remember { mutableStateOf<Instant?>(null) }
+    val limitNear = limits.states.values.any { it.low && !it.reached }
+    val dots = notifications.size.takeIf { notificationSettings.dots }
+    // A new minute moves the half hour along, but only a new state recomposes home.
+    val worldState by remember(world, phoneUse, focus != null, limitNear, mindfulAt, dots, clock) {
+        derivedStateOf {
+            val tick = now.value.atZone(zone()).toInstant()
+            homeWorld(world, phoneUse, tick, focus != null, limitNear, mindfulAt, dots, zone())
         }
     }
 
@@ -643,6 +663,7 @@ fun HomeRoute(
             mostUsed = usedApps,
             groupIcon = { group -> PixelSymbol(group.icon.pixels, iconSize) },
             onEditGroup = { group -> onEditGroup(group.id) },
+            skyHabit = worldState?.skyHabit(phoneUse),
         )
         pausing?.let { launch ->
             LaunchPause(
@@ -655,7 +676,12 @@ fun HomeRoute(
                     pending = null
                     launch.launch(from)
                 },
-                onCancel = { pending = null },
+                // Only letting the app go clears the sky a little (#101): leaving home with the pause open isn't that.
+                onCancel = {
+                    pending = null
+                    mindfulAt = clock?.instant() ?: Instant.now()
+                },
+                onLeave = { pending = null },
             )
         }
         asking?.let { question ->

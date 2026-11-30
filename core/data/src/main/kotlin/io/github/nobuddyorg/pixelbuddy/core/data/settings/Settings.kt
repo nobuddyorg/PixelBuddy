@@ -55,6 +55,8 @@ data class Settings(
     val focus: FocusSettings = FocusSettings(),
     /** Cartridges (#102): saved setups that change parts of home at once; none until the user makes one. */
     val cartridges: CartridgeSettings = CartridgeSettings(),
+    /** The calm pixel world (#101): one switch for the moving sky (#81), and whether the sky reacts to the day. */
+    val world: WorldSettings = WorldSettings(),
     /** Where the first-start setup is (#20); [SetupStep.Done] once it was finished or skipped. */
     val setup: SetupStep = SetupStep.HomeApp,
     /**
@@ -732,6 +734,36 @@ data class NotificationSettings(
     val ignoreSilent: Boolean = false,
 ) {
     val needsAccess: Boolean get() = dots || media
+}
+
+/**
+ * The calm pixel world on home (#101). [enabled] is the one switch for all that lives there: off hides the moving sky
+ * (#81) and the sky's reaction to the day at once and stops every read for them, while each part keeps its own
+ * settings. It is on by default because it only gates: every part is off until chosen. Focus mode, time limits and
+ * the pause before opening are tools, not part of the world: they keep working.
+ */
+@Serializable
+data class WorldSettings(
+    val enabled: Boolean = true,
+    /** The sky follows how much apps were used lately; needs the usage access (#97). Off until chosen. */
+    val habits: Boolean = false,
+    /** A daily goal for the time in apps, in minutes: past it one light cloud stays until midnight. */
+    val goalMinutes: Int = DEFAULT_GOAL,
+    /** Notifications with a dot bring clouds too; counted only while the dots are on (#24). Off until chosen. */
+    val notifications: Boolean = false,
+) {
+    /** The goal, brought into [MIN_GOAL] to [MAX_GOAL] minutes, so a damaged file can't break home. */
+    val goal: Duration get() = Duration.ofMinutes(goalMinutes.coerceIn(MIN_GOAL, MAX_GOAL).toLong())
+
+    /** The sky reacts to the day right now: the world is on and so is its reaction. */
+    val reacts: Boolean get() = enabled && habits
+
+    companion object {
+        const val DEFAULT_GOAL: Int = 120
+        const val MIN_GOAL: Int = 30
+        const val MAX_GOAL: Int = 8 * 60
+        const val GOAL_STEP: Int = 30
+    }
 }
 
 /** What the gestures on home do (#12). */

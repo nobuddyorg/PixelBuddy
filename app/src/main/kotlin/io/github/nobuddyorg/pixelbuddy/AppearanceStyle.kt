@@ -22,6 +22,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySpeed
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SkySteps
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.WorldSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.GeoPoint
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.MoonPhase
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.SkyLocation
@@ -111,6 +112,41 @@ internal fun MovingSkySettings.scene(
     )
 }
 
+/**
+ * The layer over the sky on home (#81, #101), or null. Nothing while the pixel world is off; the moving sky's scene
+ * while that is on; with only "Reacts to your day" on, a still scene for the day on the sky: the time of day and the
+ * day's seed, but no clouds, night sky or weather of its own, and no frame loop.
+ */
+internal fun skyScene(
+    appearance: Appearance,
+    world: WorldSettings,
+    phase: SkyPhase,
+    place: GeoPoint,
+    now: Instant,
+    zone: ZoneId,
+    report: WeatherReport?,
+    earlier: WeatherReport? = null,
+): SkyScene? =
+    when {
+        !world.enabled -> {
+            null
+        }
+
+        appearance.movingSky.mode != MovingSkyMode.Off -> {
+            appearance.movingSky.scene(phase, place, now, zone, report, earlier)
+        }
+
+        world.habits -> {
+            MovingSkySettings(MovingSkyMode.Calm)
+                .scene(phase, place, now, zone, report = null)
+                ?.copy(clouds = false, nightSky = false, still = true)
+        }
+
+        else -> {
+            null
+        }
+    }
+
 /** The report's weather as the moving sky knows it: light rain showers by day are sun and showers, for a rainbow. */
 internal fun WeatherReport.skyWeather(): SkyWeather =
     when (condition) {
@@ -149,8 +185,10 @@ private val AFTER_RAIN = Duration.ofHours(1)
  * the plain background shows, so the default look never flashes up. A sky that follows the sun (#28) and the moving
  * sky (#81) take their place from the weather (its [weatherReport] for an approximate location); the moving sky also
  * its weather, while that is on, and whether the rain just stopped, from the [earlierReport] before it. That one
- * lives as long as the app's process, so a recreated activity and the settings know it too. With neither of them
- * on, none of this runs.
+ * lives as long as the app's process, so a recreated activity and the settings know it too. The pixel world (#101)
+ * gates the moving sky, and with only "Reacts to your day" on gives the still scene of [skyScene]; until it is read
+ * there is no scene, so a moving sky it switched off never shows for a moment. With none of them on, none of this
+ * runs.
  */
 @Composable
 internal fun StoredAppearanceTheme(
@@ -160,13 +198,16 @@ internal fun StoredAppearanceTheme(
     content: @Composable (Appearance) -> Unit,
 ) {
     val appearance by settings.appearance.collectAsStateWithLifecycle(initialValue = null)
+    val world by settings.world.collectAsStateWithLifecycle(initialValue = null)
     val current = appearance
     if (current == null) {
         Box(Modifier.fillMaxSize().background(PixelBuddyColors.Navy))
         return
     }
+    // Something lies over the sky: the moving sky, or only the day on it (#101).
+    val layer = world?.let { it.enabled && (current.movingSky.mode != MovingSkyMode.Off || it.habits) } == true
     val style =
-        if (current.skyFollowsSun || current.movingSky.mode != MovingSkyMode.Off) {
+        if (current.skyFollowsSun || layer) {
             val weather by settings.weather.collectAsStateWithLifecycle(initialValue = WeatherSettings())
             val report by weatherReport.collectAsStateWithLifecycle()
             val before by earlierReport.collectAsStateWithLifecycle()
@@ -175,14 +216,13 @@ internal fun StoredAppearanceTheme(
             val place = remember(near, zone) { SkyLocation.resolve(near, zone, Instant.now()) }
             // The moving sky needs all eight phases, so its stars go once the sun is 4° up; a gradient of four steps
             // still shows only four looks.
-            val movingSky = current.movingSky.mode != MovingSkyMode.Off
             val fourSteps = current.skySteps == SkySteps.Four
-            val now = rememberSkyNow(place, fourSteps = !movingSky && (!current.skyFollowsSun || fourSteps))
+            val now = rememberSkyNow(place, fourSteps = !layer && (!current.skyFollowsSun || fourSteps))
             val forecast = report.takeIf { weather.enabled }
             val earlier = before.takeIf { weather.enabled }
             val scene =
-                remember(current.movingSky, now, place, zone, forecast, earlier) {
-                    current.movingSky.scene(now.phase, place, now.time, zone, forecast, earlier)
+                remember(current.movingSky, world, now, place, zone, forecast, earlier) {
+                    world?.let { skyScene(current, it, now.phase, place, now.time, zone, forecast, earlier) }
                 }
             val gradient = if (fourSteps) now.phase.main else now.phase
             current.toStyle(gradient.takeIf { current.skyFollowsSun }, scene)

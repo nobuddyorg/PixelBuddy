@@ -4,6 +4,7 @@ import org.junit.Test
 import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -671,5 +672,164 @@ class SkyMotionTest {
             assertTrue(still.sprites.all { it.sprite == SkySprite.Star || it.sprite == SkySprite.Moon }, "$scene")
             assertEquals(SkyFrame(still.sprites), still)
         }
+    }
+
+    // The day on the sky (#101)
+
+    private val day = SkyScene(time = SkyTime.Day, seed = 7)
+
+    private fun cloudsOf(
+        scene: SkyScene,
+        step: Long = 0,
+        still: Boolean = false,
+    ) = frame(scene, step, still).filter { it.sprite in clouds }
+
+    /** The scene of home with only "Reacts to your day" on: no clouds or night sky of its own. */
+    private fun habitOnly(
+        habit: SkyHabit,
+        time: SkyTime = SkyTime.Day,
+    ) = SkyScene(time = time, clouds = false, nightSky = false, still = true, seed = 7, habit = habit)
+
+    @Test
+    fun `the day's clouds take the place of the moving sky's own, the busier the more and greyer`() {
+        listOf(false, true).forEach { lively ->
+            val scene = day.copy(lively = lively)
+            assertEquals(listOf(0, 2, 3, 5), (0..3).map { cloudsOf(scene.copy(habit = SkyHabit(it))).size }, "$lively")
+        }
+        assertTrue(SkyElement.Clouds !in SkyMotion.elements(day.copy(lively = true, habit = SkyHabit(0))))
+        assertEquals(listOf(0, 0, 1, 2), (0..3).map { SkyMotion.cloudShade(day.copy(habit = SkyHabit(it))) })
+        // Out of range, as from a newer version: as clear or as overcast as it gets.
+        assertEquals(0, cloudsOf(day.copy(habit = SkyHabit(-1))).size)
+        assertEquals(5, cloudsOf(day.copy(habit = SkyHabit(7))).size)
+        // Without the day, the weather alone makes them grey.
+        assertEquals(0, SkyMotion.cloudShade(day))
+        assertEquals(1, SkyMotion.cloudShade(day.copy(weather = SkyWeather.Cloudy)))
+        assertEquals(1, SkyMotion.cloudShade(day.copy(weather = SkyWeather.Cloudy, habit = SkyHabit(1))))
+    }
+
+    @Test
+    fun `fresh weather still adds its clouds to the day's, at most five`() {
+        assertEquals(2, cloudsOf(day.copy(weather = SkyWeather.Cloudy, habit = SkyHabit(0))).size)
+        assertEquals(1, cloudsOf(day.copy(weather = SkyWeather.PartlyCloudy, habit = SkyHabit(0))).size)
+        assertEquals(5, cloudsOf(day.copy(weather = SkyWeather.Rain, habit = SkyHabit(2))).size)
+        assertEquals(5, cloudsOf(day.copy(weather = SkyWeather.Rain, habit = SkyHabit(3))).size)
+    }
+
+    @Test
+    fun `the day's clouds show also with the clouds turned off, without the weather's`() {
+        val off = day.copy(clouds = false, weather = SkyWeather.Cloudy)
+
+        assertEquals(0, cloudsOf(off).size)
+        assertEquals(3, cloudsOf(off.copy(habit = SkyHabit(2))).size)
+        assertEquals(0, cloudsOf(off.copy(habit = SkyHabit(0))).size)
+    }
+
+    @Test
+    fun `a storm cloud only with a storm, below the moon's strip, raining and never flashing`() {
+        assertTrue(SkyElement.StormCloud !in SkyMotion.elements(day.copy(habit = SkyHabit(3))))
+        val stormy = day.copy(habit = SkyHabit(1, storm = true))
+        assertTrue(SkyElement.StormCloud in SkyMotion.elements(stormy))
+        // Without the day on the sky there is none.
+        assertTrue(SkyElement.StormCloud !in SkyMotion.elements(day))
+
+        (0L until 4_000L step 7).forEach { step ->
+            val shown = SkyMotion.frame(stormy, step, area)
+            val cloud = shown.sprites.single { it.sprite == SkySprite.StormCloud }
+            assertTrue(cloud.y >= area.top + area.moonBand, "$cloud in the moon's strip")
+            assertTrue(cloud.y + cloud.sprite.height <= area.height * 0.3f, "$cloud")
+            val drops = shown.sprites.filter { it.sprite == SkySprite.Raindrop }
+            assertEquals(6, drops.size)
+            drops.forEach { drop ->
+                assertTrue(drop.x in cloud.x + 2 until cloud.x + cloud.sprite.width - 2, "$drop under $cloud")
+                assertTrue(drop.y in cloud.y + cloud.sprite.height + 1..cloud.y + cloud.sprite.height + 10, "$drop")
+            }
+            assertFalse(shown.flash)
+            // In front of the clouds, its rain in front of it.
+            val index = shown.sprites.indexOf(cloud)
+            assertTrue(shown.sprites.take(index).none { it.sprite == SkySprite.Raindrop })
+            assertTrue(shown.sprites.drop(index + 1).none { it.sprite in clouds })
+        }
+    }
+
+    @Test
+    fun `the storm cloud drifts a pixel every 8 steps and its rain falls a pixel a step`() {
+        val stormy = day.copy(habit = SkyHabit(0, storm = true))
+
+        fun cloud(step: Long) = frame(stormy, step).single { it.sprite == SkySprite.StormCloud }
+        val start = (0L until 1_000L).first { cloud(it).x in 10..area.width - 40 && it % 8 == 0L }
+
+        assertEquals(cloud(start).x, cloud(start + 7).x)
+        assertEquals(cloud(start).x + 1, cloud(start + 8).x)
+        assertEquals(cloud(start).y, cloud(start + 500).y)
+        val drops = frame(stormy, start).filter { it.sprite == SkySprite.Raindrop }
+        val next = frame(stormy, start + 1).filter { it.sprite == SkySprite.Raindrop }
+        drops.zip(next).forEach { (now, then) ->
+            assertEquals(now.x, then.x)
+            assertTrue(then.y == now.y + 1 || then.y < now.y, "$now then $then")
+        }
+    }
+
+    @Test
+    fun `a starry night has every star twinkling, a busy one only a few dim ones`() {
+        val starry = night.copy(habit = SkyHabit(0, starry = true))
+        val busy = night.copy(habit = SkyHabit(0, starry = false))
+
+        assertEquals(40, frame(starry).count { it.sprite == SkySprite.Star })
+        assertTrue(
+            (0L until 200L).any { step ->
+                frame(starry, step).any { it.sprite == SkySprite.Star && it.level > 0 }
+            },
+        )
+        assertEquals(8, frame(busy).count { it.sprite == SkySprite.Star })
+        assertTrue(
+            (0L until 200L).all { step ->
+                frame(busy, step).all { it.sprite != SkySprite.Star || it.level == 0 }
+            },
+        )
+        // The moon shows either way; overcast weather still hides the stars, the day's clouds don't.
+        assertTrue(frame(busy).any { it.sprite == SkySprite.Moon })
+        assertTrue(SkyElement.Stars in SkyMotion.elements(night.copy(habit = SkyHabit(3, starry = true))))
+        assertTrue(SkyElement.Stars !in SkyMotion.elements(starry.copy(weather = SkyWeather.Cloudy)))
+        // By day no stars, at dawn and dusk a few.
+        assertTrue(SkyElement.Stars !in SkyMotion.elements(starry.copy(time = SkyTime.Day)))
+        assertEquals(6, frame(starry.copy(time = SkyTime.Dusk)).count { it.sprite == SkySprite.Star })
+    }
+
+    @Test
+    fun `a still scene never moves and has no moon, its stars only after a calm evening`() {
+        val starry = habitOnly(SkyHabit(3, storm = true, starry = true), SkyTime.Night)
+        val still = frame(starry, 0, still = true)
+
+        assertEquals(
+            setOf(SkySprite.Star, SkySprite.StormCloud, SkySprite.Raindrop) + clouds,
+            still.map { it.sprite }.toSet(),
+        )
+        assertTrue(still.filter { it.sprite == SkySprite.Star }.all { it.level == 0 })
+        assertEquals(5, still.count { it.sprite in clouds })
+        (1L..20_000L step 997).forEach { assertEquals(still, frame(starry, it, still = true)) }
+        // After a busy evening, no stars at all without the night sky of its own.
+        assertTrue(frame(starry.copy(habit = SkyHabit(3)), 0, still = true).none { it.sprite == SkySprite.Star })
+        assertTrue(SkyMotion.elements(starry).none { it in setOf(SkyElement.Moon, SkyElement.ShootingStar) })
+    }
+
+    @Test
+    fun `a still calm day draws nothing`() {
+        assertEquals(emptyList(), frame(habitOnly(SkyHabit(0)), 0, still = true))
+        assertEquals(emptyList(), frame(habitOnly(SkyHabit(0, starry = true)), 0, still = true))
+        assertEquals(emptyList(), frame(habitOnly(SkyHabit(0, starry = true), SkyTime.Night).copy(habit = null)))
+    }
+
+    @Test
+    fun `in a still sky the day's clouds and the storm stand wholly in it`() {
+        (0..30).forEach { seed ->
+            val scene = habitOnly(SkyHabit(3, storm = true)).copy(seed = seed)
+            frame(scene, 0, still = true).filter { it.sprite != SkySprite.Raindrop }.forEach {
+                assertTrue(it.x >= 0 && it.x + it.sprite.width <= area.visibleWidth, "$it, seed $seed")
+            }
+        }
+        // Animations off over the moving sky: the day's clouds stay too, standing.
+        val moving = day.copy(habit = SkyHabit(2))
+        assertEquals(3, cloudsOf(moving, 0, still = true).size)
+        assertEquals(cloudsOf(moving, 0, still = true), cloudsOf(moving, 5_000, still = true))
     }
 }

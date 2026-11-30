@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.NotificationAccess
-import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkyMode
 import io.github.nobuddyorg.pixelbuddy.core.search.AppSearch
 
 /** The groups of the main page (#105), in this order, each under its [title]. */
@@ -52,20 +51,12 @@ internal val SettingsMenu: List<SettingsEntry> =
             page = SettingsPage.Appearance,
             section = SettingsSection.Look,
             keywords = R.string.keywords_appearance,
-            settings =
-                listOf(
-                    R.string.accent_title,
-                    R.string.scanlines,
-                    R.string.moving_sky_title,
-                    R.string.moving_sky_clouds,
-                    R.string.moving_sky_night,
-                ),
+            settings = listOf(R.string.accent_title, R.string.scanlines),
         ) { state ->
             val appearance = state.settings.appearance
             listOfNotNull(
                 stringResource(appearance.accent.label),
                 stringResource(R.string.scanlines).takeIf { appearance.scanlines },
-                stringResource(R.string.moving_sky_title).takeIf { appearance.movingSky.mode != MovingSkyMode.Off },
             ).joinToString(" · ")
         },
         SettingsEntry(
@@ -85,6 +76,20 @@ internal val SettingsMenu: List<SettingsEntry> =
             val appearance = state.settings.appearance
             stringResource(if (appearance.skyFollowsSun) R.string.sky_follows_sun else appearance.sky.label)
         },
+        SettingsEntry(
+            page = SettingsPage.World,
+            section = SettingsSection.Look,
+            keywords = R.string.keywords_world,
+            settings =
+                listOf(
+                    R.string.moving_sky_title,
+                    R.string.moving_sky_clouds,
+                    R.string.moving_sky_night,
+                    R.string.world_habits,
+                    R.string.world_goal,
+                    R.string.world_notifications,
+                ),
+        ) { state -> worldSummary(state.settings, state.usageAccess) },
         SettingsEntry(
             page = SettingsPage.Clock,
             section = SettingsSection.Look,

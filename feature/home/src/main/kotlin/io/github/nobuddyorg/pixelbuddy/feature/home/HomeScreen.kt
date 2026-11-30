@@ -106,6 +106,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelSymbol
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyHabit
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberMovingSkyState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -157,6 +158,8 @@ internal const val ALL_APPS = "all"
  * PixelBuddy runs, also after Home; a long press edits it ([onEditGroup]). Its apps show in it like anywhere else,
  * with their marks, limits and focus looks. An app's menu puts it into a group or starts a new one with it
  * ([AppAction.SetGroup], [AppAction.NewGroup]).
+ * The day on the sky ([skyHabit], #101) decides the clouds, the stars and a storm cloud of the theme's moving sky,
+ * or of its still layer when only the day is on the sky.
  */
 @Composable
 fun HomeScreen(
@@ -236,6 +239,8 @@ fun HomeScreen(
     groupIcon: @Composable (HomeGroup) -> Unit = { PixelSymbol(it.icon.pixels, 48.dp) },
     /** A long press on a group in the list (#91): its editor in the settings. */
     onEditGroup: (HomeGroup) -> Unit = {},
+    /** The day on the sky (#101); null leaves the sky as the moving sky draws it. */
+    skyHabit: SkyHabit? = null,
 ) {
     val title = stringResource(R.string.home_screen_title)
     val openSettingsLabel = stringResource(R.string.home_open_settings)
@@ -542,7 +547,9 @@ fun HomeScreen(
                 },
     ) {
         DitheredSky(Modifier.fillMaxSize())
-        PixelBuddyTheme.style.movingSky?.let { scene ->
+        PixelBuddyTheme.style.movingSky?.let { theme ->
+            // Changes every few minutes at most, so the sky's input stays the same in between.
+            val scene = remember(theme, skyHabit) { if (skyHabit != null) theme.copy(habit = skyHabit) else theme }
             MovingSky(
                 scene = scene,
                 modifier = Modifier.fillMaxSize(),

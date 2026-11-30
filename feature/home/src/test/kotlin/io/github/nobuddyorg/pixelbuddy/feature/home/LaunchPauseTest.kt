@@ -165,6 +165,7 @@ class LaunchPauseTest {
 
     private var opened = 0
     private var cancelled = 0
+    private var left = 0
 
     /** The pause for [app] over home, which shows Maps only, so the app's name is the pause's alone. */
     private fun showPause(
@@ -189,6 +190,7 @@ class LaunchPauseTest {
                         icon = { if (withIcon) AppIcon(app, icons, IconPreset.Default.style) },
                         onOpen = { opened++ },
                         onCancel = { cancelled++ },
+                        onLeave = { left++ },
                     )
                 }
             }
@@ -235,13 +237,16 @@ class LaunchPauseTest {
     }
 
     @Test
-    fun `leaving home ends it`() {
+    fun `leaving home ends it, which isn't letting the app go`() {
         val owner = TestLifecycle()
         showPause(lifecycle = owner)
 
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
 
-        compose.runOnIdle { assertEquals(1, cancelled) }
+        compose.runOnIdle {
+            assertEquals(1, left)
+            assertEquals(0, cancelled)
+        }
     }
 
     @Test

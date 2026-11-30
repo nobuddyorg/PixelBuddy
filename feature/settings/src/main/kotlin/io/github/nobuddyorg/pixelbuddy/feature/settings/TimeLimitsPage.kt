@@ -49,11 +49,13 @@ internal fun timeLimitsSummary(
 /**
  * Daily time limits for single apps (#97). Off until turned on, and then only soft: the icon on home shows the time
  * running low and greys out once it is up, and opening it from home asks first unless only the grey icon is chosen.
- * The page says what a launcher can't stop and when the day starts again, explains the usage access ([access]) and,
- * while it isn't allowed, how to allow it, with the steps for [restrictedSettings] (#100). Then every app of the main
- * profile, hidden ones too, with its limit and [usageToday]; those with a limit when the page opens come first, and a
- * change doesn't move a row. A tap on an app shows the slider for its limit, whose start is no limit. Work apps can't
- * get one: Android keeps their use apart.
+ * The page says what a launcher can't stop and when the day starts again, explains the usage access ([access]) and
+ * what is read of it, by the pixel world too while it reads it ([worldReads], #101), and, while it isn't allowed, how
+ * to allow it, with the steps for [restrictedSettings] (#100). Turned off with the access still allowed, it says where
+ * to take it back, or that the pixel world uses it. Then every app of the main profile, hidden ones too, with its
+ * limit and [usageToday]; those with a limit when the page opens come first, and a change doesn't move a row. A tap on
+ * an app shows the slider for its limit, whose start is no limit. Work apps can't get one: Android keeps their use
+ * apart.
  */
 @Composable
 internal fun TimeLimitsPage(
@@ -64,6 +66,7 @@ internal fun TimeLimitsPage(
     restrictedSettings: Boolean,
     update: ((Settings) -> Settings) -> Unit,
     onAction: (SettingsAction) -> Unit,
+    worldReads: Boolean = false,
 ) {
     Column {
         Spacer(Modifier.height(16.dp))
@@ -79,12 +82,19 @@ internal fun TimeLimitsPage(
             // PixelBuddy can't give the access back itself: say where that is.
             if (access == true) {
                 Spacer(Modifier.height(8.dp))
-                BasicText(stringResource(R.string.usage_access_still_on), style = MutedStyle)
+                // Not "nothing is read" while the pixel world reads it (#101).
+                val stillOn = if (worldReads) R.string.usage_access_still_on_world else R.string.usage_access_still_on
+                BasicText(stringResource(stillOn), style = MutedStyle)
                 TextButton(stringResource(R.string.usage_access_open), { onAction(SettingsAction.OpenUsageAccess) })
             }
             return@Column
         }
-        if (access != null) UsageAccessInfo(access, restrictedSettings, onAction)
+        if (access != null) {
+            // Not "only today's time" while the pixel world reads more of it (#101).
+            val explanation =
+                if (worldReads) R.string.usage_access_explanation_world else R.string.usage_access_explanation
+            UsageAccessInfo(access, restrictedSettings, onAction, explanation = explanation)
+        }
         Spacer(Modifier.height(8.dp))
         ChoiceRow(
             label = stringResource(R.string.time_limits_at_limit),
@@ -178,14 +188,17 @@ private fun appLimitSummary(
 }
 
 /**
- * The usage access (#97): allowed or not, what it lets an app see and what PixelBuddy reads of it, and while it isn't
- * allowed the way to allow it; for [restrictedSettings], also the way through App info (#100).
+ * The usage access (#97): allowed or not, what it lets an app see and what PixelBuddy reads of it ([explanation], the
+ * time limits' or the pixel world's, #101), and while it isn't allowed the way to allow it ([allow]); for
+ * [restrictedSettings], also the way through App info (#100).
  */
 @Composable
-private fun UsageAccessInfo(
+internal fun UsageAccessInfo(
     access: Boolean,
     restrictedSettings: Boolean,
     onAction: (SettingsAction) -> Unit,
+    explanation: Int = R.string.usage_access_explanation,
+    allow: SettingsAction = SettingsAction.OpenUsageAccess,
 ) {
     Column {
         SectionHeader(stringResource(R.string.usage_access_title))
@@ -195,10 +208,10 @@ private fun UsageAccessInfo(
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
         Spacer(Modifier.height(8.dp))
-        BasicText(stringResource(R.string.usage_access_explanation), style = MutedStyle)
+        BasicText(stringResource(explanation), style = MutedStyle)
         if (!access) {
             Spacer(Modifier.height(8.dp))
-            TextButton(stringResource(R.string.usage_access_allow), { onAction(SettingsAction.OpenUsageAccess) })
+            TextButton(stringResource(R.string.usage_access_allow), { onAction(allow) })
             // Only where Android may restrict it: an APK install on Android 13+ (#100).
             if (restrictedSettings) {
                 BasicText(stringResource(R.string.notification_access_restricted), style = MutedStyle)

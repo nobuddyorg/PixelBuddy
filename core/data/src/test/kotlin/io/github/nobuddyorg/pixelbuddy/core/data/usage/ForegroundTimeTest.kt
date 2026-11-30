@@ -111,6 +111,20 @@ class ForegroundTimeTest {
     }
 
     @Test
+    fun `the calm world's events change nothing for the limits (#101)`() {
+        // The time limits never ask for them: the apps at the front pause with the screen anyway.
+        val used =
+            time(
+                UsageEvent(at(9), "android", null, Kind.Unlocked),
+                resumed(10),
+                UsageEvent(at(15), "android", null, Kind.ScreenOff),
+                paused(20),
+            )
+
+        assertEquals(minutes("maps" to 10), used)
+    }
+
+    @Test
     fun `other apps and apps not used today are left out`() {
         val used = time(resumed(10, "game"), paused(50, "game"), resumed(60), paused(61), packages = setOf("maps", "x"))
 

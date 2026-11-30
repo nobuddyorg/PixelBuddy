@@ -287,6 +287,23 @@ class SettingsRepositoryTest {
         }
 
     @Test
+    fun `the pixel world is observed on its own`() =
+        runTest {
+            val job = Job()
+            val settings = open(job)
+
+            settings.world.test {
+                assertEquals(WorldSettings(), awaitItem())
+                settings.update { it.copy(world = it.world.copy(habits = true)) }
+                assertTrue(awaitItem().habits)
+                // An unchanged world doesn't emit again (#101).
+                settings.addFavorite(bahn)
+                expectNoEvents()
+            }
+            job.cancel()
+        }
+
+    @Test
     fun `the setup starts at the home app and its steps go both ways`() =
         runTest {
             val job = Job()

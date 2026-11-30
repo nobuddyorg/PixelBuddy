@@ -92,7 +92,8 @@ class MovingSkyBenchmark {
         val x = device.displayWidth * 3 / 5
         val y = device.displayHeight * 4 / 5
         device.swipe(x, y, x, y, LONG_PRESS_STEPS)
-        checkNotNull(device.wait(Until.findObject(By.text("Colours & effects")), TIMEOUT_MS)) {
+        // The moving sky lives with the pixel world (#101).
+        checkNotNull(device.wait(Until.findObject(By.text("Pixel world")), TIMEOUT_MS)) {
             "the settings didn't open"
         }.click()
         device.wait(Until.hasObject(By.text("Movement")), TIMEOUT_MS)

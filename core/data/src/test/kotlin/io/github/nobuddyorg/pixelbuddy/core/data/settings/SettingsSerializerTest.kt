@@ -17,6 +17,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Test
 import java.io.ByteArrayOutputStream
+import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -53,6 +54,7 @@ class SettingsSerializerTest {
                             session = FocusSession(1_000, 2_500_000),
                             scheduleOffUntil = 3_000_000,
                         ),
+                    world = WorldSettings(enabled = false, habits = true, goalMinutes = 90, notifications = true),
                     weather =
                         WeatherSettings(
                             enabled = true,
@@ -129,6 +131,36 @@ class SettingsSerializerTest {
             val newer = serializer.read("""{"version":1,"timeLimits":{"enabled":true,"atLimit":"Block"}}""")
             assertEquals(TimeLimitSettings(enabled = true, atLimit = LimitAction.Ask), newer.timeLimits)
         }
+
+    @Test
+    fun `the pixel world is on but reacts to nothing by default, also in files from before #101`() =
+        runTest {
+            val serializer = SettingsSerializer()
+            val old = serializer.read("""{"version":1,"appearance":{"movingSky":{"mode":"Calm"}}}""")
+
+            // A moving sky chosen before #101 keeps showing: the world only gates it.
+            assertEquals(WorldSettings(), old.world)
+            assertTrue(old.world.enabled)
+            assertFalse(old.world.habits)
+            assertFalse(old.world.notifications)
+            assertEquals(120, old.world.goalMinutes)
+            assertEquals(MovingSkyMode.Calm, old.appearance.movingSky.mode)
+            // What a newer version adds to it is ignored.
+            val newer = serializer.read("""{"version":1,"world":{"habits":true,"sounds":"chime"}}""")
+            assertEquals(WorldSettings(habits = true), newer.world)
+        }
+
+    @Test
+    fun `the daily goal is kept between half an hour and eight hours, the sky reacts only with the world on`() {
+        assertEquals(Duration.ofHours(2), WorldSettings().goal)
+        assertEquals(Duration.ofMinutes(30), WorldSettings(goalMinutes = 0).goal)
+        assertEquals(Duration.ofHours(8), WorldSettings(goalMinutes = 10_000).goal)
+        assertEquals(Duration.ofMinutes(90), WorldSettings(goalMinutes = 90).goal)
+
+        assertFalse(WorldSettings().reacts)
+        assertTrue(WorldSettings(habits = true).reacts)
+        assertFalse(WorldSettings(enabled = false, habits = true).reacts)
+    }
 
     @Test
     fun `focus mode is off by default, also in files from before #95, its behaviour stored by name`() =
