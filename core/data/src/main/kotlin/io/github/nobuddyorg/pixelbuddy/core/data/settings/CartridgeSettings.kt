@@ -33,8 +33,8 @@ enum class CartridgePart {
  * Cartridges (#102): saved setups, like a game save, that change parts of home at once. Putting one in writes its
  * parts into the settings, so everything else reads the settings as always; what they replaced is kept as the [usual]
  * setup and comes back when it is ejected. What changes of its parts while it is in is saved into it when it comes out.
- * None until the user makes one, so nothing changes before. NFC tags, Wi-Fi and places that put one in by themselves
- * come later, each a property with a default here.
+ * None until the user makes one, so nothing changes before. A tap on one of its NFC tags puts one in too; Wi-Fi and
+ * places that put one in by themselves come later, each a property with a default here.
  */
 @Serializable
 data class CartridgeSettings(
@@ -93,6 +93,10 @@ data class CartridgeSettings(
     fun withCartridge(cartridge: Cartridge): CartridgeSettings =
         copy(list = list.map { if (it.id == cartridge.id) cartridge else it })
 
+    /** The cartridge [id] has an NFC tag now. */
+    fun withNfcTag(id: String): CartridgeSettings =
+        copy(list = list.map { if (it.id == id && id.isNotEmpty()) it.copy(nfcTag = true) else it })
+
     /** Without [apps] (they were uninstalled), in every cartridge and in the usual setup. */
     fun withoutApps(apps: Set<AppKey>): CartridgeSettings {
         if (appKeys.none { it in apps }) return this
@@ -111,10 +115,15 @@ data class CartridgeSettings(
 /** One saved setup (#102): its [name] and what it puts in. */
 @Serializable
 data class Cartridge(
-    /** [ID_LENGTH] random hex characters, so a tag that puts it in can hold it later. Empty only in a damaged file. */
+    /** [ID_LENGTH] random hex characters, all its NFC tags hold of it. Empty only in a damaged file. */
     val id: String = "",
     val name: String = "",
     val content: CartridgeContent = CartridgeContent(),
+    /**
+     * An NFC tag was written for it, so the settings can say so. Reading one doesn't need it: any tag with its id puts
+     * it in, also one written on another phone before an import.
+     */
+    val nfcTag: Boolean = false,
 ) {
     /** What it changes. */
     val parts: Set<CartridgePart> get() = content.parts

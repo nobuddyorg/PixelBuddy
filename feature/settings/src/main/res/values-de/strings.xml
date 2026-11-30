@@ -275,6 +275,26 @@
     <string name="cartridge_delete_text">Die Kassette und was sie gespeichert hat, sind weg. Steckt sie gerade, kommt zuerst deine gewohnte Einrichtung zurück.</string>
     <string name="cartridge_delete_confirm">Löschen</string>
     <string name="cartridge_delete_cancel">Behalten</string>
+    <string name="cartridge_triggers">Von selbst einlegen</string>
+    <string name="cartridge_triggers_text">Eine Kassette, die du von Hand einlegst, bleibt, bis ein NFC-Tag eine andere einlegt.</string>
+    <string name="cartridge_nfc">NFC-Tag</string>
+    <string name="cartridge_nfc_text">Halte das entsperrte Telefon an ihren NFC-Tag, um diese Kassette einzulegen, auch wenn gerade eine andere App offen ist. Der Tag enthält eine Zufallszahl und den Namen PixelBuddy: nicht den Namen der Kassette, nichts über dich.</string>
+    <string name="cartridge_nfc_write">NFC-Tag beschreiben</string>
+    <string name="cartridge_nfc_write_another">Noch einen Tag beschreiben</string>
+    <string name="cartridge_nfc_short">NFC-Tag</string>
+    <string name="cartridge_nfc_off">NFC ist aus: Tags tun nichts, bis es an ist.</string>
+    <string name="cartridge_nfc_turn_on">NFC einschalten</string>
+    <string name="cartridge_nfc_blocked">Android lässt PixelBuddy nicht auf NFC-Tags reagieren.</string>
+    <string name="cartridge_nfc_allow">NFC-Tags erlauben</string>
+    <string name="cartridge_nfc_page">NFC-Tag beschreiben</string>
+    <string name="cartridge_nfc_for">Für %1$s</string>
+    <string name="cartridge_nfc_hold">Halte einen beschreibbaren NFC-Tag, etwa einen Aufkleber, an die Rückseite des Telefons.</string>
+    <string name="cartridge_nfc_written">Fertig: Dieser Tag legt %1$s ein. Du kannst noch einen beschreiben.</string>
+    <string name="cartridge_nfc_read_only">Dieser Tag ist gesperrt und lässt sich nicht beschreiben. Versuche einen anderen.</string>
+    <string name="cartridge_nfc_too_small">Dieser Tag ist zu klein. Versuche einen anderen.</string>
+    <string name="cartridge_nfc_unsupported">Diese Art Tag lässt sich nicht beschreiben. Versuche einen NTAG-Aufkleber.</string>
+    <string name="cartridge_nfc_failed">Das hat nicht geklappt. Halte den Tag ruhig und versuche es noch einmal.</string>
+    <string name="cartridge_nfc_replaces">Was der Tag enthielt, wird durch die Zufallszahl dieser Kassette und den Namen PixelBuddy ersetzt: nicht ihren Namen, nichts über dich.</string>
     <string name="settings_wallpaper">Himmel &amp; Hintergrund</string>
     <string name="settings_about_summary">Version %1$s · Lizenzen · Absturzberichte</string>
 
@@ -301,7 +321,7 @@
     <string name="keywords_launch_pause">Verzögerung, atmen, warten, achtsam, Ablenkung</string>
     <string name="keywords_time_limits">Bildschirmzeit, Nutzung, täglich, Digital Wellbeing, Digitales Wohlbefinden, Minuten, Stunden, Limit, zu viel</string>
     <string name="keywords_focus">Fokus, konzentrieren, Ablenkung, sperren, nicht stören, Arbeit, lernen, Zeitplan, Timer, Countdown</string>
-    <string name="keywords_cartridges">Profil, Slot, Modus, Einrichtung, Voreinstellung, Spielstand, wechseln, tauschen, Arbeit, Nacht, Reise</string>
+    <string name="keywords_cartridges">Profil, Slot, Modus, Einrichtung, Voreinstellung, Spielstand, wechseln, tauschen, Arbeit, Nacht, Reise, NFC, NFC-Tag, Aufkleber</string>
     <string name="keywords_backup">Export, Import, Sicherung, Backup, wiederherstellen, Datei, Google Drive, neues Telefon, umziehen</string>
     <string name="keywords_about">Version, Hilfe, Einrichtung, Lizenzen, Datenschutz, spenden, unterstützen, Kaffee, GitHub, Quellcode</string>
     <string name="keywords_home_app">Startbildschirm, Startbildschirm-App, Standard, Standard-App, Launcher, Home-Taste</string>

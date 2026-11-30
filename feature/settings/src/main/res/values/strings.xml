@@ -294,6 +294,28 @@
     <string name="cartridge_delete_text">The cartridge and what it saved are gone. If it\'s in, your usual setup comes back first.</string>
     <string name="cartridge_delete_confirm">Delete</string>
     <string name="cartridge_delete_cancel">Keep</string>
+    <!-- What else puts a cartridge in, besides by hand (#102). -->
+    <string name="cartridge_triggers">Put it in by itself</string>
+    <string name="cartridge_triggers_text">A cartridge you put in by hand stays until a tag puts in another.</string>
+    <string name="cartridge_nfc">NFC tag</string>
+    <string name="cartridge_nfc_text">Hold the unlocked phone to its tag to put this cartridge in, also while another app is open. The tag holds a random number and PixelBuddy\'s name: not the cartridge\'s name, nothing about you.</string>
+    <string name="cartridge_nfc_write">Write an NFC tag</string>
+    <string name="cartridge_nfc_write_another">Write another tag</string>
+    <!-- In the list of cartridges, after what it changes: "Favorites, Look · NFC tag". -->
+    <string name="cartridge_nfc_short">NFC tag</string>
+    <string name="cartridge_nfc_off">NFC is off: tags do nothing until it\'s on.</string>
+    <string name="cartridge_nfc_turn_on">Turn on NFC</string>
+    <string name="cartridge_nfc_blocked">Android doesn\'t let PixelBuddy react to NFC tags.</string>
+    <string name="cartridge_nfc_allow">Allow NFC tags</string>
+    <string name="cartridge_nfc_page">Write NFC tag</string>
+    <string name="cartridge_nfc_for">For %1$s</string>
+    <string name="cartridge_nfc_hold">Hold a writable NFC tag, such as a sticker, to the back of the phone.</string>
+    <string name="cartridge_nfc_written">Done: this tag puts %1$s in. You can write another one.</string>
+    <string name="cartridge_nfc_read_only">This tag is locked and can\'t be written. Try another one.</string>
+    <string name="cartridge_nfc_too_small">This tag is too small. Try another one.</string>
+    <string name="cartridge_nfc_unsupported">This kind of tag can\'t be written. Try an NTAG sticker.</string>
+    <string name="cartridge_nfc_failed">That didn\'t work. Hold the tag still and try again.</string>
+    <string name="cartridge_nfc_replaces">What the tag held is replaced by this cartridge\'s random number and PixelBuddy\'s name: not the cartridge\'s name, nothing about you.</string>
     <string name="settings_wallpaper">Sky &amp; wallpaper</string>
     <string name="settings_about_summary">Version %1$s · Licences · Crash reports</string>
 
@@ -322,7 +344,7 @@
     <string name="keywords_launch_pause">delay, breathe, wait, mindful, distraction</string>
     <string name="keywords_time_limits">screen time, usage, daily, Digital Wellbeing, minutes, hours, limit, too much</string>
     <string name="keywords_focus">focus, concentrate, distraction, block, do not disturb, work, study, schedule, timer, countdown</string>
-    <string name="keywords_cartridges">profile, slot, mode, setup, preset, game save, switch, swap, work, night, travel</string>
+    <string name="keywords_cartridges">profile, slot, mode, setup, preset, game save, switch, swap, work, night, travel, NFC, tag, sticker</string>
     <string name="keywords_backup">export, import, backup, restore, file, Google Drive, new phone, transfer</string>
     <string name="keywords_about">version, help, setup, licences, licenses, privacy, donate, support, coffee, GitHub, source</string>
     <string name="keywords_home_app">home app, home screen, default launcher, launcher, default app, Home button</string>

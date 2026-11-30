@@ -97,9 +97,12 @@ enum class SettingsPage {
     /** Daily time limits for single apps (#97). */
     TimeLimits,
 
-    /** Cartridges (#102): every cartridge and the slot; from there one cartridge's editor. */
+    /** Cartridges (#102): every cartridge and the slot; from there one cartridge's editor, from that its NFC tag. */
     Cartridges,
     CartridgeEditor,
+
+    /** Writing an NFC tag for the cartridge whose editor is open (#102). */
+    CartridgeTag,
     Backup,
     About,
     Licenses,
@@ -119,6 +122,7 @@ enum class SettingsPage {
                 GroupEditor -> Groups
                 GroupApps -> GroupEditor
                 CartridgeEditor -> Cartridges
+                CartridgeTag -> CartridgeEditor
                 Licenses, CrashReports, Coffee -> About
                 else -> Main
             }
@@ -200,6 +204,8 @@ data class SettingsState(
     val openCartridge: Cartridge? = null,
     /** A new cartridge: its name takes the keyboard, selected, so typing replaces it (#102). */
     val focusCartridgeName: Boolean = false,
+    /** NFC for the cartridges' tags (#102); null on a phone without NFC, where tags aren't offered. */
+    val cartridgeNfc: CartridgeNfcUi? = null,
     /** Groups to suggest from the apps' categories (#91), most apps first; only added with a tap. */
     val groupSuggestions: List<GroupSuggestion> = emptyList(),
 )
@@ -298,6 +304,12 @@ sealed interface SettingsAction {
     data class DeleteCartridge(
         val id: String,
     ) : SettingsAction
+
+    /** Android's NFC settings, to turn NFC on for the cartridges' tags (#102). */
+    data object OpenNfcSettings : SettingsAction
+
+    /** Android 16+: Android's page that lets PixelBuddy react to NFC tags again (#102). */
+    data object AllowNfcTags : SettingsAction
 
     /** Starts a focus of [minutes] now (#95). */
     data class StartFocus(
@@ -655,8 +667,15 @@ private fun PageContent(
                     focusUntil = state.focusUntil,
                     update = update.cartridges(),
                     onAction = onAction,
+                    nfc = state.cartridgeNfc,
                 )
             }
+        }
+
+        SettingsPage.CartridgeTag -> {
+            val cartridge = state.openCartridge
+            val nfc = state.cartridgeNfc
+            if (cartridge != null && nfc != null) CartridgeTagPage(cartridge, nfc, onAction)
         }
 
         SettingsPage.Wallpaper -> {
@@ -740,6 +759,7 @@ internal val SettingsPage.title: Int
             SettingsPage.TimeLimits -> R.string.settings_time_limits
             SettingsPage.Cartridges -> R.string.settings_cartridges
             SettingsPage.CartridgeEditor -> R.string.cartridge_title
+            SettingsPage.CartridgeTag -> R.string.cartridge_nfc_page
             SettingsPage.Backup -> R.string.backup_title
             SettingsPage.About -> R.string.settings_about
             SettingsPage.Licenses -> R.string.licenses

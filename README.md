@@ -87,8 +87,8 @@ as they are. It only replaces the look of the home screen and the app list, and 
   music controls to go straight to their settings.
 - **Cartridges:** saved setups, like a game save, e.g. Work or Night: favorites and hidden apps, look, icon style,
   gestures, focus mode or time limits, whichever you choose. Put one in from the slot under the date and home changes
-  at once; eject it and your usual setup comes back. What you change while one is in stays in it. None until you make
-  one.
+  at once; eject it and your usual setup comes back. What you change while one is in stays in it. Or write it to an NFC
+  sticker for the desk or the nightstand: hold the phone to it and the cartridge goes in. None until you make one.
 - **Extras (all off until you turn them on):** notification dots on the app icons, with the newest in the app's menu,
   music controls, your next calendar event, one widget, double tap to lock the screen, swipe sideways to open an app
   you choose, a short breathing pause before chosen apps open, daily time limits for apps you choose, a focus mode
@@ -203,6 +203,7 @@ The most important gestures:
 | A pixel countdown below the date | Focus mode is on: the apps you chose are hidden, greyed out or ask first until it ends. Started for 25 min to 4 h, or by up to three weekday schedules (opt-in, Settings → Focus mode) |
 | Tap the focus countdown | End focus early, after a 10-second wait you can still call off; long-press it for its settings |
 | A pixel cartridge and a name below the date | The cartridge that is in, or "No cartridge": tap it to put another one in or eject it, long-press it for its settings. Only once you made one (Settings → Cartridges, where the slot can be hidden too) |
+| Hold the phone to a cartridge's NFC tag | Puts that cartridge in, also while another app is open; the phone must be unlocked. Write one with *Write an NFC tag* in the cartridge's settings: any writable sticker works, such as an NTAG213. The tag holds only a random number and PixelBuddy's name. Only on phones with NFC |
 | The sky | Pixel clouds drift, stars twinkle and the moon shows its real phase. Lively, now and then a shooting star, a satellite or an aurora at night, birds and a balloon, blimp or paper plane by day, and a rare UFO that zips away when you tap it; with the weather on, its rain, snow, lightning, fog or a rainbow; and the season's leaves, snowflakes or fireflies. Each can be turned off. Only while you look at home (opt-in, Settings → Pixel world) |
 | Tap the pixel pet (next to ▲ Search) | It says hello: two little hops and a heart, with its name if it has one. It sleeps at night, snacks while the phone charges and gets tired on a low battery; it holds still without animations or in battery saver (opt-in, Settings → Pixel world) |
 | Clouds gather, stars come out | The sky reacts to your day: more and greyer clouds the more you used apps in the last half hour (fewer during focus mode, and for a while after you let an app go at the pause), stars after a calm evening, a storm cloud while a time limit is near, one light cloud past your daily goal. Also without the moving sky, as a still picture (opt-in with usage access, Settings → Pixel world) |
@@ -248,9 +249,9 @@ The APKs here are built and signed by this repository's GitHub workflow from the
 that yourself (see *Advanced* under [Install](#install)).
 
 **What permissions does it need?** Internet and coarse location only for the optional weather, plus a few launcher
-basics (set the wallpaper, open the notification shade, ask to uninstall an app). Optional features like contacts in
-search, notification dots, time limits or the sky that reacts to your day ask only when you turn them on. The full
-list with reasons is in [PRIVACY.md](PRIVACY.md#permissions).
+basics (set the wallpaper, open the notification shade, ask to uninstall an app, NFC for cartridge tags). Optional
+features like contacts in search, notification dots, time limits or the sky that reacts to your day ask only when you
+turn them on. The full list with reasons is in [PRIVACY.md](PRIVACY.md#permissions).
 
 **Music controls or notification dots show nothing?** They need Android's notification access: Settings →
 Notifications & media explains it and, once you agree, opens Android's page for it; home says so below the date while
@@ -266,7 +267,8 @@ their use apart.
 **Will it drain my battery?** No. It runs nothing in the background; weather is only refreshed when the home screen
 opens. The optional moving sky only moves while you look at home, a few steps a second, and stands still in battery
 saver. The pixel pet plays a few seconds of animation when you come home or tap it, then holds still. The sky that
-reacts to your day reads the usage access only while home is visible, every few minutes, and stores nothing.
+reacts to your day reads the usage access only while home is visible, every few minutes, and stores nothing. A
+cartridge's NFC tag needs nothing running either: Android starts PixelBuddy for its own tags.
 
 **Does it change my lock screen?** Only if you choose to use the pixel sky as your lock screen wallpaper.
 

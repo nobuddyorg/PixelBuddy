@@ -443,7 +443,8 @@ class SettingsSerializerTest {
                 Settings(
                     cartridges =
                         CartridgeSettings(
-                            list = listOf(work, Cartridge("00000000000000b2", "Night")),
+                            // One with an NFC tag written (#102).
+                            list = listOf(work, Cartridge("00000000000000b2", "Night", nfcTag = true)),
                             loaded = work.id,
                             applied = setOf("Apps", "Look"),
                             usual = CartridgeContent(apps = CartridgeApps(listOf(maps))),
@@ -478,6 +479,7 @@ class SettingsSerializerTest {
                 )
 
             val work = settings.cartridges.current!!
+            assertFalse(work.nfcTag)
             assertEquals(CartridgeLook(), work.content.look)
             assertEquals(setOf(CartridgePart.Look), work.parts)
             assertEquals(setOf(CartridgePart.Look), settings.cartridges.appliedParts)

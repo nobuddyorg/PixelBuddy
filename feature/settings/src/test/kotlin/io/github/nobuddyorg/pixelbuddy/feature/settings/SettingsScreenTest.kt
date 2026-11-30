@@ -62,6 +62,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarEvent
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarInfo
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarSource
+import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.NfcState
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReport
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReportStore
 import io.github.nobuddyorg.pixelbuddy.core.data.donations.Coffee
@@ -3044,6 +3045,8 @@ class SettingsScreenTest {
         SettingsState(
             appVersion = "1.2.3",
             openCartridge = sampleWork,
+            // A phone with NFC (#102), so the cartridge's editor shows its tag and the tag's page is there.
+            cartridgeNfc = CartridgeNfcUi(NfcState.On),
             settings =
                 Settings(
                     cartridges =

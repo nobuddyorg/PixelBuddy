@@ -77,6 +77,7 @@ class SettingsActivity : ComponentActivity() {
                     donations = donations,
                     appUsage = container.appUsage,
                     homeApp = homeApp,
+                    cartridgeTags = container.cartridgeTags,
                     onRunSetup = {
                         lifecycleScope.launch {
                             // Stored first, then home shows the setup.
