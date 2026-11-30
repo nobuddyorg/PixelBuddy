@@ -142,6 +142,21 @@ class SettingsMenuTest {
     }
 
     @Test
+    fun `app groups are found by their words and their settings (#91)`() {
+        assertEquals(SettingsPage.Groups, find("folders").single().page)
+        val placement = find("where groups show").first()
+        assertEquals(SettingsPage.Groups, placement.page)
+        assertEquals("Home screen · App groups", placement.path)
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `in German app groups are found by German words`() {
+        assertEquals(SettingsPage.Groups, find("Ordner").first().page)
+        assertEquals(SettingsPage.Groups, find("Gruppen").first().page)
+    }
+
+    @Test
     @Config(qualifiers = "+de")
     fun `in German focus mode is found by German words`() {
         assertEquals(SettingsPage.Focus, find("Ablenkung").first { it.page == SettingsPage.Focus }.page)

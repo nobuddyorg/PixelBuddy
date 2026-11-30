@@ -64,6 +64,8 @@ class SettingsActivity : ComponentActivity() {
                         }
                     },
                     editIconOf = intent.getStringExtra(EXTRA_EDIT_ICON),
+                    editGroupOf = intent.getStringExtra(EXTRA_EDIT_GROUP),
+                    newGroupWith = intent.getStringExtra(EXTRA_NEW_GROUP_WITH),
                     onDone = ::finish,
                     startPage = startPage(intent),
                     screenLock = LockService,
@@ -95,6 +97,12 @@ class SettingsActivity : ComponentActivity() {
     companion object {
         /** Key id of an app whose icon editor opens right away (from home's long-press menu). */
         const val EXTRA_EDIT_ICON = "io.github.nobuddyorg.pixelbuddy.EDIT_ICON"
+
+        /** Id of a group whose editor opens right away (#91): a long press on it on home. */
+        const val EXTRA_EDIT_GROUP = "io.github.nobuddyorg.pixelbuddy.EDIT_GROUP"
+
+        /** Key id of an app that a new group holds, whose editor opens right away (#91): from the app's menu. */
+        const val EXTRA_NEW_GROUP_WITH = "io.github.nobuddyorg.pixelbuddy.NEW_GROUP_WITH"
 
         /**
          * The [SettingsPage] (by name) to open at: the page of what was long-pressed on home (#105), or the page of

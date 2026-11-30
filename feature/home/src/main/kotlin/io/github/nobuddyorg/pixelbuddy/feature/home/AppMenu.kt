@@ -18,6 +18,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -39,6 +43,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcuts
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
@@ -93,6 +98,17 @@ sealed interface AppAction {
         val label: String?,
     ) : AppAction
 
+    /** Puts the app into the group [groupId] (#91), out of any other; null takes it out of its group. */
+    data class SetGroup(
+        override val app: LauncherApp,
+        val groupId: String?,
+    ) : AppAction
+
+    /** Starts a new group holding the app, in the settings, where it gets its name (#91). */
+    data class NewGroup(
+        override val app: LauncherApp,
+    ) : AppAction
+
     /** [app] opens from home only after a short pause from now on (#98), or again at once if not [on]. */
     data class SetLaunchPause(
         override val app: LauncherApp,
@@ -129,7 +145,8 @@ internal data class FavoritePosition(
  * place among the favorites, or null if it is none. The app's newest notification comes first (#92), then its
  * [shortcuts] (null while loading), each with its [shortcutIcon]. Back or a tap outside closes it; so does opening
  * the notification, while dismissing it keeps the menu open for the next one. Where it is taller than the screen,
- * e.g. with four shortcuts and the largest font, it scrolls.
+ * e.g. with four shortcuts and the largest font, it scrolls. "Add to group" (#91), or "Change group" with the app's
+ * [group] under it, turns the same menu into a choice of the other [groups], taking it out of its own and a new one.
  */
 @Composable
 internal fun AppMenu(
@@ -147,7 +164,12 @@ internal fun AppMenu(
     notifications: List<AppNotification> = emptyList(),
     /** Opening one carries [app]: it opens like the app's shortcuts, after the app's pause if it has one (#98). */
     onNotification: (NotificationAction) -> Unit = {},
+    /** Every group (#91), by name, also empty ones, and the one the app is in, if any. */
+    groups: List<HomeGroup> = emptyList(),
+    group: HomeGroup? = null,
 ) {
+    // Choosing the app's group (#91), in place of the menu's entries.
+    var choosingGroup by remember { mutableStateOf(false) }
     Popup(
         popupPositionProvider = BelowOrAboveAnchor,
         onDismissRequest = onDismiss,
@@ -173,6 +195,10 @@ internal fun AppMenu(
                 maxLines = 1,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
+            if (choosingGroup) {
+                GroupChoice(app, groups, group, pick)
+                return@Column
+            }
             if (notifications.isNotEmpty()) {
                 NotificationPreview(
                     app,
@@ -225,6 +251,11 @@ internal fun AppMenu(
                 }
                 MenuItem(stringResource(R.string.home_menu_remove_favorite)) { pick(AppAction.RemoveFavorite(app)) }
             }
+            // A hidden app keeps its group but shows in none, so its group is chosen once it shows again.
+            if (!hidden) {
+                val choose = if (group == null) R.string.home_menu_add_to_group else R.string.home_menu_change_group
+                MenuItem(stringResource(choose), detail = group?.name) { choosingGroup = true }
+            }
             MenuItem(stringResource(R.string.home_menu_edit_icon)) { pick(AppAction.EditIcon(app)) }
             MenuItem(stringResource(R.string.home_menu_rename)) { pick(AppAction.Rename(app)) }
             MenuItem(stringResource(if (pause) R.string.home_menu_no_pause else R.string.home_menu_pause)) {
@@ -237,6 +268,28 @@ internal fun AppMenu(
             }
         }
     }
+}
+
+/**
+ * The groups [app] can go into (#91), every one but its own [group], by name; then taking it out of its own, and a new
+ * group, which opens in the settings for its name.
+ */
+@Composable
+private fun GroupChoice(
+    app: LauncherApp,
+    groups: List<HomeGroup>,
+    group: HomeGroup?,
+    pick: (AppAction) -> Unit,
+) {
+    groups.filter { it.id != group?.id }.forEach { other ->
+        MenuItem(other.name) { pick(AppAction.SetGroup(app, other.id)) }
+    }
+    if (group != null) {
+        MenuItem(stringResource(R.string.home_menu_remove_from_group, group.name)) {
+            pick(AppAction.SetGroup(app, null))
+        }
+    }
+    MenuItem(stringResource(R.string.home_menu_new_group)) { pick(AppAction.NewGroup(app)) }
 }
 
 /**

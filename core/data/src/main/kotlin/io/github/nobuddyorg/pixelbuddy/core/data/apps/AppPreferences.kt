@@ -15,7 +15,7 @@ interface PerAppData {
     suspend fun forget(apps: Set<AppKey>)
 }
 
-/** The stored choices [AppRepository] needs: favorites, hidden apps, names and the cleanup after uninstalls. */
+/** The stored choices [AppRepository] needs: favorites, hidden apps, names, groups and the cleanup after uninstalls. */
 interface AppPreferences : PerAppData {
     /** Favorites in the user's order. */
     val favorites: Flow<List<AppKey>>
@@ -24,6 +24,9 @@ interface AppPreferences : PerAppData {
 
     /** Names the user gave apps (#99), shown instead of their own. */
     val labels: Flow<Map<AppKey, String>> get() = flowOf(emptyMap())
+
+    /** The app groups (#91) and where they show. */
+    val groups: Flow<GroupSettings> get() = flowOf(GroupSettings())
 
     /** Every app the stored settings refer to, except apps still waiting to be installed. */
     override suspend fun storedApps(): Set<AppKey>

@@ -17,7 +17,8 @@ import java.util.Locale
 
 /**
  * What home shows: favorites in the user's order and all apps sorted, both without hidden apps. The [hidden] ones
- * are only found by the search.
+ * are only found by the search. The list of all apps is [sections], with the groups (#91); [apps] are every app home
+ * shows, also those only in a group, for the search and the settings.
  */
 data class HomeApps(
     val favorites: List<LauncherApp> = emptyList(),
@@ -25,8 +26,15 @@ data class HomeApps(
     val hidden: List<AppListEntry> = emptyList(),
     /** The last app started (#69), unless it is hidden or gone. */
     val last: LauncherApp? = null,
+    /** Every group (#91), by name, with the apps it shows; empty ones too, for the long-press menu's group picker. */
+    val groups: List<HomeGroup> = emptyList(),
+    /** The list of all apps (#91): its sections in order, with their apps and groups. */
+    val sections: List<ListSection> = ListSection.of(apps),
 ) {
-    /** Home without [apps]: not among the favorites, the list, the hidden ones or as the last app (#95). */
+    /**
+     * Home without [apps]: not among the favorites, the list, the hidden ones, in a group or as the last app (#95). A
+     * group without any app left isn't shown, as if it had none.
+     */
     fun without(apps: Set<AppKey>): HomeApps {
         if (apps.isEmpty()) return this
         return HomeApps(
@@ -34,14 +42,16 @@ data class HomeApps(
             apps = this.apps.filterNot { it.app.key in apps },
             hidden = hidden.filterNot { it.app.key in apps },
             last = last?.takeUnless { it.key in apps },
+            groups = groups.map { it.without(apps) },
+            sections = sections.mapNotNull { it.without(apps) },
         )
     }
 }
 
 /**
- * All launchable apps, sorted and live-updated, combined with the user's favorites, hidden apps and the names the
- * user gave apps (#99): everything that gets an app from here (home, the search, the settings) shows those names
- * and sorts by them.
+ * All launchable apps, sorted and live-updated, combined with the user's favorites, hidden apps, groups (#91) and the
+ * names the user gave apps (#99): everything that gets an app from here (home, the search, the settings) shows those
+ * names and sorts by them, in groups too.
  */
 class AppRepository(
     private val source: AppSource,
@@ -78,14 +88,25 @@ class AppRepository(
 
     /** Home content. Collect only while home is visible. */
     val home: Flow<HomeApps> =
-        combine(installed, preferences.favorites, preferences.hidden, history.last) { apps, favorites, hidden, last ->
+        combine(
+            installed,
+            preferences.favorites,
+            preferences.hidden,
+            history.last,
+            preferences.groups,
+        ) { apps, favorites, hidden, last, groupSettings ->
             val (hiddenApps, visible) = apps.partition { it.app.key in hidden }
             val byKey = visible.associateBy { it.app.key }
+            // A hidden app keeps its group but isn't shown in it, like everywhere else on home.
+            val sorter = AppSorter(locale())
+            val groups = HomeList.groups(visible, groupSettings, sorter)
             HomeApps(
                 favorites = favorites.mapNotNull { byKey[it]?.app },
                 apps = visible,
                 hidden = hiddenApps,
                 last = last?.let { byKey[it]?.app },
+                groups = groups,
+                sections = HomeList.arrange(visible, groups, groupSettings, sorter),
             )
         }.distinctUntilChanged()
 
@@ -96,8 +117,9 @@ class AppRepository(
         }.distinctUntilChanged()
 
     /**
-     * Drops stored entries (favorites, hidden apps, overrides, names, launch counts) of uninstalled apps. Only apps
-     * that are really gone count: not ones on a paused work profile, still being restored, or on unmounted storage.
+     * Drops stored entries (favorites, hidden apps, groups, overrides, names, launch counts) of uninstalled apps. Only
+     * apps that are really gone count: not ones on a paused work profile, still being restored, or on unmounted
+     * storage.
      */
     private suspend fun forgetRemoved(apps: List<LauncherApp>) {
         val present = apps.mapTo(HashSet()) { it.key }

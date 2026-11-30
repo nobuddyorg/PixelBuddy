@@ -15,6 +15,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.contacts.Contact
 import io.github.nobuddyorg.pixelbuddy.core.data.contacts.ContactSource
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelSymbol
 import io.github.nobuddyorg.pixelbuddy.core.search.AppSearch
 import kotlinx.coroutines.delay
 

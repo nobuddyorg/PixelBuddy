@@ -64,6 +64,8 @@ class MainActivity : ComponentActivity() {
                             weather = container.weatherRepository,
                             appearance = appearance,
                             onEditIcon = { app -> openSettings(editIconOf = app.key.id) },
+                            onEditGroup = { id -> openSettings(editIconOf = null, editGroupOf = id) },
+                            onNewGroup = { app -> openSettings(editIconOf = null, newGroupWith = app.key.id) },
                             screenLock = LockService,
                             appNotifications = NotificationService,
                             onOpenSettingsAt = { at -> openSettings(editIconOf = null, page = at.page) },
@@ -116,16 +118,21 @@ class MainActivity : ComponentActivity() {
     private fun openSettings() = openSettings(editIconOf = null)
 
     /**
-     * The settings; at [page] if given, e.g. from a long press on the clock (#105) or an access hint (#100, #97).
+     * The settings; at [page] if given, e.g. from a long press on the clock (#105) or an access hint (#100, #97); at a
+     * group's editor (#91) for [editGroupOf], or a new one with the app [newGroupWith].
      */
     private fun openSettings(
         editIconOf: String?,
         page: SettingsPage? = null,
+        editGroupOf: String? = null,
+        newGroupWith: String? = null,
     ) {
         startActivity(
             Intent(this, SettingsActivity::class.java).apply {
                 if (editIconOf != null) putExtra(SettingsActivity.EXTRA_EDIT_ICON, editIconOf)
                 if (page != null) putExtra(SettingsActivity.EXTRA_PAGE, page.name)
+                if (editGroupOf != null) putExtra(SettingsActivity.EXTRA_EDIT_GROUP, editGroupOf)
+                if (newGroupWith != null) putExtra(SettingsActivity.EXTRA_NEW_GROUP_WITH, newGroupWith)
             },
         )
     }

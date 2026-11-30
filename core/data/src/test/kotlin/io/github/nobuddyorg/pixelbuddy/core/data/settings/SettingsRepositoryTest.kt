@@ -2,7 +2,9 @@ package io.github.nobuddyorg.pixelbuddy.core.data.settings
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconLayer
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import kotlinx.coroutines.Job
@@ -125,9 +127,12 @@ class SettingsRepositoryTest {
             settings.update { it.withTimeLimit(limited, 30).withTimeLimit(zug, 60) }
             val focusing = key("focusing")
             settings.updateFocus { it.withApp(focusing, on = true).withApp(zug, on = true) }
-            assertEquals(setOf(maps, zug, bahn, renamed, paused, limited, focusing), settings.storedApps())
+            val grouped = key("grouped")
+            val travel = AppGroup("travel", "Travel", apps = listOf(grouped, zug))
+            settings.update { it.withGroups { g -> g.withGroup(travel) } }
+            assertEquals(setOf(maps, zug, bahn, renamed, paused, limited, focusing, grouped), settings.storedApps())
 
-            settings.forget(setOf(maps, bahn, renamed, paused, limited, focusing))
+            settings.forget(setOf(maps, bahn, renamed, paused, limited, focusing, grouped))
             settings.forget(emptySet())
 
             val after = settings.settings.first()
@@ -138,6 +143,8 @@ class SettingsRepositoryTest {
             assertEquals(setOf(zug), after.launchPause.apps)
             assertEquals(listOf(AppLimit(zug, 60)), after.timeLimits.limits)
             assertEquals(setOf(zug), after.focus.apps)
+            // The group stays, with the apps still there (#91).
+            assertEquals(listOf(zug), after.groups.group("travel")?.apps)
             assertEquals(null, after.weather.tapApp)
             // The swipe still opens an app, but none: home says so (#96). The double tap's app is still there.
             assertEquals(GestureAction.App, after.gestures.swipeLeft)
@@ -235,6 +242,27 @@ class SettingsRepositoryTest {
                 assertEquals(Gestures(), awaitItem())
                 settings.update { it.copy(gestures = Gestures(swipeUp = GestureAction.Nothing)) }
                 assertEquals(GestureAction.Nothing, awaitItem().swipeUp)
+            }
+            job.cancel()
+        }
+
+    @Test
+    fun `apps go into a group and out again, and the groups are observed on their own (#91)`() =
+        runTest {
+            val job = Job()
+            val settings = open(job)
+
+            settings.groups.test {
+                assertEquals(GroupSettings(), awaitItem())
+                settings.update { it.withGroups { g -> g.withGroup(AppGroup("travel", "Travel")) } }
+                assertEquals(listOf("travel"), awaitItem().groups.map { it.id })
+                settings.setGroup(maps, "travel")
+                assertEquals(listOf(maps), awaitItem().group("travel")?.apps)
+                // Hidden, it keeps its group, for when it shows again.
+                settings.hide(maps)
+                expectNoEvents()
+                settings.setGroup(maps, null)
+                assertEquals(emptyList(), awaitItem().group("travel")?.apps)
             }
             job.cancel()
         }

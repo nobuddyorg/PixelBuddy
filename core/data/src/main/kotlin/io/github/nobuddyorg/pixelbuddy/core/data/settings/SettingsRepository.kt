@@ -5,6 +5,7 @@ import androidx.datastore.core.FileStorage
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppPreferences
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -21,6 +22,8 @@ class SettingsRepository(
     override val favorites: Flow<List<AppKey>> = settings.map { it.favorites }.distinctUntilChanged()
 
     override val hidden: Flow<Set<AppKey>> = settings.map { it.hidden }.distinctUntilChanged()
+
+    override val groups: Flow<GroupSettings> = settings.map { it.groups }.distinctUntilChanged()
 
     /** Cleaned again, so names from an imported file (#21) can't break home. */
     override val labels: Flow<Map<AppKey, String>> =
@@ -87,6 +90,14 @@ class SettingsRepository(
         update { it.withShown(app) }
     }
 
+    /** Puts [app] into group [id] (#91), out of any other; null takes it out of its group. */
+    suspend fun setGroup(
+        app: AppKey,
+        id: String?,
+    ) {
+        update { it.withGroups { groups -> groups.withApp(app, id) } }
+    }
+
     /** Gives [app] its own name (#99); null goes back to the app's own. */
     suspend fun rename(
         app: AppKey,
@@ -116,6 +127,7 @@ class SettingsRepository(
             s.copy(
                 favorites = s.favorites - apps,
                 hidden = s.hidden - apps,
+                groups = s.groups.withoutApps(apps),
                 iconOverrides = s.iconOverrides.filterNot { it.app in apps },
                 labels = s.labels.filterNot { it.app in apps },
                 weather = if (s.weather.tapApp in apps) s.weather.copy(tapApp = null) else s.weather,

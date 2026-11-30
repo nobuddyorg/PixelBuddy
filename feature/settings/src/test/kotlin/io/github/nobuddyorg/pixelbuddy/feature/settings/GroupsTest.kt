@@ -1,0 +1,376 @@
+package io.github.nobuddyorg.pixelbuddy.feature.settings
+
+import android.content.ComponentName
+import android.os.Process
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
+import androidx.test.espresso.Espresso
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupPlacement
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
+import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReportStore
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertEquals
+
+private fun launcherApp(
+    label: String,
+    work: Boolean = false,
+): LauncherApp {
+    val pkg = "pkg." + label.lowercase()
+    return LauncherApp(
+        key = AppKey(pkg, "$pkg.Main", if (work) 10 else 0),
+        label = label,
+        component = ComponentName(pkg, "$pkg.Main"),
+        user = Process.myUserHandle(),
+        isMainProfile = !work,
+    )
+}
+
+/** Settings → App groups (#91). */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-420dpi")
+class GroupsTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val chess = launcherApp("Chess")
+    private val maps = launcherApp("Maps")
+    private val signal = launcherApp("Signal")
+    private val teams = launcherApp("Teams", work = true)
+    private val bloat = launcherApp("Bloat")
+
+    private val chats = AppGroup("chats", "Chats", GroupIcon.Chat, listOf(signal.key, maps.key))
+    private val games = AppGroup("games", "Spiele", GroupIcon.Games, listOf(chess.key))
+
+    private val settings = MutableStateFlow(Settings())
+    private val groups get() = settings.value.groups
+    private var done = 0
+
+    private fun groups(vararg groups: AppGroup) {
+        settings.value = settings.value.withGroups { GroupSettings(groups.toList()) }
+    }
+
+    private fun showRoute(
+        editGroupOf: String? = null,
+        newGroupWith: String? = null,
+    ) = compose.setContent {
+        SettingsRoute(
+            store = CrashReportStore(folder.root),
+            appVersion = "1.2.3",
+            settings = settings,
+            onUpdate = { change -> settings.value = change(settings.value) },
+            hiddenApps = flowOf(listOf(bloat)),
+            apps = flowOf(listOf(chess, maps, signal, teams)),
+            ioDispatcher = Dispatchers.Unconfined,
+            editGroupOf = editGroupOf,
+            newGroupWith = newGroupWith,
+            onDone = { done++ },
+        )
+    }
+
+    private fun open(title: String) = compose.onNodeWithText(title).performScrollTo().performClick()
+
+    private fun nameField() = compose.onNode(hasSetTextAction() and hasContentDescription("Group name"))
+
+    private fun assertName(name: String) =
+        nameField().assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(name)))
+
+    /** The main page's row for the groups says [summary]. */
+    private fun assertRow(summary: String) {
+        compose.onNodeWithText("App groups").performScrollTo()
+        assertEquals(
+            listOf("App groups", summary),
+            compose
+                .onNode(hasText("App groups") and hasClickAction())
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.Text]
+                .map { it.text },
+        )
+    }
+
+    /** Lets the name typed be stored, once typing pauses. */
+    private fun pause() {
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `no groups at first, a new one opens its editor with its name selected, stored once typing pauses`() {
+        showRoute()
+        assertRow("None yet")
+        open("App groups")
+        compose.onNodeWithText("No groups yet.").assertIsDisplayed()
+
+        compose.onNodeWithText("► New group").performScrollTo().performClick()
+
+        compose.onNodeWithText("Edit group").assertIsDisplayed()
+        nameField()
+            .assertIsFocused()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.TextSelectionRange, TextRange(0, 9)))
+        assertName("New group")
+        assertEquals(listOf("New group"), groups.groups.map { it.name })
+        assertEquals(emptyList(), groups.groups.single().apps)
+        compose.onNodeWithText("No apps yet.").assertIsDisplayed()
+
+        compose.mainClock.autoAdvance = false
+        nameField().performTextReplacement("Spiele")
+        compose.mainClock.advanceTimeBy(100)
+        // Not a write per letter.
+        assertEquals("New group", groups.groups.single().name)
+        pause()
+        assertEquals("Spiele", groups.groups.single().name)
+        compose.mainClock.autoAdvance = true
+
+        Espresso.pressBack()
+        compose.onNodeWithText("Spiele").assertIsDisplayed()
+        compose.onNodeWithText("0 apps").assertIsDisplayed()
+        Espresso.pressBack()
+        assertRow("1 group")
+    }
+
+    @Test
+    fun `leaving the editor stores the name typed last, a blank one keeps the name it has`() {
+        groups(games)
+        showRoute()
+        open("App groups")
+        open("Spiele")
+        nameField().assertIsDisplayed()
+        assertName("Spiele")
+
+        nameField().performTextReplacement("  Games  ")
+        compose.onNodeWithText("◄ Back").performClick()
+        assertEquals("Games", groups.group("games")?.name)
+
+        open("Games")
+        nameField().performTextClearance()
+        compose.onNodeWithText("Group name").assertIsDisplayed()
+        Espresso.pressBack()
+        pause()
+        assertEquals("Games", groups.group("games")?.name)
+    }
+
+    @Test
+    fun `a symbol is chosen from the pixel symbols`() {
+        groups(games)
+        showRoute()
+        open("App groups")
+        open("Spiele")
+
+        compose.onNodeWithContentDescription("Games").assertIsSelected()
+        compose.onNodeWithContentDescription("Health").performScrollTo().performClick()
+
+        assertEquals(GroupIcon.Health, groups.group("games")?.icon)
+        compose.onNodeWithContentDescription("Health").assertIsSelected()
+    }
+
+    @Test
+    fun `apps are added and moved from another group, taken out by their switch or ✕`() {
+        groups(chats, games)
+        showRoute()
+        open("App groups")
+        // By name, with the apps they hold.
+        compose.onNodeWithText("2 apps").assertIsDisplayed()
+        compose.onNodeWithText("1 app").assertIsDisplayed()
+        open("Spiele")
+        open("► Add or remove apps")
+
+        compose.onNodeWithText("Apps in the group").assertIsDisplayed()
+        // Hidden and work apps too; one in another group says which.
+        compose.onNodeWithText("Chess").assertIsOn()
+        compose.onNodeWithText("Bloat").assertIsOff()
+        compose.onNodeWithText("Teams (work)").assertIsOff()
+        compose.onNode(hasText("Maps") and hasText("In Chats")).assertIsOff()
+        compose.onNodeWithText("Maps").performClick()
+        compose.onNodeWithText("Teams (work)").performScrollTo().performClick()
+
+        assertEquals(listOf(chess.key, maps.key, teams.key), groups.group("games")?.apps)
+        assertEquals(listOf(signal.key), groups.group("chats")?.apps)
+        compose.onNodeWithText("Maps").assertIsOn()
+        compose.onNodeWithText("Chess").performClick()
+        assertEquals(listOf(maps.key, teams.key), groups.group("games")?.apps)
+
+        Espresso.pressBack()
+        compose.onNodeWithText("Edit group").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Remove Teams (work) from the group").performScrollTo().performClick()
+        assertEquals(listOf(maps.key), groups.group("games")?.apps)
+    }
+
+    @Test
+    fun `deleting a group asks first, Keep keeps it, its apps stay`() {
+        groups(chats, games)
+        showRoute()
+        open("App groups")
+        open("Chats")
+
+        open("► Delete group")
+        compose.onNodeWithText("Delete Chats?").assertIsDisplayed()
+        compose.onNodeWithText("Its apps stay installed and go back to the list.").assertIsDisplayed()
+        compose.onNodeWithText("► Keep").performClick()
+        assertEquals(2, groups.groups.size)
+        // Back while it asks is "Keep" too.
+        open("► Delete group")
+        Espresso.pressBack()
+        compose.onNodeWithText("Delete Chats?").assertDoesNotExist()
+        compose.onNodeWithText("Edit group").assertIsDisplayed()
+
+        open("► Delete group")
+        compose.onNodeWithText("► Delete").performClick()
+
+        assertEquals(listOf("games"), groups.groups.map { it.id })
+        compose.onNodeWithText("Your groups".uppercase()).assertIsDisplayed()
+        compose.onNodeWithText("Chats").assertDoesNotExist()
+    }
+
+    @Test
+    fun `where the groups show and whether their apps stay in the list are set for all`() {
+        groups(chats)
+        showRoute()
+        open("App groups")
+
+        compose.onNodeWithText("At the top").assertIsSelected()
+        compose.onNodeWithText("A–Z with the apps").performScrollTo().performClick()
+        compose
+            .onNodeWithText("Grouped apps in the list too")
+            .performScrollTo()
+            .assertIsOff()
+            .performClick()
+
+        assertEquals(GroupPlacement.Sorted, groups.placement)
+        assertEquals(true, groups.appsInList)
+        compose.onNodeWithText("Grouped apps in the list too").assertIsOn()
+    }
+
+    @Test
+    fun `opened from a group on home, its editor shows at once and Back goes back home`() {
+        groups(chats, games)
+        showRoute(editGroupOf = "chats")
+
+        assertName("Chats")
+        compose.onNodeWithText("Maps").assertIsDisplayed()
+        // Its apps' page and back stay in the settings.
+        open("► Add or remove apps")
+        compose.onNodeWithText("◄ Back").performClick()
+        assertEquals(0, done)
+        nameField().performTextReplacement("Talk")
+
+        compose.onNodeWithText("◄ Back").performClick()
+
+        assertEquals(1, done)
+        assertEquals("Talk", groups.group("chats")?.name)
+    }
+
+    @Test
+    fun `a group gone meanwhile goes back home at once`() {
+        groups(games)
+        showRoute(editGroupOf = "chats")
+        compose.waitForIdle()
+
+        assertEquals(1, done)
+    }
+
+    @Test
+    fun `from an app's menu, one new group holds the app, its name ready to type`() {
+        groups(chats)
+        showRoute(newGroupWith = chess.key.id)
+        compose.waitForIdle()
+
+        nameField().assertIsFocused()
+        assertName("New group")
+        compose.onNodeWithText("Chess").assertIsDisplayed()
+        assertEquals(2, groups.groups.size)
+        val made = groups.groups.last()
+        assertEquals(listOf(chess.key), made.apps)
+        // Other changes don't make another.
+        settings.value = settings.value.copy(favorites = listOf(maps.key))
+        compose.waitForIdle()
+        assertEquals(2, groups.groups.size)
+
+        compose.onNodeWithText("◄ Back").performClick()
+        assertEquals(1, done)
+    }
+
+    @Test
+    fun `deleting a group made from home goes back there`() {
+        showRoute(newGroupWith = maps.key.id)
+        compose.waitForIdle()
+
+        open("► Delete group")
+        compose.onNodeWithText("► Delete").performClick()
+
+        assertEquals(emptyList(), groups.groups)
+        assertEquals(1, done)
+    }
+
+    @Test
+    fun `an app gone meanwhile makes no group`() {
+        showRoute(newGroupWith = "pkg.gone/pkg.gone.Main/0")
+        compose.waitForIdle()
+
+        assertEquals(emptyList(), groups.groups)
+        assertEquals(1, done)
+    }
+
+    @Test
+    fun `the groups' pages are accessible`() {
+        groups(chats, games)
+        showRoute()
+        open("App groups")
+        compose.assertAccessible(48 * compose.density.density)
+        open("Chats")
+        compose.assertAccessible(48 * compose.density.density)
+        open("► Add or remove apps")
+        compose.assertAccessible(48 * compose.density.density)
+    }
+
+    @Test
+    fun `screenshot the groups`() {
+        groups(chats, games, AppGroup("empty", "Arbeit", GroupIcon.Work))
+        showRoute()
+        open("App groups")
+        compose.onRoot().captureRoboImage("SettingsScreen_groups.png")
+
+        open("Chats")
+        compose.onRoot().captureRoboImage("SettingsScreen_group_editor.png")
+        open("► Delete group")
+        compose.onRoot().captureRoboImage("SettingsScreen_group_delete.png")
+    }
+}

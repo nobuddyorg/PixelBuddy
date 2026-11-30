@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.ListSection
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
@@ -161,8 +162,13 @@ private fun LetterBlock(
                 true
             }
         }
+    // The groups at the top or bottom of the list (#91) have no entry here; TalkBack says their name, not "■".
     val selectedLabel =
-        if (selected == Rail.FAVORITES) stringResource(R.string.home_rail_favorites) else selected
+        when (selected) {
+            Rail.FAVORITES -> stringResource(R.string.home_rail_favorites)
+            ListSection.GROUPS -> stringResource(R.string.home_groups)
+            else -> selected
+        }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val density = LocalDensity.current
     val pitch = with(density) { block.pitch.toDp() }

@@ -2,30 +2,22 @@ package io.github.nobuddyorg.pixelbuddy.feature.home
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 
@@ -91,31 +83,6 @@ internal fun SearchHitRow(
             badgesShare = 0.5f,
         )
     }
-}
-
-/** An 8 × 8 pixel picture on a dark plate, for results without an icon of their own. */
-@Composable
-internal fun PixelSymbol(
-    rows: List<String>,
-    size: Dp,
-) {
-    val accent = PixelBuddyTheme.style.accent
-    Box(
-        Modifier
-            .size(size)
-            .background(PixelBuddyColors.Navy)
-            .border(2.dp, accent)
-            .drawBehind {
-                val cell = this.size.width / (rows.size + 4)
-                rows.forEachIndexed { y, row ->
-                    row.forEachIndexed { x, c ->
-                        if (c == 'X') {
-                            drawRect(accent, Offset((x + 2) * cell, (y + 2) * cell), Size(cell, cell))
-                        }
-                    }
-                }
-            },
-    )
 }
 
 internal val GearSymbol =

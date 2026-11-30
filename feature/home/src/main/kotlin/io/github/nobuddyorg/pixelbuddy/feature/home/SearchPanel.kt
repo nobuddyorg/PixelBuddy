@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -56,10 +57,11 @@ internal typealias SearchEntry = @Composable (
 /**
  * Search: a field that takes the keyboard focus once [active] and the results below it, ranked by [AppSearch].
  * Without a query it shows the [mostUsed] apps under their heading, so the full list isn't there twice (the rail has
- * it); while those are off, every app is listed under its section. A query looks through all apps either way. Below
- * the apps come the [moreResults] for the query (shortcuts, contacts, settings pages), each kind under its heading.
- * Enter (Go) opens the top result; with nothing found it searches the web, if [onWebSearch] is given, which also adds
- * a line for that at the end. Without a query there is no top result: Enter does nothing.
+ * it); while those are off, every app is listed under its section, as [browse] lists them (with the groups, #91). A
+ * query looks through all apps either way, those in groups too. Below the apps come the [moreResults] for the query
+ * (shortcuts, contacts, settings pages), each kind under its heading. Enter (Go) opens the top result; with nothing
+ * found it searches the web, if [onWebSearch] is given, which also adds a line for that at the end. Without a query
+ * there is no top result: Enter does nothing.
  */
 @Composable
 internal fun SearchPanel(
@@ -86,6 +88,8 @@ internal fun SearchPanel(
      * says. Null while they are off: then every app shows.
      */
     mostUsed: List<LauncherApp>? = null,
+    /** Every app while nothing is typed and the most used apps are off, like the list of all apps (#91). */
+    browse: (LazyListScope.() -> Unit)? = null,
 ) {
     val state = rememberTextFieldState()
     val query = state.text.toString()
@@ -184,6 +188,10 @@ internal fun SearchPanel(
                             )
                         }
                     }
+                }
+
+                results == null && browse != null -> {
+                    browse()
                 }
 
                 results == null -> {

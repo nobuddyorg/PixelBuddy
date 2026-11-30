@@ -13,6 +13,10 @@ class AppSorter(
 ) {
     private val collator: Collator = Collator.getInstance(locale).apply { strength = Collator.TERTIARY }
 
+    /** Names in the order of the apps in [sort]: those in the [OTHER_SECTION] last; for group names too (#91). */
+    val labelOrder: Comparator<String> =
+        compareBy<String> { sectionOf(it) == OTHER_SECTION }.thenComparator { a, b -> collator.compare(a, b) }
+
     fun sort(apps: Collection<LauncherApp>): List<AppListEntry> =
         apps
             .map { AppListEntry(it, sectionOf(it.label)) }

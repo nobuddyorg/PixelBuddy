@@ -52,7 +52,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarEvent
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarInfo
@@ -309,6 +312,7 @@ class SettingsScreenTest {
             "App icons",
             "HOME SCREEN",
             "Favorites & hidden apps",
+            "App groups",
             "Weather",
             "BEHAVIOUR",
             "Gestures",
@@ -2675,6 +2679,9 @@ class SettingsScreenTest {
 
     // Screenshots
 
+    private val sampleGroup =
+        AppGroup("chats", "Chats", GroupIcon.Chat, listOf(launcherApp("Signal").key, launcherApp("Maps").key))
+
     private val sampleState =
         SettingsState(
             appVersion = "1.2.3",
@@ -2684,7 +2691,10 @@ class SettingsScreenTest {
                     weather = WeatherSettings(enabled = true, place = berlin),
                     // Apps to pause and a schedule (#95), so its pages show what they hold.
                     focus = FocusSettings(apps = setOf(launcherApp("Signal").key), schedules = listOf(FocusSchedule())),
+                    // Two groups (#91), one open, so their pages show what they hold.
+                    groups = GroupSettings(listOf(sampleGroup, AppGroup("games", "Spiele", GroupIcon.Games))),
                 ),
+            openGroup = sampleGroup,
             favorites = listOf(launcherApp("Maps"), launcherApp("Signal"), launcherApp("Teams", work = true)),
             hiddenApps = listOf(launcherApp("Bloat")),
             reports =

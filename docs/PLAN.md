@@ -132,4 +132,7 @@ now" until next time, in memory only), its settings while it is; `MainActivity` 
 Back leaves it only when it was opened like an app while another app is the home app. Opened like an app, it is a second
 home next to the Home button's (Android keeps them apart): it stays out of Recents like home, the widget host listens
 while either is visible, and it goes once out of sight after PixelBuddy became the home app; focus mode and time limits
-leave PixelBuddy's own row out
+leave PixelBuddy's own row out · #91 app groups, step 1: one group per app in `Settings.groups` (pixel symbols,
+placement and whether grouped apps stay in the list, the same for all groups); `HomeList` arranges the list of all apps
+with them, groups open in place there and in the search's list of every app; the long-press menu adds an app to a group
+or starts a new one in Settings → App groups. The rail, the search and suggested groups follow

@@ -20,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarInfo
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReport
@@ -61,6 +62,11 @@ enum class SettingsPage {
     /** Exact sizes, spacing and colours for home (#110). */
     Advanced,
     Apps,
+
+    /** App groups (#91): every group and where they show; from there one group's editor, and from that its apps. */
+    Groups,
+    GroupEditor,
+    GroupApps,
     Widget,
     WidgetPicker,
     Weather,
@@ -100,6 +106,8 @@ enum class SettingsPage {
                 WeatherPlace, WeatherTap -> Weather
                 GestureApp -> Gestures
                 FocusApps, FocusSchedules -> Focus
+                GroupEditor -> Groups
+                GroupApps -> GroupEditor
                 Licenses, CrashReports, Coffee -> About
                 else -> Main
             }
@@ -173,6 +181,10 @@ data class SettingsState(
      * one first ([mainPageActions]).
      */
     val isDefaultHome: Boolean? = null,
+    /** The group whose editor or apps are open (#91). */
+    val openGroup: AppGroup? = null,
+    /** A new group: its name takes the keyboard, selected, so typing replaces it (#91). */
+    val focusGroupName: Boolean = false,
 )
 
 /** How a coffee is bought (#77): a page in the browser (GitHub build) or Google Play (Play build). */
@@ -246,6 +258,25 @@ sealed interface SettingsAction {
     /** Starts a focus of [minutes] now (#95). */
     data class StartFocus(
         val minutes: Int,
+    ) : SettingsAction
+
+    /** Makes a new group (#91) and opens its editor, for its name. */
+    data object NewGroup : SettingsAction
+
+    /** Opens the editor of the group [id] (#91). */
+    data class OpenGroup(
+        val id: String,
+    ) : SettingsAction
+
+    /** The name typed for the group [id] (#91): stored once typing pauses, and when its editor is left. */
+    data class GroupName(
+        val id: String,
+        val name: String,
+    ) : SettingsAction
+
+    /** Asks first, then deletes the group [id] (#91); its apps stay installed. */
+    data class DeleteGroup(
+        val id: String,
     ) : SettingsAction
 
     data object ExportSettings : SettingsAction
@@ -435,6 +466,38 @@ private fun PageContent(
             )
         }
 
+        SettingsPage.Groups -> {
+            GroupsPage(
+                groups = state.settings.groups,
+                apps = (state.apps + state.hiddenApps).distinctBy { it.key },
+                update = update.groups(),
+                onAction = onAction,
+            )
+        }
+
+        SettingsPage.GroupEditor -> {
+            state.openGroup?.let { group ->
+                GroupEditorPage(
+                    group = group,
+                    focusName = state.focusGroupName,
+                    apps = (state.apps + state.hiddenApps).distinctBy { it.key },
+                    update = update.groups(),
+                    onAction = onAction,
+                )
+            }
+        }
+
+        SettingsPage.GroupApps -> {
+            state.openGroup?.let { group ->
+                GroupAppsPage(
+                    group = group,
+                    groups = state.settings.groups,
+                    apps = (state.apps + state.hiddenApps).distinctBy { it.key },
+                    update = update.groups(),
+                )
+            }
+        }
+
         SettingsPage.Widget -> {
             WidgetPage(state.settings.widget, state.widget ?: WidgetUi(), update, onAction)
         }
@@ -581,6 +644,9 @@ internal val SettingsPage.title: Int
             SettingsPage.Icons, SettingsPage.IconStyle, SettingsPage.AppIconEditor -> R.string.settings_icons
             SettingsPage.Advanced -> R.string.settings_advanced
             SettingsPage.Apps -> R.string.settings_apps
+            SettingsPage.Groups -> R.string.settings_groups
+            SettingsPage.GroupEditor -> R.string.group_edit_title
+            SettingsPage.GroupApps -> R.string.group_apps_title
             SettingsPage.Widget -> R.string.settings_widget
             SettingsPage.WidgetPicker -> R.string.widget_pick
             SettingsPage.Weather, SettingsPage.WeatherPlace, SettingsPage.WeatherTap -> R.string.weather_title

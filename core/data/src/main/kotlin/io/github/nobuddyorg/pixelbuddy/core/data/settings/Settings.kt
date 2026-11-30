@@ -1,6 +1,8 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.settings
 
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.cleanName
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.CustomIconStore
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconLayer
@@ -28,6 +30,8 @@ data class Settings(
     /** Favorites on home, in the user's order. */
     val favorites: List<AppKey> = emptyList(),
     val hidden: Set<AppKey> = emptySet(),
+    /** App groups (#91) and where they show; none until the user makes one. */
+    val groups: GroupSettings = GroupSettings(),
     val appearance: Appearance = Appearance(),
     /** Style for all icons. */
     val iconStyle: IconStyleSetting = IconStyleSetting(),
@@ -60,7 +64,7 @@ data class Settings(
     /** Every app this file refers to, e.g. to clean up after uninstalls. */
     val appKeys: Set<AppKey>
         get() =
-            favorites.toSet() + hidden + iconOverrides.map { it.app } + labels.map { it.app } +
+            favorites.toSet() + hidden + groups.apps + iconOverrides.map { it.app } + labels.map { it.app } +
                 listOfNotNull(weather.tapApp) + gestures.appKeys + launchPause.apps + timeLimits.apps + focus.apps
 
     /** Adds [app] at the end of the favorites; unchanged if it is one already. */
@@ -79,10 +83,13 @@ data class Settings(
         return copy(favorites = favorites.toMutableList().apply { add(to, removeAt(from)) })
     }
 
-    /** Hides [app] from home; a hidden app is no favorite. */
+    /** Hides [app] from home; a hidden app is no favorite, but keeps its group (#91), for when it shows again. */
     fun withHidden(app: AppKey): Settings = copy(hidden = hidden + app, favorites = favorites - app)
 
     fun withShown(app: AppKey): Settings = copy(hidden = hidden - app)
+
+    /** The groups changed by [change] (#91). */
+    fun withGroups(change: (GroupSettings) -> GroupSettings): Settings = copy(groups = change(groups))
 
     fun iconOverrideFor(app: AppKey): IconOverride? = iconOverrides.firstOrNull { it.app == app }
 
@@ -151,18 +158,7 @@ data class AppLabel(
          * [name] as stored: on one line, without spaces around it, without half emojis and at most [MAX_LENGTH]
          * characters; null if nothing is left. Also for names from a file (#21), which may come from anywhere.
          */
-        fun clean(name: String): String? {
-            // A text field that cuts at the limit can keep half an emoji, wherever the cursor was.
-            val line = name.replace(LONE_HALVES, "").replace(LINE_BREAKS_AND_CONTROLS, " ").trim()
-            // Nor cut between the two halves of one here.
-            val end = MAX_LENGTH - if (line.length > MAX_LENGTH && line[MAX_LENGTH - 1].isHighSurrogate()) 1 else 0
-            return line.take(end).trimEnd().ifEmpty { null }
-        }
-
-        private val LINE_BREAKS_AND_CONTROLS = Regex("[\\p{Cc}\\p{Zl}\\p{Zp}]+")
-
-        /** Halves of a character without the other one (an emoji is two `Char`s); a pair is one code point. */
-        private val LONE_HALVES = Regex("\\p{Cs}")
+        fun clean(name: String): String? = cleanName(name, MAX_LENGTH)
     }
 }
 

@@ -90,6 +90,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcuts
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.of
@@ -103,6 +104,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSky
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSkyState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelSymbol
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberMovingSkyState
 import kotlinx.coroutines.CoroutineScope
@@ -118,7 +120,7 @@ private const val FAVORITE_ROW = "favorite/"
 /** The row id of the last started app on home. */
 private const val LAST_ROW = "last/"
 
-/** Every app, A to Z with section labels; the rail jumps between the sections. */
+/** Every app, A to Z with section labels, and the groups (#91); the rail jumps between the sections. */
 internal const val ALL_APPS = "all"
 
 /**
@@ -150,6 +152,11 @@ internal const val ALL_APPS = "all"
  * [paused] by a focus (#95) stay where they are, grey and marked, without their notification dot; a tap on one goes to
  * [onAppClick] like any other, which keeps it shut, so the search stays open, until a new [closeSearch] says it was
  * opened anyway. While a focus hides every favorite, [favoritesPaused] says so in their place.
+ * The list of all apps has the user's groups (#91) where [HomeApps.sections] puts them, each with its [groupIcon]; so
+ * does the search while it lists every app. A tap opens or closes a group in place, and it stays open while
+ * PixelBuddy runs, also after Home; a long press edits it ([onEditGroup]). Its apps show in it like anywhere else,
+ * with their marks, limits and focus looks. An app's menu puts it into a group or starts a new one with it
+ * ([AppAction.SetGroup], [AppAction.NewGroup]).
  */
 @Composable
 fun HomeScreen(
@@ -225,6 +232,10 @@ fun HomeScreen(
      * yet. Null while they are off: the search then lists every app.
      */
     mostUsed: List<LauncherApp>? = null,
+    /** A group's symbol (#91), as large as the app icons so the names line up. */
+    groupIcon: @Composable (HomeGroup) -> Unit = { PixelSymbol(it.icon.pixels, 48.dp) },
+    /** A long press on a group in the list (#91): its editor in the settings. */
+    onEditGroup: (HomeGroup) -> Unit = {},
 ) {
     val title = stringResource(R.string.home_screen_title)
     val openSettingsLabel = stringResource(R.string.home_open_settings)
@@ -296,11 +307,15 @@ fun HomeScreen(
     var menuRow by rememberSaveable(resetKey) { mutableStateOf<String?>(null) }
     // The app (key id) the rename dialog is open for (#99).
     var renaming by rememberSaveable(resetKey) { mutableStateOf<String?>(null) }
-    val sections = remember(home.apps) { home.apps.mapTo(LinkedHashSet()) { it.section } }
+    // The list's sections, also the groups' (#91), which have no entry on the rail: Rail.entries knows only its keys.
+    val sections = remember(home.sections) { home.sections.mapTo(LinkedHashSet()) { it.key } }
     // Built once for the letters, the touches and TalkBack, so they always agree on what is where.
     val railEntries = remember(sections, railOnlyLettersWithApps) { Rail.entries(sections, railOnlyLettersWithApps) }
-    // Where each section starts in the list of all apps: its label, then its apps.
-    val sectionStarts = remember(home.apps) { sectionStarts(home) }
+    // The groups open in the list of all apps (#91): while PixelBuddy runs, not reset by Home, never stored.
+    var openGroups by rememberSaveable(stateSaver = OpenGroupsSaver) { mutableStateOf(emptySet<String>()) }
+    val rows = remember(home.sections, openGroups) { listRows(home.sections, openGroups) }
+    // Where each section starts in the list of all apps: its label, then its apps and groups.
+    val sectionStarts = remember(rows) { sectionStarts(rows) }
     // The letter picked on the rail; it stays marked while its section is on screen.
     var railLetter by rememberSaveable(resetKey) { mutableStateOf(Rail.FAVORITES) }
     // Otherwise the rail marks the section at the top of the list as it scrolls.
@@ -406,6 +421,8 @@ fun HomeScreen(
     )
 
     val hiddenKeys = remember(home.hidden) { home.hidden.mapTo(HashSet()) { it.app.key } }
+    // The group of each app (#91), for its menu.
+    val groupOf = remember(home.groups) { home.groups.flatMap { g -> g.apps.map { it.key to g } }.toMap() }
     val entry: SearchEntry = { rowId, app, highlight, top ->
         val lastRow = rowId.startsWith(LAST_ROW)
         val isPaused = app.key in paused
@@ -464,6 +481,20 @@ fun HomeScreen(
             // Android keeps a work app's use apart: it has no limit (#97).
             limit = limits[app.key]?.takeIf { app.isMainProfile },
             paused = isPaused,
+            groups = home.groups,
+            group = groupOf[app.key],
+        )
+    }
+    // A group's header in the list of all apps and in the search's list of every app (#91).
+    val groupRow: @Composable (ListRow.Group) -> Unit = { row ->
+        val id = row.group.id
+        GroupRow(
+            group = row.group,
+            open = row.open,
+            icon = { groupIcon(row.group) },
+            onToggle = { openGroups = if (row.open) openGroups - id else openGroups + id },
+            onEdit = { onEditGroup(row.group) },
+            layout = layout,
         )
     }
 
@@ -541,6 +572,7 @@ fun HomeScreen(
                     if (app.key !in paused) view = Rail.FAVORITES
                 },
                 entry = entry,
+                browse = { appList(rows, { rowId, app -> entry(rowId, app, emptyList(), false) }, groupRow) },
                 layout = layout,
                 modifier =
                     Modifier
@@ -606,10 +638,11 @@ fun HomeScreen(
                     Column(Modifier.fillMaxSize().padding(end = railInset + Rail.WIDTH - 4.dp)) {
                         if (view == ALL_APPS) {
                             AllApps(
-                                home = home,
+                                rows = rows,
                                 state = allApps,
                                 sideMargin = layout.sideMargin,
                                 entry = { rowId, app -> entry(rowId, app, emptyList(), false) },
+                                group = groupRow,
                                 modifier = Modifier.weight(1f),
                             )
                         } else if (reordering) {
@@ -729,24 +762,14 @@ private fun Modifier.coversSearch(searching: Boolean): Modifier =
         }
     }
 
-/** The list index where each section's label is in [AllApps], in A-to-Z order. */
-private fun sectionStarts(home: HomeApps): Map<String, Int> {
-    val starts = LinkedHashMap<String, Int>()
-    var index = 0
-    home.apps.forEach { entry ->
-        if (entry.section !in starts) starts[entry.section] = index++
-        index++
-    }
-    return starts
-}
-
-/** Every app with a label per section. It scrolls freely: no swipes. */
+/** Every app with a label per section, and the groups (#91) among them. It scrolls freely: no swipes. */
 @Composable
 private fun AllApps(
-    home: HomeApps,
+    rows: List<ListRow>,
     state: LazyListState,
     sideMargin: Dp,
     entry: @Composable (rowId: String, app: LauncherApp) -> Unit,
+    group: @Composable (ListRow.Group) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -754,10 +777,7 @@ private fun AllApps(
         contentPadding = PaddingValues(start = sideMargin, end = 8.dp, top = 8.dp, bottom = 8.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
-        home.apps.groupBy { it.section }.forEach { (section, apps) ->
-            item(key = "section/$section") { SectionLabel(section) }
-            items(apps, key = { "app/" + it.app.key.id }) { entry("app/" + it.app.key.id, it.app) }
-        }
+        appList(rows, entry, group)
     }
 }
 
@@ -1021,6 +1041,8 @@ private fun AppEntry(
     pause: Boolean = false,
     limit: LimitState? = null,
     paused: Boolean = false,
+    groups: List<HomeGroup> = emptyList(),
+    group: HomeGroup? = null,
 ) {
     AppRow(
         app = app,
@@ -1052,6 +1074,8 @@ private fun AppEntry(
             pause = pause,
             notifications = notifications,
             onNotification = onNotification,
+            groups = groups,
+            group = group,
         )
     }
 }

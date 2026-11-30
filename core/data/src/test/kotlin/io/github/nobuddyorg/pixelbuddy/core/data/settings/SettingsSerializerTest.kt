@@ -1,7 +1,11 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.settings
 
 import androidx.datastore.core.CorruptionException
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupPlacement
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconLayer
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconShape
@@ -144,6 +148,49 @@ class SettingsSerializerTest {
             val newer =
                 serializer.read("""{"version":1,"focus":{"behavior":"Lock","schedules":[{}],"groups":["Games"]}}""")
             assertEquals(FocusSettings(schedules = listOf(FocusSchedule())), newer.focus)
+        }
+
+    @Test
+    fun `groups survive a round trip, stored by name, and files from before #91 have none`() =
+        runTest {
+            val serializer = SettingsSerializer()
+            assertEquals(GroupSettings(), serializer.read("""{"version":1,"favorites":[]}""").groups)
+            val groups =
+                GroupSettings(
+                    listOf(AppGroup("g1", "Spiele", GroupIcon.Games, listOf(maps, teams)), AppGroup("g2", "Leer")),
+                    placement = GroupPlacement.Bottom,
+                    appsInList = true,
+                )
+
+            val json = serializer.write(Settings(groups = groups))
+
+            assertEquals(groups, serializer.read(json).groups)
+            assertTrue(""""icon":"Games"""" in json, json)
+            assertTrue(""""placement":"Bottom"""" in json, json)
+            // Nothing worked out is stored.
+            assertTrue("shownName" !in json && "groupOf" !in json, json)
+        }
+
+    @Test
+    fun `a group from a newer version or a damaged file still reads`() =
+        runTest {
+            val settings =
+                SettingsSerializer().read(
+                    """{"version":1,"groups":{"placement":"Spiral","groups":[{"icon":"Rocket","color":"red"},""" +
+                        """{"id":"g","name":"Chats",""" +
+                        """"apps":[{"packageName":"a","activityName":"a.Main","userSerial":0}]}]}}""",
+                )
+
+            assertEquals(GroupPlacement.Top, settings.groups.placement)
+            assertEquals(AppGroup(), settings.groups.groups[0])
+            assertEquals(listOf(AppKey("a", "a.Main", 0)), settings.groups.group("g")?.apps)
+            // The one without an id is left out.
+            assertEquals(
+                setOf("g"),
+                settings.groups.groupOf.values
+                    .map { it.id }
+                    .toSet(),
+            )
         }
 
     @Test
