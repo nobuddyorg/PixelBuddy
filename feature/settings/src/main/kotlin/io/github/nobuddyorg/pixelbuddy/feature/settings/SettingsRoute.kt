@@ -32,6 +32,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarInfo
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarSource
@@ -66,6 +67,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.weather.isFahrenheit
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -109,7 +111,11 @@ fun SettingsRoute(
     onIconsChanged: () -> Unit = {},
     /** Opens the editor for this app's own icon (key id) right away, e.g. from home's long-press menu. */
     editIconOf: String? = null,
-    /** Leaving the editor opened with [editIconOf] ends the settings. */
+    /** Opens the editor of this group (#91, its id) right away: a long press on it on home. */
+    editGroupOf: String? = null,
+    /** Makes a new group holding this app (key id, #91) and opens its editor for the name: from the app's menu. */
+    newGroupWith: String? = null,
+    /** Leaving the editor opened with [editIconOf], [editGroupOf] or [newGroupWith] ends the settings. */
     onDone: () -> Unit = {},
     /** The page to open at: the one of what was long-pressed on home (#105), or notifications from its hint (#100). */
     startPage: SettingsPage = SettingsPage.Main,
@@ -235,10 +241,26 @@ fun SettingsRoute(
             onGranted = { onUpdate { it.copy(gestures = it.gestures.copy(searchContacts = true)) } },
             onDenied = {},
         )
+    // A group's editor opened from home (#91) goes back there, like the icon editor.
+    val groupFromHome = editGroupOf != null || newGroupWith != null
     var page by rememberSaveable {
-        mutableStateOf(if (editIconOf != null) SettingsPage.AppIconEditor else startPage)
+        mutableStateOf(
+            when {
+                editIconOf != null -> SettingsPage.AppIconEditor
+                groupFromHome -> SettingsPage.GroupEditor
+                else -> startPage
+            },
+        )
     }
     var iconApp by rememberSaveable { mutableStateOf(editIconOf) }
+    // The group whose editor or apps are open (#91), and the one made here: until it is stored it shows as made.
+    var groupId by rememberSaveable { mutableStateOf(editGroupOf) }
+    var madeGroup by rememberSaveable { mutableStateOf<String?>(null) }
+    var newGroup by remember { mutableStateOf<AppGroup?>(null) }
+    var focusGroupName by rememberSaveable { mutableStateOf(false) }
+    // The name typed in the editor, stored once typing pauses or the editor is left; the group to delete, asking.
+    var groupName by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingGroup by rememberSaveable { mutableStateOf<String?>(null) }
     // What was typed in the main page's search (#105), kept while a page it found is open.
     var query by rememberSaveable { mutableStateOf("") }
     // The gesture whose app is being picked (#96), by name.
@@ -324,6 +346,43 @@ fun SettingsRoute(
     if (current == null) {
         SettingsFrame(modifier) {}
         return
+    }
+    val newGroupName = stringResource(R.string.groups_new_name)
+    val openGroup = groupId?.let { id -> current.groups.group(id) ?: newGroup?.takeIf { it.id == id } }
+    val saveGroupName = {
+        val id = groupId
+        val name = groupName
+        if (id != null && name != null) onUpdate { it.withGroups { groups -> groups.renamed(id, name) } }
+        groupName = null
+    }
+    val makeGroup: (List<LauncherApp>) -> Unit = { apps ->
+        saveGroupName()
+        val group = AppGroup(AppGroup.newId(), newGroupName, apps = apps.map { it.key })
+        onUpdate { it.withGroups { groups -> groups.withGroup(group) } }
+        newGroup = group
+        madeGroup = group.id
+        groupId = group.id
+        focusGroupName = true
+        page = SettingsPage.GroupEditor
+    }
+    val leaveGroup = { if (groupFromHome) onDone() else page = SettingsPage.Groups }
+    // From the app's menu on home: once the apps are there, a new group with that app (once, also across a rotation).
+    if (newGroupWith != null && madeGroup == null && allApps.isNotEmpty()) {
+        LaunchedEffect(Unit) {
+            val app = allApps.firstOrNull { it.key.id == newGroupWith }
+            if (app == null) onDone() else makeGroup(listOf(app))
+        }
+    }
+    // Gone meanwhile, e.g. deleted: nothing to edit. Not one made here that isn't stored yet, nor one still to make.
+    val waitingForGroup = groupId == madeGroup && (groupId != null || newGroupWith != null)
+    val onGroupPage = page == SettingsPage.GroupEditor || page == SettingsPage.GroupApps
+    if (onGroupPage && openGroup == null && !waitingForGroup) LaunchedEffect(Unit) { leaveGroup() }
+    // Once typing pauses: not a write per letter.
+    LaunchedEffect(groupName) {
+        if (groupName != null) {
+            delay(GROUP_NAME_DELAY_MILLIS)
+            saveGroupName()
+        }
     }
     val weather = current.weather
     val locale = LocalConfiguration.current.locales[0]
@@ -622,6 +681,8 @@ fun SettingsRoute(
             query = query,
             focusUntil = focusUntil,
             isDefaultHome = isDefaultHome,
+            openGroup = openGroup,
+            focusGroupName = focusGroupName,
         )
 
     Box(modifier) {
@@ -638,6 +699,18 @@ fun SettingsRoute(
                         } else if (confirmingReset) {
                             // Back while the reset asks is "Cancel" (#110).
                             confirmingReset = false
+                        } else if (deletingGroup != null) {
+                            // And "Keep" while deleting a group asks (#91).
+                            deletingGroup = null
+                        } else if (page == SettingsPage.GroupEditor) {
+                            // Leaving the editor stores the name typed last; back from one opened on home goes there.
+                            saveGroupName()
+                            focusGroupName = false
+                            if (groupFromHome && action.page == SettingsPage.GroupEditor.parent) {
+                                onDone()
+                            } else {
+                                page = action.page
+                            }
                         } else {
                             page = action.page
                             wallpaper = WallpaperStatus.Idle
@@ -822,6 +895,25 @@ fun SettingsRoute(
                         onUpdate { it.copy(focus = FocusMode.start(it.focus, now, action.minutes)) }
                     }
 
+                    SettingsAction.NewGroup -> {
+                        makeGroup(emptyList())
+                    }
+
+                    is SettingsAction.OpenGroup -> {
+                        saveGroupName()
+                        groupId = action.id
+                        focusGroupName = false
+                        page = SettingsPage.GroupEditor
+                    }
+
+                    is SettingsAction.GroupName -> {
+                        if (action.id == groupId) groupName = action.name
+                    }
+
+                    is SettingsAction.DeleteGroup -> {
+                        deletingGroup = action.id
+                    }
+
                     is SettingsAction.OpenReport -> {
                         openId = action.id
                     }
@@ -880,6 +972,22 @@ fun SettingsRoute(
                 onCancel = { confirmingReset = false },
             )
         }
+        deletingGroup?.let { id -> current.groups.group(id) }?.let { group ->
+            ConfirmDialog(
+                title = stringResource(R.string.group_delete_title, group.shownName),
+                text = stringResource(R.string.group_delete_text),
+                confirm = stringResource(R.string.group_delete_confirm),
+                cancel = stringResource(R.string.group_delete_cancel),
+                onConfirm = {
+                    deletingGroup = null
+                    groupName = null
+                    newGroup = null
+                    onUpdate { it.withGroups { groups -> groups.without(group.id) } }
+                    leaveGroup()
+                },
+                onCancel = { deletingGroup = null },
+            )
+        }
         pendingImport?.let { archive ->
             val imported = archive.settings
             ConfirmDialog(
@@ -890,6 +998,7 @@ fun SettingsRoute(
                         imported.favorites.size,
                         imported.hidden.size,
                         imported.iconOverrides.size,
+                        imported.groups.groups.size,
                     ),
                 confirm = stringResource(R.string.backup_replace),
                 cancel = stringResource(R.string.backup_cancel),
@@ -916,6 +1025,9 @@ fun SettingsRoute(
         }
     }
 }
+
+/** How long typing a group's name pauses before it is stored (#91). */
+private const val GROUP_NAME_DELAY_MILLIS = 400L
 
 private const val OPEN_METEO_URL = "https://open-meteo.com/"
 private const val SOURCE_URL = "https://github.com/nobuddyorg/PixelBuddy"

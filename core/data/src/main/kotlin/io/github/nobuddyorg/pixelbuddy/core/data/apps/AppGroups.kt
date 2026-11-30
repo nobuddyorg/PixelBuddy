@@ -1,0 +1,303 @@
+package io.github.nobuddyorg.pixelbuddy.core.data.apps
+
+import kotlinx.serialization.Serializable
+import java.util.UUID
+
+/** Where groups show in the list of all apps (#91). Stored in the settings: don't rename. */
+@Serializable
+enum class GroupPlacement {
+    /** All together above the letters. */
+    Top,
+
+    /** All together below the letters. */
+    Bottom,
+
+    /** Each under the letter of its name, among the apps. */
+    Sorted,
+}
+
+/**
+ * A group of apps (#91), like Games or Chats: [apps] in the order they were added. An app is in one group at most, so
+ * the list of all apps never shows it twice in groups and its menu can say "Change group".
+ */
+@Serializable
+data class AppGroup(
+    /** Stable and never shown (a UUID), as names can repeat. Blank only in a damaged file: such a group is left out. */
+    val id: String = "",
+    val name: String = "",
+    val icon: GroupIcon = GroupIcon.Folder,
+    val apps: List<AppKey> = emptyList(),
+) {
+    /** The name to show: cleaned up like a stored one, or [ListSection.GROUPS] where a damaged file left none. */
+    val shownName: String get() = clean(name) ?: ListSection.GROUPS
+
+    /** Without [keys]; this one if it has none of them. */
+    internal fun without(keys: Set<AppKey>): AppGroup =
+        if (apps.none { it in keys }) this else copy(apps = apps.filterNot { it in keys })
+
+    companion object {
+        /** Longer names are cut: a group's row shows its name on one line, with its count after it. */
+        const val MAX_NAME: Int = 30
+
+        fun newId(): String = UUID.randomUUID().toString()
+
+        /** [name] as stored, cleaned like an app's own name (#99); null if nothing is left. */
+        fun clean(name: String): String? = cleanName(name, MAX_NAME)
+    }
+}
+
+/**
+ * The user's app groups (#91) and how they show in the list of all apps: no groups until the user makes one.
+ * Placement and visibility are the same for every group, so there is one place to look for them.
+ */
+@Serializable
+data class GroupSettings(
+    val groups: List<AppGroup> = emptyList(),
+    val placement: GroupPlacement = GroupPlacement.Top,
+    /** Grouped apps also keep their place among the letters; off: they show only inside their group. */
+    val appsInList: Boolean = false,
+) {
+    /** Every app in a group, e.g. to clean up after uninstalls. */
+    val apps: Set<AppKey> get() = groups.flatMapTo(HashSet()) { it.apps }
+
+    /** The group of each app: the first that lists it (a damaged file may list one twice), never one without an id. */
+    val groupOf: Map<AppKey, AppGroup>
+        get() =
+            buildMap {
+                groups.filter { it.id.isNotBlank() }.forEach { group -> group.apps.forEach { putIfAbsent(it, group) } }
+            }
+
+    /** The group with [id], if there is one. */
+    fun group(id: String): AppGroup? = if (id.isBlank()) null else groups.firstOrNull { it.id == id }
+
+    /** Adds [group], or puts it in place of the one with its id; its apps leave every other group. */
+    fun withGroup(group: AppGroup): GroupSettings {
+        val added = group.copy(apps = group.apps.distinct())
+        val moved = added.apps.toSet()
+        val others = groups.map { if (it.id == added.id) added else it.without(moved) }
+        return copy(groups = if (groups.any { it.id == added.id }) others else others + added)
+    }
+
+    /**
+     * Puts [app] at the end of group [id], out of any other; null takes it out of its group. An unknown [id] changes
+     * nothing: the group may have been deleted meanwhile.
+     */
+    fun withApp(
+        app: AppKey,
+        id: String?,
+    ): GroupSettings {
+        if (id != null && group(id) == null) return this
+        return copy(
+            groups =
+                groups.map { group ->
+                    when {
+                        group.id == id -> if (app in group.apps) group else group.copy(apps = group.apps + app)
+                        else -> group.without(setOf(app))
+                    }
+                },
+        )
+    }
+
+    /** Group [id] called [name], cleaned up by [AppGroup.clean]; a blank name keeps the one it has. */
+    fun renamed(
+        id: String,
+        name: String,
+    ): GroupSettings {
+        val clean = AppGroup.clean(name) ?: return this
+        return copy(groups = groups.map { if (it.id == id) it.copy(name = clean) else it })
+    }
+
+    fun withIcon(
+        id: String,
+        icon: GroupIcon,
+    ): GroupSettings = copy(groups = groups.map { if (it.id == id) it.copy(icon = icon) else it })
+
+    /** Without group [id]; its apps go back to the list, none is uninstalled. */
+    fun without(id: String): GroupSettings = copy(groups = groups.filterNot { it.id == id })
+
+    /** Without [apps] in any group (they were uninstalled); the groups stay, also when nothing is left in them. */
+    fun withoutApps(apps: Set<AppKey>): GroupSettings =
+        if (groups.none { group -> group.apps.any { it in apps } }) {
+            this
+        } else {
+            copy(groups = groups.map { it.without(apps) })
+        }
+}
+
+/**
+ * The pixel symbols a group can show (#91), drawn like the search's settings gear: 8 × 8 [pixels], `X` for a pixel.
+ * Pictures, not letters, as the pixel font has none of these. Stored in the settings by name: don't rename.
+ */
+@Serializable
+enum class GroupIcon(
+    val pixels: List<String>,
+) {
+    Folder(
+        listOf(
+            "........",
+            "XXX.....",
+            "X..XXXXX",
+            "X......X",
+            "X......X",
+            "X......X",
+            "XXXXXXXX",
+            "........",
+        ),
+    ),
+    Games(
+        listOf(
+            "........",
+            ".XXXXXX.",
+            "XX.XXXXX",
+            "X...XX.X",
+            "XX.XX.XX",
+            "XXXXXXXX",
+            "XXX..XXX",
+            "........",
+        ),
+    ),
+    Chat(
+        listOf(
+            ".XXXXXX.",
+            "X......X",
+            "X.X..X.X",
+            "X......X",
+            ".XXXXXX.",
+            ".XX.....",
+            ".X......",
+            "........",
+        ),
+    ),
+    Work(
+        listOf(
+            "........",
+            "..XXXX..",
+            "..X..X..",
+            "XXXXXXXX",
+            "X......X",
+            "XXX..XXX",
+            "X......X",
+            "XXXXXXXX",
+        ),
+    ),
+    Media(
+        listOf(
+            "XXXXXXXX",
+            "X......X",
+            "X.XX...X",
+            "X.XXXX.X",
+            "X.XXXX.X",
+            "X.XX...X",
+            "X......X",
+            "XXXXXXXX",
+        ),
+    ),
+    Music(
+        listOf(
+            "..XXXXXX",
+            "..XXXXXX",
+            "..X....X",
+            "..X....X",
+            ".XX...XX",
+            "XXX..XXX",
+            "XXX..XXX",
+            ".X....X.",
+        ),
+    ),
+    Photos(
+        listOf(
+            "........",
+            "..XXX...",
+            "XXXXXXXX",
+            "X..XX..X",
+            "X.X..X.X",
+            "X..XX..X",
+            "XXXXXXXX",
+            "........",
+        ),
+    ),
+    Tools(
+        listOf(
+            ".....X.X",
+            ".....X.X",
+            "....XXXX",
+            "...XXX..",
+            "..XXX...",
+            ".XXX....",
+            "XXX.....",
+            ".X......",
+        ),
+    ),
+    Social(
+        listOf(
+            "........",
+            ".XX..XX.",
+            ".XX..XX.",
+            "........",
+            ".XX..XX.",
+            "XXXXXXXX",
+            "XXXXXXXX",
+            "........",
+        ),
+    ),
+    Shopping(
+        listOf(
+            "..XXXX..",
+            ".X....X.",
+            "XXXXXXXX",
+            "X......X",
+            "X......X",
+            "X......X",
+            "X......X",
+            "XXXXXXXX",
+        ),
+    ),
+    Finance(
+        listOf(
+            "........",
+            "XXXXXXXX",
+            "X......X",
+            "X..XX..X",
+            "X..XX..X",
+            "X......X",
+            "XXXXXXXX",
+            "........",
+        ),
+    ),
+    Travel(
+        listOf(
+            "...XX...",
+            "...XX...",
+            ".XXXXXX.",
+            "XXXXXXXX",
+            "...XX...",
+            "...XX...",
+            "..XXXX..",
+            "........",
+        ),
+    ),
+    News(
+        listOf(
+            "XXXXXXX.",
+            "X.....XX",
+            "X.XXX.XX",
+            "X.....XX",
+            "X.XXX.XX",
+            "X.XXX.XX",
+            "X.....XX",
+            "XXXXXXX.",
+        ),
+    ),
+    Health(
+        listOf(
+            "........",
+            ".XX..XX.",
+            "XXXXXXXX",
+            "XXXXXXXX",
+            ".XXXXXX.",
+            "..XXXX..",
+            "...XX...",
+            "........",
+        ),
+    ),
+}

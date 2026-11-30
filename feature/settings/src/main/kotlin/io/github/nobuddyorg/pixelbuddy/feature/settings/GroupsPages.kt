@@ -1,0 +1,319 @@
+package io.github.nobuddyorg.pixelbuddy.feature.settings
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.maxLengthTrim
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupPlacement
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelSymbol
+import kotlinx.coroutines.flow.drop
+
+private typealias GroupsUpdate = ((GroupSettings) -> GroupSettings) -> Unit
+
+/** Changes only the groups (#91). */
+internal fun (((Settings) -> Settings) -> Unit).groups(): GroupsUpdate = { change -> this { it.withGroups(change) } }
+
+/** The main page's summary of the groups (#91). */
+@Composable
+internal fun groupsSummary(groups: GroupSettings): String {
+    val count = groups.groups.size
+    return if (count == 0) {
+        stringResource(R.string.settings_groups_none)
+    } else {
+        pluralStringResource(R.plurals.settings_groups_count, count, count)
+    }
+}
+
+/**
+ * App groups (#91): what they are, every group by name with how many of [apps] it holds (a tap opens its editor), a
+ * new one, then where the groups show in the list of all apps and whether their apps stay among the letters too. Those
+ * two are the same for every group, so there is one place to look. They show without groups too: the search finds
+ * them here.
+ */
+@Composable
+internal fun GroupsPage(
+    groups: GroupSettings,
+    apps: List<LauncherApp>,
+    update: GroupsUpdate,
+    onAction: (SettingsAction) -> Unit,
+) {
+    Column {
+        Spacer(Modifier.height(16.dp))
+        BasicText(stringResource(R.string.groups_text), style = MutedStyle)
+        SectionHeader(stringResource(R.string.groups_yours))
+        if (groups.groups.isEmpty()) BasicText(stringResource(R.string.groups_empty), style = BodyStyle)
+        val installed = remember(apps) { apps.mapTo(HashSet()) { it.key } }
+        val locale = LocalConfiguration.current.locales[0]
+        // By name, like the apps and like home lists them.
+        val sorted =
+            remember(groups.groups, locale) {
+                groups.groups.sortedWith(compareBy(AppSorter(locale).labelOrder) { it.shownName })
+            }
+        sorted.forEach { group ->
+            val count = group.apps.count { it in installed }
+            GroupListRow(
+                group = group,
+                subtitle = pluralStringResource(R.plurals.groups_app_count, count, count),
+                onClick = { onAction(SettingsAction.OpenGroup(group.id)) },
+            )
+        }
+        TextButton(stringResource(R.string.groups_new), { onAction(SettingsAction.NewGroup) })
+        SectionHeader(stringResource(R.string.groups_in_list))
+        // One per row: "A–Z with the apps" doesn't fit next to the others, in German even less.
+        BasicText(stringResource(R.string.groups_placement), style = BodyStyle)
+        Column(Modifier.selectableGroup()) {
+            GroupPlacement.entries.forEach { placement ->
+                OptionRow(
+                    title = stringResource(placement.label),
+                    selected = groups.placement == placement,
+                    onClick = { update { it.copy(placement = placement) } },
+                )
+            }
+        }
+        ToggleRow(
+            title = stringResource(R.string.groups_apps_in_list),
+            checked = groups.appsInList,
+            onChange = { on -> update { it.copy(appsInList = on) } },
+            subtitle = stringResource(R.string.groups_apps_in_list_summary),
+            on = stringResource(R.string.toggle_on),
+            off = stringResource(R.string.toggle_off),
+        )
+    }
+}
+
+/** A group in the list of groups: its symbol, name and [subtitle]. */
+@Composable
+private fun GroupListRow(
+    group: AppGroup,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .clickable(onClick = onClick)
+                .padding(vertical = 8.dp),
+    ) {
+        PixelSymbol(group.icon.pixels, SymbolSize)
+        Column {
+            BasicText(group.shownName, style = BodyStyle, maxLines = 1)
+            BasicText(subtitle, style = MutedStyle)
+        }
+    }
+}
+
+/**
+ * One group's editor (#91): its name, its symbol and its apps among [apps], each with ✕ to take it out, the page to
+ * add or remove more, and deleting it, which asks first. The name goes to the settings as it is typed
+ * ([SettingsAction.GroupName]), which store it once typing pauses; a blank one keeps the name it has. A new group's
+ * name ([focusName]) takes the keyboard at once, selected, so typing replaces it.
+ */
+@Composable
+internal fun GroupEditorPage(
+    group: AppGroup,
+    focusName: Boolean,
+    apps: List<LauncherApp>,
+    update: GroupsUpdate,
+    onAction: (SettingsAction) -> Unit,
+) {
+    Column {
+        SectionHeader(stringResource(R.string.group_name))
+        // A new state per group, so the field starts with its name.
+        key(group.id) { GroupNameField(group, focusName, onAction) }
+        SectionHeader(stringResource(R.string.group_icon))
+        val accent = PixelBuddyTheme.style.accent
+        SwatchRow(
+            options = GroupIcon.entries,
+            selected = group.icon,
+            color = { accent },
+            label = { stringResource(it.label) },
+            onSelect = { icon -> update { it.withIcon(group.id, icon) } },
+            swatch = { PixelSymbol(it.pixels, SymbolSize) },
+        )
+        SectionHeader(stringResource(R.string.group_apps))
+        val locale = LocalConfiguration.current.locales[0]
+        val members =
+            remember(group.apps, apps, locale) {
+                val inGroup = group.apps.toSet()
+                AppSorter(locale).sort(apps.filter { it.key in inGroup }).map { it.app }
+            }
+        if (members.isEmpty()) BasicText(stringResource(R.string.group_apps_empty), style = BodyStyle)
+        members.forEach { app ->
+            val label = app.displayLabel()
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 56.dp)) {
+                BasicText(label, style = BodyStyle, maxLines = 1, modifier = Modifier.weight(1f))
+                IconButton("✕", stringResource(R.string.group_app_remove, label)) {
+                    update { it.withApp(app.key, null) }
+                }
+            }
+        }
+        TextButton(
+            stringResource(R.string.group_apps_choose),
+            { onAction(SettingsAction.Navigate(SettingsPage.GroupApps)) },
+        )
+        Spacer(Modifier.height(16.dp))
+        TextButton(stringResource(R.string.group_delete), { onAction(SettingsAction.DeleteGroup(group.id)) })
+    }
+}
+
+/** The group's name as a field; each change goes to [onAction], the first text is the name it has. */
+@Composable
+private fun GroupNameField(
+    group: AppGroup,
+    focus: Boolean,
+    onAction: (SettingsAction) -> Unit,
+) {
+    val name = AppGroup.clean(group.name).orEmpty()
+    val state = rememberTextFieldState(name, if (focus) TextRange(0, name.length) else TextRange(name.length))
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.drop(1).collect { onAction(SettingsAction.GroupName(group.id, it)) }
+    }
+    val focusRequester = remember { FocusRequester() }
+    if (focus) LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
+    val hint = stringResource(R.string.group_name_hint)
+    BasicTextField(
+        state = state,
+        inputTransformation = InputTransformation.maxLengthTrim(AppGroup.MAX_NAME),
+        textStyle = BodyStyle,
+        cursorBrush = SolidColor(PixelBuddyTheme.style.accent),
+        lineLimits = TextFieldLineLimits.SingleLine,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester)
+                .semantics { contentDescription = hint },
+        decorator = { field ->
+            Box(
+                contentAlignment = Alignment.CenterStart,
+                modifier =
+                    Modifier
+                        .border(3.dp, TextColor)
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 12.dp),
+            ) {
+                if (state.text.isEmpty()) BasicText(hint, style = MutedStyle)
+                field()
+            }
+        },
+    )
+}
+
+/**
+ * Every one of [apps] as a switch: on while it is in [group] (#91). Those in it when the page opens come first, then
+ * the others A–Z; a switch doesn't move its row, so the next tap lands where the finger is. An app in another of
+ * [groups] says which: switched on, it moves here, as an app is in one group at most.
+ */
+@Composable
+internal fun GroupAppsPage(
+    group: AppGroup,
+    groups: GroupSettings,
+    apps: List<LauncherApp>,
+    update: GroupsUpdate,
+) {
+    Column {
+        Spacer(Modifier.height(16.dp))
+        BasicText(group.shownName, style = BodyStyle)
+        BasicText(stringResource(R.string.group_apps_text), style = MutedStyle)
+        Spacer(Modifier.height(8.dp))
+        // Fixed once per visit, also across a rotation: chosen apps only move up the next time.
+        val chosenFirst = rememberSaveable { ArrayList(group.apps.map { it.id }) }
+        val locale = LocalConfiguration.current.locales[0]
+        val sorted =
+            remember(apps, locale, chosenFirst) {
+                val first = chosenFirst.toSet()
+                AppSorter(locale).sort(apps).map { it.app }.sortedBy { it.key.id !in first }
+            }
+        val groupOf = remember(groups) { groups.groupOf }
+        sorted.forEach { app ->
+            key(app.key) {
+                val other = groupOf[app.key]?.takeIf { it.id != group.id }
+                ToggleRow(
+                    title = app.displayLabel(),
+                    checked = groupOf[app.key]?.id == group.id,
+                    onChange = { on -> update { it.withApp(app.key, if (on) group.id else null) } },
+                    subtitle = other?.let { stringResource(R.string.group_app_in_other, it.shownName) }.orEmpty(),
+                    on = stringResource(R.string.toggle_on),
+                    off = stringResource(R.string.toggle_off),
+                )
+            }
+        }
+    }
+}
+
+/** The symbols as large as the swatches of the colours, in the list of groups too. */
+private val SymbolSize = 32.dp
+
+private val GroupPlacement.label: Int
+    get() =
+        when (this) {
+            GroupPlacement.Top -> R.string.groups_placement_top
+            GroupPlacement.Bottom -> R.string.groups_placement_bottom
+            GroupPlacement.Sorted -> R.string.groups_placement_sorted
+        }
+
+/** The name TalkBack reads for a group's symbol (#91). */
+internal val GroupIcon.label: Int
+    get() =
+        when (this) {
+            GroupIcon.Folder -> R.string.group_icon_folder
+            GroupIcon.Games -> R.string.group_icon_games
+            GroupIcon.Chat -> R.string.group_icon_chat
+            GroupIcon.Work -> R.string.group_icon_work
+            GroupIcon.Media -> R.string.group_icon_media
+            GroupIcon.Music -> R.string.group_icon_music
+            GroupIcon.Photos -> R.string.group_icon_photos
+            GroupIcon.Tools -> R.string.group_icon_tools
+            GroupIcon.Social -> R.string.group_icon_social
+            GroupIcon.Shopping -> R.string.group_icon_shopping
+            GroupIcon.Finance -> R.string.group_icon_finance
+            GroupIcon.Travel -> R.string.group_icon_travel
+            GroupIcon.News -> R.string.group_icon_news
+            GroupIcon.Health -> R.string.group_icon_health
+        }

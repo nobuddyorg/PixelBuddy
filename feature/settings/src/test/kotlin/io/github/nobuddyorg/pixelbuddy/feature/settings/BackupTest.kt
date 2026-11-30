@@ -23,7 +23,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.core.content.IntentCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReportStore
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.CustomIconStore
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconLayer
@@ -71,6 +73,8 @@ class BackupTest {
             appearance = Appearance(accent = Accent.Cyan),
             setup = SetupStep.Done,
         ).withIconOverride(bahn, IconChoice(layer = IconLayer.Foreground))
+            // A group (#91) comes along like the favorites.
+            .withGroups { it.withGroup(AppGroup("travel", "Unterwegs", GroupIcon.Travel, listOf(bahn))) }
 
     /** The phone the settings route runs on; changing [phone] shows another one. */
     private var phone by mutableIntStateOf(0)
@@ -135,7 +139,7 @@ class BackupTest {
         compose.onNodeWithText("Replace your settings?").assertIsDisplayed()
         compose
             .onNodeWithText(
-                "favorites: 2 · hidden: 1 · own icons: 1",
+                "favorites: 2 · groups: 1 · hidden: 1 · own icons: 1",
                 substring = true,
             ).assertIsDisplayed()
         // Nothing changes before the answer.

@@ -59,6 +59,62 @@
     <string name="settings_icons">App icons</string>
     <string name="settings_apps">Favorites &amp; hidden apps</string>
     <string name="settings_apps_summary">Favorites: %1$d · Hidden: %2$d</string>
+    <!-- App groups (#91): apps put together, like games or chats, in the list of all apps. -->
+    <string name="settings_groups">App groups</string>
+    <string name="settings_groups_none">None yet</string>
+    <plurals name="settings_groups_count">
+        <item quantity="one">%1$d group</item>
+        <item quantity="other">%1$d groups</item>
+    </plurals>
+    <string name="groups_text">Put apps together, like games or chats. In the list of all apps a tap opens a group, a long press edits it. To add an app, long-press it: “Add to group”.</string>
+    <string name="groups_yours">Your groups</string>
+    <string name="groups_empty">No groups yet.</string>
+    <plurals name="groups_app_count">
+        <item quantity="one">%1$d app</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
+    <string name="groups_new">New group</string>
+    <!-- The name a new group starts with, until it gets one. -->
+    <string name="groups_new_name">New group</string>
+    <string name="groups_in_list">In the list</string>
+    <string name="groups_placement">Where groups show</string>
+    <string name="groups_placement_top">At the top</string>
+    <string name="groups_placement_bottom">At the bottom</string>
+    <string name="groups_placement_sorted">A–Z with the apps</string>
+    <string name="groups_apps_in_list">Grouped apps in the list too</string>
+    <string name="groups_apps_in_list_summary">Off: they show only inside their group</string>
+    <string name="group_edit_title">Edit group</string>
+    <string name="group_name">Name</string>
+    <string name="group_name_hint">Group name</string>
+    <string name="group_icon">Icon</string>
+    <string name="group_apps">Apps</string>
+    <string name="group_apps_empty">No apps yet.</string>
+    <string name="group_apps_choose">Add or remove apps</string>
+    <string name="group_apps_title">Apps in the group</string>
+    <string name="group_apps_text">An app is in one group at most: switched on here, it leaves its other group.</string>
+    <string name="group_app_remove">Remove %1$s from the group</string>
+    <!-- Under an app that is in another group. -->
+    <string name="group_app_in_other">In %1$s</string>
+    <string name="group_delete">Delete group</string>
+    <string name="group_delete_title">Delete %1$s?</string>
+    <string name="group_delete_text">Its apps stay installed and go back to the list.</string>
+    <string name="group_delete_confirm">Delete</string>
+    <string name="group_delete_cancel">Keep</string>
+    <!-- The pixel symbols a group can have, for TalkBack. -->
+    <string name="group_icon_folder">Folder</string>
+    <string name="group_icon_games">Games</string>
+    <string name="group_icon_chat">Chat</string>
+    <string name="group_icon_work">Work</string>
+    <string name="group_icon_media">Video</string>
+    <string name="group_icon_music">Music</string>
+    <string name="group_icon_photos">Photos</string>
+    <string name="group_icon_tools">Tools</string>
+    <string name="group_icon_social">People</string>
+    <string name="group_icon_shopping">Shopping</string>
+    <string name="group_icon_finance">Money</string>
+    <string name="group_icon_travel">Travel</string>
+    <string name="group_icon_news">News</string>
+    <string name="group_icon_health">Health</string>
     <string name="settings_gestures">Gestures</string>
     <string name="settings_gestures_summary">Swipes, double tap, long press</string>
     <!-- A short pause before chosen apps open from home (#98). -->
@@ -168,6 +224,7 @@
     <string name="keywords_clock">time, 12 h, 24 h, AM, PM, font, size, alphabet, letters, last used</string>
     <string name="keywords_icons">pixel, neon, 8-bit, 16-bit, style, editor, picture, photo, palette</string>
     <string name="keywords_apps">favourites, hide, show, order, sort, rename, name, work</string>
+    <string name="keywords_groups">folders, categories, organise, organize, together, games, chats</string>
     <string name="keywords_widget">app widget, height, below, above</string>
     <string name="keywords_weather">temperature, Celsius, Fahrenheit, place, city, location, Open-Meteo, forecast</string>
     <string name="keywords_calendar">calendar, appointment, meeting, event, agenda, birthday</string>
@@ -517,7 +574,7 @@
     <string name="icons_app_global">Like all icons</string>
     <string name="backup_title">Back up &amp; move</string>
     <string name="backup_summary">Export or import all settings</string>
-    <string name="backup_text">Saves favorites, hidden apps, look, icons (with your pictures), gestures and weather settings in one file. Import it on another phone to get the same home screen.</string>
+    <string name="backup_text">Saves favorites, groups, hidden apps, look, icons (with your pictures), gestures and weather settings in one file. Import it on another phone to get the same home screen.</string>
     <string name="backup_export">Export settings</string>
     <string name="backup_import">Import settings</string>
     <string name="backup_export_drive">Export to Google Drive</string>
@@ -528,7 +585,7 @@
     <string name="backup_export_failed">Couldn\'t write the file</string>
     <string name="backup_imported">Settings imported</string>
     <string name="backup_confirm_title">Replace your settings?</string>
-    <string name="backup_confirm_text">From the file: favorites: %1$d · hidden: %2$d · own icons: %3$d. Apps that aren\'t installed yet keep their place until you install them.</string>
+    <string name="backup_confirm_text">From the file: favorites: %1$d · groups: %4$d · hidden: %2$d · own icons: %3$d. Apps that aren\'t installed yet keep their place until you install them.</string>
     <string name="backup_replace">Replace</string>
     <string name="backup_cancel">Cancel</string>
     <string name="backup_problem_not_archive">That isn\'t a PixelBuddy settings file.</string>

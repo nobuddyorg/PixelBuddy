@@ -57,6 +57,8 @@ as they are. It only replaces the look of the home screen and the app list, and 
   their shortcuts, settings pages and, if you allow it, contacts; it forgives missing accents and matches word starts
   and initials (`wa` → WhatsApp). Nothing found? It searches the web instead. Prefer scrolling? Any gesture can open
   the list of all apps, A to Z, instead.
+- **App groups:** put apps together, like games, chats or work, under a pixel symbol. Groups sit at the top, at the
+  bottom or A to Z in the list of all apps and open in place; their apps show only there, or in the list too.
 - **Pixel icons:** every app icon pixelated in one of five presets or drawn as glowing neon lines, or your own style
   made in the live editor. Single apps can get their own style, a picture of your choice or a name of your own; the
   search still finds them by their old one.
@@ -150,7 +152,7 @@ The most important gestures:
 | On home | Does |
 |---|---|
 | Tap an app | Opens it |
-| Long-press an app | Its newest notification and shortcuts (e.g. "New message"), favorite, move, edit icon, rename, pause before opening, hide, app info, uninstall |
+| Long-press an app | Its newest notification and shortcuts (e.g. "New message"), favorite, move, add to a group, edit icon, rename, pause before opening, hide, app info, uninstall |
 | Tap or drag the alphabet rail (low on the right) | All apps, at that letter (◄ Back returns) |
 | Swipe up / ▲ Search | Search, rising with your finger once it has moved a little; a short click, like a key press, tells you that letting go opens it. It starts with your most used apps; Enter opens the top match, or searches the web when no app matches |
 | Swipe down | Notifications |
@@ -161,6 +163,7 @@ The most important gestures:
 
 | On home | Does |
 |---|---|
+| Tap / long-press a group in the list of all apps | Opens or closes it in place / edits it: name, symbol, apps (Settings → App groups) |
 | Double-tap empty space | Nothing, or e.g. lock the screen (opt-in) |
 | Swipe left / right | Nothing, or e.g. open an app you choose (opt-in) |
 | A dot on an app's icon | It has notifications; long-press it to read, open or dismiss the newest (opt-in) |

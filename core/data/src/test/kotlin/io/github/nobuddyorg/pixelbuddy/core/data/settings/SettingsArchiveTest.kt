@@ -4,7 +4,10 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.core.graphics.createBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.CustomIconStore
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconLayer
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
@@ -96,6 +99,11 @@ class SettingsArchiveTest {
                     .withTimeLimit(AppKey("org.game", "org.game.Main", 0), 45)
                     .let { it.copy(timeLimits = it.timeLimits.copy(enabled = true, atLimit = LimitAction.Mark)) }
                     .copy(focus = FocusSettings(apps = setOf(AppKey("org.chat", "org.chat.Main", 0))))
+                    .withGroups { groups ->
+                        val chess = AppKey("org.chess", "org.chess.Main", 0)
+                        val games = AppGroup("games", "Spiele", GroupIcon.Games, listOf(chess))
+                        groups.withGroup(games).copy(placement = GroupPlacement.Sorted, appsInList = true)
+                    }
             val file = ByteArrayOutputStream().also { SettingsArchive.write(settings, store, it) }.toByteArray()
 
             val archive = assertIs<SettingsArchive.ReadResult.Read>(read(file)).archive
@@ -113,6 +121,9 @@ class SettingsArchiveTest {
             assertTrue(AppKey("org.game", "org.game.Main", 0) in restored.waitingApps)
             // And one that pauses during a focus (#95).
             assertTrue(AppKey("org.chat", "org.chat.Main", 0) in restored.waitingApps)
+            // And one in a group (#91), which comes along with its symbol and where the groups show.
+            assertTrue(AppKey("org.chess", "org.chess.Main", 0) in restored.waitingApps)
+            assertEquals(settings.groups, restored.groups)
             assertEquals(80 / 80 * 32, newPhone.load(restored.iconOverrideFor(maps)!!.image!!, 32)!!.width)
         }
 

@@ -149,6 +149,12 @@ internal val SettingsMenu: List<SettingsEntry> =
             settings = listOf(R.string.favorites_title, R.string.settings_hidden_apps, R.string.settings_renamed_apps),
         ) { state -> stringResource(R.string.settings_apps_summary, state.favorites.size, state.hiddenApps.size) },
         SettingsEntry(
+            page = SettingsPage.Groups,
+            section = SettingsSection.Home,
+            keywords = R.string.keywords_groups,
+            settings = listOf(R.string.groups_placement, R.string.groups_apps_in_list),
+        ) { state -> groupsSummary(state.settings.groups) },
+        SettingsEntry(
             page = SettingsPage.Widget,
             section = SettingsSection.Home,
             keywords = R.string.keywords_widget,

@@ -1,0 +1,509 @@
+package io.github.nobuddyorg.pixelbuddy.feature.home
+
+import android.content.ComponentName
+import android.graphics.Rect
+import android.os.Bundle
+import android.os.UserHandle
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.espresso.Espresso
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSource
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupPlacement
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeList
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
+import io.github.nobuddyorg.pixelbuddy.core.data.usage.LimitState
+import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowToast
+import java.io.File
+import java.time.Duration
+import java.util.Locale
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** What TalkBack says of a group's header: open or closed. */
+private val GroupStates = listOf("Open", "Closed", "Geöffnet", "Geschlossen")
+
+/** App groups in the list of all apps and in the long-press menu (#91). */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-420dpi")
+class HomeGroupsTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val icons by lazy { FakeIcons.repository(folder.root) }
+    private val sorter = AppSorter(Locale.GERMANY)
+
+    private val firefox = app("Firefox")
+    private val signal = app("Signal")
+    private val threema = app("Threema")
+    private val chess = app("Chess")
+    private val maps = app("Maps")
+    private val zug = app("Zug")
+    private val apps = listOf(firefox, signal, threema, chess, maps, zug)
+
+    private val chats = AppGroup("chats", "Chats", GroupIcon.Chat, listOf(threema.key, signal.key))
+    private val games = AppGroup("games", "Spiele", GroupIcon.Games, listOf(chess.key))
+    private val work = AppGroup("work", "Arbeit", GroupIcon.Work)
+
+    private val actions = mutableListOf<AppAction>()
+    private val launched = mutableListOf<LauncherApp>()
+    private val edited = mutableListOf<String>()
+    private var resetKey by mutableIntStateOf(0)
+
+    /** Home as the repository makes it: the groups in [settings] with the apps that show. */
+    private fun home(
+        settings: GroupSettings = GroupSettings(listOf(chats, games, work)),
+        hidden: List<LauncherApp> = emptyList(),
+    ): HomeApps {
+        val visible = sorter.sort(apps - hidden.toSet())
+        val groups = HomeList.groups(visible, settings, sorter)
+        return HomeApps(
+            favorites = listOf(firefox),
+            apps = visible,
+            hidden = sorter.sort(hidden),
+            groups = groups,
+            sections = HomeList.arrange(visible, groups, settings, sorter),
+        )
+    }
+
+    private var shown by mutableStateOf(HomeApps())
+
+    /** The most used apps in the search; null while they are off. */
+    private var mostUsed by mutableStateOf<List<LauncherApp>?>(null)
+
+    private fun show(
+        home: HomeApps = home(),
+        paused: Set<AppKey> = emptySet(),
+        limits: Map<AppKey, LimitState> = emptyMap(),
+    ) {
+        shown = home
+        compose.setContent {
+            HomeScreen(
+                home = shown,
+                onAppClick = { app, _ -> launched += app },
+                onAppAction = { actions += it },
+                onOpenSettings = {},
+                resetKey = resetKey,
+                // The list of all apps by a double tap, away from the rail.
+                gestures = Gestures(doubleTap = GestureAction.AllApps),
+                icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
+                onEditGroup = { edited += it.id },
+                mostUsed = mostUsed,
+                paused = paused,
+                limits = limits,
+            )
+        }
+    }
+
+    private fun openList() {
+        compose.onRoot().performTouchInput { doubleClick(Offset(width / 2f, height * 0.8f)) }
+        compose.waitForIdle()
+    }
+
+    private fun group(name: String) = compose.onNode(hasContentDescription(name, substring = true) and isGroup())
+
+    private fun isGroup() =
+        SemanticsMatcher("is a group") { node ->
+            node.config.getOrNull(SemanticsProperties.StateDescription) in GroupStates
+        }
+
+    private fun hasState(state: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, state)
+
+    private fun rows(label: String) = compose.onAllNodesWithContentDescription(label).fetchSemanticsNodes().size
+
+    private fun hasPaneTitle(title: String) = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title)
+
+    private fun top(node: SemanticsNodeInteraction) = node.fetchSemanticsNode().boundsInRoot.top
+
+    /** Where a section's label is. */
+    private fun label(text: String) = top(compose.onNode(hasText(text) and isHeading()))
+
+    /** Where an app's row is. */
+    private fun appAt(label: String) = top(compose.onNodeWithContentDescription(label))
+
+    /** Where a group's header is. */
+    private fun groupAt(name: String) = top(group(name))
+
+    @Test
+    fun `groups show at the top of the list, closed, their apps only in them, and open in place`() {
+        show()
+        openList()
+
+        compose.onNode(hasText("GROUPS") and isHeading()).assertIsDisplayed()
+        // The rail has no entry for them yet; TalkBack names them, not "■".
+        compose.onNodeWithContentDescription("Alphabet").assert(hasState("Groups"))
+        // By name; one without apps isn't shown.
+        group("Chats").assert(hasContentDescription("Chats, group, 2 apps")).assert(hasState("Closed"))
+        group("Spiele").assert(hasContentDescription("Spiele, group, 1 app"))
+        assertEquals(0, compose.onAllNodesWithContentDescription("Arbeit", substring = true).fetchSemanticsNodes().size)
+        assertTrue(groupAt("Chats") < groupAt("Spiele"))
+        assertTrue(groupAt("Spiele") < appAt("Firefox"))
+        assertEquals(0, rows("Signal"))
+
+        group("Chats").performClick()
+
+        group("Chats").assert(hasState("Open"))
+        // Under it, in list order, with the app below them after.
+        assertTrue(groupAt("Chats") < appAt("Signal"))
+        assertTrue(appAt("Signal") < appAt("Threema"))
+        assertTrue(appAt("Threema") < groupAt("Spiele"))
+        compose.onNodeWithContentDescription("Signal").performClick()
+        assertEquals(listOf(signal), launched)
+
+        group("Chats").performClick()
+        assertEquals(0, rows("Signal"))
+    }
+
+    @Test
+    fun `grouped apps keep their letter too when chosen, each row with its own menu`() {
+        show(home(GroupSettings(listOf(chats), appsInList = true)))
+        openList()
+        assertEquals(1, rows("Signal"))
+
+        group("Chats").performClick()
+        assertEquals(2, rows("Signal"))
+        compose.onAllNodesWithContentDescription("Signal")[0].performTouchInput { longClick() }
+
+        assertEquals(1, compose.onAllNodes(hasPaneTitle("Signal")).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun `sorted, the groups sit among the apps under the letter of their name`() {
+        show(home(GroupSettings(listOf(chats, games, work), GroupPlacement.Sorted)))
+        openList()
+
+        compose.onNodeWithText("GROUPS").assertDoesNotExist()
+        // Chats under C, Spiele under S: the apps in them aren't among the letters.
+        assertTrue(label("C") < groupAt("Chats"))
+        assertTrue(groupAt("Chats") < label("F"))
+        assertTrue(label("S") < groupAt("Spiele"))
+        assertTrue(groupAt("Spiele") < label("Z"))
+    }
+
+    @Test
+    fun `at the bottom, the groups come after the letters`() {
+        show(home(GroupSettings(listOf(chats), GroupPlacement.Bottom)))
+        openList()
+        compose.onNodeWithText("Zug").assertExists()
+
+        assertTrue(appAt("Zug") < label("GROUPS"))
+    }
+
+    @Test
+    fun `open groups stay open after Back and Home`() {
+        show()
+        openList()
+        group("Spiele").performClick()
+
+        compose.onNodeWithText("◄ BACK").performClick()
+        resetKey++
+        compose.waitForIdle()
+        openList()
+
+        group("Spiele").assert(hasState("Open"))
+        assertEquals(1, rows("Chess"))
+    }
+
+    @Test
+    fun `a long press on a group edits it`() {
+        show()
+        openList()
+
+        group("Spiele").performTouchInput { longClick() }
+
+        assertEquals(listOf("games"), edited)
+        group("Spiele").assert(hasState("Closed"))
+    }
+
+    @Test
+    fun `the menu adds an app to a group, moves it, takes it out or starts a new group`() {
+        show()
+
+        compose.onAllNodesWithContentDescription("Firefox")[0].performTouchInput { longClick() }
+        compose.onNodeWithText("► Add to group").performClick()
+        // Every group by name, empty ones too, then a new one; the menu's own entries are gone.
+        listOf("► Arbeit", "► Chats", "► Spiele", "► New group").forEach {
+            compose.onNodeWithText(it).assertIsDisplayed()
+        }
+        compose.onNodeWithText("► Hide").assertDoesNotExist()
+        compose.onNodeWithText("► Chats").performClick()
+        compose.onNode(hasPaneTitle("Firefox")).assertDoesNotExist()
+
+        openList()
+        group("Chats").performClick()
+        compose.onNodeWithContentDescription("Signal").performTouchInput { longClick() }
+        compose.onNodeWithText("► Change group").assertIsDisplayed()
+        // Under it, the group the app is in.
+        compose.onNode(hasText("Chats") and hasAnyAncestor(hasPaneTitle("Signal"))).assertIsDisplayed()
+        compose.onNodeWithText("► Change group").performClick()
+        compose.onNodeWithText("► Chats").assertDoesNotExist()
+        compose.onNodeWithText("► Spiele").performClick()
+
+        compose.onNodeWithContentDescription("Threema").performTouchInput { longClick() }
+        compose.onNodeWithText("► Change group").performClick()
+        compose.onNodeWithText("► Remove from Chats").performClick()
+
+        compose.onNodeWithContentDescription("Maps").performTouchInput { longClick() }
+        compose.onNodeWithText("► Add to group").performClick()
+        compose.onNodeWithText("► New group").performClick()
+
+        assertEquals(
+            listOf(
+                AppAction.SetGroup(firefox, "chats"),
+                AppAction.SetGroup(signal, "games"),
+                AppAction.SetGroup(threema, null),
+                AppAction.NewGroup(maps),
+            ),
+            actions,
+        )
+    }
+
+    @Test
+    fun `a hidden app keeps its group but is in none, and its menu offers none, until it shows again`() {
+        show(home(hidden = listOf(signal)))
+        openList()
+
+        group("Chats").assert(hasContentDescription("Chats, group, 1 app")).performClick()
+        assertEquals(0, rows("Signal"))
+        compose.onNodeWithText("◄ BACK").performClick()
+        compose.onNodeWithText("▲ SEARCH").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("sig")
+        compose.onNodeWithContentDescription("Signal").performTouchInput { longClick() }
+
+        compose.onNodeWithText("► Show again").assertIsDisplayed()
+        compose.onNodeWithText("► Add to group").assertDoesNotExist()
+        compose.onNodeWithText("► Change group").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a focus hides apps from their group and its count, paused ones keep their look and time (#95, #97)`() {
+        val limit = LimitState(Duration.ofMinutes(25), Duration.ofMinutes(30))
+        show(
+            home().without(setOf(signal.key, chess.key)),
+            paused = setOf(threema.key),
+            limits = mapOf(threema.key to limit),
+        )
+        openList()
+
+        // Without any app left, a group isn't shown.
+        assertEquals(0, compose.onAllNodesWithContentDescription("Spiele", substring = true).fetchSemanticsNodes().size)
+        group("Chats").assert(hasContentDescription("Chats, group, 1 app")).performClick()
+
+        assertEquals(0, rows("Signal"))
+        compose
+            .onNodeWithContentDescription("Threema, paused for focus")
+            .assertIsDisplayed()
+            .assert(hasState("5 min of 30 min left today"))
+    }
+
+    @Test
+    fun `the search lists the groups while it lists every app, not with the most used apps`() {
+        show()
+        compose.onNodeWithText("▲ SEARCH").performClick()
+
+        compose.onNode(hasText("GROUPS") and isHeading()).assertIsDisplayed()
+        group("Chats").performClick()
+        compose.onNodeWithContentDescription("Signal").performClick()
+        assertEquals(listOf(signal), launched)
+        // Opening it ended the search.
+        compose.onNodeWithText("▲ SEARCH").performClick()
+        // The group stayed open.
+        group("Chats").assert(hasState("Open"))
+
+        Espresso.pressBack()
+        mostUsed = listOf(maps)
+        compose.onNodeWithText("▲ SEARCH").performClick()
+        compose.onNodeWithText("MOST USED").assertIsDisplayed()
+        compose.onNodeWithText("GROUPS").assertDoesNotExist()
+    }
+
+    @Test
+    fun `groups are accessible`() {
+        show()
+        openList()
+        group("Chats").performClick()
+
+        compose.assertAccessible(48 * compose.density.density)
+        group("Chats").assert(
+            SemanticsMatcher("a long press edits it") {
+                it.config.getOrNull(SemanticsActions.OnLongClick)?.label == "Edit group"
+            },
+        )
+        compose.onAllNodesWithContentDescription("Firefox")[0].performTouchInput { longClick() }
+        compose.onNodeWithText("► Add to group").performClick()
+        compose.assertAccessible(48 * compose.density.density)
+    }
+
+    @Test
+    fun `screenshot groups at the top, one open`() {
+        show()
+        openList()
+        group("Chats").performClick()
+
+        compose.onRoot().captureRoboImage("HomeScreen_groups.png")
+    }
+
+    @Test
+    fun `screenshot groups sorted among the apps`() {
+        show(home(GroupSettings(listOf(chats, games), GroupPlacement.Sorted, appsInList = true)))
+        openList()
+        group("Spiele").performClick()
+
+        compose.onRoot().captureRoboImage("HomeScreen_groups_sorted.png")
+    }
+
+    @Test
+    fun `screenshot the menu's group choice`() {
+        show()
+        compose.onAllNodesWithContentDescription("Firefox")[0].performTouchInput { longClick() }
+        compose.onNodeWithText("► Add to group").performClick()
+        compose.onNodeWithText("► New group").assertIsDisplayed()
+        compose.waitForIdle()
+
+        compose.onNode(hasPaneTitle("Firefox")).captureRoboImage("AppMenu_groups.png")
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `screenshot groups in German`() {
+        show()
+        openList()
+        group("Chats").performClick()
+        compose.onNode(hasText("GRUPPEN") and isHeading()).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Alphabet").assert(hasState("Gruppen"))
+        compose.onRoot().captureRoboImage("HomeScreen_groups_de.png")
+
+        compose.onNodeWithContentDescription("Signal").performTouchInput { longClick() }
+        compose.onNodeWithText("► Gruppe ändern").assertIsDisplayed()
+        compose.onNode(hasPaneTitle("Signal")).captureRoboImage("AppMenu_group_de.png")
+        compose.onNodeWithText("► Gruppe ändern").performClick()
+        compose.onNodeWithText("► Aus Chats entfernen").assertIsDisplayed()
+        compose.onNodeWithText("► Neue Gruppe").assertIsDisplayed()
+    }
+
+    // With the stored settings.
+
+    private val storeJob = Job()
+
+    @After
+    fun closeSettings() = storeJob.cancel()
+
+    @Test
+    fun `the route puts an app into a group and says where, and opens the editors`() {
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
+        runBlocking { settings.update { it.withGroups { g -> g.withGroup(chats) } } }
+        val editors = mutableListOf<String>()
+        val newWith = mutableListOf<LauncherApp>()
+        val repository = AppRepository(Source(apps), settings)
+        compose.setContent {
+            HomeRoute(
+                repository,
+                settings,
+                icons,
+                onOpenSettings = {},
+                onEditGroup = { editors += it },
+                onNewGroup = { newWith += it },
+            )
+        }
+        compose.waitUntil { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("▲ SEARCH").performClick()
+        compose.waitUntil { rows("Maps") > 0 }
+
+        compose.onNodeWithContentDescription("Maps").performTouchInput { longClick() }
+        compose.onNodeWithText("► Add to group").performClick()
+        compose.onNodeWithText("► Chats").performClick()
+
+        compose.waitUntil { runBlocking { settings.groups.first() }.group("chats")?.apps?.contains(maps.key) == true }
+        assertEquals("Maps is in Chats now", ShadowToast.getTextOfLatestToast())
+        compose.waitUntil { rows("Maps") == 0 }
+        group("Chats").assert(hasContentDescription("Chats, group, 3 apps")).performTouchInput { longClick() }
+        assertEquals(listOf("chats"), editors)
+        group("Chats").performClick()
+        compose.onNodeWithContentDescription("Zug").performTouchInput { longClick() }
+        compose.onNodeWithText("► Add to group").performClick()
+        compose.onNodeWithText("► New group").performClick()
+        assertEquals(listOf(zug), newWith)
+    }
+
+    private class Source(
+        private val apps: List<LauncherApp>,
+    ) : AppSource {
+        override fun loadApps() = apps
+
+        override fun changes() = emptyFlow<Unit>()
+
+        override fun start(
+            component: ComponentName,
+            user: UserHandle,
+            sourceBounds: Rect?,
+            options: Bundle?,
+        ) = Unit
+
+        override fun showDetails(
+            component: ComponentName,
+            user: UserHandle,
+            sourceBounds: Rect?,
+        ) = Unit
+
+        override fun uninstall(
+            packageName: String,
+            user: UserHandle,
+        ) = Unit
+
+        override fun isRemoved(key: AppKey) = false
+    }
+}

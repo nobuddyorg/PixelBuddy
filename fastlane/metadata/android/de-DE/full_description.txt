@@ -5,6 +5,7 @@ PixelBuddy ist ein Launcher: Wähle ihn nach der Installation als Startbildschir
 STARTBILDSCHIRM
 • Große Pixeluhr, Datum, Akku als Lebensbalken und auf Wunsch das Wetter
 • Deine Lieblings-Apps und eine Buchstabenleiste am Rand, um zu jeder App zu springen
+• App-Gruppen: fasse Apps unter einem Pixelsymbol zusammen, etwa Spiele oder Chats
 • Lange auf eine App drücken: ihre Verknüpfungen, ausblenden, verschieben, umbenennen oder ihr ein eigenes Icon geben
 
 SUCHE

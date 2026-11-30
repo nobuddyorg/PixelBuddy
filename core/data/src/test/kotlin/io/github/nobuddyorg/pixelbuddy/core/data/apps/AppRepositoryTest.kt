@@ -268,6 +268,75 @@ class AppRepositoryTest {
     }
 
     @Test
+    fun `groups come with the apps home shows, by name, and the list shows them where chosen (#91)`() =
+        runTest {
+            val (bahn, maps, zug, chat) = listOf(app("Bahn"), app("Maps"), app("Zug"), app("Chat"))
+            source.apps = listOf(zug, maps, bahn, chat)
+            val travel = AppGroup("travel", "Unterwegs", GroupIcon.Travel, listOf(zug.key, bahn.key, maps.key))
+            preferences.groups.value = GroupSettings(listOf(travel, AppGroup("empty", "Arbeit")))
+
+            repository(StandardTestDispatcher(testScheduler)).home.test {
+                val home = awaitItem()
+                assertEquals(listOf("Arbeit", "Unterwegs"), home.groups.map { it.name })
+                // In list order, and only in their group.
+                assertEquals(listOf(bahn, maps, zug), home.groups[1].apps)
+                assertEquals(listOf(ListSection.GROUPS, "C"), home.sections.map { it.key })
+                // Every app home shows, for the search and the settings.
+                assertEquals(4, home.apps.size)
+
+                // A hidden app keeps its group, but doesn't show in it.
+                preferences.hidden.value = setOf(maps.key)
+                assertEquals(listOf(bahn, zug), awaitItem().groups[1].apps)
+                assertEquals(setOf(zug.key, bahn.key, maps.key), preferences.groups.value.apps)
+
+                preferences.groups.value = preferences.groups.value.copy(placement = GroupPlacement.Sorted)
+                assertEquals(listOf("C", "U"), awaitItem().sections.map { it.key })
+            }
+        }
+
+    @Test
+    fun `renamed apps sort by their new name in their group too (#99)`() =
+        runTest {
+            val (bahn, zug) = listOf(app("Bahn"), app("Zug"))
+            source.apps = listOf(bahn, zug)
+            val travel = AppGroup("travel", "Unterwegs", apps = listOf(bahn.key, zug.key))
+            preferences.groups.value = GroupSettings(listOf(travel))
+            preferences.labels.value = mapOf(zug.key to "Abfahrt")
+
+            repository(StandardTestDispatcher(testScheduler)).home.test {
+                assertEquals(
+                    listOf("Abfahrt", "Bahn"),
+                    awaitItem()
+                        .groups
+                        .single()
+                        .apps
+                        .map { it.label },
+                )
+            }
+        }
+
+    @Test
+    fun `uninstalled apps leave their group, apps of a paused profile keep theirs`() =
+        runTest {
+            val (maps, gone, work) = listOf(app("Maps"), app("Gone"), app("Teams", userSerial = 10))
+            source.apps = listOf(maps)
+            source.removed += gone.key
+            val group = AppGroup("all", "Alle", apps = listOf(gone.key, maps.key, work.key))
+            preferences.groups.value = GroupSettings(listOf(group))
+
+            repository(StandardTestDispatcher(testScheduler)).home.test {
+                assertEquals(listOf(maps), awaitItem().groups.single().apps)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(
+                listOf(maps.key, work.key),
+                preferences.groups.value.groups
+                    .single()
+                    .apps,
+            )
+        }
+
+    @Test
     fun `hidden apps are listed for the settings`() =
         runTest {
             val (bahn, maps) = listOf(app("Bahn"), app("Maps"))

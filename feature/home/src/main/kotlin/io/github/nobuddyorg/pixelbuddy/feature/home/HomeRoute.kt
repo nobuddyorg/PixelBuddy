@@ -78,6 +78,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.WidgetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.AppUsage
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.HomeWidgets
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelSymbol
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherRepository
 import io.github.nobuddyorg.pixelbuddy.core.weather.isFahrenheit
 import kotlinx.coroutines.delay
@@ -118,6 +119,10 @@ fun HomeRoute(
     appearance: Appearance = Appearance(),
     /** Opens the editor for an app's own icon (#14). */
     onEditIcon: (LauncherApp) -> Unit = {},
+    /** Opens the editor of a group (#91), by its id: a long press on it in the list. */
+    onEditGroup: (String) -> Unit = {},
+    /** Opens the editor of a new group that holds [LauncherApp] (#91), from its menu: there it gets its name. */
+    onNewGroup: (LauncherApp) -> Unit = {},
     /** Locks the screen for the lock gesture (#16); without it, the gesture only explains. */
     screenLock: ScreenLock? = null,
     /**
@@ -299,7 +304,8 @@ fun HomeRoute(
     fun toast(
         message: Int,
         app: LauncherApp,
-    ) = Toast.makeText(context, resources.getString(message, app.label), Toast.LENGTH_SHORT).show()
+        vararg more: Any,
+    ) = Toast.makeText(context, resources.getString(message, app.label, *more), Toast.LENGTH_SHORT).show()
 
     /** Starts [shortcut], or says it couldn't; whether it did. */
     fun openShortcut(shortcut: AppShortcut): Boolean {
@@ -381,6 +387,18 @@ fun HomeRoute(
 
                     is AppAction.SetLaunchPause -> {
                         scope.launch { settings.setLaunchPause(app.key, action.on) }
+                    }
+
+                    // Into a group, it may leave its letter: the toast says where it is now.
+                    is AppAction.SetGroup -> {
+                        scope.launch { settings.setGroup(app.key, action.groupId) }
+                        home.groups
+                            .firstOrNull { it.id == action.groupId }
+                            ?.let { toast(R.string.home_app_grouped, app, it.name) }
+                    }
+
+                    is AppAction.NewGroup -> {
+                        onNewGroup(app)
                     }
 
                     // Home itself switches to reordering; nothing to store yet.
@@ -589,6 +607,8 @@ fun HomeRoute(
             favoritesPaused = hides && shown.favorites.isEmpty() && home.favorites.isNotEmpty(),
             closeSearch = closeSearch,
             mostUsed = usedApps,
+            groupIcon = { group -> PixelSymbol(group.icon.pixels, iconSize) },
+            onEditGroup = { group -> onEditGroup(group.id) },
         )
         pausing?.let { launch ->
             LaunchPause(

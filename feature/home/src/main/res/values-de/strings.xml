@@ -63,6 +63,19 @@
     <string name="home_menu_move_down">Nach unten</string>
     <string name="home_menu_edit_icon">Symbol bearbeiten</string>
     <string name="home_menu_rename">Umbenennen</string>
+    <string name="home_menu_add_to_group">Zu Gruppe hinzufügen</string>
+    <string name="home_menu_change_group">Gruppe ändern</string>
+    <string name="home_menu_remove_from_group">Aus %1$s entfernen</string>
+    <string name="home_menu_new_group">Neue Gruppe</string>
+    <string name="home_app_grouped">%1$s ist jetzt in %2$s</string>
+    <string name="home_groups">Gruppen</string>
+    <plurals name="home_group_description">
+        <item quantity="one">%1$s, Gruppe, %2$d App</item>
+        <item quantity="other">%1$s, Gruppe, %2$d Apps</item>
+    </plurals>
+    <string name="home_group_open">Geöffnet</string>
+    <string name="home_group_closed">Geschlossen</string>
+    <string name="home_group_edit">Gruppe bearbeiten</string>
     <string name="home_rename_title">%1$s umbenennen</string>
     <string name="home_rename_field">Neuer Name</string>
     <string name="home_rename_save">Speichern</string>
@@ -186,5 +199,5 @@
     <string name="page_developer">Entwickleroptionen</string>
     <string name="page_developer_keywords">debugging, usb-debugging</string>
     <string name="page_pixelbuddy">PixelBuddy-Einstellungen</string>
-    <string name="page_pixelbuddy_keywords">launcher, startbildschirm, hintergrund, symbole, fokus</string>
+    <string name="page_pixelbuddy_keywords">launcher, startbildschirm, hintergrund, symbole, fokus, gruppen, ordner</string>
 </resources>
