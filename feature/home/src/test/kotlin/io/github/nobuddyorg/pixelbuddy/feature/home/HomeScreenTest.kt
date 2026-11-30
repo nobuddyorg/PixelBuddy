@@ -110,12 +110,14 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutlineShape
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSkin
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TemperatureUnit
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSkyState
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetMood
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyHabit
@@ -244,6 +246,9 @@ class HomeScreenTest {
     /** Replaces the moving sky's state while home shows, like going on at another step (#81). */
     private var skyState by mutableStateOf<MovingSkyState?>(null)
 
+    /** Replaces the pixel pet while home shows, like turning it on in the settings (#94). */
+    private var petSlot by mutableStateOf<(@Composable () -> Unit)?>(null)
+
     /** Replaces the rail's letter size while home shows, like a new size in the settings. */
     private var railSp by mutableStateOf<Float?>(null)
 
@@ -273,6 +278,7 @@ class HomeScreenTest {
         railOnlyLettersWithApps: Boolean = false,
         mostUsed: List<LauncherApp>? = null,
         skyHabit: SkyHabit? = null,
+        pet: (@Composable () -> Unit)? = null,
     ) = compose.setContent {
         val view = LocalView.current
         SideEffect { composeView = view }
@@ -321,6 +327,7 @@ class HomeScreenTest {
                 railOnlyLettersWithApps = railOnlyLettersWithApps,
                 mostUsed = mostUsed,
                 skyHabit = skyHabit,
+                pet = pet ?: petSlot,
             )
         }
     }
@@ -4182,6 +4189,82 @@ class HomeScreenTest {
         )
 
         compose.onRoot().captureRoboImage("HomeScreen_world_starry.png")
+    }
+
+    // The pixel pet (#94)
+
+    private fun pet(
+        mood: PetMood = PetMood.Happy,
+        skin: PetSkin = PetSkin.Ember,
+    ): @Composable () -> Unit = { HomePet(mood, skin.petColors(), "Pixel", still = true) }
+
+    private fun petNode() = compose.onNodeWithContentDescription("Pixel, your pixel pet")
+
+    @Test
+    fun `the pet sits with the favorites only - not in the list of all apps, while reordering or in the search`() {
+        show(favorites = favorites, pet = pet())
+        petNode().assertIsDisplayed()
+
+        tapRail("M")
+        petNode().assertDoesNotExist()
+        compose.onNodeWithText("◄ BACK").performClick()
+        petNode().assertIsDisplayed()
+
+        openMenu("Signal")
+        compose.onNodeWithText("Reorder favorites", substring = true).performClick()
+        petNode().assertDoesNotExist()
+        compose.onNodeWithText("► DONE").performClick()
+        petNode().assertIsDisplayed()
+
+        openSearch()
+        petNode().assertDoesNotExist()
+    }
+
+    @Test
+    fun `the pet stands under the icons, and Search stays where it is`() {
+        show(favorites = favorites)
+        val alone = searchButton().fetchSemanticsNode().boundsInRoot
+        petSlot = pet()
+
+        assertEquals(alone, searchButton().fetchSemanticsNode().boundsInRoot)
+        // Centred under Signal's icon, on the same ground as the button.
+        val pet = petNode().fetchSemanticsNode().boundsInRoot
+        val icon = compose.onNodeWithText("Signal").fetchSemanticsNode().boundsInRoot
+        assertEquals(icon.left, pet.left, 1f)
+        assertEquals(alone.bottom, pet.bottom, 1f)
+        compose.assertAccessible(48 * compose.density.density)
+    }
+
+    @Test
+    fun `a tap on the pet says hello and doesn't open the search`() {
+        show(favorites = favorites, pet = pet())
+
+        petNode().performClick()
+
+        compose.onNodeWithText("▲ SEARCH").assertIsDisplayed()
+        compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+    }
+
+    @Test
+    fun `without the search button the pet still has its place`() {
+        show(favorites = favorites, gestures = Gestures(searchButton = false), pet = pet())
+
+        petNode().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    fun `screenshot the pet in each mood on home`() {
+        show(favorites = favorites)
+        listOf(
+            Triple(PetMood.Happy, PetSkin.Ember, "happy"),
+            Triple(PetMood.Sleepy, PetSkin.Plum, "sleepy"),
+            Triple(PetMood.Resting, PetSkin.Mint, "resting"),
+            Triple(PetMood.Tired, PetSkin.Snow, "tired"),
+            Triple(PetMood.Charging, PetSkin.Ember, "charging"),
+        ).forEach { (mood, skin, name) ->
+            petSlot = pet(mood, skin)
+            compose.onRoot().captureRoboImage("HomeScreen_pet_$name.png")
+        }
     }
 
     private fun hasPaneTitle(title: String) = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title)

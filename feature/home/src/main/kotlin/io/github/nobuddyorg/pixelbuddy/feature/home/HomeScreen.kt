@@ -164,7 +164,9 @@ internal const val ALL_APPS = "all"
  * the letters, the rail has ■ for them. A typed search finds them by name, before the shortcuts, and opens one in the
  * list of all apps; the apps it finds say which group they are in.
  * The day on the sky ([skyHabit], #101) decides the clouds, the stars and a storm cloud of the theme's moving sky,
- * or of its still layer when only the day is on the sky.
+ * or of its still layer when only the day is on the sky. The [pet] (#94) sits at the start of the row with
+ * "▲ Search", under the favorites' icons, and the button stays centred where it is; only on the favorites, not while
+ * they are reordered.
  */
 @Composable
 fun HomeScreen(
@@ -246,6 +248,8 @@ fun HomeScreen(
     onEditGroup: (HomeGroup) -> Unit = {},
     /** The day on the sky (#101); null leaves the sky as the moving sky draws it. */
     skyHabit: SkyHabit? = null,
+    /** The pixel pet (#94); null for none. */
+    pet: (@Composable () -> Unit)? = null,
 ) {
     val title = stringResource(R.string.home_screen_title)
     val openSettingsLabel = stringResource(R.string.home_open_settings)
@@ -727,39 +731,50 @@ fun HomeScreen(
                             )
                         }
                         if (home.apps.isNotEmpty()) {
-                            Row(Modifier.fillMaxWidth()) {
-                                if (reordering && view == Rail.FAVORITES) {
-                                    BottomButton(
-                                        "► " + stringResource(R.string.home_reorder_done).uppercase(),
-                                        Modifier.weight(1f),
-                                    ) { reordering = false }
-                                    return@Row
+                            Box(Modifier.fillMaxWidth()) {
+                                Row(Modifier.fillMaxWidth()) {
+                                    if (reordering && view == Rail.FAVORITES) {
+                                        BottomButton(
+                                            "► " + stringResource(R.string.home_reorder_done).uppercase(),
+                                            Modifier.weight(1f),
+                                        ) { reordering = false }
+                                        return@Row
+                                    }
+                                    // Back goes with "▲ Search" when that is hidden: the bar stays empty, and
+                                    // Android's Back or ★ on the rail return.
+                                    if (view == ALL_APPS && gestures.showsSearchButton) {
+                                        BottomButton(
+                                            "◄ " + stringResource(R.string.home_back).uppercase(),
+                                            Modifier.weight(1f),
+                                        ) { view = Rail.FAVORITES }
+                                    }
+                                    // Hidden as chosen while a gesture opens the search (#90); the row then takes
+                                    // no height on the favorites.
+                                    if (gestures.showsSearchButton) {
+                                        BottomButton(
+                                            "▲ " +
+                                                stringResource(
+                                                    if (armed) R.string.home_search_release else R.string.home_search,
+                                                ).uppercase(),
+                                            Modifier.weight(1f).graphicsLayer {
+                                                // The button rises with an upward swipe once it pulls the search in,
+                                                // and stays there while the search takes over.
+                                                val held = if (searching) heldLift.floatValue else 0f
+                                                val lift = SearchTransition.pastThreshold(pull.value, threshold)
+                                                translationY = -(lift + held) / 2
+                                            },
+                                            color =
+                                                if (armed) PixelBuddyTheme.style.accent else PixelBuddyTheme.style.text,
+                                        ) { view = SEARCH }
+                                    }
                                 }
-                                // Back goes with "▲ Search" when that is hidden: the bar stays empty, and Android's
-                                // Back or ★ on the rail return.
-                                if (view == ALL_APPS && gestures.showsSearchButton) {
-                                    BottomButton(
-                                        "◄ " + stringResource(R.string.home_back).uppercase(),
-                                        Modifier.weight(1f),
-                                    ) { view = Rail.FAVORITES }
-                                }
-                                // Hidden as chosen while a gesture opens the search (#90); the row then takes
-                                // no height on the favorites.
-                                if (gestures.showsSearchButton) {
-                                    BottomButton(
-                                        "▲ " +
-                                            stringResource(
-                                                if (armed) R.string.home_search_release else R.string.home_search,
-                                            ).uppercase(),
-                                        Modifier.weight(1f).graphicsLayer {
-                                            // The button rises with an upward swipe once it pulls the search in, and
-                                            // stays there while the search takes over.
-                                            val held = if (searching) heldLift.floatValue else 0f
-                                            val lift = SearchTransition.pastThreshold(pull.value, threshold)
-                                            translationY = -(lift + held) / 2
-                                        },
-                                        color = if (armed) PixelBuddyTheme.style.accent else PixelBuddyTheme.style.text,
-                                    ) { view = SEARCH }
+                                // On the ground under the icons (#94), over the row: a tap on it is the pet's, and
+                                // "▲ Search" stays centred where it is. Without the button, the row is as high as the
+                                // pet.
+                                if (pet != null && view == Rail.FAVORITES && !reordering) {
+                                    Box(Modifier.align(Alignment.BottomStart).padding(start = layout.sideMargin)) {
+                                        pet()
+                                    }
                                 }
                             }
                         }

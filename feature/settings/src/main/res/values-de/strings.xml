@@ -351,14 +351,14 @@
     <string name="moving_sky_pauses">Der Himmel bewegt sich nur, während du auf den Startbildschirm schaust. Sind die Animationen in Android aus oder ist der Energiesparmodus an, bleibt er still.</string>
     <!-- Die ruhige Pixelwelt (#101) -->
     <string name="settings_world">Pixelwelt</string>
-    <string name="keywords_world">bewegter Himmel, Animation, Wolken, Sterne, Mond, Sternschnuppe, Satellit, Gewohnheiten, ruhig, Gewitter, Wohlbefinden</string>
+    <string name="keywords_world">bewegter Himmel, Animation, Wolken, Sterne, Mond, Sternschnuppe, Satellit, Gewohnheiten, ruhig, Gewitter, Wohlbefinden, Haustier, Tier, Katze, Begleiter</string>
     <string name="world_summary_off">Aus</string>
     <string name="world_summary_empty">Noch nichts eingeschaltet</string>
     <string name="world_summary_habits">Reagiert auf deinen Tag</string>
     <string name="world_summary_no_access">Zugriff auf Nutzungsdaten fehlt</string>
     <string name="world_enabled">Pixelwelt zeigen</string>
-    <string name="world_enabled_summary">Alles, was am Himmel des Startbildschirms lebt: der bewegte Himmel und wie er auf deinen Tag reagiert. Aus blendet alles auf einmal aus und behält deine Auswahl.</string>
-    <string name="world_off_text">Die Pixelwelt ist aus: Der Himmel auf dem Startbildschirm bleibt still und liest nichts von deinem Tag. Fokusmodus, Zeitlimits und die Pause vor dem Öffnen sind eigene Werkzeuge und funktionieren weiter.</string>
+    <string name="world_enabled_summary">Alles, was auf dem Startbildschirm lebt: der bewegte Himmel, das Haustier und wie sie auf deinen Tag reagieren. Aus blendet alles auf einmal aus und behält deine Auswahl.</string>
+    <string name="world_off_text">Die Pixelwelt ist aus: Der Himmel auf dem Startbildschirm bleibt still, das Haustier ist ausgeblendet, und PixelBuddy liest nichts von deinem Tag. Fokusmodus, Zeitlimits und die Pause vor dem Öffnen sind eigene Werkzeuge und funktionieren weiter.</string>
     <string name="world_day_title">Dein Tag am Himmel</string>
     <string name="world_day_text">Wolken ziehen auf, während du dein Telefon nutzt, und verziehen sich, wenn du es weglegst. Nach einem ruhigen Abend kommen die Sterne heraus, und ein Gewitter zeigt, dass ein Zeitlimit nah ist. Keine Zahlen, keine Serien, nichts zu verlieren.</string>
     <string name="world_preview_calm">Ruhiger Tag</string>
@@ -366,7 +366,7 @@
     <string name="world_preview_limit">Limit nah</string>
     <string name="world_preview_evening">Ruhiger Abend</string>
     <string name="world_habits">Reagiert auf deinen Tag</string>
-    <string name="world_habits_summary">Der Himmel folgt, wie viel du zuletzt Apps genutzt hast. Braucht den Zugriff auf Nutzungsdaten.</string>
+    <string name="world_habits_summary">Himmel und Haustier folgen, wie viel du zuletzt Apps genutzt hast. Braucht den Zugriff auf Nutzungsdaten.</string>
     <string name="world_goal">Tagesziel</string>
     <string name="world_goal_summary">Ist deine Zeit in Apps über dem Ziel, bleibt bis Mitternacht eine leichte Wolke. Mehr nicht.</string>
     <string name="world_notifications">Benachrichtigungen bringen Wolken</string>
@@ -375,6 +375,26 @@
     <string name="world_feeds">Der Fokusmodus hält den Himmel ruhig, eine App bei der Pause vor dem Öffnen loszulassen klärt ihn ein wenig, und ein nahes Zeitlimit bringt ein Gewitter.</string>
     <string name="world_usage_explanation">Mit dem Zugriff auf Nutzungsdaten von Android sieht eine App, wann und wie lange du jede App nutzt. Für den Himmel liest PixelBuddy nur, wann Apps offen waren und wann das Telefon entsperrt wurde, seit Mitternacht oder in den letzten drei Stunden, solange der Startbildschirm zu sehen ist. PixelBuddy behält nichts: Der Himmel wird jedes Mal neu berechnet und vergessen. Apps im Arbeitsprofil sieht es nicht.</string>
     <string name="world_usage_dialog_text">Die Pixelwelt braucht den Zugriff auf Nutzungsdaten von Android, um auf deinen Tag zu reagieren. Damit kann PixelBuddy sehen, wann und wie lange du jede App nutzt.\n\nPixelBuddy liest nur, wann Apps offen waren und wann das Telefon entsperrt wurde, seit Mitternacht oder in den letzten drei Stunden, solange der Startbildschirm zu sehen ist, um den Himmel zu zeichnen. Nichts davon wird gespeichert, protokolliert, gesendet oder geteilt.\n\nWenn du zustimmst, öffnet sich der Zugriff auf Nutzungsdaten von Android: Schalte ihn dort für PixelBuddy ein.</string>
+    <!-- Das Pixel-Haustier (#94), ein Abschnitt der Seite der Pixelwelt. -->
+    <string name="pet_title">Pixel-Haustier</string>
+    <string name="pet_show">Pixel-Haustier zeigen</string>
+    <string name="pet_show_summary">Ein kleines Tier neben der Suche auf dem Startbildschirm. Es schläft nachts, nascht, während das Telefon lädt, und wird müde, wenn der Akku fast leer ist. Tippe es an, um Hallo zu sagen.</string>
+    <string name="pet_mood_awake">Wach</string>
+    <string name="pet_mood_asleep">Schläft</string>
+    <string name="pet_mood_resting">Ruht</string>
+    <string name="pet_mood_tired">Müde</string>
+    <string name="pet_mood_charging">Nascht</string>
+    <string name="pet_colour">Farbe</string>
+    <string name="pet_skin_ember">Glut</string>
+    <string name="pet_skin_mint">Minze</string>
+    <string name="pet_skin_plum">Pflaume</string>
+    <string name="pet_skin_snow">Schnee</string>
+    <string name="pet_name">Name</string>
+    <string name="pet_name_hint">Ohne Namen</string>
+    <string name="pet_name_summary">Er steht in einer Sprechblase, wenn du das Haustier antippst, und TalkBack liest ihn vor.</string>
+    <string name="pet_world">Reagiert der Himmel auf deinen Tag, tut das Haustier es auch: Nach einer ruhigen halben Stunde schläft es, bei ein paar Wolken ruht es, und war viel los, ist es munter.</string>
+    <string name="pet_still">Ohne Animationen oder im Energiesparmodus hält es still.</string>
+    <string name="pet_calm">Keine Punkte, keine Serien, keine Erinnerungen: Das Haustier will nie etwas von dir. Es selbst liest nur die Uhrzeit und den Akku, solange der Startbildschirm zu sehen ist, und behält nichts.</string>
     <string name="usage_access_explanation_world">Mit dem Zugriff auf Nutzungsdaten von Android sieht eine App, wann und wie lange du jede App nutzt. Für die Zeitlimits liest PixelBuddy nur die heutige Zeit deiner Apps, nur solange der Startbildschirm oder diese Seite zu sehen ist. Reagiert die Pixelwelt auf deinen Tag, liest es außerdem, wann Apps offen waren und wann das Telefon entsperrt wurde, seit Mitternacht oder in den letzten drei Stunden, solange der Startbildschirm zu sehen ist. Nichts davon wird gespeichert, protokolliert oder gesendet.</string>
     <string name="usage_access_still_on_world">Der Zugriff auf Nutzungsdaten ist noch erlaubt: Die Pixelwelt nutzt ihn. Du kannst ihn in den Android-Einstellungen zurücknehmen.</string>
 

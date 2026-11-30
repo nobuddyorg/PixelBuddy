@@ -238,4 +238,13 @@
     <string name="page_developer_keywords">debugging, usb debugging</string>
     <string name="page_pixelbuddy">PixelBuddy settings</string>
     <string name="page_pixelbuddy_keywords">launcher, home, wallpaper, icons, focus, groups, folders, cartridges</string>
+    <!-- The pixel pet (#94) -->
+    <string name="home_pet_unnamed">Your pixel pet</string>
+    <string name="home_pet_named">%1$s, your pixel pet</string>
+    <string name="home_pet_happy">Wide awake</string>
+    <string name="home_pet_sleeping">Sleeping</string>
+    <string name="home_pet_resting">Resting</string>
+    <string name="home_pet_tired">Tired, the battery is low</string>
+    <string name="home_pet_charging">Snacking while the phone charges</string>
+    <string name="home_pet_hello">Say hello</string>
 </resources>

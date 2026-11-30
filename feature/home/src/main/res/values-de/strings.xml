@@ -211,4 +211,13 @@
     <string name="page_developer_keywords">debugging, usb-debugging</string>
     <string name="page_pixelbuddy">PixelBuddy-Einstellungen</string>
     <string name="page_pixelbuddy_keywords">launcher, startbildschirm, hintergrund, symbole, fokus, gruppen, ordner, kassetten</string>
+    <!-- Das Pixel-Haustier (#94) -->
+    <string name="home_pet_unnamed">Dein Pixel-Haustier</string>
+    <string name="home_pet_named">%1$s, dein Pixel-Haustier</string>
+    <string name="home_pet_happy">Hellwach</string>
+    <string name="home_pet_sleeping">Schläft</string>
+    <string name="home_pet_resting">Ruht sich aus</string>
+    <string name="home_pet_tired">Müde, der Akku ist fast leer</string>
+    <string name="home_pet_charging">Nascht, während das Telefon lädt</string>
+    <string name="home_pet_hello">Hallo sagen</string>
 </resources>

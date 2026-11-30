@@ -103,6 +103,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySpeed
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PauseLength
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSkin
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SizeStep
@@ -2428,6 +2430,89 @@ class SettingsScreenTest {
 
         compose.onNodeWithText("Allow usage access?").assertIsDisplayed()
         compose.onRoot().captureRoboImage("SettingsScreen_world_access.png")
+    }
+
+    // The pixel pet (#94), on the pixel world's page
+
+    private val pet get() = settings.value.pet
+
+    @Test
+    fun `the pixel pet is off until turned on, then its colour and name apply at once`() {
+        showRoute(appUsage = FakeUsage(granted = true), startPage = SettingsPage.World)
+        compose.onNodeWithText("Show the pixel pet").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Colour").assertDoesNotExist()
+
+        compose.onNodeWithText("Show the pixel pet").performClick()
+        assertTrue(pet.enabled)
+        compose.onNodeWithContentDescription("Plum").performScrollTo().performClick()
+        assertEquals(PetSkin.Plum, pet.skin)
+        compose.onNodeWithContentDescription("Plum").assertIsSelected()
+
+        compose.onNode(hasSetTextAction()).performScrollTo()
+        compose.mainClock.autoAdvance = false
+        compose.onNode(hasSetTextAction()).performTextInput("Pixel")
+        compose.mainClock.advanceTimeBy(100)
+        // Not a write per letter.
+        assertEquals("", pet.name)
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals("Pixel", pet.name)
+        // At most 12 characters, so the name fits its bubble on home; Done stores it at once.
+        compose.onNode(hasSetTextAction()).performTextInput(" the cat from next door")
+        compose.onNode(hasSetTextAction()).performImeAction()
+        assertEquals("Pixel the ca", pet.name)
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithText("naps after a calm half hour", substring = true).performScrollTo().assertIsDisplayed()
+        compose.assertAccessible(48 * compose.density.density)
+
+        // Off, its choices stay for the next time.
+        compose.onNodeWithText("Show the pixel pet").performScrollTo().performClick()
+        assertEquals(PetSettings(enabled = false, skin = PetSkin.Plum, name = "Pixel the ca"), pet)
+        compose.onNodeWithText("Colour").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the main page names the pet on the pixel world's row, until the world is off`() {
+        settings.value = Settings(pet = PetSettings(enabled = true, name = "Pixel"))
+        showRoute(appUsage = FakeUsage(granted = true))
+
+        compose.onNodeWithText("Pixel pet").performScrollTo().assertIsDisplayed()
+        settings.value =
+            settings.value.copy(appearance = Appearance(movingSky = MovingSkySettings(MovingSkyMode.Calm)))
+        compose.onNodeWithText("Moving sky · Pixel pet").performScrollTo().assertIsDisplayed()
+
+        settings.value = settings.value.copy(world = WorldSettings(enabled = false))
+        compose.onNodeWithText("Moving sky · Pixel pet").assertDoesNotExist()
+        assertTrue(settings.value.pet.enabled)
+    }
+
+    @Test
+    fun `without the usage stats the pet doesn't promise to follow the day`() {
+        settings.value = Settings(pet = PetSettings(enabled = true))
+        showRoute(startPage = SettingsPage.World)
+
+        compose.onNodeWithText("No points, no streaks", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("naps after a calm half hour", substring = true).assertDoesNotExist()
+    }
+
+    /** The pixel world's page down to the end of its pet's section, a mint pet called Pixel. */
+    private fun showPet(last: String) {
+        val mint = PetSettings(enabled = true, skin = PetSkin.Mint, name = "Pixel")
+        val state = sampleState.copy(settings = sampleState.settings.copy(pet = mint), usageAccess = true)
+        showPage(SettingsPage.World, state)
+        compose.onNodeWithText(last, substring = true).performScrollTo()
+    }
+
+    @Test
+    fun `screenshot the pixel pet's settings`() {
+        showPet("No points, no streaks")
+        compose.onRoot().captureRoboImage("SettingsScreen_world_pet.png")
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `screenshot the pixel pet's settings in German`() {
+        showPet("Keine Punkte, keine Serien")
+        compose.onRoot().captureRoboImage("Settings_de_world_pet.png")
     }
 
     // Wallpaper and background

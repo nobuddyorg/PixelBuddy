@@ -304,6 +304,24 @@ class SettingsRepositoryTest {
         }
 
     @Test
+    fun `the pixel pet is observed on its own`() =
+        runTest {
+            val job = Job()
+            val settings = open(job)
+
+            settings.pet.test {
+                assertEquals(PetSettings(), awaitItem())
+                settings.update { it.copy(pet = it.pet.copy(enabled = true, name = "Pixel")) }
+                assertEquals(PetSettings(enabled = true, name = "Pixel"), awaitItem())
+                // Neither the pixel world nor anything else makes it emit again (#94).
+                settings.update { it.copy(world = it.world.copy(enabled = false)) }
+                settings.addFavorite(bahn)
+                expectNoEvents()
+            }
+            job.cancel()
+        }
+
+    @Test
     fun `the setup starts at the home app and its steps go both ways`() =
         runTest {
             val job = Job()

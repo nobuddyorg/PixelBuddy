@@ -68,9 +68,11 @@ as they are. It only replaces the look of the home screen and the app list, and 
   CRT scanlines, clock, text and icon sizes. The sky can also become your wallpaper (home and lock screen).
 - **A calm pixel world (opt-in):** a moving sky lets pixel clouds drift and stars twinkle over home, with the moon in
   its real phase; lively, birds, a rare UFO, the weather (rain, snow, lightning, fog, a rainbow) and the seasons join
-  in. If you like, the sky also reacts to your day: clouds gather while you use your phone and clear when you put it
-  down, the stars come out after a calm evening, and a storm cloud hints that a time limit is near. No numbers, no
-  streaks, nothing leaves the phone; one switch turns the whole world off.
+  in. A small pixel pet sits next to the search: it sleeps at night, snacks while the phone charges, gets tired on a
+  low battery and says hello when you tap it. If you like, the sky also reacts to your day: clouds gather while you use
+  your phone and clear when you put it down, the stars come out after a calm evening, and a storm cloud hints that a
+  time limit is near; the pet naps when it's calm. No numbers, no streaks, nothing leaves the phone; one switch turns
+  the whole world off.
 - **For tinkerers:** Settings → Advanced sets the clock, text, icon and alphabet sizes to the exact dp or sp, the
   margins and gaps, and the colours of the text and the clock, from colours that stay readable on every sky. Each
   value is automatic until you set it, so nothing changes otherwise.
@@ -192,6 +194,7 @@ The most important gestures:
 | Tap the focus countdown | End focus early, after a 10-second wait you can still call off; long-press it for its settings |
 | A pixel cartridge and a name below the date | The cartridge that is in, or "No cartridge": tap it to put another one in or eject it, long-press it for its settings. Only once you made one (Settings → Cartridges, where the slot can be hidden too) |
 | The sky | Pixel clouds drift, stars twinkle and the moon shows its real phase. Lively, now and then a shooting star, a satellite or an aurora at night, birds and a balloon, blimp or paper plane by day, and a rare UFO that zips away when you tap it; with the weather on, its rain, snow, lightning, fog or a rainbow; and the season's leaves, snowflakes or fireflies. Each can be turned off. Only while you look at home (opt-in, Settings → Pixel world) |
+| Tap the pixel pet (next to ▲ Search) | It says hello: two little hops and a heart, with its name if it has one. It sleeps at night, snacks while the phone charges and gets tired on a low battery; it holds still without animations or in battery saver (opt-in, Settings → Pixel world) |
 | Clouds gather, stars come out | The sky reacts to your day: more and greyer clouds the more you used apps in the last half hour (fewer during focus mode, and for a while after you let an app go at the pause), stars after a calm evening, a storm cloud while a time limit is near, one light cloud past your daily goal. Also without the moving sky, as a still picture (opt-in with usage access, Settings → Pixel world) |
 | The alphabet | Its letters' size, only while touched (on home; the list of all apps always shows them), and only the letters with apps (Settings → Clock & typography) |
 | Sizes, gaps and text colours | Exact to the dp: clock, text, icons, alphabet, margins and gaps, and the colours of the text and the clock (opt-in, Settings → Advanced) |
@@ -251,8 +254,8 @@ their use apart.
 
 **Will it drain my battery?** No. It runs nothing in the background; weather is only refreshed when the home screen
 opens. The optional moving sky only moves while you look at home, a few steps a second, and stands still in battery
-saver. The sky that reacts to your day reads the usage access only while home is visible, every few minutes, and
-stores nothing.
+saver. The pixel pet plays a few seconds of animation when you come home or tap it, then holds still. The sky that
+reacts to your day reads the usage access only while home is visible, every few minutes, and stores nothing.
 
 **Does it change my lock screen?** Only if you choose to use the pixel sky as your lock screen wallpaper.
 

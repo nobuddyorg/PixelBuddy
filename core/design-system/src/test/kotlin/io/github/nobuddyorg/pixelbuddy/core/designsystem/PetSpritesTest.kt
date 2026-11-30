@@ -1,0 +1,91 @@
+package io.github.nobuddyorg.pixelbuddy.core.designsystem
+
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class PetSpritesTest {
+    private val rest = PetSprites.rows(PetFrame.Rest)
+
+    @Test
+    fun `every frame is 16 by 16 pixels of the known characters`() {
+        PetFrame.entries.forEach { frame ->
+            val rows = PetSprites.rows(frame)
+            assertEquals(PetSprites.SIZE, rows.size, "$frame")
+            rows.forEach { row ->
+                assertEquals(PetSprites.SIZE, row.length, "$frame: $row")
+                assertTrue(row.all { it in PetSprites.PIXELS }, "$frame: $row")
+            }
+        }
+    }
+
+    @Test
+    fun `every frame is a picture of its own`() {
+        val pictures = PetFrame.entries.map(PetSprites::rows)
+
+        assertEquals(pictures.size, pictures.toSet().size)
+    }
+
+    @Test
+    fun `a hop lifts the pet two rows off the ground`() {
+        val hop = PetSprites.rows(PetFrame.Hop)
+
+        assertEquals(rest.drop(2), hop.take(PetSprites.SIZE - 2))
+        // Below it only the paws' outline, then nothing.
+        assertTrue(hop[PetSprites.SIZE - 2].all { it == '.' || it == 'o' })
+        assertTrue(hop.last().all { it == '.' })
+    }
+
+    @Test
+    fun `a blink only closes the eyes`() {
+        val blink = PetSprites.rows(PetFrame.Blink)
+
+        val changed = rest.indices.filter { rest[it] != blink[it] }
+        assertEquals(listOf(7), changed)
+        assertTrue('w' !in blink[7] && 'e' !in blink[7])
+    }
+
+    @Test
+    fun `the pet stands on the ground, the top rows free for a hop`() {
+        PetFrame.entries.filter { it != PetFrame.Hop }.forEach { frame ->
+            val rows = PetSprites.rows(frame)
+            assertTrue(rows.last().any { it == 'o' }, "$frame stands")
+        }
+        // Only the light "z" floats up there, never the pet itself unless it hops.
+        PetFrame.entries.filter { it != PetFrame.Hop }.forEach { frame ->
+            PetSprites.rows(frame).take(2).forEach { row -> assertTrue(row.all { it == '.' || it == 'z' }, "$frame") }
+        }
+    }
+
+    @Test
+    fun `the pet has a dark outline against the sky everywhere`() {
+        // Body, shade and eyes never touch the sky: on any sky and in any colour the pet keeps its shape.
+        PetFrame.entries.forEach { frame ->
+            val rows = PetSprites.rows(frame)
+            rows.forEachIndexed { y, row ->
+                row.forEachIndexed { x, c ->
+                    if (c in "bsew") {
+                        listOf(x - 1 to y, x + 1 to y, x to y - 1, x to y + 1).forEach { (nx, ny) ->
+                            val next = rows.getOrNull(ny)?.getOrNull(nx)
+                            assertTrue(next == null || next !in ".z", "$frame: ($x, $y) touches the sky")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the critter is symmetric but for its tail, with an eye on each side`() {
+        // Columns 1 to 12 mirror each other; the tail lies right of them and joins the body at the bottom.
+        rest.subList(2, PetSprites.SIZE - 2).forEach { row ->
+            val critter = row.substring(1, 13)
+            assertEquals(critter.replace('w', 'e'), critter.reversed().replace('w', 'e'), row)
+        }
+    }
+
+    @Test
+    fun `the heart in the bubble is a mirrored picture`() {
+        PetSprites.HEART.forEach { row -> assertEquals(row, row.reversed()) }
+    }
+}
