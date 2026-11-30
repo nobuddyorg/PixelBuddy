@@ -753,11 +753,14 @@ class HomeScreenTest {
 
         searchButton().assertDoesNotExist()
         compose.onRoot().captureRoboImage("HomeScreen_no_search_button.png")
-        // The list of all apps keeps its way back.
+        // The list of all apps hides ◄ Back too; Android's Back returns.
         tapRail("M")
-        backButton().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Maps").assertIsDisplayed()
+        backButton().assertDoesNotExist()
         searchButton().assertDoesNotExist()
-        backButton().performClick()
+        compose.onRoot().captureRoboImage("HomeScreen_no_search_button_list.png")
+        Espresso.pressBack()
+        assertEquals(favorites.map { it.label }, appRowLabels())
 
         compose.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.4f) }
         searchField().assertIsFocused()
@@ -3334,6 +3337,48 @@ class HomeScreenTest {
         // Still there for touch: it opens the letter.
         tapRail("S")
         compose.onNodeWithText("Signal").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the list of all apps shows the letters even when they only show while touched`() {
+        compose.setContent {
+            HomeScreen(
+                home = HomeApps(favorites, sampleApps),
+                onAppClick = { _, _ -> },
+                onAppAction = {},
+                onOpenSettings = {},
+                icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
+                railOnlyWhileTouched = true,
+            )
+        }
+        val hidden = railPixels()
+
+        tapRail("S")
+        compose.onNodeWithText("Signal").assertIsDisplayed()
+        val shown = railPixels()
+        compose.onRoot().captureRoboImage("HomeScreen_rail_hidden_list.png")
+
+        // The letters are drawn now: many of the rail's pixels changed.
+        val changed = hidden.indices.count { hidden[it] != shown[it] }
+        assertTrue(changed > hidden.size / 50, "only $changed of ${hidden.size} rail pixels changed")
+
+        // Back on home they hide again.
+        Espresso.pressBack()
+        assertEquals(favorites.map { it.label }, appRowLabels())
+        assertEquals(hidden, railPixels())
+    }
+
+    /** The pixels inside the alphabet rail's letter column, row by row. */
+    private fun railPixels(): List<Color> {
+        compose.waitForIdle()
+        val rail = compose.onNodeWithContentDescription("Alphabet").fetchSemanticsNode().boundsInRoot
+        val image = compose.onRoot().captureToImage().toPixelMap()
+        val letters = with(compose.density) { Rail.WIDTH.toPx() }
+        val left = rail.left.toInt().coerceAtLeast(0)
+        val right = minOf((rail.left + letters).toInt(), image.width)
+        val top = rail.top.toInt().coerceAtLeast(0)
+        val bottom = minOf(rail.bottom.toInt(), image.height)
+        return buildList { for (y in top until bottom) for (x in left until right) add(image[x, y]) }
     }
 
     @Test

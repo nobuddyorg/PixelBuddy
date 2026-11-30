@@ -301,7 +301,7 @@
     <string name="last_app_outline_square">Eckig</string>
     <string name="rail_size">Buchstaben am Rand</string>
     <string name="rail_only_while_touched">Alphabet nur bei Berührung</string>
-    <string name="rail_only_while_touched_summary">Die Buchstaben bleiben verborgen, bis du sie berührst, unten am rechten Rand des Startbildschirms</string>
+    <string name="rail_only_while_touched_summary">Auf dem Startbildschirm bleiben die Buchstaben verborgen, bis du sie berührst, unten am rechten Rand; die Liste aller Apps zeigt sie immer</string>
     <string name="rail_only_letters_with_apps">Nur Buchstaben mit Apps</string>
     <string name="rail_only_letters_with_apps_summary">Buchstaben ohne Apps fallen weg, statt blass zu erscheinen</string>
     <string name="info_size">Schriftgröße unter der Uhr</string>
@@ -397,7 +397,7 @@
     <string name="search_vibration_unused">Nur, wenn Wischen nach oben die Suche öffnet</string>
     <string name="settings_home_search">Suche auf dem Startbildschirm</string>
     <string name="search_button">„▲ Suchen“ unten anzeigen</string>
-    <string name="search_button_summary">Aus: Die Geste öffnet die Suche weiterhin</string>
+    <string name="search_button_summary">Aus: Auch „◄ Zurück“ in der Liste aller Apps verschwindet; die Geste öffnet die Suche weiterhin</string>
     <string name="search_button_forced">Trotzdem sichtbar: Keine Geste öffnet die Suche</string>
     <string name="search_most_used">Meist genutzte Apps</string>
     <string name="search_most_used_summary">Statt aller Apps, wenn sich die Suche öffnet. Nur auf diesem Telefon gezählt</string>

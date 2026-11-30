@@ -182,20 +182,20 @@ The most important gestures:
 | A pixel countdown below the date | Focus mode is on: the apps you chose are hidden, greyed out or ask first until it ends. Started for 25 min to 4 h, or by up to three weekday schedules (opt-in, Settings → Focus mode) |
 | Tap the focus countdown | End focus early, after a 10-second wait you can still call off; long-press it for its settings |
 | The sky | Pixel clouds drift, stars twinkle and the moon shows its real phase. Lively, now and then a shooting star, a satellite or an aurora at night, birds and a balloon, blimp or paper plane by day, and a rare UFO that zips away when you tap it; with the weather on, its rain, snow, lightning, fog or a rainbow; and the season's leaves, snowflakes or fireflies. Each can be turned off. Only while you look at home (opt-in, Settings → Colours & effects) |
-| The alphabet | Its letters' size, only while touched, and only the letters with apps (Settings → Clock & typography) |
+| The alphabet | Its letters' size, only while touched (on home; the list of all apps always shows them), and only the letters with apps (Settings → Clock & typography) |
 | Sizes, gaps and text colours | Exact to the dp: clock, text, icons, alphabet, margins and gaps, and the colours of the text and the clock (opt-in, Settings → Advanced) |
 
 Each swipe (up, down, left, right), the double tap and the long press can open the search, the list of all apps, the
 notifications, the settings or an app you choose, or lock the screen: Settings → Gestures, which also turns off the
-click as the search opens. The ▲ Search button (it stays while no gesture opens the search), the most used apps (off:
-the search starts with every app, and what was counted is deleted) and what the search finds besides apps (shortcuts,
-settings pages, contacts, the web) are under Settings → Search on home. The most used apps only count apps opened from
-PixelBuddy, not ones opened from a notification in Android's shade or another home app. Sideways swipes work on the
-favorites, not from the screen edges (that's Android's Back). Locking the screen needs PixelBuddy's lock service, an
-accessibility service that does nothing else: the settings explain it and ask before Android's accessibility settings
-open (see [PRIVACY.md](PRIVACY.md)). Focus mode, like the pause before opening, only works where PixelBuddy opens apps
-(home, the list, the search, gestures, shortcuts): notifications, widgets, recent apps and other home apps still open
-them.
+click as the search opens. The ▲ Search button (it stays while no gesture opens the search; hidden, the list of all apps
+has no ◄ Back either, so Android's Back or ★ on the alphabet returns), the most used apps (off: the search starts with
+every app, and what was counted is deleted) and what the search finds besides apps (shortcuts, settings pages, contacts,
+the web) are under Settings → Search on home. The most used apps only count apps opened from PixelBuddy, not ones opened
+from a notification in Android's shade or another home app. Sideways swipes work on the favorites, not from the screen
+edges (that's Android's Back). Locking the screen needs PixelBuddy's lock service, an accessibility service that does
+nothing else: the settings explain it and ask before Android's accessibility settings open (see
+[PRIVACY.md](PRIVACY.md)). Focus mode, like the pause before opening, only works where PixelBuddy opens apps (home, the
+list, the search, gestures, shortcuts): notifications, widgets, recent apps and other home apps still open them.
 
 </details>
 
