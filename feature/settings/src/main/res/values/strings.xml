@@ -206,6 +206,67 @@
     <string name="focus_schedule_add">Add schedule</string>
     <string name="focus_limits_title">Good to know</string>
     <string name="focus_limits">PixelBuddy can only pause apps on its own home screen, list and search: notifications, widgets, recent apps and other home apps still open them. Your choices stay on this phone.</string>
+    <!-- Cartridges (#102): saved setups, like a game save, put in and ejected by hand. -->
+    <string name="settings_cartridges">Cartridges</string>
+    <string name="cartridges_summary_none">None yet</string>
+    <plurals name="cartridges_summary_in">
+        <item quantity="one">%1$s is in · %2$d cartridge</item>
+        <item quantity="other">%1$s is in · %2$d cartridges</item>
+    </plurals>
+    <plurals name="cartridges_summary_out">
+        <item quantity="one">None in · %1$d cartridge</item>
+        <item quantity="other">None in · %1$d cartridges</item>
+    </plurals>
+    <string name="cartridges_text">A cartridge is a saved setup, like a game save: favorites, look, icons, gestures, focus mode or time limits. Put one in and home changes at once; eject it and your usual setup comes back.</string>
+    <string name="cartridges_slot">In the slot</string>
+    <string name="cartridges_slot_empty">No cartridge: your usual setup</string>
+    <string name="cartridges_eject">Eject</string>
+    <string name="cartridges_yours">Your cartridges</string>
+    <string name="cartridges_empty">No cartridges yet.</string>
+    <!-- The cartridge in the slot, in the list. -->
+    <string name="cartridges_title_in">%1$s · in</string>
+    <string name="cartridges_new">New cartridge</string>
+    <string name="cartridges_new_hint">A new cartridge starts as a copy of your favorites and look as they are now, and goes in right away. Change what you like; it keeps it.</string>
+    <string name="cartridges_full">That\'s the most cartridges PixelBuddy keeps (%1$d).</string>
+    <!-- The name a new cartridge starts with, until it gets one. -->
+    <string name="cartridges_new_name">Cartridge %1$d</string>
+    <string name="cartridges_home">On home</string>
+    <string name="cartridges_on_home">Slot on home</string>
+    <string name="cartridges_on_home_summary">The cartridge under the date: tap it to switch, long-press it for this page</string>
+    <string name="cartridges_backup">Cartridges are part of your settings: Back up &amp; move takes them along.</string>
+    <string name="cartridge_title">Cartridge</string>
+    <string name="cartridge_name">Name</string>
+    <string name="cartridge_name_hint">Name of the cartridge</string>
+    <string name="cartridge_insert">Put it in</string>
+    <string name="cartridge_is_in">It\'s in the slot.</string>
+    <string name="cartridge_parts">What it changes</string>
+    <string name="cartridge_parts_text">Only what\'s on here changes; everything else stays as it is. While the cartridge is in, what you change of these is kept in it.</string>
+    <string name="cartridge_part_apps">Favorites and hidden apps</string>
+    <string name="cartridge_part_apps_summary">Which apps home shows, in which order</string>
+    <string name="cartridge_part_look">Look</string>
+    <string name="cartridge_part_look_summary">Sky, moving sky, accent and text colours, dithering and scanlines</string>
+    <string name="cartridge_part_icons">Icon style</string>
+    <string name="cartridge_part_icons_summary">The style of all icons; apps with their own icon keep it</string>
+    <string name="cartridge_part_gestures">Gestures and search</string>
+    <string name="cartridge_part_gestures_summary">Swipes, double tap, long press and what the search finds</string>
+    <string name="cartridge_part_focus">Focus mode</string>
+    <string name="cartridge_part_focus_summary">Which apps pause, how and when; a focus that is on stays as it is</string>
+    <string name="cartridge_part_limits">Time limits and pauses</string>
+    <string name="cartridge_part_limits_summary">Daily time limits and the pause before opening</string>
+    <!-- Short names of the parts, for the list of cartridges: "Favorites, Look". -->
+    <string name="cartridge_short_apps">Favorites</string>
+    <string name="cartridge_short_look">Look</string>
+    <string name="cartridge_short_icons">Icons</string>
+    <string name="cartridge_short_gestures">Gestures</string>
+    <string name="cartridge_short_focus">Focus</string>
+    <string name="cartridge_short_limits">Limits</string>
+    <string name="cartridge_parts_none">Changes nothing yet</string>
+    <string name="cartridge_focus_waits">A focus is on until %1$s: this cartridge\'s focus mode comes in once it ends.</string>
+    <string name="cartridge_delete">Delete cartridge</string>
+    <string name="cartridge_delete_title">Delete %1$s?</string>
+    <string name="cartridge_delete_text">The cartridge and what it saved are gone. If it\'s in, your usual setup comes back first.</string>
+    <string name="cartridge_delete_confirm">Delete</string>
+    <string name="cartridge_delete_cancel">Keep</string>
     <string name="settings_wallpaper">Sky &amp; wallpaper</string>
     <string name="settings_about_summary">Version %1$s · Licences · Crash reports</string>
 
@@ -234,6 +295,7 @@
     <string name="keywords_launch_pause">delay, breathe, wait, mindful, distraction</string>
     <string name="keywords_time_limits">screen time, usage, daily, Digital Wellbeing, minutes, hours, limit, too much</string>
     <string name="keywords_focus">focus, concentrate, distraction, block, do not disturb, work, study, schedule, timer, countdown</string>
+    <string name="keywords_cartridges">profile, slot, mode, setup, preset, game save, switch, swap, work, night, travel</string>
     <string name="keywords_backup">export, import, backup, restore, file, Google Drive, new phone, transfer</string>
     <string name="keywords_about">version, help, setup, licences, licenses, privacy, donate, support, coffee, GitHub, source</string>
     <string name="keywords_home_app">home app, home screen, default launcher, launcher, default app, Home button</string>
@@ -574,7 +636,7 @@
     <string name="icons_app_global">Like all icons</string>
     <string name="backup_title">Back up &amp; move</string>
     <string name="backup_summary">Export or import all settings</string>
-    <string name="backup_text">Saves favorites, groups, hidden apps, look, icons (with your pictures), gestures and weather settings in one file. Import it on another phone to get the same home screen.</string>
+    <string name="backup_text">Saves favorites, groups, hidden apps, look, icons (with your pictures), gestures, focus mode, time limits, cartridges and weather settings in one file. Import it on another phone to get the same home screen.</string>
     <string name="backup_export">Export settings</string>
     <string name="backup_import">Import settings</string>
     <string name="backup_export_drive">Export to Google Drive</string>

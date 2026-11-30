@@ -261,4 +261,28 @@ class SettingsArchiveTest {
         val calm = SettingsArchive.restore(archive, Settings(), CustomIconStore(folder.newFolder())).focus
         assertEquals(imported.copy(session = null, scheduleOffUntil = null), calm)
     }
+
+    @Test
+    fun `cartridges move with the settings, what is in stays in, and their apps wait for their install (#102)`() =
+        runTest {
+            val (images, _) = pictureStore()
+            val work =
+                Cartridge("00000000000000a1", "Work", CartridgeContent(apps = CartridgeApps(favorites = listOf(clock))))
+            val cartridges =
+                CartridgeSettings(
+                    list = listOf(work),
+                    loaded = work.id,
+                    applied = setOf(CartridgePart.Apps.name),
+                    usual = CartridgeContent(apps = CartridgeApps(favorites = listOf(maps))),
+                )
+            val out = ByteArrayOutputStream()
+            SettingsArchive.write(Settings(favorites = listOf(clock), cartridges = cartridges), images, out)
+            val archive = assertIs<SettingsArchive.ReadResult.Read>(read(out.toByteArray())).archive
+
+            val restored = SettingsArchive.restore(archive, Settings(favorites = listOf(bahn)), images)
+
+            assertEquals(cartridges, restored.cartridges)
+            assertEquals(listOf(clock), restored.favorites)
+            assertTrue(clock in restored.waitingApps && maps in restored.waitingApps)
+        }
 }

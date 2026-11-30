@@ -146,6 +146,16 @@
     <string name="home_focus_ask">%1$s is paused until %2$s. Open it anyway?</string>
     <string name="home_focus_open_anyway">Open anyway</string>
     <string name="home_focus_favorites_paused">Your favorites are paused while you focus.</string>
+    <!-- Cartridges (#102): the slot under the date and the list it opens, to put another one in or eject it. -->
+    <string name="home_cartridge_none">No cartridge</string>
+    <!-- TalkBack reads the slot as this while a cartridge is in. -->
+    <string name="home_cartridge_description">Cartridge: %1$s</string>
+    <string name="home_cartridge_switch">Switch cartridge</string>
+    <string name="home_cartridge_title">Cartridges</string>
+    <!-- The cartridge in the slot, in the list. -->
+    <string name="home_cartridge_in">%1$s · in</string>
+    <string name="home_cartridge_eject">Eject</string>
+    <string name="home_cartridge_edit">Edit cartridges</string>
     <string name="home_menu_hide">Hide</string>
     <string name="home_menu_unhide">Show again</string>
     <string name="home_hidden_app">Hidden</string>
@@ -222,5 +232,5 @@
     <string name="page_developer">Developer options</string>
     <string name="page_developer_keywords">debugging, usb debugging</string>
     <string name="page_pixelbuddy">PixelBuddy settings</string>
-    <string name="page_pixelbuddy_keywords">launcher, home, wallpaper, icons, focus, groups, folders</string>
+    <string name="page_pixelbuddy_keywords">launcher, home, wallpaper, icons, focus, groups, folders, cartridges</string>
 </resources>

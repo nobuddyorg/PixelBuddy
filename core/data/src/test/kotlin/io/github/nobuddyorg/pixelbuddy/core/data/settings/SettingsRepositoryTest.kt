@@ -387,6 +387,39 @@ class SettingsRepositoryTest {
         }
 
     @Test
+    fun `the apps of cartridges count as stored and are forgotten in them too (#102)`() =
+        runTest {
+            val job = Job()
+            val settings = open(job)
+            val work =
+                Cartridge(
+                    "00000000000000a1",
+                    "Work",
+                    CartridgeContent(apps = CartridgeApps(favorites = listOf(maps, zug), hidden = setOf(bahn))),
+                )
+            val usual = CartridgeContent(apps = CartridgeApps(favorites = listOf(bahn)))
+            settings.update { it.copy(cartridges = CartridgeSettings(list = listOf(work), usual = usual)) }
+
+            settings.cartridges.test {
+                assertEquals(listOf(work), awaitItem().list)
+                assertEquals(setOf(maps, zug, bahn), settings.storedApps())
+
+                settings.forget(setOf(maps, bahn))
+
+                val after = awaitItem()
+                assertEquals(
+                    CartridgeApps(favorites = listOf(zug)),
+                    after.list
+                        .single()
+                        .content.apps,
+                )
+                assertEquals(CartridgeApps(), after.usual.apps)
+                assertEquals(setOf(zug), settings.storedApps())
+            }
+            job.cancel()
+        }
+
+    @Test
     fun `icon styles combine the global style and overrides`() =
         runTest {
             val job = Job()

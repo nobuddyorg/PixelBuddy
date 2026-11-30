@@ -22,4 +22,7 @@ enum class HomeSettingsPage {
 
     /** Focus mode (#95), from its countdown under the date. */
     Focus,
+
+    /** Cartridges (#102), from the slot under the date. */
+    Cartridges,
 }

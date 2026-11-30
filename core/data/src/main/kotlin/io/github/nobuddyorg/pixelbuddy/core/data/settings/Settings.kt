@@ -53,6 +53,8 @@ data class Settings(
     val timeLimits: TimeLimitSettings = TimeLimitSettings(),
     /** Focus mode (#95): which apps pause, how and when; nothing changes until apps are chosen. */
     val focus: FocusSettings = FocusSettings(),
+    /** Cartridges (#102): saved setups that change parts of home at once; none until the user makes one. */
+    val cartridges: CartridgeSettings = CartridgeSettings(),
     /** Where the first-start setup is (#20); [SetupStep.Done] once it was finished or skipped. */
     val setup: SetupStep = SetupStep.HomeApp,
     /**
@@ -65,7 +67,18 @@ data class Settings(
     val appKeys: Set<AppKey>
         get() =
             favorites.toSet() + hidden + groups.apps + iconOverrides.map { it.app } + labels.map { it.app } +
-                listOfNotNull(weather.tapApp) + gestures.appKeys + launchPause.apps + timeLimits.apps + focus.apps
+                listOfNotNull(weather.tapApp) + gestures.appKeys + launchPause.apps + timeLimits.apps + focus.apps +
+                cartridges.appKeys
+
+    /**
+     * Whether a gesture locks the screen now, or will once a cartridge goes in or out (#102): the lock service (#16)
+     * stays on while one does.
+     */
+    val mayLock: Boolean get() = gestures.usesLock || cartridges.usesLock
+
+    /** The cartridges changed by [change] (#102). */
+    fun withCartridges(change: (CartridgeSettings) -> CartridgeSettings): Settings =
+        copy(cartridges = change(cartridges))
 
     /** Adds [app] at the end of the favorites; unchanged if it is one already. */
     fun withFavorite(app: AppKey): Settings = if (app in favorites) this else copy(favorites = favorites + app)

@@ -77,6 +77,11 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Accent
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AppLabel
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CalendarSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Cartridge
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeApps
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeContent
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeLook
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusSchedule
@@ -153,6 +158,17 @@ private fun launcherApp(
         isMainProfile = !work,
     )
 }
+
+/** A cartridge with favorites and a look (#102), in the slot of the sample settings, so its pages show what it holds. */
+private val sampleWork =
+    Cartridge(
+        "00000000000000a1",
+        "Work",
+        CartridgeContent(
+            apps = CartridgeApps(favorites = listOf(launcherApp("Teams", work = true).key)),
+            look = CartridgeLook(accent = Accent.Cyan, sky = Sky.Dawn),
+        ),
+    )
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -320,6 +336,7 @@ class SettingsScreenTest {
             "Pause before opening",
             "Focus mode",
             "Time limits",
+            "Cartridges",
             "MORE",
             "Back up & move",
             "About",
@@ -336,6 +353,7 @@ class SettingsScreenTest {
                 "Pause before opening",
                 "Focus mode",
                 "Time limits",
+                "Cartridges",
                 "MORE",
                 "About",
             ).map {
@@ -2686,8 +2704,19 @@ class SettingsScreenTest {
     private val sampleState =
         SettingsState(
             appVersion = "1.2.3",
+            openCartridge = sampleWork,
             settings =
                 Settings(
+                    cartridges =
+                        CartridgeSettings(
+                            list =
+                                listOf(
+                                    sampleWork,
+                                    Cartridge("00000000000000b2", "Nacht", CartridgeContent(look = CartridgeLook())),
+                                ),
+                            loaded = sampleWork.id,
+                            applied = setOf("Apps", "Look"),
+                        ),
                     appearance = Appearance(accent = Accent.Cyan, scanlines = true, sky = Sky.Dawn),
                     weather = WeatherSettings(enabled = true, place = berlin),
                     // Apps to pause and a schedule (#95), so its pages show what they hold.
@@ -2779,7 +2808,7 @@ class SettingsScreenTest {
             page = it
             compose.waitForIdle()
             // The main page is longer than the screen: past its search, so that its last behaviour rows show, focus
-            // mode (#95) and time limits (#97).
+            // mode (#95), time limits (#97) and cartridges (#102).
             if (it == SettingsPage.Main) {
                 val look =
                     compose
@@ -2790,7 +2819,7 @@ class SettingsScreenTest {
                 compose
                     .onNode(hasScrollAction() and hasAnyDescendant(hasText("AUSSEHEN")))
                     .performSemanticsAction(SemanticsActions.ScrollBy) { by -> by(0f, pastSearch) }
-                compose.onNodeWithText("Zeitlimits").performScrollTo()
+                compose.onNodeWithText("Kassetten").performScrollTo()
                 compose.waitForIdle()
             }
             compose.onRoot().captureRoboImage("Settings_de_${it.name}.png")

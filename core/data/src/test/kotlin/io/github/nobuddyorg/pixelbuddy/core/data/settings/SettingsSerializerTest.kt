@@ -357,6 +357,67 @@ class SettingsSerializerTest {
         }
 
     @Test
+    fun `cartridges survive a round trip, the parts put in stored by name`() =
+        runTest {
+            val serializer = SettingsSerializer()
+            val work =
+                Cartridge(
+                    "00000000000000a1",
+                    "Work",
+                    CartridgeContent(
+                        apps = CartridgeApps(listOf(teams), setOf(maps)),
+                        look = CartridgeLook(accent = Accent.Cyan, sky = Sky.Ocean, textColour = TextColour.Cream),
+                        iconStyle = IconStyleSetting.of(IconPreset.Mono),
+                        gestures = Gestures(doubleTap = GestureAction.Lock),
+                        focus = FocusSettings(apps = setOf(maps)),
+                        limits = CartridgeLimits(TimeLimitSettings(enabled = true), LaunchPauseSettings(setOf(maps))),
+                    ),
+                )
+            val settings =
+                Settings(
+                    cartridges =
+                        CartridgeSettings(
+                            list = listOf(work, Cartridge("00000000000000b2", "Night")),
+                            loaded = work.id,
+                            applied = setOf("Apps", "Look"),
+                            usual = CartridgeContent(apps = CartridgeApps(listOf(maps))),
+                            showOnHome = false,
+                        ),
+                )
+
+            val json = serializer.write(settings)
+
+            assertTrue(""""applied":["Apps","Look"]""" in json, json)
+            assertEquals(settings, serializer.read(json))
+        }
+
+    @Test
+    fun `files from before #102 have no cartridges, and the slot shows once there is one`() =
+        runTest {
+            val settings = SettingsSerializer().read("""{"version":1,"favorites":[]}""")
+
+            assertEquals(CartridgeSettings(), settings.cartridges)
+            assertTrue(settings.cartridges.showOnHome)
+        }
+
+    @Test
+    fun `parts and values from a newer version fall back instead of breaking the file`() =
+        runTest {
+            val settings =
+                SettingsSerializer().read(
+                    """{"version":1,"cartridges":{"list":[{"id":"00000000000000a1","name":"Work",""" +
+                        """"content":{"look":{"accent":"Ultraviolet","sky":"Mars"},"widget":{"id":4}},""" +
+                        """"triggers":{"bluetooth":"Car"}}],""" +
+                        """"loaded":"00000000000000a1","applied":["Look","Widget"],"cause":"Bluetooth"}}""",
+                )
+
+            val work = settings.cartridges.current!!
+            assertEquals(CartridgeLook(), work.content.look)
+            assertEquals(setOf(CartridgePart.Look), work.parts)
+            assertEquals(setOf(CartridgePart.Look), settings.cartridges.appliedParts)
+        }
+
+    @Test
     fun `missing properties get their defaults`() =
         runTest {
             val settings =

@@ -20,7 +20,9 @@ import java.lang.ref.WeakReference
  * The opt-in lock service (#16): the only way for an app to lock the screen without Device Admin, which would turn
  * off biometric unlock. It runs only while the user has turned it on in the accessibility settings, subscribes to
  * no events, can't read window content (res/xml/lock_service.xml) and does nothing but
- * [GLOBAL_ACTION_LOCK_SCREEN] when home asks. Once no gesture locks any more, it turns itself off.
+ * [GLOBAL_ACTION_LOCK_SCREEN] when home asks. Once no gesture locks any more, in none of the cartridges either (#102),
+ * it turns itself off: switching cartridges doesn't, so it needn't be turned on again in Android's settings after
+ * each switch.
  */
 class LockService : AccessibilityService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -30,7 +32,7 @@ class LockService : AccessibilityService() {
         current = WeakReference(this)
         connected.value = true
         scope.launch {
-            appContainer.settings.gestures.first { !it.usesLock }
+            appContainer.settings.settings.first { !it.mayLock }
             release()
             disableSelf()
         }

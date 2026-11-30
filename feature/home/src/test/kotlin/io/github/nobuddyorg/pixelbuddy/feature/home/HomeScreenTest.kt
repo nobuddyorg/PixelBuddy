@@ -1183,6 +1183,12 @@ class HomeScreenTest {
         searchField().performTextInput("pixelbuddy")
         compose.onNodeWithContentDescription("PixelBuddy settings").performClick()
         assertEquals("pixelbuddy", opened.last())
+
+        // Also by what is in them, such as the cartridges (#102).
+        openSearch()
+        searchField().performTextInput("cartridge")
+        compose.onNodeWithContentDescription("PixelBuddy settings").performClick()
+        assertEquals(listOf("pixelbuddy", "pixelbuddy"), opened.takeLast(2))
     }
 
     @Test

@@ -6,6 +6,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherAppsSource
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.MostUsedApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.StoredLaunchHistory
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarProviderSource
+import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeSlot
 import io.github.nobuddyorg.pixelbuddy.core.data.contacts.ContactsProviderSource
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReportStore
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.DeviceInfo
@@ -104,6 +105,13 @@ class AppContainer(
 
     /** Work that should finish even if the screen that started it closes; lives as long as the process. */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /**
+     * The cartridge slot on home (#102): cartridges put in and out there. One that brings another icon style renders
+     * the other icons ahead, like a style chosen in the settings.
+     */
+    val cartridgeSlot: CartridgeSlot =
+        CartridgeSlot(settings, onIconStyleChanged = { refreshIcons(context.resources.configuration.densityDpi) })
 
     /**
      * After an icon style change: renders all apps in the styles now in use, in the background, and removes cached
