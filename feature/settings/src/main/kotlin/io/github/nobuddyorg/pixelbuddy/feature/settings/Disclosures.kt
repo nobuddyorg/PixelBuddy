@@ -9,8 +9,8 @@ import androidx.compose.ui.res.stringResource
  * the usage access, for the time limits (#97) or the pixel world (#101), each saying what it reads for. Before those
  * settings open, PixelBuddy says what the access can read and what it does with it, and asks (#75: Google Play wants
  * this prominent disclosure). Only "Agree" opens them; "No, thanks", Back or a tap outside open nothing, and the button
- * that asked stays, to ask again. Precise location for a cartridge's Wi-Fi (#102) is asked the same way, before
- * Android's own question.
+ * that asked stays, to ask again. Precise location for a cartridge's Wi-Fi or place (#102) is asked the same way,
+ * before Android's own question.
  */
 internal enum class Disclosure {
     LockService,
@@ -20,7 +20,7 @@ internal enum class Disclosure {
     WorldUsageAccess,
     UsageAccess,
 
-    /** Precise location, for the name of a cartridge's Wi-Fi (#102): "Agree" goes on to Android's question. */
+    /** Precise location, for a cartridge's Wi-Fi name or place (#102): "Agree" goes on to Android's question. */
     CartridgeWifi,
 }
 

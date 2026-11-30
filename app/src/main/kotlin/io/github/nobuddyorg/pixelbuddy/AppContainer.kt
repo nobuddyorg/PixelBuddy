@@ -9,7 +9,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.StoredLaunchHistory
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarProviderSource
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeSlot
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeTags
+import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.PlaceSource
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.PlatformCartridgeTags
+import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.PlatformPlaceSource
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.PlatformWifiSource
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.WifiSource
 import io.github.nobuddyorg.pixelbuddy.core.data.contacts.ContactsProviderSource
@@ -119,14 +121,21 @@ class AppContainer(
         PlatformWifiSource(context).takeIf { context.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI) }
 
     /**
-     * The cartridge slot on home (#102): cartridges put in and out there, or by their Wi-Fi while home is on screen.
-     * One that brings another icon style renders the other icons ahead, like a style chosen in the settings.
+     * Where the phone is, for cartridges with a place (#102); only read as home comes on screen, or while a place is
+     * saved.
+     */
+    val places: PlaceSource = PlatformPlaceSource(context)
+
+    /**
+     * The cartridge slot on home (#102): cartridges put in and out there, or by their Wi-Fi or place while home is on
+     * screen. One that brings another icon style renders the other icons ahead, like a style chosen in the settings.
      */
     val cartridgeSlot: CartridgeSlot =
         CartridgeSlot(
             settings,
             onIconStyleChanged = { refreshIcons(context.resources.configuration.densityDpi) },
             wifi = wifi,
+            places = places,
         )
 
     /** NFC for the cartridges' tags (#102), written in the settings; null on a phone without NFC. */

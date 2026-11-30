@@ -23,8 +23,8 @@ PixelBuddy is a launcher. It shows your apps and starts them; it does not collec
   PixelBuddy only the picture you pick. A small copy (256 × 256) is kept in the app's private storage and
   deleted when you reset that icon or remove the app.
 - **Exported settings** (Settings → Back up & move) go only where you save them with the system file picker. The
-  file holds all settings, including your weather place and your cartridges with the Wi-Fi names you gave them, and
-  the pictures you chose as app icons. Importing a file replaces your settings only after you confirm.
+  file holds all settings, including your weather place and your cartridges with the Wi-Fi names and places you gave
+  them, and the pictures you chose as app icons. Importing a file replaces your settings only after you confirm.
 - **Google Drive** (Settings → Back up & move, when the Drive app is installed) is that same file picker, so
   PixelBuddy gets no access to your Drive or Google account: the Drive app stores the file you save there. To open
   the picker in Drive next time, PixelBuddy remembers on the phone where the last file in Drive was (not backed up
@@ -61,7 +61,7 @@ search app, or else your browser. That app's own privacy policy applies.
 |---|---|
 | `INTERNET` | Weather requests only |
 | `ACCESS_COARSE_LOCATION` | Only if you choose approximate location for weather; asked when you choose it. Also asked together with precise location below, as Android wants |
-| `ACCESS_FINE_LOCATION` | Only if you add a Wi-Fi to a cartridge: Android tells an app the Wi-Fi's name only with precise location. Asked when you add one, used only then and while home is on screen, never in the background (PixelBuddy never asks for background location) |
+| `ACCESS_FINE_LOCATION` | Only if you add a Wi-Fi or a place to a cartridge: Android tells an app the Wi-Fi's name only with precise location, and approximate location is too rough for a place. Asked when you add one, used only then and while home is on screen, never in the background (PixelBuddy never asks for background location) |
 | `REQUEST_DELETE_PACKAGES` | Lets you start an uninstall from the long-press menu (Android asks you to confirm) |
 | `SET_WALLPAPER` | Lets you set the launcher gradient as wallpaper |
 | `SET_WALLPAPER_HINTS` | Tells Android the wallpaper is exactly the screen's size, so it isn't scaled and blurred |
@@ -81,9 +81,9 @@ app can hold it.
 The lock service, the notification access and the usage access below are not permissions Android asks about. Android
 gives them only in its own settings. Before PixelBuddy opens those settings, it says what the access can read and what
 PixelBuddy does with it, and asks you to agree. Only "Agree and open settings" opens them; "No, thanks", Back or a tap
-outside opens nothing, and you can be asked again from the same button. Precise location for a cartridge's Wi-Fi is a
-permission Android asks about itself, but PixelBuddy asks the same way first: only "Agree and continue" leads to
-Android's question.
+outside opens nothing, and you can be asked again from the same button. Precise location for a cartridge's Wi-Fi or
+place is a permission Android asks about itself, but PixelBuddy asks the same way first: only "Agree and continue"
+leads to Android's question.
 
 ### Lock service (optional accessibility service)
 
@@ -221,8 +221,9 @@ checks the time while you look at it, and PixelBuddy doesn't record which apps y
 
 Cartridges (Settings → Cartridges) are saved setups you put in from the slot under the date. They are kept with the
 other settings, so they are in Android's backup and in exported settings like them, with the names of the Wi-Fi
-networks you add to them. A cartridge can also go in by itself: when you hold the phone to one of its NFC tags, or when
-the phone joins one of its Wi-Fi networks. Neither happens until you set it up for a cartridge.
+networks and the places you add to them. A cartridge can also go in by itself: when you hold the phone to one of its
+NFC tags, when the phone joins one of its Wi-Fi networks, or when it arrives at its place. None of these happens until
+you set it up for a cartridge. A Wi-Fi and a place both need precise location, asked once for both.
 
 **NFC tags.** A cartridge can be written to an NFC tag, such as a sticker on the desk, so holding the phone to it puts
 the cartridge in.
@@ -250,13 +251,35 @@ the cartridge in.
 - **What is kept:** only the Wi-Fi names you added, and which cartridge's Wi-Fi the phone was on when home last looked
   (the cartridge, not the Wi-Fi's name), so that only a change acts. An import keeps this phone's own. Which networks
   you were on, when, or where you are is never stored.
-- **Where you are:** never read. Precise location is only what Android asks for before it tells the Wi-Fi's name.
-  Android may still list this as location use in its privacy dashboard, as the Wi-Fi's name counts as location
+- **Where you are:** never read for a Wi-Fi. Precise location is only what Android asks for before it tells the Wi-Fi's
+  name. Android may still list this as location use in its privacy dashboard, as the Wi-Fi's name counts as location
   information there.
 - Nothing is logged or sent anywhere.
 - **Stopping it:** remove the Wi-Fi from the cartridge, or delete the cartridge; with no Wi-Fi in any cartridge,
   nothing is followed. You can take precise location back in Android's settings at any time; then the Wi-Fi changes
   nothing.
+
+**Places.** A cartridge goes in when the phone arrives at its place; where a Wi-Fi and a place both apply, the Wi-Fi
+goes first:
+
+- **Saving a place:** "Use where you are now" asks Android once where the phone is (a new fix within 10 seconds, or
+  else where Android last saw it in the past 5 minutes). Precise location is asked the same way as for a Wi-Fi, and
+  only once for both. Only the point you save is kept, rounded to 4 decimals (about 11 m), with the radius you choose
+  (100 m to 1 km). There is no map, and nothing is looked up anywhere.
+- **As home comes on screen,** and only while a cartridge has a place, PixelBuddy looks once where the phone is: where
+  Android last saw it, if that was in the past 5 minutes and accurate enough, or else one new fix, at most one every 10
+  minutes. That position is compared on the phone with your saved places and then dropped. Arriving or leaving while
+  home was out of sight counts the next time you look at it: no background location, no geofencing, no Google Play
+  services, no location updates.
+- **What is kept:** only the places you added, and which cartridge's place the phone was at when home last looked (the
+  cartridge, not a position), so that only a change acts. An import keeps this phone's own. Where you were, or when, is
+  never stored.
+- **Where you are:** read only for places, as above. Android may list this as location use in its privacy dashboard,
+  and may briefly show its location indicator while a new fix is taken.
+- Nothing is logged or sent anywhere.
+- **Stopping it:** remove the place from the cartridge, or delete the cartridge; with no place in any cartridge, where
+  the phone is is never read. You can take precise location back in Android's settings at any time; then places
+  change nothing.
 
 ### Contacts in the search (optional)
 

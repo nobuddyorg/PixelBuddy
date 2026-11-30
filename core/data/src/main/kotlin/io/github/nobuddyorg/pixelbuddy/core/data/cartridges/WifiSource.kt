@@ -1,8 +1,6 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.cartridges
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.Network
@@ -12,8 +10,7 @@ import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.Build
 import androidx.annotation.RequiresApi
-import androidx.core.content.ContextCompat
-import androidx.core.location.LocationManagerCompat
+import io.github.nobuddyorg.pixelbuddy.core.data.location.preciseLocationOn
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -60,11 +57,7 @@ class PlatformWifiSource(
     private val location = context.getSystemService(LocationManager::class.java)
 
     /** Android tells PixelBuddy the Wi-Fi's name: precise location is allowed and location is on. */
-    private fun canRead(): Boolean =
-        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED &&
-            location != null &&
-            LocationManagerCompat.isLocationEnabled(location)
+    private fun canRead(): Boolean = context.preciseLocationOn(location)
 
     override fun readings(): Flow<WifiReading> =
         callbackFlow {

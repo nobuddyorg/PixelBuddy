@@ -42,6 +42,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarSource
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeSwitch
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeTags
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.NfcState
+import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.PlaceSource
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.TagWriteResult
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.WifiSource
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReport
@@ -61,6 +62,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.notifications.NotificationAcces
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.connectAgain
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AdvancedLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Cartridge
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgePlace
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
@@ -154,6 +156,8 @@ fun SettingsRoute(
     cartridgeTags: CartridgeTags? = null,
     /** The Wi-Fi the phone is on, to add to a cartridge (#102); without it, Wi-Fi isn't offered. */
     wifiSource: WifiSource? = null,
+    /** Where the phone is, to save as a cartridge's place (#102); without it, places aren't offered. */
+    placeSource: PlaceSource? = null,
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** The time and its zone, for tests; null for the phone's. */
     clock: Clock? = null,
@@ -198,7 +202,18 @@ fun SettingsRoute(
     // An access Android gives in its own settings is explained and asked for first (#75): when a feature that needs it
     // is turned on without it (#100, #97), and from the button that allows it. Android's settings open only on "Agree".
     var disclosure by rememberSaveable { mutableStateOf<Disclosure?>(null) }
-    // A cartridge's Wi-Fi (#102): precise location is asked the same way, before Android's own question.
+    // A cartridge's place (#102): where the phone is, saved once found.
+    val cartridgePlace =
+        rememberCartridgePlace(placeSource) { id, point ->
+            onUpdate { settings ->
+                settings.withCartridges {
+                    val radius = it.cartridge(id)?.place?.radiusMeters ?: CartridgePlace.DEFAULT_RADIUS
+                    it.withPlace(id, CartridgePlace(point.latitude, point.longitude, radius))
+                }
+            }
+        }
+    // A cartridge's Wi-Fi (#102): precise location is asked the same way, before Android's own question; a place needs
+    // it too and is asked for the same way.
     val cartridgeWifi =
         rememberCartridgeWifi(
             source = wifiSource,
@@ -214,6 +229,7 @@ fun SettingsRoute(
                 new
             },
             onAskFirst = { disclosure = Disclosure.CartridgeWifi },
+            onPlaceAllowed = { id -> cartridgePlace?.find(id) },
         )
     // "Reset all advanced values" asks first (#110): they may have taken a while to get right.
     var confirmingReset by rememberSaveable { mutableStateOf(false) }
@@ -251,7 +267,7 @@ fun SettingsRoute(
             Disclosure.LockService -> lockServiceOn
             Disclosure.NotificationAccess -> notificationAccess != NotificationAccess.NotGranted
             Disclosure.UsageAccess, Disclosure.WorldUsageAccess -> usageAccess
-            Disclosure.CartridgeWifi -> cartridgeWifi?.ui?.precise == true
+            Disclosure.CartridgeWifi -> cartridgeWifi.ui.precise
             null -> false
         }
     if (allowed) LaunchedEffect(Unit) { disclosure = null }
@@ -777,7 +793,8 @@ fun SettingsRoute(
             openCartridge = openCartridge,
             focusCartridgeName = focusCartridgeName,
             cartridgeNfc = nfcState?.let { CartridgeNfcUi(it, tagWritten) },
-            cartridgeWifi = cartridgeWifi?.ui,
+            cartridgeWifi = cartridgeWifi.ui.takeIf { wifiSource != null },
+            cartridgePlace = cartridgePlace?.ui?.copy(location = cartridgeWifi.ui),
             groupSuggestions = groupSuggestions,
         )
 
@@ -1067,11 +1084,18 @@ fun SettingsRoute(
                     }
 
                     is SettingsAction.AddCartridgeWifi -> {
-                        cartridgeWifi?.add(action.id)
+                        cartridgeWifi.add(action.id)
                     }
 
                     SettingsAction.AllowCartridgeWifi -> {
-                        cartridgeWifi?.allow()
+                        cartridgeWifi.allow()
+                    }
+
+                    is SettingsAction.SetCartridgePlace -> {
+                        cartridgePlace?.let { place ->
+                            place.start(action.id)
+                            if (cartridgeWifi.askForPlace(action.id)) place.find(action.id)
+                        }
                     }
 
                     SettingsAction.OpenLocationSettings -> {
@@ -1142,7 +1166,7 @@ fun SettingsRoute(
                         Disclosure.LockService -> screenLock?.let { context.startSafely(it.settingsIntent()) }
                         Disclosure.NotificationAccess -> appNotifications?.let { context.openNotificationAccess(it) }
                         Disclosure.UsageAccess, Disclosure.WorldUsageAccess -> appUsage?.let(context::openUsageAccess)
-                        Disclosure.CartridgeWifi -> cartridgeWifi?.agreed()
+                        Disclosure.CartridgeWifi -> cartridgeWifi.agreed()
                     }
                 },
                 onDecline = { disclosure = null },
@@ -1217,7 +1241,10 @@ fun SettingsRoute(
                                         waitingApps = archive.settings.appKeys,
                                         focus = archive.settings.focus.withRunning(current.focus),
                                         cartridges =
-                                            archive.settings.cartridges.copy(seenWifi = current.cartridges.seenWifi),
+                                            archive.settings.cartridges.copy(
+                                                seenWifi = current.cartridges.seenWifi,
+                                                seenPlace = current.cartridges.seenPlace,
+                                            ),
                                     )
                             }
                         onUpdate { now -> restored.copy(setup = now.setup) }

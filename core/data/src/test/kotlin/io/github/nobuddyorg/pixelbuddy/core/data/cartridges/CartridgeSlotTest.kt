@@ -6,10 +6,12 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Cartridge
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeCause
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeContent
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgePlace
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyleSetting
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
+import io.github.nobuddyorg.pixelbuddy.core.data.sky.GeoPoint
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -227,6 +229,59 @@ class CartridgeSlotTest {
                     .first()
                     .cartridges.loaded,
             )
+            job.cancel()
+        }
+
+    @Test
+    fun `as home starts watching, arriving at a cartridge's place puts it in, also without a Wi-Fi`() =
+        runTest {
+            val job = Job()
+            val settings =
+                SettingsRepository.create(
+                    File(folder.root, "settings.json"),
+                    StandardTestDispatcher(testScheduler) + job,
+                )
+            val office = GeoPoint(52.52, 13.405)
+            val here =
+                object : PlaceSource {
+                    var at = office
+
+                    override fun canRead() = true
+
+                    override fun remembered() = PlaceFix(at, 30f)
+
+                    override suspend fun fresh() = null
+                }
+            val slot = CartridgeSlot(settings, clock = clock, places = here)
+            settings.update {
+                it.copy(
+                    favorites = listOf(maps),
+                    cartridges =
+                        CartridgeSettings(
+                            list = listOf(work.copy(place = CartridgePlace(office.latitude, office.longitude)), neon),
+                        ),
+                )
+            }
+
+            var watching = launch { slot.watch() }
+            runCurrent()
+            val atWork = settings.settings.first()
+            assertEquals(work.id, atWork.cartridges.loaded)
+            assertEquals(CartridgeCause.Place, atWork.cartridges.cause)
+            assertEquals(listOf(chat), atWork.favorites)
+
+            // Left while home was away: it comes out as home shows again.
+            watching.cancel()
+            here.at = GeoPoint(52.6, 13.405)
+            watching = launch { slot.watch() }
+            runCurrent()
+            assertNull(
+                settings.settings
+                    .first()
+                    .cartridges.loaded,
+            )
+            assertEquals(listOf(maps), settings.settings.first().favorites)
+            watching.cancel()
             job.cancel()
         }
 }

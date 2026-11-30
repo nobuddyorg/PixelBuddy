@@ -89,6 +89,9 @@ internal fun CartridgesPage(
         if (current != null && cartridges.cause == CartridgeCause.Wifi) {
             BasicText(stringResource(R.string.cartridge_wifi_put_in), style = MutedStyle)
         }
+        if (current != null && cartridges.cause == CartridgeCause.Place) {
+            BasicText(stringResource(R.string.cartridge_place_put_in), style = MutedStyle)
+        }
         if (current != null) {
             TextButton(stringResource(R.string.cartridges_eject), { onAction(SettingsAction.EjectCartridge) })
         }
@@ -109,6 +112,7 @@ internal fun CartridgesPage(
                             partsSummary(cartridge.parts),
                             cartridgeNfcSummary(cartridge),
                             cartridgeWifiSummary(cartridge),
+                            cartridgePlaceSummary(cartridge),
                         ).joinToString(" · "),
                     onClick = { onAction(SettingsAction.OpenCartridge(cartridge.id)) },
                 )
@@ -144,11 +148,11 @@ internal fun CartridgesPage(
 
 /**
  * One cartridge's editor (#102): its name, putting it in or ejecting it, the parts it changes, what else puts it in
- * and deleting it, which asks first. What else is one section: its NFC tag, where the phone has [nfc], and the Wi-Fi
- * networks, where Wi-Fi is offered ([wifi]); none without either. The name is stored once typing pauses, on Done and
- * when the page is left; a blank one keeps the name it has. A new cartridge's name ([focusName]) takes the keyboard at
- * once, selected, so typing replaces it. While a focus is on until [focusUntil] (#95), the page says the cartridge's
- * focus part waits for it.
+ * and deleting it, which asks first. What else is one section: its NFC tag, where the phone has [nfc], the Wi-Fi
+ * networks, where Wi-Fi is offered ([wifi]), and its place, where places are offered ([place]); none without any. The
+ * name is stored once typing pauses, on Done and when the page is left; a blank one keeps the name it has. A new
+ * cartridge's name ([focusName]) takes the keyboard at once, selected, so typing replaces it. While a focus is on until
+ * [focusUntil] (#95), the page says the cartridge's focus part waits for it.
  */
 @Composable
 internal fun CartridgeEditorPage(
@@ -160,6 +164,7 @@ internal fun CartridgeEditorPage(
     onAction: (SettingsAction) -> Unit,
     nfc: CartridgeNfcUi? = null,
     wifi: CartridgeWifiUi? = null,
+    place: CartridgePlaceUi? = null,
 ) {
     val inSlot = cartridges.loaded == cartridge.id
     Column {
@@ -199,12 +204,13 @@ internal fun CartridgeEditorPage(
         if (inSlot && waits && focusUntil != null) {
             BasicText(stringResource(R.string.cartridge_focus_waits, focusUntil), style = MutedStyle)
         }
-        // Besides by hand, in one section: a tag, where the phone has NFC, and Wi-Fi, where it is offered.
-        if (nfc != null || wifi != null) {
+        // Besides by hand, in one section: a tag, where the phone has NFC, its Wi-Fi and its place, where offered.
+        if (nfc != null || wifi != null || place != null) {
             SectionHeader(stringResource(R.string.cartridge_triggers))
             BasicText(stringResource(R.string.cartridge_triggers_text), style = MutedStyle)
             if (nfc != null) CartridgeNfcSection(cartridge, nfc.state, onAction)
             if (wifi != null) CartridgeWifiSection(cartridge, wifi, update, onAction)
+            if (place != null) CartridgePlaceSection(cartridge, place, update, onAction)
         }
         Spacer(Modifier.height(16.dp))
         TextButton(

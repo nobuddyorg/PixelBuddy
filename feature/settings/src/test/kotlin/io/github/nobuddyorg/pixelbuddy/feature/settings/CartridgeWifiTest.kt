@@ -151,7 +151,7 @@ class CartridgeWifiTest {
 
         add()
         question.assertIsDisplayed()
-        compose.onNodeWithText("It never reads where you are", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("never in the background", substring = true).assertIsDisplayed()
         assertEquals(emptyList(), android.asked)
 
         android.granted = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)

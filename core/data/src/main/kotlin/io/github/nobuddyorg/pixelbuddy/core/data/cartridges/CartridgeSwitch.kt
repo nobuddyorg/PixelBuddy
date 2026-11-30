@@ -145,7 +145,10 @@ object CartridgeSwitch {
         return if (inSlot) insert(updated, id, now, zone, cause) else updated
     }
 
-    /** Without cartridge [id]; ejected first if it is in, so the usual setup comes back. Its Wi-Fi is forgotten too. */
+    /**
+     * Without cartridge [id]; ejected first if it is in, so the usual setup comes back. Its Wi-Fi and its place are
+     * forgotten too.
+     */
     fun delete(
         settings: Settings,
         id: String,
@@ -157,6 +160,7 @@ object CartridgeSwitch {
             slot.copy(
                 list = slot.list.filterNot { it.id == id },
                 seenWifi = slot.seenWifi.takeUnless { it == id },
+                seenPlace = slot.seenPlace.takeUnless { it == id },
             )
         }
     }
