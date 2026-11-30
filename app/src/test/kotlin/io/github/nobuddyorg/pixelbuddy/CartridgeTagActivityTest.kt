@@ -14,9 +14,11 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeTag
+import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeTriggers
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Cartridge
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeApps
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeCause
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeContent
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusSettings
@@ -29,6 +31,7 @@ import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowToast
 import java.time.Instant
+import java.time.ZoneId
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -131,6 +134,27 @@ class CartridgeTagActivityTest {
 
         assertEquals("Work is in", toast())
         assertEquals(setOf(maps), stored().focus.apps)
+        assertEquals(listOf(chat), stored().favorites)
+    }
+
+    @Test
+    fun `held to the tag of the cartridge its Wi-Fi put in, it counts as picked by hand and stays as the Wi-Fi goes`() {
+        store {
+            val office =
+                it.copy(
+                    favorites = listOf(maps),
+                    cartridges = CartridgeSettings(list = listOf(work.copy(wifi = listOf("Office")))),
+                )
+            CartridgeTriggers.onWifi(office, "Office", Instant.now(), ZoneId.systemDefault())
+        }
+        assertEquals(CartridgeCause.Wifi, stored().cartridges.cause)
+
+        hold(tagOf(work.id))
+
+        assertEquals("Work is in", toast())
+        assertEquals(CartridgeCause.Manual, stored().cartridges.cause)
+        runBlocking { app.appContainer.cartridgeSlot.onWifi(null) }
+        assertEquals(work.id, stored().cartridges.loaded)
         assertEquals(listOf(chat), stored().favorites)
     }
 

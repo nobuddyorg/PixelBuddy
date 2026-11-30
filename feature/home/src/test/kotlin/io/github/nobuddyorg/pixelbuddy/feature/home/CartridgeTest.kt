@@ -44,10 +44,13 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcuts
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSource
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeSlot
+import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.WifiReading
+import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.WifiSource
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Cartridge
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeApps
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeCause
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeContent
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
@@ -57,6 +60,8 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -248,6 +253,7 @@ class CartridgeTest {
         cartridges: CartridgeSettings = CartridgeSettings(list = listOf(work, night)),
         onSettingsAt: (HomeSettingsPage) -> Unit = {},
         lifecycle: LifecycleOwner? = null,
+        wifi: WifiSource? = null,
     ): SettingsRepository {
         val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
         runBlocking { settings.update { it.copy(favorites = listOf(maps.key), cartridges = cartridges) } }
@@ -261,7 +267,7 @@ class CartridgeTest {
                     resetKey = resetKey,
                     appearance = Appearance(clockFormat = ClockFormat.TwentyFourHour),
                     onOpenSettingsAt = onSettingsAt,
-                    cartridgeSlot = CartridgeSlot(settings, clock = clock),
+                    cartridgeSlot = CartridgeSlot(settings, clock = clock, wifi = wifi),
                     clock = clock,
                 )
             }
@@ -352,7 +358,41 @@ class CartridgeTest {
         assertEquals(setOf("Focus"), stored(settings).cartridges.applied)
     }
 
+    @Test
+    fun `while home is on screen, a cartridge's Wi-Fi puts it in, and out of sight nothing follows the Wi-Fi`() {
+        val wifi = FakeWifi(WifiReading.Connected("Office"))
+        val owner = TestLifecycle()
+        val settings =
+            showRoute(
+                CartridgeSettings(list = listOf(work.copy(wifi = listOf("Office")), night)),
+                lifecycle = owner,
+                wifi = wifi,
+            )
+
+        compose.waitUntil { shows("Cartridge: Work") && shows("Signal") && !shows("Maps") }
+        assertEquals(CartridgeCause.Wifi, stored(settings).cartridges.cause)
+
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
+        compose.waitUntil { wifi.now.subscriptionCount.value == 0 }
+        // Left the office while home was away: home takes Work out as it shows again.
+        wifi.now.value = WifiReading.NotConnected
+        assertEquals(work.id, stored(settings).cartridges.loaded)
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
+
+        compose.waitUntil { shows("No cartridge") && shows("Maps") }
+        assertEquals(null, stored(settings).cartridges.loaded)
+    }
+
     private fun stored(settings: SettingsRepository) = runBlocking { settings.settings.first() }
+
+    /** The Wi-Fi the phone is on, as a test sets it; who follows it shows in its subscribers. */
+    private class FakeWifi(
+        first: WifiReading,
+    ) : WifiSource {
+        val now = MutableStateFlow(first)
+
+        override fun readings(): Flow<WifiReading> = now
+    }
 
     private class TestLifecycle : LifecycleOwner {
         val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }

@@ -6,6 +6,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Accent
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Cartridge
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeApps
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeCause
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeContent
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgePart
@@ -344,5 +345,27 @@ class CartridgeSwitchTest {
         assertEquals(usual.live(), settled.live())
         assertNull(settled.cartridges.loaded)
         assertEquals(listOf(night), settled.cartridges.list)
+    }
+
+    @Test
+    fun `a cartridge keeps how it got in until it comes out, also when its parts change (#102)`() {
+        val byWifi = CartridgeSwitch.insert(usual, workId, now, zone, CartridgeCause.Wifi)
+        assertEquals(CartridgeCause.Wifi, byWifi.cartridges.cause)
+        assertEquals(CartridgeCause.Wifi, byWifi.withParts(workId, CartridgePart.Apps).cartridges.cause)
+        // Picked by hand while it is in: its Wi-Fi no longer takes it out, and nothing else changes.
+        val byHand = byWifi.insert(workId)
+        assertEquals(CartridgeCause.Manual, byHand.cartridges.cause)
+        assertEquals(byWifi.live(), byHand.live())
+        // Out, and in again by another cartridge.
+        assertEquals(CartridgeCause.Manual, byWifi.eject().cartridges.cause)
+        assertEquals(CartridgeCause.Manual, byWifi.insert(nightId).cartridges.cause)
+    }
+
+    @Test
+    fun `a deleted cartridge's Wi-Fi is forgotten (#102)`() {
+        val seen = usual.withCartridges { it.copy(seenWifi = workId) }
+
+        assertNull(CartridgeSwitch.delete(seen, workId, now, zone).cartridges.seenWifi)
+        assertEquals(workId, CartridgeSwitch.delete(seen, nightId, now, zone).cartridges.seenWifi)
     }
 }

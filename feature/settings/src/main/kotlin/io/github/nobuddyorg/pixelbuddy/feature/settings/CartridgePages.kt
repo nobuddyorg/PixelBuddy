@@ -39,6 +39,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Cartridge
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeCause
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgePart
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
@@ -85,6 +86,9 @@ internal fun CartridgesPage(
             style = if (current != null) BodyStyle.copy(color = PixelBuddyTheme.style.accent) else BodyStyle,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
+        if (current != null && cartridges.cause == CartridgeCause.Wifi) {
+            BasicText(stringResource(R.string.cartridge_wifi_put_in), style = MutedStyle)
+        }
         if (current != null) {
             TextButton(stringResource(R.string.cartridges_eject), { onAction(SettingsAction.EjectCartridge) })
         }
@@ -101,9 +105,11 @@ internal fun CartridgesPage(
                             cartridge.label
                         },
                     subtitle =
-                        partsSummary(cartridge.parts).let {
-                            if (cartridge.nfcTag) "$it · ${stringResource(R.string.cartridge_nfc_short)}" else it
-                        },
+                        listOfNotNull(
+                            partsSummary(cartridge.parts),
+                            cartridgeNfcSummary(cartridge),
+                            cartridgeWifiSummary(cartridge),
+                        ).joinToString(" · "),
                     onClick = { onAction(SettingsAction.OpenCartridge(cartridge.id)) },
                 )
             }
@@ -138,10 +144,11 @@ internal fun CartridgesPage(
 
 /**
  * One cartridge's editor (#102): its name, putting it in or ejecting it, the parts it changes, what else puts it in
- * (its NFC tag, where the phone has [nfc]) and deleting it, which asks first. The name is stored once typing pauses, on
- * Done and when the page is left; a blank one keeps the name it has. A new cartridge's name ([focusName]) takes the
- * keyboard at once, selected, so typing replaces it. While a focus is on until [focusUntil] (#95), the page says the
- * cartridge's focus part waits for it.
+ * and deleting it, which asks first. What else is one section: its NFC tag, where the phone has [nfc], and the Wi-Fi
+ * networks, where Wi-Fi is offered ([wifi]); none without either. The name is stored once typing pauses, on Done and
+ * when the page is left; a blank one keeps the name it has. A new cartridge's name ([focusName]) takes the keyboard at
+ * once, selected, so typing replaces it. While a focus is on until [focusUntil] (#95), the page says the cartridge's
+ * focus part waits for it.
  */
 @Composable
 internal fun CartridgeEditorPage(
@@ -152,6 +159,7 @@ internal fun CartridgeEditorPage(
     update: CartridgesUpdate,
     onAction: (SettingsAction) -> Unit,
     nfc: CartridgeNfcUi? = null,
+    wifi: CartridgeWifiUi? = null,
 ) {
     val inSlot = cartridges.loaded == cartridge.id
     Column {
@@ -191,11 +199,12 @@ internal fun CartridgeEditorPage(
         if (inSlot && waits && focusUntil != null) {
             BasicText(stringResource(R.string.cartridge_focus_waits, focusUntil), style = MutedStyle)
         }
-        // Besides by hand: a tag, where the phone has NFC.
-        if (nfc != null) {
+        // Besides by hand, in one section: a tag, where the phone has NFC, and Wi-Fi, where it is offered.
+        if (nfc != null || wifi != null) {
             SectionHeader(stringResource(R.string.cartridge_triggers))
             BasicText(stringResource(R.string.cartridge_triggers_text), style = MutedStyle)
-            CartridgeNfcSection(cartridge, nfc.state, onAction)
+            if (nfc != null) CartridgeNfcSection(cartridge, nfc.state, onAction)
+            if (wifi != null) CartridgeWifiSection(cartridge, wifi, update, onAction)
         }
         Spacer(Modifier.height(16.dp))
         TextButton(

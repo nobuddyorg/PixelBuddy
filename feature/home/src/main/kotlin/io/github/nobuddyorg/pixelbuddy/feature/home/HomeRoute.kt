@@ -167,7 +167,7 @@ fun HomeRoute(
     homeApp: HomeAppAccess? = null,
     /**
      * Cartridges (#102): the slot under the date while there are any, to put one in or eject it; also what a focus held
-     * back goes in once it has ended. Null leaves them out.
+     * back goes in once it has ended, and, while home is on screen, the Wi-Fi puts cartridges in. Null leaves them out.
      */
     cartridgeSlot: CartridgeSlot? = null,
     /** The time and its zone, for tests; null for the phone's, read anew at every minute tick. */
@@ -293,8 +293,10 @@ fun HomeRoute(
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         // Each time home shows, and once a focus has ended while it does (#95): what it held back of a cartridge goes
         // in, or the usual comes back. Not only when home sees a focus end: one can start and end while it is away.
+        // And only while it shows, a cartridge's Wi-Fi puts it in: nothing follows the Wi-Fi once home is away.
         LaunchedEffect(cartridgeSlot, lifecycle) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { cartridgeSlot.watch() }
                 snapshotFlow { focus == null }.filter { it }.collect { cartridgeSlot.settle() }
             }
         }

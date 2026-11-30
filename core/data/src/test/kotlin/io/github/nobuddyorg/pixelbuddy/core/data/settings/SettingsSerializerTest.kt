@@ -438,6 +438,7 @@ class SettingsSerializerTest {
                         focus = FocusSettings(apps = setOf(maps)),
                         limits = CartridgeLimits(TimeLimitSettings(enabled = true), LaunchPauseSettings(setOf(maps))),
                     ),
+                    wifi = listOf("Office"),
                 )
             val settings =
                 Settings(
@@ -449,12 +450,16 @@ class SettingsSerializerTest {
                             applied = setOf("Apps", "Look"),
                             usual = CartridgeContent(apps = CartridgeApps(listOf(maps))),
                             showOnHome = false,
+                            cause = CartridgeCause.Wifi,
+                            seenWifi = work.id,
                         ),
                 )
 
             val json = serializer.write(settings)
 
             assertTrue(""""applied":["Apps","Look"]""" in json, json)
+            assertTrue(""""wifi":["Office"]""" in json, json)
+            assertTrue(""""cause":"Wifi"""" in json, json)
             assertEquals(settings, serializer.read(json))
         }
 
@@ -465,6 +470,8 @@ class SettingsSerializerTest {
 
             assertEquals(CartridgeSettings(), settings.cartridges)
             assertTrue(settings.cartridges.showOnHome)
+            assertEquals(CartridgeCause.Manual, settings.cartridges.cause)
+            assertEquals(null, settings.cartridges.seenWifi)
         }
 
     @Test
@@ -483,6 +490,8 @@ class SettingsSerializerTest {
             assertEquals(CartridgeLook(), work.content.look)
             assertEquals(setOf(CartridgePart.Look), work.parts)
             assertEquals(setOf(CartridgePart.Look), settings.cartridges.appliedParts)
+            // Put in by something this version doesn't know: as if by hand, so no Wi-Fi takes it out.
+            assertEquals(CartridgeCause.Manual, settings.cartridges.cause)
         }
 
     @Test

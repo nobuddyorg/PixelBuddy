@@ -23,8 +23,8 @@ PixelBuddy is a launcher. It shows your apps and starts them; it does not collec
   PixelBuddy only the picture you pick. A small copy (256 × 256) is kept in the app's private storage and
   deleted when you reset that icon or remove the app.
 - **Exported settings** (Settings → Back up & move) go only where you save them with the system file picker. The
-  file holds all settings, including your weather place and your cartridges, and the pictures you chose as app
-  icons. Importing a file replaces your settings only after you confirm.
+  file holds all settings, including your weather place and your cartridges with the Wi-Fi names you gave them, and
+  the pictures you chose as app icons. Importing a file replaces your settings only after you confirm.
 - **Google Drive** (Settings → Back up & move, when the Drive app is installed) is that same file picker, so
   PixelBuddy gets no access to your Drive or Google account: the Drive app stores the file you save there. To open
   the picker in Drive next time, PixelBuddy remembers on the phone where the last file in Drive was (not backed up
@@ -60,7 +60,8 @@ search app, or else your browser. That app's own privacy policy applies.
 | Permission | Why |
 |---|---|
 | `INTERNET` | Weather requests only |
-| `ACCESS_COARSE_LOCATION` | Only if you choose approximate location for weather; asked when you choose it |
+| `ACCESS_COARSE_LOCATION` | Only if you choose approximate location for weather; asked when you choose it. Also asked together with precise location below, as Android wants |
+| `ACCESS_FINE_LOCATION` | Only if you add a Wi-Fi to a cartridge: Android tells an app the Wi-Fi's name only with precise location. Asked when you add one, used only then and while home is on screen, never in the background (PixelBuddy never asks for background location) |
 | `REQUEST_DELETE_PACKAGES` | Lets you start an uninstall from the long-press menu (Android asks you to confirm) |
 | `SET_WALLPAPER` | Lets you set the launcher gradient as wallpaper |
 | `SET_WALLPAPER_HINTS` | Tells Android the wallpaper is exactly the screen's size, so it isn't scaled and blurred |
@@ -68,9 +69,10 @@ search app, or else your browser. That app's own privacy policy applies.
 | `READ_CALENDAR` | Only if you turn on the next calendar event; asked when you turn it on |
 | `READ_CONTACTS` | Only if you turn on contacts in the search; asked when you turn it on |
 | `PACKAGE_USAGE_STATS` | Only if you turn on time limits or let the pixel world react to your day; you allow "usage access" for PixelBuddy yourself in Android's settings |
-| `NFC` | Cartridge tags: puts a cartridge in when you hold the phone to one of its tags, and writes a tag on the cartridge's *Write NFC tag* page (see [Cartridge tags](#cartridge-tags-optional)). Android grants it without asking; phones without NFC don't offer tags |
+| `NFC` | Cartridge tags: puts a cartridge in when you hold the phone to one of its tags, and writes a tag on the cartridge's *Write NFC tag* page (see [Cartridges](#cartridges-optional)). Android grants it without asking; phones without NFC don't offer tags |
 | `com.android.vending.BILLING` | Google Play version only: buying a coffee through Google Play (see below) |
-| `ACCESS_NETWORK_STATE` | Google Play version only: comes with Google's Play Billing Library (see below); PixelBuddy's own code doesn't use it |
+| `ACCESS_NETWORK_STATE` | Follows which Wi-Fi the phone is on, only while home is on screen and a cartridge has a Wi-Fi (see [Cartridges](#cartridges-optional)). In the Google Play version, Google's Play Billing Library uses it too (see below) |
+| `ACCESS_WIFI_STATE` | Android 10 and 11 only: reads the name of the Wi-Fi the phone is on, for the same cartridges; newer Android versions don't need it |
 
 Android also lists `io.github.nobuddyorg.pixelbuddy.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. It comes with the
 AndroidX library and is PixelBuddy's own permission: it keeps PixelBuddy's internal messages to itself, and no other
@@ -79,7 +81,9 @@ app can hold it.
 The lock service, the notification access and the usage access below are not permissions Android asks about. Android
 gives them only in its own settings. Before PixelBuddy opens those settings, it says what the access can read and what
 PixelBuddy does with it, and asks you to agree. Only "Agree and open settings" opens them; "No, thanks", Back or a tap
-outside opens nothing, and you can be asked again from the same button.
+outside opens nothing, and you can be asked again from the same button. Precise location for a cartridge's Wi-Fi is a
+permission Android asks about itself, but PixelBuddy asks the same way first: only "Agree and continue" leads to
+Android's question.
 
 ### Lock service (optional accessibility service)
 
@@ -213,11 +217,15 @@ focus started by hand ends are kept with the other settings, so they are backed 
 neither starts nor ends a focus). Nothing is sent, and nothing runs in the background: no alarm, no service. Home
 checks the time while you look at it, and PixelBuddy doesn't record which apps you tried to open.
 
-### Cartridge tags (optional)
+### Cartridges (optional)
 
-A cartridge (Settings → Cartridges) can be written to an NFC tag, such as a sticker on the desk, so holding the phone
-to it puts the cartridge in. Cartridges are kept with the other settings, so they are in Android's backup and in
-exported settings like them.
+Cartridges (Settings → Cartridges) are saved setups you put in from the slot under the date. They are kept with the
+other settings, so they are in Android's backup and in exported settings like them, with the names of the Wi-Fi
+networks you add to them. A cartridge can also go in by itself: when you hold the phone to one of its NFC tags, or when
+the phone joins one of its Wi-Fi networks. Neither happens until you set it up for a cartridge.
+
+**NFC tags.** A cartridge can be written to an NFC tag, such as a sticker on the desk, so holding the phone to it puts
+the cartridge in.
 
 - **What a tag holds:** the cartridge's random number (16 characters, made on the phone) and PixelBuddy's app name, so
   Android knows which app it is for. Not the cartridge's name or what it holds, nothing about you or your phone.
@@ -229,6 +237,26 @@ exported settings like them.
 - **Reading:** Android hands PixelBuddy only its own tags, while the phone is unlocked, and only Android's NFC service
   can start PixelBuddy for them. PixelBuddy puts that cartridge in and shows a short note. It doesn't record when or
   where a tag was held, and nothing runs in the background.
+
+**Wi-Fi.** A cartridge goes in when the phone joins one of its Wi-Fi networks:
+
+- **Adding a Wi-Fi:** "Add the Wi-Fi you're on" reads the name of the Wi-Fi the phone is on, once. Android tells an app
+  that name only with precise location, so PixelBuddy asks for it at that moment, and before Android's question it
+  says what it reads and why. If you say no, or allow only approximate location, nothing is read and the cartridge's
+  page shows how to allow it later.
+- **While home is on screen,** and only while a cartridge has a Wi-Fi, PixelBuddy follows which Wi-Fi the phone is on
+  (Android's network callback), to put that cartridge in or take it out. When home is out of sight it lets go: no
+  background location, no service, no alarm, and it never scans for networks.
+- **What is kept:** only the Wi-Fi names you added, and which cartridge's Wi-Fi the phone was on when home last looked
+  (the cartridge, not the Wi-Fi's name), so that only a change acts. An import keeps this phone's own. Which networks
+  you were on, when, or where you are is never stored.
+- **Where you are:** never read. Precise location is only what Android asks for before it tells the Wi-Fi's name.
+  Android may still list this as location use in its privacy dashboard, as the Wi-Fi's name counts as location
+  information there.
+- Nothing is logged or sent anywhere.
+- **Stopping it:** remove the Wi-Fi from the cartridge, or delete the cartridge; with no Wi-Fi in any cartridge,
+  nothing is followed. You can take precise location back in Android's settings at any time; then the Wi-Fi changes
+  nothing.
 
 ### Contacts in the search (optional)
 

@@ -47,6 +47,11 @@ internal fun CartridgeNfcSection(
     }
 }
 
+/** For the list of cartridges (#102): "NFC tag" if a tag was written for [cartridge], else null. */
+@Composable
+internal fun cartridgeNfcSummary(cartridge: Cartridge): String? =
+    if (cartridge.nfcTag) stringResource(R.string.cartridge_nfc_short) else null
+
 /**
  * Writing a cartridge's NFC tag (#102): while this page is in front, every tag held to the phone gets the cartridge's
  * id, and the page says how it went. With NFC off it offers Android's NFC settings instead.

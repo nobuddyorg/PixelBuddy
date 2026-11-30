@@ -1,6 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.cartridges
 
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Cartridge
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeCause
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyleSetting
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
@@ -11,17 +12,30 @@ import java.time.ZoneId
 /**
  * The slot on home (#102): puts cartridges in and out through [CartridgeSwitch], each as one change of the stored
  * settings, and says [onIconStyleChanged] when a switch brought another icon style, so the other icons render ahead.
- * The settings switch them through their own updates.
+ * While home [watch]es, the Wi-Fi puts cartridges in by itself ([CartridgeTriggers]). An NFC tag puts its cartridge in
+ * through [insert], as picked by hand. The settings switch them through their own updates.
  */
 class CartridgeSlot(
     private val settings: SettingsRepository,
     private val onIconStyleChanged: () -> Unit = {},
     /** The time and its zone, for tests; null for the phone's, read at each switch. */
     private val clock: Clock? = null,
+    /** The Wi-Fi the phone is on, followed only while home [watch]es; null: no cartridge goes in by its Wi-Fi. */
+    wifi: WifiSource? = null,
 ) {
-    /** Cartridge [id] in the slot; it is returned, or null if there is no cartridge [id] and nothing changed. */
-    suspend fun insert(id: String): Cartridge? =
-        change { s, now, zone -> CartridgeSwitch.insert(s, id, now, zone) }.cartridges.current?.takeIf { it.id == id }
+    private val triggers = wifi?.let { CartridgeTriggerWatch(settings.cartridges, it, ::onWifi) }
+
+    /**
+     * Cartridge [id] in the slot, put in by [cause]; it is returned, or null if there is no cartridge [id] and nothing
+     * changed.
+     */
+    suspend fun insert(
+        id: String,
+        cause: CartridgeCause = CartridgeCause.Manual,
+    ): Cartridge? =
+        change { s, now, zone -> CartridgeSwitch.insert(s, id, now, zone, cause) }
+            .cartridges.current
+            ?.takeIf { it.id == id }
 
     /** Back to the usual setup. */
     suspend fun eject() {
@@ -31,6 +45,19 @@ class CartridgeSlot(
     /** What a focus held back goes in or comes back once it has ended (#95); nothing is written otherwise. */
     suspend fun settle() {
         change(CartridgeSwitch::settle)
+    }
+
+    /** The phone is on the Wi-Fi [ssid], or on none (null): a change puts its cartridge in or takes one out. */
+    suspend fun onWifi(ssid: String?) {
+        change { s, now, zone -> CartridgeTriggers.onWifi(s, ssid, now, zone) }
+    }
+
+    /**
+     * Follows the Wi-Fi until cancelled, while a cartridge has one: home does this only while it is on screen, so
+     * nothing runs in the background. Returns at once without a Wi-Fi to follow.
+     */
+    suspend fun watch() {
+        triggers?.watch()
     }
 
     private suspend fun change(transform: (Settings, Instant, ZoneId) -> Settings): Settings {
