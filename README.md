@@ -72,6 +72,10 @@ as they are. It only replaces the look of the home screen and the app list, and 
 - **Settings that are easy to find:** grouped into look, home screen, behaviour and more, with a search that finds
   every page and setting by name, in the phone's language. Long-press the clock, the weather, the next event or the
   music controls to go straight to their settings.
+- **Cartridges:** saved setups, like a game save, e.g. Work or Night: favorites and hidden apps, look, icon style,
+  gestures, focus mode or time limits, whichever you choose. Put one in from the slot under the date and home changes
+  at once; eject it and your usual setup comes back. What you change while one is in stays in it. None until you make
+  one.
 - **Extras (all off until you turn them on):** notification dots on the app icons, with the newest in the app's menu,
   music controls, your next calendar event, one widget, double tap to lock the screen, swipe sideways to open an app
   you choose, a short breathing pause before chosen apps open, daily time limits for apps you choose, a focus mode
@@ -181,6 +185,7 @@ The most important gestures:
 | "► Make PixelBuddy your home app" below the date | PixelBuddy isn't your home screen yet (opened from the app list): tap to make it one, or *Not now* until you open it again. The top of Settings offers it too |
 | A pixel countdown below the date | Focus mode is on: the apps you chose are hidden, greyed out or ask first until it ends. Started for 25 min to 4 h, or by up to three weekday schedules (opt-in, Settings → Focus mode) |
 | Tap the focus countdown | End focus early, after a 10-second wait you can still call off; long-press it for its settings |
+| A pixel cartridge and a name below the date | The cartridge that is in, or "No cartridge": tap it to put another one in or eject it, long-press it for its settings. Only once you made one (Settings → Cartridges, where the slot can be hidden too) |
 | The sky | Pixel clouds drift, stars twinkle and the moon shows its real phase. Lively, now and then a shooting star, a satellite or an aurora at night, birds and a balloon, blimp or paper plane by day, and a rare UFO that zips away when you tap it; with the weather on, its rain, snow, lightning, fog or a rainbow; and the season's leaves, snowflakes or fireflies. Each can be turned off. Only while you look at home (opt-in, Settings → Colours & effects) |
 | The alphabet | Its letters' size, only while touched (on home; the list of all apps always shows them), and only the letters with apps (Settings → Clock & typography) |
 | Sizes, gaps and text colours | Exact to the dp: clock, text, icons, alphabet, margins and gaps, and the colours of the text and the clock (opt-in, Settings → Advanced) |

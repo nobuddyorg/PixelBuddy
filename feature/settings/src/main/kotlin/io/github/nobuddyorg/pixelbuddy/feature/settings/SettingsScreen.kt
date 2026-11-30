@@ -28,6 +28,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.donations.Coffee
 import io.github.nobuddyorg.pixelbuddy.core.data.donations.CoffeeShop
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.RenderTimings
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.NotificationAccess
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Cartridge
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgePart
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetHeights
@@ -90,6 +92,10 @@ enum class SettingsPage {
 
     /** Daily time limits for single apps (#97). */
     TimeLimits,
+
+    /** Cartridges (#102): every cartridge and the slot; from there one cartridge's editor. */
+    Cartridges,
+    CartridgeEditor,
     Backup,
     About,
     Licenses,
@@ -108,6 +114,7 @@ enum class SettingsPage {
                 FocusApps, FocusSchedules -> Focus
                 GroupEditor -> Groups
                 GroupApps -> GroupEditor
+                CartridgeEditor -> Cartridges
                 Licenses, CrashReports, Coffee -> About
                 else -> Main
             }
@@ -185,6 +192,10 @@ data class SettingsState(
     val openGroup: AppGroup? = null,
     /** A new group: its name takes the keyboard, selected, so typing replaces it (#91). */
     val focusGroupName: Boolean = false,
+    /** The cartridge whose editor is open (#102). */
+    val openCartridge: Cartridge? = null,
+    /** A new cartridge: its name takes the keyboard, selected, so typing replaces it (#102). */
+    val focusCartridgeName: Boolean = false,
 )
 
 /** How a coffee is bought (#77): a page in the browser (GitHub build) or Google Play (Play build). */
@@ -254,6 +265,33 @@ sealed interface SettingsAction {
 
     /** Asks first, then sets every exact value back to automatic (#110). */
     data object ResetAdvanced : SettingsAction
+
+    /** Makes a new cartridge from how home is now, puts it in and opens its editor, for its name (#102). */
+    data object NewCartridge : SettingsAction
+
+    /** Opens the editor of the cartridge [id] (#102). */
+    data class OpenCartridge(
+        val id: String,
+    ) : SettingsAction
+
+    /** Puts the cartridge [id] in; the one in before is saved and ejected first (#102). */
+    data class InsertCartridge(
+        val id: String,
+    ) : SettingsAction
+
+    /** Ejects the cartridge in the slot: the usual setup comes back (#102). */
+    data object EjectCartridge : SettingsAction
+
+    /** The cartridge [id] changes [parts] from now on (#102). */
+    data class SetCartridgeParts(
+        val id: String,
+        val parts: Set<CartridgePart>,
+    ) : SettingsAction
+
+    /** Asks first, then deletes the cartridge [id], ejected first if it is in (#102). */
+    data class DeleteCartridge(
+        val id: String,
+    ) : SettingsAction
 
     /** Starts a focus of [minutes] now (#95). */
     data class StartFocus(
@@ -581,6 +619,23 @@ private fun PageContent(
             )
         }
 
+        SettingsPage.Cartridges -> {
+            CartridgesPage(state.settings.cartridges, update.cartridges(), onAction)
+        }
+
+        SettingsPage.CartridgeEditor -> {
+            state.openCartridge?.let { cartridge ->
+                CartridgeEditorPage(
+                    cartridge = cartridge,
+                    cartridges = state.settings.cartridges,
+                    focusName = state.focusCartridgeName,
+                    focusUntil = state.focusUntil,
+                    update = update.cartridges(),
+                    onAction = onAction,
+                )
+            }
+        }
+
         SettingsPage.Wallpaper -> {
             WallpaperPage(
                 appearance = state.settings.appearance,
@@ -659,6 +714,8 @@ internal val SettingsPage.title: Int
             SettingsPage.FocusApps -> R.string.focus_apps_title
             SettingsPage.FocusSchedules -> R.string.focus_schedules
             SettingsPage.TimeLimits -> R.string.settings_time_limits
+            SettingsPage.Cartridges -> R.string.settings_cartridges
+            SettingsPage.CartridgeEditor -> R.string.cartridge_title
             SettingsPage.Backup -> R.string.backup_title
             SettingsPage.About -> R.string.settings_about
             SettingsPage.Licenses -> R.string.licenses

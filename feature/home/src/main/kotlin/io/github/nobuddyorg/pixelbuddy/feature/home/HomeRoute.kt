@@ -24,6 +24,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -50,6 +51,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.MostUsedApps
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarEvent
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarSource
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.nextEvent
+import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeSlot
 import io.github.nobuddyorg.pixelbuddy.core.data.contacts.ContactSource
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusText
@@ -62,6 +64,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotifications
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.forDots
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CalendarSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusBehavior
@@ -83,6 +86,7 @@ import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherRepository
 import io.github.nobuddyorg.pixelbuddy.core.weather.isFahrenheit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -152,6 +156,11 @@ fun HomeRoute(
     mostUsed: MostUsedApps? = null,
     /** Whether PixelBuddy is the home app; while it isn't, home offers to become it ([rememberHomeAppOffer]). */
     homeApp: HomeAppAccess? = null,
+    /**
+     * Cartridges (#102): the slot under the date while there are any, to put one in or eject it; also what a focus held
+     * back goes in once it has ended. Null leaves them out.
+     */
+    cartridgeSlot: CartridgeSlot? = null,
     /** The time and its zone, for tests; null for the phone's, read anew at every minute tick. */
     clock: Clock? = null,
 ) {
@@ -268,6 +277,19 @@ fun HomeRoute(
     var closeSearch by remember { mutableIntStateOf(0) }
     // Here, not in the header, which leaves while the search covers home: "Not now" outlasts a search.
     val homeAppOffer = homeApp?.let { rememberHomeAppOffer(it, resetKey) }
+    val cartridges by settings.cartridges.collectAsStateWithLifecycle(initialValue = CartridgeSettings())
+    val cartridgeChoices =
+        remember(cartridges.list) { cartridges.cartridges.map { CartridgeChoice(it.id, it.label) } }
+    if (cartridgeSlot != null) {
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        // Each time home shows, and once a focus has ended while it does (#95): what it held back of a cartridge goes
+        // in, or the usual comes back. Not only when home sees a focus end: one can start and end while it is away.
+        LaunchedEffect(cartridgeSlot, lifecycle) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                snapshotFlow { focus == null }.filter { it }.collect { cartridgeSlot.settle() }
+            }
+        }
+    }
 
     /**
      * The one way home opens an app, also one a gesture opens (#96), its shortcuts (#17) and its notification from
@@ -462,6 +484,18 @@ fun HomeRoute(
                     onBatteryClick = context::openBatteryUsage,
                     below = { time ->
                         val instant = time.atZone(zone()).toInstant()
+                        // First, so the lines that come and go below it don't move it.
+                        if (cartridgeSlot != null && cartridges.showsSlot) {
+                            CartridgeLine(
+                                choices = cartridgeChoices,
+                                loaded = cartridges.current?.id,
+                                onInsert = { id -> scope.launch { cartridgeSlot.insert(id) } },
+                                onEject = { scope.launch { cartridgeSlot.eject() } },
+                                onEdit = { onOpenSettingsAt(HomeSettingsPage.Cartridges) },
+                                align = appearance.clockPosition.alignment,
+                                resetKey = resetKey,
+                            )
+                        }
                         focus?.let { running ->
                             FocusLine(
                                 focus = running,
@@ -660,8 +694,8 @@ private fun LiveHomeHeader(
     onDateClick: () -> Unit,
     onBatteryClick: () -> Unit,
     /**
-     * Under the info line: the focus countdown (#95), the next event (#27), the media controls (#25) or the access hint
-     * (#100).
+     * Under the info line: the cartridge slot (#102), the focus countdown (#95), the next event (#27), the media controls
+     * (#25) or the access hint (#100).
      */
     below: @Composable (now: LocalDateTime) -> Unit = {},
     weather: @Composable (now: Instant) -> Unit,

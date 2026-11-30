@@ -1,0 +1,210 @@
+package io.github.nobuddyorg.pixelbuddy.core.data.settings
+
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import org.junit.Test
+import java.util.Random
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Cartridges (#102): what they hold and how they are kept. */
+class CartridgeSettingsTest {
+    private fun key(name: String) = AppKey("pkg.$name", "pkg.$name.Main", 0)
+
+    private val maps = key("maps")
+    private val chat = key("chat")
+    private val game = key("game")
+
+    private fun cartridge(
+        n: Int,
+        name: String = "C$n",
+        content: CartridgeContent = CartridgeContent(),
+    ) = Cartridge(n.toString().padStart(Cartridge.ID_LENGTH, '0'), name, content)
+
+    @Test
+    fun `none and nothing in by default, the slot shows on home only with a cartridge`() {
+        val none = CartridgeSettings()
+
+        assertEquals(emptyList(), none.cartridges)
+        assertNull(none.current)
+        assertTrue(none.showOnHome)
+        assertFalse(none.showsSlot)
+        assertTrue(none.copy(list = listOf(cartridge(1))).showsSlot)
+        assertFalse(none.copy(list = listOf(cartridge(1)), showOnHome = false).showsSlot)
+        // A cartridge without an id (a damaged file) is ignored everywhere.
+        val damaged = none.copy(list = listOf(Cartridge(name = "Broken")), loaded = "")
+        assertFalse(damaged.showsSlot)
+        assertNull(damaged.current)
+        assertNull(damaged.cartridge(""))
+    }
+
+    @Test
+    fun `ids are 16 random hex characters and only those are valid`() {
+        val id = Cartridge.newId()
+        assertTrue(Cartridge.isValidId(id), id)
+        assertEquals(Cartridge.ID_LENGTH, id.length)
+        assertEquals("0001020304fe80ff", Cartridge.newId(FixedBytes(0, 1, 2, 3, 4, -2, -128, -1)))
+        assertTrue(Cartridge.newId() != Cartridge.newId())
+
+        listOf("", "0001020304fe80f", "0001020304fe80ff0", "0001020304FE80FF", "0001020304fe80fg").forEach {
+            assertFalse(Cartridge.isValidId(it), it)
+        }
+    }
+
+    @Test
+    fun `names are cleaned, cut to 24 characters, a blank one is ignored`() {
+        val settings = CartridgeSettings(list = listOf(cartridge(1, "Work")))
+        val id = settings.list.single().id
+
+        assertEquals("Night", settings.renamed(id, "  Night \n").current(id).name)
+        assertEquals("A".repeat(Cartridge.MAX_NAME), settings.renamed(id, "A".repeat(40)).current(id).name)
+        // Not between the two halves of an emoji.
+        val emoji = "x".repeat(Cartridge.MAX_NAME - 1) + "🎮"
+        assertEquals("x".repeat(Cartridge.MAX_NAME - 1), settings.renamed(id, emoji).current(id).name)
+        assertEquals("Work", settings.renamed(id, "   ").current(id).name)
+        assertEquals("Work", settings.renamed(id, "\n").current(id).name)
+        // A blank name from a damaged file still shows as something.
+        assertEquals("?", Cartridge(name = " ").label)
+        assertEquals("Work", cartridge(1, " Work ").label)
+    }
+
+    private fun CartridgeSettings.current(id: String) = cartridge(id)!!
+
+    @Test
+    fun `the apps of every cartridge and of the usual setup count as stored apps, and are forgotten with them`() {
+        val work =
+            cartridge(
+                1,
+                content =
+                    CartridgeContent(
+                        apps = CartridgeApps(favorites = listOf(maps), hidden = setOf(game)),
+                        gestures = Gestures().with(Gesture.SwipeLeft, GestureAction.App, chat),
+                        focus = FocusSettings(apps = setOf(game)),
+                        limits =
+                            CartridgeLimits(
+                                TimeLimitSettings(limits = listOf(AppLimit(chat, 30))),
+                                LaunchPauseSettings(apps = setOf(game)),
+                            ),
+                    ),
+            )
+        val usual = CartridgeContent(apps = CartridgeApps(favorites = listOf(chat, key("old"))))
+        val settings = Settings(cartridges = CartridgeSettings(list = listOf(work), usual = usual))
+
+        assertEquals(setOf(maps, chat, game, key("old")), settings.appKeys)
+
+        val left = settings.cartridges.withoutApps(setOf(game, chat))
+        val content = left.list.single().content
+        assertEquals(CartridgeApps(favorites = listOf(maps)), content.apps)
+        assertEquals(null, content.gestures?.app(Gesture.SwipeLeft))
+        assertEquals(emptySet(), content.focus?.apps)
+        assertEquals(CartridgeLimits(), content.limits)
+        assertEquals(CartridgeApps(favorites = listOf(key("old"))), left.usual.apps)
+        // Nothing to forget: the very same settings.
+        assertTrue(left === left.withoutApps(setOf(key("other"))))
+    }
+
+    @Test
+    fun `a gesture that locks in any cartridge or the usual setup keeps the lock service`() {
+        val locks = CartridgeContent(gestures = Gestures(doubleTap = GestureAction.Lock))
+
+        assertFalse(Settings().mayLock)
+        assertTrue(Settings(gestures = Gestures(swipeDown = GestureAction.Lock)).mayLock)
+        assertTrue(Settings(cartridges = CartridgeSettings(list = listOf(cartridge(1, content = locks)))).mayLock)
+        assertTrue(Settings(cartridges = CartridgeSettings(usual = locks)).mayLock)
+        assertFalse(
+            Settings(cartridges = CartridgeSettings(list = listOf(cartridge(1, content = CartridgeContent())))).mayLock,
+        )
+    }
+
+    private val busy =
+        Settings(
+            favorites = listOf(maps, chat),
+            hidden = setOf(game),
+            appearance =
+                Appearance(
+                    accent = Accent.Cyan,
+                    sky = Sky.Forest,
+                    scanlines = true,
+                    clockSize = SizeStep.Large,
+                    movingSky = MovingSkySettings(mode = MovingSkyMode.Lively),
+                    advanced = AdvancedLook(textColour = TextColour.Cream, iconDp = 60),
+                ),
+            iconStyle = IconStyleSetting.of(IconPreset.Mono),
+            gestures = Gestures(doubleTap = GestureAction.Lock, searchMostUsed = false),
+            focus =
+                FocusSettings(
+                    apps = setOf(game),
+                    schedules = listOf(FocusSchedule()),
+                    session = FocusSession(1, 2),
+                    scheduleOffUntil = 3,
+                ),
+            timeLimits = TimeLimitSettings(enabled = true, limits = listOf(AppLimit(chat, 20))),
+            launchPause = LaunchPauseSettings(apps = setOf(game), length = PauseLength.Ten),
+        )
+
+    @Test
+    fun `a part copies just that part, a focus without what is on`() {
+        val all = CartridgeContent.of(busy, CartridgePart.entries.toSet())
+
+        assertEquals(CartridgePart.entries.toSet(), all.parts)
+        assertEquals(CartridgeApps(listOf(maps, chat), setOf(game)), all.apps)
+        assertEquals(Accent.Cyan, all.look?.accent)
+        assertEquals(TextColour.Cream, all.look?.textColour)
+        assertEquals(MovingSkyMode.Lively, all.look?.movingSky?.mode)
+        assertEquals(busy.iconStyle, all.iconStyle)
+        assertEquals(busy.gestures, all.gestures)
+        assertEquals(busy.focus.copy(session = null, scheduleOffUntil = null), all.focus)
+        assertEquals(CartridgeLimits(busy.timeLimits, busy.launchPause), all.limits)
+
+        val look = CartridgeContent.of(busy, setOf(CartridgePart.Look))
+        assertEquals(setOf(CartridgePart.Look), look.parts)
+        assertEquals(look, all.only(setOf(CartridgePart.Look)))
+        assertEquals(CartridgeContent(), all.only(emptySet()))
+        assertEquals(all, look.with(all))
+        assertEquals(all, all.with(CartridgeContent()))
+    }
+
+    @Test
+    fun `applying a content writes only its parts, keeps what is on and whether most used apps are counted`() {
+        val content = CartridgeContent.of(busy, CartridgePart.entries.toSet())
+
+        val applied = content.applyTo(Settings())
+
+        assertEquals(busy.favorites, applied.favorites)
+        assertEquals(busy.hidden, applied.hidden)
+        assertEquals(Accent.Cyan, applied.appearance.accent)
+        assertEquals(TextColour.Cream, applied.appearance.advanced.textColour)
+        // Sizes and other exact values are no look of a cartridge.
+        assertEquals(SizeStep.Medium, applied.appearance.clockSize)
+        assertEquals(null, applied.appearance.advanced.iconDp)
+        assertEquals(busy.iconStyle, applied.iconStyle)
+        assertEquals(GestureAction.Lock, applied.gestures.doubleTap)
+        assertTrue(applied.gestures.searchMostUsed)
+        assertEquals(busy.focus.copy(session = null, scheduleOffUntil = null), applied.focus)
+        assertEquals(busy.timeLimits, applied.timeLimits)
+        assertEquals(busy.launchPause, applied.launchPause)
+
+        // A focus that is on stays on.
+        val running = Settings(focus = FocusSettings(session = FocusSession(5, 6), scheduleOffUntil = 7))
+        val focus = content.applyTo(running).focus
+        assertEquals(FocusSession(5, 6), focus.session)
+        assertEquals(7L, focus.scheduleOffUntil)
+        assertEquals(setOf(game), focus.apps)
+
+        // Only the parts asked for.
+        val onlyIcons = content.applyTo(Settings(), setOf(CartridgePart.Icons))
+        assertEquals(Settings(iconStyle = busy.iconStyle), onlyIcons)
+        assertEquals(Settings(), CartridgeContent().applyTo(Settings()))
+    }
+
+    /** A [Random] whose bytes are [bytes]. */
+    private class FixedBytes(
+        vararg val bytes: Byte,
+    ) : Random() {
+        override fun nextBytes(into: ByteArray) {
+            bytes.copyInto(into)
+        }
+    }
+}

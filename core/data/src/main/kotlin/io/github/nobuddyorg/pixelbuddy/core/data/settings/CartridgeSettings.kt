@@ -1,0 +1,343 @@
+package io.github.nobuddyorg.pixelbuddy.core.data.settings
+
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import kotlinx.serialization.Serializable
+import java.security.SecureRandom
+import java.util.Random
+
+/**
+ * What a cartridge can change (#102), in the order the settings list them. Stored by name in
+ * [CartridgeSettings.applied]: don't rename.
+ */
+enum class CartridgePart {
+    /** The favorites, in their order, and the hidden apps. */
+    Apps,
+
+    /** The sky, the colours and the effects: [CartridgeLook]. */
+    Look,
+
+    /** The style of all icons; apps with their own icon (#14) keep it. */
+    Icons,
+
+    /** What the gestures on home do and what the search finds, see [CartridgeContent.applyTo]. */
+    Gestures,
+
+    /** Focus mode's apps, behaviour and schedules (#95), never a focus that is on. */
+    Focus,
+
+    /** Time limits (#97) and the pause before opening (#98). */
+    Limits,
+}
+
+/**
+ * Cartridges (#102): saved setups, like a game save, that change parts of home at once. Putting one in writes its
+ * parts into the settings, so everything else reads the settings as always; what they replaced is kept as the [usual]
+ * setup and comes back when it is ejected. What changes of its parts while it is in is saved into it when it comes out.
+ * None until the user makes one, so nothing changes before. NFC tags, Wi-Fi and places that put one in by themselves
+ * come later, each a property with a default here.
+ */
+@Serializable
+data class CartridgeSettings(
+    /** In the user's order, at most [MAX_CARTRIDGES]. */
+    val list: List<Cartridge> = emptyList(),
+    /** The id of the cartridge in the slot; null for none: the usual setup. */
+    val loaded: String? = null,
+    /**
+     * Names of the parts the cartridge in the slot really put in: a focus that is on keeps its part out until it has
+     * ended (#95). Names, not the enum: a part a newer version adds would make a set of enums unreadable here.
+     */
+    val applied: Set<String> = emptySet(),
+    /** The usual values the cartridge in the slot replaced, back when it comes out; also one a focus holds back. */
+    val usual: CartridgeContent = CartridgeContent(),
+    /** The slot under the date on home, while there is a cartridge. */
+    val showOnHome: Boolean = true,
+) {
+    /** The cartridges to show and switch: one per id, none with an empty id (only in a damaged file). */
+    val cartridges: List<Cartridge> get() = list.filter { it.id.isNotEmpty() }.distinctBy { it.id }
+
+    /** The cartridge [id], or null if there is none. */
+    fun cartridge(id: String): Cartridge? = list.firstOrNull { it.id == id && id.isNotEmpty() }
+
+    /** The cartridge in the slot, or null for the usual setup. */
+    val current: Cartridge? get() = loaded?.let(::cartridge)
+
+    /** The parts the cartridge in the slot put in; unknown names from a newer version are left out. */
+    val appliedParts: Set<CartridgePart> get() = CartridgePart.entries.filterTo(HashSet()) { it.name in applied }
+
+    /** No more cartridges can be made. */
+    val isFull: Boolean get() = cartridges.size >= MAX_CARTRIDGES
+
+    /** Home shows the slot under the date: while it is on and there is a cartridge to put in. */
+    val showsSlot: Boolean get() = showOnHome && cartridges.isNotEmpty()
+
+    /** Every app a cartridge or the usual setup refers to, e.g. to clean up after uninstalls. */
+    val appKeys: Set<AppKey> get() = list.flatMapTo(HashSet()) { it.content.appKeys } + usual.appKeys
+
+    /**
+     * Whether a gesture of a cartridge or of the usual setup locks the screen: the lock service (#16) stays on for it,
+     * so switching doesn't turn it off.
+     */
+    val usesLock: Boolean
+        get() = (list.map { it.content } + usual).any { it.gestures?.usesLock == true }
+
+    /** The cartridge [id] with [name], cleaned up by [Cartridge.clean]; unchanged for a blank one. */
+    fun renamed(
+        id: String,
+        name: String,
+    ): CartridgeSettings {
+        val clean = Cartridge.clean(name) ?: return this
+        return copy(list = list.map { if (it.id == id) it.copy(name = clean) else it })
+    }
+
+    /** [cartridge] in place of the one with its id. */
+    fun withCartridge(cartridge: Cartridge): CartridgeSettings =
+        copy(list = list.map { if (it.id == cartridge.id) cartridge else it })
+
+    /** Without [apps] (they were uninstalled), in every cartridge and in the usual setup. */
+    fun withoutApps(apps: Set<AppKey>): CartridgeSettings {
+        if (appKeys.none { it in apps }) return this
+        return copy(
+            list = list.map { it.copy(content = it.content.withoutApps(apps)) },
+            usual = usual.withoutApps(apps),
+        )
+    }
+
+    companion object {
+        /** Enough for work, home, night and travel and a few more; the slot's list on home stays short. */
+        const val MAX_CARTRIDGES: Int = 8
+    }
+}
+
+/** One saved setup (#102): its [name] and what it puts in. */
+@Serializable
+data class Cartridge(
+    /** [ID_LENGTH] random hex characters, so a tag that puts it in can hold it later. Empty only in a damaged file. */
+    val id: String = "",
+    val name: String = "",
+    val content: CartridgeContent = CartridgeContent(),
+) {
+    /** What it changes. */
+    val parts: Set<CartridgePart> get() = content.parts
+
+    /** The name to show: a blank one from a damaged file shows as a question mark. */
+    val label: String get() = clean(name) ?: "?"
+
+    companion object {
+        /** Fits the slot's line on home next to the time and the battery. */
+        const val MAX_NAME: Int = 24
+
+        const val ID_LENGTH: Int = 16
+
+        /** A new random id: 8 bytes, so two cartridges anywhere practically never share one. */
+        fun newId(random: Random = SecureRandom()): String =
+            ByteArray(ID_LENGTH / 2).also(random::nextBytes).joinToString("") {
+                (it.toInt() and 0xFF).toString(16).padStart(2, '0')
+            }
+
+        fun isValidId(id: String): Boolean = id.length == ID_LENGTH && id.all { it in '0'..'9' || it in 'a'..'f' }
+
+        /**
+         * [name] as stored: on one line, without spaces around it, without half emojis and at most [MAX_NAME]
+         * characters; null if nothing is left. Also for names from a file (#21), which may come from anywhere.
+         */
+        fun clean(name: String): String? {
+            // A text field that cuts at the limit can keep half an emoji, wherever the cursor was.
+            val line = name.replace(LONE_HALVES, "").replace(LINE_BREAKS_AND_CONTROLS, " ").trim()
+            // Nor cut between the two halves of one here.
+            val end = MAX_NAME - if (line.length > MAX_NAME && line[MAX_NAME - 1].isHighSurrogate()) 1 else 0
+            return line.take(end).trimEnd().ifEmpty { null }
+        }
+
+        private val LINE_BREAKS_AND_CONTROLS = Regex("[\\p{Cc}\\p{Zl}\\p{Zp}]+")
+
+        /** Halves of a character without the other one (an emoji is two `Char`s); a pair is one code point. */
+        private val LONE_HALVES = Regex("\\p{Cs}")
+    }
+}
+
+/**
+ * What a cartridge saved, or the usual values it replaced (#102): each part that isn't null replaces the one in the
+ * settings while it is in, the others stay as they are. One property per part, not a map: a part a newer version
+ * adds is just ignored here, so on an older version it isn't put in.
+ */
+@Serializable
+data class CartridgeContent(
+    val apps: CartridgeApps? = null,
+    val look: CartridgeLook? = null,
+    val iconStyle: IconStyleSetting? = null,
+    val gestures: Gestures? = null,
+    /** Focus mode's apps, behaviour and schedules (#95), without a focus that is on. */
+    val focus: FocusSettings? = null,
+    val limits: CartridgeLimits? = null,
+) {
+    /** The parts it has. */
+    val parts: Set<CartridgePart>
+        get() =
+            CartridgePart.entries.filterTo(HashSet()) { part ->
+                when (part) {
+                    CartridgePart.Apps -> apps != null
+                    CartridgePart.Look -> look != null
+                    CartridgePart.Icons -> iconStyle != null
+                    CartridgePart.Gestures -> gestures != null
+                    CartridgePart.Focus -> focus != null
+                    CartridgePart.Limits -> limits != null
+                }
+            }
+
+    /** Every app it refers to. */
+    val appKeys: Set<AppKey>
+        get() =
+            buildSet {
+                apps?.let { addAll(it.favorites + it.hidden) }
+                gestures?.let { addAll(it.appKeys) }
+                focus?.let { addAll(it.apps) }
+                limits?.let { addAll(it.timeLimits.apps + it.launchPause.apps) }
+            }
+
+    /** Only [parts] of it. */
+    fun only(parts: Set<CartridgePart>): CartridgeContent =
+        CartridgeContent(
+            apps = apps.takeIf { CartridgePart.Apps in parts },
+            look = look.takeIf { CartridgePart.Look in parts },
+            iconStyle = iconStyle.takeIf { CartridgePart.Icons in parts },
+            gestures = gestures.takeIf { CartridgePart.Gestures in parts },
+            focus = focus.takeIf { CartridgePart.Focus in parts },
+            limits = limits.takeIf { CartridgePart.Limits in parts },
+        )
+
+    /** This content with each part of [other] in place of its own. */
+    fun with(other: CartridgeContent): CartridgeContent =
+        CartridgeContent(
+            apps = other.apps ?: apps,
+            look = other.look ?: look,
+            iconStyle = other.iconStyle ?: iconStyle,
+            gestures = other.gestures ?: gestures,
+            focus = other.focus ?: focus,
+            limits = other.limits ?: limits,
+        )
+
+    /**
+     * [settings] with the parts of it that are in [parts] written in. A focus keeps what is on: its focus started by
+     * hand and its schedules' rest. The gestures keep whether the most used apps are counted: switched off, their
+     * counts would be deleted at every switch.
+     */
+    fun applyTo(
+        settings: Settings,
+        parts: Set<CartridgePart> = this.parts,
+    ): Settings {
+        var s = settings
+        if (CartridgePart.Apps in parts && apps != null) s = s.copy(favorites = apps.favorites, hidden = apps.hidden)
+        if (CartridgePart.Look in parts && look != null) s = s.copy(appearance = look.applyTo(s.appearance))
+        if (CartridgePart.Icons in parts && iconStyle != null) s = s.copy(iconStyle = iconStyle)
+        if (CartridgePart.Gestures in parts && gestures != null) {
+            s = s.copy(gestures = gestures.copy(searchMostUsed = s.gestures.searchMostUsed))
+        }
+        if (CartridgePart.Focus in parts && focus != null) s = s.copy(focus = focus.withRunning(s.focus))
+        if (CartridgePart.Limits in parts && limits != null) {
+            s = s.copy(timeLimits = limits.timeLimits, launchPause = limits.launchPause)
+        }
+        return s
+    }
+
+    /** Without [apps] (they were uninstalled). */
+    fun withoutApps(apps: Set<AppKey>): CartridgeContent =
+        copy(
+            apps = this.apps?.let { CartridgeApps(it.favorites - apps, it.hidden - apps) },
+            gestures = gestures?.without(apps),
+            focus = focus?.let { it.copy(apps = it.apps - apps) },
+            limits =
+                limits?.let {
+                    CartridgeLimits(it.timeLimits.without(apps), it.launchPause.copy(apps = it.launchPause.apps - apps))
+                },
+        )
+
+    companion object {
+        /** What [settings] have now of [parts]: a focus without what is on, which belongs to the moment. */
+        fun of(
+            settings: Settings,
+            parts: Set<CartridgePart>,
+        ): CartridgeContent =
+            CartridgeContent(
+                apps = CartridgeApps(settings.favorites, settings.hidden).takeIf { CartridgePart.Apps in parts },
+                look = CartridgeLook.of(settings.appearance).takeIf { CartridgePart.Look in parts },
+                iconStyle = settings.iconStyle.takeIf { CartridgePart.Icons in parts },
+                gestures = settings.gestures.takeIf { CartridgePart.Gestures in parts },
+                focus =
+                    settings.focus
+                        .copy(session = null, scheduleOffUntil = null)
+                        .takeIf { CartridgePart.Focus in parts },
+                limits =
+                    CartridgeLimits(settings.timeLimits, settings.launchPause).takeIf { CartridgePart.Limits in parts },
+            )
+    }
+}
+
+/** The apps part of a cartridge (#102): the favorites in their order, and the hidden apps. */
+@Serializable
+data class CartridgeApps(
+    val favorites: List<AppKey> = emptyList(),
+    val hidden: Set<AppKey> = emptySet(),
+)
+
+/**
+ * The look a cartridge brings (#102): the sky and its effects, the accent and the text colours (#110). Not the sizes,
+ * the clock's place or the wallpaper: those fit the hand and the phone, not a time of day. Defaults like
+ * [Appearance]'s.
+ */
+@Serializable
+data class CartridgeLook(
+    val accent: Accent = Accent.Orange,
+    val scanlines: Boolean = false,
+    val sky: Sky = Sky.Dusk,
+    val skyFollowsSun: Boolean = false,
+    val skySteps: SkySteps = SkySteps.Eight,
+    val darkNights: Boolean = false,
+    val dithering: Boolean = true,
+    val movingSky: MovingSkySettings = MovingSkySettings(),
+    val textColour: TextColour? = null,
+    val secondaryColour: TextColour? = null,
+    val clockColour: TextColour? = null,
+) {
+    /** [appearance] with this look; everything else stays. */
+    fun applyTo(appearance: Appearance): Appearance =
+        appearance.copy(
+            accent = accent,
+            scanlines = scanlines,
+            sky = sky,
+            skyFollowsSun = skyFollowsSun,
+            skySteps = skySteps,
+            darkNights = darkNights,
+            dithering = dithering,
+            movingSky = movingSky,
+            advanced =
+                appearance.advanced.copy(
+                    textColour = textColour,
+                    secondaryColour = secondaryColour,
+                    clockColour = clockColour,
+                ),
+        )
+
+    companion object {
+        fun of(appearance: Appearance): CartridgeLook =
+            CartridgeLook(
+                accent = appearance.accent,
+                scanlines = appearance.scanlines,
+                sky = appearance.sky,
+                skyFollowsSun = appearance.skyFollowsSun,
+                skySteps = appearance.skySteps,
+                darkNights = appearance.darkNights,
+                dithering = appearance.dithering,
+                movingSky = appearance.movingSky,
+                textColour = appearance.advanced.textColour,
+                secondaryColour = appearance.advanced.secondaryColour,
+                clockColour = appearance.advanced.clockColour,
+            )
+    }
+}
+
+/** The limits part of a cartridge (#102): the time limits (#97) and the pause before opening (#98). */
+@Serializable
+data class CartridgeLimits(
+    val timeLimits: TimeLimitSettings = TimeLimitSettings(),
+    val launchPause: LaunchPauseSettings = LaunchPauseSettings(),
+)

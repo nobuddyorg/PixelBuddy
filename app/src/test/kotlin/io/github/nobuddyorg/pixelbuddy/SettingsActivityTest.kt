@@ -33,6 +33,7 @@ class SettingsActivityTest {
                 SettingsPage.Notifications,
                 SettingsPage.TimeLimits,
                 SettingsPage.Focus,
+                SettingsPage.Cartridges,
             ),
             pages,
         )

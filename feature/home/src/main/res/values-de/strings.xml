@@ -125,6 +125,13 @@
     <string name="home_focus_ask">%1$s ist bis %2$s pausiert. Trotzdem öffnen?</string>
     <string name="home_focus_open_anyway">Trotzdem öffnen</string>
     <string name="home_focus_favorites_paused">Deine Favoriten sind im Fokus pausiert.</string>
+    <string name="home_cartridge_none">Keine Kassette</string>
+    <string name="home_cartridge_description">Kassette: %1$s</string>
+    <string name="home_cartridge_switch">Kassette wechseln</string>
+    <string name="home_cartridge_title">Kassetten</string>
+    <string name="home_cartridge_in">%1$s · steckt</string>
+    <string name="home_cartridge_eject">Auswerfen</string>
+    <string name="home_cartridge_edit">Kassetten bearbeiten</string>
     <string name="home_menu_hide">Ausblenden</string>
     <string name="home_menu_unhide">Wieder einblenden</string>
     <string name="home_hidden_app">Ausgeblendet</string>
@@ -199,5 +206,5 @@
     <string name="page_developer">Entwickleroptionen</string>
     <string name="page_developer_keywords">debugging, usb-debugging</string>
     <string name="page_pixelbuddy">PixelBuddy-Einstellungen</string>
-    <string name="page_pixelbuddy_keywords">launcher, startbildschirm, hintergrund, symbole, fokus, gruppen, ordner</string>
+    <string name="page_pixelbuddy_keywords">launcher, startbildschirm, hintergrund, symbole, fokus, gruppen, ordner, kassetten</string>
 </resources>

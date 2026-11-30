@@ -357,7 +357,7 @@ private fun ShortcutItem(
 
 /** A dotted pixel line between the notification, the shortcuts and the menu's own entries. */
 @Composable
-private fun MenuDivider() {
+internal fun MenuDivider() {
     Box(
         Modifier
             .fillMaxWidth()

@@ -103,6 +103,12 @@ by the user as usage access in Android's settings. No services, no background wo
 - Google Play (#75): an access Android gives only in its own settings (lock service, notification access, usage
   access) is explained in the app and agreed to before those settings open, one question each (`Disclosure`); the lock
   service also needs Play's accessibility declaration and video ([docs/PLAY.md](PLAY.md)).
+- Cartridges (#102) are copies of parts of the settings (favorites and hidden apps, look, icon style, gestures, focus
+  mode, time limits and pauses), like a game save: putting one in writes them into the settings, so everything else
+  reads the settings as before (`CartridgeSwitch`); what they replaced comes back on eject, and what changed while one
+  was in is kept in it. A focus that is on is never changed by one: its part waits until the focus has ended (#95).
+  Switched by hand for now (the slot under the date, Settings → Cartridges); NFC tags, Wi-Fi and places follow, still
+  without background work.
 
 ## Definition of done (MVP)
 

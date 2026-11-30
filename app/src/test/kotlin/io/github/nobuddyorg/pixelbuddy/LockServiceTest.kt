@@ -8,6 +8,10 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeSwitch
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Cartridge
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeContent
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import kotlinx.coroutines.runBlocking
@@ -16,6 +20,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
+import java.time.Instant
+import java.time.ZoneOffset
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -80,6 +86,36 @@ class LockServiceTest {
 
         assertFalse(LockService.available.value)
         assertFalse(LockService.lock())
+    }
+
+    @Test
+    fun `a cartridge whose gestures lock keeps the service while it is out, and the usual one while it is in (#102)`() {
+        val locks =
+            Cartridge(
+                "00000000000000a1",
+                "Night",
+                CartridgeContent(gestures = Gestures(doubleTap = GestureAction.Lock)),
+            )
+        val now = Instant.parse("2026-11-30T10:00:00Z")
+        runBlocking {
+            app.appContainer.settings.update {
+                it.copy(gestures = Gestures(), cartridges = CartridgeSettings(list = listOf(locks)))
+            }
+        }
+        controller.create().get().onServiceConnected()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(LockService.available.value)
+
+        // In, its gesture locks; out again, the usual gestures don't, but the cartridge still does.
+        runBlocking { app.appContainer.settings.update { CartridgeSwitch.insert(it, locks.id, now, ZoneOffset.UTC) } }
+        runBlocking { app.appContainer.settings.update { CartridgeSwitch.eject(it, now, ZoneOffset.UTC) } }
+        idleUntil { !LockService.available.value }
+        assertTrue(LockService.available.value)
+
+        // Deleted, nothing locks any more: it turns itself off.
+        runBlocking { app.appContainer.settings.update { CartridgeSwitch.delete(it, locks.id, now, ZoneOffset.UTC) } }
+        idleUntil { !LockService.available.value }
+        assertFalse(LockService.available.value)
     }
 
     @Test

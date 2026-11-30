@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
@@ -36,6 +37,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarInfo
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarSource
+import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeSwitch
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReport
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReportStore
 import io.github.nobuddyorg.pixelbuddy.core.data.donations.CoffeeShop
@@ -52,6 +54,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotifications
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.NotificationAccess
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.connectAgain
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AdvancedLook
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Cartridge
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconChoice
@@ -266,6 +270,14 @@ fun SettingsRoute(
     // The gesture whose app is being picked (#96), by name.
     var gestureApp by rememberSaveable { mutableStateOf<String?>(null) }
     var locationDenied by remember { mutableStateOf(false) }
+    // The cartridge whose editor is open (#102), whether its name takes the keyboard (a new one), and the one to delete,
+    // asking.
+    var cartridgeId by rememberSaveable { mutableStateOf<String?>(null) }
+    var focusCartridgeName by rememberSaveable { mutableStateOf(false) }
+    var deletingCartridge by rememberSaveable { mutableStateOf<String?>(null) }
+    // One made here, until it is stored: its editor waits for it instead of leaving.
+    var madeCartridge by remember { mutableStateOf<String?>(null) }
+    val resources = LocalResources.current
     val coffeeShop = donations as? Donations.Shop
     val shopFlow = remember(coffeeShop) { coffeeShop?.state ?: MutableStateFlow(CoffeeShop()) }
     val shopState by shopFlow.collectAsStateWithLifecycle()
@@ -400,6 +412,24 @@ fun SettingsRoute(
                 FocusText.until(running.end, now, zone, is24Hour, locale)
             }
         }
+    val openCartridge = cartridgeId?.let(current.cartridges::cartridge)
+    if (madeCartridge != null && openCartridge?.id == madeCartridge) LaunchedEffect(Unit) { madeCartridge = null }
+    // Gone meanwhile, e.g. deleted or replaced by an import: nothing to edit.
+    if (page == SettingsPage.CartridgeEditor && openCartridge == null && cartridgeId != madeCartridge) {
+        LaunchedEffect(Unit) { page = SettingsPage.Cartridges }
+    }
+
+    /**
+     * A cartridge switch (#102) at the time now, as one change of the settings; once stored, the other icons render
+     * ahead if it brings another icon style, like a style chosen here.
+     */
+    fun switchCartridge(change: (Settings, Instant, ZoneId) -> Settings) {
+        val now = clock?.instant() ?: Instant.now()
+        val zone = clock?.zone ?: ZoneId.systemDefault()
+        val newStyle = change(current, now, zone).iconStyle != current.iconStyle
+        onUpdate { change(it, now, zone) }
+        if (newStyle) onIconsChanged()
+    }
 
     when (page) {
         SettingsPage.WeatherPlace -> {
@@ -683,6 +713,8 @@ fun SettingsRoute(
             isDefaultHome = isDefaultHome,
             openGroup = openGroup,
             focusGroupName = focusGroupName,
+            openCartridge = openCartridge,
+            focusCartridgeName = focusCartridgeName,
         )
 
     Box(modifier) {
@@ -696,6 +728,9 @@ fun SettingsRoute(
                             // Back while an access is explained is "No, thanks": the page under it stays and
                             // nothing opens (#100, #75).
                             disclosure = null
+                        } else if (deletingCartridge != null) {
+                            // And "Keep" while deleting a cartridge asks (#102).
+                            deletingCartridge = null
                         } else if (confirmingReset) {
                             // Back while the reset asks is "Cancel" (#110).
                             confirmingReset = false
@@ -890,6 +925,47 @@ fun SettingsRoute(
                         confirmingReset = true
                     }
 
+                    SettingsAction.NewCartridge -> {
+                        // "Cartridge 1", or the first number no cartridge is called by yet.
+                        val names = current.cartridges.cartridges.mapTo(HashSet()) { it.label }
+                        val name =
+                            (1..CartridgeSettings.MAX_CARTRIDGES + 1)
+                                .map { resources.getString(R.string.cartridges_new_name, it) }
+                                .first { it !in names }
+                        val id = Cartridge.newId()
+                        switchCartridge { s, now, zone ->
+                            CartridgeSwitch.create(s, id, name, CartridgeSwitch.NEW_PARTS, now, zone)
+                        }
+                        madeCartridge = id
+                        cartridgeId = id
+                        focusCartridgeName = true
+                        page = SettingsPage.CartridgeEditor
+                    }
+
+                    is SettingsAction.OpenCartridge -> {
+                        cartridgeId = action.id
+                        focusCartridgeName = false
+                        page = SettingsPage.CartridgeEditor
+                    }
+
+                    is SettingsAction.InsertCartridge -> {
+                        switchCartridge { s, now, zone -> CartridgeSwitch.insert(s, action.id, now, zone) }
+                    }
+
+                    SettingsAction.EjectCartridge -> {
+                        switchCartridge(CartridgeSwitch::eject)
+                    }
+
+                    is SettingsAction.SetCartridgeParts -> {
+                        switchCartridge { s, now, zone ->
+                            CartridgeSwitch.withParts(s, action.id, action.parts, now, zone)
+                        }
+                    }
+
+                    is SettingsAction.DeleteCartridge -> {
+                        deletingCartridge = action.id
+                    }
+
                     is SettingsAction.StartFocus -> {
                         val now = clock?.instant() ?: Instant.now()
                         onUpdate { it.copy(focus = FocusMode.start(it.focus, now, action.minutes)) }
@@ -957,6 +1033,20 @@ fun SettingsRoute(
                     }
                 },
                 onDecline = { disclosure = null },
+            )
+        }
+        deletingCartridge?.let(current.cartridges::cartridge)?.let { cartridge ->
+            ConfirmDialog(
+                title = stringResource(R.string.cartridge_delete_title, cartridge.label),
+                text = stringResource(R.string.cartridge_delete_text),
+                confirm = stringResource(R.string.cartridge_delete_confirm),
+                cancel = stringResource(R.string.cartridge_delete_cancel),
+                onConfirm = {
+                    deletingCartridge = null
+                    switchCartridge { s, now, zone -> CartridgeSwitch.delete(s, cartridge.id, now, zone) }
+                    page = SettingsPage.Cartridges
+                },
+                onCancel = { deletingCartridge = null },
             )
         }
         if (confirmingReset) {

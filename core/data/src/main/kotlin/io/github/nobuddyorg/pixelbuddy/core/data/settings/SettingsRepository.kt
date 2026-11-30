@@ -54,6 +54,9 @@ class SettingsRepository(
 
     val focus: Flow<FocusSettings> = settings.map { it.focus }.distinctUntilChanged()
 
+    /** Cartridges (#102): the slot on home and what it can put in. */
+    val cartridges: Flow<CartridgeSettings> = settings.map { it.cartridges }.distinctUntilChanged()
+
     val setupStep: Flow<SetupStep> = settings.map { it.setup }.distinctUntilChanged()
 
     suspend fun update(transform: (Settings) -> Settings): Settings = store.updateData { transform(it) }
@@ -135,6 +138,7 @@ class SettingsRepository(
                 launchPause = s.launchPause.copy(apps = s.launchPause.apps - apps),
                 timeLimits = s.timeLimits.without(apps),
                 focus = s.focus.copy(apps = s.focus.apps - apps),
+                cartridges = s.cartridges.withoutApps(apps),
                 waitingApps = s.waitingApps - apps,
             )
         }

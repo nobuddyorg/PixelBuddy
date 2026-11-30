@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
                             appUsage = container.appUsage,
                             mostUsed = container.mostUsed,
                             homeApp = homeApp,
+                            cartridgeSlot = container.cartridgeSlot,
                         )
                     }
 
@@ -159,6 +160,7 @@ class MainActivity : ComponentActivity() {
                     HomeSettingsPage.Notifications -> SettingsPage.Notifications
                     HomeSettingsPage.TimeLimits -> SettingsPage.TimeLimits
                     HomeSettingsPage.Focus -> SettingsPage.Focus
+                    HomeSettingsPage.Cartridges -> SettingsPage.Cartridges
                 }
     }
 }
