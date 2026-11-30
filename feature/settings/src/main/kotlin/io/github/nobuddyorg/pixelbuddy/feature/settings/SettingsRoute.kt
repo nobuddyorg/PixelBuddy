@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSuggestions
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarInfo
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarSource
@@ -396,6 +397,12 @@ fun SettingsRoute(
             saveGroupName()
         }
     }
+    // From the apps home shows, hidden ones left out like everywhere on home (#91).
+    val categoryNames = categoryNames()
+    val groupSuggestions =
+        remember(allApps, current.groups, categoryNames) {
+            GroupSuggestions.of(allApps, current.groups) { categoryNames[it].orEmpty() }
+        }
     val weather = current.weather
     val locale = LocalConfiguration.current.locales[0]
     // No ticking while the settings show: a focus that ends meanwhile unlocks with the next change, page or visit.
@@ -715,6 +722,7 @@ fun SettingsRoute(
             focusGroupName = focusGroupName,
             openCartridge = openCartridge,
             focusCartridgeName = focusCartridgeName,
+            groupSuggestions = groupSuggestions,
         )
 
     Box(modifier) {

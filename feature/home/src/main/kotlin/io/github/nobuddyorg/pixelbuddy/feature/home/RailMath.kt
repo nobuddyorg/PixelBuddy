@@ -3,6 +3,7 @@ package io.github.nobuddyorg.pixelbuddy.feature.home
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.ListSection
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PIXEL_FONT_GRID_PX
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.snapToPixelGrid
 import kotlin.math.PI
@@ -11,7 +12,7 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/** One rail entry: [FAVORITES], `A`–`Z` or [AppSorter.OTHER_SECTION]. */
+/** One rail entry: [Rail.FAVORITES], [Rail.GROUPS], `A`–`Z` or [AppSorter.OTHER_SECTION]. */
 internal data class RailEntry(
     val key: String,
     val active: Boolean,
@@ -30,6 +31,27 @@ internal data class RailBlock(
     val height: Int get() = pitch * count
 }
 
+/**
+ * Where the rail has an entry for the groups (#91): above the letters or below them, where the list of all apps has
+ * them. None while there are none to show, or they sit A–Z among the apps: their letters lead there.
+ */
+internal enum class GroupsOnRail {
+    None,
+    Top,
+    Bottom,
+    ;
+
+    companion object {
+        /** Where the groups' section is among the list's [sections], in their order. */
+        fun of(sections: List<String>): GroupsOnRail =
+            when (Rail.GROUPS) {
+                sections.firstOrNull() -> Top
+                sections.lastOrNull() -> Bottom
+                else -> None
+            }
+    }
+}
+
 /** What a touch that started beside the letters, in the back-swipe strip by the screen edge, turned into (#84). */
 internal enum class EdgeMove {
     /** Up or down first: it scrubs the rail. */
@@ -43,17 +65,35 @@ internal object Rail {
     /** The rail's first entry: back to the favorites. */
     const val FAVORITES: String = "★"
 
+    /**
+     * The groups' entry above or below the letters (#91), named like their section: a square, as the pixel font has no
+     * folder.
+     */
+    const val GROUPS: String = ListSection.GROUPS
+
     val KEYS: List<String> = listOf(FAVORITES) + ('A'..'Z').map(Char::toString) + AppSorter.OTHER_SECTION
+
+    /** The keys with [groups] where the list has them: right below ★ at the top, or after # at the bottom (#91). */
+    fun keys(groups: GroupsOnRail = GroupsOnRail.None): List<String> =
+        when (groups) {
+            GroupsOnRail.None -> KEYS
+            GroupsOnRail.Top -> listOf(FAVORITES, GROUPS) + KEYS.drop(1)
+            GroupsOnRail.Bottom -> KEYS + GROUPS
+        }
 
     /**
      * The entries for apps in [sections]: letters without apps are inactive, or left out [onlyWithApps], like
-     * Niagara's; # too while every app starts with a letter. ★ always stays.
+     * Niagara's; # too while every app starts with a letter. ★ always stays, and so does the groups' entry while
+     * [groups] give them one (#91): it is only there while they show.
      */
     fun entries(
         sections: Set<String>,
         onlyWithApps: Boolean = false,
+        groups: GroupsOnRail = GroupsOnRail.None,
     ): List<RailEntry> =
-        KEYS.map { RailEntry(it, it == FAVORITES || it in sections) }.filter { it.active || !onlyWithApps }
+        keys(groups)
+            .map { RailEntry(it, it == FAVORITES || it == GROUPS || it in sections) }
+            .filter { it.active || !onlyWithApps }
 
     /**
      * The entry under [y] in a block [height] px tall of [count] equal cells, clamped to it: a drag that leaves the

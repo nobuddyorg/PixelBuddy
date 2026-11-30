@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -144,7 +145,8 @@ internal val OpenGroupsSaver: Saver<Set<String>, Any> = listSaver({ it.toList() 
  * A group's header in the list of all apps (#91), lined up with the app rows: its [icon], name and how many apps it
  * shows, then ► while it is closed or ▼ while [open]. A tap opens or closes it in place ([onToggle]), a long press
  * edits it ([onEdit]). TalkBack reads its name, that it is a group and its count, e.g. "Games, group, 4 apps", and
- * whether it is open.
+ * whether it is open. With [notifications] its icon has a dot like an app's (#92), which TalkBack reads as the count
+ * after the rest.
  */
 @Composable
 internal fun GroupRow(
@@ -155,9 +157,17 @@ internal fun GroupRow(
     onEdit: () -> Unit,
     modifier: Modifier = Modifier,
     layout: HomeLayout = HomeLayout(),
+    /** How many notifications its apps have; 0 while the dots are off or it is open, where the apps show theirs. */
+    notifications: Int = 0,
 ) {
     val count = group.apps.size
-    val description = pluralStringResource(R.plurals.home_group_description, count, group.name, count)
+    val summary = pluralStringResource(R.plurals.home_group_description, count, group.name, count)
+    val description =
+        if (notifications > 0) {
+            pluralStringResource(R.plurals.home_app_notifications, notifications, summary, notifications)
+        } else {
+            summary
+        }
     val state = stringResource(if (open) R.string.home_group_open else R.string.home_group_closed)
     val editLabel = stringResource(R.string.home_group_edit)
     val accent = PixelBuddyTheme.style.accent
@@ -178,7 +188,11 @@ internal fun GroupRow(
                     stateDescription = state
                 }.padding(vertical = layout.rowGap / 2),
     ) {
-        icon()
+        // Only drawn, on the icon's corner like an app's (#92).
+        Box {
+            icon()
+            if (notifications > 0) NotificationDot(Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp))
+        }
         // Like an app's marks: the count and the arrow always show, a long name ends in "…" before them.
         NameWithBadges(
             name = AnnotatedString(group.name),

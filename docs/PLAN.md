@@ -144,8 +144,13 @@ while either is visible, and it goes once out of sight after PixelBuddy became t
 leave PixelBuddy's own row out · #91 app groups, step 1: one group per app in `Settings.groups` (pixel symbols,
 placement and whether grouped apps stay in the list, the same for all groups); `HomeList` arranges the list of all apps
 with them, groups open in place there and in the search's list of every app; the long-press menu adds an app to a group
-or starts a new one in Settings → App groups. The rail, the search and suggested groups follow · #101 calm pixel world,
-part 1: Settings → Pixel world holds the one switch and the moving sky; opt-in, the sky reacts to the day
-(`WorldSettings.habits`, usage access) with clouds from the last half hour, stars after a calm evening and a storm cloud
-while a limit is near, as a still picture when the moving sky is off; `PhoneUse` is read only while home is visible,
-every 5 minutes, and `CalmWorld.state` is the one state the pet (#94) reads later
+or starts a new one in Settings → App groups; step 2: ■ on the rail while the groups sit above or below the letters
+(`GroupsOnRail`), group hits in the typed search (`HitKind.Group`, first, so Enter opens one while no app matches), the
+group's name after a result, suggested groups from `ApplicationInfo.category` on the groups' page (`GroupSuggestions`,
+never made without a tap) and, while the dots are on, a closed group's notification dot; not in #91, still to do: a
+group among the favorites or opened by a gesture (#96), an order of its own inside a group (by hand or most used) and
+suggested groups in the first-start setup · #101 calm pixel world, part 1: Settings → Pixel world holds the one switch
+and the moving sky; opt-in, the sky reacts to the day (`WorldSettings.habits`, usage access) with clouds from the last
+half hour, stars after a calm evening and a storm cloud while a limit is near, as a still picture when the moving sky is
+off; `PhoneUse` is read only while home is visible, every 5 minutes, and `CalmWorld.state` is the one state the pet
+(#94) reads later

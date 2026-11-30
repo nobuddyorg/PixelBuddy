@@ -4,7 +4,7 @@
     <string name="home_screen_title">Home screen</string>
     <string name="home_open_settings">Open settings</string>
     <string name="home_lock_screen">Lock screen</string>
-    <!-- TalkBack reads this for an app with a notification dot on its icon: its name, then the count. -->
+    <!-- TalkBack reads this for an app with a notification dot on its icon: its name, then the count. For a closed group (#91), %1$s is all it says of the group. -->
     <plurals name="home_app_notifications">
         <item quantity="one">%1$s, %2$d notification</item>
         <item quantity="other">%1$s, %2$d notifications</item>
@@ -81,6 +81,11 @@
     <plurals name="home_group_description">
         <item quantity="one">%1$s, group, %2$d app</item>
         <item quantity="other">%1$s, group, %2$d apps</item>
+    </plurals>
+    <!-- A group the search found by its name (#91): how many apps it holds. -->
+    <plurals name="home_group_apps">
+        <item quantity="one">%1$d app</item>
+        <item quantity="other">%1$d apps</item>
     </plurals>
     <string name="home_group_open">Open</string>
     <string name="home_group_closed">Closed</string>

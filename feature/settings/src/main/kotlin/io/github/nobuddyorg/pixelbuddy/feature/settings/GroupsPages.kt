@@ -33,17 +33,23 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppCategory
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSuggestion
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSuggestions
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
@@ -68,9 +74,9 @@ internal fun groupsSummary(groups: GroupSettings): String {
 
 /**
  * App groups (#91): what they are, every group by name with how many of [apps] it holds (a tap opens its editor), a
- * new one, then where the groups show in the list of all apps and whether their apps stay among the letters too. Those
- * two are the same for every group, so there is one place to look. They show without groups too: the search finds
- * them here.
+ * new one and the [suggestions] from the apps' categories, each added with a tap, never on their own. Then where the
+ * groups show in the list of all apps and whether their apps stay among the letters too. Those two are the same for
+ * every group, so there is one place to look. They show without groups too: the search finds them here.
  */
 @Composable
 internal fun GroupsPage(
@@ -78,6 +84,7 @@ internal fun GroupsPage(
     apps: List<LauncherApp>,
     update: GroupsUpdate,
     onAction: (SettingsAction) -> Unit,
+    suggestions: List<GroupSuggestion> = emptyList(),
 ) {
     Column {
         Spacer(Modifier.height(16.dp))
@@ -100,6 +107,26 @@ internal fun GroupsPage(
             )
         }
         TextButton(stringResource(R.string.groups_new), { onAction(SettingsAction.NewGroup) })
+        if (suggestions.isNotEmpty()) {
+            SectionHeader(stringResource(R.string.groups_suggestions))
+            BasicText(stringResource(R.string.groups_suggestions_text), style = MutedStyle)
+            val byKey = remember(apps) { apps.associateBy { it.key } }
+            suggestions.forEach { suggestion ->
+                key(suggestion.category) {
+                    SuggestionRow(
+                        suggestion = suggestion,
+                        apps = suggestion.apps.mapNotNull { byKey[it]?.displayLabel() },
+                        onAdd = { update { GroupSuggestions.add(listOf(suggestion), it) } },
+                    )
+                }
+            }
+            if (suggestions.size > 1) {
+                TextButton(
+                    stringResource(R.string.groups_suggestions_add_all),
+                    { update { GroupSuggestions.add(suggestions, it) } },
+                )
+            }
+        }
         SectionHeader(stringResource(R.string.groups_in_list))
         // One per row: "A–Z with the apps" doesn't fit next to the others, in German even less.
         BasicText(stringResource(R.string.groups_placement), style = BodyStyle)
@@ -145,6 +172,49 @@ private fun GroupListRow(
             BasicText(group.shownName, style = BodyStyle, maxLines = 1)
             BasicText(subtitle, style = MutedStyle)
         }
+    }
+}
+
+/**
+ * A suggested group (#91): its symbol, name, how many apps it would hold and their names, [apps]. A tap adds it
+ * ([onAdd]), as the "+" at its end shows.
+ */
+@Composable
+private fun SuggestionRow(
+    suggestion: GroupSuggestion,
+    apps: List<String>,
+    onAdd: () -> Unit,
+) {
+    val count = suggestion.apps.size
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .clickable(
+                    onClickLabel = stringResource(R.string.groups_suggestion_add),
+                    role = Role.Button,
+                    onClick = onAdd,
+                ).padding(vertical = 8.dp),
+    ) {
+        PixelSymbol(suggestion.icon.pixels, SymbolSize)
+        Column(Modifier.weight(1f)) {
+            BasicText(suggestion.name, style = BodyStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(
+                pluralStringResource(R.plurals.groups_suggestion_apps, count, count, apps.joinToString(", ")),
+                style = MutedStyle,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        // TalkBack says "Add as a group" for the tap instead of reading "plus".
+        BasicText(
+            "+",
+            style = BodyStyle.copy(color = PixelBuddyTheme.style.accent),
+            modifier = Modifier.clearAndSetSemantics {},
+        )
     }
 }
 
@@ -316,4 +386,31 @@ internal val GroupIcon.label: Int
             GroupIcon.Travel -> R.string.group_icon_travel
             GroupIcon.News -> R.string.group_icon_news
             GroupIcon.Health -> R.string.group_icon_health
+            GroupIcon.Books -> R.string.group_icon_books
+            GroupIcon.Learning -> R.string.group_icon_learning
+            GroupIcon.Food -> R.string.group_icon_food
+            GroupIcon.Sport -> R.string.group_icon_sport
+            GroupIcon.Home -> R.string.group_icon_home
+            GroupIcon.System -> R.string.group_icon_system
+            GroupIcon.Star -> R.string.group_icon_star
         }
+
+/** The name of the group a category suggests (#91). Null for none: it suggests nothing. */
+internal val AppCategory.label: Int?
+    get() =
+        when (this) {
+            AppCategory.None -> null
+            AppCategory.Games -> R.string.group_category_games
+            AppCategory.Audio -> R.string.group_category_audio
+            AppCategory.Video -> R.string.group_category_video
+            AppCategory.Images -> R.string.group_category_images
+            AppCategory.Social -> R.string.group_category_social
+            AppCategory.News -> R.string.group_category_news
+            AppCategory.Maps -> R.string.group_category_maps
+            AppCategory.Productivity -> R.string.group_category_productivity
+        }
+
+/** The names of the groups the categories suggest (#91), in the language shown. */
+@Composable
+internal fun categoryNames(): Map<AppCategory, String> =
+    AppCategory.entries.mapNotNull { category -> category.label?.let { category to stringResource(it) } }.toMap()

@@ -32,6 +32,8 @@ data class LauncherApp(
     val canUninstall: Boolean = true,
     /** The app's own name, also while the user calls it something else (#99); the search finds both. */
     val originalLabel: String = label,
+    /** What the app says it is, for suggested groups (#91); most apps say nothing. */
+    val category: AppCategory = AppCategory.None,
 ) {
     /** Whether the user gave the app a name of its own (#99). */
     val isRenamed: Boolean get() = label != originalLabel

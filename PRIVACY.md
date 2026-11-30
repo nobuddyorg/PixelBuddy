@@ -15,6 +15,9 @@ PixelBuddy is a launcher. It shows your apps and starts them; it does not collec
   stored in the app's private storage. Android's backup may include the settings and the pictures you chose as app icons
   (not caches) if you have device backup turned on. The counts behind the most used apps in the search are never backed
   up or exported (see below).
+- **Suggested app groups** come from the category each app declares about itself (or the store that installed it
+  gave it), which Android tells a launcher along with the app. It is read on the phone, never stored or sent, and
+  needs no permission. A suggestion becomes a group only when you tap it.
 - **Pictures you choose as app icons** come from the system photo picker, which needs no permission and shows
   PixelBuddy only the picture you pick. A small copy (256 × 256) is kept in the app's private storage and
   deleted when you reset that icon or remove the app.

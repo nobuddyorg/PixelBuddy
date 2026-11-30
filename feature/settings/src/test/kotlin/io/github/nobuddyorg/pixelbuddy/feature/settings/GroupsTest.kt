@@ -3,6 +3,7 @@ package io.github.nobuddyorg.pixelbuddy.feature.settings
 import android.content.ComponentName
 import android.os.Process
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -28,6 +29,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppCategory
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
@@ -92,6 +94,7 @@ class GroupsTest {
     private fun showRoute(
         editGroupOf: String? = null,
         newGroupWith: String? = null,
+        apps: List<LauncherApp> = listOf(chess, maps, signal, teams),
     ) = compose.setContent {
         SettingsRoute(
             store = CrashReportStore(folder.root),
@@ -99,7 +102,7 @@ class GroupsTest {
             settings = settings,
             onUpdate = { change -> settings.value = change(settings.value) },
             hiddenApps = flowOf(listOf(bloat)),
-            apps = flowOf(listOf(chess, maps, signal, teams)),
+            apps = flowOf(apps),
             ioDispatcher = Dispatchers.Unconfined,
             editGroupOf = editGroupOf,
             newGroupWith = newGroupWith,
@@ -349,12 +352,100 @@ class GroupsTest {
         assertEquals(1, done)
     }
 
+    // Suggested groups (#91)
+
+    private val sudoku = launcherApp("Sudoku").copy(category = AppCategory.Games)
+    private val mail = launcherApp("Mail").copy(category = AppCategory.Social)
+    private val audio =
+        listOf(
+            "Podcasts",
+            "Radio",
+            "Spotify",
+        ).map { launcherApp(it).copy(category = AppCategory.Audio) }
+
+    /** The apps home shows, A–Z, some with a category: one app alone, Maps, is no group. */
+    private val categorized =
+        listOf(
+            chess.copy(category = AppCategory.Games),
+            mail,
+            maps.copy(category = AppCategory.Maps),
+            signal.copy(category = AppCategory.Social),
+            sudoku,
+            teams,
+        )
+
+    @Test
+    fun `groups are suggested from the apps' categories, made only with a tap, each on its own`() {
+        showRoute(apps = categorized)
+        open("App groups")
+
+        compose.onNodeWithText("SUGGESTIONS").performScrollTo().assertIsDisplayed()
+        // Most apps first, a tie in the categories' order; one app alone is no group.
+        compose.onNode(hasText("Games") and hasText("2 apps: Chess, Sudoku")).assertIsDisplayed()
+        compose.onNode(hasText("Communication") and hasText("2 apps: Mail, Signal")).assertIsDisplayed()
+        compose.onNodeWithText("Maps & travel").assertDoesNotExist()
+        assertEquals(emptyList(), groups.groups)
+
+        compose.onNodeWithText("Games").performClick()
+
+        assertEquals(listOf("Games"), groups.groups.map { it.name })
+        assertEquals(GroupIcon.Games, groups.groups.single().icon)
+        assertEquals(listOf(chess.key, sudoku.key), groups.groups.single().apps)
+        compose.onNodeWithText("2 apps: Chess, Sudoku").assertDoesNotExist()
+        // One left: nothing to add all of.
+        compose.onNodeWithText("► Add all").assertDoesNotExist()
+        compose.onNodeWithText("Communication").performScrollTo().performClick()
+        assertEquals(listOf("Games", "Communication"), groups.groups.map { it.name })
+        compose.onNodeWithText("SUGGESTIONS").assertDoesNotExist()
+        compose.onNodeWithText("Communication").assertIsDisplayed()
+    }
+
+    @Test
+    fun `all suggestions are added at once, and a group of the same name is suggested no more`() {
+        groups(AppGroup("mine", "games", GroupIcon.Folder))
+        showRoute(apps = categorized + launcherApp("Navi").copy(category = AppCategory.Maps))
+        open("App groups")
+        compose.onNodeWithText("Games").assertDoesNotExist()
+
+        open("► Add all")
+
+        assertEquals(listOf("games", "Communication", "Maps & travel"), groups.groups.map { it.name })
+        assertEquals(GroupIcon.Travel, groups.groups.last().icon)
+        compose.onNodeWithText("SUGGESTIONS").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `suggestions are named in the language shown`() {
+        showRoute(apps = categorized)
+        open("App-Gruppen")
+
+        compose.onNode(hasText("Kommunikation") and hasText("2 Apps: Mail, Signal")).performScrollTo()
+        open("► Alle hinzufügen")
+
+        assertEquals(listOf("Spiele", "Kommunikation"), groups.groups.map { it.name })
+    }
+
+    @Test
+    fun `screenshot the suggestions`() {
+        groups(chats.copy(apps = listOf(maps.key)))
+        showRoute(apps = categorized + audio)
+        open("App groups")
+        compose.onNodeWithText("SUGGESTIONS").performScrollTo()
+
+        compose.onRoot().captureRoboImage("SettingsScreen_groups_suggestions.png")
+    }
+
     @Test
     fun `the groups' pages are accessible`() {
         groups(chats, games)
-        showRoute()
+        showRoute(apps = categorized + audio)
         open("App groups")
+        compose.onNodeWithText("SUGGESTIONS").performScrollTo()
         compose.assertAccessible(48 * compose.density.density)
+        compose
+            .onNode(hasText("Music & audio") and hasClickAction())
+            .assert(SemanticsMatcher("a tap adds it") { it.config[SemanticsActions.OnClick].label == "Add as a group" })
         open("Chats")
         compose.assertAccessible(48 * compose.density.density)
         open("► Add or remove apps")

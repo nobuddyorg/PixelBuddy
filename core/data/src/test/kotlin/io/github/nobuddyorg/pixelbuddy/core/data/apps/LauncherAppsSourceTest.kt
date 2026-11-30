@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
+import android.content.pm.ApplicationInfo.CATEGORY_GAME
+import android.content.pm.ApplicationInfo.CATEGORY_SOCIAL
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
@@ -55,6 +57,7 @@ class LauncherAppsSourceTest {
         label: String,
         user: UserHandle = Process.myUserHandle(),
         flags: Int = 0,
+        category: Int = ApplicationInfo.CATEGORY_UNDEFINED,
     ): LauncherActivityInfo {
         val activityInfo =
             ActivityInfo().apply {
@@ -65,6 +68,7 @@ class LauncherAppsSourceTest {
                     ApplicationInfo().apply {
                         this.packageName = packageName
                         this.flags = flags
+                        this.category = category
                     }
             }
         val internalClass = Class.forName("android.content.pm.LauncherActivityInfoInternal")
@@ -114,6 +118,25 @@ class LauncherAppsSourceTest {
         )
 
         assertFalse(source.loadApps().single().canUninstall)
+    }
+
+    @Test
+    fun `an app's category comes along, for suggested groups (#91)`() {
+        val user = Process.myUserHandle()
+        shadowOf(launcherApps).addActivity(
+            user,
+            launcherActivity("org.example.chess", "org.example.Chess", "Chess", category = CATEGORY_GAME),
+        )
+        shadowOf(launcherApps).addActivity(
+            user,
+            launcherActivity("org.example.chat", "org.example.Chat", "Chat", category = CATEGORY_SOCIAL),
+        )
+        shadowOf(launcherApps).addActivity(user, launcherActivity("org.example.notes", "org.example.Notes", "Notes"))
+
+        assertEquals(
+            mapOf("Chess" to AppCategory.Games, "Chat" to AppCategory.Social, "Notes" to AppCategory.None),
+            source.loadApps().associate { it.label to it.category },
+        )
     }
 
     private val mainSerial: Long

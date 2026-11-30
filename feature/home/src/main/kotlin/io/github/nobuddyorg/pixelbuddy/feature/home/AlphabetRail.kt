@@ -51,7 +51,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.ListSection
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
@@ -59,10 +58,11 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import kotlin.math.roundToInt
 
 /**
- * The alphabet rail: ★ (favorites), A–Z and #. Touching or dragging selects the entry under the finger (skipping
- * letters without apps) through [onSelect]; while dragging, the selected entry and its neighbours grow in a stepped
- * wave, a pixel speech bubble shows the letter and every change ticks. Lifting keeps the selection. Its touch area can
- * reach past the letters to the screen edge ([edgeTouch]).
+ * The alphabet rail: ★ (favorites), A–Z and #, and ■ for the groups while the list has them above or below the
+ * letters (#91). Touching or dragging selects the entry under the finger (skipping letters without apps) through
+ * [onSelect]; while dragging, the selected entry and its neighbours grow in a stepped wave, a pixel speech bubble shows
+ * the letter and every change ticks. Lifting keeps the selection. Its touch area can reach past the letters to the
+ * screen edge ([edgeTouch]).
  *
  * Like Niagara's, the entries don't spread over the rail's height: they sit close together in a block low on it, in
  * the thumb's reach ([Rail.block]). A touch above or below the block is home's; a drag that started on it goes on
@@ -149,24 +149,26 @@ private fun LetterBlock(
     val dragIndex = remember { mutableIntStateOf(-1) }
 
     val railLabel = stringResource(R.string.home_rail)
+    // TalkBack says what ★ and ■ stand for, not the symbols (#91).
+    val favoritesLabel = stringResource(R.string.home_rail_favorites)
+    val groupsLabel = stringResource(R.string.home_groups)
     val actions =
         entries.filter { it.active }.map { entry ->
             val label =
-                if (entry.key == Rail.FAVORITES) {
-                    stringResource(R.string.home_rail_favorites)
-                } else {
-                    stringResource(R.string.home_rail_letter, entry.key)
+                when (entry.key) {
+                    Rail.FAVORITES -> favoritesLabel
+                    Rail.GROUPS -> groupsLabel
+                    else -> stringResource(R.string.home_rail_letter, entry.key)
                 }
             CustomAccessibilityAction(label) {
                 onSelect(entry.key)
                 true
             }
         }
-    // The groups at the top or bottom of the list (#91) have no entry here; TalkBack says their name, not "■".
     val selectedLabel =
         when (selected) {
-            Rail.FAVORITES -> stringResource(R.string.home_rail_favorites)
-            ListSection.GROUPS -> stringResource(R.string.home_groups)
+            Rail.FAVORITES -> favoritesLabel
+            Rail.GROUPS -> groupsLabel
             else -> selected
         }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl

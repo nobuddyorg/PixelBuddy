@@ -76,6 +76,26 @@
     <string name="groups_new">New group</string>
     <!-- The name a new group starts with, until it gets one. -->
     <string name="groups_new_name">New group</string>
+    <!-- Groups suggested from the categories apps give themselves (#91); only added with a tap. -->
+    <string name="groups_suggestions">Suggestions</string>
+    <string name="groups_suggestions_text">From the category each app gives itself; many give none. Tap one to add it as a group.</string>
+    <!-- Under a suggested group: how many apps it would hold, and their names. -->
+    <plurals name="groups_suggestion_apps">
+        <item quantity="one">%1$d app: %2$s</item>
+        <item quantity="other">%1$d apps: %2$s</item>
+    </plurals>
+    <!-- TalkBack: what a tap on a suggested group does. -->
+    <string name="groups_suggestion_add">Add as a group</string>
+    <string name="groups_suggestions_add_all">Add all</string>
+    <!-- The names of the suggested groups, by the category their apps give. -->
+    <string name="group_category_games">Games</string>
+    <string name="group_category_audio">Music &amp; audio</string>
+    <string name="group_category_video">Video</string>
+    <string name="group_category_images">Photos</string>
+    <string name="group_category_social">Communication</string>
+    <string name="group_category_news">News</string>
+    <string name="group_category_maps">Maps &amp; travel</string>
+    <string name="group_category_productivity">Productivity</string>
     <string name="groups_in_list">In the list</string>
     <string name="groups_placement">Where groups show</string>
     <string name="groups_placement_top">At the top</string>
@@ -115,6 +135,13 @@
     <string name="group_icon_travel">Travel</string>
     <string name="group_icon_news">News</string>
     <string name="group_icon_health">Health</string>
+    <string name="group_icon_books">Books</string>
+    <string name="group_icon_learning">Learning</string>
+    <string name="group_icon_food">Food</string>
+    <string name="group_icon_sport">Sport</string>
+    <string name="group_icon_home">Home</string>
+    <string name="group_icon_system">System</string>
+    <string name="group_icon_star">Star</string>
     <string name="settings_gestures">Gestures</string>
     <string name="settings_gestures_summary">Swipes, double tap, long press</string>
     <!-- A short pause before chosen apps open from home (#98). -->

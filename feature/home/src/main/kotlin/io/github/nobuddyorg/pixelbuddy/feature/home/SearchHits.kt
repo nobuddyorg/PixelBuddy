@@ -25,14 +25,16 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 enum class HitKind(
     @param:StringRes val heading: Int,
 ) {
+    /** The user's groups (#91), by their name: closest to the apps, as they hold some. */
+    Group(R.string.home_groups),
     Shortcut(R.string.home_search_shortcuts),
     Contact(R.string.home_search_contacts),
     Setting(R.string.home_search_settings),
 }
 
 /**
- * A search result that isn't an app: an app shortcut, a contact or a settings page. [detail] follows the label
- * (e.g. the shortcut's app), [highlight] are the label's matched characters, [open] starts it.
+ * A search result that isn't an app: a group (#91), an app shortcut, a contact or a settings page. [detail] follows the
+ * label (e.g. the shortcut's app), [highlight] are the label's matched characters, [open] starts it.
  */
 data class SearchHit(
     val key: String,
@@ -80,7 +82,7 @@ internal fun SearchHitRow(
                 },
             badges = buildAnnotatedString { hit.detail?.let { withStyle(badge) { append("  $it") } } },
             modifier = Modifier.weight(1f, fill = false),
-            badgesShare = 0.5f,
+            badgesShare = NAME_BADGES_SHARE,
         )
     }
 }

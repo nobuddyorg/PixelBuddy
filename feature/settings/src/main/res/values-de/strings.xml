@@ -72,6 +72,22 @@
     </plurals>
     <string name="groups_new">Neue Gruppe</string>
     <string name="groups_new_name">Neue Gruppe</string>
+    <string name="groups_suggestions">Vorschläge</string>
+    <string name="groups_suggestions_text">Aus der Kategorie, die jede App selbst angibt; viele geben keine an. Tippe auf einen Vorschlag, um ihn als Gruppe hinzuzufügen.</string>
+    <plurals name="groups_suggestion_apps">
+        <item quantity="one">%1$d App: %2$s</item>
+        <item quantity="other">%1$d Apps: %2$s</item>
+    </plurals>
+    <string name="groups_suggestion_add">Als Gruppe hinzufügen</string>
+    <string name="groups_suggestions_add_all">Alle hinzufügen</string>
+    <string name="group_category_games">Spiele</string>
+    <string name="group_category_audio">Musik &amp; Audio</string>
+    <string name="group_category_video">Video</string>
+    <string name="group_category_images">Fotos</string>
+    <string name="group_category_social">Kommunikation</string>
+    <string name="group_category_news">Nachrichten</string>
+    <string name="group_category_maps">Karten &amp; Reisen</string>
+    <string name="group_category_productivity">Produktivität</string>
     <string name="groups_in_list">In der Liste</string>
     <string name="groups_placement">Wo Gruppen stehen</string>
     <string name="groups_placement_top">Oben</string>
@@ -109,6 +125,13 @@
     <string name="group_icon_travel">Reisen</string>
     <string name="group_icon_news">Nachrichten</string>
     <string name="group_icon_health">Gesundheit</string>
+    <string name="group_icon_books">Bücher</string>
+    <string name="group_icon_learning">Lernen</string>
+    <string name="group_icon_food">Essen</string>
+    <string name="group_icon_sport">Sport</string>
+    <string name="group_icon_home">Zuhause</string>
+    <string name="group_icon_system">System</string>
+    <string name="group_icon_star">Stern</string>
     <string name="settings_gestures">Gesten</string>
     <string name="settings_gestures_summary">Wischen, doppelt tippen, lange drücken</string>
     <string name="settings_launch_pause">Pause vor dem Öffnen</string>
