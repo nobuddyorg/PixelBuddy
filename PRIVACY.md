@@ -10,11 +10,11 @@ PixelBuddy is a launcher. It shows your apps and starts them; it does not collec
 - **No telemetry.** PixelBuddy sends nothing automatically, including crash reports. Crash reports stay on the phone
   until you choose to share them yourself from the settings. In the Google Play version, Google's Play Billing Library
   may send Google diagnostics once you open the coffee page (see [Buy me a coffee](#buy-me-a-coffee-optional)).
-- **Data stays on the device.** Settings, favorites, hidden apps, your app groups, the names you give apps, the apps
-  you chose a pause for, your time limits, focus mode's apps and schedules and icon styles are stored in the app's
-  private storage. Android's backup may include the settings and the pictures you chose as app icons (not caches) if you have
-  device backup turned on. The counts behind the most used apps in the search are never backed up or exported (see
-  below).
+- **Data stays on the device.** Settings, favorites, hidden apps, your app groups, the names you give apps, the apps you
+  chose a pause for, your time limits, focus mode's apps and schedules, the pixel world's choices and icon styles are
+  stored in the app's private storage. Android's backup may include the settings and the pictures you chose as app icons
+  (not caches) if you have device backup turned on. The counts behind the most used apps in the search are never backed
+  up or exported (see below).
 - **Pictures you choose as app icons** come from the system photo picker, which needs no permission and shows
   PixelBuddy only the picture you pick. A small copy (256 × 256) is kept in the app's private storage and
   deleted when you reset that icon or remove the app.
@@ -43,7 +43,7 @@ When weather is on, PixelBuddy talks only to [Open-Meteo](https://open-meteo.com
 Nothing else is sent: no device identifiers, no app list, no account. Open-Meteo's own privacy policy applies to
 those requests: <https://open-meteo.com/en/terms>.
 
-The **moving sky** (Settings → Colours & effects, off by default) makes no requests of its own: its rain, snow,
+The **moving sky** (Settings → Pixel world, off by default) makes no requests of its own: its rain, snow,
 lightning, fog and rainbow come from the weather report already on the phone while the weather is on, and it works out
 the moon's phase and the season from the date. The last report is kept in memory only, to tell when the rain stopped.
 
@@ -63,7 +63,7 @@ search app, or else your browser. That app's own privacy policy applies.
 | `EXPAND_STATUS_BAR` | Swipe down on home opens the notification shade |
 | `READ_CALENDAR` | Only if you turn on the next calendar event; asked when you turn it on |
 | `READ_CONTACTS` | Only if you turn on contacts in the search; asked when you turn it on |
-| `PACKAGE_USAGE_STATS` | Only if you turn on time limits; you allow "usage access" for PixelBuddy yourself in Android's settings |
+| `PACKAGE_USAGE_STATS` | Only if you turn on time limits or let the pixel world react to your day; you allow "usage access" for PixelBuddy yourself in Android's settings |
 | `com.android.vending.BILLING` | Google Play version only: buying a coffee through Google Play (see below) |
 | `ACCESS_NETWORK_STATE` | Google Play version only: comes with Google's Play Billing Library (see below); PixelBuddy's own code doesn't use it |
 
@@ -105,6 +105,8 @@ then grant the access in Android's settings.
   silent, to leave those out if you choose.
 - With media controls on, home shows the playing track (title, artist, album art) while home is visible and sends
   play/pause/skip to that player when you tap them.
+- With the pixel world's *Notifications add clouds* (Settings → Pixel world), home also counts the notifications that
+  have a dot, only while the dots are on, to add clouds to the sky; only the number is used and it isn't kept.
 - Notifications and track details are held in memory only while they are shown (and a track you swiped aside, while
   it is hidden): never stored, logged, put into crash reports or sent anywhere.
 - When you turn both off, PixelBuddy lets go of the access (it disconnects). You can also revoke it in Android's
@@ -155,22 +157,32 @@ permission and no usage access.
 The pause before chosen apps open (long-press an app → "Pause before opening", or Settings → Pause before opening)
 needs no permission. PixelBuddy keeps which apps you chose and the pause's length with the other settings; the pause
 doesn't record when you open apps or for how long (only the most used apps count openings, see above), and it is only
-a screen in PixelBuddy before it starts the app.
+a screen in PixelBuddy before it starts the app. While the pixel world reacts to your day, home keeps in memory only
+when you last let an app go at the pause, so the sky clears a little for 15 minutes; it is gone when PixelBuddy
+closes.
 
 ### Usage access (optional)
 
-Time limits (Settings → Time limits) need Android's usage access, which lets an app see when and how long apps were
-used. It is off unless you turn time limits on and then allow the access in Android's settings.
+Time limits (Settings → Time limits) and the pixel world's *Reacts to your day* (Settings → Pixel world) need
+Android's usage access, which lets an app see when and how long apps were used. It is off unless you turn one of them
+on and then allow the access in Android's settings.
 
 - Before Android's usage access opens, PixelBuddy says what the access can read and what it is used for, and asks you
-  to agree: when you turn time limits on without it, and from "Allow usage access". If you don't, nothing is opened;
-  time limits stay on, and their page shows how to allow the access later.
+  to agree: when you turn time limits or *Reacts to your day* on without it, and from "Allow usage access". If you
+  don't, nothing is opened; the feature stays on, and its page shows how to allow the access later.
 - Home reads today's time (since midnight, in the phone's time zone) of the apps you gave a limit, only while home is
   visible. The Time limits page reads today's time of all your apps while it is open, so you can choose limits.
-- Nothing is stored, logged or sent; the times are only on screen. Your limits are settings like the others (in
-  Android's backup and in exports).
-- PixelBuddy can't give the access back by itself. With time limits off it reads nothing, and you can revoke the
-  access in Android's settings at any time (the Time limits page opens them).
+- With *Reacts to your day*, home reads when apps other than PixelBuddy were open and when the phone was unlocked,
+  since midnight or in the last three hours, when it becomes visible and every five minutes while it stays visible.
+  It turns that into the sky's clouds, stars and storm cloud on the spot and forgets it; no app names are kept. If you
+  choose *Notifications add clouds*, it also counts the notifications that have a dot (only while the dots are on);
+  their content isn't read for this.
+- Nothing is stored, logged, backed up, exported or sent; the times are only on screen, and the pixel world shows no
+  numbers at all. Your limits and the pixel world's choices are settings like the others (in Android's backup and in
+  exports).
+- PixelBuddy can't give the access back by itself. With time limits and *Reacts to your day* off (or the whole pixel
+  world off) it reads nothing, and you can revoke the access in Android's settings at any time (the Time limits page
+  opens them).
 - A launcher can only ask before an app opens from home. It can't stop an app that is already open, or one opened from
   a notification, another app or the recent apps. Apps in a work profile can't get a limit: Android keeps their usage
   apart.

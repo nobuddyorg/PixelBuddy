@@ -22,6 +22,7 @@ is the source of truth for progress; each sub-issue is one small, independently 
 | Updates | GitHub Releases (direct APK download) and Google Play (App Bundle uploaded by hand, Play App Signing, #75); no in-app updater |
 | Diagnostics | Local crash log only, shared manually; no telemetry |
 | Priority | Good looking over the concept screenshot |
+| Calm world (#101) | One local state (`CalmWorld`) for the sky and later the pet (#94), from the usage access, focus, limits, the pause before opening and (opt-in) the count of notifications with a dot; read only while home is visible, nothing stored; one switch for the whole world, which only gates parts that are off by default |
 
 ## Visual direction
 
@@ -36,7 +37,8 @@ accent colour (orange default). Icons: pixel presets (#6) and automatic neon out
 :app                  HOME, app-list entry and settings activities, manual wiring (AppContainer)
 :feature:home         clock header, favorites/app list, alphabet rail, search, long-press menu
 :feature:settings     settings screens (sections and search in SettingsMenu), icon style editor, first-start setup
-:core:data            LauncherApps discovery/launch, package events, DataStore, icon loading + cache, export/import
+:core:data            LauncherApps discovery/launch, package events, DataStore, icon loading + cache, export/import,
+                      usage access (time limits, calm world)
 :core:weather         Open-Meteo client, location, refresh policy (only module that uses the network)
 :core:design-system   colors, font, pixel clock glyphs, dithered gradient, moving sky sprites, components
 :core:pixel-engine    pure Kotlin/JVM: downscale, alpha threshold, outline, palettes, quantization, dithering, outline-icon geometry
@@ -58,8 +60,9 @@ Shared build configuration lives in `build-logic` as convention plugins:
 ## Permissions
 
 `INTERNET` (weather only), `ACCESS_COARSE_LOCATION` (only if chosen for weather), `REQUEST_DELETE_PACKAGES`,
-`SET_WALLPAPER`, `SET_WALLPAPER_HINTS`, `EXPAND_STATUS_BAR`; `PACKAGE_USAGE_STATS` only for time limits (#97), allowed
-by the user as usage access in Android's settings. No services, no background work.
+`SET_WALLPAPER`, `SET_WALLPAPER_HINTS`, `EXPAND_STATUS_BAR`; `PACKAGE_USAGE_STATS` only for time limits (#97) and the
+pixel world's sky that reacts to the day (#101), allowed by the user as usage access in Android's settings. No services,
+no background work.
 
 ## Quality
 
@@ -141,4 +144,8 @@ while either is visible, and it goes once out of sight after PixelBuddy became t
 leave PixelBuddy's own row out · #91 app groups, step 1: one group per app in `Settings.groups` (pixel symbols,
 placement and whether grouped apps stay in the list, the same for all groups); `HomeList` arranges the list of all apps
 with them, groups open in place there and in the search's list of every app; the long-press menu adds an app to a group
-or starts a new one in Settings → App groups. The rail, the search and suggested groups follow
+or starts a new one in Settings → App groups. The rail, the search and suggested groups follow · #101 calm pixel world,
+part 1: Settings → Pixel world holds the one switch and the moving sky; opt-in, the sky reacts to the day
+(`WorldSettings.habits`, usage access) with clouds from the last half hour, stars after a calm evening and a storm cloud
+while a limit is near, as a still picture when the moving sky is off; `PhoneUse` is read only while home is visible,
+every 5 minutes, and `CalmWorld.state` is the one state the pet (#94) reads later

@@ -31,6 +31,16 @@ interface AppUsage {
         zone: ZoneId = ZoneId.systemDefault(),
     ): Map<String, Duration>?
 
+    /**
+     * When apps other than PixelBuddy were at the front and when the phone was unlocked, from [from] until [now], for
+     * the calm world (#101). Null without the access, or while the phone is still locked after a restart (Android
+     * hands out no usage then).
+     */
+    suspend fun phoneUse(
+        from: Instant,
+        now: Instant = Instant.now(),
+    ): PhoneUse?
+
     /** Android's usage access page for PixelBuddy; some phones only have the list of all apps. */
     fun settingsIntent(): Intent
 }
@@ -56,6 +66,12 @@ data class UsageEvent(
 
         /** The phone started: an app still open before was cut off without its pause, so its end is unknown. */
         Startup,
+
+        /** The screen went off (#101): whatever was open is closed now. */
+        ScreenOff,
+
+        /** The phone was unlocked (#101). */
+        Unlocked,
     }
 }
 
@@ -126,6 +142,9 @@ fun foregroundTime(
                 openSince = event.time
             }
 
+            // Only the calm world (#101) asks for these; with the screen off the apps at the front pause anyway.
+            UsageEvent.Kind.ScreenOff, UsageEvent.Kind.Unlocked -> {}
+
             UsageEvent.Kind.Resumed -> {
                 if (event.packageName in packages) {
                     val session = sessions.getOrPut(event.packageName) { Session() }
@@ -152,8 +171,8 @@ fun foregroundTime(
     return total.mapValues { Duration.ofMillis(it.value) }
 }
 
-/** One app while [foregroundTime] goes through the events: its [screens] at the front, since when. */
-private class Session(
+/** One app while [foregroundTime] or [PhoneUse.of] go through the events: its [screens] at the front, since when. */
+internal class Session(
     var since: Long? = null,
     /** False until its first event is seen, which may be a pause of a screen opened before. */
     var opened: Boolean = true,

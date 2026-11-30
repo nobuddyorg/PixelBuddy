@@ -104,6 +104,8 @@ class SettingsArchiveTest {
                         val games = AppGroup("games", "Spiele", GroupIcon.Games, listOf(chess))
                         groups.withGroup(games).copy(placement = GroupPlacement.Sorted, appsInList = true)
                     }
+                    // The pixel world's choices travel like any other (#101); what it read of the day never does.
+                    .copy(world = WorldSettings(habits = true, goalMinutes = 60))
             val file = ByteArrayOutputStream().also { SettingsArchive.write(settings, store, it) }.toByteArray()
 
             val archive = assertIs<SettingsArchive.ReadResult.Read>(read(file)).archive

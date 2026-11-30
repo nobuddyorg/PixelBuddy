@@ -14,6 +14,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Sky
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TextColour
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.WorldSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.GeoPoint
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.MoonPhase
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.SkyPhase
@@ -128,6 +129,56 @@ class AppearanceStyleTest {
             scene,
         )
         assertEquals(scene, Appearance().toStyle(movingSky = scene).movingSky)
+    }
+
+    // The pixel world (#101)
+
+    /** The layer over the sky in Berlin one summer morning. */
+    private fun layer(
+        appearance: Appearance,
+        world: WorldSettings,
+        phase: SkyPhase = SkyPhase.Night,
+        report: WeatherReport? = null,
+    ) = skyScene(appearance, world, phase, berlin, evening, ZoneId.of("Europe/Berlin"), report)
+
+    private val lively = Appearance(movingSky = MovingSkySettings(MovingSkyMode.Lively))
+
+    @Test
+    fun `a world that is off has no layer over the sky, whatever is on`() {
+        assertNull(layer(lively, WorldSettings(enabled = false)))
+        assertNull(layer(lively, WorldSettings(enabled = false, habits = true)))
+        assertNull(layer(Appearance(), WorldSettings(enabled = false, habits = true)))
+    }
+
+    @Test
+    fun `nothing on, no layer, and the style is the design system's`() {
+        assertNull(layer(Appearance(), WorldSettings()))
+        assertEquals(PixelBuddyStyle(), Appearance().toStyle(movingSky = layer(Appearance(), WorldSettings())))
+    }
+
+    @Test
+    fun `the moving sky's scene moves on, the world's only switch`() {
+        val scene = layer(lively, WorldSettings(habits = true), report = report(RAIN))
+
+        assertEquals(
+            MovingSkySettings(MovingSkyMode.Lively)
+                .scene(SkyPhase.Night, berlin, evening, ZoneId.of("Europe/Berlin"), report(RAIN)),
+            scene,
+        )
+        assertFalse(scene!!.still)
+        assertEquals(scene, layer(lively, WorldSettings(), report = report(RAIN)))
+    }
+
+    @Test
+    fun `only reacting to the day gives a still scene without moon, clouds or weather of its own`() {
+        val scene = layer(Appearance(), WorldSettings(habits = true), SkyPhase.Dusk, report(RAIN))!!
+
+        assertTrue(scene.still)
+        assertFalse(scene.clouds || scene.nightSky || scene.lively)
+        assertNull(scene.weather)
+        assertNull(scene.habit)
+        assertEquals(SkyTime.Dusk, scene.time)
+        assertEquals(LocalDate.of(2026, 7, 1).toEpochDay().toInt(), scene.seed)
     }
 
     @Test

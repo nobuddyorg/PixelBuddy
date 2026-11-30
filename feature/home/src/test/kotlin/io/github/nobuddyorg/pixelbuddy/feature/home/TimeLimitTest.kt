@@ -68,6 +68,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.LimitAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.AppUsage
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.LimitState
+import io.github.nobuddyorg.pixelbuddy.core.data.usage.PhoneUse
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import kotlinx.coroutines.Dispatchers
@@ -711,6 +712,11 @@ class TimeLimitTest {
             this.packages = packages
             return if (granted) used.filterKeys { it in packages } else null
         }
+
+        override suspend fun phoneUse(
+            from: Instant,
+            now: Instant,
+        ): PhoneUse? = null
 
         override fun settingsIntent() = Intent()
     }

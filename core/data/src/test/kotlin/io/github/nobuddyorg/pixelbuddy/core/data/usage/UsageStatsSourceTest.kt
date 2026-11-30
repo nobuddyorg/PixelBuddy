@@ -114,6 +114,62 @@ class UsageStatsSourceTest {
             )
         }
 
+    /** The phone at 7:00 and 7:30: Maps, then the chat beside it, PixelBuddy itself, an unlock, the screen off. */
+    private fun morning() {
+        event("android", UsageEvents.Event.KEYGUARD_HIDDEN, midnight.plus(Duration.ofMinutes(7 * 60 - 1)))
+        event("pkg.maps", UsageEvents.Event.ACTIVITY_RESUMED, midnight.plus(Duration.ofHours(7)))
+        event("pkg.chat", UsageEvents.Event.ACTIVITY_RESUMED, midnight.plus(Duration.ofMinutes(7 * 60 + 5)))
+        event("pkg.maps", UsageEvents.Event.ACTIVITY_PAUSED, midnight.plus(Duration.ofMinutes(7 * 60 + 10)))
+        event("android", UsageEvents.Event.SCREEN_NON_INTERACTIVE, midnight.plus(Duration.ofMinutes(7 * 60 + 15)))
+        event("pkg.chat", UsageEvents.Event.ACTIVITY_PAUSED, midnight.plus(Duration.ofMinutes(7 * 60 + 16)))
+        event(app.packageName, UsageEvents.Event.ACTIVITY_RESUMED, midnight.plus(Duration.ofMinutes(7 * 60 + 30)))
+        event(app.packageName, UsageEvents.Event.ACTIVITY_PAUSED, midnight.plus(Duration.ofMinutes(7 * 60 + 50)))
+    }
+
+    @Test
+    fun `phone use comes from every app but PixelBuddy, with the unlocks (#101)`() =
+        runTest {
+            allow()
+            morning()
+
+            val use = source().phoneUse(midnight, now)
+
+            // Maps and the chat side by side count once, until the screen went off; PixelBuddy's own time not at all.
+            assertEquals(
+                listOf(
+                    UseSpan(midnight.plus(Duration.ofHours(7)), midnight.plus(Duration.ofMinutes(7 * 60 + 15))),
+                ),
+                use?.spans,
+            )
+            assertEquals(listOf(midnight.plus(Duration.ofMinutes(7 * 60 - 1))), use?.unlocks)
+            assertEquals(Duration.ofMinutes(15), use?.inApps(midnight))
+        }
+
+    @Test
+    fun `before Android 15 phone use comes from all of the events too`() =
+        runTest {
+            allow()
+            morning()
+
+            val use = source(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE).phoneUse(midnight, now)
+
+            assertEquals(Duration.ofMinutes(15), use?.inApps(midnight))
+            assertEquals(1, use?.unlocksBetween(midnight))
+        }
+
+    @Test
+    fun `without the usage access or with an empty window no phone use is read`() =
+        runTest {
+            allow(AppOpsManager.MODE_IGNORED)
+            morning()
+            assertNull(source().phoneUse(midnight, now))
+
+            allow()
+            // Android's query would throw unless it starts before it ends.
+            assertNull(source().phoneUse(now, now))
+            assertNull(source().phoneUse(now, midnight))
+        }
+
     @Test
     fun `not set either way, the permission decides`() {
         allow(AppOpsManager.MODE_DEFAULT)

@@ -118,6 +118,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSkyState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyHabit
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkySeason
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyTime
@@ -271,6 +272,7 @@ class HomeScreenTest {
         railLetterSp: Float = DEFAULT_LETTER_SP,
         railOnlyLettersWithApps: Boolean = false,
         mostUsed: List<LauncherApp>? = null,
+        skyHabit: SkyHabit? = null,
     ) = compose.setContent {
         val view = LocalView.current
         SideEffect { composeView = view }
@@ -318,6 +320,7 @@ class HomeScreenTest {
                 railLetterSp = railSp ?: railLetterSp,
                 railOnlyLettersWithApps = railOnlyLettersWithApps,
                 mostUsed = mostUsed,
+                skyHabit = skyHabit,
             )
         }
     }
@@ -4151,6 +4154,34 @@ class HomeScreenTest {
         show(favorites = favorites, movingSky = night, movingSkyState = MovingSkyState(initialStep = 600))
 
         compose.onRoot().captureRoboImage("HomeScreen_moving_sky.png")
+    }
+
+    // The day on the sky (#101)
+
+    @Test
+    fun `screenshot a busy half hour on home, only the day on the sky`() {
+        // "Reacts to your day" without the moving sky: one still picture, no frame loop.
+        compose.mainClock.autoAdvance = false
+        val state = MovingSkyState()
+        val still = SkyScene(time = SkyTime.Day, clouds = false, nightSky = false, still = true, seed = 5)
+        show(favorites = favorites, movingSky = still, movingSkyState = state, skyHabit = SkyHabit(3, storm = true))
+        compose.mainClock.advanceTimeBy(3_000)
+        assertEquals(0, state.step)
+
+        compose.onRoot().captureRoboImage("HomeScreen_world_busy.png")
+    }
+
+    @Test
+    fun `screenshot a calm evening on home, starry over the calm moving sky`() {
+        val calm = SkyScene(time = SkyTime.Night, moonPhase = 0.3f, seed = 5)
+        show(
+            favorites = favorites,
+            movingSky = calm,
+            movingSkyState = MovingSkyState(initialStep = 600),
+            skyHabit = SkyHabit(0, starry = true),
+        )
+
+        compose.onRoot().captureRoboImage("HomeScreen_world_starry.png")
     }
 
     private fun hasPaneTitle(title: String) = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title)

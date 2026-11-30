@@ -41,6 +41,16 @@ data class SkyScene(
     val rainJustStopped: Boolean = false,
     /** Where clouds start and when rare things pass; the app takes the day, so each day looks a little different. */
     val seed: Int = 0,
+    /**
+     * The day on the sky (#101): it decides the clouds, the stars and a storm cloud; null while the sky doesn't react
+     * to the day, which leaves it as it was.
+     */
+    val habit: SkyHabit? = null,
+    /**
+     * Only the calm world's layer, without the moving sky (#81 off): one still picture of the [habit], no frame loop,
+     * no moon.
+     */
+    val still: Boolean = false,
 ) {
     /** How long one step of the sky takes: whole sky pixels a few times a second, like an old game. */
     val stepMillis: Long get() = if (slow) SLOW_STEP_MILLIS else STEP_MILLIS
@@ -61,6 +71,17 @@ data class SkyScene(
         private val PRECIPITATION = setOf(SkyWeather.Rain, SkyWeather.Showers, SkyWeather.Thunder, SkyWeather.Snow)
     }
 }
+
+/**
+ * What the day looks like on the sky (#101): [clouds] from 0 (clear) to 3 (overcast), a [storm] cloud while a time
+ * limit is near, a [starry] night after a calm evening. It changes every few minutes at most, never per step.
+ */
+@Immutable
+data class SkyHabit(
+    val clouds: Int = 0,
+    val storm: Boolean = false,
+    val starry: Boolean = false,
+)
 
 /** The time of day for the moving sky (#81): what shows changes with it. */
 enum class SkyTime { Night, Dawn, Day, Dusk }

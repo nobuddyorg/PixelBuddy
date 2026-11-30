@@ -45,6 +45,13 @@ internal object SkySprites {
     val Bird: Color = Color(0xFF1C1A2E)
 
     val Raindrop: Color = Color(0xFF4E5A80)
+
+    /**
+     * The storm cloud while a time limit is near (#101): slate grey with a darker underside, so it shows over the dark
+     * top of the sky and stands dark against a bright one; its rain is [Raindrop].
+     */
+    val StormCloud: Color = Color(0xFF4A4C62)
+    val StormCloudShade: Color = Color(0xFF2E3044)
     val Leaves: List<Color> = listOf(textSafe(Color(0xFFE07A2E)), textSafe(Color(0xFF9A5A2A)))
 
     /** Snow and a firefly's glow are as light as [notBrighter] lets them be over the sky where they are. */
@@ -109,6 +116,19 @@ internal object SkySprites {
             "..XXX....",
             ".XXXXXXX.",
             "ooooooooo",
+        )
+
+    /** Heavier and flatter than the large cloud, with a broad dark underside. */
+    private val StormCloudPixels =
+        cloud(
+            "......XXXXX....XXXX.....",
+            "...XXXXXXXXXXXXXXXXXX...",
+            ".XXXXXXXXXXXXXXXXXXXXXX.",
+            "XXXXXXXXXXXXXXXXXXXXXXXX",
+            "XXXXXXXXXXXXXXXXXXXXXXXX",
+            "oXXXXXXXXXXXXXXXXXXXXXXo",
+            "oooooooooooooooooooooooo",
+            ".oooooooooooooooooooooo.",
         )
 
     /** Wings up, wings down. */
@@ -189,6 +209,7 @@ internal object SkySprites {
             SkySprite.PaperPlane -> PaperPlane
             SkySprite.Ufo -> Ufo
             SkySprite.Beam -> Beam
+            SkySprite.StormCloud -> StormCloudPixels
             else -> throw IllegalArgumentException("$sprite has no pixels of its own")
         }
 
@@ -229,6 +250,10 @@ internal object SkySprites {
 
             SkySprite.Beam -> {
                 listOf(UfoBeam)
+            }
+
+            SkySprite.StormCloud -> {
+                listOf(StormCloud, StormCloudShade)
             }
 
             else -> {
@@ -418,15 +443,18 @@ internal object SkySprites {
 
     /**
      * A cloud's body and underside over [sky], the sky's colour at its row: a light tint by day, a faint one at night,
-     * a warm one at dawn and dusk, grey when it is [overcast]. Both are [textSafe].
+     * a warm one at dawn and dusk, grey when it is [overcast], dark grey when it is [dark] (an overcast half hour,
+     * #101). Both are [textSafe].
      */
     fun cloudColors(
         sky: Color,
         time: SkyTime,
         overcast: Boolean,
+        dark: Boolean = false,
     ): Pair<Color, Color> {
         val (tint, amount) =
             when {
+                dark -> DARK_GREY to if (time == SkyTime.Night) DARK_NIGHT_TINT else DARK_TINT
                 overcast -> GREY to if (time == SkyTime.Night) NIGHT_TINT else OVERCAST_TINT
                 time == SkyTime.Night -> LIGHT to NIGHT_TINT
                 time == SkyTime.Day -> LIGHT to DAY_TINT
@@ -484,6 +512,11 @@ internal object SkySprites {
     private val LIGHT = Color(0xFFF2F0FF)
     private val WARM = Color(0xFFFFC4AE)
     private val GREY = Color(0xFF8A8A96)
+
+    /** An overcast half hour (#101): more of a duller grey than overcast weather, so it looks heavier. */
+    private val DARK_GREY = Color(0xFF6A6A78)
+    private const val DARK_TINT = 0.55f
+    private const val DARK_NIGHT_TINT = 0.3f
     private const val DAY_TINT = 0.35f
     private const val TWILIGHT_TINT = 0.3f
     private const val NIGHT_TINT = 0.2f

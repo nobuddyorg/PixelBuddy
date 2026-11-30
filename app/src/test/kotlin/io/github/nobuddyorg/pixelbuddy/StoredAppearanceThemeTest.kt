@@ -15,6 +15,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SkySteps
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.WorldSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.GeoPoint
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.SkyPhase
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
@@ -44,6 +45,7 @@ import java.time.Instant
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -75,6 +77,15 @@ class StoredAppearanceThemeTest {
         reports: StateFlow<WeatherReport?> = MutableStateFlow(report),
         earlier: StateFlow<WeatherReport?> = MutableStateFlow(null),
     ) {
+        showStored(settings, reports, earlier)
+    }
+
+    /** Like [show], with the store, to change the settings while the theme shows. */
+    private fun showStored(
+        settings: Settings,
+        reports: StateFlow<WeatherReport?> = MutableStateFlow(rain),
+        earlier: StateFlow<WeatherReport?> = MutableStateFlow(null),
+    ): SettingsRepository {
         val repository = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + job)
         runBlocking { repository.update { settings } }
         compose.setContent {
@@ -83,6 +94,7 @@ class StoredAppearanceThemeTest {
             }
         }
         compose.waitUntil { style != null }
+        return repository
     }
 
     private fun weatherOn(enabled: Boolean) =
@@ -173,6 +185,29 @@ class StoredAppearanceThemeTest {
 
         compose.waitUntil { style?.movingSky?.weather == SkyWeather.Clear }
         assertTrue(style?.movingSky?.rainJustStopped == true)
+    }
+
+    @Test
+    fun `the pixel world switched off takes the moving sky away, and brings it back (#101)`() {
+        val lively = Appearance(movingSky = MovingSkySettings(MovingSkyMode.Lively))
+        val repository = showStored(Settings(appearance = lively, world = WorldSettings(enabled = false)))
+
+        compose.waitForIdle()
+        assertNull(style?.movingSky)
+
+        runBlocking { repository.update { it.copy(world = it.world.copy(enabled = true)) } }
+        compose.waitUntil { style?.movingSky?.lively == true }
+    }
+
+    @Test
+    fun `only reacting to the day gives the theme a still scene (#101)`() {
+        show(Settings(world = WorldSettings(habits = true), weather = weatherOn(true)))
+
+        compose.waitUntil { style?.movingSky != null }
+        val scene = assertNotNull(style?.movingSky)
+        assertTrue(scene.still)
+        assertFalse(scene.clouds || scene.nightSky)
+        assertNull(scene.weather)
     }
 
     @Test

@@ -66,6 +66,10 @@ class SettingsMenuTest {
         assertEquals(SettingsPage.Wallpaper, find("background").first().page)
         assertEquals(SettingsPage.Calendar, find("appointment").first().page)
         assertEquals(SettingsPage.TimeLimits, find("screen time").first().page)
+        // The moving sky lives with the pixel world (#101).
+        assertEquals(SettingsPage.World, find("habits").first().page)
+        assertEquals(SettingsPage.World, find("satellite").first().page)
+        assertEquals("Look · Pixel world", find("moving sky").first().path)
     }
 
     @Test

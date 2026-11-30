@@ -56,6 +56,7 @@ class SettingsRepository(
 
     /** Cartridges (#102): the slot on home and what it can put in. */
     val cartridges: Flow<CartridgeSettings> = settings.map { it.cartridges }.distinctUntilChanged()
+    val world: Flow<WorldSettings> = settings.map { it.world }.distinctUntilChanged()
 
     val setupStep: Flow<SetupStep> = settings.map { it.setup }.distinctUntilChanged()
 

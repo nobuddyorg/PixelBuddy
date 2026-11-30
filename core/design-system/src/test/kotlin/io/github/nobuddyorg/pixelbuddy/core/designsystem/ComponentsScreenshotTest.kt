@@ -298,6 +298,39 @@ class ComponentsScreenshotTest {
     }
 
     @Test
+    fun `the day on the sky - calm, busy, a limit near and a calm evening (#101)`() {
+        // Home with only "Reacts to your day" on: one still picture each, no moving sky of its own.
+        val skies =
+            listOf(
+                Triple(SkyTime.Day, SkyHabit(0), DaySky),
+                Triple(SkyTime.Day, SkyHabit(3), DaySky),
+                Triple(SkyTime.Day, SkyHabit(1, storm = true), DaySky),
+                Triple(SkyTime.Night, SkyHabit(0, starry = true), NightSky),
+            )
+        compose.setContent {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                skies.forEach { (time, habit, colors) ->
+                    val scene =
+                        SkyScene(time = time, clouds = false, nightSky = false, seed = 1, habit = habit, still = true)
+                    SkyWithSprites(scene, colors, step = 0, size = DpSize(100.dp, 140.dp), moonBand = 16.dp)
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("MovingSky_habits.png")
+    }
+
+    @Test
+    fun `the storm cloud of a limit near, over the calm moving sky by day (#101)`() {
+        val scene = SkyScene(time = SkyTime.Day, seed = 4, habit = SkyHabit(1, storm = true))
+        // Where it has drifted to the middle, its rain on the way down.
+        val middle = shotArea.width / 3..shotArea.width / 2
+        val step =
+            stepWith(scene) { frame -> frame.sprites.any { it.sprite == SkySprite.StormCloud && it.x in middle } }
+        compose.setContent { SkyWithSprites(scene, DaySky, step = step) }
+        compose.onRoot().captureRoboImage("MovingSky_storm.png")
+    }
+
+    @Test
     fun `the moon's looks through a month, north and south`() {
         compose.setContent {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

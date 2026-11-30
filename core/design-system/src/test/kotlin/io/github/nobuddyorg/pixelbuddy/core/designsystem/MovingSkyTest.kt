@@ -210,6 +210,29 @@ class MovingSkyTest {
     }
 
     @Test
+    fun `a still scene of the day runs no frame loop and stays as it is (#101)`() {
+        val state = MovingSkyState()
+        val still =
+            SkyScene(
+                time = SkyTime.Night,
+                clouds = false,
+                nightSky = false,
+                still = true,
+                seed = 3,
+                habit = SkyHabit(3, storm = true, starry = true),
+            )
+        show(state, still)
+        val picture = pixels()
+
+        compose.mainClock.advanceTimeBy(5_000)
+
+        assertEquals(0, state.step)
+        assertEquals(picture, pixels())
+        // Not even a saucer to catch.
+        assertFalse(state.tap(Offset(10f, 10f)))
+    }
+
+    @Test
     fun `it reads Android's animations again whenever the screen is resumed`() {
         animations(on = true)
         val owner = TestLifecycle()

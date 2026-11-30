@@ -1,0 +1,407 @@
+package io.github.nobuddyorg.pixelbuddy.feature.home
+
+import android.content.ComponentName
+import android.content.Intent
+import android.graphics.Rect
+import android.os.Bundle
+import android.os.Looper
+import android.os.UserHandle
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSource
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.WorldSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.usage.AppUsage
+import io.github.nobuddyorg.pixelbuddy.core.data.usage.PhoneUse
+import io.github.nobuddyorg.pixelbuddy.core.data.usage.UseSpan
+import io.github.nobuddyorg.pixelbuddy.core.data.world.CalmWorld
+import io.github.nobuddyorg.pixelbuddy.core.data.world.WorldMood
+import io.github.nobuddyorg.pixelbuddy.core.data.world.WorldState
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyHabit
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyTime
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
+
+/** The calm world on home (#101): when it reads the use of the phone, and what the sky makes of it. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-420dpi")
+class WorldTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val icons by lazy { FakeIcons.repository(folder.root) }
+
+    private val storeJob = Job()
+
+    @After
+    fun closeSettings() = storeJob.cancel()
+
+    private val utc: ZoneId = ZoneOffset.UTC
+
+    /** Monday 30 November 2026, 15:00 in UTC. */
+    private val clock = MutableClock(Instant.parse("2026-11-30T15:00:00Z"))
+    private val now: Instant get() = clock.instant()
+
+    private fun ago(minutes: Long): Instant = now.minus(Duration.ofMinutes(minutes))
+
+    /** In apps for the last [minutes], as read now. */
+    private fun lately(minutes: Long) = PhoneUse(ago(180), now, listOf(UseSpan(ago(minutes), now)))
+
+    private val reacting = WorldSettings(habits = true)
+
+    // The state home works out.
+
+    @Test
+    fun `nothing reacts until the world reacts to the day`() {
+        assertNull(homeWorld(null, lately(25), now, focus = false, limitNear = true, null, dots = 10, zone = utc))
+        assertNull(homeWorld(WorldSettings(), lately(25), now, false, true, null, 10, utc))
+        assertNull(
+            homeWorld(WorldSettings(enabled = false, habits = true), lately(25), now, false, true, null, 10, utc),
+        )
+    }
+
+    @Test
+    fun `without the usage the sky stays as it is and the pet keeps its own mood`() {
+        val state = homeWorld(reacting, null, now, focus = true, limitNear = true, null, 10, utc)
+
+        assertEquals(WorldState(), state)
+        assertNull(state?.skyHabit(null))
+    }
+
+    @Test
+    fun `a busy half hour clouds the sky, a calm one keeps it clear`() {
+        val busy = homeWorld(reacting, lately(25), now, false, false, null, null, utc)
+        val calm = homeWorld(reacting, lately(0), now, false, false, null, null, utc)
+
+        assertEquals(SkyHabit(3), busy?.skyHabit(lately(25)))
+        assertEquals(WorldMood.Lively, busy?.mood)
+        assertEquals(SkyHabit(0, starry = true), calm?.skyHabit(lately(0)))
+        assertEquals(WorldMood.Sleeping, calm?.mood)
+    }
+
+    @Test
+    fun `notifications with a dot count only when chosen, and only while the dots are on`() {
+        val calm = lately(0)
+
+        assertEquals(0, homeWorld(reacting, calm, now, false, false, null, dots = 10, zone = utc)?.clouds)
+        val counting = reacting.copy(notifications = true)
+        assertEquals(2, homeWorld(counting, calm, now, false, false, null, dots = 10, zone = utc)?.clouds)
+        assertEquals(1, homeWorld(counting, calm, now, false, false, null, dots = 5, zone = utc)?.clouds)
+        // Dots off: nothing to count.
+        assertEquals(0, homeWorld(counting, calm, now, false, false, null, dots = null, zone = utc)?.clouds)
+    }
+
+    @Test
+    fun `focus, a limit near and an app let go at the pause reach the state`() {
+        val busy = lately(25)
+
+        assertEquals(1, homeWorld(reacting, busy, now, focus = true, false, null, null, utc)?.clouds)
+        assertEquals(true, homeWorld(reacting, busy, now, false, limitNear = true, null, null, utc)?.storm)
+        assertEquals(2, homeWorld(reacting, busy, now, false, false, mindfulAt = now, null, utc)?.clouds)
+    }
+
+    @Test
+    fun `the state is judged at the minute, not before the read and not after the next one is due`() {
+        val busy = lately(25)
+        // The last minute tick was before the read: the read's time counts, so the half hour is the read's.
+        assertEquals(3, homeWorld(reacting, busy, ago(1), false, false, null, null, utc)?.clouds)
+        // Let go after the read and the tick, it still counts at once.
+        assertEquals(2, homeWorld(reacting, busy, ago(1), false, false, now.plusSeconds(20), null, utc)?.clouds)
+        // 12 minutes in apps until 18 minutes ago: the minutes move the half hour on until the next read is due.
+        val earlier = PhoneUse(ago(180), now, listOf(UseSpan(ago(30), ago(18))))
+        assertEquals(2, homeWorld(reacting, earlier, now, false, false, null, null, utc)?.clouds)
+        val due = now.plus(CalmWorld.REFRESH)
+        assertEquals(1, homeWorld(reacting, earlier, due, false, false, null, null, utc)?.clouds)
+        assertEquals(1, homeWorld(reacting, earlier, due.plusSeconds(60), false, false, null, null, utc)?.clouds)
+    }
+
+    @Test
+    fun `a read from before home was hidden keeps its state until the fresh one is there`() {
+        // Read as home was left; the time in apps since is missing from it.
+        val left = lately(25)
+        val back = now.plus(Duration.ofMinutes(31))
+
+        assertEquals(
+            WorldState(clouds = 3, mood = WorldMood.Lively),
+            homeWorld(reacting, left, back, false, false, null, null, utc),
+        )
+        // Nor does an app let go since judge it later: it clears one level, not the whole sky.
+        assertEquals(2, homeWorld(reacting, left, back, false, false, mindfulAt = back, null, utc)?.clouds)
+    }
+
+    // On home, with the stored settings.
+
+    /** The usage access as Android has it, and the use it gives; counts the reads of the phone's use. */
+    private class FakeUsage(
+        var use: PhoneUse?,
+        var granted: Boolean = true,
+        private val used: Map<String, Duration> = emptyMap(),
+    ) : AppUsage {
+        var reads = 0
+
+        override fun hasAccess() = granted
+
+        override suspend fun usageToday(
+            packages: Set<String>,
+            now: Instant,
+            zone: ZoneId,
+        ): Map<String, Duration>? = if (granted) used.filterKeys { it in packages } else null
+
+        override suspend fun phoneUse(
+            from: Instant,
+            now: Instant,
+        ): PhoneUse? {
+            reads++
+            return use.takeIf { granted }
+        }
+
+        override fun settingsIntent() = Intent()
+    }
+
+    private class TestLifecycle : LifecycleOwner {
+        val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+        override val lifecycle: Lifecycle get() = registry
+    }
+
+    /** Maps and Signal, which start without a word. */
+    private object Apps : AppSource {
+        override fun loadApps() = listOf(app("Maps"), app("Signal"))
+
+        override fun changes() = emptyFlow<Unit>()
+
+        override fun start(
+            component: ComponentName,
+            user: UserHandle,
+            sourceBounds: Rect?,
+            options: Bundle?,
+        ) = Unit
+
+        override fun showDetails(
+            component: ComponentName,
+            user: UserHandle,
+            sourceBounds: Rect?,
+        ) = Unit
+
+        override fun uninstall(
+            packageName: String,
+            user: UserHandle,
+        ) = Unit
+
+        override fun isRemoved(key: AppKey) = false
+    }
+
+    /** Home with only "Reacts to your day" on, as the theme gives it: a still layer over a day sky. */
+    private val stillDay = SkyScene(time = SkyTime.Day, clouds = false, nightSky = false, still = true, seed = 3)
+
+    private fun showRoute(
+        world: WorldSettings,
+        usage: FakeUsage,
+        lifecycle: LifecycleOwner? = null,
+        /** Signal with a pause before opening (#98), opened with a swipe to the left (#96). */
+        pause: Boolean = false,
+        /** Signal with a daily limit of 30 minutes (#97). */
+        limit: Boolean = false,
+    ): SettingsRepository {
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
+        val signal = app("Signal")
+        runBlocking {
+            settings.update { s ->
+                val limited = if (limit) s.withTimeLimit(signal.key, 30) else s
+                limited.copy(
+                    world = world,
+                    // No favorites: their icons come in their own time, the sky alone changes.
+                    gestures =
+                        if (pause) {
+                            Gestures().with(
+                                Gesture.SwipeLeft,
+                                GestureAction.App,
+                                signal.key,
+                            )
+                        } else {
+                            s.gestures
+                        },
+                    timeLimits = limited.timeLimits.copy(enabled = limit),
+                )
+            }
+            if (pause) settings.setLaunchPause(signal.key, on = true)
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides (lifecycle ?: LocalLifecycleOwner.current)) {
+                PixelBuddyTheme(PixelBuddyStyle(movingSky = stillDay)) {
+                    HomeRoute(
+                        AppRepository(Apps, settings),
+                        settings,
+                        icons,
+                        onOpenSettings = {},
+                        appUsage = usage,
+                        clock = clock,
+                    )
+                }
+            }
+        }
+        compose.waitUntil { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
+        return settings
+    }
+
+    /** Lets Android's and home's clocks run on by [minutes]. */
+    private fun passMinutes(minutes: Long) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(minutes))
+        compose.mainClock.advanceTimeBy(minutes * 60_000)
+    }
+
+    /** The upper sky, where the clouds and the storm are. */
+    private fun upperSky(): List<Int> {
+        compose.waitForIdle()
+        val pixels = compose.onRoot().captureToImage().toPixelMap()
+        return pixels.buffer.copyOfRange(0, pixels.width * (pixels.height * 35 / 100)).toList()
+    }
+
+    @Test
+    fun `home reads nothing until the sky reacts to the day, nor while the world is off`() {
+        val usage = FakeUsage(lately(25))
+        val settings = showRoute(WorldSettings(), usage)
+        passMinutes(10)
+        assertEquals(0, usage.reads)
+
+        runBlocking { settings.update { it.copy(world = WorldSettings(enabled = false, habits = true)) } }
+        passMinutes(10)
+        assertEquals(0, usage.reads)
+
+        runBlocking { settings.update { it.copy(world = reacting) } }
+        compose.waitUntil { usage.reads == 1 }
+    }
+
+    @Test
+    fun `home reads when it shows and every five minutes while it stays, never while it is hidden`() {
+        val usage = FakeUsage(lately(0))
+        val owner = TestLifecycle()
+        showRoute(reacting, usage, owner)
+        compose.waitUntil { usage.reads == 1 }
+
+        passMinutes(5)
+        compose.waitUntil { usage.reads == 2 }
+
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
+        passMinutes(30)
+        assertEquals(2, usage.reads)
+
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
+        compose.waitUntil { usage.reads == 3 }
+    }
+
+    @Test
+    fun `a busy half hour clouds the sky on home, and it clears once the phone was put down`() {
+        val usage = FakeUsage(lately(25))
+        val owner = TestLifecycle()
+        showRoute(reacting, usage, owner)
+        compose.waitUntil { usage.reads == 1 }
+        val busy = upperSky()
+
+        usage.use = lately(0)
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
+        compose.waitUntil { usage.reads == 2 }
+        val calm = upperSky()
+
+        assertNotEquals(busy, calm)
+        // A calm half hour by day: nothing in the sky, as without the usage access.
+        usage.granted = false
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
+        compose.waitUntil { usage.reads == 3 }
+        assertEquals(calm, upperSky())
+    }
+
+    @Test
+    fun `a limit that is near brings a storm, which passes when the limits are off`() {
+        // Signal has 5 of its 30 minutes left.
+        val usage = FakeUsage(lately(0), used = mapOf("pkg.signal" to Duration.ofMinutes(25)))
+        val settings = showRoute(reacting, usage, limit = true)
+        runBlocking { settings.update { it.copy(timeLimits = it.timeLimits.copy(enabled = false)) } }
+        compose.waitUntil { usage.reads >= 1 }
+        val calm = upperSky()
+
+        runBlocking { settings.update { it.copy(timeLimits = it.timeLimits.copy(enabled = true)) } }
+        compose.waitUntil { upperSky() != calm }
+
+        runBlocking { settings.update { it.copy(timeLimits = it.timeLimits.copy(enabled = false)) } }
+        compose.waitUntil { upperSky() == calm }
+    }
+
+    @Test
+    fun `an app let go at the pause clears the sky a little`() {
+        val usage = FakeUsage(lately(25))
+        showRoute(reacting, usage, pause = true)
+        compose.waitUntil { usage.reads == 1 }
+        val busy = upperSky()
+
+        compose.onRoot().performTouchInput { swipeLeft(startX = width * 0.7f, endX = width * 0.2f) }
+        compose.waitUntil { compose.onAllNodesWithText("Take a breath.").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("◄ Cancel").performClick()
+
+        compose.waitUntil { compose.onAllNodesWithText("Take a breath.").fetchSemanticsNodes().isEmpty() }
+        assertNotEquals(busy, upperSky())
+    }
+
+    @Test
+    fun `leaving home while the pause shows isn't letting the app go`() {
+        val usage = FakeUsage(lately(25))
+        val owner = TestLifecycle()
+        showRoute(reacting, usage, owner, pause = true)
+        compose.waitUntil { usage.reads == 1 }
+        val busy = upperSky()
+
+        compose.onRoot().performTouchInput { swipeLeft(startX = width * 0.7f, endX = width * 0.2f) }
+        compose.waitUntil { compose.onAllNodesWithText("Take a breath.").fetchSemanticsNodes().isNotEmpty() }
+        // E.g. the screen goes off, then on again.
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
+        compose.waitUntil { usage.reads == 2 }
+
+        compose.onNodeWithText("Take a breath.").assertDoesNotExist()
+        assertEquals(busy, upperSky())
+    }
+}

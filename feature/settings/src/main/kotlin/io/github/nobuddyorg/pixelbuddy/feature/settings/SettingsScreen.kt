@@ -52,6 +52,9 @@ enum class SettingsPage {
     Main,
     Appearance,
     Wallpaper,
+
+    /** The calm pixel world (#101): one switch, the moving sky (#81) and how the sky reacts to the day. */
+    World,
     Clock,
 
     /** All app icons: the style of all and the apps with their own (#105). */
@@ -373,6 +376,17 @@ sealed interface SettingsAction {
      */
     data object OpenUsageAccess : SettingsAction
 
+    /**
+     * Turns the sky's reaction to the day on or off (#101). Switched on without the usage access, a dialog explains
+     * what the pixel world reads and, if the user agrees, opens Android's page for it, like the time limits (#97, #75).
+     */
+    data class SetWorldHabits(
+        val on: Boolean,
+    ) : SettingsAction
+
+    /** Opens Android's usage access for the pixel world (#101): while it isn't allowed, only after asking (#75). */
+    data object OpenWorldUsageAccess : SettingsAction
+
     /** Turns the next calendar event on, asking for the calendar permission first (#27). */
     data object EnableCalendar : SettingsAction
 
@@ -480,7 +494,11 @@ private fun PageContent(
         }
 
         SettingsPage.Appearance -> {
-            AppearancePage(state.settings.appearance, state.settings.weather.enabled, update)
+            AppearancePage(state.settings.appearance, update)
+        }
+
+        SettingsPage.World -> {
+            WorldPage(state.settings, state.usageAccess, state.restrictedSettings, update, onAction)
         }
 
         SettingsPage.Clock -> {
@@ -616,6 +634,7 @@ private fun PageContent(
                 restrictedSettings = state.restrictedSettings,
                 update = update,
                 onAction = onAction,
+                worldReads = state.settings.world.reacts,
             )
         }
 
@@ -695,6 +714,7 @@ internal val SettingsPage.title: Int
             SettingsPage.Main -> R.string.settings_title
             SettingsPage.Appearance -> R.string.settings_appearance
             SettingsPage.Wallpaper -> R.string.settings_wallpaper
+            SettingsPage.World -> R.string.settings_world
             SettingsPage.Clock -> R.string.settings_clock
             SettingsPage.Icons, SettingsPage.IconStyle, SettingsPage.AppIconEditor -> R.string.settings_icons
             SettingsPage.Advanced -> R.string.settings_advanced

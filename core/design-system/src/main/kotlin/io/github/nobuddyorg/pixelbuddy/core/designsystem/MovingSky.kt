@@ -131,7 +131,8 @@ fun rememberMovingSkyState(): MovingSkyState = remember { MovingSkyState() }
  * background of an old game. They move only while the screen is resumed, its window has the focus (no notification
  * shade or dialog over it) and nothing else covers the sky ([paused]), with Android's animations on and the battery
  * saver off. Paused, the last frame stays; without animations or in the battery saver, a still sky shows: the moon
- * and stars that don't twinkle.
+ * and stars that don't twinkle. The day on the sky (#101, [SkyScene.habit]) decides its clouds, its stars and a storm
+ * cloud, and stays in a still sky too; a [SkyScene.still] scene is only that, one picture without a frame loop.
  *
  * Drawn in a layer of its own while drawing only: a step redraws this layer, nothing recomposes. Nothing is drawn
  * above [topInset] (the status bar), and the moon, the one bright sprite, stays in the [moonBand] below it, where
@@ -153,7 +154,8 @@ fun MovingSky(
     pixelSize: Dp = SkyImage.PixelSize,
 ) {
     val moving = rememberMotionAllowed()
-    val running = moving && !paused && LocalWindowInfo.current.isWindowFocused
+    // A still scene (#101) is one picture: it never starts the frame loop.
+    val running = moving && !paused && !scene.still && LocalWindowInfo.current.isWindowFocused
     val stepMillis = scene.stepMillis
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(running, stepMillis, lifecycle, state) {
@@ -184,7 +186,7 @@ fun MovingSky(
                             scene,
                             step,
                             area,
-                            still = !moving,
+                            still = !moving || scene.still,
                             ufoZip = state.ufoZip,
                             rainbowSince = state.rainbowSince(scene, step),
                         )
@@ -265,6 +267,9 @@ private class SkyPainter(
     private val area: SkyArea,
     private val block: Int,
 ) {
+    /** How grey the clouds are, the same for all of them in a scene (#101). */
+    private val cloudShade = SkyMotion.cloudShade(scene)
+
     /** The sky's colour per row, smooth, for the clouds' tints and the veils over the sky. */
     private val rows =
         Dither.verticalGradient(1, area.height, colors.map { it.toArgb() }.toIntArray(), dithered = false)
@@ -423,7 +428,8 @@ private class SkyPainter(
 
                 in CLOUDS -> {
                     val sky = Color(rows[(sprite.y + kind.height / 2).coerceIn(0, rows.lastIndex)])
-                    val (body, shade) = SkySprites.cloudColors(sky, scene.time, scene.overcast)
+                    val (body, shade) =
+                        SkySprites.cloudColors(sky, scene.time, overcast = cloudShade >= 1, dark = cloudShade >= 2)
                     shaped(SkySprites.cloudPixels(kind), listOf(body, shade), sprite, mirrored = sprite.level == 1)
                 }
 

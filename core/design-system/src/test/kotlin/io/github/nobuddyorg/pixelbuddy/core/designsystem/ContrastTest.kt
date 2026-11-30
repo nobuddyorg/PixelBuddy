@@ -81,6 +81,30 @@ class ContrastTest {
     }
 
     @Test
+    fun `the day's storm and dark clouds keep text readable (#101)`() {
+        listOf(SkySprites.StormCloud, SkySprites.StormCloudShade, SkySprites.Raindrop).forEach {
+            assertReadable(PixelBuddyColors.Text, it, "storm $it")
+        }
+        SkySprites.palette(SkySprite.StormCloud, 0, PixelBuddyColors.Orange).forEach {
+            assertReadable(PixelBuddyColors.Text, it, "storm cloud $it")
+        }
+        val skies = PixelBuddyColors.Sky + listOf(Color(0xFF14275C), Color(0xFF4F8FBF), Color(0xFFE8865A), Color.White)
+        skies.forEach { sky ->
+            SkyTime.entries.forEach { time ->
+                val (body, shade) = SkySprites.cloudColors(sky, time, overcast = true, dark = true)
+                assertReadable(PixelBuddyColors.Text, body, "dark cloud over $sky, $time")
+                assertReadable(PixelBuddyColors.Text, shade, "dark cloud underside over $sky, $time")
+            }
+        }
+        // Darker than the grey of overcast weather over the same upper sky, so a busy half hour looks busier.
+        val sky = Color(0xFF14275C)
+        val grey = SkySprites.cloudColors(sky, SkyTime.Day, overcast = true).first
+        assertTrue(
+            SkySprites.cloudColors(sky, SkyTime.Day, overcast = true, dark = true).first.luminance() < grey.luminance(),
+        )
+    }
+
+    @Test
     fun `the lively sky's sprites keep text readable, in every accent colour`() {
         // Birds, the weather, the seasons, the aurora and the saucer with its beam (#81): no exception for the saucer.
         val fixed =

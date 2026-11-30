@@ -112,7 +112,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.WallpaperSync
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WidgetSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.WorldSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.AppUsage
+import io.github.nobuddyorg.pixelbuddy.core.data.usage.PhoneUse
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.HomeWidgets
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetProvider
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
@@ -324,6 +326,7 @@ class SettingsScreenTest {
             "LOOK",
             "Colours & effects",
             "Sky & wallpaper",
+            "Pixel world",
             "Clock & typography",
             "App icons",
             "HOME SCREEN",
@@ -346,6 +349,9 @@ class SettingsScreenTest {
         val tops =
             listOf(
                 "LOOK",
+                "Sky & wallpaper",
+                "Pixel world",
+                "Clock & typography",
                 "App icons",
                 "HOME SCREEN",
                 "Weather",
@@ -517,7 +523,7 @@ class SettingsScreenTest {
     @Test
     fun `the moving sky is off until chosen, then mode, speed and elements apply at once`() {
         showRoute()
-        open("Colours & effects")
+        open("Pixel world")
         compose.onNodeWithText("The sky stays still.").performScrollTo().assertIsDisplayed()
         // Off: nothing more to set.
         compose.onNodeWithText("Speed").assertDoesNotExist()
@@ -553,7 +559,7 @@ class SettingsScreenTest {
     @Test
     fun `lively lists every element, calm only the clouds and the night sky`() {
         showRoute()
-        open("Colours & effects")
+        open("Pixel world")
         compose.onNodeWithText("Calm").performScrollTo().performClick()
         compose.onNodeWithText("Elements").performScrollTo().performClick()
         compose.onNodeWithText("Night sky").performScrollTo()
@@ -592,16 +598,19 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `the main page names the moving sky while it is on`() {
+    fun `the main page names the moving sky while it is on, on the pixel world's row`() {
         showRoute()
         compose.onNodeWithText("Orange").assertIsDisplayed()
+        compose.onNodeWithText("Nothing turned on yet").assertIsDisplayed()
 
         settings.value = Settings(appearance = Appearance(movingSky = MovingSkySettings(MovingSkyMode.Calm)))
 
-        compose.onNodeWithText("Orange · Moving sky").assertIsDisplayed()
+        // Since #101 the moving sky lives with the pixel world, no longer with the colours.
+        compose.onNodeWithText("Orange").assertIsDisplayed()
+        compose.onNodeWithText("Moving sky").assertIsDisplayed()
     }
 
-    /** The appearance page with the moving sky in [mode] and its elements unfolded with a tap on [elements]. */
+    /** The pixel world's page with the moving sky in [mode] and its elements unfolded with a tap on [elements]. */
     private fun showMovingSky(
         mode: MovingSkyMode,
         elements: String = "Elements",
@@ -611,7 +620,7 @@ class SettingsScreenTest {
         compose.setContent {
             PixelBuddyTheme(PixelBuddyStyle(movingSky = SkyScene(moonPhase = 0.3f, seed = 1))) {
                 SettingsScreen(
-                    SettingsPage.Appearance,
+                    SettingsPage.World,
                     sampleState.copy(settings = sampleState.settings.copy(appearance = appearance)),
                     onAction = {},
                 )
@@ -1854,6 +1863,11 @@ class SettingsScreenTest {
             return if (granted) used.filterKeys { it in packages } else null
         }
 
+        override suspend fun phoneUse(
+            from: Instant,
+            now: Instant,
+        ): PhoneUse? = null
+
         override fun settingsIntent() =
             Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:pkg.self"))
     }
@@ -2194,6 +2208,224 @@ class SettingsScreenTest {
 
         compose.onNodeWithText("Zugriff auf Nutzungsdaten erlauben?").assertIsDisplayed()
         compose.onRoot().captureRoboImage("SettingsScreen_usage_access_dialog_de.png")
+    }
+
+    // The pixel world (#101)
+
+    private val world get() = settings.value.world
+
+    @Test
+    fun `the main page lists the pixel world after the sky, empty until something is on`() {
+        showRoute(appUsage = FakeUsage(granted = true))
+
+        compose.onNodeWithText("Pixel world").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Nothing turned on yet").assertIsDisplayed()
+        val sky =
+            compose
+                .onNodeWithText("Sky & wallpaper")
+                .fetchSemanticsNode()
+                .positionInRoot.y
+        val clock =
+            compose
+                .onNodeWithText("Clock & typography")
+                .fetchSemanticsNode()
+                .positionInRoot.y
+        val pixelWorld =
+            compose
+                .onNodeWithText("Pixel world")
+                .fetchSemanticsNode()
+                .positionInRoot.y
+        assertTrue(pixelWorld in sky..clock)
+
+        settings.value =
+            Settings(
+                appearance = Appearance(movingSky = MovingSkySettings(MovingSkyMode.Lively)),
+                world = WorldSettings(habits = true),
+            )
+        compose.onNodeWithText("Moving sky · Reacts to your day").assertIsDisplayed()
+        settings.value = settings.value.copy(world = WorldSettings(enabled = false, habits = true))
+        compose.onNodeWithText("Moving sky · Reacts to your day").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the main page says when the sky reacts to the day without the usage access`() {
+        settings.value = Settings(world = WorldSettings(habits = true))
+        val usage = FakeUsage(granted = false)
+        showRoute(appUsage = usage)
+
+        compose.onNodeWithText("Reacts to your day · usage access missing").performScrollTo().assertIsDisplayed()
+        usage.granted = true
+        leaveAndReturn()
+        compose.onNodeWithText("Reacts to your day").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `the pixel world switch hides every part and keeps their choices`() {
+        settings.value = Settings(appearance = Appearance(movingSky = MovingSkySettings(MovingSkyMode.Calm)))
+        showRoute(appUsage = FakeUsage(granted = true), startPage = SettingsPage.World)
+        compose.onNodeWithText("Movement").performScrollTo().assertIsDisplayed()
+
+        compose.onNodeWithText("Show the pixel world").performClick()
+
+        assertFalse(world.enabled)
+        compose.onNodeWithText("reads nothing of your day", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("keep working", substring = true).assertIsDisplayed()
+        listOf("Movement", "Your day in the sky".uppercase(), "Reacts to your day").forEach {
+            compose.onNodeWithText(it).assertDoesNotExist()
+        }
+        assertEquals(MovingSkyMode.Calm, settings.value.appearance.movingSky.mode)
+
+        compose.onNodeWithText("Show the pixel world").performClick()
+        assertTrue(world.enabled)
+        compose.onNodeWithText("Clouds, stars and the moon, slowly.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `reacting to the day is off until chosen and explains the usage access first`() {
+        showRoute(appUsage = FakeUsage(granted = false), startPage = SettingsPage.World)
+        compose.onNodeWithText("Daily goal").assertDoesNotExist()
+
+        compose.onNodeWithText("Reacts to your day").performScrollTo().performClick()
+
+        assertTrue(world.habits)
+        compose.onNodeWithText("Allow usage access?").assertIsDisplayed()
+        compose.onNodeWithText("The pixel world needs Android's usage access", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("► Agree and open settings").performScrollTo().performClick()
+        assertEquals(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS, nextStartedActivity()?.action)
+        compose.onNodeWithText("Allow usage access?").assertDoesNotExist()
+
+        // Still without it, the page says so and asks again; No, thanks keeps the sky reacting.
+        compose.onNodeWithText("Not granted", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("► Allow usage access").performScrollTo().performClick()
+        compose.onNodeWithText("The pixel world needs Android's usage access", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("► No, thanks").performScrollTo().performClick()
+        compose.onNodeWithText("Allow usage access?").assertDoesNotExist()
+        assertTrue(world.habits)
+        assertNull(nextStartedActivity())
+    }
+
+    @Test
+    fun `with the usage access the sky reacts without a question`() {
+        showRoute(appUsage = FakeUsage(granted = true), startPage = SettingsPage.World)
+
+        compose.onNodeWithText("Reacts to your day").performScrollTo().performClick()
+
+        assertTrue(world.habits)
+        compose.onNodeWithText("Allow usage access?").assertDoesNotExist()
+        compose.onNodeWithText("Granted").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Reacts to your day").performScrollTo().performClick()
+        assertFalse(world.habits)
+        compose.onNodeWithText("Daily goal").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the daily goal moves in half hours, from half an hour to eight hours`() {
+        settings.value = Settings(world = WorldSettings(habits = true))
+        showRoute(appUsage = FakeUsage(granted = true), startPage = SettingsPage.World)
+        val goal = compose.onNodeWithContentDescription("Daily goal")
+        goal.performScrollTo().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "2 h"))
+
+        goal.performSemanticsAction(SemanticsActions.SetProgress) { it(3f) }
+        assertEquals(90, world.goalMinutes)
+        goal.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "1 h 30 min"))
+        goal.performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+        assertEquals(30, world.goalMinutes)
+        goal.performSemanticsAction(SemanticsActions.SetProgress) { it(99f) }
+        assertEquals(480, world.goalMinutes)
+    }
+
+    @Test
+    fun `notifications can add clouds, and say they need the dots`() {
+        settings.value = Settings(world = WorldSettings(habits = true))
+        showRoute(appUsage = FakeUsage(granted = true), startPage = SettingsPage.World)
+        val needs = "Works while notification dots are on (Notifications & media)"
+        compose.onNodeWithText(needs).performScrollTo().assertIsDisplayed()
+
+        compose.onNodeWithText("Notifications add clouds").performClick()
+        assertTrue(world.notifications)
+        settings.value = settings.value.copy(notifications = NotificationSettings(dots = true))
+        compose.onNodeWithText("Counts the notifications with a dot, never reads them").assertExists()
+        compose.onNodeWithText(needs).assertDoesNotExist()
+    }
+
+    @Test
+    fun `without the usage stats only the moving sky is offered`() {
+        showRoute(startPage = SettingsPage.World)
+
+        compose.onNodeWithText("Movement").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Reacts to your day").assertDoesNotExist()
+    }
+
+    @Test
+    fun `time limits off say the access is still used while the pixel world reads it`() {
+        settings.value = Settings(world = WorldSettings(habits = true))
+        showRoute(appUsage = FakeUsage(granted = true), startPage = SettingsPage.TimeLimits)
+
+        compose.onNodeWithText("the pixel world uses it", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("reads nothing while time limits are off", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `time limits on say what the pixel world reads of the access too, while it reads it`() {
+        settings.value = Settings(world = WorldSettings(habits = true), timeLimits = TimeLimitSettings(enabled = true))
+        showRoute(appUsage = FakeUsage(granted = true), startPage = SettingsPage.TimeLimits)
+
+        compose.onNodeWithText("when the phone was unlocked", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("this page is on screen, and never", substring = true).assertDoesNotExist()
+
+        // Without the world reacting, only the time limits' part.
+        settings.value = settings.value.copy(world = WorldSettings(habits = false))
+        compose.onNodeWithText("this page is on screen, and never", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("when the phone was unlocked", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the pixel world's page and its question are accessible`() {
+        settings.value = Settings(world = WorldSettings(habits = true))
+        showRoute(appUsage = FakeUsage(granted = false), restrictedSettings = true, startPage = SettingsPage.World)
+        compose.assertAccessible(48 * compose.density.density)
+
+        compose.onNodeWithText("► Allow usage access").performScrollTo().performClick()
+        compose.onNodeWithText("Allow usage access?").assertIsDisplayed()
+        compose.assertAccessible(48 * compose.density.density)
+    }
+
+    /** The pixel world's page as it is with the sky reacting and without the usage access. */
+    private fun showWorld(world: WorldSettings = WorldSettings(habits = true)) =
+        showPage(
+            SettingsPage.World,
+            sampleState.copy(settings = sampleState.settings.copy(world = world), usageAccess = false),
+        )
+
+    @Test
+    fun `screenshot the pixel world`() {
+        showWorld()
+        compose.onRoot().captureRoboImage("SettingsScreen_world.png")
+        compose.onNodeWithText("► Allow usage access").performScrollTo()
+        compose.onRoot().captureRoboImage("SettingsScreen_world_day.png")
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `screenshot the pixel world in German`() {
+        showWorld()
+        compose.onNodeWithText("► Zugriff auf Nutzungsdaten erlauben").performScrollTo()
+        compose.onRoot().captureRoboImage("Settings_de_world_day.png")
+    }
+
+    @Test
+    fun `screenshot the pixel world off`() {
+        showWorld(WorldSettings(enabled = false))
+        compose.onRoot().captureRoboImage("SettingsScreen_world_off.png")
+    }
+
+    @Test
+    fun `screenshot the pixel world's usage access question`() {
+        showRoute(appUsage = FakeUsage(granted = false), startPage = SettingsPage.World)
+        compose.onNodeWithText("Reacts to your day").performScrollTo().performClick()
+
+        compose.onNodeWithText("Allow usage access?").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("SettingsScreen_world_access.png")
     }
 
     // Wallpaper and background
@@ -2756,7 +2988,12 @@ class SettingsScreenTest {
         val state =
             sampleState.copy(
                 apps = sampleState.favorites,
-                settings = limits.copy(timeLimits = limits.timeLimits.copy(enabled = true)),
+                // And the sky reacting to the day (#101): all the pixel world's page can show.
+                settings =
+                    limits.copy(
+                        timeLimits = limits.timeLimits.copy(enabled = true),
+                        world = WorldSettings(habits = true),
+                    ),
                 usageAccess = false,
                 restrictedSettings = true,
             )
@@ -2787,6 +3024,8 @@ class SettingsScreenTest {
                         .let { it.copy(timeLimits = it.timeLimits.copy(enabled = true)) }
                         .copy(
                             gestures = Gestures().with(Gesture.SwipeLeft, GestureAction.App, launcherApp("Maps").key),
+                            // The sky reacting to the day (#101), so the pixel world's page shows all its parts.
+                            world = WorldSettings(habits = true),
                         ),
                 usageAccess = false,
                 neonTimings = RenderTimings.Summary(count = 87, medianMs = 14, p90Ms = 22),

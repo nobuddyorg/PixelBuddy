@@ -128,10 +128,10 @@ internal fun MainPage(
     }
 }
 
+/** The accent and the scanlines; the moving sky lives with the pixel world now (#101). */
 @Composable
 internal fun AppearancePage(
     appearance: Appearance,
-    weatherOn: Boolean,
     update: Update,
 ) {
     SectionHeader(stringResource(R.string.accent_title))
@@ -151,9 +151,6 @@ internal fun AppearancePage(
         on = stringResource(R.string.toggle_on),
         off = stringResource(R.string.toggle_off),
     )
-    MovingSkySection(appearance, weatherOn) { edit ->
-        update.appearance { it.copy(movingSky = edit(it.movingSky)) }
-    }
 }
 
 @Composable

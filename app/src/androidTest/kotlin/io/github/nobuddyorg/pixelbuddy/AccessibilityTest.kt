@@ -33,7 +33,14 @@ class AccessibilityTest {
     @Test
     fun theSettingsPagesPassTheChecks() {
         compose.onRoot().tryPerformAccessibilityChecks()
-        listOf("Colours & effects", "Clock & typography", "Gestures", "Sky & wallpaper", "App icons").forEach { page ->
+        listOf(
+            "Colours & effects",
+            "Clock & typography",
+            "Gestures",
+            "Sky & wallpaper",
+            "Pixel world",
+            "App icons",
+        ).forEach { page ->
             compose.onNodeWithText(page).performScrollTo().performClick()
             compose.onRoot().tryPerformAccessibilityChecks()
             compose.onNodeWithText("◄ Back").performClick()

@@ -223,7 +223,7 @@ fun SettingsRoute(
         when (disclosure) {
             Disclosure.LockService -> lockServiceOn
             Disclosure.NotificationAccess -> notificationAccess != NotificationAccess.NotGranted
-            Disclosure.UsageAccess -> usageAccess
+            Disclosure.UsageAccess, Disclosure.WorldUsageAccess -> usageAccess
             null -> false
         }
     if (allowed) LaunchedEffect(Unit) { disclosure = null }
@@ -909,6 +909,20 @@ fun SettingsRoute(
                         }
                     }
 
+                    // The pixel world (#101) asks with what it reads itself, the rest is the time limits' way.
+                    is SettingsAction.SetWorldHabits -> {
+                        onUpdate { it.copy(world = it.world.copy(habits = action.on)) }
+                        if (action.on && appUsage != null && !usageAccess) disclosure = Disclosure.WorldUsageAccess
+                    }
+
+                    SettingsAction.OpenWorldUsageAccess -> {
+                        if (usageAccess) {
+                            appUsage?.let { context.openUsageAccess(it) }
+                        } else if (appUsage != null) {
+                            disclosure = Disclosure.WorldUsageAccess
+                        }
+                    }
+
                     SettingsAction.TurnOnLockService -> {
                         if (screenLock != null) disclosure = Disclosure.LockService
                     }
@@ -1029,7 +1043,7 @@ fun SettingsRoute(
                     when (shown) {
                         Disclosure.LockService -> screenLock?.let { context.startSafely(it.settingsIntent()) }
                         Disclosure.NotificationAccess -> appNotifications?.let { context.openNotificationAccess(it) }
-                        Disclosure.UsageAccess -> appUsage?.let { context.openUsageAccess(it) }
+                        Disclosure.UsageAccess, Disclosure.WorldUsageAccess -> appUsage?.let(context::openUsageAccess)
                     }
                 },
                 onDecline = { disclosure = null },

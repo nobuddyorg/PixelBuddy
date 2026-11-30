@@ -23,6 +23,9 @@ internal enum class SkyElement {
     Leaves,
     Snowflakes,
     Fireflies,
+
+    /** A dark cloud with a little rain under it while a time limit is near (#101); never lightning. */
+    StormCloud,
 }
 
 /** A sprite of the moving sky (#81), [width] × [height] sky pixels; [SkySprites] has their looks. */
@@ -47,6 +50,7 @@ internal enum class SkySprite(
     Snowflake(1, 1),
     Leaf(3, 2),
     Firefly(1, 1),
+    StormCloud(24, 8),
 }
 
 /**
@@ -113,14 +117,18 @@ internal data class Saucer(
 internal object SkyMotion {
     /**
      * What [scene] shows: the night sky only when the weather is clear enough; its rare passers-by, the birds, the
-     * saucer, the weather and the seasons only if lively, each with its own group.
+     * saucer, the weather and the seasons only if lively, each with its own group. The day on the sky (#101) is
+     * feedback, so its clouds, its storm and the stars of a calm evening show even with their groups turned off.
      */
     fun elements(scene: SkyScene): Set<SkyElement> =
         buildSet {
-            if (scene.clouds) add(SkyElement.Clouds)
-            val clear = scene.nightSky && !scene.overcast
+            val habit = scene.habit
+            if ((scene.clouds || habit != null) && cloudCount(scene) > 0) add(SkyElement.Clouds)
+            if (habit?.storm == true) add(SkyElement.StormCloud)
+            val open = !scene.overcast
+            val clear = scene.nightSky && open
             // At dawn and dusk a few dim stars, but no moon.
-            if (clear && scene.time != SkyTime.Day) add(SkyElement.Stars)
+            if ((clear || (open && habit?.starry == true)) && scene.time != SkyTime.Day) add(SkyElement.Stars)
             if (clear && scene.time == SkyTime.Night) {
                 add(SkyElement.Moon)
                 if (scene.lively) {
@@ -194,9 +202,10 @@ internal object SkyMotion {
         positive(hash(scene.seed, AURORA_SALT, 0)) % (if (scene.season == SkySeason.Winter) 3 else 20) == 0
 
     /**
-     * The sprites of [scene] at [step] in [area]. A [still] sky (animations off, battery saver) has only the moon and
-     * stars that don't twinkle, the same at every step. The saucer zips away from [ufoZip], the step it was tapped
-     * at; the rainbow fades in or out [rainbowSince] its weather came or went.
+     * The sprites of [scene] at [step] in [area]. A [still] sky (animations off, battery saver, or a [SkyScene.still]
+     * scene) has only the moon and stars that don't twinkle, the same at every step; with the day on it (#101) also
+     * its clouds and its storm, standing where they are wholly in the sky. The saucer zips away from [ufoZip], the step
+     * it was tapped at; the rainbow fades in or out [rainbowSince] its weather came or went.
      */
     fun frame(
         scene: SkyScene,
@@ -210,10 +219,18 @@ internal object SkyMotion {
         val sprites = ArrayList<PlacedSprite>(MAX_SPRITES)
         if (SkyElement.Stars in shown) stars(scene, step, area, still, sprites)
         if (SkyElement.Moon in shown) sprites += moon(scene, area)
-        if (still) return SkyFrame(sprites)
+        if (still) {
+            // The day's clouds tell how it went (#101), so they stay in a still sky; without it, #81 has none there.
+            if (scene.habit != null) {
+                if (SkyElement.Clouds in shown) clouds(scene, 0, area, sprites, still = true)
+                if (SkyElement.StormCloud in shown) storm(scene, 0, area, sprites, still = true)
+            }
+            return SkyFrame(sprites)
+        }
         if (SkyElement.Satellite in shown) satellite(scene, step, area, sprites)
         if (SkyElement.ShootingStar in shown) shootingStar(scene, step, area, sprites)
         if (SkyElement.Clouds in shown) clouds(scene, step, area, sprites)
+        if (SkyElement.StormCloud in shown) storm(scene, step, area, sprites)
         if (SkyElement.Birds in shown) birds(scene, step, area, sprites)
         if (SkyElement.PasserBy in shown) passerBy(scene, step, area, sprites)
         if (SkyElement.Ufo in shown) {
@@ -249,14 +266,22 @@ internal object SkyMotion {
         val rows = (area.height * STAR_BAND).toInt() - area.top
         if (rows <= 0) return
         val twilight = scene.time != SkyTime.Night
-        var count = if (scene.lively) LIVELY_STARS else CALM_STARS
+        val habit = scene.habit
+        // A calm evening brings out all the stars, twinkling; after a busy one only a few dim ones show (#101).
+        val dim = habit != null && !habit.starry
+        var count =
+            when {
+                habit == null -> if (scene.lively) LIVELY_STARS else CALM_STARS
+                habit.starry -> LIVELY_STARS
+                else -> DIM_STARS
+            }
         if (scene.weather == SkyWeather.PartlyCloudy) count /= 2
         if (twilight) count = min(count, TWILIGHT_STARS)
         for (i in 0 until count) {
             // Not from the seed: the same stars every night.
             val x = positive(hash(STAR_SEED, 1, i)) % area.width
             val y = area.top + positive(hash(STAR_SEED, 2, i)) % rows
-            val level = if (still || twilight) 0 else twinkle(i, step, scene.lively)
+            val level = if (still || twilight || dim) 0 else twinkle(i, step, scene.lively || habit != null)
             out += PlacedSprite(SkySprite.Star, x, y, level)
         }
     }
@@ -289,22 +314,54 @@ internal object SkyMotion {
         return PlacedSprite(SkySprite.Moon, x, y, look)
     }
 
+    /**
+     * How many clouds [scene] has: 2, or 3 if lively, or with the day on the sky (#101) from none for a calm half hour
+     * up to 5 for a busy one; fresh weather adds 1 (partly cloudy, sun and showers) or 2 (overcast), at most 5. Without
+     * the moving sky's own clouds, the day's alone.
+     */
+    internal fun cloudCount(scene: SkyScene): Int {
+        val habit = scene.habit
+        val base = if (habit != null) HABIT_CLOUDS[habit.clouds.coerceIn(0, HABIT_CLOUDS.lastIndex)] else 0
+        if (!scene.clouds) return base
+        val weather =
+            when {
+                scene.overcast -> 2
+                scene.weather == SkyWeather.PartlyCloudy || scene.weather == SkyWeather.Showers -> 1
+                else -> 0
+            }
+        val own =
+            if (habit != null) {
+                base
+            } else if (scene.lively) {
+                LIVELY_CLOUDS
+            } else {
+                CALM_CLOUDS
+            }
+        return min(MAX_CLOUDS, own + weather)
+    }
+
+    /**
+     * How grey the clouds are: 0 light, 1 grey (overcast weather, or a cloudy half hour, #101), 2 dark grey (an
+     * overcast half hour). Overcast weather is grey at least.
+     */
+    internal fun cloudShade(scene: SkyScene): Int {
+        val clouds = scene.habit?.clouds ?: 0
+        return when {
+            clouds >= HABIT_DARK -> 2
+            scene.overcast || clouds >= HABIT_GREY -> 1
+            else -> 0
+        }
+    }
+
+    /** In a [still] sky the clouds stand wholly in it, so the day they tell of (#101) shows in full. */
     private fun clouds(
         scene: SkyScene,
         step: Long,
         area: SkyArea,
         out: MutableList<PlacedSprite>,
+        still: Boolean = false,
     ) {
-        val count =
-            min(
-                MAX_CLOUDS,
-                (if (scene.lively) LIVELY_CLOUDS else CALM_CLOUDS) +
-                    when {
-                        scene.overcast -> 2
-                        scene.weather == SkyWeather.PartlyCloudy || scene.weather == SkyWeather.Showers -> 1
-                        else -> 0
-                    },
-            )
+        val count = cloudCount(scene)
         val bottom = (area.height * CLOUD_BAND).toInt()
         // The far, small ones first: the near ones pass in front of them.
         for (sprite in FAR_TO_NEAR) {
@@ -314,10 +371,48 @@ internal object SkyMotion {
                 val y = area.top + if (rows > 0) positive(hash(scene.seed, 5, i)) % rows else 0
                 // In from the left, out on the right, and round again.
                 val span = area.width + sprite.width
-                val start = positive(hash(scene.seed, 6, i)) % span
-                val x = ((start + step / stepsPerPixel(sprite)) % span).toInt() - sprite.width
+                val start = positive(hash(scene.seed, 6, i))
+                val x =
+                    if (still) {
+                        start % max(1, area.visibleWidth - sprite.width + 1)
+                    } else {
+                        ((start % span + step / stepsPerPixel(sprite)) % span).toInt() - sprite.width
+                    }
                 out += PlacedSprite(sprite, x, y, level = hash(scene.seed, 7, i) and 1)
             }
+        }
+    }
+
+    /**
+     * The storm cloud while a time limit is near (#101): one dark cloud below the moon's strip, drifting a pixel every
+     * [STORM_STEPS_PER_PIXEL] steps like the far clouds, with a few short streaks of rain falling from under it. No
+     * lightning, no flash: it is a calm hint, not a warning. In a [still] sky it stands wholly in it, its rain where it
+     * starts.
+     */
+    private fun storm(
+        scene: SkyScene,
+        step: Long,
+        area: SkyArea,
+        out: MutableList<PlacedSprite>,
+        still: Boolean = false,
+    ) {
+        val cloud = SkySprite.StormCloud
+        val y =
+            row(hash(scene.seed, 90, 0), area.top + area.moonBand, (area.height * STORM_BAND).toInt() - cloud.height)
+        val span = area.width + cloud.width
+        val start = positive(hash(scene.seed, 91, 0))
+        val x =
+            if (still) {
+                start % max(1, area.visibleWidth - cloud.width + 1)
+            } else {
+                ((start % span + step / STORM_STEPS_PER_PIXEL) % span).toInt() - cloud.width
+            }
+        out += PlacedSprite(cloud, x, y)
+        for (i in 0 until STORM_DROPS) {
+            val column = x + STORM_EDGE + positive(hash(PARTICLE_SEED, 92, i)) % (cloud.width - 2 * STORM_EDGE)
+            val phase = positive(hash(PARTICLE_SEED, 93, i)) % STORM_FALL
+            val fall = if (still) phase else ((step + phase) % STORM_FALL).toInt()
+            out += PlacedSprite(SkySprite.Raindrop, column, y + cloud.height + 1 + fall)
         }
     }
 
@@ -767,6 +862,9 @@ internal object SkyMotion {
     private const val CALM_STARS = 24
     private const val LIVELY_STARS = 40
     private const val TWILIGHT_STARS = 6
+
+    /** After a busy evening only a few dim stars (#101). */
+    private const val DIM_STARS = 8
     private const val STAR_BAND = 0.5f
 
     /** A star twinkles once in 16 to 40 steps, for 4 steps (8 if lively), so it changes at most every 4 steps. */
@@ -784,6 +882,18 @@ internal object SkyMotion {
     private const val MAX_CLOUDS = 5
     private const val CLOUD_BAND = 0.35f
 
+    /** The day's clouds (#101) by how busy the half hour was: clear, a few, cloudy, overcast. */
+    private val HABIT_CLOUDS = intArrayOf(0, 2, 3, MAX_CLOUDS)
+    private const val HABIT_GREY = 2
+    private const val HABIT_DARK = 3
+
+    /** The storm cloud (#101): in the upper 30 %, a pixel every 8 steps, 6 drops falling 10 pixels and round again. */
+    private const val STORM_BAND = 0.3f
+    private const val STORM_STEPS_PER_PIXEL = 8
+    private const val STORM_DROPS = 6
+    private const val STORM_FALL = 10
+    private const val STORM_EDGE = 2
+
     /** The clouds by number: one of each size first. */
     private val CLOUDS =
         arrayOf(
@@ -795,5 +905,6 @@ internal object SkyMotion {
         )
     private val FAR_TO_NEAR = arrayOf(SkySprite.SmallCloud, SkySprite.MediumCloud, SkySprite.LargeCloud)
     private const val MAX_SPRITES =
-        LIVELY_STARS + MAX_CLOUDS + TAIL + MAX_FLOCK + RAIN_DROPS + WEATHER_FLAKES + MAX_LEAVES + MAX_FIREFLIES + 6
+        LIVELY_STARS + MAX_CLOUDS + TAIL + MAX_FLOCK + RAIN_DROPS + WEATHER_FLAKES + MAX_LEAVES + MAX_FIREFLIES + 6 +
+            1 + STORM_DROPS
 }

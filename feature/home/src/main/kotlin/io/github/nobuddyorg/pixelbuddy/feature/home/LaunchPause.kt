@@ -79,9 +79,10 @@ internal class PendingLaunch(
 /**
  * The pause before [app] opens (#98): a calm screen over home with a pixel disc breathing around the app's [icon],
  * "Take a breath." and the [seconds] counting down. After them, "► Open" opens the app with [onOpen], from where
- * the icon is; nothing opens by itself. "◄ Cancel", Back and leaving home end it at any time with [onCancel]. With animations turned off or the
- * battery saver on, the disc stands still. TalkBack reads it as a pane and says once when the app can be opened,
- * not every second.
+ * the icon is; nothing opens by itself. "◄ Cancel" and Back end it at any time with [onCancel]: the app was let go.
+ * Leaving home ends it with [onLeave]: the screen went off or the user went elsewhere, which isn't letting the app go
+ * (#101). With animations turned off or the battery saver on, the disc stands still. TalkBack reads it as a pane and
+ * says once when the app can be opened, not every second.
  */
 @Composable
 internal fun LaunchPause(
@@ -91,6 +92,7 @@ internal fun LaunchPause(
     onOpen: (LaunchFrom?) -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    onLeave: () -> Unit = onCancel,
 ) {
     var left by remember(app) { mutableIntStateOf(seconds) }
     LaunchedEffect(app) {
@@ -106,9 +108,10 @@ internal fun LaunchPause(
     val radius = remember { mutableIntStateOf(if (still) Breath.STILL_BLOCKS else Breath.blocks(0)) }
     LaunchedEffect(still) { if (!still) breathe(radius) }
     val cancel by rememberUpdatedState(onCancel)
+    val leave by rememberUpdatedState(onLeave)
     BackHandler { cancel() }
     // Leaving home (screen off, another app) ends the pause: nothing waits while nobody looks.
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { cancel() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { leave() }
     val title = stringResource(R.string.home_pause_title, app.label)
     // Where the icon is, so the app can open out of it.
     var iconBounds by remember { mutableStateOf<IntRect?>(null) }
