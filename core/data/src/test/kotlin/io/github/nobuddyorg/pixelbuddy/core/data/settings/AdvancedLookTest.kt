@@ -34,10 +34,10 @@ class AdvancedLookTest {
         assertEquals(0.7f, look.infoScale)
         assertEquals(10, look.infoSp)
         assertEquals(56, look.iconDp)
-        assertEquals(18f, look.railSp)
+        assertEquals(30f, look.railSp)
         assertEquals(
             HomeLook(),
-            look.copy(clockHeightDp = 72, textScale = 1f, infoScale = 1f, iconDp = 48, railSp = 12f),
+            look.copy(clockHeightDp = 72, textScale = 1f, infoScale = 1f, iconDp = 48, railSp = 20f),
         )
     }
 
@@ -123,7 +123,7 @@ class AdvancedLookTest {
 
         val big = Appearance(advanced = huge).look
         assertEquals(
-            listOf(128, 32, 24, 80, 20, 64, 32, 40, 120, 64),
+            listOf(128, 32, 24, 80, 32, 64, 32, 40, 120, 64),
             listOf(
                 big.clockHeightDp,
                 big.textSp,

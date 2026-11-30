@@ -281,6 +281,14 @@ internal fun ClockPage(
         on = stringResource(R.string.toggle_on),
         off = stringResource(R.string.toggle_off),
     )
+    ToggleRow(
+        title = stringResource(R.string.rail_only_letters_with_apps),
+        subtitle = stringResource(R.string.rail_only_letters_with_apps_summary),
+        checked = appearance.railOnlyLettersWithApps,
+        onChange = { on -> update.appearance { it.copy(railOnlyLettersWithApps = on) } },
+        on = stringResource(R.string.toggle_on),
+        off = stringResource(R.string.toggle_off),
+    )
 }
 
 /** What a tap on a step's row does: [openAdvanced] while an [exact] value replaces the step (#110), else [next]. */

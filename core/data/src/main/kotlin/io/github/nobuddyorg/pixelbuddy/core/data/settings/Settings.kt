@@ -196,6 +196,8 @@ data class Appearance(
     val railSize: RailSize = RailSize.Medium,
     /** The alphabet rail's letters show only while it is touched. */
     val railOnlyWhileTouched: Boolean = false,
+    /** The alphabet rail leaves out letters without apps, like Niagara's; off: they show faded, as before. */
+    val railOnlyLettersWithApps: Boolean = false,
     val accent: Accent = Accent.Orange,
     /** Faint CRT scanlines over the sky. */
     val scanlines: Boolean = false,
@@ -301,8 +303,11 @@ data class AdvancedLook(
         /** Sizes the icon pipeline draws crisply; rows stay 48 dp touch targets with the smallest. */
         val ICON_DP: IntRange = 24..80
 
-        /** The 28 letters still fit the rail's height. */
-        val RAIL_SP: IntRange = 8..20
+        /**
+         * Up to letters larger than the largest step. The rail always fits: where its letters don't, they move lower,
+         * closer together and then shrink.
+         */
+        val RAIL_SP: IntRange = 8..32
 
         /** Never at the very edge (where gesture navigation's Back starts), never squeezing the names. */
         val SIDE_MARGIN_DP: IntRange = 8..64
@@ -484,15 +489,20 @@ enum class LastAppOutline(
 @Serializable
 enum class LastAppOutlineShape { Rounded, Square }
 
-/** Size of the alphabet rail's letters, in sp. Stored in the settings: don't rename. */
+/**
+ * Size of the alphabet rail's letters, in sp. [Medium] is about as big as Niagara's letters: capitals of about 15 dp in
+ * the pixel font (8 of its 11 pixels); [Small] is what [Medium] was before. From 400 to 640 dpi the steps are at
+ * least a font pixel apart, so each looks different once snapped to the font's grid, and [ExtraLarge] still fits the
+ * 28 letters below the clock on a Galaxy S24. Stored in the settings by name: don't rename, the values may change.
+ */
 @Serializable
 enum class RailSize(
     val sp: Float,
 ) {
-    Small(10f),
-    Medium(12f),
-    Large(15f),
-    ExtraLarge(18f),
+    Small(12f),
+    Medium(20f),
+    Large(25f),
+    ExtraLarge(30f),
 }
 
 /** Accent colours: section letters, highlights, buttons. All readable on the dark sky. */

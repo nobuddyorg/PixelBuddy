@@ -247,7 +247,9 @@
     <string name="last_app_outline_square">Eckig</string>
     <string name="rail_size">Buchstaben am Rand</string>
     <string name="rail_only_while_touched">Alphabet nur bei Berührung</string>
-    <string name="rail_only_while_touched_summary">Die Buchstaben bleiben verborgen, bis du den rechten Rand des Startbildschirms berührst</string>
+    <string name="rail_only_while_touched_summary">Die Buchstaben bleiben verborgen, bis du sie berührst, unten am rechten Rand des Startbildschirms</string>
+    <string name="rail_only_letters_with_apps">Nur Buchstaben mit Apps</string>
+    <string name="rail_only_letters_with_apps_summary">Buchstaben ohne Apps fallen weg, statt blass zu erscheinen</string>
     <string name="info_size">Schriftgröße unter der Uhr</string>
     <string name="favorite_labels">Namen der Favoriten</string>
     <string name="favorite_labels_summary">Aus: Auf dem Startbildschirm sind nur ihre Symbole zu sehen</string>

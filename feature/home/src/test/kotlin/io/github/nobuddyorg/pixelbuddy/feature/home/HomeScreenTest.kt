@@ -110,6 +110,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutlineShape
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TemperatureUnit
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
@@ -242,6 +243,9 @@ class HomeScreenTest {
     /** Replaces the moving sky's state while home shows, like going on at another step (#81). */
     private var skyState by mutableStateOf<MovingSkyState?>(null)
 
+    /** Replaces the rail's letter size while home shows, like a new size in the settings. */
+    private var railSp by mutableStateOf<Float?>(null)
+
     private fun show(
         apps: List<AppListEntry> = sampleApps,
         favorites: List<LauncherApp> = emptyList(),
@@ -264,6 +268,8 @@ class HomeScreenTest {
         onHideMedia: () -> Unit = {},
         movingSky: SkyScene? = null,
         movingSkyState: MovingSkyState = MovingSkyState(),
+        railLetterSp: Float = DEFAULT_LETTER_SP,
+        railOnlyLettersWithApps: Boolean = false,
     ) = compose.setContent {
         val view = LocalView.current
         SideEffect { composeView = view }
@@ -308,6 +314,8 @@ class HomeScreenTest {
                 moreResults = moreResults,
                 covered = covered,
                 movingSkyState = skyState ?: movingSkyState,
+                railLetterSp = railSp ?: railLetterSp,
+                railOnlyLettersWithApps = railOnlyLettersWithApps,
             )
         }
     }
@@ -1491,14 +1499,16 @@ class HomeScreenTest {
         val bar = Insets.of(0, 0, (48 * density).roundToInt(), 0)
         dispatchInsets(WindowInsetsCompat.Type.navigationBars(), bar, WindowInsetsCompat.Type.systemGestures() to bar)
 
-        // 4 dp from the bar; before, they kept 28 dp off it, as if a Back strip lay over home (#112).
+        // Their centres 30 dp from the bar, as from the screen edge; not 48 dp off it, as if a Back strip lay over home
+        // (#112).
         val rail = compose.onNodeWithContentDescription("Alphabet").fetchSemanticsNode().boundsInRoot
         val width =
             compose
                 .onRoot()
                 .fetchSemanticsNode()
                 .size.width
-        assertEquals(width - (48 + 4) * density, rail.right, 1f)
+        assertEquals(width - (48 + 10) * density, rail.right, 1f)
+        assertEquals(width - (48 + 30) * density, rail.center.x, 1f)
         // On the letters' outer half too, a touch selects on down: there is no Back to leave the touch to.
         val m =
             Offset(
@@ -1508,6 +1518,240 @@ class HomeScreenTest {
         compose.onRoot().performTouchInput { down(m) }
         railState("M")
         compose.onRoot().performTouchInput { up() }
+    }
+
+    // The letters in a block low by the edge, like Niagara's
+
+    private fun railBounds() = compose.onNodeWithContentDescription("Alphabet").fetchSemanticsNode().boundsInRoot
+
+    /** What TalkBack offers on the rail. */
+    private fun railActions() =
+        compose
+            .onNodeWithContentDescription("Alphabet")
+            .fetchSemanticsNode()
+            .config[SemanticsActions.CustomActions]
+            .map { it.label }
+
+    private fun screenHeight() =
+        compose
+            .onRoot()
+            .fetchSemanticsNode()
+            .size.height
+
+    /** The speech bubble beside the rail while it is dragged: [key] in it. */
+    private fun bubble(key: String) = compose.onNode(hasText(key) and !isHeading()).fetchSemanticsNode().boundsInRoot
+
+    /**
+     * How tall F's capital shows on the rail, in px: 8 of the font's 11 pixels, so 8 px per font pixel. Without an app
+     * with E or G, F's neighbours are faded: around it, only F is in the text colour. Its shadow is dark.
+     */
+    private fun railCapPx(): Int {
+        val rail = railBounds()
+        val pitch = rail.height / Rail.KEYS.size
+        val centre = rail.top + (Rail.KEYS.indexOf("F") + 0.5f) * pitch
+        val image = compose.onRoot().captureToImage().toPixelMap()
+        val columns = rail.left.toInt() until rail.right.toInt()
+        val rows =
+            ((centre - 2.5f * pitch).toInt()..(centre + 2.5f * pitch).toInt()).filter { y ->
+                columns.any { x -> image[x, y].let { it.red > 0.85f && it.green > 0.85f && it.blue > 0.85f } }
+            }
+        return rows.last() - rows.first() + 1
+    }
+
+    @Test
+    fun `the letters sit close together low by the edge, in the thumb's reach and above the search`() {
+        show(favorites = favorites)
+        val density = compose.density.density
+        val rail = railBounds()
+        val search = searchButton().fetchSemanticsNode().boundsInRoot
+        val width =
+            compose
+                .onRoot()
+                .fetchSemanticsNode()
+                .size.width
+
+        // 20 sp on the S24 are 55 px (5 px per font pixel): the entries sit that far apart, not spread over the height.
+        assertEquals(28 * 55f, rail.height, 1f)
+        // ★ starts below a quarter of the height; # ends 64 dp above home's bottom, clearly above ▲ Search.
+        assertTrue(rail.top > screenHeight() * 0.25f, "★ at ${rail.top}")
+        assertEquals(screenHeight() - 64 * density, rail.bottom, 1f)
+        assertTrue(rail.bottom < search.top - 8 * density, "# ends at ${rail.bottom}, the search at ${search.top}")
+        // Their centres 30 dp from the edge.
+        assertEquals(width - 30 * density, rail.center.x, 1f)
+    }
+
+    @Test
+    fun `above and below the letters the rail takes no touches, they are home's`() {
+        var settings = 0
+        show(favorites = favorites, onOpenSettings = { settings++ })
+        val density = compose.density.density
+        val rail = railBounds()
+        val above = Offset(rail.center.x, rail.top - 40 * density)
+        val below = Offset(rail.center.x, rail.bottom + 16 * density)
+
+        compose.onRoot().performTouchInput { click(above) }
+        compose.onRoot().performTouchInput { click(below) }
+        railState("Favorites")
+        backButton().assertDoesNotExist()
+        // A long press there is one on home's empty space.
+        compose.onRoot().performTouchInput { longClick(above) }
+        assertEquals(1, settings)
+    }
+
+    @Test
+    fun `a drag that leaves the letters above or below stays on the first or last entry`() {
+        show(favorites = favorites)
+        val density = compose.density.density
+        val rail = railBounds()
+        val pitch = rail.height / Rail.KEYS.size
+
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput {
+            down(Offset(centerX, railY("M")))
+            moveTo(Offset(centerX, -120 * density))
+        }
+        railState("Favorites")
+        // The bubble stays by ★, not up by the finger over the favorites.
+        assertEquals(rail.top + pitch / 2, bubble("★").center.y, 2f)
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput {
+            moveTo(Offset(centerX, railY("F")))
+        }
+        railState("F")
+        assertEquals(rail.top + (Rail.KEYS.indexOf("F") + 0.5f) * pitch, bubble("F").center.y, 2f)
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput {
+            moveTo(Offset(centerX, height + 40 * density))
+        }
+        assertEquals(rail.bottom - pitch / 2, bubble("#").center.y, 2f)
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput { up() }
+
+        railState("#")
+        compose.onNode(hasText("#") and isHeading()).assertIsDisplayed()
+    }
+
+    @Test
+    fun `with animations turned off the bubble shows by the letters, which neither grow nor bend`() {
+        Settings.Global.putFloat(
+            compose.activity.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            0f,
+        )
+        show(favorites = favorites)
+        val density = compose.density.density
+        val rail = railBounds()
+
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput { down(Offset(centerX, railY("M"))) }
+
+        // 64 dp wide, 12 dp and half a letter (55 px) left of the letters' column: not as far as where grown letters
+        // would be.
+        val bubble = bubble("M")
+        assertEquals(rail.left - (12 + 32) * density - 55 / 2f, bubble.center.x, 2f)
+        assertEquals(rail.top + (Rail.KEYS.indexOf("M") + 0.5f) * rail.height / Rail.KEYS.size, bubble.center.y, 2f)
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput { up() }
+    }
+
+    @Test
+    fun `below the clock each rail size shows letters of a size of its own`() {
+        show(favorites = favorites)
+        val density = compose.density.density
+
+        val caps =
+            RailSize.entries.map { size ->
+                railSp = size.sp
+                compose.waitForIdle()
+                railCapPx()
+            }
+
+        // 3, 5, 6 and 7 px per font pixel. Large and Extra large don't fit 64 dp above the end: instead of shrinking to
+        // the same size, their entries move closer, and Extra large also moves down beside ▲ Search.
+        assertEquals(listOf(3, 5, 6, 7).map { it * 8 }, caps)
+        val rail = railBounds()
+        val clock = compose.onNodeWithContentDescription("21:45").fetchSemanticsNode().boundsInRoot
+        assertTrue(rail.top > clock.bottom, "★ at ${rail.top}, the clock ends at ${clock.bottom}")
+        assertTrue(rail.bottom <= screenHeight() - 8 * density + 1, "# ends at ${rail.bottom}")
+        compose.onRoot().captureRoboImage("HomeScreen_rail_extra_large_clock.png")
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-420dpi")
+    fun `held sideways the letters keep a readable size and move closer together`() {
+        show(favorites = favorites)
+        val density = compose.density.density
+        val rail = railBounds()
+        val clock = compose.onNodeWithContentDescription("21:45").fetchSemanticsNode().boundsInRoot
+
+        // At least 12 sp, the old rail's size: 3 px per font pixel. The 28 entries fit between the clock and the end.
+        assertTrue(railCapPx() >= 3 * 8, "capitals ${railCapPx()} px tall")
+        assertTrue(rail.top > clock.bottom, "★ at ${rail.top}, the clock ends at ${clock.bottom}")
+        assertTrue(rail.bottom <= screenHeight() - 8 * density + 1, "# ends at ${rail.bottom}")
+        tapRail("S")
+        railState("S")
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h693dp-560dpi")
+    fun `the largest letters fit a small screen with the largest display size, lower, closer together and smaller`() {
+        show(favorites = favorites, railLetterSp = RailSize.ExtraLarge.sp)
+        val density = compose.density.density
+        val rail = railBounds()
+        val clock = compose.onNodeWithContentDescription("21:45").fetchSemanticsNode().boundsInRoot
+        val search = searchButton().fetchSemanticsNode().boundsInRoot
+
+        // 30 sp would be 110 px (10 px per font pixel), 3080 px for the 28 entries: the block moves down beside
+        // ▲ Search, in a column of its own, its entries closer and its letters smaller.
+        assertTrue(rail.height < 28 * 110, "${rail.height}")
+        assertTrue(railCapPx() < 10 * 8, "capitals ${railCapPx()} px tall")
+        assertTrue(rail.top > clock.bottom, "★ at ${rail.top}, the clock ends at ${clock.bottom}")
+        assertTrue(rail.bottom <= screenHeight() - 8 * density + 1, "# ends at ${rail.bottom}")
+        assertTrue(search.right <= rail.left + 4 * density + 1, "the search ends at ${search.right}")
+        tapRail("S")
+        railState("S")
+        compose.onRoot().captureRoboImage("HomeScreen_rail_extra_large_small_screen.png")
+    }
+
+    @Test
+    fun `with only letters with apps the others are left out, and the block is shorter and as low as before`() {
+        show(favorites = favorites, railOnlyLettersWithApps = true)
+        val density = compose.density.density
+        val shown = listOf(Rail.FAVORITES, "A", "F", "M", "P", "S", "T", "#")
+        val rail = railBounds()
+
+        assertEquals(shown.size * 55f, rail.height, 1f)
+        assertEquals(screenHeight() - 64 * density, rail.bottom, 1f)
+        // TalkBack offers the same letters as without the option.
+        assertEquals(listOf("Favorites") + shown.drop(1).map { "Apps with $it" }, railActions())
+        compose.onRoot().captureRoboImage("HomeScreen_rail_letters_with_apps.png")
+
+        // Each entry is where it shows: M is the fourth.
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput {
+            click(Offset(centerX, (shown.indexOf("M") + 0.5f) * height / shown.size))
+        }
+        railState("M")
+        compose.onNode(hasText("M") and isHeading()).assertIsDisplayed()
+    }
+
+    @Test
+    fun `with only letters with apps the rail follows apps that come and go`() {
+        var apps by mutableStateOf(sampleApps)
+        compose.setContent {
+            HomeScreen(
+                home = HomeApps(favorites, apps),
+                onAppClick = { _, _ -> },
+                onAppAction = {},
+                onOpenSettings = {},
+                railOnlyLettersWithApps = true,
+            )
+        }
+        // S is the sixth of ★, A, F, M, P, S, T and #.
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput { click(Offset(centerX, height * 5.5f / 8)) }
+        railState("S")
+        assertEquals(8, railActions().size)
+
+        // An app with B comes, 1Password goes: B shows, # doesn't; S stays selected.
+        apps =
+            AppSorter(Locale.GERMANY).sort(sampleApps.map { it.app }.filter { it.label != "1Password" } + app("Bahn"))
+        compose.waitForIdle()
+
+        assertEquals(listOf("Favorites") + "ABFMPST".map { "Apps with $it" }, railActions())
+        railState("S")
     }
 
     // The keyboard and home (#85)
@@ -2962,7 +3206,7 @@ class HomeScreenTest {
                     onAppAction = {},
                     onOpenSettings = {},
                     icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
-                    railLetterSp = 18f,
+                    railLetterSp = RailSize.ExtraLarge.sp,
                 )
             }
         }

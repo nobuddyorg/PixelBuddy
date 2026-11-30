@@ -15,6 +15,7 @@ import org.junit.Test
 import java.io.ByteArrayOutputStream
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SettingsSerializerTest {
@@ -247,6 +248,39 @@ class SettingsSerializerTest {
             // A shape from a newer version is the default one.
             val newer = serializer.read("""{"version":1,"appearance":{"lastAppOutlineShape":"Hexagon"}}""")
             assertEquals(LastAppOutlineShape.Rounded, newer.appearance.lastAppOutlineShape)
+        }
+
+    @Test
+    fun `the rail shows every letter by default, also in files from before it could leave some out`() =
+        runTest {
+            val serializer = SettingsSerializer()
+            val old = serializer.read("""{"version":1,"appearance":{"railOnlyWhileTouched":true}}""")
+            assertFalse(old.appearance.railOnlyLettersWithApps)
+            assertFalse(Appearance().railOnlyLettersWithApps)
+
+            val settings = Settings(appearance = Appearance(railOnlyLettersWithApps = true))
+            val json = serializer.write(settings)
+
+            assertTrue(""""railOnlyLettersWithApps":true""" in json, json)
+            assertEquals(settings, serializer.read(json))
+        }
+
+    @Test
+    fun `rail sizes are stored by name, so a new size per step reaches old files`() =
+        runTest {
+            val serializer = SettingsSerializer()
+            val settings = Settings(appearance = Appearance(railSize = RailSize.Small))
+
+            assertTrue(""""railSize":"Small"""" in serializer.write(settings))
+            // The step a file names has today's size: Medium grew to Niagara's size, Small is the old Medium.
+            val old = serializer.read("""{"version":1,"appearance":{"railSize":"Medium"}}""")
+            assertEquals(20f, old.appearance.look.railSp)
+            assertEquals(
+                12f,
+                serializer
+                    .read(serializer.write(settings))
+                    .appearance.look.railSp,
+            )
         }
 
     @Test

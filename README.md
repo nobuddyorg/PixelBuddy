@@ -50,8 +50,9 @@ as they are. It only replaces the look of the home screen and the app list, and 
 
 ## Features
 
-- **Home:** big pixel clock, date, battery as an HP bar and optional weather; your favorite apps; an alphabet rail
-  by the screen edge to jump to any app, with a small vibration per letter.
+- **Home:** big pixel clock, date, battery as an HP bar and optional weather; your favorite apps; a compact alphabet
+  low by the screen edge, where your thumb is, to jump to any app, with a small vibration per letter. It can leave out
+  the letters without apps.
 - **Search:** swipe up and type. Finds apps, their shortcuts, settings pages and, if you allow it, contacts; it
   forgives missing accents and matches word starts and initials (`wa` → WhatsApp). Nothing found? It searches the
   web instead. Prefer scrolling? Any gesture can open the list of all apps, A to Z, instead.
@@ -146,7 +147,7 @@ The most important gestures:
 |---|---|
 | Tap an app | Opens it |
 | Long-press an app | Its newest notification and shortcuts (e.g. "New message"), favorite, move, edit icon, rename, pause before opening, hide, app info, uninstall |
-| Tap or drag the alphabet rail | All apps, at that letter (◄ Back returns) |
+| Tap or drag the alphabet rail (low on the right) | All apps, at that letter (◄ Back returns) |
 | Swipe up / ▲ Search | Search, rising with your finger; a light tick tells you that letting go opens it. Enter opens the top match, or searches the web when no app matches |
 | Swipe down | Notifications |
 | **Long-press empty space** | **Settings** (the search at the top finds any setting) |
@@ -173,6 +174,7 @@ The most important gestures:
 | A pixel countdown below the date | Focus mode is on: the apps you chose are hidden, greyed out or ask first until it ends. Started for 25 min to 4 h, or by up to three weekday schedules (opt-in, Settings → Focus mode) |
 | Tap the focus countdown | End focus early, after a 10-second wait you can still call off; long-press it for its settings |
 | The sky | Pixel clouds drift, stars twinkle and the moon shows its real phase. Lively, now and then a shooting star, a satellite or an aurora at night, birds and a balloon, blimp or paper plane by day, and a rare UFO that zips away when you tap it; with the weather on, its rain, snow, lightning, fog or a rainbow; and the season's leaves, snowflakes or fireflies. Each can be turned off. Only while you look at home (opt-in, Settings → Colours & effects) |
+| The alphabet | Its letters' size, only while touched, and only the letters with apps (Settings → Clock & typography) |
 | Sizes, gaps and text colours | Exact to the dp: clock, text, icons, alphabet, margins and gaps, and the colours of the text and the clock (opt-in, Settings → Advanced) |
 
 Each swipe (up, down, left, right), the double tap and the long press can open the search, the list of all apps, the

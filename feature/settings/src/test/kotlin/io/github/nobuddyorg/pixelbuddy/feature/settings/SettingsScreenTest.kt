@@ -670,6 +670,42 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `the alphabet can leave out letters without apps, off by default`() {
+        showRoute()
+        searchField.performTextInput("letters with apps")
+        compose.onNodeWithText("Only letters with apps").performClick()
+
+        // On the page with the other alphabet settings.
+        compose.onNodeWithText("Alphabet only while touched").assertExists()
+        compose
+            .onNodeWithText("Letters without apps are left out instead of faded")
+            .performScrollTo()
+            .assertIsDisplayed()
+        assertFalse(settings.value.appearance.railOnlyLettersWithApps)
+        compose.onNodeWithText("Only letters with apps").performClick()
+        assertTrue(settings.value.appearance.railOnlyLettersWithApps)
+        compose.onNodeWithText("Only letters with apps").performClick()
+        assertFalse(settings.value.appearance.railOnlyLettersWithApps)
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `screenshot the alphabet's options in German`() {
+        showPage(
+            SettingsPage.Clock,
+            sampleState.copy(
+                settings =
+                    sampleState.settings.copy(
+                        appearance = sampleState.settings.appearance.copy(railOnlyLettersWithApps = true),
+                    ),
+            ),
+        )
+        compose.onNodeWithText("Nur Buchstaben mit Apps").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Buchstaben ohne Apps fallen weg, statt blass zu erscheinen").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("Settings_de_Clock_rail.png")
+    }
+
+    @Test
     fun `the last started app's outline can be coloured or turned off`() {
         settings.value = Settings(appearance = Appearance(lastApp = LastAppPlacement.Bottom))
         showRoute()

@@ -3,6 +3,8 @@ package io.github.nobuddyorg.pixelbuddy.feature.home
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PIXEL_FONT_GRID_PX
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.snapToPixelGrid
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -14,6 +16,19 @@ internal data class RailEntry(
     val key: String,
     val active: Boolean,
 )
+
+/**
+ * Where the rail's entries are ([Rail.block]): [count] entries [pitch] px apart from [top], in px from the rail's top,
+ * with letters [letterPx] in size.
+ */
+internal data class RailBlock(
+    val top: Int,
+    val pitch: Int,
+    val count: Int,
+    val letterPx: Int,
+) {
+    val height: Int get() = pitch * count
+}
 
 /** What a touch that started beside the letters, in the back-swipe strip by the screen edge, turned into (#84). */
 internal enum class EdgeMove {
@@ -30,10 +45,20 @@ internal object Rail {
 
     val KEYS: List<String> = listOf(FAVORITES) + ('A'..'Z').map(Char::toString) + AppSorter.OTHER_SECTION
 
-    /** All entries; letters without apps are inactive. */
-    fun entries(sections: Set<String>): List<RailEntry> = KEYS.map { RailEntry(it, it == FAVORITES || it in sections) }
+    /**
+     * The entries for apps in [sections]: letters without apps are inactive, or left out [onlyWithApps], like
+     * Niagara's; # too while every app starts with a letter. ★ always stays.
+     */
+    fun entries(
+        sections: Set<String>,
+        onlyWithApps: Boolean = false,
+    ): List<RailEntry> =
+        KEYS.map { RailEntry(it, it == FAVORITES || it in sections) }.filter { it.active || !onlyWithApps }
 
-    /** The entry under [y] on a rail of [height] with [count] equal cells, clamped to the rail. */
+    /**
+     * The entry under [y] in a block [height] px tall of [count] equal cells, clamped to it: a drag that leaves the
+     * block above or below stays on its first or last entry.
+     */
     fun indexAt(
         y: Float,
         height: Float,
@@ -77,6 +102,83 @@ internal object Rail {
         }
 
     /**
+     * Where [count] entries go on a rail [height] px tall, with letters [letterPx] in size (a multiple of [grid], the
+     * pixel font's grid). Like Niagara's letters, they don't spread over the whole height: they sit one letter size
+     * apart, so the capitals (8 of the font's 11 pixels) nearly touch, in a block that ends [bottomGap] above the
+     * rail's end, low where the thumb reaches. The rail above it stays free.
+     *
+     * Where that block doesn't fit below [topGap], the entries first move closer, down to touching (a capital and its
+     * one-pixel shadow), so the block stays where the thumb reaches. Then it moves down into the bottom gap, as far as
+     * [topGap] from the end: the letters have a column of their own, beside ▲ Search, so that space is theirs. Only
+     * then do the letters shrink, a font pixel at a time, so they stay crisp and each size looks different for as long
+     * as it can. They never get smaller than [minLetterPx] (also a multiple of [grid]), or than [letterPx] if that is
+     * smaller: from there, as on a phone held sideways, the entries move closer still and the letters overlap a
+     * little, like on the old rail spread over the height. Crowded, but readable.
+     */
+    fun block(
+        height: Int,
+        count: Int,
+        letterPx: Int,
+        minLetterPx: Int,
+        topGap: Int,
+        bottomGap: Int,
+        grid: Int = PIXEL_FONT_GRID_PX,
+    ): RailBlock {
+        // With the whole bottom gap, and with the bottom gap down to the top one.
+        val space = height - topGap - bottomGap
+        val most = (height - 2 * topGap).coerceAtLeast(0)
+        val floor = minOf(letterPx, minLetterPx).coerceAtLeast(grid)
+        var size = letterPx.coerceAtLeast(grid)
+        while (size > floor && count * touching(size, grid) > most) size -= grid
+        // A letter size apart; else closer, above the whole bottom gap; else touching, in less of it; else closer.
+        val pitch =
+            if (count > 0) {
+                minOf(size, maxOf(space / count, minOf(touching(size, grid), most / count))).coerceAtLeast(1)
+            } else {
+                size
+            }
+        val blockHeight = pitch * count
+        // As low as the bottom gap lets it; where that is too low, right below the top gap.
+        val top = maxOf(minOf(topGap, height - blockHeight), height - bottomGap - blockHeight).coerceAtLeast(0)
+        return RailBlock(top, pitch, count.coerceAtLeast(0), size)
+    }
+
+    /** The pitch at which letters of [size] touch: a capital and its shadow, one font pixel below it. */
+    private fun touching(
+        size: Int,
+        grid: Int,
+    ): Int = size / grid * (CAP_PIXELS + 1)
+
+    /** The letters' size on screen in px for [sp]: on the pixel font's grid, like all pixel text ([snapToPixelGrid]). */
+    fun letterPx(
+        sp: Float,
+        density: Float,
+        fontScale: Float,
+    ): Int = (snapToPixelGrid(sp, density, fontScale) * density * fontScale).roundToInt()
+
+    /** Between the rail's top and its block at least: a little room under the header. */
+    val TOP_GAP: Dp = 8.dp
+
+    /**
+     * Between the block's last entry and home's bottom: above ▲ Search (48 dp) and still where the thumb reaches.
+     * Niagara's letters end about 9 % of the screen above its bottom edge; this and the navigation bar come close.
+     * A block that needs the room takes it, down to [TOP_GAP] ([block]).
+     */
+    val BOTTOM_GAP: Dp = 64.dp
+
+    /** How tall the pixel font's capitals are, in its pixels (Departure Mono: 400 of 550 units, 11 pixels). */
+    private const val CAP_PIXELS = 8
+
+    /**
+     * How far (px, to the left) each step of the wave moves the letters, for letters [letterPx] in size: one and a half
+     * letters. At the block's tight pitch the grown letters reach into each other's height, so each sits that much
+     * further left than the smaller one next to it, clear of it and its shadow.
+     */
+    fun waveShift(letterPx: Int): Float = letterPx * WAVE_SHIFT
+
+    private const val WAVE_SHIFT = 1.5f
+
+    /**
      * How far from home's edge the letters end, with the system's Back strip [backStrip] wide over home there (#112):
      * their centres on the strip's inner edge, so half of each letter reaches into it and the letters sit by the edge,
      * but never closer than [MIN_INSET]. The strip is 0 wherever none lies over home, as with 3-button navigation. A
@@ -89,8 +191,8 @@ internal object Rail {
     /** The width of the letters' column. */
     val WIDTH: Dp = 40.dp
 
-    /** The letters keep at least this far from home's edge. */
-    val MIN_INSET: Dp = 4.dp
+    /** The letters keep at least this far from home's edge: their centres 30 dp in, like Niagara's. */
+    val MIN_INSET: Dp = 10.dp
 
     /** How many cells above and below the finger the rail bends. */
     const val BEND_CELLS = 6f
