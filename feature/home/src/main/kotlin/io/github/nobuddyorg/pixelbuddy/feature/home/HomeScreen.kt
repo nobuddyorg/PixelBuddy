@@ -164,9 +164,11 @@ internal const val ALL_APPS = "all"
  * the letters, the rail has ■ for them. A typed search finds them by name, before the shortcuts, and opens one in the
  * list of all apps; the apps it finds say which group they are in.
  * The day on the sky ([skyHabit], #101) decides the clouds, the stars and a storm cloud of the theme's moving sky,
- * or of its still layer when only the day is on the sky. The [pet] (#94) sits at the start of the row with
- * "▲ Search", under the favorites' icons, and the button stays centred where it is; only on the favorites, not while
- * they are reordered.
+ * or of its still layer when only the day is on the sky. With [onSkyTap], a tap on empty sky on the favorites opens
+ * "Your day" (not while they are reordered or something lies over home; the saucer still takes its tap first), and
+ * TalkBack offers it as an action; elsewhere such a tap goes back to the favorites, as always. The [pet] (#94) sits at
+ * the start of the row with "▲ Search", under the favorites' icons, and the button stays centred where it is; only on
+ * the favorites, not while they are reordered.
  */
 @Composable
 fun HomeScreen(
@@ -250,11 +252,14 @@ fun HomeScreen(
     skyHabit: SkyHabit? = null,
     /** The pixel pet (#94); null for none. */
     pet: (@Composable () -> Unit)? = null,
+    /** Opens "Your day" (#101); null: a tap on empty sky does what it always did. */
+    onSkyTap: (() -> Unit)? = null,
 ) {
     val title = stringResource(R.string.home_screen_title)
     val openSettingsLabel = stringResource(R.string.home_open_settings)
     val lockLabel = stringResource(R.string.home_lock_screen)
     val searchLabel = stringResource(R.string.home_search)
+    val dayLabel = stringResource(R.string.home_your_day)
     val openSettings by rememberUpdatedState(onOpenSettings)
     // Rail.FAVORITES, ALL_APPS or SEARCH; Home (a new resetKey) goes back to the favorites.
     var view by rememberSaveable(resetKey) { mutableStateOf(Rail.FAVORITES) }
@@ -557,6 +562,13 @@ fun HomeScreen(
             )
         }
     }
+    // A tap on empty sky: "Your day" on the favorites, if chosen (#101), not while they are reordered or a menu, a
+    // dialog or the pause lies over home; otherwise back to the favorites, as always.
+    val skyTap by rememberUpdatedState {
+        val day = onSkyTap
+        val free = view == Rail.FAVORITES && !reordering && !covered && menuRow == null && renaming == null
+        if (day != null && free) day() else view = Rail.FAVORITES
+    }
 
     Box(
         modifier =
@@ -566,7 +578,7 @@ fun HomeScreen(
                 .pointerInput(hasDoubleTap, movingSkyState) {
                     detectTapGestures(
                         // The moving sky's saucer is the one thing in the sky a tap can catch (#81).
-                        onTap = { if (!movingSkyState.tap(it)) view = Rail.FAVORITES },
+                        onTap = { if (!movingSkyState.tap(it)) skyTap() },
                         onDoubleTap = if (hasDoubleTap) ({ doubleTap() }) else null,
                         onLongPress = { longPress() },
                     )
@@ -593,6 +605,15 @@ fun HomeScreen(
                                 add(
                                     CustomAccessibilityAction(searchLabel) {
                                         view = SEARCH
+                                        true
+                                    },
+                                )
+                            }
+                            // Empty sky can't be found with TalkBack (#101).
+                            if (onSkyTap != null) {
+                                add(
+                                    CustomAccessibilityAction(dayLabel) {
+                                        onSkyTap()
                                         true
                                     },
                                 )

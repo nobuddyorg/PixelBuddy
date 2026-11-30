@@ -59,6 +59,13 @@ data class SkyScene(
     internal val overcast: Boolean
         get() = weather != null && weather !in OPEN_SKY
 
+    /**
+     * Whether stars can show at all: not by day, and not under [overcast] weather. "Your day" asks this too, so it
+     * only says the stars are out where the sky draws them (#101).
+     */
+    val starsCanShow: Boolean
+        get() = time != SkyTime.Day && !overcast
+
     /** Rain, showers, a thunderstorm or snow: no birds or passers-by, no leaves or fireflies. */
     internal val precipitation: Boolean
         get() = weather in PRECIPITATION

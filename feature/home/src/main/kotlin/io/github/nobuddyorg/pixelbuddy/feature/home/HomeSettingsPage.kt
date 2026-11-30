@@ -1,8 +1,8 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
 /**
- * Settings pages home opens directly (#105): a long press on what they set, and the access hints (#100, #97). The
- * app knows which settings page each one is; a long press on empty space opens the settings as always.
+ * Settings pages home opens directly (#105): a long press on what they set, the access hints (#100, #97) and "Your
+ * day" (#101). The app knows which settings page each one is; a long press on empty space opens the settings as always.
  */
 enum class HomeSettingsPage {
     /** Clock & typography, from the clock. */
@@ -25,4 +25,7 @@ enum class HomeSettingsPage {
 
     /** Cartridges (#102), from the slot under the date. */
     Cartridges,
+
+    /** The pixel world (#101), from "Your day". */
+    World,
 }

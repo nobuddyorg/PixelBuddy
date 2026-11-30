@@ -10,6 +10,11 @@
 PixelBuddy is a free, open-source Android launcher: a pixel clock, your battery as a game-style HP bar, a dithered
 sunset sky and every app icon redrawn in pixels or neon lines. No ads, no tracking, no accounts.
 
+If you like, home becomes a calm pixel world that gets quieter the less you use your phone. Clouds drift over the sky
+and gather while you use apps, clear when you put the phone down, and the stars come out after a calm evening. A small
+pixel pet naps when it's calm. It is all off until you turn it on, shows numbers only if you ask for them, and what it
+reads stays on your phone.
+
 <p>
   <img src="docs/screenshots/home.png" width="200" alt="Home: pixel clock, date, battery HP bar, weather, pixelated favorites on the dithered sky, alphabet rail">
   <img src="docs/screenshots/home-neon.png" width="200" alt="The same home with the icons drawn as neon lines">
@@ -71,8 +76,9 @@ as they are. It only replaces the look of the home screen and the app list, and 
   in. A small pixel pet sits next to the search: it sleeps at night, snacks while the phone charges, gets tired on a
   low battery and says hello when you tap it. If you like, the sky also reacts to your day: clouds gather while you use
   your phone and clear when you put it down, the stars come out after a calm evening, and a storm cloud hints that a
-  time limit is near; the pet naps when it's calm. No numbers, no streaks, nothing leaves the phone; one switch turns
-  the whole world off.
+  time limit is near; the pet naps when it's calm. The sky is the feedback: numbers only if you choose *Details on
+  tap*, then a tap on empty sky shows your day. Everything is worked out on the phone and nothing leaves it; one switch
+  turns the whole world off.
 - **For tinkerers:** Settings → Advanced sets the clock, text, icon and alphabet sizes to the exact dp or sp, the
   margins and gaps, and the colours of the text and the clock, from colours that stay readable on every sky. Each
   value is automatic until you set it, so nothing changes otherwise.
@@ -92,6 +98,10 @@ as they are. It only replaces the look of the home screen and the app list, and 
   say what it reads and ask you first. Details in [PRIVACY.md](PRIVACY.md).
 - **Light on the battery:** no background work, no services running when you don't look at it.
 - **Accessible:** TalkBack labels, large touch targets, tested with large fonts and display sizes.
+
+<img src="core/design-system/src/test/screenshots/MovingSky_habits.png" width="400" alt="Four pixel skies: calm and clear, busy and cloudy, a storm cloud when a time limit is near, a starry night after a calm evening">
+
+<sub>Rendered by the app's own sky code in the screenshot tests.</sub>
 
 ## Install
 
@@ -196,6 +206,7 @@ The most important gestures:
 | The sky | Pixel clouds drift, stars twinkle and the moon shows its real phase. Lively, now and then a shooting star, a satellite or an aurora at night, birds and a balloon, blimp or paper plane by day, and a rare UFO that zips away when you tap it; with the weather on, its rain, snow, lightning, fog or a rainbow; and the season's leaves, snowflakes or fireflies. Each can be turned off. Only while you look at home (opt-in, Settings → Pixel world) |
 | Tap the pixel pet (next to ▲ Search) | It says hello: two little hops and a heart, with its name if it has one. It sleeps at night, snacks while the phone charges and gets tired on a low battery; it holds still without animations or in battery saver (opt-in, Settings → Pixel world) |
 | Clouds gather, stars come out | The sky reacts to your day: more and greyer clouds the more you used apps in the last half hour (fewer during focus mode, and for a while after you let an app go at the pause), stars after a calm evening, a storm cloud while a time limit is near, one light cloud past your daily goal. Also without the moving sky, as a still picture (opt-in with usage access, Settings → Pixel world) |
+| Tap empty sky | *Your day*: what the sky says, today's time in apps, the last hour, the unlocks and your daily goal; the numbers the sky is drawn from, nothing more is read or kept (opt-in, *Details on tap* in Settings → Pixel world) |
 | The alphabet | Its letters' size, only while touched (on home; the list of all apps always shows them), and only the letters with apps (Settings → Clock & typography) |
 | Sizes, gaps and text colours | Exact to the dp: clock, text, icons, alphabet, margins and gaps, and the colours of the text and the clock (opt-in, Settings → Advanced) |
 

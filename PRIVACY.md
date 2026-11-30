@@ -192,9 +192,12 @@ on and then allow the access in Android's settings.
   It turns that into the sky's clouds, stars and storm cloud, and the pixel pet's mood, on the spot and forgets it; no
   app names are kept. If you choose *Notifications add clouds*, it also counts the notifications that have a dot (only
   while the dots are on); their content isn't read for this.
+- With *Details on tap* (Settings → Pixel world, off by default), a tap on empty sky on home shows *Your day*: today's
+  time in apps, the last hour, the unlocks and your daily goal. These are the numbers of that same read: nothing more is
+  read for them, and they are only on screen while the panel is open.
 - Nothing is stored, logged, backed up, exported or sent; the times are only on screen, and the pixel world shows no
-  numbers at all. Your limits and the pixel world's choices are settings like the others (in Android's backup and in
-  exports).
+  numbers unless you choose *Details on tap*. Your limits and the pixel world's choices are settings like the others (in
+  Android's backup and in exports).
 - PixelBuddy can't give the access back by itself. With time limits and *Reacts to your day* off (or the whole pixel
   world off) it reads nothing, and you can revoke the access in Android's settings at any time (the Time limits page
   opens them).

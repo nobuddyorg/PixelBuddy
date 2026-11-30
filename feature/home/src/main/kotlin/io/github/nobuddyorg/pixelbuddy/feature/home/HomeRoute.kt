@@ -111,7 +111,8 @@ import java.time.ZoneId
  * on; one kept shut or called off at a question or the pause doesn't. While the pixel world reacts to the day (#101),
  * home reads the recent use of the phone when it shows and every few minutes while it does, and turns it, a focus, a
  * limit that is near, an app let go at the pause and, if chosen, the notifications with a dot into the day on the sky,
- * and into the mood of the pixel pet (#94), which lives in the pixel world and shows only while that is on.
+ * and into the mood of the pixel pet (#94), which lives in the pixel world and shows only while that is on. If chosen,
+ * a tap on empty sky shows "Your day", the numbers of that same read, nothing more.
  */
 @Composable
 fun HomeRoute(
@@ -314,6 +315,9 @@ fun HomeRoute(
             homeWorld(world, phoneUse, tick, focus != null, limitNear, mindfulAt, dots, zone())
         }
     }
+    // "Your day" on a tap on empty sky, if chosen (#101): what the sky is drawn from; Home ends it.
+    var dayOpen by remember(resetKey) { mutableStateOf(false) }
+    val details = world?.takeIf { it.showsDetails }
 
     /**
      * The one way home opens an app, also one a gesture opens (#96), its shortcuts (#17) and its notification from
@@ -660,7 +664,8 @@ fun HomeRoute(
             },
             launchPauses = launchPause.apps,
             limits = limits.states,
-            covered = pausing != null || asking != null || limitAsking != null,
+            // Like the questions, "Your day" lies over home (#101): the sky holds still behind it.
+            covered = pausing != null || asking != null || limitAsking != null || (dayOpen && details != null),
             paused = paused,
             favoritesPaused = hides && shown.favorites.isEmpty() && home.favorites.isNotEmpty(),
             closeSearch = closeSearch,
@@ -676,6 +681,7 @@ fun HomeRoute(
                 } else {
                     null
                 },
+            onSkyTap = if (details != null) ({ dayOpen = true }) else null,
         )
         pausing?.let { launch ->
             LaunchPause(
@@ -716,6 +722,20 @@ fun HomeRoute(
                     limit.open()
                 },
                 onDismiss = { limitAsking = null },
+            )
+        }
+        if (dayOpen && details != null) {
+            // The stars only where the sky draws them: not by day, not under overcast weather.
+            val stars = PixelBuddyTheme.style.movingSky?.starsCanShow == true
+            // Asked once as it opens, so a missing access is said; nothing is read for it.
+            val accessMissing = remember { appUsage?.hasAccess() == false }
+            YourDayDialog(
+                day = YourDay.of(phoneUse, worldState, details.goal, focus != null, stars, accessMissing, zone()),
+                onOpenSettings = {
+                    dayOpen = false
+                    onOpenSettingsAt(HomeSettingsPage.World)
+                },
+                onDismiss = { dayOpen = false },
             )
         }
     }

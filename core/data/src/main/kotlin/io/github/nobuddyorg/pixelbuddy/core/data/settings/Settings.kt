@@ -753,12 +753,20 @@ data class WorldSettings(
     val goalMinutes: Int = DEFAULT_GOAL,
     /** Notifications with a dot bring clouds too; counted only while the dots are on (#24). Off until chosen. */
     val notifications: Boolean = false,
+    /**
+     * A tap on empty sky on home shows "Your day": the numbers the sky is drawn from. Off until chosen: by default the
+     * sky is the only feedback, no numbers.
+     */
+    val details: Boolean = false,
 ) {
     /** The goal, brought into [MIN_GOAL] to [MAX_GOAL] minutes, so a damaged file can't break home. */
     val goal: Duration get() = Duration.ofMinutes(goalMinutes.coerceIn(MIN_GOAL, MAX_GOAL).toLong())
 
     /** The sky reacts to the day right now: the world is on and so is its reaction. */
     val reacts: Boolean get() = enabled && habits
+
+    /** A tap on empty sky shows "Your day" right now: only while the sky reacts, since it shows what that reads. */
+    val showsDetails: Boolean get() = reacts && details
 
     companion object {
         const val DEFAULT_GOAL: Int = 120

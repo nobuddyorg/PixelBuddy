@@ -125,10 +125,9 @@ internal object SkyMotion {
             val habit = scene.habit
             if ((scene.clouds || habit != null) && cloudCount(scene) > 0) add(SkyElement.Clouds)
             if (habit?.storm == true) add(SkyElement.StormCloud)
-            val open = !scene.overcast
-            val clear = scene.nightSky && open
+            val clear = scene.nightSky && !scene.overcast
             // At dawn and dusk a few dim stars, but no moon.
-            if ((clear || (open && habit?.starry == true)) && scene.time != SkyTime.Day) add(SkyElement.Stars)
+            if ((scene.nightSky || habit?.starry == true) && scene.starsCanShow) add(SkyElement.Stars)
             if (clear && scene.time == SkyTime.Night) {
                 add(SkyElement.Moon)
                 if (scene.lively) {

@@ -161,6 +161,7 @@ class MainActivity : ComponentActivity() {
                     HomeSettingsPage.TimeLimits -> SettingsPage.TimeLimits
                     HomeSettingsPage.Focus -> SettingsPage.Focus
                     HomeSettingsPage.Cartridges -> SettingsPage.Cartridges
+                    HomeSettingsPage.World -> SettingsPage.World
                 }
     }
 }

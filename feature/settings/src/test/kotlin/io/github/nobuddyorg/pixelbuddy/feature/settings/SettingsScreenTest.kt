@@ -2353,6 +2353,26 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `the details on tap are off until chosen, and only offered while the sky reacts`() {
+        settings.value = Settings(world = WorldSettings(habits = true))
+        showRoute(appUsage = FakeUsage(granted = true), startPage = SettingsPage.World)
+        val details = "A tap on empty sky on home shows today's time in apps and unlocks"
+        compose.onNodeWithText(details).performScrollTo().assertIsDisplayed()
+        assertFalse(world.details)
+
+        compose.onNodeWithText("Details on tap").performClick()
+        assertTrue(world.details)
+        compose.onNodeWithText("Details on tap").performClick()
+        assertFalse(world.details)
+
+        // Kept, but not offered, while the sky doesn't react: there would be nothing to show.
+        compose.onNodeWithText("Details on tap").performClick()
+        compose.onNodeWithText("Reacts to your day").performScrollTo().performClick()
+        compose.onNodeWithText("Details on tap").assertDoesNotExist()
+        assertTrue(world.details)
+    }
+
+    @Test
     fun `without the usage stats only the moving sky is offered`() {
         showRoute(startPage = SettingsPage.World)
 

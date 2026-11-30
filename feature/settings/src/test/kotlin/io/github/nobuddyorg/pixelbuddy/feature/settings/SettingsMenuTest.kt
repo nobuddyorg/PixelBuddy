@@ -73,6 +73,9 @@ class SettingsMenuTest {
         // So does the pet (#94).
         assertEquals(SettingsPage.World, find("pet").first().page)
         assertEquals(SettingsPage.World, find("cat").first().page)
+        // And "Your day" on a tap on the sky (#101).
+        assertEquals(SettingsPage.World, find("your day").first().page)
+        assertEquals(SettingsPage.World, find("Details on tap").first().page)
     }
 
     @Test

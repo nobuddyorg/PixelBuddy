@@ -57,9 +57,9 @@ internal fun worldSummary(
  * the pixel pet (#94) and how the sky and the pet react to the day. Off, the parts hide and keep their settings, and
  * the page says that the tools (focus mode, time limits, the pause before opening) keep working. The reaction is off
  * until chosen; switched on without the usage access ([usageAccess] false), the access is explained first
- * ([SettingsAction.SetWorldHabits]). On, it offers the daily goal, the opt-in count of notifications and the access
- * with the steps for [restrictedSettings] (#100). Without the usage stats at all ([usageAccess] null), there is no
- * reaction to offer.
+ * ([SettingsAction.SetWorldHabits]). On, it offers the daily goal, "Your day" on a tap on the sky, the opt-in count of
+ * notifications and the access with the steps for [restrictedSettings] (#100). Without the usage stats at all
+ * ([usageAccess] null), there is no reaction to offer.
  */
 @Composable
 internal fun WorldPage(
@@ -115,6 +115,15 @@ internal fun WorldPage(
         )
         BasicText(stringResource(R.string.world_goal_summary), style = MutedStyle)
         Spacer(Modifier.height(8.dp))
+        // No numbers unless chosen: then a tap on empty sky shows what the sky is drawn from.
+        ToggleRow(
+            title = stringResource(R.string.world_details),
+            subtitle = stringResource(R.string.world_details_summary),
+            checked = world.details,
+            onChange = { on -> update { it.copy(world = it.world.copy(details = on)) } },
+            on = stringResource(R.string.toggle_on),
+            off = stringResource(R.string.toggle_off),
+        )
         ToggleRow(
             title = stringResource(R.string.world_notifications),
             // Stored either way; home counts them only while the dots are on.

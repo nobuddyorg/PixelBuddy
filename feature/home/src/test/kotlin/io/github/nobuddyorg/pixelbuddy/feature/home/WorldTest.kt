@@ -7,9 +7,20 @@ import android.os.Bundle
 import android.os.Looper
 import android.os.UserHandle
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -43,6 +54,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyHabit
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyTime
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyWeather
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.emptyFlow
@@ -61,8 +73,10 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** The calm world on home (#101): when it reads the use of the phone, and what the sky makes of it. */
 @RunWith(AndroidJUnit4::class)
@@ -236,8 +250,17 @@ class WorldTest {
         override fun isRemoved(key: AppKey) = false
     }
 
+    /** Changes when Home is pressed. */
+    private var resetKey by mutableIntStateOf(0)
+
+    /** The settings pages home opened. */
+    private val settingsPages = mutableListOf<HomeSettingsPage>()
+
     /** Home with only "Reacts to your day" on, as the theme gives it: a still layer over a day sky. */
     private val stillDay = SkyScene(time = SkyTime.Day, clouds = false, nightSky = false, still = true, seed = 3)
+
+    /** The sky the theme gives home; a test can change it while home shows. */
+    private var sky by mutableStateOf(stillDay)
 
     private fun showRoute(
         world: WorldSettings,
@@ -276,12 +299,14 @@ class WorldTest {
         }
         compose.setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides (lifecycle ?: LocalLifecycleOwner.current)) {
-                PixelBuddyTheme(PixelBuddyStyle(movingSky = stillDay)) {
+                PixelBuddyTheme(PixelBuddyStyle(movingSky = sky)) {
                     HomeRoute(
                         AppRepository(Apps, settings),
                         settings,
                         icons,
                         onOpenSettings = {},
+                        resetKey = resetKey,
+                        onOpenSettingsAt = { settingsPages += it },
                         appUsage = usage,
                         clock = clock,
                     )
@@ -454,5 +479,191 @@ class WorldTest {
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
         compose.waitUntil { usage.reads == 3 }
         assertEquals("Wide awake", petMood())
+    }
+
+    // "Your day" (#101): the numbers of the last read, on a tap on empty sky, only once chosen.
+
+    private fun hasPaneTitle(title: String) = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title)
+
+    private fun dayShows() = compose.onAllNodes(hasPaneTitle("Your day")).fetchSemanticsNodes().isNotEmpty()
+
+    private val home get() = compose.onNode(hasPaneTitle("Home screen"))
+
+    /** TalkBack's action for it is there once home knows it was chosen. */
+    private fun offersDay() =
+        home
+            .fetchSemanticsNode()
+            .config
+            .getOrNull(SemanticsActions.CustomActions)
+            .orEmpty()
+            .any { it.label == "Your day" }
+
+    /** Empty sky, under the clock. */
+    private fun tapSky() = home.performTouchInput { click(Offset(width * 0.5f, height * 0.6f)) }
+
+    /** 25 minutes in apps until now, unlocked three times today. */
+    private val busyDay = PhoneUse(ago(180), now, listOf(UseSpan(ago(25), now)), listOf(ago(100), ago(20), ago(5)))
+
+    private val details = reacting.copy(details = true)
+
+    @Test
+    fun `a tap on the sky shows Your day only once chosen, with the numbers of the last read`() {
+        val usage = FakeUsage(busyDay)
+        val settings = showRoute(reacting, usage)
+        compose.waitUntil { usage.reads == 1 }
+
+        tapSky()
+        compose.waitForIdle()
+        assertFalse(dayShows())
+
+        runBlocking { settings.update { it.copy(world = details) } }
+        compose.waitUntil { offersDay() }
+        tapSky()
+        compose.waitUntil { dayShows() }
+        compose.onNodeWithText("A busy half hour. The sky clears when the phone rests.").assertIsDisplayed()
+        compose
+            .onNodeWithText("In apps today: 25 min\nIn the last hour: 25 min\nUnlocks today: 3\nYour daily goal: 2 h")
+            .assertIsDisplayed()
+        // Nothing more was read for it.
+        assertEquals(1, usage.reads)
+
+        compose.onNodeWithText("► Close").performClick()
+        compose.waitUntil { !dayShows() }
+        // Home ends it, like any other view.
+        tapSky()
+        compose.waitUntil { dayShows() }
+        resetKey++
+        compose.waitUntil { !dayShows() }
+        tapSky()
+        compose.waitUntil { dayShows() }
+        compose.onNodeWithText("► Settings").performClick()
+        compose.waitUntil { !dayShows() }
+        assertEquals(listOf(HomeSettingsPage.World), settingsPages)
+    }
+
+    @Test
+    fun `no Your day while the sky doesn't react, even if chosen`() {
+        val usage = FakeUsage(busyDay)
+        val settings = showRoute(WorldSettings(details = true), usage)
+
+        tapSky()
+        compose.waitForIdle()
+        assertFalse(dayShows())
+        runBlocking {
+            settings.update {
+                it.copy(
+                    world = WorldSettings(enabled = false, habits = true, details = true),
+                )
+            }
+        }
+        compose.waitForIdle()
+        tapSky()
+        compose.waitForIdle()
+        assertFalse(dayShows())
+        assertEquals(0, usage.reads)
+    }
+
+    @Test
+    fun `TalkBack opens Your day, which says when the usage access is missing`() {
+        val usage = FakeUsage(busyDay, granted = false)
+        showRoute(details, usage)
+        compose.waitUntil { usage.reads == 1 }
+
+        compose.waitUntil { offersDay() }
+        val action =
+            home
+                .fetchSemanticsNode()
+                .config[SemanticsActions.CustomActions]
+                .single { it.label == "Your day" }
+        compose.runOnIdle { action.action() }
+
+        compose.waitUntil { dayShows() }
+        compose.onNodeWithText("Usage access is missing, so the sky can't see your day.").assertIsDisplayed()
+        compose.onNodeWithText("In apps today", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `leaving home closes Your day`() {
+        val usage = FakeUsage(busyDay)
+        val owner = TestLifecycle()
+        showRoute(details, usage, owner)
+        compose.waitUntil { usage.reads == 1 }
+        tapSky()
+        compose.waitUntil { dayShows() }
+
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
+
+        compose.waitUntil { !dayShows() }
+    }
+
+    /** The calm moving sky at night, its stars twinkling. */
+    private val movingNight = SkyScene(time = SkyTime.Night, lively = true, moonPhase = 0.3f, seed = 5)
+
+    /** Home as drawn, also while "Your day" lies over it in a window of its own. */
+    private fun homePixels(): List<Int> =
+        home
+            .captureToImage()
+            .toPixelMap()
+            .buffer
+            .toList()
+
+    /** Whether the moving sky goes on for three seconds now. */
+    private fun skyMoves(): Boolean {
+        // With the clock moved by hand, a change made between frames (a tap) is only sent on here.
+        Snapshot.sendApplyNotifications()
+        compose.mainClock.advanceTimeBy(300)
+        val before = homePixels()
+        compose.mainClock.advanceTimeBy(3_000)
+        return homePixels() != before
+    }
+
+    @Test
+    fun `the moving sky holds still while Your day is open, and goes on after it`() {
+        sky = movingNight
+        val usage = FakeUsage(busyDay)
+        val owner = TestLifecycle()
+        showRoute(details, usage, owner)
+        compose.waitUntil { usage.reads == 1 }
+        compose.waitUntil { offersDay() }
+        // The sky's frame loop runs on the test's clock only when it starts after this, as home shows again.
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
+        assertTrue(skyMoves(), "on home")
+
+        tapSky()
+        compose.mainClock.advanceTimeBy(300)
+        assertTrue(dayShows())
+        assertFalse(skyMoves(), "under Your day")
+
+        compose.onNodeWithText("► Close").performClick()
+        compose.mainClock.advanceTimeBy(300)
+        assertFalse(dayShows())
+        assertTrue(skyMoves(), "after Your day")
+    }
+
+    @Test
+    fun `Your day says the stars are out only where the sky shows them`() {
+        sky = movingNight
+        // Six minutes in apps: a few clouds, and still a calm evening.
+        val usage = FakeUsage(lately(6))
+        showRoute(details, usage)
+        compose.waitUntil { usage.reads == 1 }
+        compose.waitUntil { offersDay() }
+        tapSky()
+        compose.waitUntil { dayShows() }
+        compose.onNodeWithText("Calm for three hours: the stars are out.").assertIsDisplayed()
+
+        // Overcast weather hides the stars, so it says what the clouds say.
+        sky = movingNight.copy(weather = SkyWeather.Cloudy)
+        compose.waitUntil { compose.onAllNodesWithText("A few light clouds.").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Calm for three hours: the stars are out.").assertDoesNotExist()
+
+        // By day there are none either.
+        compose.onNodeWithText("► Close").performClick()
+        sky = movingNight.copy(time = SkyTime.Day)
+        tapSky()
+        compose.waitUntil { dayShows() }
+        compose.onNodeWithText("A few light clouds.").assertIsDisplayed()
     }
 }

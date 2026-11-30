@@ -22,7 +22,7 @@ is the source of truth for progress; each sub-issue is one small, independently 
 | Updates | GitHub Releases (direct APK download) and Google Play (App Bundle uploaded by hand, Play App Signing, #75); no in-app updater |
 | Diagnostics | Local crash log only, shared manually; no telemetry |
 | Priority | Good looking over the concept screenshot |
-| Calm world (#101) | One local state (`CalmWorld`) for the sky and the pet (#94), from the usage access, focus, limits, the pause before opening and (opt-in) the count of notifications with a dot; read only while home is visible, nothing stored; one switch for the whole world, which only gates parts that are off by default |
+| Calm world (#101) | One local state (`CalmWorld`) for the sky and the pet (#94), from the usage access, focus, limits, the pause before opening and (opt-in) the count of notifications with a dot; read only while home is visible, nothing stored; one switch for the whole world, which only gates parts that are off by default; no numbers unless chosen (a tap on the sky shows "Your day") |
 
 ## Visual direction
 
@@ -153,9 +153,14 @@ suggested groups in the first-start setup · #101 calm pixel world, part 1: Sett
 and the moving sky; opt-in, the sky reacts to the day (`WorldSettings.habits`, usage access) with clouds from the last
 half hour, stars after a calm evening and a storm cloud while a limit is near, as a still picture when the moving sky is
 off; `PhoneUse` is read only while home is visible, every 5 minutes, and `CalmWorld.state` is the one state the sky and
-the pet read · #94 pixel pet, part of the pixel world (off by default, hidden by its switch): a small cat-like critter
-next to ▲ Search, under the favorites' icons, in four colours and with an optional name; its mood comes from one pure
-function (`PetMoods`): asleep 22:00–07:00 by the clock, also under the sky (whose night follows the sun, so the world's
-mood still shows on winter evenings), tired on a low battery like the HP bar, snacking while charging, then the world's
-mood (asleep when calm, resting, lively); short scripts that end play when home is resumed, the mood changes or it is
-tapped (a hello in a speech bubble), then it holds still, and stays still without animations or in battery saver
+the pet read; part 2: opt-in *Details on tap* (`WorldSettings.details`), a tap on empty sky on the favorites (after the
+saucer's, not while reordering, never instead of a double tap or a long press) or TalkBack's action opens "Your day"
+(`YourDay`): the sky's sentence and the numbers of the last read, nothing new read or kept; the pitch in the README
+(with the habit skies of the screenshot tests) and the store listing, and a `home-world` snap for the README screenshots
+workflow, linked in the README once the workflow has committed it · #94 pixel pet, part of the pixel world (off by
+default, hidden by its switch): a small cat-like critter next to ▲ Search, under the favorites' icons, in four colours
+and with an optional name; its mood comes from one pure function (`PetMoods`): asleep 22:00–07:00 by the clock, also
+under the sky (whose night follows the sun, so the world's mood still shows on winter evenings), tired on a low battery
+like the HP bar, snacking while charging, then the world's mood (asleep when calm, resting, lively); short scripts that
+end play when home is resumed, the mood changes or it is tapped (a hello in a speech bubble), then it holds still, and
+stays still without animations or in battery saver
