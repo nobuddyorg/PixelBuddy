@@ -501,7 +501,7 @@ private class SkyPainter(
         return bitmap(pixels, area.width, height) to height
     }
 
-    /** The fog band low in the sky, and its first row; null if there is no room. */
+    /** The fog over the lower half of the sky, and its first row; null if there is no room. */
     private fun fog(): Pair<ImageBitmap, Int>? {
         val top = max(area.top, (area.height * FOG_TOP).toInt())
         val height = (area.height * FOG_BOTTOM).toInt() - top
@@ -554,10 +554,10 @@ private class SkyPainter(
         const val LEVEL_SHIFT = 32
         val CLOUDS = setOf(SkySprite.LargeCloud, SkySprite.MediumCloud, SkySprite.SmallCloud)
 
-        /** The aurora in the upper quarter, the fog from 60 % to 75 % down, the flash in the upper 35 %. */
+        /** The aurora in the upper quarter, the fog from 35 % to 95 % down, the flash in the upper 35 %. */
         const val AURORA_BAND = 0.25f
-        const val FOG_TOP = 0.6f
-        const val FOG_BOTTOM = 0.75f
+        const val FOG_TOP = 0.35f
+        const val FOG_BOTTOM = 0.95f
         const val FLASH_BAND = 0.35f
     }
 }

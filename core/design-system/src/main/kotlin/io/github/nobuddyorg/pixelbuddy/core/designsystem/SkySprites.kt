@@ -293,8 +293,10 @@ internal object SkySprites {
     }
 
     /**
-     * A band of fog over [width] × [height] sky pixels: [CLEAR] or 1. Thickest in its middle row and in a few
-     * places along it, dithered; the pattern repeats every [width] pixels, so it can drift round.
+     * A band of fog over [width] × [height] sky pixels: [CLEAR] or 1, dithered. Thickest in its middle and thinning
+     * out slowly towards its top and bottom, so it has no edge to see; those soft edges also rise and fall along it,
+     * and it is thicker in some places than in others. The pattern repeats every [width] pixels, so it can drift
+     * round.
      */
     fun fogPixels(
         width: Int,
@@ -303,9 +305,14 @@ internal object SkySprites {
         IntArray(width * height) { i ->
             val x = i % width
             val y = i / width
-            val middle = sin(PI * (y + 0.5) / height).toFloat()
-            val along = FOG_FLOOR + (1 - FOG_FLOOR) * (0.5f + 0.5f * sin(2 * PI * FOG_WAVES * x / width).toFloat())
-            if (lit(x, y, FOG_DENSITY * middle * along)) 1 else CLEAR
+            val turn = 2 * PI * x / width
+            // The middle wanders up and down a little along the band, so its soft edges aren't straight.
+            val wander = FOG_WANDER * sin(FOG_EDGE_WAVES * turn + 1.3)
+            val t = ((y + 0.5) / height + wander).coerceIn(0.0, 1.0)
+            val across = sin(PI * t).let { it * it }.toFloat()
+            val patches = 0.5 + 0.3 * sin(FOG_WAVES * turn) + 0.2 * sin(FOG_PATCH_WAVES * turn + 2.0)
+            val along = FOG_FLOOR + (1 - FOG_FLOOR) * patches.toFloat()
+            if (lit(x, y, FOG_DENSITY * across * along)) 1 else CLEAR
         }
 
     /** A fog pixel over [sky], the sky's colour at its row: a sky-tinted grey, [notBrighter] than the sky. */
@@ -547,9 +554,12 @@ internal object SkySprites {
 
     private val FOG = Color(0xFFA0A0B0)
     private const val FOG_TINT = 0.4f
-    private const val FOG_DENSITY = 0.55f
-    private const val FOG_FLOOR = 0.5f
+    private const val FOG_DENSITY = 0.75f
+    private const val FOG_FLOOR = 0.45f
     private const val FOG_WAVES = 3
+    private const val FOG_PATCH_WAVES = 7
+    private const val FOG_EDGE_WAVES = 2
+    private const val FOG_WANDER = 0.06
 
     /** The rainbow's arc: its radius a share of the width, but low enough to stay in the lower sky. */
     private const val RAINBOW_RADIUS = 0.7f
