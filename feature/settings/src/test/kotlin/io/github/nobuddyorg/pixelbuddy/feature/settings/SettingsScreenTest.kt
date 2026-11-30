@@ -3045,8 +3045,10 @@ class SettingsScreenTest {
         SettingsState(
             appVersion = "1.2.3",
             openCartridge = sampleWork,
-            // A phone with NFC (#102), so the cartridge's editor shows its tag and the tag's page is there.
+            // A phone with NFC and Wi-Fi (#102), so the cartridge's editor shows its tag and its Wi-Fi, and the tag's
+            // page is there.
             cartridgeNfc = CartridgeNfcUi(NfcState.On),
+            cartridgeWifi = CartridgeWifiUi(),
             settings =
                 Settings(
                     cartridges =
@@ -3218,11 +3220,13 @@ class SettingsScreenTest {
             compose.waitForIdle()
             // Each ends with its two answers, out of sight at first: the question scrolls to them.
             compose.onNodeWithText("► No, thanks").assertIsNotDisplayed()
-            compose.onNodeWithText("► Agree and open settings").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("► " + app.getString(it.agree)).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("► No, thanks").performScrollTo().assertIsDisplayed()
             compose.assertAccessible(48 * compose.density.density)
+            if (it == Disclosure.UsageAccess) {
+                compose.onRoot().captureRoboImage("SettingsScreen_usage_access_dialog_font_2x.png")
+            }
         }
-        compose.onRoot().captureRoboImage("SettingsScreen_usage_access_dialog_font_2x.png")
     }
 
     @Test

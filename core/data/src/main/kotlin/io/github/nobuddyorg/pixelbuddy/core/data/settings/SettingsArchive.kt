@@ -152,8 +152,9 @@ object SettingsArchive {
 
     /**
      * The settings to store for [archive], replacing [current]: the archive's pictures go into [images] (decoded
-     * again, so they get this phone's names), apps it refers to wait for their install, and the setup and a focus that
-     * is on stay as they are. Overrides whose picture is missing or broken use the app's icon. Blocking.
+     * again, so they get this phone's names), apps it refers to wait for their install, and the setup, a focus that
+     * is on and the Wi-Fi the cartridges saw stay as they are. Overrides whose picture is missing or broken use the
+     * app's icon. Blocking.
      */
     fun restore(
         archive: Archive,
@@ -175,6 +176,8 @@ object SettingsArchive {
             widget = current.widget.copy(below = imported.widget.below),
             // A focus that is on belongs to this phone (#95): an import neither starts nor ends it.
             focus = imported.focus.withRunning(current.focus),
+            // So does the Wi-Fi the triggers saw (#102): an import doesn't make one look new.
+            cartridges = imported.cartridges.copy(seenWifi = current.cartridges.seenWifi),
         )
     }
 

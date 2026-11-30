@@ -276,7 +276,7 @@
     <string name="cartridge_delete_confirm">Löschen</string>
     <string name="cartridge_delete_cancel">Behalten</string>
     <string name="cartridge_triggers">Von selbst einlegen</string>
-    <string name="cartridge_triggers_text">Eine Kassette, die du von Hand einlegst, bleibt, bis ein NFC-Tag eine andere einlegt.</string>
+    <string name="cartridge_triggers_text">Zum Einlegen läuft nichts im Hintergrund. Eine Kassette, die du von Hand einlegst, bleibt, bis die nächste von selbst eingelegt wird.</string>
     <string name="cartridge_nfc">NFC-Tag</string>
     <string name="cartridge_nfc_text">Halte das entsperrte Telefon an ihren NFC-Tag, um diese Kassette einzulegen, auch wenn gerade eine andere App offen ist. Der Tag enthält eine Zufallszahl und den Namen PixelBuddy: nicht den Namen der Kassette, nichts über dich.</string>
     <string name="cartridge_nfc_write">NFC-Tag beschreiben</string>
@@ -295,6 +295,27 @@
     <string name="cartridge_nfc_unsupported">Diese Art Tag lässt sich nicht beschreiben. Versuche einen NTAG-Aufkleber.</string>
     <string name="cartridge_nfc_failed">Das hat nicht geklappt. Halte den Tag ruhig und versuche es noch einmal.</string>
     <string name="cartridge_nfc_replaces">Was der Tag enthielt, wird durch die Zufallszahl dieser Kassette und den Namen PixelBuddy ersetzt: nicht ihren Namen, nichts über dich.</string>
+    <string name="cartridge_wifi">WLAN</string>
+    <string name="cartridge_wifi_text">Wird eingelegt, wenn sich das Telefon mit einem dieser WLANs verbindet, und ausgeworfen, wenn es das WLAN verlässt, falls das WLAN sie eingelegt hat. Das passiert, sobald der Startbildschirm zu sehen ist. Eine von Hand gewählte bleibt, bis das WLAN wechselt. Jedes WLAN legt nur eine Kassette ein.</string>
+    <string name="cartridge_wifi_add">Dein jetziges WLAN hinzufügen</string>
+    <string name="cartridge_wifi_remove">%1$s entfernen</string>
+    <string name="cartridge_wifi_full">Mehr WLANs merkt sich eine Kassette nicht (%1$d).</string>
+    <string name="cartridge_wifi_not_connected">Das Telefon ist mit keinem WLAN verbunden. Verbinde dich zuerst und füge es dann hinzu.</string>
+    <string name="cartridge_wifi_unknown">Android hat den Namen des WLANs nicht verraten. Versuche es gleich noch mal.</string>
+    <string name="cartridge_wifi_already">Dein jetziges WLAN ist schon dabei.</string>
+    <string name="cartridge_wifi_needs_precise">Android verrät PixelBuddy den Namen des WLANs nur mit genauem Standort.</string>
+    <string name="cartridge_wifi_allow">Genauen Standort erlauben</string>
+    <string name="cartridge_wifi_approximate">Nur der ungefähre Standort ist erlaubt, und Android verrät den Namen des WLANs nur mit genauem Standort. Schalte in der App-Info unter Berechtigungen → Standort „Genauen Standort verwenden“ ein.</string>
+    <string name="cartridge_wifi_denied">Der Standort ist nicht erlaubt, und Android verrät den Namen des WLANs nur mit genauem Standort. Erlaube in der App-Info Berechtigungen → Standort, mit „Genauen Standort verwenden“.</string>
+    <string name="cartridge_wifi_app_info">App-Info öffnen</string>
+    <string name="cartridge_wifi_location_off">Der Standort ist aus, und ohne ihn verrät Android den Namen des WLANs nicht.</string>
+    <string name="cartridge_wifi_location_on">Standort einschalten</string>
+    <string name="cartridge_wifi_why">PixelBuddy liest nur den Namen des WLANs, nie, wo du bist: wenn du hier eines hinzufügst, und solange der Startbildschirm zu sehen ist. Behalten werden nur die Namen, die du hier hinzufügst.</string>
+    <string name="cartridge_wifi_short">WLAN</string>
+    <string name="cartridge_wifi_put_in">Von ihrem WLAN eingelegt</string>
+    <string name="cartridge_wifi_dialog_title">Genauen Standort erlauben?</string>
+    <string name="cartridge_wifi_dialog_text">Damit eine Kassette eingelegt wird, wenn sich das Telefon mit einem WLAN verbindet, braucht PixelBuddy den Namen des WLANs. Android verrät ihn nur Apps mit genauem Standort, die damit auch herausfinden können, wo du bist.\n\nPixelBuddy liest nur den Namen des WLANs, mit dem das Telefon verbunden ist: jetzt, um es hinzuzufügen, und solange der Startbildschirm zu sehen ist, um die Kassette einzulegen oder auszuwerfen. PixelBuddy liest nie, wo du bist, und nie im Hintergrund. Behalten werden nur die Namen, die du hinzufügst, bei deinen Einstellungen; sie werden nie protokolliert, gesendet oder geteilt.\n\nWenn du zustimmst, fragt Android nach dem Standort: Wähle dort „Genau“.</string>
+    <string name="cartridge_wifi_dialog_agree">Zustimmen und weiter</string>
     <string name="settings_wallpaper">Himmel &amp; Hintergrund</string>
     <string name="settings_about_summary">Version %1$s · Lizenzen · Absturzberichte</string>
 
@@ -321,7 +342,7 @@
     <string name="keywords_launch_pause">Verzögerung, atmen, warten, achtsam, Ablenkung</string>
     <string name="keywords_time_limits">Bildschirmzeit, Nutzung, täglich, Digital Wellbeing, Digitales Wohlbefinden, Minuten, Stunden, Limit, zu viel</string>
     <string name="keywords_focus">Fokus, konzentrieren, Ablenkung, sperren, nicht stören, Arbeit, lernen, Zeitplan, Timer, Countdown</string>
-    <string name="keywords_cartridges">Profil, Slot, Modus, Einrichtung, Voreinstellung, Spielstand, wechseln, tauschen, Arbeit, Nacht, Reise, NFC, NFC-Tag, Aufkleber</string>
+    <string name="keywords_cartridges">Profil, Slot, Modus, Einrichtung, Voreinstellung, Spielstand, wechseln, tauschen, Arbeit, Nacht, Reise, NFC, NFC-Tag, Aufkleber, WLAN, Wi-Fi, WiFi</string>
     <string name="keywords_backup">Export, Import, Sicherung, Backup, wiederherstellen, Datei, Google Drive, neues Telefon, umziehen</string>
     <string name="keywords_about">Version, Hilfe, Einrichtung, Lizenzen, Datenschutz, spenden, unterstützen, Kaffee, GitHub, Quellcode</string>
     <string name="keywords_home_app">Startbildschirm, Startbildschirm-App, Standard, Standard-App, Launcher, Home-Taste</string>

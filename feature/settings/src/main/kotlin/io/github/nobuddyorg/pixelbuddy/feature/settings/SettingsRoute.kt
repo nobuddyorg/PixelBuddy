@@ -43,6 +43,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeSwitch
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeTags
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.NfcState
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.TagWriteResult
+import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.WifiSource
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReport
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReportStore
 import io.github.nobuddyorg.pixelbuddy.core.data.donations.CoffeeShop
@@ -151,6 +152,8 @@ fun SettingsRoute(
     homeApp: HomeAppAccess? = null,
     /** NFC for the cartridges' tags (#102); without it (a phone without NFC), tags aren't offered. */
     cartridgeTags: CartridgeTags? = null,
+    /** The Wi-Fi the phone is on, to add to a cartridge (#102); without it, Wi-Fi isn't offered. */
+    wifiSource: WifiSource? = null,
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** The time and its zone, for tests; null for the phone's. */
     clock: Clock? = null,
@@ -195,6 +198,23 @@ fun SettingsRoute(
     // An access Android gives in its own settings is explained and asked for first (#75): when a feature that needs it
     // is turned on without it (#100, #97), and from the button that allows it. Android's settings open only on "Agree".
     var disclosure by rememberSaveable { mutableStateOf<Disclosure?>(null) }
+    // A cartridge's Wi-Fi (#102): precise location is asked the same way, before Android's own question.
+    val cartridgeWifi =
+        rememberCartridgeWifi(
+            source = wifiSource,
+            onAdd = { id, ssid ->
+                // One the cartridge has already changes nothing: the editor says so instead.
+                val new =
+                    stored
+                        ?.cartridges
+                        ?.cartridge(id)
+                        ?.wifi
+                        ?.contains(ssid) != true
+                if (new) onUpdate { it.withCartridges { cartridges -> cartridges.withWifi(id, ssid) } }
+                new
+            },
+            onAskFirst = { disclosure = Disclosure.CartridgeWifi },
+        )
     // "Reset all advanced values" asks first (#110): they may have taken a while to get right.
     var confirmingReset by rememberSaveable { mutableStateOf(false) }
     // Android's settings can take the calendar and location permissions back while PixelBuddy is away: then the next
@@ -231,6 +251,7 @@ fun SettingsRoute(
             Disclosure.LockService -> lockServiceOn
             Disclosure.NotificationAccess -> notificationAccess != NotificationAccess.NotGranted
             Disclosure.UsageAccess, Disclosure.WorldUsageAccess -> usageAccess
+            Disclosure.CartridgeWifi -> cartridgeWifi?.ui?.precise == true
             null -> false
         }
     if (allowed) LaunchedEffect(Unit) { disclosure = null }
@@ -756,6 +777,7 @@ fun SettingsRoute(
             openCartridge = openCartridge,
             focusCartridgeName = focusCartridgeName,
             cartridgeNfc = nfcState?.let { CartridgeNfcUi(it, tagWritten) },
+            cartridgeWifi = cartridgeWifi?.ui,
             groupSuggestions = groupSuggestions,
         )
 
@@ -1044,6 +1066,18 @@ fun SettingsRoute(
                         }
                     }
 
+                    is SettingsAction.AddCartridgeWifi -> {
+                        cartridgeWifi?.add(action.id)
+                    }
+
+                    SettingsAction.AllowCartridgeWifi -> {
+                        cartridgeWifi?.allow()
+                    }
+
+                    SettingsAction.OpenLocationSettings -> {
+                        context.startSafely(Intent(AndroidSettings.ACTION_LOCATION_SOURCE_SETTINGS))
+                    }
+
                     is SettingsAction.StartFocus -> {
                         val now = clock?.instant() ?: Instant.now()
                         onUpdate { it.copy(focus = FocusMode.start(it.focus, now, action.minutes)) }
@@ -1108,6 +1142,7 @@ fun SettingsRoute(
                         Disclosure.LockService -> screenLock?.let { context.startSafely(it.settingsIntent()) }
                         Disclosure.NotificationAccess -> appNotifications?.let { context.openNotificationAccess(it) }
                         Disclosure.UsageAccess, Disclosure.WorldUsageAccess -> appUsage?.let(context::openUsageAccess)
+                        Disclosure.CartridgeWifi -> cartridgeWifi?.agreed()
                     }
                 },
                 onDecline = { disclosure = null },
@@ -1181,6 +1216,8 @@ fun SettingsRoute(
                                         setup = current.setup,
                                         waitingApps = archive.settings.appKeys,
                                         focus = archive.settings.focus.withRunning(current.focus),
+                                        cartridges =
+                                            archive.settings.cartridges.copy(seenWifi = current.cartridges.seenWifi),
                                     )
                             }
                         onUpdate { now -> restored.copy(setup = now.setup) }

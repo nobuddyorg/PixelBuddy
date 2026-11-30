@@ -6,8 +6,16 @@
 
     <!-- Weather only (#11), and only while weather is on: see PRIVACY.md. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Only if approximate location is chosen for the weather; asked at that moment. -->
+    <!--
+        Only if approximate location is chosen for the weather, or with precise location below; asked at that moment.
+    -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!--
+        Only if a Wi-Fi is added to a cartridge (#102); asked at that moment, together with the approximate one as
+        Android wants. Android tells an app the Wi-Fi's name only with it. Read only while home is on screen, never in
+        the background: no background location.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <!-- Only if the next calendar event is turned on (#27); asked at that moment, read on the phone only. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
@@ -29,6 +37,10 @@
 
     <!-- Merged from :feature:settings: SET_WALLPAPER for "Set as wallpaper" (#12). -->
     <!-- Merged from :core:data: PACKAGE_USAGE_STATS for time limits (#97), only with the usage access. -->
+    <!--
+        Merged from :core:data: ACCESS_NETWORK_STATE and, on Android 10 and 11, ACCESS_WIFI_STATE for a cartridge's
+        Wi-Fi (#102), only while home is on screen.
+    -->
 
     <!-- Package visibility: see launchable apps without QUERY_ALL_PACKAGES (#4). -->
     <queries>

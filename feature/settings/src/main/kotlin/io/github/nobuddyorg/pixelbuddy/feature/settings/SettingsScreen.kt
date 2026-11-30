@@ -206,6 +206,8 @@ data class SettingsState(
     val focusCartridgeName: Boolean = false,
     /** NFC for the cartridges' tags (#102); null on a phone without NFC, where tags aren't offered. */
     val cartridgeNfc: CartridgeNfcUi? = null,
+    /** A cartridge's Wi-Fi in its editor (#102); null if Wi-Fi isn't offered. */
+    val cartridgeWifi: CartridgeWifiUi? = null,
     /** Groups to suggest from the apps' categories (#91), most apps first; only added with a tap. */
     val groupSuggestions: List<GroupSuggestion> = emptyList(),
 )
@@ -311,6 +313,20 @@ sealed interface SettingsAction {
     /** Android 16+: Android's page that lets PixelBuddy react to NFC tags again (#102). */
     data object AllowNfcTags : SettingsAction
 
+    /**
+     * Adds the Wi-Fi the phone is on to the cartridge [id] (#102). Without precise location, a dialog says why it is
+     * needed first, then Android asks (#75).
+     */
+    data class AddCartridgeWifi(
+        val id: String,
+    ) : SettingsAction
+
+    /** Asks for precise location for a cartridge's Wi-Fi (#102), after saying why, like [AddCartridgeWifi]. */
+    data object AllowCartridgeWifi : SettingsAction
+
+    /** Android's location settings, to turn location on for a cartridge's Wi-Fi (#102). */
+    data object OpenLocationSettings : SettingsAction
+
     /** Starts a focus of [minutes] now (#95). */
     data class StartFocus(
         val minutes: Int,
@@ -358,7 +374,7 @@ sealed interface SettingsAction {
      */
     data object AllowNotificationAccess : SettingsAction
 
-    /** Android's App info of PixelBuddy, for "Allow restricted settings" (#100). */
+    /** Android's App info of PixelBuddy, for "Allow restricted settings" (#100) or precise location (#102). */
     data object OpenAppInfo : SettingsAction
 
     /**
@@ -668,6 +684,7 @@ private fun PageContent(
                     update = update.cartridges(),
                     onAction = onAction,
                     nfc = state.cartridgeNfc,
+                    wifi = state.cartridgeWifi,
                 )
             }
         }

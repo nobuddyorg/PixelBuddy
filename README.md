@@ -88,14 +88,17 @@ as they are. It only replaces the look of the home screen and the app list, and 
 - **Cartridges:** saved setups, like a game save, e.g. Work or Night: favorites and hidden apps, look, icon style,
   gestures, focus mode or time limits, whichever you choose. Put one in from the slot under the date and home changes
   at once; eject it and your usual setup comes back. What you change while one is in stays in it. Or write it to an NFC
-  sticker for the desk or the nightstand: hold the phone to it and the cartridge goes in. None until you make one.
+  sticker for the desk or the nightstand: hold the phone to it and the cartridge goes in. A cartridge can also go in by
+  itself when the phone joins its Wi-Fi, checked only while home is on screen; one you pick by hand or with its tag
+  stays until the Wi-Fi changes. None until you make one.
 - **Extras (all off until you turn them on):** notification dots on the app icons, with the newest in the app's menu,
   music controls, your next calendar event, one widget, double tap to lock the screen, swipe sideways to open an app
   you choose, a short breathing pause before chosen apps open, daily time limits for apps you choose, a focus mode
   that pauses distracting apps for a while or on a schedule, with a pixel countdown.
 - **Private by design:** no tracking, no ads, no accounts. PixelBuddy's only network access is the optional weather.
   Extras that need an access Android gives in its own settings (the lock service, notification access, usage access)
-  say what it reads and ask you first. Details in [PRIVACY.md](PRIVACY.md).
+  say what it reads and ask you first, and so does a cartridge's Wi-Fi before Android asks for precise location.
+  Details in [PRIVACY.md](PRIVACY.md).
 - **Light on the battery:** no background work, no services running when you don't look at it.
 - **Accessible:** TalkBack labels, large touch targets, tested with large fonts and display sizes.
 
@@ -204,6 +207,7 @@ The most important gestures:
 | Tap the focus countdown | End focus early, after a 10-second wait you can still call off; long-press it for its settings |
 | A pixel cartridge and a name below the date | The cartridge that is in, or "No cartridge": tap it to put another one in or eject it, long-press it for its settings. Only once you made one (Settings → Cartridges, where the slot can be hidden too) |
 | Hold the phone to a cartridge's NFC tag | Puts that cartridge in, also while another app is open; the phone must be unlocked. Write one with *Write an NFC tag* in the cartridge's settings: any writable sticker works, such as an NTAG213. The tag holds only a random number and PixelBuddy's name. Only on phones with NFC |
+| A cartridge goes in by itself | The phone joined one of its Wi-Fi networks (a cartridge's page → Wi-Fi → *Add the Wi-Fi you're on*, which asks for precise location: Android tells an app the Wi-Fi's name only with it). It comes out when the phone leaves that Wi-Fi, unless you picked another one by hand or with its NFC tag meanwhile. Only while home is on screen: a change while you were away counts when you come back |
 | The sky | Pixel clouds drift, stars twinkle and the moon shows its real phase. Lively, now and then a shooting star, a satellite or an aurora at night, birds and a balloon, blimp or paper plane by day, and a rare UFO that zips away when you tap it; with the weather on, its rain, snow, lightning, fog or a rainbow; and the season's leaves, snowflakes or fireflies. Each can be turned off. Only while you look at home (opt-in, Settings → Pixel world) |
 | Tap the pixel pet (next to ▲ Search) | It says hello: two little hops and a heart, with its name if it has one. It sleeps at night, snacks while the phone charges and gets tired on a low battery; it holds still without animations or in battery saver (opt-in, Settings → Pixel world) |
 | Clouds gather, stars come out | The sky reacts to your day: more and greyer clouds the more you used apps in the last half hour (fewer during focus mode, and for a while after you let an app go at the pause), stars after a calm evening, a storm cloud while a time limit is near, one light cloud past your daily goal. Also without the moving sky, as a still picture (opt-in with usage access, Settings → Pixel world) |
@@ -248,10 +252,11 @@ only purchase is an optional coffee for the developer (see [Support](#support)),
 The APKs here are built and signed by this repository's GitHub workflow from the public source code; you can check
 that yourself (see *Advanced* under [Install](#install)).
 
-**What permissions does it need?** Internet and coarse location only for the optional weather, plus a few launcher
-basics (set the wallpaper, open the notification shade, ask to uninstall an app, NFC for cartridge tags). Optional
-features like contacts in search, notification dots, time limits or the sky that reacts to your day ask only when you
-turn them on. The full list with reasons is in [PRIVACY.md](PRIVACY.md#permissions).
+**What permissions does it need?** Internet and coarse location for the optional weather, plus a few launcher basics
+(set the wallpaper, open the notification shade, ask to uninstall an app, NFC for cartridge tags). Optional features
+like contacts in search, notification dots, time limits or the sky that reacts to your day ask only when you turn them
+on; precise location (with coarse, as Android wants) only when you add a Wi-Fi to a cartridge, and never in the
+background. The full list with reasons is in [PRIVACY.md](PRIVACY.md#permissions).
 
 **Music controls or notification dots show nothing?** They need Android's notification access: Settings →
 Notifications & media explains it and, once you agree, opens Android's page for it; home says so below the date while
@@ -268,7 +273,8 @@ their use apart.
 opens. The optional moving sky only moves while you look at home, a few steps a second, and stands still in battery
 saver. The pixel pet plays a few seconds of animation when you come home or tap it, then holds still. The sky that
 reacts to your day reads the usage access only while home is visible, every few minutes, and stores nothing. A
-cartridge's NFC tag needs nothing running either: Android starts PixelBuddy for its own tags.
+cartridge's NFC tag needs nothing running either: Android starts PixelBuddy for its own tags. A cartridge's Wi-Fi is
+followed only while home is on screen.
 
 **Does it change my lock screen?** Only if you choose to use the pixel sky as your lock screen wallpaper.
 

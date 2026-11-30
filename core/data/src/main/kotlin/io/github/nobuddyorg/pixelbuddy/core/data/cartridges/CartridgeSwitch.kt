@@ -2,6 +2,7 @@ package io.github.nobuddyorg.pixelbuddy.core.data.cartridges
 
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Cartridge
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeCause
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeContent
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgePart
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSettings
@@ -19,15 +20,21 @@ object CartridgeSwitch {
     /** The cartridges a new one starts with: what home shows, and how it looks. */
     val NEW_PARTS: Set<CartridgePart> = setOf(CartridgePart.Apps, CartridgePart.Look)
 
-    /** Cartridge [id] in the slot; the one in before is saved and ejected first. Unchanged for an unknown [id]. */
+    /**
+     * Cartridge [id] in the slot, put in by [cause]; the one in before is saved and ejected first. Already in, it only
+     * takes the new cause (#102): picked by hand, its Wi-Fi no longer takes it out. Unchanged for an unknown [id].
+     */
     fun insert(
         settings: Settings,
         id: String,
         now: Instant,
         zone: ZoneId,
+        cause: CartridgeCause = CartridgeCause.Manual,
     ): Settings {
         val cartridge = settings.cartridges.cartridge(id) ?: return settings
-        if (settings.cartridges.loaded == id) return settle(settings, now, zone)
+        if (settings.cartridges.loaded == id) {
+            return settle(settings.withCartridges { it.copy(cause = cause) }, now, zone)
+        }
         val out = eject(settings, now, zone)
         val slot = out.cartridges
         val parts = cartridge.parts - held(out, now, zone)
@@ -35,7 +42,7 @@ object CartridgeSwitch {
         val usual = slot.usual.with(CartridgeContent.of(out, parts - slot.usual.parts))
         return cartridge.content
             .applyTo(out, parts)
-            .copy(cartridges = slot.copy(loaded = id, applied = parts.names, usual = usual))
+            .copy(cartridges = slot.copy(loaded = id, applied = parts.names, usual = usual, cause = cause))
     }
 
     /** Back to the usual setup; the cartridge keeps what changed of its parts while it was in. */
@@ -59,6 +66,7 @@ object CartridgeSwitch {
                             list = saved,
                             loaded = null,
                             applied = emptySet(),
+                            cause = CartridgeCause.Manual,
                             usual = usual.only(usual.parts - back),
                         ),
                 )
@@ -112,7 +120,8 @@ object CartridgeSwitch {
 
     /**
      * Cartridge [id] changes [parts] from now on. A part turned on starts as the usual value; for the cartridge in the
-     * slot it is ejected and put in again, so a part turned off brings the usual value back.
+     * slot it is ejected and put in again, so a part turned off brings the usual value back. It keeps how it got in:
+     * one its Wi-Fi put in still comes out when the phone leaves it.
      */
     fun withParts(
         settings: Settings,
@@ -124,6 +133,7 @@ object CartridgeSwitch {
         val before = settings.cartridges.cartridge(id) ?: return settings
         if (before.parts == parts) return settings
         val inSlot = settings.cartridges.loaded == id
+        val cause = settings.cartridges.cause
         val base = if (inSlot) eject(settings, now, zone) else settings
         val cartridge = base.cartridges.cartridge(id) ?: return settings
         val added = parts - cartridge.parts
@@ -132,10 +142,10 @@ object CartridgeSwitch {
             CartridgeContent.of(base, added).let { if (inSlot) it.with(base.cartridges.usual.only(added)) else it }
         val changed = cartridge.copy(content = cartridge.content.only(parts).with(start))
         val updated = base.withCartridges { it.withCartridge(changed) }
-        return if (inSlot) insert(updated, id, now, zone) else updated
+        return if (inSlot) insert(updated, id, now, zone, cause) else updated
     }
 
-    /** Without cartridge [id]; ejected first if it is in, so the usual setup comes back. */
+    /** Without cartridge [id]; ejected first if it is in, so the usual setup comes back. Its Wi-Fi is forgotten too. */
     fun delete(
         settings: Settings,
         id: String,
@@ -143,7 +153,12 @@ object CartridgeSwitch {
         zone: ZoneId,
     ): Settings {
         val out = if (settings.cartridges.loaded == id) eject(settings, now, zone) else settings
-        return out.withCartridges { it.copy(list = it.list.filterNot { cartridge -> cartridge.id == id }) }
+        return out.withCartridges { slot ->
+            slot.copy(
+                list = slot.list.filterNot { it.id == id },
+                seenWifi = slot.seenWifi.takeUnless { it == id },
+            )
+        }
     }
 
     /** What a focus that is on keeps as it is. */

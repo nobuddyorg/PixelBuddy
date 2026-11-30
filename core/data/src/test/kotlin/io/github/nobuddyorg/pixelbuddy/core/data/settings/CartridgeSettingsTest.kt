@@ -212,6 +212,36 @@ class CartridgeSettingsTest {
         assertEquals(Settings(), CartridgeContent().applyTo(Settings()))
     }
 
+    @Test
+    fun `a Wi-Fi puts in one cartridge, each keeps at most four, home follows them only while there are any`() {
+        val home = cartridge(1, "Home")
+        val work = cartridge(2, "Work")
+        val none = CartridgeSettings(list = listOf(home, work))
+        assertFalse(none.watchesWifi)
+
+        val office = none.withWifi(work.id, "Office").withWifi(work.id, "Office 5G")
+        assertEquals(listOf("Office", "Office 5G"), office.cartridge(work.id)?.wifi)
+        assertTrue(office.watchesWifi)
+        // Twice is once; an empty name and an unknown cartridge change nothing.
+        assertEquals(office, office.withWifi(work.id, "Office"))
+        assertEquals(office, office.withWifi(work.id, ""))
+        assertEquals(office, office.withWifi("ffffffffffffffff", "Lab"))
+
+        // Added to Home, it moves there.
+        val moved = office.withWifi(home.id, "Office")
+        assertEquals(listOf("Office"), moved.cartridge(home.id)?.wifi)
+        assertEquals(listOf("Office 5G"), moved.cartridge(work.id)?.wifi)
+
+        val full = (1..6).fold(none) { settings, n -> settings.withWifi(home.id, "Net $n") }
+        assertEquals((1..Cartridge.MAX_WIFI).map { "Net $it" }, full.cartridge(home.id)?.wifi)
+
+        val removed = moved.withoutWifi(home.id, "Office").withoutWifi(work.id, "Office 5G")
+        assertEquals(none, removed)
+        assertFalse(removed.watchesWifi)
+        // A cartridge without an id (a damaged file) puts nothing in.
+        assertFalse(CartridgeSettings(list = listOf(Cartridge(wifi = listOf("Office")))).watchesWifi)
+    }
+
     /** A [Random] whose bytes are [bytes]. */
     private class FixedBytes(
         vararg val bytes: Byte,

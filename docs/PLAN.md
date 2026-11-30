@@ -59,10 +59,13 @@ Shared build configuration lives in `build-logic` as convention plugins:
 
 ## Permissions
 
-`INTERNET` (weather only), `ACCESS_COARSE_LOCATION` (only if chosen for weather), `REQUEST_DELETE_PACKAGES`,
-`SET_WALLPAPER`, `SET_WALLPAPER_HINTS`, `EXPAND_STATUS_BAR`; `PACKAGE_USAGE_STATS` only for time limits (#97) and the
-pixel world's sky that reacts to the day (#101), allowed by the user as usage access in Android's settings; `NFC` for
-cartridge tags (#102), with `android.hardware.nfc` not required. No services, no background work.
+`INTERNET` (weather only), `ACCESS_COARSE_LOCATION` (if chosen for weather, or with `ACCESS_FINE_LOCATION` for a
+cartridge's Wi-Fi), `REQUEST_DELETE_PACKAGES`, `SET_WALLPAPER`, `SET_WALLPAPER_HINTS`, `EXPAND_STATUS_BAR`;
+`PACKAGE_USAGE_STATS` only for time limits (#97) and the pixel world's sky that reacts to the day (#101), allowed by the
+user as usage access in Android's settings; `NFC` for cartridge tags (#102), with `android.hardware.nfc` not required;
+`ACCESS_FINE_LOCATION` only for a cartridge's Wi-Fi (#102), asked when one is added, with `ACCESS_NETWORK_STATE` and,
+on Android 10 and 11, `ACCESS_WIFI_STATE` to read its name while home is on screen. Never `ACCESS_BACKGROUND_LOCATION`.
+No services, no background work.
 
 ## Quality
 
@@ -104,16 +107,20 @@ cartridge tags (#102), with `android.hardware.nfc` not required. No services, no
 - Time limits (#97) are soft: a launcher can only ask before an app opens from home, not stop one opened elsewhere.
   Usage access covers the main profile only, so work apps get no limit.
 - Google Play (#75): an access Android gives only in its own settings (lock service, notification access, usage
-  access) is explained in the app and agreed to before those settings open, one question each (`Disclosure`); the lock
-  service also needs Play's accessibility declaration and video ([docs/PLAY.md](PLAY.md)).
+  access) is explained in the app and agreed to before those settings open, one question each (`Disclosure`), and so
+  is precise location for a cartridge's Wi-Fi before Android's question; the lock service also needs Play's
+  accessibility declaration and video ([docs/PLAY.md](PLAY.md)).
 - Cartridges (#102) are copies of parts of the settings (favorites and hidden apps, look, icon style, gestures, focus
   mode, time limits and pauses), like a game save: putting one in writes them into the settings, so everything else
   reads the settings as before (`CartridgeSwitch`); what they replaced comes back on eject, and what changed while one
   was in is kept in it. A focus that is on is never changed by one: its part waits until the focus has ended (#95).
-  Switched by hand (the slot under the date, Settings → Cartridges) or by an NFC tag: a tag holds a MIME record of
-  PixelBuddy's own type with the cartridge's random id, then the app record (`CartridgeTag`). Android starts the
-  invisible `CartridgeTagActivity` for it, which only its NFC service may (`DISPATCH_NFC_MESSAGE`, required from
-  Android 17); a tag is written in reader mode, only while the write page is in front. Wi-Fi and places follow, still
+  Switched by hand (the slot under the date, Settings → Cartridges), by an NFC tag or by a cartridge's Wi-Fi. A tag
+  holds a MIME record of PixelBuddy's own type with the cartridge's random id, then the app record (`CartridgeTag`).
+  Android starts the invisible `CartridgeTagActivity` for it, which only its NFC service may (`DISPATCH_NFC_MESSAGE`,
+  required from Android 17); a tag is written in reader mode, only while the write page is in front. A tap on a tag
+  counts as picking by hand. Home follows the Wi-Fi only while it is on screen (`CartridgeTriggers`): only a change of
+  Wi-Fi acts, so a cartridge picked by hand stays until the next one, and a Wi-Fi that drops for under 5 seconds
+  changes nothing. Android tells the Wi-Fi's name only with precise location and location on. Places follow, still
   without background work.
 
 ## Definition of done (MVP)

@@ -33,8 +33,9 @@ enum class CartridgePart {
  * Cartridges (#102): saved setups, like a game save, that change parts of home at once. Putting one in writes its
  * parts into the settings, so everything else reads the settings as always; what they replaced is kept as the [usual]
  * setup and comes back when it is ejected. What changes of its parts while it is in is saved into it when it comes out.
- * None until the user makes one, so nothing changes before. A tap on one of its NFC tags puts one in too; Wi-Fi and
- * places that put one in by themselves come later, each a property with a default here.
+ * None until the user makes one, so nothing changes before. Holding the phone to a cartridge's NFC tag puts it in
+ * too, and its Wi-Fi puts it in by itself while home looks ([seenWifi]); places come later, each a property with a
+ * default here.
  */
 @Serializable
 data class CartridgeSettings(
@@ -51,6 +52,14 @@ data class CartridgeSettings(
     val usual: CartridgeContent = CartridgeContent(),
     /** The slot under the date on home, while there is a cartridge. */
     val showOnHome: Boolean = true,
+    /** How the cartridge in the slot got there: one its Wi-Fi put in comes out again when the phone leaves it. */
+    val cause: CartridgeCause = CartridgeCause.Manual,
+    /**
+     * The cartridge whose Wi-Fi the phone was on when home last looked; null for none. Only a change puts one in or
+     * takes one out, so a cartridge picked by hand stays until the Wi-Fi changes. An id, never the Wi-Fi's name. It
+     * belongs to this phone: an import keeps it.
+     */
+    val seenWifi: String? = null,
 ) {
     /** The cartridges to show and switch: one per id, none with an empty id (only in a damaged file). */
     val cartridges: List<Cartridge> get() = list.filter { it.id.isNotEmpty() }.distinctBy { it.id }
@@ -69,6 +78,9 @@ data class CartridgeSettings(
 
     /** Home shows the slot under the date: while it is on and there is a cartridge to put in. */
     val showsSlot: Boolean get() = showOnHome && cartridges.isNotEmpty()
+
+    /** A cartridge has a Wi-Fi that puts it in: home follows the Wi-Fi while it shows, and only then. */
+    val watchesWifi: Boolean get() = cartridges.any { it.wifi.isNotEmpty() }
 
     /** Every app a cartridge or the usual setup refers to, e.g. to clean up after uninstalls. */
     val appKeys: Set<AppKey> get() = list.flatMapTo(HashSet()) { it.content.appKeys } + usual.appKeys
@@ -97,6 +109,27 @@ data class CartridgeSettings(
     fun withNfcTag(id: String): CartridgeSettings =
         copy(list = list.map { if (it.id == id && id.isNotEmpty()) it.copy(nfcTag = true) else it })
 
+    /**
+     * The Wi-Fi [ssid] puts the cartridge [id] in too, at most [Cartridge.MAX_WIFI]. A Wi-Fi puts in one cartridge
+     * only, so it moves from any other. Unchanged for an empty name, one it has, or once it has the most.
+     */
+    fun withWifi(
+        id: String,
+        ssid: String,
+    ): CartridgeSettings {
+        val cartridge = cartridge(id) ?: return this
+        if (ssid.isEmpty() || ssid in cartridge.wifi || cartridge.wifi.size >= Cartridge.MAX_WIFI) return this
+        // Out of any other cartridge first: one Wi-Fi, one cartridge.
+        val freed = list.map { it.copy(wifi = it.wifi - ssid) }
+        return copy(list = freed.map { if (it.id == id) it.copy(wifi = it.wifi + ssid) else it })
+    }
+
+    /** The Wi-Fi [ssid] no longer puts the cartridge [id] in. */
+    fun withoutWifi(
+        id: String,
+        ssid: String,
+    ): CartridgeSettings = copy(list = list.map { if (it.id == id) it.copy(wifi = it.wifi - ssid) else it })
+
     /** Without [apps] (they were uninstalled), in every cartridge and in the usual setup. */
     fun withoutApps(apps: Set<AppKey>): CartridgeSettings {
         if (appKeys.none { it in apps }) return this
@@ -112,7 +145,7 @@ data class CartridgeSettings(
     }
 }
 
-/** One saved setup (#102): its [name] and what it puts in. */
+/** One saved setup (#102): its [name], what it puts in, and what puts it in by itself. */
 @Serializable
 data class Cartridge(
     /** [ID_LENGTH] random hex characters, all its NFC tags hold of it. Empty only in a damaged file. */
@@ -124,6 +157,8 @@ data class Cartridge(
      * it in, also one written on another phone before an import.
      */
     val nfcTag: Boolean = false,
+    /** The names of the Wi-Fi networks that put it in, as Android tells them, at most [MAX_WIFI]. */
+    val wifi: List<String> = emptyList(),
 ) {
     /** What it changes. */
     val parts: Set<CartridgePart> get() = content.parts
@@ -136,6 +171,9 @@ data class Cartridge(
         const val MAX_NAME: Int = 24
 
         const val ID_LENGTH: Int = 16
+
+        /** Home, the office and a few more: the editor's list stays short. */
+        const val MAX_WIFI: Int = 4
 
         /** A new random id: 8 bytes, so two cartridges anywhere practically never share one. */
         fun newId(random: Random = SecureRandom()): String =
@@ -162,6 +200,19 @@ data class Cartridge(
         /** Halves of a character without the other one (an emoji is two `Char`s); a pair is one code point. */
         private val LONE_HALVES = Regex("\\p{Cs}")
     }
+}
+
+/** How the cartridge in the slot got there (#102). Stored in the settings by name: don't rename. */
+@Serializable
+enum class CartridgeCause {
+    /**
+     * Picked by hand, on home or in the settings, or with one of its NFC tags, just as deliberate: it stays until a
+     * trigger changes.
+     */
+    Manual,
+
+    /** The phone joined one of its Wi-Fi networks: it comes out when the phone leaves that Wi-Fi. */
+    Wifi,
 }
 
 /**

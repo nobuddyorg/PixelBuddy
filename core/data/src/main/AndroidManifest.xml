@@ -11,4 +11,18 @@
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
+
+    <!--
+        Cartridges (#102): which Wi-Fi the phone is on, through PlatformWifiSource, only while home is on screen and a
+        cartridge has a Wi-Fi. Android tells its name only with precise location (in the app's manifest, asked when a
+        Wi-Fi is added). Android 10 and 11 tell the name through the Wi-Fi state; nothing scans for networks.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission
+        android:name="android.permission.ACCESS_WIFI_STATE"
+        android:maxSdkVersion="30" />
+    <!-- Phones without Wi-Fi install too: they just don't offer it. -->
+    <uses-feature
+        android:name="android.hardware.wifi"
+        android:required="false" />
 </manifest>

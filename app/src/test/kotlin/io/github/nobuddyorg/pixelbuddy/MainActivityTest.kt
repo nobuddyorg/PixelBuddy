@@ -3,6 +3,7 @@ package io.github.nobuddyorg.pixelbuddy
 import android.app.Application
 import android.app.role.RoleManager
 import android.content.Intent
+import android.content.pm.FeatureInfo
 import android.content.pm.PackageManager
 import android.os.Process
 import android.provider.Settings
@@ -128,6 +129,23 @@ class MainActivityTest {
         val info = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS)
 
         assertFalse(info.requestedPermissions.orEmpty().contains("android.permission.QUERY_ALL_PACKAGES"))
+    }
+
+    @Test
+    fun `a cartridge's Wi-Fi needs precise location, never background location, and no Wi-Fi to install (#102)`() {
+        val info =
+            app.packageManager.getPackageInfo(
+                app.packageName,
+                PackageManager.GET_PERMISSIONS or PackageManager.GET_CONFIGURATIONS,
+            )
+        val requested = info.requestedPermissions.orEmpty().toList()
+
+        assertTrue("android.permission.ACCESS_FINE_LOCATION" in requested)
+        assertTrue("android.permission.ACCESS_COARSE_LOCATION" in requested)
+        assertTrue("android.permission.ACCESS_NETWORK_STATE" in requested)
+        assertFalse("android.permission.ACCESS_BACKGROUND_LOCATION" in requested)
+        val wifi = info.reqFeatures.orEmpty().single { it.name == PackageManager.FEATURE_WIFI }
+        assertEquals(0, wifi.flags and FeatureInfo.FLAG_REQUIRED)
     }
 
     @Test

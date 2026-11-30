@@ -1,6 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy
 
 import android.content.Context
+import android.content.pm.PackageManager
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherAppsSource
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.MostUsedApps
@@ -9,6 +10,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarProviderSource
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeSlot
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeTags
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.PlatformCartridgeTags
+import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.PlatformWifiSource
+import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.WifiSource
 import io.github.nobuddyorg.pixelbuddy.core.data.contacts.ContactsProviderSource
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReportStore
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.DeviceInfo
@@ -109,11 +112,22 @@ class AppContainer(
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /**
-     * The cartridge slot on home (#102): cartridges put in and out there. One that brings another icon style renders
-     * the other icons ahead, like a style chosen in the settings.
+     * The Wi-Fi the phone is on, for cartridges that it puts in (#102); only read while home is on screen, or while a
+     * Wi-Fi is added. Null on a phone without Wi-Fi.
+     */
+    val wifi: WifiSource? =
+        PlatformWifiSource(context).takeIf { context.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI) }
+
+    /**
+     * The cartridge slot on home (#102): cartridges put in and out there, or by their Wi-Fi while home is on screen.
+     * One that brings another icon style renders the other icons ahead, like a style chosen in the settings.
      */
     val cartridgeSlot: CartridgeSlot =
-        CartridgeSlot(settings, onIconStyleChanged = { refreshIcons(context.resources.configuration.densityDpi) })
+        CartridgeSlot(
+            settings,
+            onIconStyleChanged = { refreshIcons(context.resources.configuration.densityDpi) },
+            wifi = wifi,
+        )
 
     /** NFC for the cartridges' tags (#102), written in the settings; null on a phone without NFC. */
     val cartridgeTags: CartridgeTags? by lazy { PlatformCartridgeTags.of(context) }
