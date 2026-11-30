@@ -7,6 +7,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.MostUsedApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.StoredLaunchHistory
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarProviderSource
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeSlot
+import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeTags
+import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.PlatformCartridgeTags
 import io.github.nobuddyorg.pixelbuddy.core.data.contacts.ContactsProviderSource
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReportStore
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.DeviceInfo
@@ -112,6 +114,9 @@ class AppContainer(
      */
     val cartridgeSlot: CartridgeSlot =
         CartridgeSlot(settings, onIconStyleChanged = { refreshIcons(context.resources.configuration.densityDpi) })
+
+    /** NFC for the cartridges' tags (#102), written in the settings; null on a phone without NFC. */
+    val cartridgeTags: CartridgeTags? by lazy { PlatformCartridgeTags.of(context) }
 
     /**
      * After an icon style change: renders all apps in the styles now in use, in the background, and removes cached

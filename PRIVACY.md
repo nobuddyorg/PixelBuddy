@@ -68,6 +68,7 @@ search app, or else your browser. That app's own privacy policy applies.
 | `READ_CALENDAR` | Only if you turn on the next calendar event; asked when you turn it on |
 | `READ_CONTACTS` | Only if you turn on contacts in the search; asked when you turn it on |
 | `PACKAGE_USAGE_STATS` | Only if you turn on time limits or let the pixel world react to your day; you allow "usage access" for PixelBuddy yourself in Android's settings |
+| `NFC` | Cartridge tags: puts a cartridge in when you hold the phone to one of its tags, and writes a tag on the cartridge's *Write NFC tag* page (see [Cartridge tags](#cartridge-tags-optional)). Android grants it without asking; phones without NFC don't offer tags |
 | `com.android.vending.BILLING` | Google Play version only: buying a coffee through Google Play (see below) |
 | `ACCESS_NETWORK_STATE` | Google Play version only: comes with Google's Play Billing Library (see below); PixelBuddy's own code doesn't use it |
 
@@ -211,6 +212,23 @@ Focus mode (Settings → Focus mode) needs no permission. The apps it pauses, ho
 focus started by hand ends are kept with the other settings, so they are backed up and exported like them (an import
 neither starts nor ends a focus). Nothing is sent, and nothing runs in the background: no alarm, no service. Home
 checks the time while you look at it, and PixelBuddy doesn't record which apps you tried to open.
+
+### Cartridge tags (optional)
+
+A cartridge (Settings → Cartridges) can be written to an NFC tag, such as a sticker on the desk, so holding the phone
+to it puts the cartridge in. Cartridges are kept with the other settings, so they are in Android's backup and in
+exported settings like them.
+
+- **What a tag holds:** the cartridge's random number (16 characters, made on the phone) and PixelBuddy's app name, so
+  Android knows which app it is for. Not the cartridge's name or what it holds, nothing about you or your phone.
+  Another phone held to it learns only that: PixelBuddy there says it doesn't know the tag, and a phone without
+  PixelBuddy may open PixelBuddy's Google Play page.
+- **Writing** happens only while a cartridge's *Write NFC tag* page is open: a tag you hold to the phone then gets the
+  cartridge's number in place of what it held. PixelBuddy never locks a tag. With the cartridge it keeps only that a
+  tag was written.
+- **Reading:** Android hands PixelBuddy only its own tags, while the phone is unlocked, and only Android's NFC service
+  can start PixelBuddy for them. PixelBuddy puts that cartridge in and shows a short note. It doesn't record when or
+  where a tag was held, and nothing runs in the background.
 
 ### Contacts in the search (optional)
 

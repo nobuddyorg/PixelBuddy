@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -39,6 +40,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarInfo
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarSource
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeSwitch
+import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeTags
+import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.NfcState
+import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.TagWriteResult
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReport
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReportStore
 import io.github.nobuddyorg.pixelbuddy.core.data.donations.CoffeeShop
@@ -145,6 +149,8 @@ fun SettingsRoute(
     appUsage: AppUsage? = null,
     /** Whether PixelBuddy is the home app, and the way to make it one; without it, that isn't offered. */
     homeApp: HomeAppAccess? = null,
+    /** NFC for the cartridges' tags (#102); without it (a phone without NFC), tags aren't offered. */
+    cartridgeTags: CartridgeTags? = null,
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** The time and its zone, for tests; null for the phone's. */
     clock: Clock? = null,
@@ -422,8 +428,35 @@ fun SettingsRoute(
     val openCartridge = cartridgeId?.let(current.cartridges::cartridge)
     if (madeCartridge != null && openCartridge?.id == madeCartridge) LaunchedEffect(Unit) { madeCartridge = null }
     // Gone meanwhile, e.g. deleted or replaced by an import: nothing to edit.
-    if (page == SettingsPage.CartridgeEditor && openCartridge == null && cartridgeId != madeCartridge) {
+    val onCartridgePage = page == SettingsPage.CartridgeEditor || page == SettingsPage.CartridgeTag
+    if (onCartridgePage && openCartridge == null && cartridgeId != madeCartridge) {
         LaunchedEffect(Unit) { page = SettingsPage.Cartridges }
+    }
+    // NFC for the cartridges' tags (#102), asked anew while a cartridge's page is in front: e.g. back from Android's
+    // NFC settings, or switched in the quick settings meanwhile.
+    var nfcState by remember(cartridgeTags) { mutableStateOf(cartridgeTags?.state()) }
+    LaunchedEffect(cartridgeTags, onCartridgePage, lifecycle) {
+        val tags = cartridgeTags
+        if (tags != null && onCartridgePage) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                tags.states.collect { nfcState = it }
+            }
+        }
+    }
+    // How the last tag on the write page went; each visit waits for a tag again.
+    var tagWritten by remember(page, cartridgeId) { mutableStateOf<TagWriteResult?>(null) }
+    val writing =
+        openCartridge?.id?.takeIf { page == SettingsPage.CartridgeTag && nfcState != null && nfcState != NfcState.Off }
+    if (writing != null && activity != null && cartridgeTags != null) {
+        // Only while the write page is in front: every tag held to the phone then gets the cartridge, and no other app
+        // gets it. Off once the page is left or the settings go out of sight, so nothing listens for tags after.
+        LifecycleResumeEffect(cartridgeTags, activity, writing) {
+            cartridgeTags.startWriting(activity, writing) { result ->
+                tagWritten = result
+                if (result == TagWriteResult.Written) onUpdate { it.withCartridges { c -> c.withNfcTag(writing) } }
+            }
+            onPauseOrDispose { cartridgeTags.stopWriting(activity) }
+        }
     }
 
     /**
@@ -722,6 +755,7 @@ fun SettingsRoute(
             focusGroupName = focusGroupName,
             openCartridge = openCartridge,
             focusCartridgeName = focusCartridgeName,
+            cartridgeNfc = nfcState?.let { CartridgeNfcUi(it, tagWritten) },
             groupSuggestions = groupSuggestions,
         )
 
@@ -755,6 +789,8 @@ fun SettingsRoute(
                                 page = action.page
                             }
                         } else {
+                            // A new cartridge's name takes the keyboard only once: not again back from its tag's page.
+                            if (page == SettingsPage.CartridgeEditor) focusCartridgeName = false
                             page = action.page
                             wallpaper = WallpaperStatus.Idle
                         }
@@ -986,6 +1022,26 @@ fun SettingsRoute(
 
                     is SettingsAction.DeleteCartridge -> {
                         deletingCartridge = action.id
+                    }
+
+                    SettingsAction.OpenNfcSettings -> {
+                        // Some phones have no page of NFC's own: then the one it is on.
+                        cartridgeTags?.let {
+                            context.startSafely(it.settingsIntent(), Intent(AndroidSettings.ACTION_WIRELESS_SETTINGS))
+                        }
+                    }
+
+                    SettingsAction.AllowNfcTags -> {
+                        // Some phones have no page for it: then NFC's own, or the one NFC is on.
+                        cartridgeTags?.let { tags ->
+                            tags.allowIntent()?.let {
+                                context.startSafely(
+                                    it,
+                                    tags.settingsIntent(),
+                                    Intent(AndroidSettings.ACTION_WIRELESS_SETTINGS),
+                                )
+                            }
+                        }
                     }
 
                     is SettingsAction.StartFocus -> {

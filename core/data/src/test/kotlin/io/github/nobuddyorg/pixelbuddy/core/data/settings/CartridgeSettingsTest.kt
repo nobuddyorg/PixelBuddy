@@ -73,6 +73,19 @@ class CartridgeSettingsTest {
     private fun CartridgeSettings.current(id: String) = cartridge(id)!!
 
     @Test
+    fun `a written NFC tag marks just its cartridge`() {
+        val settings = CartridgeSettings(list = listOf(cartridge(1), cartridge(2)))
+        val tagged = settings.withNfcTag(cartridge(2).id)
+
+        assertEquals(listOf(false, true), tagged.list.map { it.nfcTag })
+        assertEquals(tagged, tagged.withNfcTag(cartridge(2).id))
+        assertEquals(settings, settings.withNfcTag("0000000000000009"))
+        // A cartridge without an id (a damaged file) gets none.
+        val damaged = CartridgeSettings(list = listOf(Cartridge(name = "Broken")))
+        assertEquals(damaged, damaged.withNfcTag(""))
+    }
+
+    @Test
     fun `the apps of every cartridge and of the usual setup count as stored apps, and are forgotten with them`() {
         val work =
             cartridge(

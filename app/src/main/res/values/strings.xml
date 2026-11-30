@@ -6,4 +6,7 @@
     <string name="notification_service_label">PixelBuddy notification dots and media</string>
     <string name="lock_service_summary">Lets the lock gesture on PixelBuddy\'s home lock the screen</string>
     <string name="lock_service_description">PixelBuddy uses this service only to lock the screen when you use the lock gesture on home (set in PixelBuddy\'s settings → Gestures). It receives no accessibility events and cannot see the screen, what you type or other apps. Fingerprint and face unlock keep working. It turns itself off when no gesture locks the screen.</string>
+    <!-- Toasts after a cartridge's NFC tag was held to the phone (#102). -->
+    <string name="cartridge_nfc_in">%1$s is in</string>
+    <string name="cartridge_nfc_unknown">This tag\'s cartridge isn\'t on this phone</string>
 </resources>

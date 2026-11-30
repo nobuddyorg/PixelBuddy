@@ -61,8 +61,8 @@ Shared build configuration lives in `build-logic` as convention plugins:
 
 `INTERNET` (weather only), `ACCESS_COARSE_LOCATION` (only if chosen for weather), `REQUEST_DELETE_PACKAGES`,
 `SET_WALLPAPER`, `SET_WALLPAPER_HINTS`, `EXPAND_STATUS_BAR`; `PACKAGE_USAGE_STATS` only for time limits (#97) and the
-pixel world's sky that reacts to the day (#101), allowed by the user as usage access in Android's settings. No services,
-no background work.
+pixel world's sky that reacts to the day (#101), allowed by the user as usage access in Android's settings; `NFC` for
+cartridge tags (#102), with `android.hardware.nfc` not required. No services, no background work.
 
 ## Quality
 
@@ -110,7 +110,10 @@ no background work.
   mode, time limits and pauses), like a game save: putting one in writes them into the settings, so everything else
   reads the settings as before (`CartridgeSwitch`); what they replaced comes back on eject, and what changed while one
   was in is kept in it. A focus that is on is never changed by one: its part waits until the focus has ended (#95).
-  Switched by hand for now (the slot under the date, Settings → Cartridges); NFC tags, Wi-Fi and places follow, still
+  Switched by hand (the slot under the date, Settings → Cartridges) or by an NFC tag: a tag holds a MIME record of
+  PixelBuddy's own type with the cartridge's random id, then the app record (`CartridgeTag`). Android starts the
+  invisible `CartridgeTagActivity` for it, which only its NFC service may (`DISPATCH_NFC_MESSAGE`, required from
+  Android 17); a tag is written in reader mode, only while the write page is in front. Wi-Fi and places follow, still
   without background work.
 
 ## Definition of done (MVP)

@@ -100,7 +100,10 @@ internal fun CartridgesPage(
                         } else {
                             cartridge.label
                         },
-                    subtitle = partsSummary(cartridge.parts),
+                    subtitle =
+                        partsSummary(cartridge.parts).let {
+                            if (cartridge.nfcTag) "$it · ${stringResource(R.string.cartridge_nfc_short)}" else it
+                        },
                     onClick = { onAction(SettingsAction.OpenCartridge(cartridge.id)) },
                 )
             }
@@ -134,10 +137,11 @@ internal fun CartridgesPage(
 }
 
 /**
- * One cartridge's editor (#102): its name, putting it in or ejecting it, the parts it changes and deleting it, which
- * asks first. The name is stored once typing pauses, on Done and when the page is left; a blank one keeps the name it
- * has. A new cartridge's name ([focusName]) takes the keyboard at once, selected, so typing replaces it. While a focus
- * is on until [focusUntil] (#95), the page says the cartridge's focus part waits for it.
+ * One cartridge's editor (#102): its name, putting it in or ejecting it, the parts it changes, what else puts it in
+ * (its NFC tag, where the phone has [nfc]) and deleting it, which asks first. The name is stored once typing pauses, on
+ * Done and when the page is left; a blank one keeps the name it has. A new cartridge's name ([focusName]) takes the
+ * keyboard at once, selected, so typing replaces it. While a focus is on until [focusUntil] (#95), the page says the
+ * cartridge's focus part waits for it.
  */
 @Composable
 internal fun CartridgeEditorPage(
@@ -147,6 +151,7 @@ internal fun CartridgeEditorPage(
     focusUntil: String?,
     update: CartridgesUpdate,
     onAction: (SettingsAction) -> Unit,
+    nfc: CartridgeNfcUi? = null,
 ) {
     val inSlot = cartridges.loaded == cartridge.id
     Column {
@@ -185,6 +190,12 @@ internal fun CartridgeEditorPage(
         val waits = CartridgePart.Focus in parts && CartridgePart.Focus !in cartridges.appliedParts
         if (inSlot && waits && focusUntil != null) {
             BasicText(stringResource(R.string.cartridge_focus_waits, focusUntil), style = MutedStyle)
+        }
+        // Besides by hand: a tag, where the phone has NFC.
+        if (nfc != null) {
+            SectionHeader(stringResource(R.string.cartridge_triggers))
+            BasicText(stringResource(R.string.cartridge_triggers_text), style = MutedStyle)
+            CartridgeNfcSection(cartridge, nfc.state, onAction)
         }
         Spacer(Modifier.height(16.dp))
         TextButton(

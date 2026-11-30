@@ -18,6 +18,15 @@
     <!-- Swipe down on home pulls down the notification shade (#10). -->
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
 
+    <!--
+        Cartridge tags (#102): Android hands PixelBuddy only its own tags, and a tag is written only on the cartridge's
+        "Write NFC tag" page. Not asked: Android grants it with the app. Phones without NFC just don't offer tags.
+    -->
+    <uses-permission android:name="android.permission.NFC" />
+    <uses-feature
+        android:name="android.hardware.nfc"
+        android:required="false" />
+
     <!-- Merged from :feature:settings: SET_WALLPAPER for "Set as wallpaper" (#12). -->
     <!-- Merged from :core:data: PACKAGE_USAGE_STATS for time limits (#97), only with the usage access. -->
 
@@ -75,6 +84,28 @@
             android:name=".SettingsActivity"
             android:exported="false"
             android:label="@string/settings_label" />
+
+        <!--
+            One of a cartridge's NFC tags was held to the phone (#102): puts that cartridge in, says so and is gone at
+            once, also over another app; nothing stays running. Only Android's NFC service may start it
+            (DISPATCH_NFC_MESSAGE, which Android 17 requires), so no app can put a cartridge in. See CartridgeTag.
+        -->
+        <activity
+            android:name=".CartridgeTagActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:permission="android.permission.DISPATCH_NFC_MESSAGE"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:mimeType="application/vnd.pixelbuddy.cartridge" />
+            </intent-filter>
+        </activity>
 
         <!--
             Opt-in lock service for the lock gesture (#16): runs only while the user turns it on in the
