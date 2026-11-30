@@ -13,6 +13,7 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -74,6 +75,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LaunchPauseSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LimitAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TimeLimitSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
@@ -108,7 +110,8 @@ import java.time.ZoneId
  * between. An app that really opened at the end of the gate counts for the most used apps in the search, if they are
  * on; one kept shut or called off at a question or the pause doesn't. While the pixel world reacts to the day (#101),
  * home reads the recent use of the phone when it shows and every few minutes while it does, and turns it, a focus, a
- * limit that is near, an app let go at the pause and, if chosen, the notifications with a dot into the day on the sky.
+ * limit that is near, an app let go at the pause and, if chosen, the notifications with a dot into the day on the sky,
+ * and into the mood of the pixel pet (#94), which lives in the pixel world and shows only while that is on.
  */
 @Composable
 fun HomeRoute(
@@ -296,8 +299,9 @@ fun HomeRoute(
         }
     }
 
-    // The calm world (#101): one state for the sky (and later the pet), from the recent use while home is visible.
+    // The calm world (#101): one state for the sky and the pet, from the recent use while home is visible.
     val world by settings.world.collectAsStateWithLifecycle(initialValue = null)
+    val pet by settings.pet.collectAsStateWithLifecycle(initialValue = PetSettings())
     val phoneUse by rememberPhoneUse(appUsage, world?.reacts == true, clock)
     // An app let go at the pause (#98) clears the sky a little for a while; in memory only.
     var mindfulAt by remember { mutableStateOf<Instant?>(null) }
@@ -664,6 +668,14 @@ fun HomeRoute(
             groupIcon = { group -> PixelSymbol(group.icon.pixels, iconSize) },
             onEditGroup = { group -> onEditGroup(group.id) },
             skyHabit = worldState?.skyHabit(phoneUse),
+            // Hidden until the world is read, so a pet the world's switch hides never shows for a moment (#101).
+            pet =
+                if (world?.let(pet::shownIn) == true) {
+                    // As wide as the icons above it, so it stands in the middle under them.
+                    { LivePixelPet(pet, now, worldState?.mood, Modifier.widthIn(min = iconSize)) }
+                } else {
+                    null
+                },
         )
         pausing?.let { launch ->
             LaunchPause(

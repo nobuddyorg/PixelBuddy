@@ -46,7 +46,7 @@ internal fun rememberPhoneUse(
 }
 
 /**
- * The calm world on home (#101), the one state the sky reads (and the pet will, #94); null while it doesn't react to
+ * The calm world on home (#101), the one state the sky and the pet (#94) read; null while it doesn't react to
  * the day. It is judged at the last minute [tick], but not before the read of the [use], which would then lie ahead,
  * and not more than [CalmWorld.REFRESH] after it, when the next read is due: a read from before home was hidden lacks
  * the time in apps since, and judged later its half hour would look calm until the fresh read is there. An app let go

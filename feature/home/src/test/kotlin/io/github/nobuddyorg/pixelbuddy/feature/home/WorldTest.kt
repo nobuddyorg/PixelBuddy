@@ -8,8 +8,10 @@ import android.os.Looper
 import android.os.UserHandle
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -27,6 +29,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSource
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WorldSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.AppUsage
@@ -244,6 +247,8 @@ class WorldTest {
         pause: Boolean = false,
         /** Signal with a daily limit of 30 minutes (#97). */
         limit: Boolean = false,
+        /** The pixel pet (#94). */
+        pet: PetSettings = PetSettings(),
     ): SettingsRepository {
         val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
         val signal = app("Signal")
@@ -252,6 +257,7 @@ class WorldTest {
                 val limited = if (limit) s.withTimeLimit(signal.key, 30) else s
                 limited.copy(
                     world = world,
+                    pet = pet,
                     // No favorites: their icons come in their own time, the sky alone changes.
                     gestures =
                         if (pause) {
@@ -403,5 +409,50 @@ class WorldTest {
 
         compose.onNodeWithText("Take a breath.").assertDoesNotExist()
         assertEquals(busy, upperSky())
+    }
+
+    // The pixel pet (#94) in the same world.
+
+    private val petShown get() = compose.onAllNodesWithContentDescription("Your pixel pet").fetchSemanticsNodes()
+
+    private fun petMood() = petShown.single().config[SemanticsProperties.StateDescription]
+
+    @Test
+    fun `the pet shows once it is turned on, and the pixel world's one switch hides it`() {
+        val settings = showRoute(WorldSettings(), FakeUsage(null))
+        assertEquals(0, petShown.size)
+
+        runBlocking { settings.update { it.copy(pet = PetSettings(enabled = true)) } }
+        compose.waitUntil { petShown.size == 1 }
+
+        runBlocking { settings.update { it.copy(world = WorldSettings(enabled = false)) } }
+        compose.waitUntil { petShown.isEmpty() }
+        // Its own switch stays on, for when the world comes back.
+        runBlocking { settings.update { it.copy(world = WorldSettings()) } }
+        compose.waitUntil { petShown.size == 1 }
+    }
+
+    @Test
+    fun `the pet sleeps after a calm half hour and is lively after a busy one, like the sky`() {
+        val usage = FakeUsage(lately(0))
+        val owner = TestLifecycle()
+        showRoute(reacting, usage, owner, pet = PetSettings(enabled = true))
+        compose.waitUntil { usage.reads == 1 }
+        compose.waitUntil { petShown.size == 1 }
+        // By day, at three in the afternoon: asleep only because the phone was put down.
+        assertEquals("Sleeping", petMood())
+
+        usage.use = lately(25)
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
+        compose.waitUntil { usage.reads == 2 }
+        compose.waitUntil { petMood() == "Wide awake" }
+
+        // Without the usage access it follows its own day again.
+        usage.granted = false
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
+        compose.waitUntil { usage.reads == 3 }
+        assertEquals("Wide awake", petMood())
     }
 }

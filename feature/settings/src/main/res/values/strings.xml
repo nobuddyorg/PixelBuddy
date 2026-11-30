@@ -372,14 +372,14 @@
     <string name="moving_sky_pauses">The sky moves only while you look at home. With Android\'s animations off or in battery saver, it stays still.</string>
     <!-- The calm pixel world (#101) -->
     <string name="settings_world">Pixel world</string>
-    <string name="keywords_world">moving sky, animation, clouds, stars, moon, shooting star, satellite, habits, calm, storm, wellbeing</string>
+    <string name="keywords_world">moving sky, animation, clouds, stars, moon, shooting star, satellite, habits, calm, storm, wellbeing, pet, buddy, cat, companion</string>
     <string name="world_summary_off">Off</string>
     <string name="world_summary_empty">Nothing turned on yet</string>
     <string name="world_summary_habits">Reacts to your day</string>
     <string name="world_summary_no_access">usage access missing</string>
     <string name="world_enabled">Show the pixel world</string>
-    <string name="world_enabled_summary">Everything that lives in the sky on home: the moving sky and how it reacts to your day. Off hides all of it at once and keeps your choices.</string>
-    <string name="world_off_text">The pixel world is off: the sky on home stays still and reads nothing of your day. Focus mode, time limits and the pause before opening are tools of their own and keep working.</string>
+    <string name="world_enabled_summary">Everything that lives on home: the moving sky, the pet and how they react to your day. Off hides all of it at once and keeps your choices.</string>
+    <string name="world_off_text">The pixel world is off: the sky on home stays still, the pet is hidden, and PixelBuddy reads nothing of your day. Focus mode, time limits and the pause before opening are tools of their own and keep working.</string>
     <string name="world_day_title">Your day in the sky</string>
     <string name="world_day_text">Clouds gather while you use your phone and clear when you put it down. After a calm evening the stars come out, and a storm hints that a time limit is near. No numbers, no streaks, nothing to lose.</string>
     <string name="world_preview_calm">Calm day</string>
@@ -387,7 +387,7 @@
     <string name="world_preview_limit">Limit near</string>
     <string name="world_preview_evening">Calm evening</string>
     <string name="world_habits">Reacts to your day</string>
-    <string name="world_habits_summary">The sky follows how much you used apps lately. Needs usage access.</string>
+    <string name="world_habits_summary">The sky and the pet follow how much you used apps lately. Needs usage access.</string>
     <string name="world_goal">Daily goal</string>
     <string name="world_goal_summary">Once your time in apps passes the goal, one light cloud stays until midnight. Nothing more.</string>
     <string name="world_notifications">Notifications add clouds</string>
@@ -396,6 +396,26 @@
     <string name="world_feeds">Focus mode keeps the sky calm, letting an app go at the pause before opening clears it a little, and a time limit that is near brings a storm.</string>
     <string name="world_usage_explanation">Android\'s usage access lets an app see when and how long you use each app. For the sky, PixelBuddy reads only when apps were open and when the phone was unlocked, since midnight or in the last three hours, while home is on screen. It keeps nothing: the sky is worked out each time and forgotten. It can\'t see apps in the work profile.</string>
     <string name="world_usage_dialog_text">The pixel world needs Android\'s usage access to react to your day. With it, PixelBuddy can see when and how long you use each app.\n\nPixelBuddy reads only when apps were open and when the phone was unlocked, since midnight or in the last three hours, while home is on screen, to draw the sky. It never stores, logs, sends or shares it.\n\nIf you agree, Android\'s usage access opens: turn it on for PixelBuddy there.</string>
+    <!-- The pixel pet (#94), a section of the pixel world's page. -->
+    <string name="pet_title">Pixel pet</string>
+    <string name="pet_show">Show the pixel pet</string>
+    <string name="pet_show_summary">A small critter next to Search on home. It sleeps at night, snacks while the phone charges and gets tired when the battery is low. Tap it to say hello.</string>
+    <string name="pet_mood_awake">Awake</string>
+    <string name="pet_mood_asleep">Asleep</string>
+    <string name="pet_mood_resting">Resting</string>
+    <string name="pet_mood_tired">Tired</string>
+    <string name="pet_mood_charging">Snacking</string>
+    <string name="pet_colour">Colour</string>
+    <string name="pet_skin_ember">Ember</string>
+    <string name="pet_skin_mint">Mint</string>
+    <string name="pet_skin_plum">Plum</string>
+    <string name="pet_skin_snow">Snow</string>
+    <string name="pet_name">Name</string>
+    <string name="pet_name_hint">No name</string>
+    <string name="pet_name_summary">Shown in a bubble when you tap the pet, and read out by TalkBack.</string>
+    <string name="pet_world">While the sky reacts to your day, so does the pet: it naps after a calm half hour, rests under a few clouds and is lively when the phone was busy.</string>
+    <string name="pet_still">With animations removed or the battery saver on, it holds still.</string>
+    <string name="pet_calm">No points, no streaks, no reminders: the pet never asks for anything. By itself, it reads only the time and the battery, while home is on screen, and keeps nothing.</string>
     <string name="usage_access_explanation_world">Android\'s usage access lets an app see when and how long you use each app. For the time limits, PixelBuddy reads only today\'s time of your apps, only while home or this page is on screen. While the pixel world reacts to your day, it also reads when apps were open and when the phone was unlocked, since midnight or in the last three hours, while home is on screen. It never stores, logs or sends any of it.</string>
     <string name="usage_access_still_on_world">Usage access is still allowed: the pixel world uses it. You can take it back in Android\'s settings.</string>
 

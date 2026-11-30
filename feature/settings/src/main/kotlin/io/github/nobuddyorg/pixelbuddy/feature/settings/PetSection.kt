@@ -1,0 +1,188 @@
+package io.github.nobuddyorg.pixelbuddy.feature.settings
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.maxLengthTrim
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSkin
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetAnimation
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetColors
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetFrame
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetMood
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelPet
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+
+/**
+ * The pixel pet (#94), a section of the pixel world's page, after the moving sky: off until chosen, then its moods as
+ * a picture, its colour and its name, and what it does and never does. While the sky can react to the day
+ * ([dayOffered]), it says that the pet follows the day too. [change] edits the stored pet.
+ */
+@Composable
+internal fun PetSection(
+    pet: PetSettings,
+    dayOffered: Boolean,
+    change: ((PetSettings) -> PetSettings) -> Unit,
+) {
+    Column {
+        SectionHeader(stringResource(R.string.pet_title))
+        ToggleRow(
+            title = stringResource(R.string.pet_show),
+            subtitle = stringResource(R.string.pet_show_summary),
+            checked = pet.enabled,
+            onChange = { on -> change { it.copy(enabled = on) } },
+            on = stringResource(R.string.toggle_on),
+            off = stringResource(R.string.toggle_off),
+        )
+        if (!pet.enabled) return@Column
+        PetMoodPreview(pet.skin.petColors())
+        BasicText(stringResource(R.string.pet_colour), style = BodyStyle, modifier = Modifier.padding(top = 8.dp))
+        SwatchRow(
+            options = PetSkin.entries,
+            selected = pet.skin,
+            color = { Color(it.body) },
+            label = { stringResource(it.label) },
+            onSelect = { skin -> change { it.copy(skin = skin) } },
+            swatch = { skin -> PixelPet(frame = { PetFrame.Rest }, colors = skin.petColors(), size = SwatchSize) },
+        )
+        BasicText(stringResource(R.string.pet_name), style = BodyStyle, modifier = Modifier.padding(top = 8.dp))
+        PetNameField(pet.name, change, Modifier.padding(top = 4.dp))
+        BasicText(
+            stringResource(R.string.pet_name_summary),
+            style = MutedStyle,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+        if (dayOffered) BasicText(stringResource(R.string.pet_world), style = MutedStyle)
+        BasicText(stringResource(R.string.pet_still), style = MutedStyle, modifier = Modifier.padding(top = 8.dp))
+        BasicText(stringResource(R.string.pet_calm), style = MutedStyle, modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+/**
+ * The pet in each of its moods, still, with what each is; in more lines where they don't fit in one, e.g. with a large
+ * font. Only a picture for TalkBack: the toggle's text says what it does.
+ */
+@Composable
+private fun PetMoodPreview(colors: PetColors) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).clearAndSetSemantics {},
+    ) {
+        listOf(
+            PetMood.Happy to R.string.pet_mood_awake,
+            PetMood.Sleepy to R.string.pet_mood_asleep,
+            PetMood.Resting to R.string.pet_mood_resting,
+            PetMood.Tired to R.string.pet_mood_tired,
+            PetMood.Charging to R.string.pet_mood_charging,
+        ).forEach { (mood, label) ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(min = MoodWidth)) {
+                val frame = PetAnimation.rest(mood)
+                PixelPet(frame = { frame }, colors = colors)
+                BasicText(stringResource(label), style = MutedStyle, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+    }
+}
+
+/**
+ * The pet's name as a field, at most [PetSettings.MAX_NAME] characters; what is typed is stored once typing pauses, on
+ * Done and when it goes, also an empty one. Home shows it cleaned up ([PetSettings.displayName]).
+ */
+@Composable
+private fun PetNameField(
+    name: String,
+    change: ((PetSettings) -> PetSettings) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val state = rememberTextFieldState(name)
+    val stored by rememberUpdatedState(name)
+    val store by rememberUpdatedState(change)
+    // Only a name that differs: no write while nothing was typed.
+    val save: (String) -> Unit = { text -> if (text != stored) store { it.copy(name = text) } }
+    LaunchedEffect(state) {
+        // Once typing pauses: not a write per letter.
+        snapshotFlow { state.text.toString() }.collectLatest { text ->
+            delay(PET_NAME_DELAY_MILLIS)
+            save(text)
+        }
+    }
+    DisposableEffect(state) { onDispose { save(state.text.toString()) } }
+    val hint = stringResource(R.string.pet_name_hint)
+    BasicTextField(
+        state = state,
+        inputTransformation = InputTransformation.maxLengthTrim(PetSettings.MAX_NAME),
+        textStyle = BodyStyle,
+        cursorBrush = SolidColor(PixelBuddyTheme.style.accent),
+        lineLimits = TextFieldLineLimits.SingleLine,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+        onKeyboardAction = { done ->
+            save(state.text.toString())
+            done()
+        },
+        modifier = modifier.fillMaxWidth().semantics { contentDescription = hint },
+        decorator = { field ->
+            Box(
+                contentAlignment = Alignment.CenterStart,
+                modifier = Modifier.border(3.dp, TextColor).heightIn(min = 48.dp).padding(horizontal = 12.dp),
+            ) {
+                if (state.text.isEmpty()) BasicText(hint, style = MutedStyle)
+                field()
+            }
+        },
+    )
+}
+
+/** The pet's colours in [this] skin, as home draws it. */
+private fun PetSkin.petColors(): PetColors = PetColors(Color(body), Color(shade))
+
+private val PetSkin.label: Int
+    get() =
+        when (this) {
+            PetSkin.Ember -> R.string.pet_skin_ember
+            PetSkin.Mint -> R.string.pet_skin_mint
+            PetSkin.Plum -> R.string.pet_skin_plum
+            PetSkin.Snow -> R.string.pet_skin_snow
+        }
+
+/** Each mood's room in the preview: five side by side on a phone. */
+private val MoodWidth = 64.dp
+
+/** As big as the accent swatches, with the pet's whole pixels. */
+private val SwatchSize = 32.dp
+
+private const val PET_NAME_DELAY_MILLIS = 400L

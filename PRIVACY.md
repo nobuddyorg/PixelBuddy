@@ -11,7 +11,8 @@ PixelBuddy is a launcher. It shows your apps and starts them; it does not collec
   until you choose to share them yourself from the settings. In the Google Play version, Google's Play Billing Library
   may send Google diagnostics once you open the coffee page (see [Buy me a coffee](#buy-me-a-coffee-optional)).
 - **Data stays on the device.** Settings, favorites, hidden apps, your app groups, the names you give apps, the apps you
-  chose a pause for, your time limits, focus mode's apps and schedules, the pixel world's choices and icon styles are
+  chose a pause for, your time limits, focus mode's apps and schedules, the pixel world's choices (with the pixel pet's
+  colour and name) and icon styles are
   stored in the app's private storage. Android's backup may include the settings and the pictures you chose as app icons
   (not caches) if you have device backup turned on. The counts behind the most used apps in the search are never backed
   up or exported (see below).
@@ -140,6 +141,17 @@ and Android asks you for the calendar permission at that moment.
 To show the last started app on home (Settings → Clock & typography), PixelBuddy keeps which app you started last,
 one app only, on the phone. It isn't backed up, exported or sent anywhere.
 
+### Pixel pet (optional)
+
+Settings → Pixel world → *Show the pixel pet* puts a small pixel pet on home, next to the search. It is off until you
+turn it on, and the pixel world's one switch hides it too. It needs no permission.
+
+- Its mood comes from the time and the battery, read only while home is visible, the same way as the clock and the
+  HP bar. While the pixel world reacts to your day, it also follows the sky's clouds (see
+  [Usage access](#usage-access-optional)); the pet reads nothing more of its own.
+- Its colour and name are kept with the other settings, so they are in Android's backup and in exported settings like
+  them. It keeps no history, counts nothing and sends nothing.
+
 ### Most used apps in the search (on by default, can be turned off)
 
 Before you type, the search shows your most used apps (Settings → Search on home → "Most used apps"). This needs no
@@ -177,9 +189,9 @@ on and then allow the access in Android's settings.
   visible. The Time limits page reads today's time of all your apps while it is open, so you can choose limits.
 - With *Reacts to your day*, home reads when apps other than PixelBuddy were open and when the phone was unlocked,
   since midnight or in the last three hours, when it becomes visible and every five minutes while it stays visible.
-  It turns that into the sky's clouds, stars and storm cloud on the spot and forgets it; no app names are kept. If you
-  choose *Notifications add clouds*, it also counts the notifications that have a dot (only while the dots are on);
-  their content isn't read for this.
+  It turns that into the sky's clouds, stars and storm cloud, and the pixel pet's mood, on the spot and forgets it; no
+  app names are kept. If you choose *Notifications add clouds*, it also counts the notifications that have a dot (only
+  while the dots are on); their content isn't read for this.
 - Nothing is stored, logged, backed up, exported or sent; the times are only on screen, and the pixel world shows no
   numbers at all. Your limits and the pixel world's choices are settings like the others (in Android's backup and in
   exports).

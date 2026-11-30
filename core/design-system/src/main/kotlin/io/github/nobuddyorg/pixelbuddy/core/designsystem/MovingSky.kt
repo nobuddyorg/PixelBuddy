@@ -218,12 +218,12 @@ private suspend fun move(
 }
 
 /**
- * Whether the sky may move: Android's animations are on and the battery saver is off. Re-read whenever the screen
- * is resumed, as Android doesn't announce a change of the animation scale; the battery saver is followed while it
- * is resumed.
+ * Whether the sky may move, and the pixel pet (#94): Android's animations are on and the battery saver is off. Re-read
+ * whenever the screen is resumed, as Android doesn't announce a change of the animation scale; the battery saver is
+ * followed while it is resumed.
  */
 @Composable
-internal fun rememberMotionAllowed(): Boolean {
+fun rememberMotionAllowed(): Boolean {
     val context = LocalContext.current
     var allowed by remember(context) { mutableStateOf(motionAllowed(context)) }
     LifecycleResumeEffect(context) {

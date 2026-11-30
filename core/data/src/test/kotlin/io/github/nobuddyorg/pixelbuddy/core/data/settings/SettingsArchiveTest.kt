@@ -106,6 +106,8 @@ class SettingsArchiveTest {
                     }
                     // The pixel world's choices travel like any other (#101); what it read of the day never does.
                     .copy(world = WorldSettings(habits = true, goalMinutes = 60))
+                    // So does the pixel pet, with its colour and name (#94).
+                    .copy(pet = PetSettings(enabled = true, skin = PetSkin.Snow, name = "Pixel"))
             val file = ByteArrayOutputStream().also { SettingsArchive.write(settings, store, it) }.toByteArray()
 
             val archive = assertIs<SettingsArchive.ReadResult.Read>(read(file)).archive

@@ -21,7 +21,7 @@ data class WorldSignals(
 )
 
 /**
- * The one state the calm world is drawn from (#101): the sky reads it, and so will the pet (#94), so the two never
+ * The one state the calm world is drawn from (#101): the sky reads it, and so does the pet (#94), so the two never
  * disagree. Worked out anew at each read; nothing of it is stored.
  */
 data class WorldState(

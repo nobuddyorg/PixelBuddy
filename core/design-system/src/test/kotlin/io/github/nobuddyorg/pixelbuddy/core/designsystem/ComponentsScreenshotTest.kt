@@ -354,6 +354,28 @@ class ComponentsScreenshotTest {
     }
 
     @Test
+    fun `the pixel pet's frames, on a dark and on the orange sky (#94)`() {
+        // Ember and Snow, the two that come closest to a sky: the outline keeps them apart.
+        val ember = PetColors(Color(0xFFFF8A3D), Color(0xFFFFC27A))
+        val snow = PetColors(Color(0xFFF2EEFF), Color(0xFFB4ADCF))
+        compose.setContent {
+            Column {
+                listOf(PixelBuddyColors.Navy to ember, PixelBuddyColors.Orange to ember, PixelBuddyColors.Navy to snow)
+                    .forEach { (sky, colors) ->
+                        Column(Modifier.background(sky).padding(4.dp)) {
+                            PetFrame.entries.chunked(PET_FRAMES_PER_ROW).forEach { frames ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    frames.forEach { frame -> PixelPet(frame = { frame }, colors = colors) }
+                                }
+                            }
+                        }
+                    }
+            }
+        }
+        compose.onRoot().captureRoboImage("PixelPet.png")
+    }
+
+    @Test
     fun `accent colour is configurable`() {
         compose.setContent {
             PixelBuddyTheme(PixelBuddyStyle(accent = PixelBuddyColors.HpFull)) {
@@ -371,3 +393,6 @@ private val NightSky = listOf(Color(0xFF0B0E24), Color(0xFF1B2150), Color(0xFF2E
 
 /** The sky of a day that follows the sun. */
 private val DaySky = listOf(Color(0xFF14275C), Color(0xFF24508F), Color(0xFF3572A8), Color(0xFF4F8FBF))
+
+/** Six pets at their size on home side by side fit the S24's width. */
+private const val PET_FRAMES_PER_ROW = 6

@@ -57,6 +57,8 @@ data class Settings(
     val cartridges: CartridgeSettings = CartridgeSettings(),
     /** The calm pixel world (#101): one switch for the moving sky (#81), and whether the sky reacts to the day. */
     val world: WorldSettings = WorldSettings(),
+    /** The pixel pet on home (#94), part of the pixel world: it shows only while that is on too. Off until chosen. */
+    val pet: PetSettings = PetSettings(),
     /** Where the first-start setup is (#20); [SetupStep.Done] once it was finished or skipped. */
     val setup: SetupStep = SetupStep.HomeApp,
     /**
@@ -764,6 +766,44 @@ data class WorldSettings(
         const val MAX_GOAL: Int = 8 * 60
         const val GOAL_STEP: Int = 30
     }
+}
+
+/**
+ * The pixel pet on home (#94): a small critter next to the search, part of the pixel world (#101), so its one switch
+ * hides it too. Off until chosen. Its mood comes from the time, the battery and the world's state, worked out while
+ * home shows; nothing of it is kept, only these choices.
+ */
+@Serializable
+data class PetSettings(
+    val enabled: Boolean = false,
+    val skin: PetSkin = PetSkin.Ember,
+    /** Shown in a bubble when the pet is tapped and read out by TalkBack; empty for none. */
+    val name: String = "",
+) {
+    /** Shows on home: on, and the pixel world it lives in too. */
+    fun shownIn(world: WorldSettings): Boolean = enabled && world.enabled
+
+    /** The [name] as shown, cleaned like an app's own (#99), also one from a file (#21); null for none. */
+    val displayName: String? get() = clean(name)
+
+    companion object {
+        /** Longer names are cut: the bubble shows the name on one line, above the pet. */
+        const val MAX_NAME: Int = 12
+
+        fun clean(name: String): String? = cleanName(name, MAX_NAME)
+    }
+}
+
+/** The pet's colours, ARGB: its [body] and a lighter [shade] for the belly and the ears. Stored by name. */
+@Serializable
+enum class PetSkin(
+    val body: Int,
+    val shade: Int,
+) {
+    Ember(0xFFFF8A3D.toInt(), 0xFFFFC27A.toInt()),
+    Mint(0xFF7CE38B.toInt(), 0xFFC4F5C9.toInt()),
+    Plum(0xFFB69CFF.toInt(), 0xFFE0D4FF.toInt()),
+    Snow(0xFFF2EEFF.toInt(), 0xFFB4ADCF.toInt()),
 }
 
 /** What the gestures on home do (#12). */

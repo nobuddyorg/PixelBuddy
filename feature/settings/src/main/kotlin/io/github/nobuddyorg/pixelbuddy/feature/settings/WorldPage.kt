@@ -45,6 +45,7 @@ internal fun worldSummary(
     val parts =
         listOfNotNull(
             stringResource(R.string.moving_sky_title).takeIf { moving },
+            stringResource(R.string.pet_title).takeIf { settings.pet.enabled },
             stringResource(R.string.world_summary_habits).takeIf { reacts },
         ).ifEmpty { listOf(stringResource(R.string.world_summary_empty)) }
     val missing = stringResource(R.string.world_summary_no_access).takeIf { reacts && usageAccess == false }
@@ -52,12 +53,13 @@ internal fun worldSummary(
 }
 
 /**
- * The calm pixel world (#101): one switch for all that lives on home's sky, then the moving sky (#81), moved here as it
- * was, and how the sky reacts to the day. Off, the parts hide and keep their settings, and the page says that the tools
- * (focus mode, time limits, the pause before opening) keep working. The reaction is off until chosen; switched on
- * without the usage access ([usageAccess] false), the access is explained first ([SettingsAction.SetWorldHabits]).
- * On, it offers the daily goal, the opt-in count of notifications and the access with the steps for
- * [restrictedSettings] (#100). Without the usage stats at all ([usageAccess] null), there is no reaction to offer.
+ * The calm pixel world (#101): one switch for all that lives on home, then the moving sky (#81), moved here as it was,
+ * the pixel pet (#94) and how the sky and the pet react to the day. Off, the parts hide and keep their settings, and
+ * the page says that the tools (focus mode, time limits, the pause before opening) keep working. The reaction is off
+ * until chosen; switched on without the usage access ([usageAccess] false), the access is explained first
+ * ([SettingsAction.SetWorldHabits]). On, it offers the daily goal, the opt-in count of notifications and the access
+ * with the steps for [restrictedSettings] (#100). Without the usage stats at all ([usageAccess] null), there is no
+ * reaction to offer.
  */
 @Composable
 internal fun WorldPage(
@@ -85,6 +87,9 @@ internal fun WorldPage(
         }
         MovingSkySection(settings.appearance, settings.weather.enabled) { edit ->
             update { it.copy(appearance = it.appearance.copy(movingSky = edit(it.appearance.movingSky))) }
+        }
+        PetSection(settings.pet, dayOffered = usageAccess != null) { edit ->
+            update { it.copy(pet = edit(it.pet)) }
         }
         if (usageAccess == null) return@Column
         SectionHeader(stringResource(R.string.world_day_title))

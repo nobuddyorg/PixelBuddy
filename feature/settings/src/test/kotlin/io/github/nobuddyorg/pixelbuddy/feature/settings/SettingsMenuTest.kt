@@ -70,6 +70,9 @@ class SettingsMenuTest {
         assertEquals(SettingsPage.World, find("habits").first().page)
         assertEquals(SettingsPage.World, find("satellite").first().page)
         assertEquals("Look · Pixel world", find("moving sky").first().path)
+        // So does the pet (#94).
+        assertEquals(SettingsPage.World, find("pet").first().page)
+        assertEquals(SettingsPage.World, find("cat").first().page)
     }
 
     @Test

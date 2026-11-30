@@ -55,6 +55,7 @@ class SettingsSerializerTest {
                             scheduleOffUntil = 3_000_000,
                         ),
                     world = WorldSettings(enabled = false, habits = true, goalMinutes = 90, notifications = true),
+                    pet = PetSettings(enabled = true, skin = PetSkin.Plum, name = "Pixel"),
                     weather =
                         WeatherSettings(
                             enabled = true,
@@ -148,6 +149,21 @@ class SettingsSerializerTest {
             // What a newer version adds to it is ignored.
             val newer = serializer.read("""{"version":1,"world":{"habits":true,"sounds":"chime"}}""")
             assertEquals(WorldSettings(habits = true), newer.world)
+        }
+
+    @Test
+    fun `the pixel pet is off by default, also in files from before #94, its colour stored by name`() =
+        runTest {
+            val serializer = SettingsSerializer()
+            assertEquals(PetSettings(enabled = false, skin = PetSkin.Ember, name = ""), Settings().pet)
+            assertEquals(PetSettings(), serializer.read("""{"version":1,"world":{"habits":true}}""").pet)
+
+            val json = serializer.write(Settings(pet = PetSettings(enabled = true, skin = PetSkin.Mint)))
+
+            assertTrue(""""skin":"Mint"""" in json, json)
+            // A colour from a newer version is the first one; the pet stays on.
+            val newer = serializer.read("""{"version":1,"pet":{"enabled":true,"skin":"Dragon","hat":true}}""")
+            assertEquals(PetSettings(enabled = true), newer.pet)
         }
 
     @Test

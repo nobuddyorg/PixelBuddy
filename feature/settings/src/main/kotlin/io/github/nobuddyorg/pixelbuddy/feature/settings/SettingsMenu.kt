@@ -85,6 +85,7 @@ internal val SettingsMenu: List<SettingsEntry> =
                     R.string.moving_sky_title,
                     R.string.moving_sky_clouds,
                     R.string.moving_sky_night,
+                    R.string.pet_show,
                     R.string.world_habits,
                     R.string.world_goal,
                     R.string.world_notifications,

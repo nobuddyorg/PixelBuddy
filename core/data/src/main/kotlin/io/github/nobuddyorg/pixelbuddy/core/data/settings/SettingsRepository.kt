@@ -58,6 +58,9 @@ class SettingsRepository(
     val cartridges: Flow<CartridgeSettings> = settings.map { it.cartridges }.distinctUntilChanged()
     val world: Flow<WorldSettings> = settings.map { it.world }.distinctUntilChanged()
 
+    /** The pixel pet (#94). */
+    val pet: Flow<PetSettings> = settings.map { it.pet }.distinctUntilChanged()
+
     val setupStep: Flow<SetupStep> = settings.map { it.setup }.distinctUntilChanged()
 
     suspend fun update(transform: (Settings) -> Settings): Settings = store.updateData { transform(it) }
