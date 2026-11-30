@@ -51,6 +51,15 @@ android {
     }
 }
 
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        // Only kotlin-reflect reads Kotlin's builtins metadata, and only a coroutines debugger reads the debug probes;
+        // PixelBuddy uses neither, so release APKs leave them out (about 14 KB). Debug and test builds keep them.
+        variant.packaging.resources.excludes
+            .addAll("kotlin/**.kotlin_builtins", "DebugProbesKt.bin")
+    }
+}
+
 dependencies {
     implementation(projects.feature.home)
     implementation(projects.feature.settings)
