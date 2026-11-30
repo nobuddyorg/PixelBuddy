@@ -42,9 +42,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LaunchResult
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.MostUsedApps
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarEvent
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarSource
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.nextEvent
@@ -79,6 +81,7 @@ import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherRepository
 import io.github.nobuddyorg.pixelbuddy.core.weather.isFahrenheit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.merge
@@ -96,7 +99,8 @@ import java.time.ZoneId
  * chosen (#97), then the pause shows before apps that have one (#98); also its shortcuts and its notification opened
  * from its menu. Notifications opened in Android's notification shade don't pass through home, so they open at once.
  * Whether a focus is on is worked out from its settings at every minute tick while home shows, nothing runs in
- * between.
+ * between. An app that really opened at the end of the gate counts for the most used apps in the search, if they are
+ * on; one kept shut or called off at a question or the pause doesn't.
  */
 @Composable
 fun HomeRoute(
@@ -135,6 +139,11 @@ fun HomeRoute(
     contactSource: ContactSource? = null,
     /** How long apps were used today, for the time limits (#97); only read while they are on. */
     appUsage: AppUsage? = null,
+    /**
+     * Counts the apps home opens, for the most used apps in the search while nothing is typed; only while they are on.
+     * Null leaves them out: the search then lists every app.
+     */
+    mostUsed: MostUsedApps? = null,
     /** The time and its zone, for tests; null for the phone's, read anew at every minute tick. */
     clock: Clock? = null,
 ) {
@@ -201,13 +210,24 @@ fun HomeRoute(
     // The question before an app whose time is up opens (#97); Home ends it too.
     var limitAsking by remember(resetKey) { mutableStateOf<PendingLimit?>(null) }
 
-    /** [launch] at once from [from], or after the pause for apps that have one (#98), then from the pause's icon. */
+    /** One more launch of [app] for the most used apps, if they are on (as stored now, not a default while reading). */
+    fun counted(app: LauncherApp) {
+        val counts = mostUsed ?: return
+        val at = clock?.instant() ?: Instant.now()
+        scope.launch { if (settings.gestures.first().searchMostUsed) counts.record(app.key, at) }
+    }
+
+    /**
+     * [launch] at once from [from], or after the pause for apps that have one (#98), then from the pause's icon. It
+     * says whether the app opened: only then it counts for the most used apps, at the very end of the gate.
+     */
     fun afterPause(
         app: LauncherApp,
         from: LaunchFrom?,
-        launch: (LaunchFrom?) -> Unit,
+        launch: (LaunchFrom?) -> Boolean,
     ) {
-        if (app.key in launchPause.apps) pending = PendingLaunch(app, launch) else launch(from)
+        val open: (LaunchFrom?) -> Unit = { at -> if (launch(at)) counted(app) }
+        if (app.key in launchPause.apps) pending = PendingLaunch(app, open) else open(from)
     }
 
     // The minute, for the header and focus mode (#95): only read there, so a new minute doesn't recompose home.
@@ -244,13 +264,13 @@ fun HomeRoute(
      * its menu (#92): an app a focus pauses (#95) stays shut and says until when, or asks first; then an app whose
      * daily time is up asks first, if so chosen (#97); then it opens [afterPause]. One question is enough: opened
      * anyway past the focus ([focusAnswered]), it doesn't ask about its time too. Work apps have no limit: Android
-     * keeps their use apart.
+     * keeps their use apart. [launch] says whether the app opened.
      */
     fun guarded(
         app: LauncherApp,
         from: LaunchFrom? = null,
         focusAnswered: Boolean = false,
-        launch: (LaunchFrom?) -> Unit,
+        launch: (LaunchFrom?) -> Boolean,
     ) {
         val focusing = focus
         if (focusing != null && !focusAnswered && app.key in focusApps) {
@@ -276,6 +296,16 @@ fun HomeRoute(
         app: LauncherApp,
     ) = Toast.makeText(context, resources.getString(message, app.label), Toast.LENGTH_SHORT).show()
 
+    /** Starts [shortcut], or says it couldn't; whether it did. */
+    fun openShortcut(shortcut: AppShortcut): Boolean {
+        val opened = repository.launch(shortcut) !is LaunchResult.Failed
+        if (!opened) {
+            val message = resources.getString(R.string.home_launch_failed, shortcut.label)
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+        return opened
+    }
+
     val pausing = pending
     // The exact sizes and gaps where set (#110), else the steps.
     val look = appearance.look
@@ -286,8 +316,25 @@ fun HomeRoute(
             val animation = from?.let { launchAnimation(view, it) }
             val result = repository.launch(app, animation?.sourceBounds, animation?.options)
             if (result is LaunchResult.Failed) toast(R.string.home_launch_failed, app)
+            result is LaunchResult.Launched
         }
     }
+    val launchCounts by remember(mostUsed) { mostUsed?.counts ?: flowOf(null) }
+        .collectAsStateWithLifecycle(initialValue = null)
+    // The most used apps for the search, among those home shows: never hidden ones, nor ones a focus hides (#95).
+    val usedApps =
+        remember(mostUsed, gestures.searchMostUsed, launchCounts, shown) {
+            if (mostUsed == null || !gestures.searchMostUsed) {
+                null
+            } else {
+                val byKey = shown.apps.associateBy { it.app.key }
+                launchCounts
+                    ?.ranked(clock?.instant() ?: Instant.now())
+                    .orEmpty()
+                    .mapNotNull { byKey[it]?.app }
+                    .take(MOST_USED)
+            }
+        }
     Box(modifier) {
         HomeScreen(
             home = shown,
@@ -344,14 +391,10 @@ fun HomeRoute(
                         if (result is LaunchResult.Failed) toast(R.string.home_action_failed, app)
                     }
 
+                    // It counts for its app among the most used.
                     is AppAction.OpenShortcut -> {
                         val shortcut = action.shortcut
-                        guarded(shortcut.app) {
-                            if (repository.launch(shortcut) is LaunchResult.Failed) {
-                                val message = resources.getString(R.string.home_launch_failed, shortcut.label)
-                                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-                            }
-                        }
+                        guarded(shortcut.app) { openShortcut(shortcut) }
                     }
                 }
             },
@@ -468,9 +511,9 @@ fun HomeRoute(
                                     scope.launch { weather.refreshIfStale(force = true) }
                                 } else {
                                     guarded(tapApp) {
-                                        if (repository.launch(tapApp) is LaunchResult.Failed) {
-                                            toast(R.string.home_launch_failed, tapApp)
-                                        }
+                                        val result = repository.launch(tapApp)
+                                        if (result is LaunchResult.Failed) toast(R.string.home_launch_failed, tapApp)
+                                        result is LaunchResult.Launched
                                     }
                                 }
                             },
@@ -493,9 +536,11 @@ fun HomeRoute(
                     is NotificationAction.Open -> {
                         // From the app's menu, like its shortcuts there: after its pause, if it has one (#98).
                         guarded(action.app) {
-                            if (appNotifications?.open(action.key) != true) {
+                            val opened = appNotifications?.open(action.key) == true
+                            if (!opened) {
                                 Toast.makeText(context, R.string.home_notification_gone, Toast.LENGTH_SHORT).show()
                             }
+                            opened
                         }
                     }
 
@@ -512,14 +557,7 @@ fun HomeRoute(
                         gestures = gestures,
                         apps = shown.apps.map { it.app },
                         loadShortcuts = repository::allShortcuts,
-                        openShortcut = { shortcut ->
-                            guarded(shortcut.app) {
-                                if (repository.launch(shortcut) is LaunchResult.Failed) {
-                                    val message = resources.getString(R.string.home_launch_failed, shortcut.label)
-                                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        },
+                        openShortcut = { shortcut -> guarded(shortcut.app) { openShortcut(shortcut) } },
                         contacts = contactSource,
                         openIntent = { intent -> context.startFirstAvailable(intent) },
                         onOpenSettings = onOpenSettings,
@@ -537,6 +575,7 @@ fun HomeRoute(
             paused = paused,
             favoritesPaused = hides && shown.favorites.isEmpty() && home.favorites.isNotEmpty(),
             closeSearch = closeSearch,
+            mostUsed = usedApps,
         )
         pausing?.let { launch ->
             LaunchPause(
@@ -648,6 +687,9 @@ private fun every(period: Duration) =
     }
 
 private val CALENDAR_REFRESH = Duration.ofMinutes(30)
+
+/** The search shows this many most used apps at most: one look, no scrolling. */
+private const val MOST_USED = 8
 
 internal fun Context.openAlarms() {
     val alarms = Intent(AlarmClock.ACTION_SHOW_ALARMS)

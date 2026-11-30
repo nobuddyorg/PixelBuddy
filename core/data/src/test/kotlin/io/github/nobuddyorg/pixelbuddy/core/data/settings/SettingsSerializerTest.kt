@@ -158,6 +158,20 @@ class SettingsSerializerTest {
         }
 
     @Test
+    fun `the most used apps and the click as the search opens are on by default, also in older files`() =
+        runTest {
+            val serializer = SettingsSerializer()
+            val older = serializer.read("""{"version":1,"gestures":{"webSearch":false}}""")
+
+            assertTrue(Gestures().searchMostUsed && Gestures().searchVibration)
+            assertTrue(older.gestures.searchMostUsed && older.gestures.searchVibration)
+            val off = Settings(gestures = Gestures(searchMostUsed = false, searchVibration = false))
+            val json = serializer.write(off)
+            assertTrue(""""searchMostUsed":false""" in json && """"searchVibration":false""" in json, json)
+            assertEquals(off, serializer.read(json))
+        }
+
+    @Test
     fun `notification settings from before #92 don't ignore silent notifications`() =
         runTest {
             val serializer = SettingsSerializer()

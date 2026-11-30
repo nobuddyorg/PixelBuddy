@@ -172,8 +172,8 @@
     <string name="keywords_weather">temperature, Celsius, Fahrenheit, place, city, location, Open-Meteo, forecast</string>
     <string name="keywords_calendar">calendar, appointment, meeting, event, agenda, birthday</string>
     <string name="keywords_notifications">music, podcast, player, play, pause, dots, badges</string>
-    <string name="keywords_gestures">swipe, double tap, long press, lock screen, lock, open an app</string>
-    <string name="keywords_search">find, shortcuts, contacts, web, Google</string>
+    <string name="keywords_gestures">swipe, double tap, long press, lock screen, lock, open an app, vibration, haptic, click</string>
+    <string name="keywords_search">find, shortcuts, contacts, web, Google, most used, frequent, recent</string>
     <string name="keywords_launch_pause">delay, breathe, wait, mindful, distraction</string>
     <string name="keywords_time_limits">screen time, usage, daily, Digital Wellbeing, minutes, hours, limit, too much</string>
     <string name="keywords_focus">focus, concentrate, distraction, block, do not disturb, work, study, schedule, timer, countdown</string>
@@ -352,11 +352,17 @@
     <string name="access_dialog_agree">Agree and open settings</string>
     <string name="access_dialog_decline">No, thanks</string>
     <string name="gesture_double_tap">Double tap on empty space</string>
+    <!-- On the gestures page: a short click, like a key press, once a swipe up is far enough to open the search. -->
+    <string name="search_vibration">Vibrate when the search opens</string>
+    <string name="search_vibration_summary">One short click once a swipe up is far enough</string>
+    <string name="search_vibration_unused">Only while swiping up opens the search</string>
     <!-- The page with what the search on home finds (#105), apart from the search in the settings. -->
     <string name="settings_home_search">Search on home</string>
     <string name="search_button">Show “▲ Search” at the bottom</string>
     <string name="search_button_summary">Off: the gesture still opens the search</string>
     <string name="search_button_forced">Shown anyway: no gesture opens the search</string>
+    <string name="search_most_used">Most used apps</string>
+    <string name="search_most_used_summary">Shown instead of all apps when the search opens. Counted on this phone only</string>
     <string name="search_shortcuts">Shortcuts in the search</string>
     <string name="search_shortcuts_summary">Finds the apps\' shortcuts, e.g. “New tab”; needs PixelBuddy as the home app</string>
     <string name="search_settings">Settings in the search</string>

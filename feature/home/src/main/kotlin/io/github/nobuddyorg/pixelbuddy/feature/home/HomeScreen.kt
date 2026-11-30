@@ -109,7 +109,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
-/** The view with the search field; without a query it lists every app. */
+/** The view with the search field; without a query it shows the most used apps, or every app while they are off. */
 internal const val SEARCH = "search"
 
 /** Row ids of the favorites start with this. */
@@ -129,8 +129,10 @@ internal const val ALL_APPS = "all"
  * ([resetKey] changes) go back to the favorites; a gesture can open that list too, at the top (#117). "Search" opens
  * the search with the keyboard, unless [Gestures.showsSearchButton] hides it (#90); TalkBack then has a Search action.
  * On the favorites, swipes up and down and a long press on empty space do what [gestures] say; a swipe follows the
- * finger and acts on release; an upward swipe slides the search in with the finger as it fades home out (#86, #112),
- * with a light tick once letting go opens it. Sideways swipes (#96) count only once [gestures] give
+ * finger and acts on release. An upward swipe changes nothing for its first stretch, the swipe distance, so a short
+ * one leaves home as it is; from there it slides the search in with the finger as it fades home out (#86, #112),
+ * with one short click like a key press as letting go now opens it (unless [Gestures.searchVibration] is off). While
+ * nothing is typed the search shows the [mostUsed] apps. Sideways swipes (#96) count only once [gestures] give
  * them an action, and only on the favorites, away from the screen edges' Back strips, the rail and the music
  * controls (which swipe aside themselves, #103).
  * [onOpenNotifications] opens the notification shade and returns false if it can't, then the search opens
@@ -218,6 +220,11 @@ fun HomeScreen(
     favoritesPaused: Boolean = false,
     /** A new value ends the search, as when an app starts: a paused app was opened anyway after its question (#95). */
     closeSearch: Int = 0,
+    /**
+     * The most used apps, shown in the search while nothing is typed, most used first; empty while none was counted
+     * yet. Null while they are off: the search then lists every app.
+     */
+    mostUsed: List<LauncherApp>? = null,
 ) {
     val title = stringResource(R.string.home_screen_title)
     val openSettingsLabel = stringResource(R.string.home_open_settings)
@@ -231,16 +238,19 @@ fun HomeScreen(
     val allApps = remember(resetKey) { LazyListState() }
     val scope = rememberCoroutineScope()
     val reducedMotion = rememberReducedMotion()
-    // How far an upward swipe has pulled the search in, in pixels; it opens on release past the threshold.
+    // How far an upward swipe has pulled the search in, in pixels; it opens on release past the threshold. Up to the
+    // threshold nothing changes: the search only shows from there.
     val pull = remember { Animatable(0f) }
     val threshold = with(LocalDensity.current) { SwipeDistance.toPx() }
     // Pulled far enough: letting go opens the search.
     val armed by remember { derivedStateOf { pull.value >= threshold } }
-    // A light tick as the pull gets there: "▲ LET GO" is under the thumb, the finger feels it instead (#112).
+    // One click like a key press as the pull gets there: "▲ LET GO" is under the thumb, the finger feels it instead
+    // (#112). Once per pull, however the finger trembles about the threshold; a new one after the finger lifts.
     val haptics = LocalHapticFeedback.current
-    LaunchedEffect(armed) { if (armed) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate) }
-    // A pull shows the search fading in, before it opens (#86).
-    val pulling by remember { derivedStateOf { pull.value > 0f } }
+    val pullClick = remember { PullClick() }
+    val click = { if (pullClick.click() && gestures.searchVibration) haptics.performHapticFeedback(KeyPress) }
+    // A pull past the threshold shows the search fading in, before it opens (#86).
+    val pulling by remember { derivedStateOf { pull.value > threshold } }
     // How fast the finger went up when it let go of a swipe that opens the search, px/s (#87).
     val releaseSpeed = remember { mutableFloatStateOf(0f) }
     // The ▲ button's lift when the search takes over from the pull; it stays there while home fades out.
@@ -266,7 +276,7 @@ fun HomeScreen(
     LaunchedEffect(searching) {
         if (searching) {
             val from = if (reducedMotion) 1f else SearchTransition.pullProgress(pull.value, threshold)
-            heldLift.floatValue = pull.value
+            heldLift.floatValue = SearchTransition.pastThreshold(pull.value, threshold)
             reveal.snapTo(from)
             pull.snapTo(0f)
             // The blocks carry on at the finger's speed (#87).
@@ -345,18 +355,30 @@ fun HomeScreen(
             // Only on the favorites: in the search and the list of all apps, swipes move the list.
             onUp = { speed ->
                 if (view == Rail.FAVORITES) {
-                    if (pullsSearch) releaseSpeed.floatValue = speed
+                    if (pullsSearch) {
+                        releaseSpeed.floatValue = speed
+                        // A quick flick opens it before the pull got that far (#87): the click comes now.
+                        click()
+                    }
                     perform(Gesture.SwipeUp)
                 }
+                pullClick.rearm()
             },
-            onDown = { if (view == Rail.FAVORITES) perform(Gesture.SwipeDown) },
+            onDown = {
+                pullClick.rearm()
+                if (view == Rail.FAVORITES) perform(Gesture.SwipeDown)
+            },
             // In the same frame as the finger, not one behind (#87).
             onPull = { px ->
                 if (pullsSearch) {
                     scope.launch(start = CoroutineStart.UNDISPATCHED) { pull.snapTo(px.coerceAtLeast(0f)) }
+                    if (px >= threshold) click()
                 }
             },
-            onRelease = { scope.springBack(pull) },
+            onRelease = {
+                pullClick.rearm()
+                scope.springBack(pull)
+            },
         ),
     )
     val longPress by rememberUpdatedState { perform(Gesture.LongPress) }
@@ -510,6 +532,7 @@ fun HomeScreen(
             SearchPanel(
                 apps = home.apps,
                 hidden = home.hidden,
+                mostUsed = mostUsed,
                 moreResults = moreResults,
                 onHitOpened = { view = Rail.FAVORITES },
                 onLaunch = { app ->
@@ -635,10 +658,11 @@ fun HomeScreen(
                                                 if (armed) R.string.home_search_release else R.string.home_search,
                                             ).uppercase(),
                                         Modifier.weight(1f).graphicsLayer {
-                                            // The button rises with an upward swipe that pulls the search in, and
+                                            // The button rises with an upward swipe once it pulls the search in, and
                                             // stays there while the search takes over.
                                             val held = if (searching) heldLift.floatValue else 0f
-                                            translationY = -(pull.value + held) / 2
+                                            val lift = SearchTransition.pastThreshold(pull.value, threshold)
+                                            translationY = -(lift + held) / 2
                                         },
                                         color = if (armed) PixelBuddyTheme.style.accent else PixelBuddyTheme.style.text,
                                     ) { view = SEARCH }
@@ -661,6 +685,30 @@ fun HomeScreen(
         }
     }
 }
+
+/**
+ * The click as a pull gets far enough to open the search: [click] says whether this is the first time in the pull,
+ * [rearm] starts the next pull once the finger lifts. Not state: nothing on screen depends on it.
+ */
+private class PullClick {
+    private var clicked = false
+
+    fun click(): Boolean {
+        if (clicked) return false
+        clicked = true
+        return true
+    }
+
+    fun rearm() {
+        clicked = false
+    }
+}
+
+/**
+ * A single key press: a short, crisp click, not a buzz. Like every haptic it follows the phone's touch feedback
+ * setting, and needs no permission.
+ */
+private val KeyPress = HapticFeedbackType.VirtualKey
 
 /** Animates [pull] back to rest when a swipe ends without acting. */
 private fun CoroutineScope.springBack(pull: Animatable<Float, *>) {

@@ -270,6 +270,7 @@ class HomeScreenTest {
         movingSkyState: MovingSkyState = MovingSkyState(),
         railLetterSp: Float = DEFAULT_LETTER_SP,
         railOnlyLettersWithApps: Boolean = false,
+        mostUsed: List<LauncherApp>? = null,
     ) = compose.setContent {
         val view = LocalView.current
         SideEffect { composeView = view }
@@ -316,6 +317,7 @@ class HomeScreenTest {
                 movingSkyState = skyState ?: movingSkyState,
                 railLetterSp = railSp ?: railLetterSp,
                 railOnlyLettersWithApps = railOnlyLettersWithApps,
+                mostUsed = mostUsed,
             )
         }
     }
@@ -1243,6 +1245,111 @@ class HomeScreenTest {
         assertEquals(listOf("Telefon"), launched)
     }
 
+    // The most used apps while nothing is typed.
+
+    private val mostUsed = listOf(app("Spotify"), app("Signal"), app("Teams", work = true), app("Maps"))
+
+    @Test
+    fun `without a query the search shows the most used apps under their heading, not every app`() {
+        val launched = mutableListOf<String>()
+        val proton = sampleApps.filter { it.app.label == "Proton Mail" }
+        show(
+            apps = sampleApps - proton.toSet(),
+            hidden = proton,
+            favorites = favorites,
+            mostUsed = mostUsed,
+            onAppClick = { launched += it.label },
+        )
+        openSearch()
+
+        compose.onNodeWithText("MOST USED").assertIsDisplayed()
+        assertEquals(listOf("Spotify", "Signal", "Teams", "Maps"), appRowLabels())
+        // Nothing typed: no top result, Enter opens nothing.
+        searchField().performImeAction()
+        assertEquals(emptyList(), launched)
+
+        // Typing looks through every app as before, a hidden one too.
+        searchField().performTextInput("p")
+        assertEquals(listOf("Proton Mail", "1Password"), appRowLabels())
+        compose.onNodeWithText("MOST USED").assertDoesNotExist()
+        searchField().performTextClearance()
+        assertEquals(listOf("Spotify", "Signal", "Teams", "Maps"), appRowLabels())
+
+        // A row is like any other: its menu, and a tap opens the app and ends the search.
+        openMenu("Signal")
+        compose.onNode(hasPaneTitle("Signal")).assertIsDisplayed()
+        Espresso.pressBack()
+        compose.onNodeWithContentDescription("Spotify").performClick()
+        assertEquals(listOf("Spotify"), launched)
+        searchField().assertDoesNotExist()
+    }
+
+    @Test
+    fun `with nothing counted yet the search says where they will show, without every app`() {
+        show(favorites = favorites, mostUsed = emptyList())
+        openSearch()
+
+        compose.onNodeWithText("MOST USED").assertIsDisplayed()
+        compose.onNodeWithText("Apps you open often show up here.").assertIsDisplayed()
+        assertEquals(emptyList(), appRowLabels())
+        compose.onRoot().captureRoboImage("HomeScreen_search_most_used_empty.png")
+    }
+
+    @Test
+    fun `no hint while the apps are still loading`() {
+        compose.setContent {
+            SearchPanel(apps = emptyList(), onLaunch = {}, entry = {
+                _,
+                app,
+                _,
+                _,
+                ->
+                BasicText(app.label)
+            }, mostUsed = emptyList())
+        }
+
+        compose.onNodeWithText("MOST USED").assertIsDisplayed()
+        compose.onNodeWithText("Apps you open often show up here.").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the most used apps are accessible`() {
+        show(favorites = favorites, mostUsed = mostUsed)
+        openSearch()
+
+        compose.onNodeWithText("MOST USED").assert(isHeading())
+        compose.assertAccessible(48 * compose.density.density)
+    }
+
+    @Test
+    fun `screenshot most used apps`() {
+        show(favorites = favorites, mostUsed = mostUsed, notifications = listOf(notification("Signal", "Ada")))
+        openSearch()
+
+        compose.onNodeWithContentDescription("Signal, 1 notification").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("HomeScreen_search_most_used.png")
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `screenshot most used apps German`() {
+        show(favorites = favorites, mostUsed = mostUsed)
+        compose.onNodeWithText("▲ SUCHEN").performClick()
+
+        compose.onNodeWithText("MEIST GENUTZT").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Teams, Arbeitsprofil").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("HomeScreen_search_most_used_de.png")
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `the German hint fits`() {
+        show(favorites = favorites, mostUsed = emptyList())
+        compose.onNodeWithText("▲ SUCHEN").performClick()
+
+        compose.onNodeWithText("Apps, die du oft öffnest, erscheinen hier.").assertIsDisplayed()
+    }
+
     private val allLabels get() = sampleApps.map { it.app.label }
 
     private fun railState(letter: String) =
@@ -1805,7 +1912,8 @@ class HomeScreenTest {
         compose.mainClock.advanceTimeBy(500)
 
         compose.onNodeWithText("▲ LET GO").assertExists()
-        // The search shows through home as it fades out (#86): its list is there, Ärzte is no favorite.
+        // Past the swipe distance the search shows through home as it fades out (#86): its list is there, Ärzte is
+        // no favorite.
         assertEquals(1, iconsShown("Ärzte"))
         // But it isn't open yet: no field for TalkBack, no focus, no keyboard.
         compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
@@ -1816,7 +1924,7 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `nothing for the search loads while a pull only shows it, and a pull that springs back takes it away`() {
+    fun `nothing for the search loads while a pull only shows it, and a pull that goes back takes it away`() {
         var loads = 0
         show(
             favorites = favorites,
@@ -1826,14 +1934,17 @@ class HomeScreenTest {
             },
         )
 
-        // A short, slow pull: the search shows a little, then goes again with the pull.
+        // Past the swipe distance (168 px) the search shows a little, then goes again as the finger goes back.
         compose.onRoot().performTouchInput {
             down(Offset(centerX, height * 0.6f))
-            repeat(6) { moveBy(Offset(0f, -10f)) }
+            repeat(6) { moveBy(Offset(0f, -40f)) }
         }
         compose.waitForIdle()
         assertEquals(1, iconsShown("Ärzte"))
-        compose.onRoot().performTouchInput { up() }
+        compose.onRoot().performTouchInput {
+            moveBy(Offset(0f, 120f))
+            up()
+        }
         compose.waitForIdle()
         assertEquals(0, iconsShown("Ärzte"))
         searchField().assertDoesNotExist()
@@ -1851,24 +1962,79 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `a tap right after a pull that sprang back reaches home, not the fading search`() {
+    fun `a short pull changes nothing on home, and letting go leaves it as it was`() {
         show(favorites = favorites)
+        val button = searchButton().fetchSemanticsNode().boundsInRoot
+        val before = compose.onRoot().captureToImage().toPixelMap()
 
-        compose.mainClock.autoAdvance = false
+        // 120 px, short of the swipe distance (64 dp, 168 px), slowly: no flick (#87).
         compose.onRoot().performTouchInput {
             down(Offset(centerX, height * 0.6f))
-            repeat(6) { moveBy(Offset(0f, -10f)) }
+            repeat(3) { moveBy(Offset(0f, -40f), delayMillis = 100) }
+        }
+        compose.waitForIdle()
+
+        // No search under home, no fade, the button where it was and not "LET GO".
+        assertEquals(0, iconsShown("Ärzte"))
+        assertEquals(button, searchButton().fetchSemanticsNode().boundsInRoot)
+        val held = compose.onRoot().captureToImage().toPixelMap()
+        assertEquals(
+            (0 until before.width step 7).flatMap { x -> (0 until before.height step 7).map { y -> before[x, y] } },
+            (0 until held.width step 7).flatMap { x -> (0 until held.height step 7).map { y -> held[x, y] } },
+        )
+        compose.onRoot().performTouchInput {
+            advanceEventTime(300)
             up()
         }
-        compose.mainClock.advanceTimeByFrame()
-        // Springing back, the search is still there under home, its list where "▲ Search" is.
-        assertEquals(1, iconsShown("Ärzte"))
-        searchButton().performClick()
-        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        searchField().assertDoesNotExist()
+        assertEquals(button, searchButton().fetchSemanticsNode().boundsInRoot)
+    }
 
-        // The button took the tap and opened the search that was already there.
-        searchField().assertIsFocused()
-        assertEquals(1, iconsShown("Ärzte"))
+    @Test
+    fun `past the swipe distance home lifts with the finger, and back below it the search doesn't open`() {
+        show(favorites = favorites)
+        val button = searchButton().fetchSemanticsNode().boundsInRoot
+
+        compose.onRoot().performTouchInput {
+            down(Offset(centerX, height * 0.6f))
+            repeat(6) { moveBy(Offset(0f, -40f)) }
+        }
+        compose.waitForIdle()
+        // 240 px, less the touch slop: some way past the distance, the button half of that up (#86).
+        val lifted = compose.onNodeWithText("▲ LET GO").fetchSemanticsNode().boundsInRoot
+        assertTrue(button.top - lifted.top in 10f..36f, "lifted by ${button.top - lifted.top}")
+
+        // Back below the distance, and letting go there, the finger at rest: nothing opens.
+        compose.onRoot().performTouchInput {
+            moveBy(Offset(0f, 100f), delayMillis = 100)
+            advanceEventTime(300)
+            up()
+        }
+        compose.waitForIdle()
+        searchField().assertDoesNotExist()
+        assertEquals(button, searchButton().fetchSemanticsNode().boundsInRoot)
+    }
+
+    @Test
+    fun `a tap right after a pull that went back reaches home, nothing of the search is left`() {
+        val clicked = mutableListOf<String>()
+        show(favorites = favorites, onAppClick = { clicked += it.label })
+
+        // Past the distance and back, slowly, resting before the finger lifts: no flick (#87).
+        compose.onRoot().performTouchInput {
+            down(Offset(centerX, height * 0.6f))
+            repeat(6) { moveBy(Offset(0f, -40f), delayMillis = 100) }
+            moveBy(Offset(0f, 120f), delayMillis = 100)
+            advanceEventTime(300)
+            up()
+        }
+        compose.waitForIdle()
+        assertEquals(0, iconsShown("Ärzte"))
+        compose.onNodeWithContentDescription("Signal").performClick()
+
+        assertEquals(listOf("Signal"), clicked)
+        searchField().assertDoesNotExist()
     }
 
     @Test
@@ -2232,13 +2398,14 @@ class HomeScreenTest {
 
     // Reaching the search by swiping up (#112)
 
-    @Test
-    fun `a light tick once letting go opens the search`() {
-        val ticks = mutableListOf<HapticFeedbackType>()
+    private val clicks = mutableListOf<HapticFeedbackType>()
+
+    /** Home with a fake for the haptics that keeps what it was asked for. */
+    private fun showWithHaptics(gestures: Gestures = Gestures()) {
         val haptics =
             object : HapticFeedback {
                 override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
-                    ticks += hapticFeedbackType
+                    clicks += hapticFeedbackType
                 }
             }
         compose.setContent {
@@ -2248,27 +2415,123 @@ class HomeScreenTest {
                     onAppClick = { _, _ -> },
                     onAppAction = {},
                     onOpenSettings = {},
+                    gestures = gestures,
+                    // The shade opens: a swipe down doesn't fall back to the search.
+                    onOpenNotifications = { true },
                 )
             }
         }
+    }
 
-        // 120 px is short of the swipe distance (64 dp, 168 px): no tick yet.
+    @Test
+    fun `one click like a key press once letting go opens the search, once per pull`() {
+        showWithHaptics()
+
+        // 120 px is short of the swipe distance (64 dp, 168 px): no click yet.
         compose.onRoot().performTouchInput {
             down(Offset(centerX, height * 0.6f))
             repeat(3) { moveBy(Offset(0f, -40f)) }
         }
         compose.waitForIdle()
-        assertEquals(emptyList(), ticks)
+        assertEquals(emptyList(), clicks)
         compose.onRoot().performTouchInput { repeat(3) { moveBy(Offset(0f, -40f)) } }
         compose.waitForIdle()
-        assertEquals(listOf(HapticFeedbackType.GestureThresholdActivate), ticks)
-        // Further up, nothing more; letting go opens the search.
+        assertEquals(listOf(HapticFeedbackType.VirtualKey), clicks)
+        // Back and forth across the distance, and further up: nothing more; letting go opens the search.
         compose.onRoot().performTouchInput {
+            repeat(2) {
+                moveBy(Offset(0f, 80f))
+                moveBy(Offset(0f, -80f))
+            }
             repeat(3) { moveBy(Offset(0f, -40f)) }
             up()
         }
         searchField().assertIsFocused()
-        assertEquals(listOf(HapticFeedbackType.GestureThresholdActivate), ticks)
+        assertEquals(listOf(HapticFeedbackType.VirtualKey), clicks)
+
+        // The next pull clicks again.
+        Espresso.pressBack()
+        compose.onRoot().performTouchInput {
+            down(Offset(centerX, height * 0.6f))
+            repeat(8) { moveBy(Offset(0f, -40f)) }
+            up()
+        }
+        searchField().assertIsFocused()
+        assertEquals(listOf(HapticFeedbackType.VirtualKey, HapticFeedbackType.VirtualKey), clicks)
+    }
+
+    @Test
+    fun `a quick flick that opens the search before the swipe distance clicks once too`() {
+        showWithHaptics()
+
+        compose.onRoot().performTouchInput {
+            val start = Offset(centerX, height * 0.12f)
+            swipeWithVelocity(start, start - Offset(0f, 100f), endVelocity = 4000f)
+        }
+
+        searchField().assertIsFocused()
+        assertEquals(listOf(HapticFeedbackType.VirtualKey), clicks)
+    }
+
+    @Test
+    fun `a short pull and a swipe down don't click, a pull that went back clicked as it got there`() {
+        showWithHaptics()
+
+        compose.onRoot().performTouchInput { swipeUp(startY = height * 0.2f, endY = height * 0.2f - 60f) }
+        compose.onRoot().performTouchInput { swipeDown(startY = height * 0.3f, endY = height * 0.6f) }
+        assertEquals(emptyList(), clicks)
+
+        // Past the distance and back, slowly, resting before the finger lifts: no flick (#87).
+        compose.onRoot().performTouchInput {
+            down(Offset(centerX, height * 0.6f))
+            repeat(6) { moveBy(Offset(0f, -40f), delayMillis = 100) }
+            moveBy(Offset(0f, 120f), delayMillis = 100)
+            advanceEventTime(300)
+            up()
+        }
+
+        searchField().assertDoesNotExist()
+        assertEquals(listOf(HapticFeedbackType.VirtualKey), clicks)
+    }
+
+    @Test
+    fun `with the vibration off the search opens the same way, without a click`() {
+        showWithHaptics(Gestures(searchVibration = false))
+
+        compose.onRoot().performTouchInput {
+            down(Offset(centerX, height * 0.6f))
+            repeat(3) { moveBy(Offset(0f, -40f)) }
+        }
+        compose.waitForIdle()
+        // Still nothing changes short of the distance.
+        compose.onNodeWithText("▲ SEARCH").assertIsDisplayed()
+        compose.onRoot().performTouchInput {
+            repeat(6) { moveBy(Offset(0f, -40f)) }
+            up()
+        }
+        searchField().assertIsFocused()
+        Espresso.pressBack()
+        compose.onRoot().performTouchInput {
+            val start = Offset(centerX, height * 0.12f)
+            swipeWithVelocity(start, start - Offset(0f, 100f), endVelocity = 4000f)
+        }
+        searchField().assertIsFocused()
+
+        assertEquals(emptyList(), clicks)
+    }
+
+    @Test
+    fun `a swipe up that doesn't open the search doesn't click`() {
+        showWithHaptics(Gestures(swipeUp = GestureAction.Nothing))
+
+        compose.onRoot().performTouchInput {
+            down(Offset(centerX, height * 0.6f))
+            repeat(8) { moveBy(Offset(0f, -40f)) }
+            up()
+        }
+
+        searchField().assertDoesNotExist()
+        assertEquals(emptyList(), clicks)
     }
 
     @Test

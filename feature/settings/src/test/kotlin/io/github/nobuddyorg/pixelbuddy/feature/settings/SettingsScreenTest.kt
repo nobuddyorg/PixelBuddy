@@ -1080,6 +1080,46 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `the most used apps in the search are on by default and can be switched off`() {
+        showRoute()
+        open("Search on home")
+        assertTrue(settings.value.gestures.searchMostUsed)
+        compose
+            .onNodeWithText("Shown instead of all apps when the search opens. Counted on this phone only")
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        compose.onNodeWithText("Most used apps").performScrollTo().performClick()
+
+        assertFalse(settings.value.gestures.searchMostUsed)
+    }
+
+    @Test
+    fun `the click as a swipe up opens the search is on by default and can be switched off with the gestures`() {
+        showRoute()
+        open("Gestures")
+        assertTrue(settings.value.gestures.searchVibration)
+
+        compose.onNodeWithText("Vibrate when the search opens").performScrollTo().performClick()
+
+        assertFalse(settings.value.gestures.searchVibration)
+    }
+
+    @Test
+    fun `the click says it needs the swipe up to open the search`() {
+        showRoute()
+        open("Gestures")
+        compose.onNodeWithText("One short click once a swipe up is far enough").performScrollTo().assertIsDisplayed()
+
+        // Another swipe up pulls nothing in: the row stays, so the settings search finds it, and says why.
+        settings.value = settings.value.copy(gestures = settings.value.gestures.copy(swipeUp = GestureAction.AllApps))
+        compose.onNodeWithText("Only while swiping up opens the search").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("One short click once a swipe up is far enough").assertDoesNotExist()
+        compose.onNodeWithText("Vibrate when the search opens").performClick()
+        assertFalse(settings.value.gestures.searchVibration)
+    }
+
+    @Test
     fun `web search in the search can be switched off`() {
         showRoute()
         open("Search on home")

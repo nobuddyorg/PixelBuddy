@@ -750,6 +750,16 @@ data class Gestures(
     /** The search also finds contacts (#69); off until chosen, as it needs the contacts permission. */
     val searchContacts: Boolean = false,
     /**
+     * The search shows the most used apps while nothing is typed, instead of every app, as counted on this phone from
+     * the apps PixelBuddy opens. Turned off, the counts are deleted.
+     */
+    val searchMostUsed: Boolean = true,
+    /**
+     * One short click, like a key press, once an upward swipe is far enough to open the search, or a quick flick opens
+     * it. Off, only the click goes: the swipe still has to get that far.
+     */
+    val searchVibration: Boolean = true,
+    /**
      * The app each gesture opens with [GestureAction.App] (#96). One property per gesture, not a map: a gesture a
      * newer version adds would make a map unreadable here, an unknown property is just ignored. Null for none, also
      * once the app was uninstalled; home then says so.

@@ -42,7 +42,7 @@ class FrameBenchmark {
 
     @Test
     fun scrollAllApps() =
-        measure(prepare = { openSearch() }) {
+        measure(prepare = { openAllApps() }) {
             val list = device.findObject(By.scrollable(true))
             list.fling(Direction.DOWN)
             device.waitForIdle()

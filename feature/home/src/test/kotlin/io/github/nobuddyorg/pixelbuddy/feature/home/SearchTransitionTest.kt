@@ -8,12 +8,30 @@ class SearchTransitionTest {
     private val threshold = 168f
 
     @Test
-    fun `the pull is a third of the way at the swipe threshold and all of it at three times`() {
-        assertEquals(0f, SearchTransition.pullProgress(0f, threshold))
-        assertEquals(1f / 3f, SearchTransition.pullProgress(threshold, threshold), 0.0001f)
-        assertEquals(1f, SearchTransition.pullProgress(3 * threshold, threshold))
+    fun `up to the swipe threshold a pull changes nothing, then it goes on evenly from there`() {
+        // Inside the dead zone: nothing at all.
+        listOf(-5f, 0f, 10f, 100f, threshold).forEach { px ->
+            assertEquals(0f, SearchTransition.pullProgress(px, threshold), "at $px")
+            assertEquals(0f, SearchTransition.pastThreshold(px, threshold), "at $px")
+            assertEquals(0f, SearchTransition.searchAlpha(SearchTransition.pullProgress(px, threshold)), "at $px")
+            assertEquals(1f, SearchTransition.homeAlpha(SearchTransition.pullProgress(px, threshold)), "at $px")
+        }
+        // From there on, continuous: a third of the way one swipe distance further, all of it at three.
+        assertEquals(0.01f / (3 * threshold), SearchTransition.pullProgress(threshold + 0.01f, threshold), 0.000001f)
+        assertEquals(1f / 3f, SearchTransition.pullProgress(2 * threshold, threshold), 0.0001f)
+        assertEquals(1f, SearchTransition.pullProgress(4 * threshold, threshold))
         assertEquals(1f, SearchTransition.pullProgress(10 * threshold, threshold))
-        assertEquals(0f, SearchTransition.pullProgress(-5f, threshold))
+        assertEquals(42f, SearchTransition.pastThreshold(threshold + 42f, threshold))
+        val pulls = (0..100).map { it * 8f }
+        val progress = pulls.map { SearchTransition.pullProgress(it, threshold) }
+        assertEquals(progress.sorted(), progress)
+        progress.zipWithNext { a, b -> assertTrue(b - a <= 8f / (3 * threshold) + 0.0001f, "$a then $b") }
+    }
+
+    @Test
+    fun `the search shows only past the threshold`() {
+        assertEquals(0f, SearchTransition.searchAlpha(SearchTransition.pullProgress(threshold, threshold)))
+        assertTrue(SearchTransition.searchAlpha(SearchTransition.pullProgress(threshold + 20f, threshold)) > 0f)
     }
 
     @Test
@@ -21,7 +39,7 @@ class SearchTransitionTest {
         val steps = (0..30).map { it / 30f }
         val search = steps.map(SearchTransition::searchAlpha)
 
-        // Above an even fade all the way (#112): half there at the swipe threshold, a third of the way.
+        // Above an even fade all the way (#112): more than half there a third of the way.
         steps.drop(1).dropLast(1).forEach { assertTrue(SearchTransition.searchAlpha(it) > it, "at $it") }
         assertTrue(SearchTransition.searchAlpha(1f / 3f) > 0.5f)
         assertEquals(search.sorted(), search)
@@ -36,10 +54,14 @@ class SearchTransitionTest {
 
         assertEquals(span, SearchTransition.panelOffset(0f, span))
         assertEquals(0f, SearchTransition.panelOffset(1f, span))
-        // Each pixel the finger pulls up, the search comes a pixel closer, until it is in place.
-        listOf(0f, 10f, 168f, 300f, 503f).forEach { px ->
+        // Up to the threshold it stays where it is; from there each pixel the finger pulls up, the search comes a pixel
+        // closer, until it is in place.
+        listOf(0f, 10f, 168f).forEach { px ->
+            assertEquals(span, SearchTransition.panelOffset(SearchTransition.pullProgress(px, threshold), span))
+        }
+        listOf(169f, 300f, 503f, 671f).forEach { px ->
             val cover = SearchTransition.pullProgress(px, threshold)
-            assertEquals(span - px, SearchTransition.panelOffset(cover, span), 0.01f)
+            assertEquals(span - (px - threshold), SearchTransition.panelOffset(cover, span), 0.01f)
         }
         assertEquals(0f, SearchTransition.panelOffset(SearchTransition.pullProgress(900f, threshold), span))
         assertEquals(span, SearchTransition.panelOffset(-0.5f, span))

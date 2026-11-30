@@ -55,9 +55,11 @@ internal typealias SearchEntry = @Composable (
 
 /**
  * Search: a field that takes the keyboard focus once [active] and the results below it, ranked by [AppSearch].
- * Without a query every app is listed under its section. Below the apps come the [moreResults] for the query
- * (shortcuts, contacts, settings pages), each kind under its heading. Enter (Go) opens the top result; with
- * nothing found it searches the web, if [onWebSearch] is given, which also adds a line for that at the end.
+ * Without a query it shows the [mostUsed] apps under their heading, so the full list isn't there twice (the rail has
+ * it); while those are off, every app is listed under its section. A query looks through all apps either way. Below
+ * the apps come the [moreResults] for the query (shortcuts, contacts, settings pages), each kind under its heading.
+ * Enter (Go) opens the top result; with nothing found it searches the web, if [onWebSearch] is given, which also adds
+ * a line for that at the end. Without a query there is no top result: Enter does nothing.
  */
 @Composable
 internal fun SearchPanel(
@@ -79,6 +81,11 @@ internal fun SearchPanel(
     active: Boolean = true,
     /** Home's margins and gaps (#110), so the results line up with the favorites. */
     layout: HomeLayout = HomeLayout(),
+    /**
+     * The most used apps, most used first, shown while nothing is typed; empty until one was counted, which a hint
+     * says. Null while they are off: then every app shows.
+     */
+    mostUsed: List<LauncherApp>? = null,
 ) {
     val state = rememberTextFieldState()
     val query = state.text.toString()
@@ -162,6 +169,23 @@ internal fun SearchPanel(
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) {
             when {
+                results == null && mostUsed != null -> {
+                    item(key = "most-used") { SectionLabel(stringResource(R.string.home_search_most_used).uppercase()) }
+                    items(mostUsed, key = { "used/" + it.key.id }) { app ->
+                        entry("used/" + app.key.id, app, emptyList(), false)
+                    }
+                    // Nothing counted yet: a calm hint, not the full list. No apps yet means they are still loading.
+                    if (mostUsed.isEmpty() && apps.isNotEmpty()) {
+                        item(key = "most-used-hint") {
+                            BasicText(
+                                stringResource(R.string.home_search_most_used_hint),
+                                style = PixelText.small,
+                                modifier = Modifier.padding(vertical = 8.dp),
+                            )
+                        }
+                    }
+                }
+
                 results == null -> {
                     apps.groupBy { it.section }.forEach { (section, group) ->
                         item(key = "section/$section") { SectionLabel(section) }

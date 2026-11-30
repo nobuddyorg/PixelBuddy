@@ -428,6 +428,8 @@ internal fun IconButton(
  * gesture locks, the page explains the lock service and, while it is off, offers turning it on. Cycling a row onto
  * "Open an app" opens the app picker (#96); the row then names the app, one of [apps]. Tapping a row that opens an
  * app opens the picker again, so the app can be changed, also once it is gone; its "Nothing" goes on in the cycle.
+ * Below them, the click as a swipe up gets far enough to open the search, the one gesture that pulls something in.
+ * While the swipe up does something else, the row stays, so the settings search finds it, and says why it does nothing.
  */
 @Composable
 internal fun GesturesPage(
@@ -480,14 +482,32 @@ internal fun GesturesPage(
             )
         }
     }
+    ToggleRow(
+        title = stringResource(R.string.search_vibration),
+        subtitle =
+            stringResource(
+                // Only a swipe up pulls the search in: set to something else, nothing gets that far to click.
+                if (gestures.swipeUp == GestureAction.Search) {
+                    R.string.search_vibration_summary
+                } else {
+                    R.string.search_vibration_unused
+                },
+            ),
+        checked = gestures.searchVibration,
+        onChange = { on -> update.gestures { it.copy(searchVibration = on) } },
+        on = stringResource(R.string.toggle_on),
+        off = stringResource(R.string.toggle_off),
+    )
     if (gestures.usesLock && lockServiceOn != null) {
         LockServiceInfo(on = lockServiceOn, onTurnOn = { onAction(SettingsAction.TurnOnLockService) })
     }
 }
 
 /**
- * What the search on home finds besides apps (#69), and its "▲ Search" button (#90); a page of its own since #105,
- * not among the gestures, where it was hard to find. Contacts ask for their permission first.
+ * What the search on home finds besides apps (#69), what it shows before anything is typed (the most used apps), and
+ * its "▲ Search" button (#90); a page of its own since #105, not among the gestures, where it was hard to find.
+ * Contacts ask for their permission first. Turning the most used apps off deletes their counts at once: the app
+ * watches the setting itself, so an import that turns them off does too.
  */
 @Composable
 internal fun SearchPage(
@@ -509,6 +529,14 @@ internal fun SearchPage(
             ),
         checked = gestures.searchButton,
         onChange = { on -> update.gestures { it.copy(searchButton = on) } },
+        on = stringResource(R.string.toggle_on),
+        off = stringResource(R.string.toggle_off),
+    )
+    ToggleRow(
+        title = stringResource(R.string.search_most_used),
+        subtitle = stringResource(R.string.search_most_used_summary),
+        checked = gestures.searchMostUsed,
+        onChange = { on -> update.gestures { it.copy(searchMostUsed = on) } },
         on = stringResource(R.string.toggle_on),
         off = stringResource(R.string.toggle_off),
     )

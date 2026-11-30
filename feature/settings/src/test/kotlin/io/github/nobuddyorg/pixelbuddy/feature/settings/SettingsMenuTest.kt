@@ -123,6 +123,25 @@ class SettingsMenuTest {
     }
 
     @Test
+    fun `the most used apps and the click as the search opens are found where they are`() {
+        assertTrue(find("most used").any { it.label == "Most used apps" && it.path == "Behaviour · Search on home" })
+        assertEquals(SettingsPage.Search, find("frequent").single().page)
+        val vibrate = find("vibrat").first { it.label == "Vibrate when the search opens" }
+        assertEquals("Behaviour · Gestures", vibrate.path)
+        assertEquals(SettingsPage.Gestures, vibrate.page)
+        assertEquals(SettingsPage.Gestures, find("haptic").single().page)
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `in German the most used apps and the click are found by German words`() {
+        assertTrue(find("meist genutzt").any { it.label == "Meist genutzte Apps" && it.page == SettingsPage.Search })
+        assertEquals(SettingsPage.Search, find("häufig").single().page)
+        assertTrue(find("vibrieren").any { it.label == "Beim Öffnen der Suche vibrieren" })
+        assertEquals(SettingsPage.Gestures, find("Haptik").single().page)
+    }
+
+    @Test
     @Config(qualifiers = "+de")
     fun `in German focus mode is found by German words`() {
         assertEquals(SettingsPage.Focus, find("Ablenkung").first { it.page == SettingsPage.Focus }.page)

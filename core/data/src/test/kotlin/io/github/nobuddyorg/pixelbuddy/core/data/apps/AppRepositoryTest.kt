@@ -234,6 +234,40 @@ class AppRepositoryTest {
         }
 
     @Test
+    fun `other stores of per-app data forget uninstalled apps too, not apps only away for now`() =
+        runTest {
+            val (maps, gone, away) = listOf(app("Maps"), app("Gone"), app("Work", userSerial = 10))
+            source.apps = listOf(maps)
+            source.removed += gone.key
+            val counts = FakeAppData(setOf(maps.key, gone.key, away.key))
+            val repository =
+                AppRepository(
+                    source,
+                    preferences,
+                    locale = { Locale.GERMANY },
+                    dispatcher = StandardTestDispatcher(testScheduler),
+                    appData = listOf(counts),
+                )
+
+            repository.home.test {
+                awaitItem()
+                cancelAndIgnoreRemainingEvents()
+            }
+            // The work app's profile is paused, say: it stays.
+            assertEquals(setOf(maps.key, away.key), counts.stored)
+        }
+
+    private class FakeAppData(
+        var stored: Set<AppKey>,
+    ) : PerAppData {
+        override suspend fun storedApps() = stored
+
+        override suspend fun forget(apps: Set<AppKey>) {
+            stored -= apps
+        }
+    }
+
+    @Test
     fun `hidden apps are listed for the settings`() =
         runTest {
             val (bahn, maps) = listOf(app("Bahn"), app("Maps"))

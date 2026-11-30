@@ -54,6 +54,8 @@ class AppRepository(
     private val onLoaded: (List<LauncherApp>) -> Unit = {},
     /** Remembers the last app started, for home (#69). */
     private val history: LaunchHistory = InMemoryLaunchHistory(),
+    /** More stores with entries per app, cleaned up after uninstalls like the settings: the most used apps. */
+    private val appData: List<PerAppData> = emptyList(),
 ) {
     /**
      * Every installed app, hidden ones included, under the name the user gave it; reloads on every package or
@@ -94,15 +96,16 @@ class AppRepository(
         }.distinctUntilChanged()
 
     /**
-     * Drops stored entries (favorites, hidden apps, overrides, names) of uninstalled apps. Only apps that are really
-     * gone count: not ones on a paused work profile, still being restored, or on unmounted storage.
+     * Drops stored entries (favorites, hidden apps, overrides, names, launch counts) of uninstalled apps. Only apps
+     * that are really gone count: not ones on a paused work profile, still being restored, or on unmounted storage.
      */
     private suspend fun forgetRemoved(apps: List<LauncherApp>) {
         val present = apps.mapTo(HashSet()) { it.key }
         preferences.installed(present)
-        val stored = preferences.storedApps()
-        if (stored.isEmpty()) return
-        preferences.forget(stored.filterTo(HashSet()) { it !in present && source.isRemoved(it) })
+        (listOf(preferences) + appData).forEach { data ->
+            val stored = data.storedApps()
+            if (stored.isNotEmpty()) data.forget(stored.filterTo(HashSet()) { it !in present && source.isRemoved(it) })
+        }
     }
 
     /** Starts [app]. Never throws: a removed, disabled or unavailable app gives [LaunchResult.Failed]. */
