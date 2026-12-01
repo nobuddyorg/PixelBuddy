@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Android 11 and older. Only the settings (#8) and the pictures imported as app icons (#14) are backed up: with
-    include rules everything else is left out, e.g. crash reports (#22). Caches are never backed up.
+    include rules everything else is left out, e.g. crash reports (#22). Caches are never backed up. The settings hold
+    places and Wi-Fi names (cartridges, weather): backed up only end-to-end encrypted, i.e. with a screen lock (#162).
+    Android requires every flag listed, so only this one.
 -->
 <full-backup-content>
-    <include domain="file" path="datastore/settings.json" />
-    <include domain="file" path="icon-images/" />
+    <include domain="file" path="datastore/settings.json" requireFlags="clientSideEncryption" />
+    <include domain="file" path="icon-images/" requireFlags="clientSideEncryption" />
 </full-backup-content>

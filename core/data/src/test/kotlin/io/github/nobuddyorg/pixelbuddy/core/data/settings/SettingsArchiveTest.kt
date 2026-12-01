@@ -12,6 +12,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.icons.CustomIconStore
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconLayer
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.jsonObject
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -20,6 +23,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -309,5 +313,33 @@ class SettingsArchiveTest {
             val elsewhere = SettingsArchive.restore(archive, Settings(), images).cartridges
             assertNull(elsewhere.seenWifi)
             assertNull(elsewhere.seenPlace)
+        }
+
+    @Test
+    fun `an export never says which Wi-Fi or place the phone was at (#162)`() =
+        runTest {
+            val (images, _) = pictureStore()
+            val work =
+                Cartridge("00000000000000a1", "Work", wifi = listOf("Office"), place = CartridgePlace(52.52, 13.4))
+            val out = ByteArrayOutputStream()
+            val cartridges = CartridgeSettings(list = listOf(work), seenWifi = work.id, seenPlace = work.id)
+
+            SettingsArchive.write(Settings(cartridges = cartridges), images, out)
+
+            val json =
+                ZipInputStream(ByteArrayInputStream(out.toByteArray())).use { zip ->
+                    generateSequence { zip.nextEntry }.first { it.name == SettingsArchive.SETTINGS_ENTRY }
+                    zip.readBytes().decodeToString()
+                }
+            val stored =
+                Json
+                    .parseToJsonElement(json)
+                    .jsonObject
+                    .getValue("cartridges")
+                    .jsonObject
+            assertEquals(JsonNull, stored["seenWifi"] ?: JsonNull)
+            assertEquals(JsonNull, stored["seenPlace"] ?: JsonNull)
+            val archive = assertIs<SettingsArchive.ReadResult.Read>(read(out.toByteArray())).archive
+            assertEquals(cartridges.copy(seenWifi = null, seenPlace = null), archive.settings.cartridges)
         }
 }
