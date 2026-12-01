@@ -76,15 +76,23 @@ class AppContainer(
     val mostUsed: MostUsedApps =
         MostUsedApps.create(File(context.noBackupFilesDir, MostUsedApps.FILE_NAME), Dispatchers.IO + SupervisorJob())
 
-    /** Every app list reload also re-checks icons, so updates and icon themes show up, and drops removed apps' icons. */
+    /** Work that should finish even if the screen that started it closes; lives as long as the process. */
+    val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /**
+     * Every app list reload also re-checks icons, so updates and icon themes show up, and drops removed apps' icons
+     * (on the disk, so in the background). It reloads only after a package or profile change (#163): coming back to
+     * home is no reason.
+     */
     val appRepository: AppRepository =
         AppRepository(
             LauncherAppsSource(context),
             settings,
             onReload = iconRepository::recheck,
-            onLoaded = iconRepository::retainApps,
+            onLoaded = { apps -> appScope.launch(Dispatchers.IO) { iconRepository.retainApps(apps) } },
             history = StoredLaunchHistory(context),
             appData = listOf(mostUsed),
+            watch = appScope,
         )
 
     /** Weather (#11): the only network access, and only while weather is on. Cached outside backups. */
@@ -110,9 +118,6 @@ class AppContainer(
 
     /** Today's use of the apps for the time limits (#97); only with the usage access, read only while they are on. */
     val appUsage: UsageStatsSource = UsageStatsSource(context)
-
-    /** Work that should finish even if the screen that started it closes; lives as long as the process. */
-    val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /**
      * The Wi-Fi the phone is on, for cartridges that it puts in (#102); only read while home is on screen, or while a
