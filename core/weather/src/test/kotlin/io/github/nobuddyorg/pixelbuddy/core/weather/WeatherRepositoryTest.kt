@@ -52,6 +52,9 @@ class WeatherRepositoryTest {
     private val http = FakeHttp()
     private val clock = MutableClock(Instant.parse("2026-11-22T12:00:00Z"))
     private var approximate: Coordinates? = null
+
+    /** Whether each location request could ask for a new fix. */
+    private val locationAsks = mutableListOf<Boolean>()
     private val cacheFile by lazy { File(folder.root, "weather.json") }
 
     private fun kotlinx.coroutines.test.TestScope.repository() =
@@ -59,7 +62,10 @@ class WeatherRepositoryTest {
             settings,
             OpenMeteoClient(http),
             WeatherCache(cacheFile),
-            { approximate },
+            { mayAskForFix ->
+                locationAsks += mayAskForFix
+                approximate
+            },
             clock,
             StandardTestDispatcher(testScheduler),
         )
@@ -173,6 +179,29 @@ class WeatherRepositoryTest {
             val report = assertIs<RefreshResult.Updated>(repository().refreshIfStale()).report
 
             assertEquals(Coordinates(48.1, 11.6), report.coordinates)
+        }
+
+    @Test
+    fun `a fresh report for the approximate location asks for no new fix (#165)`() =
+        runTest {
+            approximate = Coordinates(48.137, 11.575)
+            settings.value = WeatherSettings(enabled = true, approximateLocation = true)
+            val repository = repository()
+            assertIs<RefreshResult.Updated>(repository.refreshIfStale())
+
+            // Indoors, no recent location: the report's own place will do while it is fresh.
+            approximate = null
+            clock.now += Duration.ofMinutes(10)
+            assertEquals(RefreshResult.UpToDate, repository.refreshIfStale())
+            // Moved meanwhile, as Android knows without a new fix: the weather there.
+            approximate = Coordinates(52.52, 13.41)
+            assertIs<RefreshResult.Updated>(repository.refreshIfStale())
+            // Stale: now a new fix may be asked for.
+            clock.now += Duration.ofMinutes(30)
+            repository.refreshIfStale()
+
+            assertEquals(listOf(true, false, false, true), locationAsks)
+            assertEquals(3, http.urls.size)
         }
 
     @Test

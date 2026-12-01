@@ -81,6 +81,9 @@ class WeatherRepository(
     private val current = MutableStateFlow<WeatherReport?>(null)
     private val previous = MutableStateFlow<WeatherReport?>(null)
 
+    /** Whether the [report] was fetched for the approximate location, in this process; only touched under [mutex]. */
+    private var lastForApproximate = false
+
     /** The last report, or null before the first one. */
     val report: StateFlow<WeatherReport?> = current.asStateFlow()
 
@@ -103,17 +106,17 @@ class WeatherRepository(
                 forget()
                 return RefreshResult.Off
             }
-            val target = coordinates(weather)?.rounded()
             val last = current.value
+            val now = clock.instant()
+            val fresh = !force && last != null && Duration.between(last.fetchedAt, now) < REFRESH_AFTER
+            // A fresh report for the approximate location needs no new fix (#165): where the phone is known to be,
+            // or else where the report is for, will do.
+            val known = fresh && (!weather.approximateLocation || lastForApproximate)
+            val target = coordinates(weather, mayAskForFix = !known, fallback = last?.takeIf { known })?.rounded()
             // For another place, or none: the stored location goes before anything is asked for (#159).
             if (last != null && last.coordinates != target) withContext(io) { cache.clear() }
             target ?: return RefreshResult.NoLocation
-            val now = clock.instant()
-            if (!force && last != null && last.coordinates == target &&
-                Duration.between(last.fetchedAt, now) < REFRESH_AFTER
-            ) {
-                return RefreshResult.UpToDate
-            }
+            if (fresh && last.coordinates == target) return RefreshResult.UpToDate
             // A request that went out is finished and kept even if home closes meanwhile (bounded by timeouts).
             withContext(NonCancellable + io) {
                 try {
@@ -128,6 +131,7 @@ class WeatherRepository(
                         )
                     cache.write(report)
                     show(report)
+                    lastForApproximate = weather.approximateLocation
                     RefreshResult.Updated(report)
                 } catch (e: WeatherError) {
                     RefreshResult.Failed(e)
@@ -158,9 +162,17 @@ class WeatherRepository(
         language: String,
     ): List<Place> = withContext(io) { client.searchPlaces(name, language) }
 
-    private suspend fun coordinates(weather: WeatherSettings): Coordinates? =
+    /**
+     * The chosen place, or the approximate location; for that a new fix only if [mayAskForFix], else the [fallback]
+     * report's place when no recent location is known.
+     */
+    private suspend fun coordinates(
+        weather: WeatherSettings,
+        mayAskForFix: Boolean,
+        fallback: WeatherReport?,
+    ): Coordinates? =
         if (weather.approximateLocation) {
-            location.approximate()
+            location.approximate(mayAskForFix) ?: fallback?.coordinates
         } else {
             weather.place?.let { Coordinates(it.latitude, it.longitude) }
         }
