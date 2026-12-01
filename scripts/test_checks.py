@@ -82,9 +82,13 @@ class FramesTest(CheckTest):
     def all_tests(self, cpu_p90):
         return [frames(name, cpu_p90) for name in check_frames.TESTS]
 
-    def test_without_budgets_frames_are_only_reported(self):
+    def budgets(self, **chosen):
+        """A budget entry for every test: null, unless [chosen]."""
+        return {name: chosen.get(name) for name in check_frames.TESTS}
+
+    def test_with_null_budgets_frames_are_only_reported(self):
         r = self.results(self.all_tests(40.0))
-        ok, lines, table = check_frames.check(r.results, r.reference, {})
+        ok, lines, table = check_frames.check(r.results, r.reference, self.budgets())
         self.assertTrue(ok)
         self.assertEqual(len(check_frames.TESTS), len(lines))
         self.assertEqual(2 + len(check_frames.TESTS), len(table))
@@ -92,19 +96,39 @@ class FramesTest(CheckTest):
     def test_cpu_time_is_scaled_by_the_runner_speed(self):
         # 8 ms per frame with Settings starting in 0.8 s: 10 per second of Settings start.
         r = self.results(self.all_tests(8.0))
-        ok, lines, _ = check_frames.check(r.results, r.reference, {"dragRail": 12.0})
+        ok, lines, _ = check_frames.check(r.results, r.reference, self.budgets(dragRail=12.0))
         self.assertTrue(ok)
         self.assertIn("scaled 10.0 (budget 12.0)", lines[1])
 
     def test_over_the_budget_fails(self):
         r = self.results(self.all_tests(8.0))
-        ok, lines, _ = check_frames.check(r.results, r.reference, {"scrollAllApps": 9.0})
+        ok, lines, _ = check_frames.check(r.results, r.reference, self.budgets(scrollAllApps=9.0))
         self.assertFalse(ok)
         self.assertTrue(any(line.startswith("::error::scrollAllApps") for line in lines))
 
     def test_a_missing_test_fails(self):
         r = self.results([frames("dragRail", 8.0)])
-        self.assertFalse(check_frames.check(r.results, r.reference, {})[0])
+        self.assertFalse(check_frames.check(r.results, r.reference, self.budgets())[0])
+
+    def test_a_test_without_an_entry_fails(self):
+        r = self.results(self.all_tests(8.0))
+        budgets = self.budgets()
+        del budgets["idleMovingSky"]
+        ok, lines, _ = check_frames.check(r.results, r.reference, budgets)
+        self.assertFalse(ok)
+        expected = "::error::.github/frame-budget.json has no entry for idleMovingSky (null to only report it)"
+        self.assertIn(expected, lines)
+
+    def test_a_budget_for_no_test_fails(self):
+        r = self.results(self.all_tests(8.0))
+        ok, lines, _ = check_frames.check(r.results, r.reference, {**self.budgets(), "scrolAllApps": 300})
+        self.assertFalse(ok)
+        self.assertIn("::error::.github/frame-budget.json has a budget for scrolAllApps, which is no test", lines)
+
+    def test_the_repository_has_a_budget_for_every_test(self):
+        budgets = json.loads((HERE.parent / ".github" / "frame-budget.json").read_text())
+        self.assertEqual(set(check_frames.TESTS), set(budgets))
+        self.assertTrue(all(isinstance(budgets[name], (int, float)) for name in check_frames.TESTS))
 
 
 def memory(heap_kb):
@@ -133,6 +157,12 @@ class MemoryTest(CheckTest):
     def test_a_missing_result_fails(self):
         r = self.results([])
         self.assertFalse(check_memory.check(r.results, {})[0])
+
+    def test_a_limit_for_a_metric_not_measured_fails(self):
+        r = self.results([memory(20 * 1024)])
+        ok, lines = check_memory.check(r.results, {"memoryHeapSizeMaxKB": 32 * 1024})
+        self.assertFalse(ok)
+        self.assertIn(".github/memory-budget.json has a limit for memoryHeapSizeMaxKB, which wasn't measured", lines[0])
 
 
 class ListingTest(unittest.TestCase):

@@ -2,5 +2,7 @@
   "scrollAllApps": 300,
   "dragRail": 160,
   "typeSearch": 245,
-  "openAppMenu": 305
+  "openAppMenu": 305,
+  "idleMovingSky": 40,
+  "dragRailMovingSky": 175
 }
