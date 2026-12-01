@@ -21,7 +21,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.lang.ref.WeakReference
 
@@ -35,14 +37,39 @@ import java.lang.ref.WeakReference
 class NotificationService : NotificationListenerService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    /** Content intents by key, to open a notification; in memory only. */
-    private var intents: Map<String, Pair<PendingIntent, Boolean>> = emptyMap()
+    /**
+     * The notifications that may get a dot, by key, with their content intents; in memory only. Kept up to date from
+     * each callback's own notification (#161): no full re-read for every update. Empty while the dots are off, so
+     * with only the media controls on no notification is read at all.
+     */
+    private var entries: Map<String, Entry> = emptyMap()
+
+    /** Android's last ranking: which channels show badges and which notifications are silent. */
+    private var ranking: RankingMap? = null
+
+    /** Whether the dots are on, as the settings say; only then are notifications read (#161). */
+    private var dots = false
+
+    private class Entry(
+        val notification: AppNotification,
+        val intent: PendingIntent?,
+        val autoCancel: Boolean,
+    )
 
     override fun onListenerConnected() {
         super.onListenerConnected()
         current = WeakReference(this)
         connectedState.value = true
-        refresh()
+        scope.launch {
+            appContainer.settings.notifications
+                .map { it.dots }
+                .distinctUntilChanged()
+                .collect { on ->
+                    dots = on
+                    // Read all once when the dots come on; dropped when they go.
+                    if (on) readAll() else forget()
+                }
+        }
         // Not needed any more once no feature uses it: let go, so nothing keeps listening.
         scope.launch {
             appContainer.settings.notifications.first { !it.needsAccess }
@@ -64,16 +91,43 @@ class NotificationService : NotificationListenerService() {
     override fun onNotificationPosted(
         sbn: StatusBarNotification?,
         rankingMap: RankingMap?,
-    ) = refresh(rankingMap)
+    ) {
+        if (!listening() || sbn == null) return
+        rankingMap?.let { ranking = it }
+        if (sbn.mayShowBadge()) {
+            entries = entries + (sbn.key to sbn.toEntry())
+        } else if (sbn.key in entries) {
+            // E.g. it became ongoing: no dot any more.
+            entries = entries - sbn.key
+        } else {
+            // An ongoing one (a timer, navigation, a download) or a group summary, updated maybe every second:
+            // nothing to do (#161).
+            return
+        }
+        publish()
+    }
 
     override fun onNotificationRemoved(
         sbn: StatusBarNotification?,
         rankingMap: RankingMap?,
-    ) = refresh(rankingMap)
+    ) {
+        if (!listening() || sbn == null) return
+        rankingMap?.let { ranking = it }
+        if (sbn.key !in entries) return
+        entries = entries - sbn.key
+        publish()
+    }
 
-    override fun onNotificationRankingUpdate(rankingMap: RankingMap?) = refresh(rankingMap)
+    override fun onNotificationRankingUpdate(rankingMap: RankingMap?) {
+        if (!listening()) return
+        ranking = rankingMap ?: ranking
+        publish()
+    }
 
-    private fun refresh(rankingMap: RankingMap? = null) {
+    private fun listening() = dots && current?.get() === this
+
+    /** Every active notification, read once: when the dots come on. */
+    private fun readAll() {
         if (current?.get() !== this) return
         val notifications =
             try {
@@ -82,30 +136,60 @@ class NotificationService : NotificationListenerService() {
                 // The access was just taken away.
                 emptyList()
             }
-        val ranking = rankingMap ?: runCatching { currentRanking }.getOrNull()
-        val shown = notifications.filter { it.showsBadge(ranking) }
-        intents =
-            shown
-                .mapNotNull { sbn ->
-                    sbn.notification.contentIntent?.let {
-                        sbn.key to (it to (sbn.notification.flags and Notification.FLAG_AUTO_CANCEL != 0))
-                    }
-                }.toMap()
-        activeState.value = shown.map { it.toAppNotification(ranking) }.sortedByDescending { it.postedAt }
+        ranking = runCatching { currentRanking }.getOrNull()
+        entries = notifications.filter { it.mayShowBadge() }.associate { it.key to it.toEntry() }
+        publish()
+    }
+
+    private fun forget() {
+        entries = emptyMap()
+        ranking = null
+        activeState.value = emptyList()
+    }
+
+    /** The notifications with a dot, newest first, as Android's ranking has them. */
+    private fun publish() {
+        val ranking = ranking
+        activeState.value =
+            entries.values
+                .filter { canShowBadge(it.notification.key, ranking) }
+                .map { it.notification.copy(silent = isSilent(it.notification.key, ranking)) }
+                .sortedByDescending { it.postedAt }
     }
 
     /**
-     * Like Android's own launcher: no badge for ongoing ones, group summaries or channels without badges, nor for
-     * notifications with neither title nor text, which would give an empty preview (#92).
+     * Like Android's own launcher: no badge for ongoing ones or group summaries, nor for notifications with neither
+     * title nor text, which would give an empty preview (#92). Channels without badges: see [canShowBadge].
      */
-    private fun StatusBarNotification.showsBadge(rankingMap: RankingMap?): Boolean {
+    private fun StatusBarNotification.mayShowBadge(): Boolean {
         if (isOngoing || notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return false
-        if (title().isBlank() && text().isBlank()) return false
+        return title().isNotBlank() || text().isNotBlank()
+    }
+
+    private fun canShowBadge(
+        key: String,
+        rankingMap: RankingMap?,
+    ): Boolean {
         val ranking = Ranking()
         return rankingMap == null || !rankingMap.getRanking(key, ranking) || ranking.canShowBadge()
     }
 
-    private fun StatusBarNotification.toAppNotification(rankingMap: RankingMap?): AppNotification =
+    private fun isSilent(
+        key: String,
+        rankingMap: RankingMap?,
+    ): Boolean {
+        val ranking = Ranking()
+        return rankingMap != null && rankingMap.getRanking(key, ranking) && isSilentImportance(ranking.importance)
+    }
+
+    private fun StatusBarNotification.toEntry() =
+        Entry(
+            toAppNotification(),
+            notification.contentIntent,
+            notification.flags and Notification.FLAG_AUTO_CANCEL != 0,
+        )
+
+    private fun StatusBarNotification.toAppNotification(): AppNotification =
         AppNotification(
             key = key,
             packageName = packageName,
@@ -114,11 +198,7 @@ class NotificationService : NotificationListenerService() {
             text = text(),
             postedAt = postTime,
             clearable = isClearable,
-            silent =
-                rankingMap?.let { map ->
-                    val ranking = Ranking()
-                    map.getRanking(key, ranking) && isSilentImportance(ranking.importance)
-                } == true,
+            silent = false,
         )
 
     private fun StatusBarNotification.title(): String =
@@ -134,14 +214,15 @@ class NotificationService : NotificationListenerService() {
             .orEmpty()
 
     private fun open(key: String): Boolean {
-        val (intent, autoCancel) = intents[key] ?: return false
+        val entry = entries[key] ?: return false
+        val intent = entry.intent ?: return false
         try {
             intent.send(this, 0, null, null, null, null, launchOptions())
         } catch (_: PendingIntent.CanceledException) {
             return false
         }
         // Like the shade: a notification meant to go away when opened goes away.
-        if (autoCancel) cancelNotification(key)
+        if (entry.autoCancel) cancelNotification(key)
         return true
     }
 
@@ -149,9 +230,9 @@ class NotificationService : NotificationListenerService() {
         scope.cancel()
         if (current?.get() === this) {
             current = null
-            intents = emptyMap()
+            dots = false
+            forget()
             connectedState.value = false
-            activeState.value = emptyList()
         }
     }
 
