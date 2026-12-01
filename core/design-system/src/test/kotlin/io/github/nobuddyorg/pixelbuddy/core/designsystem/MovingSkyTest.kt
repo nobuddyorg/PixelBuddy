@@ -259,6 +259,30 @@ class MovingSkyTest {
     }
 
     @Test
+    fun `reduced motion is read again whenever the screen is resumed, without recreating it (#155)`() {
+        animations(on = true)
+        val owner = TestLifecycle()
+        var reduced: Boolean? = null
+        compose.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                reduced = rememberReducedMotion()
+            }
+        }
+        compose.waitForIdle()
+        assertEquals(false, reduced)
+
+        animations(on = false)
+        leaveAndComeBack(owner)
+        compose.waitForIdle()
+        assertEquals(true, reduced)
+
+        animations(on = true)
+        leaveAndComeBack(owner)
+        compose.waitForIdle()
+        assertEquals(false, reduced)
+    }
+
+    @Test
     fun `with scanlines every other row of its sprites is darker, like the sky behind them`() {
         val state = MovingSkyState(initialStep = 600)
         compose.setContent {
