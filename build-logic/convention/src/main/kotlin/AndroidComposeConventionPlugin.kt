@@ -21,6 +21,10 @@ class AndroidComposeConventionPlugin : Plugin<Project> {
 
             extensions.getByType<CommonExtension>().apply {
                 buildFeatures.compose = true
+                // Robolectric's native graphics now and then draw a screenshot all white once one test process has run
+                // several screenshot test classes, at a different test each run. Each test class in a fresh process
+                // keeps every screenshot drawn.
+                testOptions.unitTests.all { it.forkEvery = 1 }
             }
 
             extensions.configure<RoborazziExtension> {
