@@ -116,18 +116,15 @@ object PetSprites {
     /** Heavy eyes: a dark lid over the lower half. */
     private val DROWSY = REST.eyes("oo", "we")
 
-    /** Without its tail, which the bolt takes the place of. */
-    private val HOLDING =
-        REST
-            .with(11, 13, ".")
-            .with(12, 13, "..")
-            .with(13, 13, "..")
-            .with(14, 12, "o.")
-
     /** Looking right, the way it walks: the eyes a pixel over. */
     private val LOOKING = REST.patch(EYES, 3, "bwe   bwe", "bee   bee")
 
-    private val CHEW = HOLDING.patch(9, 13, "...", ".zz", "zzz", "zz.", "z..")
+    /**
+     * Snacking while the phone charges: eyes closed in two happy arches, a bolt held up by its cheek. Before, the bolt
+     * stood where the tail is and the mouth was a round hole under wide eyes, which read as staring, not eating. The
+     * bolt stays on the sky, light like home's text: on the body it would vanish on a light skin.
+     */
+    private val SNACKING = REST.patch(EYES, 2, "beeb  beeb", "ebbe  ebbe", "bbbb  bbbb")
 
     /** Angry: brows slanting down to the middle over the eyes, the mouth wide open, a spark by its right ear. */
     private val ANGRY =
@@ -161,9 +158,10 @@ object PetSprites {
             // Ears down like asleep, eyes heavy.
             PetFrame.Tired to DROWSY.patch(2, 0, "................", ".oooo....oooo...", ".obsoooooosbo..."),
             PetFrame.TiredBlink to ASLEEP,
-            // Mouth open for a bite of the bolt.
-            PetFrame.Charging to CHEW.with(9, 6, "ee").with(10, 6, "ee").with(9, 13, "..z"),
-            PetFrame.Chew to CHEW,
+            // Mouth wide open, the whole bolt by its cheek.
+            PetFrame.Charging to SNACKING.patch(10, 5, "beeb", "eeee").patch(4, 13, "..z", ".zz", "zzz", ".z.", "z.."),
+            // Mouth closed, chewing; the bolt's top bitten off.
+            PetFrame.Chew to SNACKING.patch(5, 13, "...", ".z.", "zz.", "z.."),
             PetFrame.Angry to ANGRY,
             // A paw up under the outline, like walking, but facing on.
             PetFrame.Stomp to ANGRY.with(SIZE - 1, 3, "o"),

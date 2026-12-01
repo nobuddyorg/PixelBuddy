@@ -85,6 +85,24 @@ class PetSpritesTest {
     }
 
     @Test
+    fun `snacking it holds the bolt by its cheek, eyes closed happily, and bites it shorter`() {
+        val bite = PetSprites.rows(PetFrame.Charging)
+        val chew = PetSprites.rows(PetFrame.Chew)
+        listOf(bite, chew).forEach { rows ->
+            // No shine: the eyes are closed. The bolt is on the sky by its head, the tail where it always is.
+            assertTrue(rows.none { 'w' in it })
+            rows.forEachIndexed { y, row ->
+                row.forEachIndexed { x, c -> if (c == 'z') assertTrue(x >= 13 && y in 4..8, "bolt at ($x, $y)") }
+            }
+            (11..15).forEach { y -> assertEquals(rest[y].substring(12), rows[y].substring(12)) }
+        }
+        // Biting, the mouth is wide open; chewing, it is closed and the bolt's top is gone.
+        assertEquals("eeee", bite[11].substring(5, 9))
+        assertEquals(rest[11], chew[11])
+        assertTrue(bite.sumOf { row -> row.count { it == 'z' } } > chew.sumOf { row -> row.count { it == 'z' } })
+    }
+
+    @Test
     fun `walking it looks the way it goes, one paw tucked up and then the other`() {
         val walk = PetSprites.rows(PetFrame.Walk)
         val step = PetSprites.rows(PetFrame.WalkStep)
