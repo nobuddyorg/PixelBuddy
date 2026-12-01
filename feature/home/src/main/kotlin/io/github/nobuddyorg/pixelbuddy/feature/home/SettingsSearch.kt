@@ -86,7 +86,3 @@ internal fun <T> searchWithAliases(
     AppSearch
         .search(items, query, aliases, label)
         .map { result -> result.item to if (result.alias == null) result.match.ranges else emptyList() }
-
-/** The comma-separated keywords of a page, trimmed, without empty ones. */
-internal fun keywordList(keywords: String): List<String> =
-    keywords.split(',').map { it.trim() }.filter { it.isNotEmpty() }

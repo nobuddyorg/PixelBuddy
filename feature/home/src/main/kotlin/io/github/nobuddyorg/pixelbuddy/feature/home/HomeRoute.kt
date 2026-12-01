@@ -66,7 +66,6 @@ import io.github.nobuddyorg.pixelbuddy.core.data.notifications.forDots
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CalendarSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSettings
-import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusBehavior
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
@@ -99,6 +98,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.startFirstAvailable as startFirstThatWorks
 
 /**
  * Home with state. Apps, settings, time and battery are only observed while home is visible (no background
@@ -897,27 +897,13 @@ internal fun Context.searchWeb(query: String) {
     )
 }
 
+/**
+ * The first of [intents] that works, in a task of its own, as other apps open from a launcher; with no clock or
+ * calendar app, nothing happens. One copy of the rules for all screens (#181), in the design system.
+ */
 internal fun Context.startFirstAvailable(vararg intents: Intent) {
-    for (intent in intents) {
-        try {
-            // Other apps open in their own task, like any launcher does.
-            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return
-        } catch (_: ActivityNotFoundException) {
-            // Try the next one; with no clock or calendar app, nothing happens.
-        } catch (_: SecurityException) {
-            // The app guards this page with a permission: try the next one.
-        }
-    }
+    startFirstThatWorks(*intents, newTask = true)
 }
-
-/** Whether the clock shows 24 hours with this format, [system] being the phone's choice. */
-internal fun ClockFormat.is24Hour(system: Boolean): Boolean =
-    when (this) {
-        ClockFormat.System -> system
-        ClockFormat.TwelveHour -> false
-        ClockFormat.TwentyFourHour -> true
-    }
 
 /** The clock's place as a layout alignment. */
 internal val ClockPosition.alignment: Alignment.Horizontal

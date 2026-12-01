@@ -32,7 +32,6 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusText
-import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusBehavior
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusSchedule
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusSettings
@@ -50,14 +49,6 @@ internal typealias FocusUpdate = ((FocusSettings) -> FocusSettings) -> Unit
 /** This update, for the focus settings (#95) alone. */
 internal fun (((Settings) -> Settings) -> Unit).focus(): FocusUpdate =
     { change -> this { it.copy(focus = change(it.focus)) } }
-
-/** Whether the clock shows 24 hours with this format, [system] being the phone's choice. */
-internal fun ClockFormat.is24Hour(system: Boolean): Boolean =
-    when (this) {
-        ClockFormat.System -> system
-        ClockFormat.TwelveHour -> false
-        ClockFormat.TwentyFourHour -> true
-    }
 
 /** The main page's line for focus mode (#95): until when one is on, else off without apps, else what is set. */
 @Composable

@@ -102,7 +102,7 @@ internal object PetSpot {
 }
 
 /** The pet's colours in [this] skin. */
-internal fun PetSkin.petColors(): PetColors = PetColors(Color(body), Color(shade))
+internal fun PetSkin.petColors(): PetColors = PetColors(body, shade)
 
 /**
  * The pet in its [mood]: a short script plays when home is resumed, when the mood changes and after a tap; then, while

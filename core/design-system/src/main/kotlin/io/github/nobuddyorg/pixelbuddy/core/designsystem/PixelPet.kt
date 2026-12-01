@@ -29,7 +29,10 @@ data class PetColors(
     val outline: Color = PixelBuddyColors.Shadow,
     val eye: Color = PixelBuddyColors.Shadow,
     val light: Color = PixelBuddyColors.Text,
-)
+) {
+    /** A skin's [body] and [shade] colours as ARGB, as the settings store them (#181). */
+    constructor(body: Int, shade: Int) : this(Color(body), Color(shade))
+}
 
 /** The pet's size on home and in the settings' preview: its pixels are whole physical pixels, so it is at most this. */
 val PetSize: Dp = 48.dp

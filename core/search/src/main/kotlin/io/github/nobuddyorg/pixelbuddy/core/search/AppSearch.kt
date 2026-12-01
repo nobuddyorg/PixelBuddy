@@ -82,6 +82,9 @@ public object AppSearch {
         query: String,
     ): Match? = Query.of(query)?.let { match(FoldedLabel.of(label), it) }
 
+    /** The comma-separated words of [text] (a page's search keywords), trimmed, without empty ones (#181). */
+    public fun keywords(text: String): List<String> = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+
     /** [text] lower-cased, without accents and with ligatures spelled out, as compared by the search. */
     public fun fold(text: String): String = text.map(::foldChar).joinToString("")
 

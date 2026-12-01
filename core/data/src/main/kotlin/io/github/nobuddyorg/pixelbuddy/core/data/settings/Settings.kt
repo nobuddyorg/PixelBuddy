@@ -459,7 +459,20 @@ enum class MovingSkySpeed { Slow, Normal }
 enum class WallpaperSync { Off, Home, Lock, Both }
 
 @Serializable
-enum class ClockFormat { System, TwelveHour, TwentyFourHour }
+enum class ClockFormat {
+    System,
+    TwelveHour,
+    TwentyFourHour,
+    ;
+
+    /** Whether the clock shows 24 hours with this format, [system] being the phone's choice. */
+    fun is24Hour(system: Boolean): Boolean =
+        when (this) {
+            System -> system
+            TwelveHour -> false
+            TwentyFourHour -> true
+        }
+}
 
 /** Where the clock sits on home. Stored in the settings: don't rename. */
 @Serializable
