@@ -1472,6 +1472,26 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `after Home the rail's letter still follows the list of all apps (#149)`() {
+        show(favorites = favorites)
+        tapRail("S")
+        railState("S")
+        resetKey++
+        compose.waitForIdle()
+
+        tapRail("A")
+        railState("A")
+        compose.onRoot().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.2f) }
+        compose.waitForIdle()
+
+        // The list moved on from A, and so did the rail, to a section on screen.
+        val rail = compose.onNodeWithContentDescription("Alphabet").fetchSemanticsNode()
+        val letter = rail.config[SemanticsProperties.StateDescription]
+        assertTrue(letter != "A", "the rail stayed on A")
+        compose.onNode(hasText(letter) and isHeading()).assertExists()
+    }
+
+    @Test
     fun `the rail has an accessibility action per letter with apps`() {
         show(favorites = favorites)
         val rail = compose.onNodeWithContentDescription("Alphabet")
