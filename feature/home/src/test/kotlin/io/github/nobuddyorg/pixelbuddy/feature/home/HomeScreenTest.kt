@@ -3372,6 +3372,24 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `right to left the rail grows and bends into the list, the bubble on its side (#156)`() {
+        show(favorites = favorites, direction = LayoutDirection.Rtl)
+
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput {
+            down(Offset(centerX, railY("F")))
+            // Right of the rail, into the list, at M's height.
+            moveTo(Offset(centerX + 200f, railY("M")))
+        }
+        railState("M")
+        // The bubble's letter is on screen, right of the rail.
+        val rail = compose.onNodeWithContentDescription("Alphabet").fetchSemanticsNode().boundsInRoot
+        val bubble = compose.onAllNodesWithText("M").fetchSemanticsNodes().map { it.boundsInRoot }
+        assertTrue(bubble.any { it.left > rail.right }, "$bubble right of $rail")
+        compose.onRoot().captureRoboImage("HomeScreen_rail_rtl.png")
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput { up() }
+    }
+
+    @Test
     fun `the finger can move left of the rail, which bends towards it and keeps selecting`() {
         show(favorites = favorites)
 

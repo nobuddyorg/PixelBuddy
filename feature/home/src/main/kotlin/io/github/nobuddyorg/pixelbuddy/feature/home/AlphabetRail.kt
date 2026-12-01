@@ -142,7 +142,8 @@ private fun LetterBlock(
     val currentEntries by rememberUpdatedState(entries)
     val select by rememberUpdatedState(onSelect)
     val fingerY = remember { mutableFloatStateOf(0f) }
-    // The finger's x on the rail: negative left of it, where the letters bend towards it.
+    // The finger's x on the rail, from its edge towards the screen's: negative beyond its other edge, in the list,
+    // where the letters bend towards it. Left of it, or right of it right to left (#156).
     val fingerX = remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
     var dragKey by remember { mutableStateOf<String?>(null) }
@@ -213,7 +214,7 @@ private fun LetterBlock(
             fun update(position: Offset) {
                 val y = position.y
                 fingerY.floatValue = y
-                fingerX.floatValue = position.x - railStart
+                fingerX.floatValue = if (rtl) railEnd - position.x else position.x - railStart
                 val list = currentEntries
                 val index = Rail.nearestActive(Rail.indexAt(y, size.height.toFloat(), list.size), list) ?: return
                 val key = list[index].key
@@ -306,8 +307,11 @@ private fun LetterBlock(
                                     val scale = Rail.waveScale(index - dragIndex.intValue)
                                     scaleX = scale
                                     scaleY = scale
-                                    transformOrigin = TransformOrigin(1f, 0.5f)
-                                    translationX = -(scale - 1f) * waveShift - Rail.bend(distance, pull(), bendStep)
+                                    // Growing and bending into the list, away from the screen's edge: right to left
+                                    // that is the other way (#156); the layer's numbers aren't mirrored.
+                                    transformOrigin = TransformOrigin(if (rtl) 0f else 1f, 0.5f)
+                                    val shift = (scale - 1f) * waveShift + Rail.bend(distance, pull(), bendStep)
+                                    translationX = if (rtl) shift else -shift
                                 }.then(if (plated) Modifier.drawBehind { drawPlate() } else Modifier),
                     ) {
                         // Letters without apps are faded; without their drop shadow, which stays dark and made them
@@ -332,6 +336,7 @@ private fun LetterBlock(
                         key = key,
                         left = { bubbleGap + maxOf(selectedBend(), -fingerX.floatValue) },
                         y = { fingerY.floatValue.coerceIn(firstCentre, lastCentre) },
+                        rtl = rtl,
                     )
                 }
             }
@@ -351,12 +356,16 @@ private suspend fun AwaitPointerEventScope.consumeUntilUp(pointer: PointerId) {
     }
 }
 
-/** A pixel speech bubble centred [y] px down the rail, pointing at it, [left] px left of the letters. */
+/**
+ * A pixel speech bubble centred [y] px down the rail, pointing at it, [left] px left of the letters: towards the list,
+ * so right of them right to left ([rtl], #156), where the offset is mirrored and the pointer drawn on its other side.
+ */
 @Composable
 private fun SpeechBubble(
     key: String,
     left: () -> Float,
     y: () -> Float,
+    rtl: Boolean = false,
 ) {
     val density = LocalDensity.current
     val side = with(density) { BubbleSize.roundToPx() }
@@ -374,8 +383,10 @@ private fun SpeechBubble(
                     drawRect(PixelBuddyColors.Shadow, topLeft = Offset(step, step), size = size)
                     // Stepped pointer towards the rail.
                     val midY = size.height / 2f
-                    drawRect(PixelBuddyColors.Text, Offset(size.width, midY - 1.5f * step), size.copy(step, 3 * step))
-                    drawRect(PixelBuddyColors.Text, Offset(size.width + step, midY - step / 2f), size.copy(step, step))
+                    val near = if (rtl) -step else size.width
+                    val far = if (rtl) -2 * step else size.width + step
+                    drawRect(PixelBuddyColors.Text, Offset(near, midY - 1.5f * step), size.copy(step, 3 * step))
+                    drawRect(PixelBuddyColors.Text, Offset(far, midY - step / 2f), size.copy(step, step))
                 }.background(PixelBuddyColors.Navy)
                 .border(4.dp, PixelBuddyColors.Text),
     ) {
