@@ -771,7 +771,8 @@ fun HomeScreen(
                                 Row(Modifier.fillMaxWidth()) {
                                     if (reordering && view == Rail.FAVORITES) {
                                         BottomButton(
-                                            "► " + stringResource(R.string.home_reorder_done).uppercase(),
+                                            "►",
+                                            stringResource(R.string.home_reorder_done),
                                             Modifier.weight(1f),
                                         ) { reordering = false }
                                         return@Row
@@ -780,7 +781,8 @@ fun HomeScreen(
                                     // Android's Back or ★ on the rail return.
                                     if (view == ALL_APPS && gestures.showsSearchButton) {
                                         BottomButton(
-                                            "◄ " + stringResource(R.string.home_back).uppercase(),
+                                            "◄",
+                                            stringResource(R.string.home_back),
                                             Modifier.weight(1f),
                                         ) { view = Rail.FAVORITES }
                                     }
@@ -788,10 +790,10 @@ fun HomeScreen(
                                     // no height on the favorites.
                                     if (gestures.showsSearchButton) {
                                         BottomButton(
-                                            "▲ " +
-                                                stringResource(
-                                                    if (armed) R.string.home_search_release else R.string.home_search,
-                                                ).uppercase(),
+                                            "▲",
+                                            stringResource(
+                                                if (armed) R.string.home_search_release else R.string.home_search,
+                                            ),
                                             Modifier.weight(1f).graphicsLayer {
                                                 // The button rises with an upward swipe once it pulls the search in,
                                                 // and stays there while the search takes over.
@@ -1106,9 +1108,14 @@ internal fun SectionLabel(section: String) {
 /** The dark plate behind section labels and the rail's selected letter, readable on any sky (#153). */
 internal val SectionPlate = PixelBuddyColors.Shadow.copy(alpha = 0.85f)
 
+/**
+ * "[glyph] [label]" in capitals, e.g. "▲ SEARCH". TalkBack says only the [label] (#157): depending on the voice, the
+ * glyph would be read as "black up-pointing triangle".
+ */
 @Composable
 private fun BottomButton(
-    text: String,
+    glyph: String,
+    label: String,
     modifier: Modifier = Modifier,
     color: Color = PixelBuddyTheme.style.text,
     onClick: () -> Unit,
@@ -1118,9 +1125,10 @@ private fun BottomButton(
         modifier =
             modifier
                 .heightIn(min = 48.dp)
-                .clickable(role = Role.Button, onClick = onClick),
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = label },
     ) {
-        BasicText(text, style = PixelText.small.copy(color = color))
+        BasicText("$glyph ${label.uppercase()}", style = PixelText.small.copy(color = color))
     }
 }
 
