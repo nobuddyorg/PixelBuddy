@@ -50,7 +50,13 @@ those requests: <https://open-meteo.com/en/terms>.
 
 The **moving sky** (Settings → Pixel world, off by default) makes no requests of its own: its rain, snow,
 lightning, fog and rainbow come from the weather report already on the phone while the weather is on, and it works out
-the moon's phase and the season from the date. The last report is kept in memory only, to tell when the rain stopped.
+the moon's phase and the season from the date. The report before the last one is kept in memory only, to tell when the
+rain stopped.
+
+The **last weather report** is kept in one small file in the app's private storage (`weather.json`, never backed up
+or exported), so the weather shows at once after a restart or offline: the temperature, the weather and when and for
+which place it was fetched (that place's coordinates, rounded to about 10 km). It is deleted when you turn the weather
+off, and when you choose another place or location mode.
 
 **Web search** in the search (Settings → Search on home, on by default) makes no request either: only when you tap
 "Search the web for …" (or press Enter with no matching app) is the text you typed handed to your phone's web

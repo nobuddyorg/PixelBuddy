@@ -65,7 +65,8 @@ sealed interface RefreshResult {
 /**
  * Weather for the home header. Nothing happens in the background: home calls [refreshIfStale] when it becomes
  * visible, and only then, if weather is on and the last report is older than 30 minutes (or for another place), is
- * a request sent. The last report is kept across restarts and while offline.
+ * a request sent. The last report is kept across restarts and while offline, but only while weather is on and for
+ * the place it is for: turned off, or for another place, its file is deleted (#159).
  */
 class WeatherRepository(
     private val settings: Flow<WeatherSettings>,
@@ -97,9 +98,16 @@ class WeatherRepository(
                 loaded = true
             }
             val weather = settings.first()
-            if (!weather.enabled) return RefreshResult.Off
-            val target = coordinates(weather)?.rounded() ?: return RefreshResult.NoLocation
+            if (!weather.enabled) {
+                // Off: the last report and where it was for go too (#159).
+                forget()
+                return RefreshResult.Off
+            }
+            val target = coordinates(weather)?.rounded()
             val last = current.value
+            // For another place, or none: the stored location goes before anything is asked for (#159).
+            if (last != null && last.coordinates != target) withContext(io) { cache.clear() }
+            target ?: return RefreshResult.NoLocation
             val now = clock.instant()
             if (!force && last != null && last.coordinates == target &&
                 Duration.between(last.fetchedAt, now) < REFRESH_AFTER
@@ -135,6 +143,13 @@ class WeatherRepository(
         if (next == current.value) return
         previous.value = current.value
         current.value = next
+    }
+
+    /** The last report gone, from the screen and from the disk. */
+    private suspend fun forget() {
+        show(null)
+        previous.value = null
+        withContext(io) { cache.clear() }
     }
 
     /** Places for the settings' name search: only called when the user searches. */
