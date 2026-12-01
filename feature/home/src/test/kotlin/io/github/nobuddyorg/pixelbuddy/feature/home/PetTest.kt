@@ -136,6 +136,7 @@ class PetTest {
 
     private var shownMood by mutableStateOf(PetMood.Happy)
     private var covered by mutableStateOf(false)
+    private var shakes by mutableIntStateOf(0)
 
     private fun show(
         mood: PetMood = PetMood.Happy,
@@ -151,6 +152,7 @@ class PetTest {
                     name = name,
                     still = !rememberMotionAllowed(),
                     paused = covered,
+                    shakes = shakes,
                     onFrame = {
                         frames += it
                         frameTimes += compose.mainClock.currentTime
@@ -683,4 +685,114 @@ class PetTest {
     @Test
     fun `screenshot a hello with its name, right to left`() =
         screenshotHello("HomePet_hello_rtl.png", LayoutDirection.Rtl)
+
+    // Shaken, it gets angry
+
+    private val shouts =
+        listOf(
+            "GRRR!",
+            "HEY!",
+            "#@%&!",
+            "ARGH!",
+            "STOP IT!",
+            "HMPF!",
+            "RAWR!",
+            "NOPE!",
+            "BAH!",
+            "OI!",
+            "QUIT IT!",
+            "KA-BOOM!",
+        )
+
+    private fun shake() {
+        Snapshot.withMutableSnapshot { shakes++ }
+        compose.mainClock.advanceTimeByFrame()
+    }
+
+    private fun shoutShown(): String? =
+        compose
+            .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.TestTag), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .firstOrNull { it.config[SemanticsProperties.TestTag] == PET_BUBBLE }
+            ?.let { bubble ->
+                compose
+                    .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
+                    .fetchSemanticsNodes()
+                    .map { it.config[SemanticsProperties.Text].joinToString() }
+                    .firstOrNull { it in shouts }
+                    ?: bubble.id.toString()
+            }
+
+    @Test
+    fun `shaken it stomps around shouting a word, then goes on in its mood`() {
+        compose.mainClock.autoAdvance = false
+        show()
+        compose.mainClock.advanceTimeBy(15_000)
+        frames.clear()
+
+        shake()
+        // A few different words while it stomps, one after the other.
+        compose.mainClock.advanceTimeBy(100)
+        pet.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Angry, you shook it"))
+        val words = mutableListOf<String?>()
+        repeat(16) {
+            compose.mainClock.advanceTimeBy(150)
+            words += shoutShown()
+        }
+        assertTrue(words.first() in shouts, "$words")
+        assertTrue(words.filterNotNull().distinct().size >= 3, "$words")
+        compose.mainClock.advanceTimeBy(2_000)
+
+        assertTrue(PetFrame.Stomp in frames && PetFrame.StompOther in frames && PetFrame.Angry in frames, "$frames")
+        assertEquals(null, shoutShown())
+        pet.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Wide awake"))
+    }
+
+    @Test
+    fun `asleep it wakes up angry when shaken, and sleeps on`() {
+        compose.mainClock.autoAdvance = false
+        show(PetMood.Sleepy)
+        compose.mainClock.advanceTimeBy(15_000)
+        frames.clear()
+
+        shake()
+        compose.mainClock.advanceTimeBy(5_000)
+
+        assertEquals(PetFrame.Stomp, frames.first())
+        assertTrue(PetFrame.Sleep in frames.dropWhile { it != PetFrame.Angry })
+    }
+
+    @Test
+    fun `without animations it only glares, with its word`() {
+        Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        compose.mainClock.autoAdvance = false
+        show()
+        compose.mainClock.advanceTimeBy(1_000)
+        frames.clear()
+
+        shake()
+        compose.mainClock.advanceTimeBy(300)
+
+        assertEquals(listOf(PetFrame.Angry), frames)
+        assertTrue(shoutShown() in shouts)
+    }
+
+    @Test
+    fun `screenshot angry, shouting`() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            Box(
+                contentAlignment = Alignment.BottomStart,
+                modifier = Modifier.background(PixelBuddyColors.Orange).size(200.dp, 120.dp).padding(16.dp),
+            ) {
+                HomePet(PetMood.Happy, PetSkin.Mint.petColors(), "Pixel", still = false, shakes = shakes)
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        shake()
+        // On the glare after the stomps.
+        compose.mainClock.advanceTimeBy(PetAnimation.STOMPS * 2 * PetAnimation.STOMP_MILLIS + 300)
+
+        compose.onRoot().captureRoboImage("HomePet_angry.png")
+    }
 }

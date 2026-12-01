@@ -51,6 +51,13 @@ enum class PetFrame {
     TiredBlink,
     Charging,
     Chew,
+
+    /** Shaken: brows down, mouth open, a spark of anger above its ear. */
+    Angry,
+
+    /** Stomping while angry: the left paw up, then [StompOther] the right. */
+    Stomp,
+    StompOther,
 }
 
 /**
@@ -122,6 +129,16 @@ object PetSprites {
 
     private val CHEW = HOLDING.patch(9, 13, "...", ".zz", "zzz", "zz.", "z..")
 
+    /** Angry: brows slanting down to the middle over the eyes, the mouth wide open, a spark by its right ear. */
+    private val ANGRY =
+        REST
+            .with(6, 3, "e")
+            .with(6, 10, "e")
+            .with(EYES, 3, "be")
+            .with(EYES, 9, "eb")
+            .with(10, 5, "eeee")
+            .patch(0, 13, "z.z", ".z.", "z.z")
+
     private val FRAMES: Map<PetFrame, List<String>> =
         mapOf(
             PetFrame.Rest to REST,
@@ -147,6 +164,10 @@ object PetSprites {
             // Mouth open for a bite of the bolt.
             PetFrame.Charging to CHEW.with(9, 6, "ee").with(10, 6, "ee").with(9, 13, "..z"),
             PetFrame.Chew to CHEW,
+            PetFrame.Angry to ANGRY,
+            // A paw up under the outline, like walking, but facing on.
+            PetFrame.Stomp to ANGRY.with(SIZE - 1, 3, "o"),
+            PetFrame.StompOther to ANGRY.with(SIZE - 1, 10, "o"),
         )
 
     /** The heart a hello shows in the bubble above the pet, `X` for a pixel. */

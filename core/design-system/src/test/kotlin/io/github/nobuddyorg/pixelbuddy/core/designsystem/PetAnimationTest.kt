@@ -273,4 +273,45 @@ class PetAnimationTest {
         assertTrue(idles(PetMood.Tired).flatten().none { it.frame == PetFrame.Walk })
         assertTrue(idles(PetMood.Charging).all { script -> script.any { it.frame == PetFrame.Chew } })
     }
+
+    // Shaken, it gets angry
+
+    @Test
+    fun `shaken it stomps one way and back, shouting, then glares`() {
+        val angry = PetAnimation.angry(motion = true, from = 0, reach = 20)
+
+        assertTrue(angry.all { it.shout && !it.hello })
+        assertEquals(PetFrame.Angry, angry.last().frame)
+        val stomps = angry.dropLast(1)
+        assertEquals(
+            List(PetAnimation.STOMPS) {
+                listOf(PetFrame.Stomp, PetFrame.StompOther)
+            }.flatten(),
+            stomps.map { it.frame },
+        )
+        // Room on the right: there and back to where it stood.
+        assertEquals(List(PetAnimation.STOMPS) { 1 } + List(PetAnimation.STOMPS) { -1 }, stomps.map { it.move })
+        assertEquals(0, angry.sumOf { it.move })
+        assertTrue(angry.sumOf { it.millis } <= PetAnimation.MAX_SCRIPT_MILLIS)
+        assertTrue(angry.all { it.millis >= PetAnimation.MIN_STEP_MILLIS })
+    }
+
+    @Test
+    fun `at the end of its lane it stomps back first, without room on the spot`() {
+        val atEnd = PetAnimation.angry(motion = true, from = 20, reach = 20)
+        assertEquals(-1, atEnd.first().move)
+
+        val noRoom = PetAnimation.angry(motion = true, from = 0, reach = 0)
+        assertTrue(noRoom.all { it.move == 0 })
+        // It turns about while stomping on the spot.
+        assertTrue(noRoom.any { it.turned } && noRoom.any { !it.turned })
+    }
+
+    @Test
+    fun `without motion it is only angry, with its word`() {
+        val still = PetAnimation.angry(motion = false)
+
+        assertEquals(listOf(PetFrame.Angry), still.map { it.frame })
+        assertTrue(still.single().shout)
+    }
 }

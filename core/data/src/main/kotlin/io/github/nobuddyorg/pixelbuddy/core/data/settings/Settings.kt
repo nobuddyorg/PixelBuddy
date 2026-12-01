@@ -813,6 +813,11 @@ data class PetSettings(
     val skin: PetSkin = PetSkin.Ember,
     /** Shown in a bubble when the pet is tapped and read out by TalkBack; empty for none. */
     val name: String = "",
+    /**
+     * Shaking the phone makes it angry: it stomps around and shouts a word. The accelerometer is read only while home
+     * shows the pet; on until chosen otherwise.
+     */
+    val angryWhenShaken: Boolean = true,
 ) {
     /** Shows on home: on, and the pixel world it lives in too. */
     fun shownIn(world: WorldSettings): Boolean = enabled && world.enabled

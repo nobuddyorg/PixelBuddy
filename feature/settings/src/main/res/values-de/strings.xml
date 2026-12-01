@@ -452,6 +452,8 @@
     <string name="pet_name">Name</string>
     <string name="pet_name_hint">Ohne Namen</string>
     <string name="pet_name_summary">Er steht in einer Sprechblase, wenn du das Haustier antippst, und TalkBack liest ihn vor.</string>
+    <string name="pet_shake">Wütend beim Schütteln</string>
+    <string name="pet_shake_summary">Schüttelst du das Telefon, stampft das Haustier herum und schimpft. Den Bewegungssensor liest PixelBuddy nur, solange Home es zeigt, und behält nichts.</string>
     <string name="pet_world">Reagiert der Himmel auf deinen Tag, tut das Haustier es auch: Nach einer ruhigen halben Stunde schläft es, bei ein paar Wolken ruht es, und war viel los, ist es munter.</string>
     <string name="pet_still">Solange der Startbildschirm zu sehen ist, tut es alle paar Sekunden eine Kleinigkeit; ohne Animationen oder im Energiesparmodus hält es still.</string>
     <string name="pet_calm">Keine Punkte, keine Serien, keine Erinnerungen: Das Haustier will nie etwas von dir. Es selbst liest nur die Uhrzeit und den Akku, solange der Startbildschirm zu sehen ist, und behält nichts.</string>

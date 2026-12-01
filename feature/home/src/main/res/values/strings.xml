@@ -247,6 +247,22 @@
     <string name="home_pet_tired">Tired, the battery is low</string>
     <string name="home_pet_charging">Snacking while the phone charges</string>
     <string name="home_pet_hello">Say hello</string>
+    <string name="home_pet_angry">Angry, you shook it</string>
+    <!-- Comic words the pet shouts when the phone is shaken: short, one shows at a time. -->
+    <string-array name="home_pet_shouts">
+        <item>GRRR!</item>
+        <item>HEY!</item>
+        <item>#@%&amp;!</item>
+        <item>ARGH!</item>
+        <item>STOP IT!</item>
+        <item>HMPF!</item>
+        <item>RAWR!</item>
+        <item>NOPE!</item>
+        <item>BAH!</item>
+        <item>OI!</item>
+        <item>QUIT IT!</item>
+        <item>KA-BOOM!</item>
+    </string-array>
     <!-- "Your day" on a tap on the sky, if chosen (#101) -->
     <string name="home_your_day">Your day</string>
     <string name="home_day_in_apps">In apps today: %1$s</string>

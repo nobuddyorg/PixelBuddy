@@ -115,4 +115,17 @@ class PetSpritesTest {
     fun `the heart in the bubble is a mirrored picture`() {
         PetSprites.HEART.forEach { row -> assertEquals(row, row.reversed()) }
     }
+
+    @Test
+    fun `angry it frowns the same on both sides, and stomps with one paw and then the other`() {
+        val angry = PetSprites.rows(PetFrame.Angry)
+        angry.subList(2, PetSprites.SIZE - 2).forEach { row ->
+            val critter = row.substring(1, 13)
+            assertEquals(critter, critter.reversed(), row)
+        }
+        val stomp = PetSprites.rows(PetFrame.Stomp)
+        val other = PetSprites.rows(PetFrame.StompOther)
+        assertEquals(listOf(15), angry.indices.filter { angry[it] != stomp[it] })
+        assertTrue(stomp.last()[3] == 'o' && other.last()[10] == 'o')
+    }
 }

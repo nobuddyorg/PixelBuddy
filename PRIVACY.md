@@ -164,6 +164,9 @@ turn it on, and the pixel world's one switch hides it too. It needs no permissio
 - Its mood comes from the time and the battery, read only while home is visible, the same way as the clock and the
   HP bar. While the pixel world reacts to your day, it also follows the sky's clouds (see
   [Usage access](#usage-access-optional)); the pet reads nothing more of its own.
+- With *Angry when shaken* (on while the pet is), PixelBuddy reads the phone's motion sensor (accelerometer, no
+  permission) only while home shows the pet, to tell when the phone is shaken. The readings are used at once and
+  never kept, logged or sent.
 - Its colour and name are kept with the other settings, so they are in Android's backup and in exported settings like
   them. It keeps no history, counts nothing and sends nothing.
 
