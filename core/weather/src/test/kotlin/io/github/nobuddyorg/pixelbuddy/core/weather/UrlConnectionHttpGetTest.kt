@@ -48,6 +48,20 @@ class UrlConnectionHttpGetTest {
     }
 
     @Test
+    fun `the User-Agent names the app only, not the phone (#158)`() {
+        var agent: List<String>? = null
+        server.createContext("/agent") { exchange ->
+            agent = exchange.requestHeaders["User-Agent"]
+            exchange.sendResponseHeaders(200, 2)
+            exchange.responseBody.use { it.write("{}".encodeToByteArray()) }
+        }
+
+        http.get(URL("http://127.0.0.1:${server.address.port}/agent"))
+
+        assertEquals(listOf("PixelBuddy"), agent)
+    }
+
+    @Test
     fun `server errors carry the status and Open-Meteo's reason`() {
         val error =
             assertFailsWith<WeatherError.Http> { http.get(serve("/err", 503, """{"error":true,"reason":"Busy"}""")) }

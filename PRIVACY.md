@@ -40,11 +40,12 @@ When weather is on, PixelBuddy talks only to [Open-Meteo](https://open-meteo.com
 
 | You chose | What is sent |
 |---|---|
-| City search | The city name you type, to find the place |
+| City search | The city name you type, to find the place, and your phone's language, for the place names |
 | A city | The city's coordinates, to get the forecast |
 | Approximate location | Your coarse location, rounded to about 10 km |
 
-Nothing else is sent: no device identifiers, no app list, no account. Open-Meteo's own privacy policy applies to
+Nothing else is sent: no device identifiers, no app list, no account. The requests name the app only
+(`User-Agent: PixelBuddy`), without its version or your phone's model. Open-Meteo's own privacy policy applies to
 those requests: <https://open-meteo.com/en/terms>.
 
 The **moving sky** (Settings → Pixel world, off by default) makes no requests of its own: its rain, snow,

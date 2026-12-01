@@ -63,6 +63,8 @@ class UrlConnectionHttpGet(
             connection.instanceFollowRedirects = false
             connection.useCaches = false
             connection.setRequestProperty("Accept", "application/json")
+            // Fixed, instead of Android's default with the phone's model and build (#158).
+            connection.setRequestProperty("User-Agent", USER_AGENT)
             val code = connection.responseCode
             if (code !in 200..299) {
                 val body = connection.errorStream?.use { readLimited(it) }
@@ -96,6 +98,9 @@ class UrlConnectionHttpGet(
     private fun isLoopback(host: String): Boolean =
         host == "localhost" || runCatching { InetAddress.getByName(host).isLoopbackAddress }.getOrDefault(false)
 }
+
+/** The User-Agent of every request: the app's name only, no version or device (PRIVACY.md). */
+internal const val USER_AGENT: String = "PixelBuddy"
 
 /** Open-Meteo errors look like `{"error":true,"reason":"..."}`. */
 private fun errorReason(body: String): String? =
