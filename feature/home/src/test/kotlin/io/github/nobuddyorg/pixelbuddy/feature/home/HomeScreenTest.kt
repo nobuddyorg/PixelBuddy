@@ -332,12 +332,15 @@ class HomeScreenTest {
                     moreResults = moreResults,
                     covered = covered,
                     movingSkyState = skyState ?: movingSkyState,
-                    railLetterSp = railSp ?: railLetterSp,
-                    railOnlyLettersWithApps = railOnlyLettersWithApps,
                     mostUsed = mostUsed,
                     skyHabit = skyHabit,
                     pet = pet ?: petSlot,
                     onSkyTap = onSkyTap,
+                    rail =
+                        RailOptions(
+                            letterSp = railSp ?: railLetterSp,
+                            onlyLettersWithApps = railOnlyLettersWithApps,
+                        ),
                 )
             }
         }
@@ -1894,7 +1897,7 @@ class HomeScreenTest {
                 onAppClick = { _, _ -> },
                 onAppAction = {},
                 onOpenSettings = {},
-                railOnlyLettersWithApps = true,
+                rail = RailOptions(onlyLettersWithApps = true),
             )
         }
         // S is the sixth of ★, A, F, M, P, S, T and #.
@@ -2134,9 +2137,7 @@ class HomeScreenTest {
                 onAppAction = { actions += it },
                 onOpenSettings = {},
                 icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
-                lastApp = last,
-                lastAppOnTop = onTop,
-                lastAppOutline = OutlineRed,
+                marks = AppMarks(lastApp = last, lastAppOnTop = onTop, lastAppOutline = OutlineRed),
             )
         }
         assertEquals(listOf("Spotify", "Signal", "Firefox", "Maps"), appRowLabels())
@@ -2177,10 +2178,8 @@ class HomeScreenTest {
             onOpenSettings = {},
             icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
             favoriteLabels = favoriteLabels,
-            lastApp = last,
-            lastAppOutline = outline,
-            lastAppOutlineShape = outlineShape,
             notifications = notifications,
+            marks = AppMarks(lastApp = last, lastAppOutline = outline, lastAppOutlineShape = outlineShape),
         )
     }
 
@@ -2321,8 +2320,7 @@ class HomeScreenTest {
                 onAppAction = {},
                 onOpenSettings = {},
                 icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
-                lastApp = app("Bundesagentur für Arbeit Jobsuche"),
-                lastAppOutline = OutlineRed,
+                marks = AppMarks(lastApp = app("Bundesagentur für Arbeit Jobsuche"), lastAppOutline = OutlineRed),
             )
         }
 
@@ -3444,7 +3442,7 @@ class HomeScreenTest {
                 onAppAction = {},
                 onOpenSettings = {},
                 icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
-                railOnlyWhileTouched = true,
+                rail = RailOptions(onlyWhileTouched = true),
             )
         }
         compose.onRoot().captureRoboImage("HomeScreen_rail_hidden.png")
@@ -3462,7 +3460,7 @@ class HomeScreenTest {
                 onAppAction = {},
                 onOpenSettings = {},
                 icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
-                railOnlyWhileTouched = true,
+                rail = RailOptions(onlyWhileTouched = true),
             )
         }
         val hidden = railPixels()
@@ -3628,7 +3626,7 @@ class HomeScreenTest {
                     onAppAction = {},
                     onOpenSettings = {},
                     icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
-                    railLetterSp = RailSize.ExtraLarge.sp,
+                    rail = RailOptions(letterSp = RailSize.ExtraLarge.sp),
                 )
             }
         }

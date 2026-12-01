@@ -167,18 +167,18 @@ class TimeLimitTest {
         notifications: List<AppNotification> = emptyList(),
         paused: Set<AppKey> = emptySet(),
     ) = compose.setContent {
-        HomeScreen(
-            home = HomeApps(favorites, AppSorter(Locale.GERMANY).sort(favorites + listOfNotNull(lastApp))),
-            onAppClick = { _, _ -> },
-            onAppAction = {},
-            onOpenSettings = {},
+        HomeScreenHost(
+            HomeApps(favorites, AppSorter(Locale.GERMANY).sort(favorites + listOfNotNull(lastApp))),
             icon = icon,
-            lastApp = lastApp,
-            lastAppOnTop = true,
-            lastAppOutline = PixelBuddyColors.HpLow,
             notifications = notifications,
-            limits = limits,
-            paused = paused,
+            marks =
+                AppMarks(
+                    lastApp = lastApp,
+                    lastAppOnTop = true,
+                    lastAppOutline = PixelBuddyColors.HpLow,
+                    limits = limits,
+                    paused = paused,
+                ),
         )
     }
 
@@ -339,13 +339,7 @@ class TimeLimitTest {
     private fun showDialog(app: LauncherApp = signal) =
         compose.setContent {
             Box {
-                HomeScreen(
-                    home = HomeApps(listOf(maps), AppSorter(Locale.GERMANY).sort(listOf(maps))),
-                    onAppClick = { _, _ -> },
-                    onAppAction = {},
-                    onOpenSettings = {},
-                    icon = { AppIcon(it, icons, IconPreset.Default.style) },
-                )
+                HomeScreenHost(HomeApps(listOf(maps), AppSorter(Locale.GERMANY).sort(listOf(maps))), icons)
                 LimitDialog(app, state(minutes(42)), onOpen = {}, onDismiss = {})
             }
         }

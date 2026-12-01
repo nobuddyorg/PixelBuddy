@@ -485,15 +485,25 @@ fun HomeRoute(
             resetKey = resetKey,
             gestures = gestures,
             onWebSearch = if (gestures.webSearch) context::searchWeb else null,
-            railLetterSp = look.railSp,
+            rail =
+                RailOptions(
+                    letterSp = look.railSp,
+                    onlyWhileTouched = appearance.railOnlyWhileTouched,
+                    onlyLettersWithApps = appearance.railOnlyLettersWithApps,
+                ),
             layout = look.layout(),
             favoriteLabels = appearance.favoriteLabels,
-            railOnlyWhileTouched = appearance.railOnlyWhileTouched,
-            railOnlyLettersWithApps = appearance.railOnlyLettersWithApps,
-            lastApp = shown.last.takeIf { appearance.lastApp != LastAppPlacement.Off },
-            lastAppOnTop = appearance.lastApp == LastAppPlacement.Top,
-            lastAppOutline = appearance.lastAppOutline.argb?.let(::Color),
-            lastAppOutlineShape = appearance.lastAppOutlineShape,
+            marks =
+                AppMarks(
+                    lastApp = shown.last.takeIf { appearance.lastApp != LastAppPlacement.Off },
+                    lastAppOnTop = appearance.lastApp == LastAppPlacement.Top,
+                    lastAppOutline = appearance.lastAppOutline.argb?.let(::Color),
+                    lastAppOutlineShape = appearance.lastAppOutlineShape,
+                    launchPauses = launchPause.apps,
+                    limits = limits.states,
+                    paused = paused,
+                    favoritesPaused = hides && shown.favorites.isEmpty() && home.favorites.isNotEmpty(),
+                ),
             onOpenNotifications = context::expandNotificationShade,
             onLock = {
                 if (screenLock?.lock() != true) {
@@ -670,12 +680,8 @@ fun HomeRoute(
                     )
                 moreSearchResults(query, sources)
             },
-            launchPauses = launchPause.apps,
-            limits = limits.states,
             // Like the questions, "Your day" lies over home (#101): the sky holds still behind it.
             covered = pausing != null || asking != null || limitAsking != null || (dayOpen && details != null),
-            paused = paused,
-            favoritesPaused = hides && shown.favorites.isEmpty() && home.favorites.isNotEmpty(),
             closeSearch = closeSearch,
             mostUsed = usedApps,
             groupIcon = { group -> PixelSymbol(group.icon.pixels, iconSize) },
