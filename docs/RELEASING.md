@@ -17,8 +17,9 @@ a workflow artifact for 30 days; it is not attached to the release.
 Gradle and all third-party build code run without access to the keystore; the signing job runs no project code.
 
 Version numbers come from the tag: `versionName = X.Y.Z`, `versionCode = X·1,000,000 + Y·1,000 + Z`
-(X ≤ 2099, Y and Z < 1000). Tags that don't match `vX.Y.Z` fail the build job, and so does a version started by
-hand whose tag exists already.
+(X ≤ 2099, Y and Z < 1000). Tags that don't match `vX.Y.Z` (leading zeros included) fail the build job, and so does
+a version started by hand whose tag exists already, a version not higher than the latest release's, and a commit
+that isn't on `main` (#170).
 
 ## One-time setup (maintainers)
 
@@ -38,7 +39,8 @@ keytool -genkeypair -keystore pixelbuddy-release.keystore -storetype PKCS12 \
 
 Repository **Settings → Environments → New environment** `release`:
 
-- **Required reviewers (optional):** add yourself, so every release waits for approval before the key is used.
+- **Required reviewers:** add yourself, so every release waits for approval before the key is used. Not optional
+  (#170): anyone who can push a `v*` tag could otherwise have the key sign a build.
 - **Deployment branches and tags:** "Selected branches and tags", add the tag rule `v*` and the branch rule `main`
   (a release started by hand runs on `main`). "No restriction" works too.
 - **Environment secrets:**
@@ -49,6 +51,10 @@ Repository **Settings → Environments → New environment** `release`:
   | `KEYSTORE_PASSWORD` | keystore password |
   | `KEY_ALIAS` | `pixelbuddy` |
   | `KEY_PASSWORD` | key password (for PKCS12 the same as the keystore password) |
+
+Also limit who may create release tags: **Settings → Rules → Rulesets → New tag ruleset**, target `v*`, restrict
+creations, updates and deletions to the maintainers (bypass list). The workflow itself refuses a tag on a commit that
+isn't on `main`, and a version that isn't higher than the latest release's (it couldn't update it).
 
 ### 3. Note the certificate fingerprint
 
