@@ -118,5 +118,7 @@ gestures, launch pause, rename, settings in sections with a search, advanced set
 3,396,932 bytes, almost all of it code (`classes.dex` is stored uncompressed for faster loading). The budget is now
 3,500,000 bytes, the "under 3.5 MB" the README promises. Time limits (#97) and focus mode (#95) took it to
 3,525,308 bytes. Keeping only the English and German resources (`localeFilters` in `app/build.gradle.kts`) then
-dropped the libraries' strings in about 85 other languages and brought it down to 3,240,400 bytes. Raise the budget only
-on purpose, in its own commit with the reason.
+dropped the libraries' strings in about 85 other languages and brought it down to 3,240,400 bytes. The fixes and
+features up to #182 brought it to 3,505,985 bytes; leaving out three of the four identical copies of the Apache licence
+that AndroidX libraries bring took it back to 3,494,745. Raise the budget only on purpose, in its own commit with the
+reason.
