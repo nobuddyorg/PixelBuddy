@@ -61,7 +61,12 @@ keytool -list -v -keystore pixelbuddy-release.keystore -alias pixelbuddy | grep 
 ## Making a release
 
 1. Make sure `main` is green.
-2. Start it, either way:
+2. Refresh the baseline profile if the app changed since it was last committed (#167): the release workflow builds
+   without a device, so it ships the profile in `app/src/main/generated/baselineProfiles/baseline-prof.txt`. Take
+   `baseline-prof.txt` from the `startup` artifact of the latest CI run on `main` (its *Compare the baseline profile*
+   step shows how far it is from the committed one), put it there and merge that like any change. On an emulator or
+   phone, `./gradlew :app:generateBaselineProfile` writes it in place.
+3. Start it, either way:
    - **On GitHub, no clone needed:** Actions → Release → **Run workflow**, branch `main`, version `1.2.3`. The
      release creates the tag `v1.2.3` on the commit it built.
    - **With git:**
@@ -71,10 +76,10 @@ keytool -list -v -keystore pixelbuddy-release.keystore -alias pixelbuddy | grep 
      git push origin v1.2.3
      ```
 
-3. Approve the `sign` job when GitHub asks, if the `release` environment has required reviewers.
-4. Check the release page: one APK, `SHA256SUMS`, generated notes. Stable releases are never marked as pre-release.
-5. Install the APK on the test device over the previous release to confirm the update path.
-6. For Google Play: download `play-bundle-v1.2.3` from the run's artifacts and upload the `.aab` in Play Console.
+4. Approve the `sign` job when GitHub asks, if the `release` environment has required reviewers.
+5. Check the release page: one APK, `SHA256SUMS`, generated notes. Stable releases are never marked as pre-release.
+6. Install the APK on the test device over the previous release to confirm the update path.
+7. For Google Play: download `play-bundle-v1.2.3` from the run's artifacts and upload the `.aab` in Play Console.
    The release key is the Play *upload key*; Google holds the app signing key (Play App Signing), so Play and GitHub
    installs have different signatures and can't update each other. The store listing, Play Console's forms and the
    accessibility video: [PLAY.md](PLAY.md).
