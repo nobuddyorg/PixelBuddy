@@ -2140,7 +2140,9 @@ class HomeScreenTest {
         }
         assertEquals(listOf("Spotify", "Signal", "Firefox", "Maps"), appRowLabels())
         compose.onNode(hasText("Spotify") and hasText("Last used", substring = true)).assertIsDisplayed()
-        assertEquals(OutlineRed, colourLeftOfIcon("Spotify"))
+        // TalkBack says the badge too (#154).
+        compose.onNodeWithContentDescription("Spotify, Last used").assertIsDisplayed()
+        assertEquals(OutlineRed, colourLeftOfIcon("Spotify, Last used"))
         compose.onRoot().captureRoboImage("HomeScreen_last_app.png")
 
         onTop = false
@@ -2148,7 +2150,7 @@ class HomeScreenTest {
         assertEquals(listOf("Signal", "Firefox", "Maps", "Spotify"), appRowLabels())
 
         // It can become a favorite from its menu.
-        openMenu("Spotify")
+        openMenu("Spotify, Last used")
         compose.onNodeWithText("Add to favorites", substring = true).performClick()
         assertEquals(listOf<AppAction>(AppAction.AddFavorite(app("Spotify"))), actions)
 
@@ -2196,9 +2198,12 @@ class HomeScreenTest {
             .toPixelMap()[(row.left + x).toInt(), (top + y).toInt()]
     }
 
-    /** The colour just left of [label]'s icon, in the middle of where the outline's left side is. */
-    private fun colourLeftOfIcon(label: String): Color {
-        val row = compose.onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot
+    /**
+     * The colour just left of the icon of the row TalkBack calls [description] (e.g. "Spotify, Last used" for the last
+     * app, #154), in the middle of where the outline's left side is.
+     */
+    private fun colourLeftOfIcon(description: String): Color {
+        val row = compose.onNodeWithContentDescription(description).fetchSemanticsNode().boundsInRoot
         val outside = with(compose.density) { 3.dp.toPx() }
         return compose
             .onRoot()
@@ -2211,7 +2216,7 @@ class HomeScreenTest {
         showLastApp(app("Spotify"), outline = null)
 
         compose.onNode(hasText("Spotify") and hasText("Last used", substring = true)).assertIsDisplayed()
-        assertNotEquals(OutlineRed, colourLeftOfIcon("Spotify"))
+        assertNotEquals(OutlineRed, colourLeftOfIcon("Spotify, Last used"))
         compose.onRoot().captureRoboImage("HomeScreen_last_app_no_outline.png")
     }
 
@@ -2371,7 +2376,10 @@ class HomeScreenTest {
         searchField().performTextInput("un")
 
         // A hidden app of the work profile: both marks after its name (#114), also in German.
-        compose.onNodeWithContentDescription("Unternehmensportal Verwaltung, Arbeitsprofil").assertIsDisplayed()
+        compose
+            .onNodeWithContentDescription(
+                "Unternehmensportal Verwaltung, Arbeitsprofil, Ausgeblendet",
+            ).assertIsDisplayed()
         assertNameFits("Unternehmensportal Verwaltung")
         assertTrue(layoutOf("Unternehmensportal Verwaltung").isLineEllipsized(0))
         // Within the search's 32 dp margin.
@@ -2953,7 +2961,9 @@ class HomeScreenTest {
         assertFalse(hasApp("Signal"))
         searchField().performTextInput("sig")
         compose.onNode(hasText("Signal") and hasText("Hidden", substring = true)).assertIsDisplayed()
-        openMenu("Signal")
+        // TalkBack says it's hidden too (#154).
+        compose.onNodeWithContentDescription("Signal, Hidden").assertIsDisplayed()
+        openMenu("Signal, Hidden")
         compose.onNodeWithText("Hide", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Add to favorites", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Show again", substring = true).performClick()
@@ -3037,7 +3047,7 @@ class HomeScreenTest {
             .onAllNodesWithContentDescription("", substring = true)
             .fetchSemanticsNodes()
             .mapNotNull { it.config.getOrNull(SemanticsProperties.ContentDescription)?.single() }
-            .map { it.removeSuffix(", work profile") }
+            .map { it.removeSuffix(", Last used").removeSuffix(", Hidden").removeSuffix(", work profile") }
             .filter { it in apps }
     }
 
@@ -3243,7 +3253,7 @@ class HomeScreenTest {
             outline = OutlineRed,
             notifications = listOf(notification("Spotify", "New episode"), notification("Signal", "Ada", "Hi!")),
         )
-        compose.onNodeWithContentDescription("Spotify, 1 notification").assertExists()
+        compose.onNodeWithContentDescription("Spotify, 1 notification, Last used").assertExists()
 
         compose.onRoot().captureRoboImage("HomeScreen_notification_last_app.png")
     }

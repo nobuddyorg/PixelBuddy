@@ -1263,12 +1263,15 @@ private fun AppRow(
         }
     val name = if (paused) stringResource(R.string.home_focus_paused_app, profileName) else profileName
     // The dot is only drawn; TalkBack says it with the name, e.g. "Firefox, 2 notifications".
-    val description =
+    val withDots =
         if (notifications > 0) {
             pluralStringResource(R.plurals.home_app_notifications, notifications, name, notifications)
         } else {
             name
         }
+    // The description replaces the row's text for TalkBack, so it says the badges too (#154): "Hidden", "Last used"
+    // or the group of a search result.
+    val description = listOfNotNull(withDots, hiddenLabel.takeIf { hidden }, note).joinToString(", ")
     // So is the time bar: TalkBack says how much time is left, e.g. "8 min of 30 min left today" (#97).
     val limitText = limit?.let { limitDescription(it) }
     Row(

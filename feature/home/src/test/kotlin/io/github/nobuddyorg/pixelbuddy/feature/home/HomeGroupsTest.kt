@@ -332,7 +332,7 @@ class HomeGroupsTest {
         compose.onNodeWithText("◄ BACK").performClick()
         compose.onNodeWithText("▲ SEARCH").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("sig")
-        compose.onNodeWithContentDescription("Signal").performTouchInput { longClick() }
+        compose.onNodeWithContentDescription("Signal, Hidden").performTouchInput { longClick() }
 
         compose.onNodeWithText("► Show again").assertIsDisplayed()
         compose.onNodeWithText("► Add to group").assertDoesNotExist()
