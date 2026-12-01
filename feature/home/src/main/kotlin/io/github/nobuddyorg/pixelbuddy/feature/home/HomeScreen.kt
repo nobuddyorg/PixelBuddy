@@ -345,8 +345,9 @@ fun HomeScreen(
     val sectionStarts = remember(rows) { sectionStarts(rows) }
     // The letter picked on the rail; it stays marked while its section is on screen.
     var railLetter by rememberSaveable(resetKey) { mutableStateOf(Rail.FAVORITES) }
-    // Otherwise the rail marks the section at the top of the list as it scrolls.
-    val visibleSection by remember(sectionStarts) {
+    // Otherwise the rail marks the section at the top of the list as it scrolls. Home makes a new list state and
+    // letter (#149): read those, not the first ones.
+    val visibleSection by remember(sectionStarts, allApps, resetKey) {
         derivedStateOf {
             val picked = sectionStarts[railLetter]
             if (picked != null && allApps.layoutInfo.visibleItemsInfo.any { it.index == picked }) {
