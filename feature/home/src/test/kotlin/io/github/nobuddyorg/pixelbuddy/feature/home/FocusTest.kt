@@ -321,8 +321,7 @@ class FocusTest {
             onOpenSettings = {},
             icon = { AppIcon(it, icons, IconPreset.Default.style) },
             notifications = listOf(notification(signal, "Ada"), notification(maps, "Route ready")),
-            paused = setOf(signal.key),
-            favoritesPaused = favoritesPaused,
+            marks = AppMarks(paused = setOf(signal.key), favoritesPaused = favoritesPaused),
         )
     }
 

@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -130,6 +131,37 @@ private const val LAST_ROW = "last/"
 internal const val ALL_APPS = "all"
 
 /**
+ * What marks apps on home (#179), passed together: the [lastApp] started (#69), shown with the favorites (above them
+ * if [lastAppOnTop]) unless it is one; its outline [lastAppOutline] (#93, null: none, the "Last used" mark in the
+ * accent colour) with [lastAppOutlineShape]'s corners (#112); apps with a pause before they open ([launchPauses],
+ * #98) and their daily [limits] (#97, empty while time limits are off); apps a focus [paused] (#95, shown grey and
+ * marked; empty while none is or it hides them), and whether it hides every favorite ([favoritesPaused]).
+ */
+@Immutable
+data class AppMarks(
+    val lastApp: LauncherApp? = null,
+    val lastAppOnTop: Boolean = true,
+    val lastAppOutline: Color? = null,
+    val lastAppOutlineShape: LastAppOutlineShape = LastAppOutlineShape.Rounded,
+    val launchPauses: Set<AppKey> = emptySet(),
+    val limits: Map<AppKey, LimitState> = emptyMap(),
+    val paused: Set<AppKey> = emptySet(),
+    val favoritesPaused: Boolean = false,
+)
+
+/**
+ * The alphabet rail's options (#179): its [letterSp], whether its letters show only while it is touched
+ * ([onlyWhileTouched]), and whether it leaves out letters without apps instead of fading them
+ * ([onlyLettersWithApps]).
+ */
+@Immutable
+data class RailOptions(
+    val letterSp: Float = DEFAULT_LETTER_SP,
+    val onlyWhileTouched: Boolean = false,
+    val onlyLettersWithApps: Boolean = false,
+)
+
+/**
  * Home screen: the dithered sky, the [header] (clock and info line), the app list and the [AlphabetRail].
  *
  * The list shows the favorites. A rail letter shows every app, scrolled to that letter, with a back button; there
@@ -202,43 +234,20 @@ fun HomeScreen(
     widgetBelow: Boolean = false,
     /** Searches the web for a query typed in the search; null leaves that out. */
     onWebSearch: ((String) -> Unit)? = null,
-    /** Letter size on the alphabet rail, in sp. */
-    railLetterSp: Float = DEFAULT_LETTER_SP,
     /** Names next to the favorites; without them only the icons show. */
     favoriteLabels: Boolean = true,
-    /** The alphabet rail's letters show only while it is touched. */
-    railOnlyWhileTouched: Boolean = false,
-    /** The alphabet rail leaves out letters without apps, instead of fading them. */
-    railOnlyLettersWithApps: Boolean = false,
+    /** The alphabet rail's letter size and when its letters show (#179). */
+    rail: RailOptions = RailOptions(),
     /** What else the search finds for a query: shortcuts, contacts, settings pages (#69). */
     moreResults: @Composable (String) -> List<SearchHit> = { emptyList() },
-    /**
-     * The last started app, shown with the favorites (above them if [lastAppOnTop]) unless it is one, marked as such
-     * (#69).
-     */
-    lastApp: LauncherApp? = null,
-    lastAppOnTop: Boolean = true,
-    /**
-     * The outline around the [lastApp]'s icon, in its own row or among the favorites, and the colour of its "Last
-     * used" mark (#93); null: no outline, the mark in the accent colour.
-     */
-    lastAppOutline: Color? = null,
-    /** The outline's corners: rounded like the icons' plate, or square (#112). */
-    lastAppOutlineShape: LastAppOutlineShape = LastAppOutlineShape.Rounded,
-    /** Apps that open only after a short pause (#98), for their menu. */
-    launchPauses: Set<AppKey> = emptySet(),
-    /** Apps with a daily limit and how far they are into it today (#97); empty while time limits are off. */
-    limits: Map<AppKey, LimitState> = emptyMap(),
+    /** What marks apps: the last one, pauses, time limits and focus (#179). */
+    marks: AppMarks = AppMarks(),
     /** Something lies over home, like the pause before an app opens (#98): the moving sky stops (#81). */
     covered: Boolean = false,
     /** Where the moving sky is (#81); for tests. */
     movingSkyState: MovingSkyState = rememberMovingSkyState(),
     /** Margins and gaps (#110), the same for the favorites, the list of all apps and the search. */
     layout: HomeLayout = HomeLayout(),
-    /** Apps paused by the focus that is on (#95), shown grey and marked; empty while none is or it hides them. */
-    paused: Set<AppKey> = emptySet(),
-    /** A focus hides every favorite (#95): home says so instead of how to add favorites. */
-    favoritesPaused: Boolean = false,
     /** A new value ends the search, as when an app starts: a paused app was opened anyway after its question (#95). */
     closeSearch: Int = 0,
     /**
@@ -260,6 +269,17 @@ fun HomeScreen(
     /** Opens "Your day" (#101); null: a tap on empty sky does what it always did. */
     onSkyTap: (() -> Unit)? = null,
 ) {
+    val lastApp = marks.lastApp
+    val lastAppOnTop = marks.lastAppOnTop
+    val lastAppOutline = marks.lastAppOutline
+    val lastAppOutlineShape = marks.lastAppOutlineShape
+    val launchPauses = marks.launchPauses
+    val limits = marks.limits
+    val paused = marks.paused
+    val favoritesPaused = marks.favoritesPaused
+    val railLetterSp = rail.letterSp
+    val railOnlyWhileTouched = rail.onlyWhileTouched
+    val railOnlyLettersWithApps = rail.onlyLettersWithApps
     val title = stringResource(R.string.home_screen_title)
     val openSettingsLabel = stringResource(R.string.home_open_settings)
     val lockLabel = stringResource(R.string.home_lock_screen)

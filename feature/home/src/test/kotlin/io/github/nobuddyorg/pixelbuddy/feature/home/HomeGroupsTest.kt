@@ -152,9 +152,8 @@ class HomeGroupsTest {
                 icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
                 onEditGroup = { edited += it.id },
                 mostUsed = mostUsed,
-                paused = paused,
-                limits = limits,
                 notifications = notifications,
+                marks = AppMarks(limits = limits, paused = paused),
             )
         }
     }

@@ -123,12 +123,9 @@ class YourDayTest {
         PixelBuddyTheme(PixelBuddyStyle(movingSky = sky)) {
             Box {
                 val maps = app("Maps")
-                HomeScreen(
-                    home = HomeApps(listOf(maps), AppSorter(Locale.GERMANY).sort(listOf(maps))),
-                    onAppClick = { _, _ -> },
-                    onAppAction = {},
-                    onOpenSettings = {},
-                    icon = { AppIcon(it, icons, IconPreset.Default.style) },
+                HomeScreenHost(
+                    HomeApps(listOf(maps), AppSorter(Locale.GERMANY).sort(listOf(maps))),
+                    icons,
                     skyHabit = SkyHabit(2),
                 )
                 YourDayDialog(day, onOpenSettings, onDismiss)
