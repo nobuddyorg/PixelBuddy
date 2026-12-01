@@ -37,8 +37,10 @@ accent colour (orange default). Icons: pixel presets (#6) and automatic neon out
 :app                  HOME, app-list entry and settings activities, manual wiring (AppContainer)
 :feature:home         clock header, favorites/app list, alphabet rail, search, long-press menu
 :feature:settings     settings screens (sections and search in SettingsMenu), icon style editor, first-start setup
-:core:data            LauncherApps discovery/launch, package events, DataStore, icon loading + cache, export/import,
-                      usage access (time limits, calm world)
+:core:data            LauncherApps discovery/launch, package events, DataStore settings, icon loading + cache,
+                      export/import, usage access (time limits, calm world), cartridges (NFC, Wi-Fi, place), focus
+                      mode, sky math (sun, moon, sky cycle), location, widgets, calendar, contacts, media and
+                      notifications, crash reports, the screen lock, donations
 :core:weather         Open-Meteo client, location, refresh policy (only module that uses the network)
 :core:design-system   colors, font, pixel clock glyphs, dithered gradient, moving sky and pixel pet sprites, components
 :core:pixel-engine    pure Kotlin/JVM: downscale, alpha threshold, outline, palettes, quantization, dithering, outline-icon geometry
@@ -138,49 +140,60 @@ CI green.
 
 ## After the MVP
 
-#75 Google Play (listing in `fastlane/metadata/android`, [docs/PLAY.md](PLAY.md)) · #76 no premium: the app stays free;
-the coffee (#77) is the only purchase · #16 double-tap to lock · #17 app shortcuts · #18 developer verification ·
-#24 notification dots/preview ·
-#25 media controls · #26 widget slot · #27 next calendar event · #28 time-of-day sky gradient ·
-#81 moving sky (clouds, stars, the moon; lively: birds, UFO, weather, seasons) · #105 settings in sections (look, home
-screen, behaviour, more) with a search; new pages get their row and search words in `SettingsMenu` · #110 advanced
-settings: exact sizes, spacing and text colours, each automatic (null) until set and kept in range where home reads them
-(`Appearance.look`) · #97 daily time limits per app (usage access; a time bar, a grey icon, "Open anyway?") · #95 focus
-mode: chosen apps hidden, greyed out or asking first, started by hand or by weekday schedules, worked out from the
-settings and the time while home is visible (no alarms, services or permissions); the launch gate in `HomeRoute` asks
-it first, then the time limits (#97), then the pause before opening (#98) · the search: most used apps before typing (on
-by default), counted at the end of that launch gate with a 7-day half-life, in their own file outside backups and
-exports (`MostUsedApps`), deleted when turned off; a swipe up changes nothing until the swipe distance, then one
-key-press click as letting go opens it (on by default) · in the phone's app list (`EntryActivity`, no screen of its
-own): home while PixelBuddy isn't the home app, which then offers to become it (also at the top of the settings, "Not
-now" until next time, in memory only), its settings while it is; `MainActivity` stays the HOME activity as it was, and
-Back leaves it only when it was opened like an app while another app is the home app. Opened like an app, it is a second
-home next to the Home button's (Android keeps them apart): it stays out of Recents like home, the widget host listens
-while either is visible, and it goes once out of sight after PixelBuddy became the home app; focus mode and time limits
-leave PixelBuddy's own row out · #91 app groups, step 1: one group per app in `Settings.groups` (pixel symbols,
-placement and whether grouped apps stay in the list, the same for all groups); `HomeList` arranges the list of all apps
-with them, groups open in place there and in the search's list of every app; the long-press menu adds an app to a group
-or starts a new one in Settings → App groups; step 2: ■ on the rail while the groups sit above or below the letters
-(`GroupsOnRail`), group hits in the typed search (`HitKind.Group`, first, so Enter opens one while no app matches), the
-group's name after a result, suggested groups from `ApplicationInfo.category` on the groups' page (`GroupSuggestions`,
-never made without a tap) and, while the dots are on, a closed group's notification dot; not in #91, still to do: a
-group among the favorites or opened by a gesture (#96), an order of its own inside a group (by hand or most used) and
-suggested groups in the first-start setup · #101 calm pixel world, part 1: Settings → Pixel world holds the one switch
-and the moving sky; opt-in, the sky reacts to the day (`WorldSettings.habits`, usage access) with clouds from the last
-half hour, stars after a calm evening and a storm cloud while a limit is near, as a still picture when the moving sky is
-off; `PhoneUse` is read only while home is visible, every 5 minutes, and `CalmWorld.state` is the one state the sky and
-the pet read; part 2: opt-in *Details on tap* (`WorldSettings.details`), a tap on empty sky on the favorites (after the
-saucer's, not while reordering, never instead of a double tap or a long press) or TalkBack's action opens "Your day"
-(`YourDay`): the sky's sentence and the numbers of the last read, nothing new read or kept; the pitch in the README
-(with the habit skies of the screenshot tests) and the store listing, and a `home-world` snap for the README screenshots
-workflow, linked in the README once the workflow has committed it · #94 pixel pet, part of the pixel world (off by
-default, hidden by its switch): a small cat-like critter next to ▲ Search, under the favorites' icons, in four colours
-and with an optional name; its mood comes from one pure function (`PetMoods`): asleep 22:00–07:00 by the clock, also
-under the sky (whose night follows the sun, so the world's mood still shows on winter evenings), tired on a low battery
-like the HP bar, snacking while charging, then the world's mood (asleep when calm, resting, lively); short scripts that
-end play when home is resumed, the mood changes or it is tapped (a hello in a speech bubble), awake with a little walk
-(resting a short stroll) along the bottom row in whole pixels (before ▲ Search's label, off the rail, mirrored right to
-left, facing its way, its spot kept in memory only); while home stays resumed, a rest of 2–5 s (a delay, nothing drawn)
-then a little idle script per mood, again and again (awake a blink, a look around, a hop or about every third time a
-walk; asleep a breath, turning over or a peek, never walking), so it never stands still for long; nothing behind an
-app, and it stays still without animations or in battery saver
+- #75 Google Play (listing in `fastlane/metadata/android`, [docs/PLAY.md](PLAY.md))
+- #76 no premium: the app stays free; the coffee (#77) is the only purchase
+- #16 double-tap to lock
+- #17 app shortcuts
+- #18 developer verification
+- #24 notification dots/preview
+- #25 media controls
+- #26 widget slot
+- #27 next calendar event
+- #28 time-of-day sky gradient
+- #81 moving sky (clouds, stars, the moon; lively: birds, UFO, weather, seasons)
+- #105 settings in sections (look, home screen, behaviour, more) with a search; new pages get their row and search words
+  in `SettingsMenu`
+- #110 advanced settings: exact sizes, spacing and text colours, each automatic (null) until set and kept in range where
+  home reads them (`Appearance.look`)
+- #97 daily time limits per app (usage access; a time bar, a grey icon, "Open anyway?")
+- #95 focus mode: chosen apps hidden, greyed out or asking first, started by hand or by weekday schedules, worked out
+  from the settings and the time while home is visible (no alarms, services or permissions); the launch gate in
+  `HomeRoute` asks it first, then the time limits (#97), then the pause before opening (#98)
+- the search: most used apps before typing (on by default), counted at the end of that launch gate with a 7-day
+  half-life, in their own file outside backups and exports (`MostUsedApps`), deleted when turned off; a swipe up changes
+  nothing until the swipe distance, then one key-press click as letting go opens it (on by default)
+- in the phone's app list (`EntryActivity`, no screen of its own): home while PixelBuddy isn't the home app, which then
+  offers to become it (also at the top of the settings, "Not now" until next time, in memory only), its settings while
+  it is; `MainActivity` stays the HOME activity as it was, and Back leaves it only when it was opened like an app while
+  another app is the home app. Opened like an app, it is a second home next to the Home button's (Android keeps them
+  apart): it stays out of Recents like home, the widget host listens while either is visible, and it goes once out of
+  sight after PixelBuddy became the home app; focus mode and time limits leave PixelBuddy's own row out
+- #91 app groups, step 1: one group per app in `Settings.groups` (pixel symbols, placement and whether grouped apps stay
+  in the list, the same for all groups); `HomeList` arranges the list of all apps with them, groups open in place there
+  and in the search's list of every app; the long-press menu adds an app to a group or starts a new one in Settings →
+  App groups; step 2: ■ on the rail while the groups sit above or below the letters (`GroupsOnRail`), group hits in the
+  typed search (`HitKind.Group`, first, so Enter opens one while no app matches), the group's name after a result,
+  suggested groups from `ApplicationInfo.category` on the groups' page (`GroupSuggestions`, never made without a tap)
+  and, while the dots are on, a closed group's notification dot; not in #91, still to do: a group among the favorites or
+  opened by a gesture (#96), an order of its own inside a group (by hand or most used) and suggested groups in the
+  first-start setup
+- #101 calm pixel world, part 1: Settings → Pixel world holds the one switch and the moving sky; opt-in, the sky reacts
+  to the day (`WorldSettings.habits`, usage access) with clouds from the last half hour, stars after a calm evening and
+  a storm cloud while a limit is near, as a still picture when the moving sky is off; `PhoneUse` is read only while home
+  is visible, every 5 minutes, and `CalmWorld.state` is the one state the sky and the pet read; part 2: opt-in *Details
+  on tap* (`WorldSettings.details`), a tap on empty sky on the favorites (after the saucer's, not while reordering,
+  never instead of a double tap or a long press) or TalkBack's action opens "Your day" (`YourDay`): the sky's sentence
+  and the numbers of the last read, nothing new read or kept; the pitch in the README (with the habit skies of the
+  screenshot tests) and the store listing, and a `home-world` snap for the README screenshots workflow, linked in the
+  README once the workflow has committed it
+- #94 pixel pet, part of the pixel world (off by default, hidden by its switch): a small cat-like critter next to ▲
+  Search, under the favorites' icons, in four colours and with an optional name; its mood comes from one pure function
+  (`PetMoods`): asleep 22:00–07:00 by the clock, also under the sky (whose night follows the sun, so the world's mood
+  still shows on winter evenings), tired on a low battery like the HP bar, snacking while charging, then the world's
+  mood (asleep when calm, resting, lively); short scripts that end play when home is resumed, the mood changes or it is
+  tapped (a hello in a speech bubble), awake with a little walk (resting a short stroll) along the bottom row in whole
+  pixels (before ▲ Search's label, off the rail, mirrored right to left, facing its way, its spot kept in memory only);
+  while home stays resumed, a rest of 2–5 s (a delay, nothing drawn) then a little idle script per mood, again and again
+  (awake a blink, a look around, a hop or about every third time a walk; asleep a breath, turning over or a peek, never
+  walking), so it never stands still for long; nothing behind an app, and it stays still without animations or in
+  battery saver
