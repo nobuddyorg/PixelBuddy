@@ -390,7 +390,10 @@ private fun SpeechBubble(
                 }.background(PixelBuddyColors.Navy)
                 .border(4.dp, PixelBuddyColors.Text),
     ) {
-        BasicText(key, style = PixelText.style(36f, PixelBuddyTheme.style.accent))
+        // As big as at the normal font size, whatever text size and font scale (#157): the bubble is a magnifier of
+        // a fixed size, and a scaled letter spilled over its border at the largest font.
+        val letter = PixelText.style(BUBBLE_LETTER_SP / density.fontScale, PixelBuddyTheme.style.accent, scaled = false)
+        BasicText(key, style = letter)
     }
 }
 
@@ -404,6 +407,7 @@ internal val DEFAULT_LETTER_SP: Float = RailSize.Medium.sp
 internal val MIN_LETTER_SP: Float = RailSize.Small.sp
 
 private val BubbleSize = 64.dp
+private const val BUBBLE_LETTER_SP = 36f
 private val BubbleGap = 12.dp
 
 /** The bend at the finger while it is on the rail, and at most as it moves left of it. */

@@ -42,6 +42,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
@@ -106,6 +107,8 @@ internal fun TextButton(
             modifier
                 .heightIn(min = 48.dp)
                 .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                // Without the pointer, which TalkBack might read as "black right-pointing pointer" (#157).
+                .semantics { contentDescription = text }
                 .padding(end = 16.dp),
     ) {
         BasicText(
@@ -192,10 +195,11 @@ internal fun ToggleRow(
             BasicText(title, style = BodyStyle)
             if (subtitle.isNotEmpty()) BasicText(subtitle, style = MutedStyle)
         }
+        // Shown only: TalkBack says the switch's state itself, so it isn't said twice (#157).
         BasicText(
             if (checked) "[$on]" else "[$off]",
             style = BodyStyle.copy(color = if (checked) PixelBuddyTheme.style.accent else MutedTextColor),
-            modifier = Modifier.padding(start = 16.dp),
+            modifier = Modifier.padding(start = 16.dp).clearAndSetSemantics {},
         )
     }
 }

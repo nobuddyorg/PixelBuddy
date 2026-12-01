@@ -38,6 +38,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -3387,6 +3388,35 @@ class HomeScreenTest {
         assertTrue(bubble.any { it.left > rail.right }, "$bubble right of $rail")
         compose.onRoot().captureRoboImage("HomeScreen_rail_rtl.png")
         compose.onNodeWithContentDescription("Alphabet").performTouchInput { up() }
+    }
+
+    @Test
+    @Config(fontScale = 2f)
+    fun `at the largest font the rail's bubble still holds its letter (#157)`() {
+        show(favorites = favorites)
+
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput {
+            down(Offset(centerX, railY("A")))
+            moveTo(Offset(centerX, railY("S")))
+        }
+
+        val rail = compose.onNodeWithContentDescription("Alphabet").fetchSemanticsNode().boundsInRoot
+        val letters = compose.onAllNodesWithText("S").fetchSemanticsNodes().map { it.boundsInRoot }
+        // The bubble's, next to the rail; the list's section header is further left.
+        val bubble = letters.filter { it.right < rail.left }.maxBy { it.right }
+        assertTrue(bubble.height <= with(compose.density) { 64.dp.toPx() } - 8, "letter $bubble in a 64 dp bubble")
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput { up() }
+    }
+
+    @Test
+    fun `TalkBack says the buttons' and menu items' words, not their glyphs (#157)`() {
+        show(favorites = favorites)
+        compose.onNodeWithContentDescription("Search").assertHasClickAction()
+        tapRail("M")
+        compose.onNodeWithContentDescription("Back").assertHasClickAction()
+
+        openMenu("Maps")
+        compose.onNodeWithContentDescription("App info").assertHasClickAction()
     }
 
     @Test
