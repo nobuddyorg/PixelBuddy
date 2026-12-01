@@ -37,7 +37,7 @@ class PlatformLocationSourceTest {
         runTest {
             shadowOf(manager).simulateLocation(location("network", 52.52, 13.41))
 
-            assertNull(PlatformLocationSource(app).approximate())
+            assertNull(PlatformLocationSource(app).approximate(mayAskForFix = true))
         }
 
     @Test
@@ -47,7 +47,7 @@ class PlatformLocationSourceTest {
             SystemClock.setCurrentTimeMillis(TimeUnit.HOURS.toMillis(10))
             shadowOf(manager).simulateLocation(location("network", 52.5243, 13.4105))
 
-            assertEquals(Coordinates(52.5, 13.4), PlatformLocationSource(app).approximate())
+            assertEquals(Coordinates(52.5, 13.4), PlatformLocationSource(app).approximate(mayAskForFix = true))
         }
 
     @Test
@@ -59,6 +59,18 @@ class PlatformLocationSourceTest {
             shadowOf(manager).setProviderEnabled(LocationManager.NETWORK_PROVIDER, false)
             shadowOf(manager).setProviderEnabled(LocationManager.FUSED_PROVIDER, false)
 
-            assertNull(PlatformLocationSource(app).approximate())
+            assertNull(PlatformLocationSource(app).approximate(mayAskForFix = true))
+        }
+
+    @Test
+    fun `without asking for a fix, only a recent last known location counts (#165)`() =
+        runTest {
+            shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+            SystemClock.setCurrentTimeMillis(TimeUnit.HOURS.toMillis(10))
+            shadowOf(manager).simulateLocation(location("network", 1.0, 2.0, ageMinutes = 120))
+
+            assertNull(PlatformLocationSource(app).approximate(mayAskForFix = false))
+            shadowOf(manager).simulateLocation(location("network", 52.5243, 13.4105))
+            assertEquals(Coordinates(52.5, 13.4), PlatformLocationSource(app).approximate(mayAskForFix = false))
         }
 }
