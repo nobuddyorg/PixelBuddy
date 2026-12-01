@@ -1,0 +1,275 @@
+Accent.Cyan
+Accent.Green
+Accent.Lavender
+Accent.Orange
+Accent.Pink
+Accent.Yellow
+AdvancedLook.clockColour: TextColour?
+AdvancedLook.clockHeightDp: Int?
+AdvancedLook.headerBottomDp: Int?
+AdvancedLook.headerTopDp: Int?
+AdvancedLook.iconDp: Int?
+AdvancedLook.iconGapDp: Int?
+AdvancedLook.infoSp: Int?
+AdvancedLook.railSp: Int?
+AdvancedLook.rowGapDp: Int?
+AdvancedLook.secondaryColour: TextColour?
+AdvancedLook.sideMarginDp: Int?
+AdvancedLook.textColour: TextColour?
+AdvancedLook.textSp: Int?
+AppKey.activityName: String
+AppKey.packageName: String
+AppKey.userSerial: Long
+Appearance.accent: Accent
+Appearance.advanced: AdvancedLook
+Appearance.clockFormat: ClockFormat
+Appearance.clockPosition: ClockPosition
+Appearance.clockShadow: Boolean
+Appearance.clockSize: SizeStep
+Appearance.darkNights: Boolean
+Appearance.dithering: Boolean
+Appearance.favoriteLabels: Boolean
+Appearance.iconSize: IconSize
+Appearance.infoSize: SizeStep
+Appearance.lastApp: LastAppPlacement
+Appearance.lastAppOutline: LastAppOutline
+Appearance.lastAppOutlineShape: LastAppOutlineShape
+Appearance.movingSky: MovingSkySettings
+Appearance.railOnlyLettersWithApps: Boolean
+Appearance.railOnlyWhileTouched: Boolean
+Appearance.railSize: RailSize
+Appearance.scanlines: Boolean
+Appearance.sky: Sky
+Appearance.skyFollowsSun: Boolean
+Appearance.skySteps: SkySteps
+Appearance.textSize: SizeStep
+Appearance.wallpaperSync: WallpaperSync
+CalendarSettings.allDay: Boolean
+CalendarSettings.calendars: List<Long>?
+CalendarSettings.enabled: Boolean
+CartridgeApps.favorites: List<AppKey>
+CartridgeApps.hidden: List<AppKey>
+CartridgeCause.Manual
+CartridgeCause.Place
+CartridgeCause.Wifi
+CartridgeContent.apps: CartridgeApps?
+CartridgeContent.focus: FocusSettings?
+CartridgeContent.gestures: Gestures?
+CartridgeContent.iconStyle: IconStyleSetting?
+CartridgeContent.limits: CartridgeLimits?
+CartridgeContent.look: CartridgeLook?
+CartridgeLimits.launchPause: LaunchPauseSettings
+CartridgeLimits.timeLimits: TimeLimitSettings
+CartridgeLook.accent: Accent
+CartridgeLook.clockColour: TextColour?
+CartridgeLook.darkNights: Boolean
+CartridgeLook.dithering: Boolean
+CartridgeLook.movingSky: MovingSkySettings
+CartridgeLook.scanlines: Boolean
+CartridgeLook.secondaryColour: TextColour?
+CartridgeLook.sky: Sky
+CartridgeLook.skyFollowsSun: Boolean
+CartridgeLook.skySteps: SkySteps
+CartridgeLook.textColour: TextColour?
+CartridgeSettings.applied: List<String>
+CartridgeSettings.cause: CartridgeCause
+CartridgeSettings.list: List<Cartridge>
+CartridgeSettings.loaded: String?
+CartridgeSettings.seenPlace: String?
+CartridgeSettings.seenWifi: String?
+CartridgeSettings.showOnHome: Boolean
+CartridgeSettings.usual: CartridgeContent
+ClockFormat.System
+ClockFormat.TwelveHour
+ClockFormat.TwentyFourHour
+ClockPosition.Center
+ClockPosition.End
+ClockPosition.Start
+CustomIconStyle.colors: Int
+CustomIconStyle.dithering: Boolean
+CustomIconStyle.grid: Int
+CustomIconStyle.intensity: Float
+CustomIconStyle.masked: Boolean
+CustomIconStyle.neon: NeonSetting?
+CustomIconStyle.outline: Boolean
+CustomIconStyle.outlineColor: Int
+CustomIconStyle.palette: PaletteChoice
+FocusBehavior.Ask
+FocusBehavior.GreyOut
+FocusBehavior.Hide
+FocusSession.endsAt: Long
+FocusSession.startedAt: Long
+FocusSettings.apps: List<AppKey>
+FocusSettings.behavior: FocusBehavior
+FocusSettings.minutes: Int
+FocusSettings.scheduleOffUntil: Long?
+FocusSettings.schedules: List<FocusSchedule>
+FocusSettings.session: FocusSession?
+GestureAction.AllApps
+GestureAction.App
+GestureAction.Lock
+GestureAction.Nothing
+GestureAction.Notifications
+GestureAction.Search
+GestureAction.Settings
+Gestures.doubleTap: GestureAction
+Gestures.doubleTapApp: AppKey?
+Gestures.longPress: GestureAction
+Gestures.longPressApp: AppKey?
+Gestures.searchButton: Boolean
+Gestures.searchContacts: Boolean
+Gestures.searchMostUsed: Boolean
+Gestures.searchSettings: Boolean
+Gestures.searchShortcuts: Boolean
+Gestures.searchVibration: Boolean
+Gestures.swipeDown: GestureAction
+Gestures.swipeDownApp: AppKey?
+Gestures.swipeLeft: GestureAction
+Gestures.swipeLeftApp: AppKey?
+Gestures.swipeRight: GestureAction
+Gestures.swipeRightApp: AppKey?
+Gestures.swipeUp: GestureAction
+Gestures.swipeUpApp: AppKey?
+Gestures.webSearch: Boolean
+GroupPlacement.Bottom
+GroupPlacement.Sorted
+GroupPlacement.Top
+GroupSettings.appsInList: Boolean
+GroupSettings.groups: List<AppGroup>
+GroupSettings.placement: GroupPlacement
+IconSize.Large
+IconSize.Medium
+IconSize.Small
+IconStyleSetting.custom: CustomIconStyle?
+IconStyleSetting.preset: String
+LastAppOutline.Cyan
+LastAppOutline.Off
+LastAppOutline.Red
+LastAppOutline.White
+LastAppOutline.Yellow
+LastAppOutlineShape.Rounded
+LastAppOutlineShape.Square
+LastAppPlacement.Bottom
+LastAppPlacement.Off
+LastAppPlacement.Top
+LaunchPauseSettings.apps: List<AppKey>
+LaunchPauseSettings.length: PauseLength
+LimitAction.Ask
+LimitAction.Mark
+MovingSkyMode.Calm
+MovingSkyMode.Lively
+MovingSkyMode.Off
+MovingSkySettings.birds: Boolean
+MovingSkySettings.clouds: Boolean
+MovingSkySettings.mode: MovingSkyMode
+MovingSkySettings.nightSky: Boolean
+MovingSkySettings.seasons: Boolean
+MovingSkySettings.speed: MovingSkySpeed
+MovingSkySettings.ufo: Boolean
+MovingSkySettings.weatherEffects: Boolean
+MovingSkySpeed.Normal
+MovingSkySpeed.Slow
+NeonColours.Sampled
+NeonColours.Single
+NeonColours.Sweep
+NeonSetting.colours: NeonColours
+NeonSetting.glow: Boolean
+NeonSetting.pixelated: Boolean
+NotificationSettings.dots: Boolean
+NotificationSettings.ignoreSilent: Boolean
+NotificationSettings.media: Boolean
+PaletteChoice.Adaptive
+PaletteChoice.Mono
+PaletteChoice.Neon
+PaletteChoice.Original
+PaletteChoice.Pocket
+PaletteChoice.Retro16
+PauseLength.Fifteen
+PauseLength.Five
+PauseLength.Ten
+PauseLength.Three
+PetSettings.enabled: Boolean
+PetSettings.name: String
+PetSettings.skin: PetSkin
+PetSkin.Ember
+PetSkin.Mint
+PetSkin.Plum
+PetSkin.Snow
+RailSize.ExtraLarge
+RailSize.Large
+RailSize.Medium
+RailSize.Small
+Settings.appearance: Appearance
+Settings.calendar: CalendarSettings
+Settings.cartridges: CartridgeSettings
+Settings.favorites: List<AppKey>
+Settings.focus: FocusSettings
+Settings.gestures: Gestures
+Settings.groups: GroupSettings
+Settings.hidden: List<AppKey>
+Settings.iconOverrides: List<IconOverride>
+Settings.iconStyle: IconStyleSetting
+Settings.labels: List<AppLabel>
+Settings.launchPause: LaunchPauseSettings
+Settings.notifications: NotificationSettings
+Settings.pet: PetSettings
+Settings.setup: SetupStep
+Settings.timeLimits: TimeLimitSettings
+Settings.version: Int
+Settings.waitingApps: List<AppKey>
+Settings.weather: WeatherSettings
+Settings.widget: WidgetSettings
+Settings.world: WorldSettings
+SetupStep.Done
+SetupStep.Favorites
+SetupStep.HomeApp
+SetupStep.Weather
+SizeStep.ExtraSmall
+SizeStep.Large
+SizeStep.Medium
+SizeStep.Small
+Sky.Dawn
+Sky.Dusk
+Sky.Forest
+Sky.Mono
+Sky.Night
+Sky.Ocean
+SkySteps.Eight
+SkySteps.Four
+TemperatureUnit.Celsius
+TemperatureUnit.Fahrenheit
+TemperatureUnit.System
+TextColour.Cream
+TextColour.Cyan
+TextColour.Green
+TextColour.Grey
+TextColour.Lavender
+TextColour.Peach
+TextColour.Pink
+TextColour.White
+TextColour.Yellow
+TimeLimitSettings.atLimit: LimitAction
+TimeLimitSettings.enabled: Boolean
+TimeLimitSettings.limits: List<AppLimit>
+WallpaperSync.Both
+WallpaperSync.Home
+WallpaperSync.Lock
+WallpaperSync.Off
+WeatherPlace.country: String?
+WeatherPlace.latitude: Double
+WeatherPlace.longitude: Double
+WeatherPlace.name: String
+WeatherPlace.region: String?
+WeatherSettings.approximateLocation: Boolean
+WeatherSettings.enabled: Boolean
+WeatherSettings.place: WeatherPlace?
+WeatherSettings.tapApp: AppKey?
+WeatherSettings.unit: TemperatureUnit
+WidgetSettings.below: Boolean
+WidgetSettings.heightDp: Int?
+WidgetSettings.id: Int?
+WorldSettings.details: Boolean
+WorldSettings.enabled: Boolean
+WorldSettings.goalMinutes: Int
+WorldSettings.habits: Boolean
+WorldSettings.notifications: Boolean
