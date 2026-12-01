@@ -1,6 +1,5 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
-import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -38,7 +37,6 @@ import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -57,6 +55,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberReducedMotion
 import kotlin.math.roundToInt
 
 /**
@@ -381,15 +380,6 @@ private fun SpeechBubble(
                 .border(4.dp, PixelBuddyColors.Text),
     ) {
         BasicText(key, style = PixelText.style(36f, PixelBuddyTheme.style.accent))
-    }
-}
-
-/** True if the user turned animations off (developer options or accessibility "remove animations"). */
-@Composable
-internal fun rememberReducedMotion(): Boolean {
-    val resolver = LocalContext.current.contentResolver
-    return remember(resolver) {
-        Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
 }
 
