@@ -205,8 +205,10 @@ fun HomeRoute(
     val widgetHeights =
         remember(homeWidgets, widgetId, widgetGeneration) { widgetId?.let { homeWidgets?.heights(it) } }
     val artStyle = iconStyles.default
-    val art by produceState<ImageBitmap?>(null, nowPlaying?.title, nowPlaying?.artist, artStyle) {
-        val picture = nowPlaying?.art
+    // Pixelated again for new art, also when it arrives after the title or another app plays the same song (#150),
+    // not for a play or pause: the same metadata keeps the same bitmap.
+    val picture = nowPlaying?.art
+    val art by produceState<ImageBitmap?>(null, nowPlaying?.packageName, picture, artStyle) {
         value = picture?.let { icons.pixelate(it, artStyle).asImageBitmap() }
     }
 

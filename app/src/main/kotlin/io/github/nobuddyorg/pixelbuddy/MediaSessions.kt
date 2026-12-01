@@ -60,12 +60,16 @@ class MediaSessions internal constructor(
         callbackFlow {
             // Each session with its own callback, so the one that ends is known (#104).
             var watched = emptyMap<MediaController, MediaController.Callback>()
+            // Each session's metadata as its callback handed it over (#150): read once, not again for each state
+            // change. Reading `MediaController.metadata` unparcels a new bitmap each time, so a play/pause would look
+            // like a new track and hold a new copy of the art.
+            var metadataOf = emptyMap<MediaController, MediaMetadata?>()
             val pauseTimer = Any()
 
             fun update() {
                 main.removeCallbacksAndMessages(pauseTimer)
                 val now = SystemClock.elapsedRealtime()
-                val pick = pick(watched.keys.toList(), now)
+                val pick = pick(watched.keys.toList(), metadataOf, now)
                 trySend(pick.nowPlaying)
                 // The paused session shown runs out while home is visible: picked again right then (#104). Only
                 // while collected; coming back to home picks again anyway.
@@ -76,13 +80,17 @@ class MediaSessions internal constructor(
                 object : MediaController.Callback() {
                     override fun onPlaybackStateChanged(state: PlaybackState?) = update()
 
-                    override fun onMetadataChanged(metadata: MediaMetadata?) = update()
+                    override fun onMetadataChanged(metadata: MediaMetadata?) {
+                        metadataOf = metadataOf + (controller to metadata)
+                        update()
+                    }
 
                     override fun onSessionDestroyed() {
                         // Gone, also when its app was closed or died: Android releases its sessions (#104). The list
                         // of active sessions may only follow later.
                         controller.unregisterCallback(this)
                         watched = watched - controller
+                        metadataOf = metadataOf - controller
                         update()
                     }
                 }
@@ -90,6 +98,7 @@ class MediaSessions internal constructor(
             fun watch(sessions: List<MediaController>?) {
                 watched.forEach { (controller, callback) -> controller.unregisterCallback(callback) }
                 watched = sessions.orEmpty().associateWith(::callbackFor)
+                metadataOf = watched.keys.associateWith { it.metadata }
                 watched.forEach { (controller, callback) -> controller.registerCallback(callback, main) }
                 update()
             }
@@ -126,15 +135,19 @@ class MediaSessions internal constructor(
      */
     private fun pick(
         controllers: List<MediaController>,
+        metadataOf: Map<MediaController, MediaMetadata?>,
         now: Long,
     ): Pick {
-        val candidates = controllers.filter { it.metadata?.title() != null }
-        val paused = candidates.filter { it.playbackState?.state == PlaybackState.STATE_PAUSED }
+        // Each session's state read once.
+        val states = controllers.associateWith { it.playbackState }
+        val candidates = controllers.filter { metadataOf[it]?.title() != null }
+        val paused = candidates.filter { states[it]?.state == PlaybackState.STATE_PAUSED }
         firstSeenPaused.keys.retainAll(paused.map { it.sessionToken }.toSet())
-        val pauseEnds = paused.associateWith { it.pausedSince(now) + PAUSED_TIMEOUT.toMillis() }
+        val pauseEnds = paused.associateWith { it.pausedSince(states[it], now) + PAUSED_TIMEOUT.toMillis() }
         val controller =
-            candidates.firstOrNull { it.isPlaying } ?: paused.firstOrNull { pauseEnds.getValue(it) > now }
-        val nowPlaying = controller?.nowPlaying()
+            candidates.firstOrNull { states[it]?.state in PLAYING }
+                ?: paused.firstOrNull { pauseEnds.getValue(it) > now }
+        val nowPlaying = controller?.let { nowPlaying(it, metadataOf[it], states[it]) }
         dismissal = dismissal?.after(nowPlaying)
         // Hidden controls don't reach the session either.
         shown = controller?.takeIf { dismissal == null }
@@ -146,18 +159,27 @@ class MediaSessions internal constructor(
      * update time. A player that leaves it out (0) or uses another clock (later than [now]) counts from when home
      * first saw it paused (since home came back, see [firstSeenPaused]).
      */
-    private fun MediaController.pausedSince(now: Long): Long =
-        playbackState?.lastPositionUpdateTime?.takeIf { it in 1..now }
+    private fun MediaController.pausedSince(
+        state: PlaybackState?,
+        now: Long,
+    ): Long =
+        state?.lastPositionUpdateTime?.takeIf { it in 1..now }
             ?: firstSeenPaused.getOrPut(sessionToken) { now }
 
-    private fun MediaController.nowPlaying(): NowPlaying? {
-        val metadata = metadata ?: return null
-        val actions = playbackState?.actions ?: 0L
+    private fun MediaController.nowPlaying(): NowPlaying? = nowPlaying(this, metadata, playbackState)
+
+    private fun nowPlaying(
+        controller: MediaController,
+        metadata: MediaMetadata?,
+        state: PlaybackState?,
+    ): NowPlaying? {
+        metadata ?: return null
+        val actions = state?.actions ?: 0L
         return NowPlaying(
-            packageName = packageName,
+            packageName = controller.packageName,
             title = metadata.title().orEmpty(),
             artist = metadata.artist().orEmpty(),
-            playing = isPlaying,
+            playing = state?.state in PLAYING,
             canSkipPrevious = actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L,
             canSkipNext = actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L,
             art = metadata.art(),

@@ -3,6 +3,7 @@ package io.github.nobuddyorg.pixelbuddy.feature.home
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.Looper
@@ -52,8 +53,10 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -3636,6 +3639,40 @@ class HomeScreenTest {
 
         assertEquals(listOf("PlayPause", "hide"), media.calls)
         compose.onNodeWithContentDescription(track).assertDoesNotExist()
+    }
+
+    @Test
+    fun `album art that arrives after the title shows, a pause doesn't pixelate it again (#150)`() {
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
+        runBlocking { settings.update { it.copy(notifications = NotificationSettings(media = true)) } }
+        val media = FakeMedia(song)
+        compose.setContent {
+            HomeRoute(
+                AppRepository(FailingSource, settings),
+                settings,
+                icons,
+                onOpenSettings = {},
+                mediaPlayback = media,
+            )
+        }
+        val track = "Chiptune Sunrise, The Pixels"
+        compose.waitUntil { compose.onAllNodesWithContentDescription(track).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag(MEDIA_ART_TAG).assertDoesNotExist()
+
+        val cover =
+            Bitmap
+                .createBitmap(
+                    32,
+                    32,
+                    Bitmap.Config.ARGB_8888,
+                ).apply { eraseColor(android.graphics.Color.MAGENTA) }
+        media.playing.value = song.copy(art = cover)
+        compose.waitUntil { compose.onAllNodesWithTag(MEDIA_ART_TAG).fetchSemanticsNodes().isNotEmpty() }
+
+        // Paused: the same art, no new value to pixelate.
+        media.playing.value = song.copy(art = cover, playing = false)
+        compose.waitForIdle()
+        compose.onNodeWithTag(MEDIA_ART_TAG).assertExists()
     }
 
     // The notification access on home (#92, #100)
