@@ -21,6 +21,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.icons.CustomIconStore
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconCache
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.LauncherIconLoader
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.UsageStatsSource
@@ -176,6 +177,12 @@ class AppContainer(
         // Turning the most used apps off deletes their counts at once, in the settings or by an import; it only reacts
         // to settings changes too.
         appScope.launch { mostUsed.clearWhileOff(settings.gestures.map { it.searchMostUsed }) }
+        // Likewise the last started app is kept only while home shows it (#160).
+        appScope.launch {
+            appRepository.keepLastAppWhile(
+                settings.appearance.map { it.lastApp != LastAppPlacement.Off },
+            )
+        }
     }
 
     /** Places by name, for the weather (network: only while the user searches). */

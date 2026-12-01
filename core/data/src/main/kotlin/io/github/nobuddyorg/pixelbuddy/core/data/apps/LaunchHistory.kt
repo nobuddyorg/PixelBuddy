@@ -11,6 +11,9 @@ interface LaunchHistory {
     val last: StateFlow<AppKey?>
 
     fun record(app: AppKey)
+
+    /** Forgets the last app, e.g. once it isn't shown any more (#160). */
+    fun clear()
 }
 
 /** Kept while the app runs only, e.g. for tests. */
@@ -22,6 +25,10 @@ class InMemoryLaunchHistory(
 
     override fun record(app: AppKey) {
         state.value = app
+    }
+
+    override fun clear() {
+        state.value = null
     }
 }
 
@@ -43,6 +50,11 @@ class StoredLaunchHistory(
             putString(ACTIVITY, app.activityName)
             putLong(USER, app.userSerial)
         }
+    }
+
+    override fun clear() {
+        state.value = null
+        preferences.edit { clear() }
     }
 
     private fun read(): AppKey? {
