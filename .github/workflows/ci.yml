@@ -16,7 +16,9 @@ jobs:
   build:
     name: Build, lint and test
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 45 like the emulator jobs: with a fresh test process per class (#147) the build needs 16-20 min on a fast runner
+    # and ran past 28 on slower ones (#185).
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
