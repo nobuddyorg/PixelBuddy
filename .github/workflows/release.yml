@@ -93,9 +93,8 @@ jobs:
       - name: Check, test and build release APK and AAB
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: >-
-          ./gradlew spotlessCheck build :app:lintPlayDebug :app:bundlePlayRelease :koverVerifyUnit :core:pixel-engine:koverVerify
-          -Proborazzi.test.verify=true -Ppixelbuddy.versionName="$VERSION"
+        # ciCheck: what CI checks (#171), which builds the APK and the bundle too.
+        run: ./gradlew spotlessCheck ciCheck -Proborazzi.test.verify=true -Ppixelbuddy.versionName="$VERSION"
 
       - name: APK size budget
         run: scripts/check-apk-size.sh app/build/outputs/apk/github/release/app-github-release-unsigned.apk
