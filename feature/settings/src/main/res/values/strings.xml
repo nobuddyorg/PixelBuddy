@@ -485,7 +485,7 @@
     <string name="pet_name_hint">No name</string>
     <string name="pet_name_summary">Shown in a bubble when you tap the pet, and read out by TalkBack.</string>
     <string name="pet_world">While the sky reacts to your day, so does the pet: it naps after a calm half hour, rests under a few clouds and is lively when the phone was busy.</string>
-    <string name="pet_still">With animations removed or the battery saver on, it holds still.</string>
+    <string name="pet_still">While home is on screen, it does a little something every few seconds; with animations removed or the battery saver on, it holds still.</string>
     <string name="pet_calm">No points, no streaks, no reminders: the pet never asks for anything. By itself, it reads only the time and the battery, while home is on screen, and keeps nothing.</string>
     <string name="usage_access_explanation_world">Android\'s usage access lets an app see when and how long you use each app. For the time limits, PixelBuddy reads only today\'s time of your apps, only while home or this page is on screen. While the pixel world reacts to your day, it also reads when apps were open and when the phone was unlocked, since midnight or in the last three hours, while home is on screen. It never stores, logs or sends any of it.</string>
     <string name="usage_access_still_on_world">Usage access is still allowed: the pixel world uses it. You can take it back in Android\'s settings.</string>

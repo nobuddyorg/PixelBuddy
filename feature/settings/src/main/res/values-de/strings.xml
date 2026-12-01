@@ -453,7 +453,7 @@
     <string name="pet_name_hint">Ohne Namen</string>
     <string name="pet_name_summary">Er steht in einer Sprechblase, wenn du das Haustier antippst, und TalkBack liest ihn vor.</string>
     <string name="pet_world">Reagiert der Himmel auf deinen Tag, tut das Haustier es auch: Nach einer ruhigen halben Stunde schläft es, bei ein paar Wolken ruht es, und war viel los, ist es munter.</string>
-    <string name="pet_still">Ohne Animationen oder im Energiesparmodus hält es still.</string>
+    <string name="pet_still">Solange der Startbildschirm zu sehen ist, tut es alle paar Sekunden eine Kleinigkeit; ohne Animationen oder im Energiesparmodus hält es still.</string>
     <string name="pet_calm">Keine Punkte, keine Serien, keine Erinnerungen: Das Haustier will nie etwas von dir. Es selbst liest nur die Uhrzeit und den Akku, solange der Startbildschirm zu sehen ist, und behält nichts.</string>
     <string name="usage_access_explanation_world">Mit dem Zugriff auf Nutzungsdaten von Android sieht eine App, wann und wie lange du jede App nutzt. Für die Zeitlimits liest PixelBuddy nur die heutige Zeit deiner Apps, nur solange der Startbildschirm oder diese Seite zu sehen ist. Reagiert die Pixelwelt auf deinen Tag, liest es außerdem, wann Apps offen waren und wann das Telefon entsperrt wurde, seit Mitternacht oder in den letzten drei Stunden, solange der Startbildschirm zu sehen ist. Nichts davon wird gespeichert, protokolliert oder gesendet.</string>
     <string name="usage_access_still_on_world">Der Zugriff auf Nutzungsdaten ist noch erlaubt: Die Pixelwelt nutzt ihn. Du kannst ihn in den Android-Einstellungen zurücknehmen.</string>

@@ -681,7 +681,7 @@ fun HomeRoute(
             pet =
                 if (world?.let(pet::shownIn) == true) {
                     // As wide as the icons above it, so it stands in the middle under them.
-                    { LivePixelPet(pet, now, worldState?.mood, Modifier.widthIn(min = iconSize)) }
+                    { lane -> LivePixelPet(pet, now, worldState?.mood, Modifier.widthIn(min = iconSize), lane) }
                 } else {
                     null
                 },

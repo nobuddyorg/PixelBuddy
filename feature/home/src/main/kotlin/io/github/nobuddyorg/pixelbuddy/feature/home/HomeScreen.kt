@@ -81,6 +81,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntRect
@@ -168,7 +169,7 @@ internal const val ALL_APPS = "all"
  * "Your day" (not while they are reordered or something lies over home; the saucer still takes its tap first), and
  * TalkBack offers it as an action; elsewhere such a tap goes back to the favorites, as always. The [pet] (#94) sits at
  * the start of the row with "▲ Search", under the favorites' icons, and the button stays centred where it is; only on
- * the favorites, not while they are reordered.
+ * the favorites, not while they are reordered. It may walk along the row, before the label ([PetLane]).
  */
 @Composable
 fun HomeScreen(
@@ -250,8 +251,11 @@ fun HomeScreen(
     onEditGroup: (HomeGroup) -> Unit = {},
     /** The day on the sky (#101); null leaves the sky as the moving sky draws it. */
     skyHabit: SkyHabit? = null,
-    /** The pixel pet (#94); null for none. */
-    pet: (@Composable () -> Unit)? = null,
+    /**
+     * The pixel pet (#94); null for none. It gets its lane along the row (#94): given the room from its spot, how much
+     * of it is free to walk on, read while laying out.
+     */
+    pet: (@Composable (lane: (Int) -> Int) -> Unit)? = null,
     /** Opens "Your day" (#101); null: a tap on empty sky does what it always did. */
     onSkyTap: (() -> Unit)? = null,
 ) {
@@ -453,6 +457,15 @@ fun HomeScreen(
         systemGestures.getLeft(density, layoutDirection).toFloat() to
             systemGestures.getRight(density, layoutDirection).toFloat(),
     )
+
+    // The pet's lane (#94): before "▲ Search", as wide as its longer label, or the whole row without the button.
+    val petLabel = petLabelWidth(gestures.showsSearchButton)
+    val petMargin = with(density) { layout.sideMargin.roundToPx() }
+    val petGap = with(density) { PetLane.GAP.roundToPx() }
+    val petLane: (Int) -> Int =
+        remember(petLabel, petMargin, petGap) {
+            { space -> PetLane.width(space + petMargin, petMargin, petLabel, petGap) }
+        }
 
     val hiddenKeys = remember(home.hidden) { home.hidden.mapTo(HashSet()) { it.app.key } }
     // The group of each app (#91), for its menu.
@@ -793,8 +806,14 @@ fun HomeScreen(
                                 // "▲ Search" stays centred where it is. Without the button, the row is as high as the
                                 // pet.
                                 if (pet != null && view == Rail.FAVORITES && !reordering) {
-                                    Box(Modifier.align(Alignment.BottomStart).padding(start = layout.sideMargin)) {
-                                        pet()
+                                    // Across the row, so the pet can walk in it; only the pet itself takes taps.
+                                    Box(
+                                        Modifier
+                                            .align(Alignment.BottomStart)
+                                            .fillMaxWidth()
+                                            .padding(start = layout.sideMargin),
+                                    ) {
+                                        pet(petLane)
                                     }
                                 }
                             }
@@ -1100,6 +1119,17 @@ private fun BottomButton(
     ) {
         BasicText(text, style = PixelText.small.copy(color = color))
     }
+}
+
+/** How wide "▲ Search" is at its widest, also while it says to let go; null without the button. */
+@Composable
+private fun petLabelWidth(shown: Boolean): Int? {
+    if (!shown) return null
+    val measurer = rememberTextMeasurer()
+    val labels =
+        listOf(R.string.home_search, R.string.home_search_release).map { "▲ " + stringResource(it).uppercase() }
+    val style = PixelText.small
+    return remember(labels, style, measurer) { labels.maxOf { measurer.measure(it, style).size.width } }
 }
 
 private val SwipeDistance = 64.dp

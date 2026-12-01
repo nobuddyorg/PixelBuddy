@@ -73,12 +73,12 @@ as they are. It only replaces the look of the home screen and the app list, and 
   CRT scanlines, clock, text and icon sizes. The sky can also become your wallpaper (home and lock screen).
 - **A calm pixel world (opt-in):** a moving sky lets pixel clouds drift and stars twinkle over home, with the moon in
   its real phase; lively, birds, a rare UFO, the weather (rain, snow, lightning, fog, a rainbow) and the seasons join
-  in. A small pixel pet sits next to the search: it sleeps at night, snacks while the phone charges, gets tired on a
-  low battery and says hello when you tap it. If you like, the sky also reacts to your day: clouds gather while you use
-  your phone and clear when you put it down, the stars come out after a calm evening, and a storm cloud hints that a
-  time limit is near; the pet naps when it's calm. The sky is the feedback: numbers only if you choose *Details on
-  tap*, then a tap on empty sky shows your day. Everything is worked out on the phone and nothing leaves it; one switch
-  turns the whole world off.
+  in. A small pixel pet sits next to the search and now and then walks a few steps along the bottom: it sleeps at night,
+  snacks while the phone charges, gets tired on a low battery and says hello when you tap it. If you like, the sky also
+  reacts to your day: clouds gather while you use your phone and clear when you put it down, the stars come out after a
+  calm evening, and a storm cloud hints that a time limit is near; the pet naps when it's calm. The sky is the feedback:
+  numbers only if you choose *Details on tap*, then a tap on empty sky shows your day. Everything is worked out on the
+  phone and nothing leaves it; one switch turns the whole world off.
 - **For tinkerers:** Settings → Advanced sets the clock, text, icon and alphabet sizes to the exact dp or sp, the
   margins and gaps, and the colours of the text and the clock, from colours that stay readable on every sky. Each
   value is automatic until you set it, so nothing changes otherwise.
@@ -210,7 +210,7 @@ The most important gestures:
 | Hold the phone to a cartridge's NFC tag | Puts that cartridge in, also while another app is open; the phone must be unlocked. Write one with *Write an NFC tag* in the cartridge's settings: any writable sticker works, such as an NTAG213. The tag holds only a random number and PixelBuddy's name. Only on phones with NFC |
 | A cartridge goes in by itself | The phone joined one of its Wi-Fi networks (a cartridge's page → Wi-Fi → *Add the Wi-Fi you're on*, which asks for precise location: Android tells an app the Wi-Fi's name only with it), or you arrived at its place (a cartridge's page → Place → *Use where you are now*, within 100 m to 1 km). It comes out when you leave, unless you picked another one by hand or with its NFC tag meanwhile; where both apply, the Wi-Fi goes first. Only while home is on screen: the Wi-Fi is followed while you look, where you are is checked as home comes on screen, so a change while you were away counts when you come back |
 | The sky | Pixel clouds drift, stars twinkle and the moon shows its real phase. Lively, now and then a shooting star, a satellite or an aurora at night, birds and a balloon, blimp or paper plane by day, and a rare UFO that zips away when you tap it; with the weather on, its rain, snow, lightning, fog or a rainbow; and the season's leaves, snowflakes or fireflies. Each can be turned off. Only while you look at home (opt-in, Settings → Pixel world) |
-| Tap the pixel pet (next to ▲ Search) | It says hello: two little hops and a heart, with its name if it has one. It sleeps at night, snacks while the phone charges and gets tired on a low battery; it holds still without animations or in battery saver (opt-in, Settings → Pixel world) |
+| Tap the pixel pet (next to ▲ Search) | It says hello at once: two little hops and a heart, with its name if it has one, wherever it stands. While home is on screen it does a little something every few seconds: blinks, looks around, hops, breathes in its sleep, and now and then walks a few steps left or right along the bottom, never onto ▲ Search or the letters. It sleeps at night, snacks while the phone charges and gets tired on a low battery; it holds still without animations or in battery saver (opt-in, Settings → Pixel world) |
 | Clouds gather, stars come out | The sky reacts to your day: more and greyer clouds the more you used apps in the last half hour (fewer during focus mode, and for a while after you let an app go at the pause), stars after a calm evening, a storm cloud while a time limit is near, one light cloud past your daily goal. Also without the moving sky, as a still picture (opt-in with usage access, Settings → Pixel world) |
 | Tap empty sky | *Your day*: what the sky says, today's time in apps, the last hour, the unlocks and your daily goal; the numbers the sky is drawn from, nothing more is read or kept (opt-in, *Details on tap* in Settings → Pixel world) |
 | The alphabet | Its letters' size, only while touched (on home; the list of all apps always shows them), and only the letters with apps (Settings → Clock & typography) |
@@ -277,11 +277,12 @@ their use apart.
 
 **Will it drain my battery?** No. It runs nothing in the background; weather is only refreshed when the home screen
 opens. The optional moving sky only moves while you look at home, a few steps a second, and stands still in battery
-saver. The pixel pet plays a few seconds of animation when you come home or tap it, then holds still. The sky that
-reacts to your day reads the usage access only while home is visible, every few minutes, and stores nothing. A
-cartridge's NFC tag needs nothing running either: Android starts PixelBuddy for its own tags. A cartridge's Wi-Fi is
-followed only while home is on screen, and where you are is checked for its place once as home comes on screen, with
-at most one new fix every 10 minutes.
+saver. The pixel pet does a little something every few seconds while you look at home (a few frames, then a rest of 2 to
+5 seconds in which nothing is drawn), never behind an app, and holds still in battery saver. The sky that reacts to your
+day reads the usage access only while home is visible, every few minutes, and stores nothing. A cartridge's NFC tag
+needs nothing running either: Android starts PixelBuddy for its own tags. A cartridge's Wi-Fi is followed only while
+home is on screen, and where you are is checked for its place once as home comes on screen, with at most one new fix
+every 10 minutes.
 
 **Does it change my lock screen?** Only if you choose to use the pixel sky as your lock screen wallpaper.
 

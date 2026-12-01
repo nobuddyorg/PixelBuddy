@@ -27,6 +27,15 @@ enum class PetFrame {
     Blink,
     Hop,
 
+    /** A step to the right, looking that way, the left paw tucked up; mirrored while it walks left. */
+    Walk,
+
+    /** The next step: the right paw tucked up. */
+    WalkStep,
+
+    /** Standing, looking right; mirrored, it looks left. */
+    Look,
+
     /** Happy eyes, for a hello. */
     Happy,
     Sleep,
@@ -35,6 +44,9 @@ enum class PetFrame {
     /** One eye open while asleep, for a hello. */
     Peek,
     Drowsy,
+
+    /** Resting, breathing out: the head a row lower. */
+    DrowsyBreath,
     Tired,
     TiredBlink,
     Charging,
@@ -105,6 +117,9 @@ object PetSprites {
             .with(13, 13, "..")
             .with(14, 12, "o.")
 
+    /** Looking right, the way it walks: the eyes a pixel over. */
+    private val LOOKING = REST.patch(EYES, 3, "bwe   bwe", "bee   bee")
+
     private val CHEW = HOLDING.patch(9, 13, "...", ".zz", "zzz", "zz.", "z..")
 
     private val FRAMES: Map<PetFrame, List<String>> =
@@ -113,6 +128,10 @@ object PetSprites {
             PetFrame.Blink to BLINK,
             // Two rows up, off the ground, the paws outlined below too.
             PetFrame.Hop to REST.drop(2) + "...o......o....." + ".".repeat(SIZE),
+            // One paw tucked up under the outline, then the other.
+            PetFrame.Walk to LOOKING.with(SIZE - 1, 3, "o"),
+            PetFrame.WalkStep to LOOKING.with(SIZE - 1, 10, "o"),
+            PetFrame.Look to LOOKING,
             // Eyes as two little arches.
             PetFrame.Happy to REST.patch(EYES, 2, "beeb  beeb", "ebbe  ebbe"),
             PetFrame.Sleep to SLEEP,
@@ -121,6 +140,7 @@ object PetSprites {
                 (ASLEEP.take(3) + ASLEEP.drop(2).take(7) + ASLEEP.drop(10)).patch(0, 14, "zz", ".z", "z.", "zz"),
             PetFrame.Peek to SLEEP.with(EYES, 3, "we"),
             PetFrame.Drowsy to DROWSY,
+            PetFrame.DrowsyBreath to DROWSY.take(2) + ".".repeat(SIZE) + DROWSY.drop(2).take(7) + DROWSY.drop(10),
             // Ears down like asleep, eyes heavy.
             PetFrame.Tired to DROWSY.patch(2, 0, "................", ".oooo....oooo...", ".obsoooooosbo..."),
             PetFrame.TiredBlink to ASLEEP,
