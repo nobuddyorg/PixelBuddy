@@ -29,7 +29,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
@@ -286,6 +288,10 @@ private fun LetterBlock(
                             entry.active -> PixelBuddyTheme.style.text
                             else -> PixelBuddyTheme.style.text.copy(alpha = 0.4f)
                         }
+                    // The selected letter sits on a dark plate (#153): low on the rail the sky is as orange as the
+                    // default accent, and the selection mustn't rely on colour alone. Not ★: the favorites are
+                    // home itself, high up on the dark sky.
+                    val plated = entry.key == selected && entry.key != Rail.FAVORITES
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier =
@@ -303,7 +309,7 @@ private fun LetterBlock(
                                     scaleY = scale
                                     transformOrigin = TransformOrigin(1f, 0.5f)
                                     translationX = -(scale - 1f) * waveShift - Rail.bend(distance, pull(), bendStep)
-                                },
+                                }.then(if (plated) Modifier.drawBehind { drawPlate() } else Modifier),
                     ) {
                         // Letters without apps are faded; without their drop shadow, which stays dark and made them
                         // look like dark smudges instead of faded letters.
@@ -403,3 +409,11 @@ private val BubbleGap = 12.dp
 private val BaseBend = 12.dp
 private val MaxBend = 72.dp
 private val BendStep = 2.dp
+
+/** A square plate as tall as the letter's cell, a little wider, in its middle; for the selected letter (#153). */
+private fun DrawScope.drawPlate() {
+    val width = minOf(size.width, size.height + PLATE_EXTRA_WIDTH.toPx())
+    drawRect(SectionPlate, topLeft = Offset((size.width - width) / 2f, 0f), size = Size(width, size.height))
+}
+
+private val PLATE_EXTRA_WIDTH = 4.dp
