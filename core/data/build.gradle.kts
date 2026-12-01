@@ -9,6 +9,7 @@ android {
 
 dependencies {
     api(projects.core.pixelEngine)
+    implementation(projects.core.search)
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.datastore.core)

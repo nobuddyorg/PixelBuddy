@@ -20,7 +20,7 @@ public enum class MatchKind {
     /** The first letters of the label's words ("pm" → Proton Mail). */
     Initials,
 
-    /** Anywhere inside the label (at least two characters). */
+    /** Anywhere inside the label (at least two characters, or one Chinese or Japanese character). */
     Contains,
 }
 
@@ -138,7 +138,9 @@ public object AppSearch {
         label: FoldedLabel,
         joined: String,
     ): Match? {
-        if (joined.length < 2) return null
+        // One character is too little inside a word, except a Chinese or Japanese character, which is a word of its
+        // own: 信 finds 微信 (#152).
+        if (joined.length < 2 && Character.UnicodeScript.of(joined.codePointAt(0)) !in WITHOUT_SPACES) return null
         val start = label.text.indexOf(joined)
         return if (start < 0) null else label.match(MatchKind.Contains, start, joined.length)
     }
@@ -218,6 +220,10 @@ private class FoldedLabel(
 }
 
 private val combiningMarks = Regex("\\p{Mn}+")
+
+/** Scripts written without spaces, where one character can be a word: Chinese and Japanese. */
+private val WITHOUT_SPACES =
+    setOf(Character.UnicodeScript.HAN, Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA)
 
 private fun foldChar(char: Char): String =
     when (char) {
