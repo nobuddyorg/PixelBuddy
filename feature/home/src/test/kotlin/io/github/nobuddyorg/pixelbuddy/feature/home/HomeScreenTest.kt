@@ -3352,6 +3352,16 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `screenshot rail with a letter low on the sky selected, on its plate (#153)`() {
+        show(favorites = favorites)
+
+        tapRail("T")
+
+        railState("T")
+        compose.onRoot().captureRoboImage("HomeScreen_rail_selected_low.png")
+    }
+
+    @Test
     fun `the finger can move left of the rail, which bends towards it and keeps selecting`() {
         show(favorites = favorites)
 

@@ -1102,7 +1102,8 @@ internal fun SectionLabel(section: String) {
     }
 }
 
-private val SectionPlate = PixelBuddyColors.Shadow.copy(alpha = 0.85f)
+/** The dark plate behind section labels and the rail's selected letter, readable on any sky (#153). */
+internal val SectionPlate = PixelBuddyColors.Shadow.copy(alpha = 0.85f)
 
 @Composable
 private fun BottomButton(
