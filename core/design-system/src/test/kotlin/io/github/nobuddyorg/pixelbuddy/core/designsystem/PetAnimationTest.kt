@@ -183,4 +183,94 @@ class PetAnimationTest {
             },
         )
     }
+
+    // Every few seconds while home is on screen
+
+    @Test
+    fun `between scripts it rests 2 to 5 seconds`() {
+        val pauses = (0 until 500).map { PetAnimation.pause(Random(it)) }
+
+        assertTrue(pauses.all { it in 2_000L..5_000L }, "${pauses.min()}..${pauses.max()}")
+        // Not always the same.
+        assertTrue(pauses.toSet().size > 100)
+    }
+
+    private fun idles(
+        mood: PetMood,
+        from: Int = 50,
+        reach: Int = 100,
+    ) = (0 until 300).map { PetAnimation.idle(mood, from, reach, Random(it)) }
+
+    @Test
+    fun `each idle script is short, steady and ends on something other than the still frame`() {
+        PetMood.entries.forEach { mood ->
+            idles(mood).forEach { script ->
+                assertTrue(script.isNotEmpty(), "$mood")
+                assertTrue(script.sumOf { it.millis } <= PetAnimation.MAX_SCRIPT_MILLIS, "$mood")
+                assertTrue(script.all { it.millis >= PetAnimation.MIN_STEP_MILLIS }, "$mood")
+                assertTrue(script.none { it.hello }, "$mood")
+                // So the pause after it is all the still time there is.
+                val last = script.last()
+                assertTrue(last.frame != PetAnimation.rest(mood) || last.turned, "$mood: $script")
+            }
+        }
+    }
+
+    @Test
+    fun `the still frame never shows longer than the longest pause`() {
+        PetMood.entries.forEach { mood ->
+            listOf(true, false).forEach { hello ->
+                val scripts = idles(mood) + listOf(PetAnimation.script(mood, hello, true, from = 50, reach = 100))
+                scripts.forEach { script ->
+                    script.filter { it.frame == PetAnimation.rest(mood) && !it.turned }.forEach {
+                        assertTrue(it.millis <= PetAnimation.MAX_PAUSE_MILLIS, "$mood: $it")
+                    }
+                }
+            }
+        }
+        PetMood.entries.forEach { mood ->
+            val last = PetAnimation.script(mood, hello = false, motion = true).last()
+            assertTrue(last.frame != PetAnimation.rest(mood), "$mood")
+        }
+    }
+
+    @Test
+    fun `awake it sometimes walks, but not every time, and blinks, looks around and hops otherwise`() {
+        val happy = idles(PetMood.Happy)
+        val walks = happy.count { script -> script.any { it.move != 0 } }
+
+        assertTrue(walks in 60..140, "$walks of ${happy.size}")
+        val frames = happy.flatten().map { it.frame }.toSet()
+        assertTrue(setOf(PetFrame.Blink, PetFrame.Look, PetFrame.Hop, PetFrame.Walk).all { it in frames }, "$frames")
+        // It looks both ways.
+        assertTrue(happy.flatten().any { it.frame == PetFrame.Look && it.turned })
+        assertTrue(happy.flatten().any { it.frame == PetFrame.Look && !it.turned })
+        // Its walks stay in its lane.
+        happy.forEach { script -> assertTrue(spots(50, script).all { it in 0..100 }) }
+    }
+
+    @Test
+    fun `asleep, tired or snacking it never walks in an idle script either`() {
+        listOf(PetMood.Sleepy, PetMood.Tired, PetMood.Charging).forEach { mood ->
+            assertTrue(idles(mood).flatten().all { it.move == 0 }, "$mood")
+        }
+        // Resting it strolls now and then, slowly and only a little.
+        val strolls = idles(PetMood.Resting).filter { script -> script.any { it.move != 0 } }
+        assertTrue(strolls.isNotEmpty() && strolls.size < 150, "${strolls.size}")
+        assertTrue(strolls.all { it.size <= 4 })
+    }
+
+    @Test
+    fun `asleep it breathes, now and then turns over or peeks, resting it breathes and blinks`() {
+        val sleepy = idles(PetMood.Sleepy).flatten()
+        assertTrue(sleepy.any { it.frame == PetFrame.SleepBreath })
+        assertTrue(sleepy.any { it.turned })
+        assertTrue(sleepy.any { it.frame == PetFrame.Peek })
+        assertTrue(sleepy.none { it.frame == PetFrame.Happy || it.frame == PetFrame.Hop })
+
+        val resting = idles(PetMood.Resting).flatten().map { it.frame }.toSet()
+        assertTrue(PetFrame.DrowsyBreath in resting && PetFrame.Blink in resting)
+        assertTrue(idles(PetMood.Tired).flatten().none { it.frame == PetFrame.Walk })
+        assertTrue(idles(PetMood.Charging).all { script -> script.any { it.frame == PetFrame.Chew } })
+    }
 }

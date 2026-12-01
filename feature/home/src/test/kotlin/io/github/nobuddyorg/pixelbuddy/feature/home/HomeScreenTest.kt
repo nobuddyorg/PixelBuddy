@@ -4417,7 +4417,7 @@ class HomeScreenTest {
         assertTrue(end.right <= label.left - 8 * compose.density.density + 0.5f, "$end, $label")
         assertTrue(end.left > icon.left)
 
-        compose.mainClock.advanceTimeBy(15_000)
+        compose.mainClock.advanceTimeBy(8_000)
 
         val after = petNode().fetchSemanticsNode().boundsInRoot
         assertTrue(after.left < end.left && after.left >= icon.left - 0.5f, "$after")

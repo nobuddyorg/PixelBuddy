@@ -128,6 +128,8 @@ class PetTest {
     // The pet on screen.
 
     private val frames = mutableListOf<PetFrame>()
+    private val frameTimes = mutableListOf<Long>()
+    private val pauses = mutableListOf<Long>()
 
     private var shownMood by mutableStateOf(PetMood.Happy)
 
@@ -144,7 +146,11 @@ class PetTest {
                     colors = PetSkin.Ember.petColors(),
                     name = name,
                     still = !rememberMotionAllowed(),
-                    onFrame = { frames += it },
+                    onFrame = {
+                        frames += it
+                        frameTimes += compose.mainClock.currentTime
+                    },
+                    onPause = { pauses += compose.mainClock.currentTime },
                 )
             }
         }
@@ -195,7 +201,7 @@ class PetTest {
         assertTrue(bubbleShows())
         compose.mainClock.advanceTimeBy(2_000)
         assertFalse(bubbleShows())
-        // Then its own short script, and a still pet.
+        // Then its own short script.
         compose.mainClock.advanceTimeBy(15_000)
         assertTrue(PetFrame.Blink in frames)
     }
@@ -215,17 +221,41 @@ class PetTest {
         assertFalse(bubbleShows())
     }
 
+    /** For each rest between scripts as it started, how long until the next script showed its first frame. */
+    private fun restsUntilNextScript(): List<Long> =
+        pauses.mapNotNull { rest -> frameTimes.firstOrNull { it > rest }?.minus(rest) }
+
     @Test
-    fun `it stops on its own - nothing is drawn while home just sits there`() {
+    fun `while home is on screen it does a little something again 2 to 5 seconds after each script`() {
+        PetMood.entries.forEach { mood ->
+            compose.mainClock.autoAdvance = false
+            frames.clear()
+            frameTimes.clear()
+            pauses.clear()
+            shownMood = mood
+            if (mood == PetMood.Happy) show() else compose.waitForIdle()
+
+            compose.mainClock.advanceTimeBy(60_000)
+
+            val rests = restsUntilNextScript()
+            assertTrue(rests.size >= 5, "$mood: $rests")
+            assertTrue(rests.all { it in 2_000L..5_000L }, "$mood: $rests")
+        }
+    }
+
+    @Test
+    fun `a tap in a rest says hello at once`() {
         compose.mainClock.autoAdvance = false
         show()
-        compose.mainClock.advanceTimeBy(15_000)
-        val played = frames.size
-        assertTrue(played > 0)
+        // Until it rests after a script.
+        while (pauses.isEmpty() || pauses.last() < frameTimes.last()) compose.mainClock.advanceTimeBy(100)
+        frames.clear()
 
-        compose.mainClock.advanceTimeBy(10 * 60_000L)
+        pet.performClick()
+        // A frame or two: no waiting for the rest to end.
+        compose.mainClock.advanceTimeBy(50)
 
-        assertEquals(played, frames.size)
+        assertEquals(PetFrame.Hop, frames.firstOrNull())
     }
 
     private class TestLifecycle : LifecycleOwner {
@@ -244,6 +274,12 @@ class PetTest {
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
         compose.mainClock.advanceTimeBy(15_000)
         assertTrue(frames.isNotEmpty())
+
+        // Behind an app nothing plays, also no rests and idle scripts.
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.STARTED }
+        val played = frames.size
+        compose.mainClock.advanceTimeBy(60_000)
+        assertEquals(played, frames.size)
 
         // Back home, e.g. after an app: the script plays once more, without a hello.
         frames.clear()
@@ -277,9 +313,11 @@ class PetTest {
         assertEquals(emptyList(), frames)
 
         pet.performClick()
-        compose.mainClock.advanceTimeBy(15_000)
+        compose.mainClock.advanceTimeBy(60_000)
 
+        // One picture for the hello, and no idle scripts.
         assertEquals(listOf(PetFrame.Happy), frames)
+        assertEquals(emptyList(), pauses)
     }
 
     @Test
@@ -434,18 +472,19 @@ class PetTest {
         showWalking()
         val before = petBounds()
 
-        compose.mainClock.advanceTimeBy(15_000)
+        compose.mainClock.advanceTimeBy(8_000)
 
         val after = petBounds()
         assertTrue(spot.intValue >= PetAnimation.MIN_WALK, "${spot.intValue}")
         assertEquals(before.left + spot.intValue * pixel, after.left, absoluteTolerance = 0.5f)
         assertTrue(after.right <= screen.right, "$after on $screen")
         assertTrue(PetFrame.Walk in frames && PetFrame.WalkStep in frames)
-        // Then it stands there: nothing more is drawn or moved.
-        val played = frames.size
-        compose.mainClock.advanceTimeBy(60_000)
-        assertEquals(played, frames.size)
-        assertEquals(after, petBounds())
+        // Then it goes on with a little something every few seconds, and stays on the row.
+        repeat(30) {
+            compose.mainClock.advanceTimeBy(2_000)
+            val now = petBounds()
+            assertTrue(now.left >= screen.left && now.right <= screen.right, "$now on $screen")
+        }
     }
 
     @Test
@@ -457,7 +496,7 @@ class PetTest {
         assertTrue(end.right <= lane, "$end in $lane")
         assertTrue(end.right > lane - pixel, "$end in $lane")
 
-        compose.mainClock.advanceTimeBy(15_000)
+        compose.mainClock.advanceTimeBy(8_000)
 
         val after = petBounds()
         assertTrue(after.left < end.left && after.left >= 0f, "$after")
@@ -497,7 +536,7 @@ class PetTest {
         assertEquals(5, spot.intValue)
 
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
-        compose.mainClock.advanceTimeBy(15_000)
+        compose.mainClock.advanceTimeBy(8_000)
         val walked = spot.intValue
         assertTrue(walked != 5)
 
@@ -531,7 +570,7 @@ class PetTest {
         val before = petBounds()
         assertEquals(screen.right, before.right, absoluteTolerance = 0.5f)
 
-        compose.mainClock.advanceTimeBy(15_000)
+        compose.mainClock.advanceTimeBy(8_000)
 
         val after = petBounds()
         assertEquals(before.right - spot.intValue * pixel, after.right, absoluteTolerance = 0.5f)
@@ -574,7 +613,7 @@ class PetTest {
     @Test
     fun `after a walk a tap says hello where it went`() {
         showWalking()
-        compose.mainClock.advanceTimeBy(15_000)
+        compose.mainClock.advanceTimeBy(8_000)
         val at = petBounds()
         assertTrue(at.left > 0f)
 

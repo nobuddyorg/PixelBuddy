@@ -7,17 +7,21 @@ import kotlin.random.Random
 /**
  * One frame of a pet's script and how long it shows; while [hello], the bubble above the pet shows too. As it shows,
  * the pet steps [move] of its own pixels towards the end of its row (towards the start if negative) and faces that way.
+ * Standing, [turned] shows the picture mirrored: looking the other way, or turned over in its sleep.
  */
 data class PetStep(
     val frame: PetFrame,
     val millis: Long,
     val hello: Boolean = false,
     val move: Int = 0,
+    val turned: Boolean = false,
 )
 
 /**
- * How the pet moves (#94): short scripts that end, never a loop. One plays when home shows, when the mood changes and
- * after a tap; then the pet holds its mood's still frame, so nothing is drawn while home just sits there.
+ * How the pet moves (#94): short scripts that end. One plays when home shows, when the mood changes and after a tap
+ * ([script]); then, while home stays on screen, the pet rests on its mood's still frame for a [pause] of 2 to 5 seconds
+ * and plays a little [idle] script, again and again, so it never stands still for long. Between the steps nothing is
+ * drawn; behind an app, without animations or in the battery saver nothing plays at all.
  */
 object PetAnimation {
     /** No frame shows shorter: at most about 8 changes a second, mostly one or two. */
@@ -38,6 +42,95 @@ object PetAnimation {
             PetMood.Tired -> PetFrame.Tired
             PetMood.Charging -> PetFrame.Charging
         }
+
+    /** The shortest rest between two scripts. */
+    const val MIN_PAUSE_MILLIS: Long = 2_000
+
+    /** The longest rest between two scripts: it never stands still for longer while home is on screen. */
+    const val MAX_PAUSE_MILLIS: Long = 5_000
+
+    /** How long it rests on its still frame before the next [idle] script: 2 to 5 seconds, as [random] picks. */
+    fun pause(random: Random = Random.Default): Long = random.nextLong(MIN_PAUSE_MILLIS, MAX_PAUSE_MILLIS + 1)
+
+    /**
+     * A little something for [mood] after a [pause], as [random] picks: awake a blink, a look around, a hop, or now
+     * and then ([WALK_CHANCE]) a little [walk] from [from] in its lane of [reach]; resting a slow blink, a breath or
+     * now and then a short stroll; tired a slow blink; snacking a few bites; asleep a breath, now and then turning
+     * over or a sleepy peek. Never a walk asleep, tired or snacking. Each ends on something other than the still
+     * frame, so the pause after it is the only still time.
+     */
+    fun idle(
+        mood: PetMood,
+        from: Int = 0,
+        reach: Int = 0,
+        random: Random = Random.Default,
+    ): List<PetStep> {
+        val walk = if (random.nextInt(WALK_CHANCE) == 0) walk(mood, from, reach, random) else emptyList()
+        if (walk.isNotEmpty()) return walk
+        val pick = random.nextInt(IDLE_CHOICES)
+        return when (mood) {
+            PetMood.Happy -> {
+                when (pick) {
+                    0 -> steps(PetFrame.Blink to 150)
+                    1 -> look(random.nextBoolean())
+                    else -> steps(PetFrame.Hop to 180, PetFrame.Rest to 180, PetFrame.Hop to 180)
+                }
+            }
+
+            PetMood.Resting -> {
+                if (pick == 0) {
+                    steps(PetFrame.Blink to 600)
+                } else {
+                    steps(PetFrame.DrowsyBreath to 900, PetFrame.Drowsy to 900, PetFrame.DrowsyBreath to 900)
+                }
+            }
+
+            PetMood.Tired -> {
+                if (pick == 0) {
+                    steps(PetFrame.TiredBlink to 700)
+                } else {
+                    steps(PetFrame.TiredBlink to 700, PetFrame.Tired to 500, PetFrame.TiredBlink to 700)
+                }
+            }
+
+            PetMood.Charging -> {
+                steps(
+                    PetFrame.Chew to 400,
+                    PetFrame.Charging to 400,
+                    PetFrame.Chew to 400,
+                    PetFrame.Charging to 400,
+                    PetFrame.Chew to 400,
+                )
+            }
+
+            PetMood.Sleepy -> {
+                when (pick) {
+                    0 -> {
+                        // Turns over for a while, then back.
+                        listOf(PetFrame.Sleep to 1_500L, PetFrame.SleepBreath to 1_200L, PetFrame.Sleep to 1_500L)
+                            .map { (frame, millis) -> PetStep(frame, millis, turned = true) }
+                    }
+
+                    1 -> {
+                        steps(PetFrame.SleepBreath to 1_000, PetFrame.Peek to 600, PetFrame.SleepBreath to 1_000)
+                    }
+
+                    else -> {
+                        steps(PetFrame.SleepBreath to 1_200, PetFrame.Sleep to 1_200, PetFrame.SleepBreath to 1_200)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Looks one way, then the other: [rightFirst] or left first. */
+    private fun look(rightFirst: Boolean): List<PetStep> =
+        listOf(rightFirst, !rightFirst).map { right -> PetStep(PetFrame.Look, 700, turned = !right) }
+
+    /** About one idle script in [WALK_CHANCE] is a walk, where the mood walks at all. */
+    const val WALK_CHANCE: Int = 3
+
+    private const val IDLE_CHOICES = 3
 
     /** A walk goes at least this many of the pet's pixels, so it is a walk and not a twitch. */
     const val MIN_WALK: Int = 3

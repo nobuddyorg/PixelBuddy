@@ -180,5 +180,7 @@ under the sky (whose night follows the sun, so the world's mood still shows on w
 like the HP bar, snacking while charging, then the world's mood (asleep when calm, resting, lively); short scripts that
 end play when home is resumed, the mood changes or it is tapped (a hello in a speech bubble), awake with a little walk
 (resting a short stroll) along the bottom row in whole pixels (before ▲ Search's label, off the rail, mirrored right to
-left, facing its way, its spot kept in memory only), then it holds still, and stays still without animations or in
-battery saver
+left, facing its way, its spot kept in memory only); while home stays resumed, a rest of 2–5 s (a delay, nothing drawn)
+then a little idle script per mood, again and again (awake a blink, a look around, a hop or about every third time a
+walk; asleep a breath, turning over or a peek, never walking), so it never stands still for long; nothing behind an
+app, and it stays still without animations or in battery saver

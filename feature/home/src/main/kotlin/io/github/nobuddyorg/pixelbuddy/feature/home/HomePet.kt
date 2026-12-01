@@ -66,8 +66,8 @@ import kotlin.math.max
 /**
  * The pixel pet on home (#94) as [pet] has it, reading what it needs itself, like the header: the minute ([now]) and
  * the battery, only while home is visible, so a new minute recomposes the pet and nothing else. [world] is the pixel
- * world's mood while it reacts to the day (#101), null otherwise. It holds still without Android's animations or in
- * the battery saver, like the moving sky.
+ * world's mood while it reacts to the day (#101), null otherwise. It does a little something every few seconds while
+ * home is on screen, and holds still without Android's animations or in the battery saver, like the moving sky.
  */
 @Composable
 internal fun LivePixelPet(
@@ -102,12 +102,13 @@ internal object PetSpot {
 internal fun PetSkin.petColors(): PetColors = PetColors(Color(body), Color(shade))
 
 /**
- * The pet in its [mood]: a short script plays when home is resumed, when the mood changes and after a tap, then it
- * holds its mood's still frame, so nothing is drawn while home just sits there. A tap says hello first: two hops and
- * happy eyes, only the happy eyes while it rests or is tired, a peek with one eye while it sleeps; a bubble above it
- * holds a heart while it is awake and its [name], if it has one. [still] plays no script: a tap shows only the hello's
- * last picture. TalkBack reads the pet with its name and mood, and can say hello. [onFrame] tells tests each frame as
- * it shows.
+ * The pet in its [mood]: a short script plays when home is resumed, when the mood changes and after a tap; then, while
+ * home stays resumed, it rests on its mood's still frame for 2 to 5 seconds and plays a little idle script, again and
+ * again ([PetAnimation.idle]), so it never stands still for long. The rests are a delay: nothing is drawn in them. A
+ * tap says hello at once, also in a rest: two hops and happy eyes, only the happy eyes while it rests or is tired, a
+ * peek with one eye while it sleeps; a bubble above it holds a heart while it is awake and its [name], if it has one.
+ * [still] plays no script: a tap shows only the hello's last picture. TalkBack reads the pet with its name and mood,
+ * and can say hello. [onFrame] tells tests each frame as it shows, [onPause] each rest as it starts.
  *
  * In its script it may walk along its [lane]: given the room it has from where it is placed, how many pixels of it the
  * lane takes, read while laying out (none by default); see [PetAnimation.walk] and [PetLane]. It faces the way it
@@ -124,6 +125,7 @@ internal fun HomePet(
     lane: (Int) -> Int = { 0 },
     spot: MutableIntState = remember { mutableIntStateOf(0) },
     onFrame: (PetFrame) -> Unit = {},
+    onPause: () -> Unit = {},
 ) {
     // Read while drawing only: a new frame redraws the pet's own layer, nothing recomposes.
     var frame by remember { mutableStateOf(PetAnimation.rest(mood)) }
@@ -136,6 +138,7 @@ internal fun HomePet(
     val greeted = remember { mutableIntStateOf(0) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val report by rememberUpdatedState(onFrame)
+    val reportPause by rememberUpdatedState(onPause)
     val rtl by rememberUpdatedState(LocalLayoutDirection.current == LayoutDirection.Rtl)
     val pixel = LocalDensity.current.petPixel()
     // What the last layout found room for; not state, the script reads it as it starts.
@@ -146,30 +149,49 @@ internal fun HomePet(
         hello = false
         var greet = taps != greeted.intValue
         greeted.intValue = taps
-        // Each time home is resumed, and never while it isn't: nothing plays behind an app or the search.
+        // Each time home is resumed, and never while it isn't: nothing plays behind an app or the search, and the
+        // pauses between its scripts stop there too.
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             // Laid out, so the lane is known.
             withFrameNanos {}
-            val from = spot.intValue.coerceIn(0, room.pixels)
-            spot.intValue = from
-            bubbleBack = room.pastMiddle(from * pixel)
-            val reach = if (room.walks) room.pixels else 0
+            var first = true
             try {
-                for (step in PetAnimation.script(mood, greet, motion = !still, from = from, reach = reach)) {
-                    if (step.move != 0) spot.intValue = (spot.intValue + step.move).coerceIn(0, room.pixels)
-                    // The picture looks right; walking left on screen, it is turned around.
-                    mirrored = step.move != 0 && (step.move < 0) != rtl
-                    frame = step.frame
-                    hello = step.hello
-                    report(step.frame)
-                    delay(step.millis)
+                while (true) {
+                    val from = spot.intValue.coerceIn(0, room.pixels)
+                    spot.intValue = from
+                    bubbleBack = room.pastMiddle(from * pixel)
+                    val reach = if (room.walks) room.pixels else 0
+                    val steps =
+                        if (first) {
+                            PetAnimation.script(mood, greet, motion = !still, from = from, reach = reach)
+                        } else {
+                            PetAnimation.idle(mood, from, reach)
+                        }
+                    for (step in steps) {
+                        if (step.move != 0) spot.intValue = (spot.intValue + step.move).coerceIn(0, room.pixels)
+                        // The picture looks right; walking left on screen, it is turned around.
+                        mirrored = if (step.move != 0) (step.move < 0) != rtl else step.turned
+                        frame = step.frame
+                        hello = step.hello
+                        report(step.frame)
+                        delay(step.millis)
+                    }
+                    frame = PetAnimation.rest(mood)
+                    mirrored = false
+                    hello = false
+                    greet = false
+                    first = false
+                    // Held still without animations or in the battery saver: only a hello's picture, no idle scripts.
+                    if (still) break
+                    reportPause()
+                    // A rest on its still frame, a delay and no frames, then a little something again.
+                    delay(PetAnimation.pause())
                 }
             } finally {
                 frame = PetAnimation.rest(mood)
                 mirrored = false
                 hello = false
             }
-            greet = false
         }
     }
     val description =

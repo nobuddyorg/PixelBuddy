@@ -99,6 +99,19 @@ class PetSpritesTest {
     }
 
     @Test
+    fun `looking around it only moves its eyes, resting it breathes with its head`() {
+        val look = PetSprites.rows(PetFrame.Look)
+        assertEquals(listOf(7, 8), rest.indices.filter { rest[it] != look[it] })
+        assertEquals(PetSprites.rows(PetFrame.Walk).take(PetSprites.SIZE - 1), look.take(PetSprites.SIZE - 1))
+
+        val drowsy = PetSprites.rows(PetFrame.Drowsy)
+        val breath = PetSprites.rows(PetFrame.DrowsyBreath)
+        // The head a row lower, the body and paws where they were.
+        assertEquals(drowsy.subList(2, 9), breath.subList(3, 10))
+        assertEquals(drowsy.drop(10), breath.drop(10))
+    }
+
+    @Test
     fun `the heart in the bubble is a mirrored picture`() {
         PetSprites.HEART.forEach { row -> assertEquals(row, row.reversed()) }
     }
