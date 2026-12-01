@@ -57,6 +57,14 @@ androidComponents {
         // PixelBuddy uses neither, so release APKs leave them out (about 14 KB). Debug and test builds keep them.
         variant.packaging.resources.excludes
             .addAll("kotlin/**.kotlin_builtins", "DebugProbesKt.bin")
+        // Four AndroidX libraries each bring the same Apache 2.0 licence text; one copy (annotation's) is enough, the
+        // other three left out save about 11 KB of the APK size budget.
+        variant.packaging.resources.excludes
+            .addAll(
+                "META-INF/androidx/collection/collection/LICENSE.txt",
+                "META-INF/androidx/collection/collection-ktx/LICENSE.txt",
+                "META-INF/androidx/lifecycle/lifecycle-common/LICENSE.txt",
+            )
         // No 32-bit x86 phone runs Android 10, PixelBuddy's minimum (sdk-min 29); x86 phones and Chromebooks on
         // Android 10 and newer are 64-bit. So release APKs leave out the libraries' 32-bit x86 copies: about 33 KB,
         // as native libraries lie uncompressed and page-aligned in the APK. Debug builds keep them for old emulator
