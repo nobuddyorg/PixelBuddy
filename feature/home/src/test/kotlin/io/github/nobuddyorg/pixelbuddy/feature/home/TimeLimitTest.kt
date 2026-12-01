@@ -315,7 +315,9 @@ class TimeLimitTest {
             notifications = listOf(notification(spotify, "New episode"), notification(signal, "Ada")),
         )
 
-        compose.onNodeWithContentDescription("Spotify, 1 notification").assert(hasState("10 min of 30 min left today"))
+        compose
+            .onNodeWithContentDescription("Spotify, 1 notification, Last used")
+            .assert(hasState("10 min of 30 min left today"))
         compose.onRoot().captureRoboImage("HomeScreen_time_limits.png")
     }
 
