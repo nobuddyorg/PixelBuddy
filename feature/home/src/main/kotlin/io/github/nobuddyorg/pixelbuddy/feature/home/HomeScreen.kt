@@ -256,7 +256,7 @@ fun HomeScreen(
      * The pixel pet (#94); null for none. It gets its lane along the row (#94): given the room from its spot, how much
      * of it is free to walk on, read while laying out.
      */
-    pet: (@Composable (lane: (Int) -> Int) -> Unit)? = null,
+    pet: (@Composable (lane: (Int) -> Int, paused: Boolean) -> Unit)? = null,
     /** Opens "Your day" (#101); null: a tap on empty sky does what it always did. */
     onSkyTap: (() -> Unit)? = null,
 ) {
@@ -817,7 +817,8 @@ fun HomeScreen(
                                             .fillMaxWidth()
                                             .padding(start = layout.sideMargin),
                                     ) {
-                                        pet(petLane)
+                                        // Still while something covers home, like the sky (#166).
+                                        pet(petLane, pulling || menuRow != null || renaming != null || covered)
                                     }
                                 }
                             }

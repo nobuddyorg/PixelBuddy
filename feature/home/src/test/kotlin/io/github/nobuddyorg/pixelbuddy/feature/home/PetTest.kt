@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -133,6 +134,7 @@ class PetTest {
     private val pauses = mutableListOf<Long>()
 
     private var shownMood by mutableStateOf(PetMood.Happy)
+    private var covered by mutableStateOf(false)
 
     private fun show(
         mood: PetMood = PetMood.Happy,
@@ -147,6 +149,7 @@ class PetTest {
                     colors = PetSkin.Ember.petColors(),
                     name = name,
                     still = !rememberMotionAllowed(),
+                    paused = covered,
                     onFrame = {
                         frames += it
                         frameTimes += compose.mainClock.currentTime
@@ -289,6 +292,24 @@ class PetTest {
         compose.mainClock.advanceTimeBy(15_000)
         assertEquals(PetFrame.Rest, frames.first())
         assertTrue(PetFrame.Happy !in frames)
+    }
+
+    @Test
+    fun `nothing plays while something covers home, and it plays again once it is gone (#166)`() {
+        compose.mainClock.autoAdvance = false
+        show()
+        compose.mainClock.advanceTimeBy(15_000)
+        assertTrue(frames.isNotEmpty())
+
+        Snapshot.withMutableSnapshot { covered = true }
+        compose.mainClock.advanceTimeByFrame()
+        val played = frames.size
+        compose.mainClock.advanceTimeBy(60_000)
+        assertEquals(played, frames.size)
+
+        Snapshot.withMutableSnapshot { covered = false }
+        compose.mainClock.advanceTimeBy(15_000)
+        assertTrue(frames.size > played)
     }
 
     @Test

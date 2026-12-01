@@ -253,7 +253,7 @@ class HomeScreenTest {
     private var skyState by mutableStateOf<MovingSkyState?>(null)
 
     /** Replaces the pixel pet while home shows, like turning it on in the settings (#94). */
-    private var petSlot by mutableStateOf<(@Composable ((Int) -> Int) -> Unit)?>(null)
+    private var petSlot by mutableStateOf<(@Composable ((Int) -> Int, Boolean) -> Unit)?>(null)
 
     /** Replaces the rail's letter size while home shows, like a new size in the settings. */
     private var railSp by mutableStateOf<Float?>(null)
@@ -284,7 +284,7 @@ class HomeScreenTest {
         railOnlyLettersWithApps: Boolean = false,
         mostUsed: List<LauncherApp>? = null,
         skyHabit: SkyHabit? = null,
-        pet: (@Composable ((Int) -> Int) -> Unit)? = null,
+        pet: (@Composable ((Int) -> Int, Boolean) -> Unit)? = null,
         onSkyTap: (() -> Unit)? = null,
         direction: LayoutDirection? = null,
     ) = compose.setContent {
@@ -4463,7 +4463,10 @@ class HomeScreenTest {
     private fun pet(
         mood: PetMood = PetMood.Happy,
         skin: PetSkin = PetSkin.Ember,
-    ): @Composable ((Int) -> Int) -> Unit = { HomePet(mood, skin.petColors(), "Pixel", still = true) }
+    ): @Composable ((Int) -> Int, Boolean) -> Unit =
+        { _, paused ->
+            HomePet(mood, skin.petColors(), "Pixel", still = true, paused = paused)
+        }
 
     private fun petNode() = compose.onNodeWithContentDescription("Pixel, your pixel pet")
 
@@ -4522,10 +4525,18 @@ class HomeScreenTest {
     private val petSpot = mutableIntStateOf(0)
 
     /** A pet that walks in the lane home gives it, standing [from] its pixels in. */
-    private fun walkingPet(from: Int = 0): @Composable ((Int) -> Int) -> Unit {
+    private fun walkingPet(from: Int = 0): @Composable ((Int) -> Int, Boolean) -> Unit {
         petSpot.intValue = from
-        return { lane ->
-            HomePet(PetMood.Happy, PetSkin.Ember.petColors(), "Pixel", still = false, lane = lane, spot = petSpot)
+        return { lane, paused ->
+            HomePet(
+                PetMood.Happy,
+                PetSkin.Ember.petColors(),
+                "Pixel",
+                still = false,
+                lane = lane,
+                spot = petSpot,
+                paused = paused,
+            )
         }
     }
 
