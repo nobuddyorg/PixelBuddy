@@ -416,7 +416,9 @@ fun HomeRoute(
                     }
 
                     is AppAction.MoveFavorite -> {
-                        scope.launch { settings.moveFavorite(app.key, action.offset) }
+                        // Counted in the favorites home shows (#148).
+                        val keys = shown.favorites.map { it.key }
+                        scope.launch { settings.moveFavorite(app.key, action.offset, keys) }
                     }
 
                     is AppAction.EditIcon -> {

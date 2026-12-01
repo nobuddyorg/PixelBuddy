@@ -82,11 +82,13 @@ class SettingsRepository(
         update { it.withoutFavorite(app) }
     }
 
+    /** See [Settings.withFavoriteMoved]; [shown] are the favorites home shows, null for all of them. */
     suspend fun moveFavorite(
         app: AppKey,
         offset: Int,
+        shown: List<AppKey>? = null,
     ) {
-        update { it.withFavoriteMoved(app, offset) }
+        update { it.withFavoriteMoved(app, offset, shown ?: it.favorites) }
     }
 
     suspend fun hide(app: AppKey) {
