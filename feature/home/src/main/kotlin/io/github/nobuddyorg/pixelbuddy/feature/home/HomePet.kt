@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -76,6 +77,7 @@ internal fun LivePixelPet(
     world: WorldMood?,
     modifier: Modifier = Modifier,
     lane: (Int) -> Int = { 0 },
+    paused: Boolean = false,
 ) {
     val time by now
     val battery by rememberBatteryState()
@@ -87,6 +89,7 @@ internal fun LivePixelPet(
         modifier = modifier,
         lane = lane,
         spot = PetSpot.pixels,
+        paused = paused,
     )
 }
 
@@ -124,6 +127,11 @@ internal fun HomePet(
     modifier: Modifier = Modifier,
     lane: (Int) -> Int = { 0 },
     spot: MutableIntState = remember { mutableIntStateOf(0) },
+    /**
+     * Something covers home (#166): the search's pull, a menu, a dialog, the pause before an app. Like the sky, it rests
+     * then on its still frame, and while home's window isn't focused (the notification shade is down).
+     */
+    paused: Boolean = false,
     onFrame: (PetFrame) -> Unit = {},
     onPause: () -> Unit = {},
 ) {
@@ -143,10 +151,13 @@ internal fun HomePet(
     val pixel = LocalDensity.current.petPixel()
     // What the last layout found room for; not state, the script reads it as it starts.
     val room = remember { PetRoom() }
-    LaunchedEffect(mood, still, taps, lifecycle) {
+    val running = !paused && LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(mood, still, taps, lifecycle, running) {
         frame = PetAnimation.rest(mood)
         mirrored = false
         hello = false
+        // Covered: nothing plays, and no rest wakes it up; a tap's hello waits until home shows again.
+        if (!running) return@LaunchedEffect
         var greet = taps != greeted.intValue
         greeted.intValue = taps
         // Each time home is resumed, and never while it isn't: nothing plays behind an app or the search, and the
