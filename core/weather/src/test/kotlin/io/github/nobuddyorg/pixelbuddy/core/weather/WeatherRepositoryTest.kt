@@ -16,8 +16,10 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class WeatherRepositoryTest {
     @get:Rule
@@ -69,6 +71,46 @@ class WeatherRepositoryTest {
 
             assertEquals(RefreshResult.Off, repository().refreshIfStale(force = true))
             assertEquals(emptyList(), http.urls)
+        }
+
+    @Test
+    fun `turned off, the last report and its location are gone from the disk (#159)`() =
+        runTest {
+            val repository = repository()
+            assertIs<RefreshResult.Updated>(repository.refreshIfStale())
+            assertTrue(cacheFile.exists())
+
+            settings.value = settings.value.copy(enabled = false)
+            assertEquals(RefreshResult.Off, repository.refreshIfStale())
+
+            assertFalse(cacheFile.exists())
+            assertNull(repository.report.value)
+            // Nor is it back after a restart.
+            val restarted = repository()
+            restarted.refreshIfStale()
+            assertNull(restarted.report.value)
+        }
+
+    @Test
+    fun `for another place, or none, the stored location goes before anything is asked (#159)`() =
+        runTest {
+            val repository = repository()
+            assertIs<RefreshResult.Updated>(repository.refreshIfStale())
+
+            // Approximate location chosen, but no fix yet.
+            settings.value = settings.value.copy(approximateLocation = true)
+            assertEquals(RefreshResult.NoLocation, repository.refreshIfStale())
+            assertFalse(cacheFile.exists())
+
+            // Another city, and its request fails: nothing about Berlin stays on the disk.
+            settings.value =
+                settings.value.copy(
+                    approximateLocation = false,
+                    place = WeatherPlace("Paris", latitude = 48.85, longitude = 2.35),
+                )
+            http.failure = WeatherError.Timeout(SocketTimeoutException())
+            assertIs<RefreshResult.Failed>(repository.refreshIfStale())
+            assertFalse(cacheFile.exists())
         }
 
     @Test
