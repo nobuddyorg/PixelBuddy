@@ -25,7 +25,7 @@ change is one focused pull request with green CI, following [docs/PLAN.md](docs/
 
 | What | Command |
 |---|---|
-| Everything CI runs | `./gradlew spotlessCheck build :koverVerifyUnit :core:pixel-engine:koverVerify :core:search:koverVerify -Proborazzi.test.verify=true` |
+| Everything CI runs | `./gradlew spotlessCheck ciCheck -Proborazzi.test.verify=true` (build, lint of both flavours, unit and screenshot tests, coverage, the Play bundle; the release workflow runs the same, #171), plus `python3 -m unittest discover -s scripts` and `scripts/check-listing.py fastlane/metadata/android` |
 | Debug APK | `./gradlew :app:assembleGithubDebug` (installs next to a release build as `…pixelbuddy.debug`); `assemblePlayDebug` for the Google Play build (#77) |
 | Unit tests | `./gradlew testDebugUnitTest :core:pixel-engine:test :core:search:test` |
 | Lint | `./gradlew :app:lintGithubDebug :app:lintPlayDebug` (covers all modules) |

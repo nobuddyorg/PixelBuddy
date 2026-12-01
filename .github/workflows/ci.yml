@@ -45,11 +45,10 @@ jobs:
       - name: Store listing
         run: scripts/check-listing.py fastlane/metadata/android
 
-      # One invocation, so unit tests run once for tests, screenshots and coverage.
-      - name: Build, lint, tests, screenshots and coverage
-        run: >-
-          ./gradlew build :app:lintPlayDebug :koverXmlReportUnit :koverHtmlReportUnit :koverVerifyUnit :core:pixel-engine:koverVerify :core:search:koverVerify
-          -Proborazzi.test.verify=true
+      # One invocation, so unit tests run once for tests, screenshots and coverage. ciCheck is the same list the
+      # release workflow runs (#171), the Play bundle included; the reports are for the artifact.
+      - name: Build, lint, tests, screenshots, coverage and the Play bundle
+        run: ./gradlew ciCheck :koverXmlReportUnit :koverHtmlReportUnit -Proborazzi.test.verify=true
 
       - name: APK size budget
         run: scripts/check-apk-size.sh app/build/outputs/apk/github/release/app-github-release-unsigned.apk

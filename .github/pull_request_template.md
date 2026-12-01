@@ -8,7 +8,7 @@ Closes #
 
 <!-- Unit / Robolectric / Compose UI / screenshot tests, and manual checks (device, Android version). -->
 
-- [ ] `./gradlew spotlessCheck build :koverVerifyUnit` passes locally
+- [ ] `./gradlew spotlessCheck ciCheck -Proborazzi.test.verify=true` passes locally
 - [ ] Tested on a device or emulator (which one?):
 
 ## Checklist
