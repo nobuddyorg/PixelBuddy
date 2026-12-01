@@ -380,7 +380,7 @@ class HomeHeaderTest {
         val clock = MutableClock(Instant.parse("2026-11-06T21:45:00Z"))
         compose.setContent {
             val now by rememberCurrentTime(clock)
-            HomeHeader(now, true, null, {}, {})
+            HomeHeader(now.toLocalDateTime(), true, null, {}, {})
         }
         compose.onNodeWithContentDescription("21:45").assertIsDisplayed()
 
