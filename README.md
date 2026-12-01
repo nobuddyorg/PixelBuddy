@@ -309,9 +309,11 @@ Requirements: JDK 17 or newer and the Android SDK with platform `android-37.2` (
 sync).
 
 ```sh
-./gradlew :app:assembleGithubDebug               # debug APK (installs next to a release as …pixelbuddy.debug)
-./gradlew spotlessCheck build :koverVerifyUnit   # everything CI checks
+./gradlew :app:assembleGithubDebug                                # debug APK (installs next to a release as …pixelbuddy.debug)
+./gradlew spotlessCheck ciCheck -Proborazzi.test.verify=true      # what CI checks with Gradle
 ```
+
+CI also runs Python checks and emulator tests; the full list is in [CONTRIBUTING.md](CONTRIBUTING.md#commands).
 
 There are two builds: `github` (the APK on GitHub Releases) and `play` (the App Bundle for Google Play, the only
 one with Google Play Billing for the coffees, see [Support](#support)).
