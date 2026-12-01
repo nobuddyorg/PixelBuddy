@@ -249,6 +249,27 @@ class SettingsArchiveTest {
     }
 
     @Test
+    fun `without a picture store an import keeps this phone's widget, overrides use the app's icon (#176)`() =
+        runTest {
+            val (images, name) = pictureStore()
+            val maps = AppKey("pkg.maps", "pkg.maps.Main", 0)
+            val exported =
+                Settings(
+                    widget = WidgetSettings(id = 7, below = true),
+                    iconOverrides = listOf(IconOverride(maps, IconStyleSetting(), image = name)),
+                )
+            val out = ByteArrayOutputStream()
+            SettingsArchive.write(exported, images, out)
+            val archive = assertIs<SettingsArchive.ReadResult.Read>(read(out.toByteArray())).archive
+            val here = Settings(widget = WidgetSettings(id = 3))
+
+            val restored = SettingsArchive.restore(archive, here, images = null)
+
+            assertEquals(WidgetSettings(id = 3, below = true), restored.widget)
+            assertNull(restored.iconOverrides.single().image)
+        }
+
+    @Test
     fun `an import brings the focus apps and schedules but keeps this phone's focus that is on`() {
         val imported =
             FocusSettings(

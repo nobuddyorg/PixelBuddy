@@ -159,19 +159,24 @@ object SettingsArchive {
      * The settings to store for [archive], replacing [current]: the archive's pictures go into [images] (decoded
      * again, so they get this phone's names), apps it refers to wait for their install, and the setup, a focus that
      * is on and the Wi-Fi and place the cartridges saw stay as they are. Overrides whose picture is missing or broken
-     * use the app's icon. Blocking.
+     * use the app's icon, and so do all without [images] (null: nowhere to keep pictures). Blocking. The one place
+     * that knows what belongs to this phone (#176).
      */
     fun restore(
         archive: Archive,
         current: Settings,
-        images: CustomIconStore,
+        images: CustomIconStore?,
     ): Settings {
         val renamed =
-            archive.images
-                .mapNotNull { (name, bytes) ->
-                    val result = images.import(ByteArrayInputStream(bytes))
-                    (result as? CustomIconStore.ImportResult.Imported)?.let { name to it.name }
-                }.toMap()
+            if (images == null) {
+                emptyMap()
+            } else {
+                archive.images
+                    .mapNotNull { (name, bytes) ->
+                        val result = images.import(ByteArrayInputStream(bytes))
+                        (result as? CustomIconStore.ImportResult.Imported)?.let { name to it.name }
+                    }.toMap()
+            }
         val imported = archive.settings
         return imported.copy(
             iconOverrides = imported.iconOverrides.map { it.copy(image = it.image?.let(renamed::get)) },

@@ -1233,20 +1233,7 @@ fun SettingsRoute(
                     pendingImport = null
                     scope.launch {
                         val restored =
-                            withContext(ioDispatcher) {
-                                customIcons?.let { SettingsArchive.restore(archive, current, it) }
-                                    ?: archive.settings.copy(
-                                        iconOverrides = archive.settings.iconOverrides.map { it.copy(image = null) },
-                                        setup = current.setup,
-                                        waitingApps = archive.settings.appKeys,
-                                        focus = archive.settings.focus.withRunning(current.focus),
-                                        cartridges =
-                                            archive.settings.cartridges.copy(
-                                                seenWifi = current.cartridges.seenWifi,
-                                                seenPlace = current.cartridges.seenPlace,
-                                            ),
-                                    )
-                            }
+                            withContext(ioDispatcher) { SettingsArchive.restore(archive, current, customIcons) }
                         onUpdate { now -> restored.copy(setup = now.setup) }
                         onIconsChanged()
                         backupMessage = R.string.backup_imported
