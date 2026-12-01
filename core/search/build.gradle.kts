@@ -28,4 +28,8 @@ pitest {
     threads = 4
     outputFormats = setOf("HTML", "XML")
     timestampedReports = false
+    // A drop fails the nightly run (#174): a little below the scores in November 2026 (92 % of mutations killed,
+    // 100 % of lines covered).
+    mutationThreshold = 88
+    coverageThreshold = 95
 }
