@@ -246,19 +246,6 @@ fun HomeRoute(
         scope.launch { if (settings.gestures.first().searchMostUsed) counts.record(app.key, at) }
     }
 
-    /**
-     * [launch] at once from [from], or after the pause for apps that have one (#98), then from the pause's icon. It
-     * says whether the app opened: only then it counts for the most used apps, at the very end of the gate.
-     */
-    fun afterPause(
-        app: LauncherApp,
-        from: LaunchFrom?,
-        launch: (LaunchFrom?) -> Boolean,
-    ) {
-        val open: (LaunchFrom?) -> Unit = { at -> if (launch(at)) counted(app) }
-        if (app.key in launchPause.apps) pending = PendingLaunch(app, open) else open(from)
-    }
-
     // The minute, for the header and focus mode (#95): only read there, so a new minute doesn't recompose home.
     val now = rememberCurrentTime(clock)
     val zone = { clock?.zone ?: ZoneId.systemDefault() }
@@ -326,34 +313,53 @@ fun HomeRoute(
     val details = world?.takeIf { it.showsDetails }
 
     /**
-     * The one way home opens an app, also one a gesture opens (#96), its shortcuts (#17) and its notification from
-     * its menu (#92): an app a focus pauses (#95) stays shut and says until when, or asks first; then an app whose
-     * daily time is up asks first, if so chosen (#97); then it opens [afterPause]. One question is enough: opened
-     * anyway past the focus ([focusAnswered]), it doesn't ask about its time too. Work apps have no limit: Android
-     * keeps their use apart. [launch] says whether the app opened.
+     * Opens [app] through the launch gate ([LaunchGate], #178), showing what it decides: the focus's toast or question
+     * (#95), the question at the time limit (#97), the pause before opening (#98). [launch] opens it from [from], or
+     * from the pause's icon, and says whether it opened: only then it counts for the most used apps, at the very end
+     * of the gate. "Open anyway" goes through the gate again, [answered].
      */
     fun guarded(
         app: LauncherApp,
         from: LaunchFrom? = null,
-        focusAnswered: Boolean = false,
+        answered: Boolean = false,
         launch: (LaunchFrom?) -> Boolean,
     ) {
-        val focusing = focus
-        if (focusing != null && !focusAnswered && app.key in focusApps) {
-            val until = FocusText.until(focusing.end, now.value.toInstant(), zone(), is24Hour, locale)
-            if (focusSettings?.behavior == FocusBehavior.Ask) {
-                asking = FocusQuestion(app, until) { guarded(app, from, focusAnswered = true, launch) }
-            } else {
+        val step =
+            LaunchGate.decide(
+                app = app,
+                focus = focus,
+                focusApps = focusApps,
+                focusBehavior = focusSettings?.behavior,
+                limit = limits.states[app.key],
+                atLimit = limitSettings.atLimit,
+                pauseApps = launchPause.apps,
+                answered = answered,
+            )
+        val again = { guarded(app, from, answered = true, launch) }
+        val open: (LaunchFrom?) -> Unit = { at -> if (launch(at)) counted(app) }
+        when (step) {
+            is GateStep.Blocked -> {
+                val until = FocusText.until(step.until, now.value.toInstant(), zone(), is24Hour, locale)
                 val message = resources.getString(R.string.home_focus_paused_toast, app.label, until)
                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             }
-            return
-        }
-        val upToday = limits.states[app.key]?.takeIf { app.isMainProfile && it.reached }
-        if (!focusAnswered && upToday != null && limitSettings.atLimit == LimitAction.Ask) {
-            limitAsking = PendingLimit(app, upToday) { afterPause(app, from, launch) }
-        } else {
-            afterPause(app, from, launch)
+
+            is GateStep.AskFocus -> {
+                val until = FocusText.until(step.until, now.value.toInstant(), zone(), is24Hour, locale)
+                asking = FocusQuestion(app, until, again)
+            }
+
+            is GateStep.AskLimit -> {
+                limitAsking = PendingLimit(app, step.state, again)
+            }
+
+            GateStep.Pause -> {
+                pending = PendingLaunch(app, open)
+            }
+
+            GateStep.Open -> {
+                open(from)
+            }
         }
     }
 
