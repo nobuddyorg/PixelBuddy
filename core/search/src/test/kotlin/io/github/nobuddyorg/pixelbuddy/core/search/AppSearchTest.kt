@@ -105,6 +105,12 @@ class AppSearchTest {
     }
 
     @Test
+    fun `keywords are split at commas and trimmed (#181)`() {
+        assertEquals(listOf("wlan", "internet"), AppSearch.keywords(" wlan, internet ,, "))
+        assertEquals(emptyList(), AppSearch.keywords(""))
+    }
+
+    @Test
     fun `a blank query matches nothing`() {
         assertEquals(emptyList(), search(""))
         assertEquals(emptyList(), search("  "))

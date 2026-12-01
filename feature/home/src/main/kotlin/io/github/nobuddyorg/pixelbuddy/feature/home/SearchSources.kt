@@ -130,7 +130,7 @@ private fun rememberSettingsPages(sources: SearchSources): List<SearchablePage> 
             SearchablePage(
                 id = "pixelbuddy",
                 label = resources.getString(R.string.page_pixelbuddy),
-                keywords = keywordList(resources.getString(R.string.page_pixelbuddy_keywords)),
+                keywords = AppSearch.keywords(resources.getString(R.string.page_pixelbuddy_keywords)),
                 icon = ownIcon,
                 open = sources.onOpenSettings,
             )
@@ -139,7 +139,7 @@ private fun rememberSettingsPages(sources: SearchSources): List<SearchablePage> 
                 SearchablePage(
                     id = page.action,
                     label = resources.getString(page.label),
-                    keywords = keywordList(resources.getString(page.keywords)),
+                    keywords = AppSearch.keywords(resources.getString(page.keywords)),
                     icon = systemIcon,
                     open = { sources.openIntent(Intent(page.action)) },
                 )

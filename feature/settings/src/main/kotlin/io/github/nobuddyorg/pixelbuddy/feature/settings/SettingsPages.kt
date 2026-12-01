@@ -160,12 +160,7 @@ internal fun ClockPage(
     update: Update,
     onAction: (SettingsAction) -> Unit,
 ) {
-    val is24Hour =
-        when (appearance.clockFormat) {
-            ClockFormat.System -> systemIs24Hour
-            ClockFormat.TwelveHour -> false
-            ClockFormat.TwentyFourHour -> true
-        }
+    val is24Hour = appearance.clockFormat.is24Hour(systemIs24Hour)
     val look = appearance.look
     val advanced = appearance.advanced
     SectionHeader(stringResource(R.string.preview))

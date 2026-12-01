@@ -375,11 +375,7 @@ internal fun searchItems(
 /** The comma-separated words of [keywords]. */
 private fun Resources.keywords(
     @StringRes keywords: Int,
-): List<String> =
-    getString(keywords)
-        .split(',')
-        .map { it.trim() }
-        .filter { it.isNotEmpty() }
+): List<String> = AppSearch.keywords(getString(keywords))
 
 /**
  * [items] matching [query] like apps do on home (accents, word starts, initials), best first; nothing for a blank

@@ -3,6 +3,7 @@ package io.github.nobuddyorg.pixelbuddy.feature.home
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.contacts.Contact
+import io.github.nobuddyorg.pixelbuddy.core.search.AppSearch
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
@@ -40,20 +41,14 @@ class SearchRankingTest {
     fun `pages are found by label or keyword, highlighted only on the label`() {
         val pages = listOf("Wi-Fi" to "wlan, internet", "Bluetooth" to "headphones")
 
-        val byLabel = searchWithAliases(pages, "wi", { it.first }, { keywordList(it.second) })
-        val byKeyword = searchWithAliases(pages, "wlan", { it.first }, { keywordList(it.second) })
-        val both = searchWithAliases(pages, "i", { it.first }, { keywordList(it.second) })
+        val byLabel = searchWithAliases(pages, "wi", { it.first }, { AppSearch.keywords(it.second) })
+        val byKeyword = searchWithAliases(pages, "wlan", { it.first }, { AppSearch.keywords(it.second) })
+        val both = searchWithAliases(pages, "i", { it.first }, { AppSearch.keywords(it.second) })
 
         assertEquals(listOf("Wi-Fi" to listOf(0..1)), byLabel.map { it.first.first to it.second })
         assertEquals(listOf("Wi-Fi" to emptyList<IntRange>()), byKeyword.map { it.first.first to it.second })
         // Each page once, even if label and keywords match.
         assertEquals(both.map { it.first }.distinct(), both.map { it.first })
-    }
-
-    @Test
-    fun `keywords are split at commas and trimmed`() {
-        assertEquals(listOf("wlan", "internet"), keywordList(" wlan, internet ,, "))
-        assertEquals(emptyList(), keywordList(""))
     }
 
     @Test

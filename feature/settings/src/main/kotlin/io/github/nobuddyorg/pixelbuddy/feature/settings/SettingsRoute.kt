@@ -76,6 +76,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.usage.AppUsage
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.HomeWidgets
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetBinding
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.startFirstAvailable
 import io.github.nobuddyorg.pixelbuddy.core.weather.isFahrenheit
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -954,7 +955,7 @@ fun SettingsRoute(
                     }
 
                     SettingsAction.OpenAppInfo -> {
-                        context.startSafely(
+                        context.startFirstAvailable(
                             Intent(
                                 AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS,
                                 Uri.fromParts("package", context.packageName, null),
@@ -1066,7 +1067,10 @@ fun SettingsRoute(
                     SettingsAction.OpenNfcSettings -> {
                         // Some phones have no page of NFC's own: then the one it is on.
                         cartridgeTags?.let {
-                            context.startSafely(it.settingsIntent(), Intent(AndroidSettings.ACTION_WIRELESS_SETTINGS))
+                            context.startFirstAvailable(
+                                it.settingsIntent(),
+                                Intent(AndroidSettings.ACTION_WIRELESS_SETTINGS),
+                            )
                         }
                     }
 
@@ -1074,7 +1078,7 @@ fun SettingsRoute(
                         // Some phones have no page for it: then NFC's own, or the one NFC is on.
                         cartridgeTags?.let { tags ->
                             tags.allowIntent()?.let {
-                                context.startSafely(
+                                context.startFirstAvailable(
                                     it,
                                     tags.settingsIntent(),
                                     Intent(AndroidSettings.ACTION_WIRELESS_SETTINGS),
@@ -1099,7 +1103,7 @@ fun SettingsRoute(
                     }
 
                     SettingsAction.OpenLocationSettings -> {
-                        context.startSafely(Intent(AndroidSettings.ACTION_LOCATION_SOURCE_SETTINGS))
+                        context.startFirstAvailable(Intent(AndroidSettings.ACTION_LOCATION_SOURCE_SETTINGS))
                     }
 
                     is SettingsAction.StartFocus -> {
@@ -1163,7 +1167,7 @@ fun SettingsRoute(
                 onAgree = {
                     disclosure = null
                     when (shown) {
-                        Disclosure.LockService -> screenLock?.let { context.startSafely(it.settingsIntent()) }
+                        Disclosure.LockService -> screenLock?.let { context.startFirstAvailable(it.settingsIntent()) }
                         Disclosure.NotificationAccess -> appNotifications?.let { context.openNotificationAccess(it) }
                         Disclosure.UsageAccess, Disclosure.WorldUsageAccess -> appUsage?.let(context::openUsageAccess)
                         Disclosure.CartridgeWifi -> cartridgeWifi.agreed()
@@ -1340,31 +1344,19 @@ private fun Context.readAsset(path: String): String? =
 
 private fun Context.openWebPage(url: String) {
     // No browser: nothing to open.
-    startSafely(Intent(Intent.ACTION_VIEW, url.toUri()))
-}
-
-/** Starts the first of [intents] that something can open; nothing if none can. */
-private fun Context.startSafely(vararg intents: Intent) {
-    for (intent in intents) {
-        try {
-            startActivity(intent)
-            return
-        } catch (_: ActivityNotFoundException) {
-            // Nothing can open it: try the next one.
-        }
-    }
+    startFirstAvailable(Intent(Intent.ACTION_VIEW, url.toUri()))
 }
 
 /** Android's page for PixelBuddy's notification access, or else the list of all apps with it (some phones, #100). */
 private fun Context.openNotificationAccess(notifications: AppNotifications) =
-    startSafely(
+    startFirstAvailable(
         notifications.settingsIntent(),
         Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
     )
 
 /** Android's usage access page for PixelBuddy, or else the list of all apps with it (#97, like #100). */
 private fun Context.openUsageAccess(usage: AppUsage) =
-    startSafely(usage.settingsIntent(), Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS))
+    startFirstAvailable(usage.settingsIntent(), Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS))
 
 /** Opens the system share sheet. Only ever called from the user's tap on "Share". */
 private fun Context.shareCrashReport(text: String) {
