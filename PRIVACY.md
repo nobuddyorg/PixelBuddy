@@ -151,7 +151,8 @@ and Android asks you for the calendar permission at that moment.
 ### Last started app (optional)
 
 To show the last started app on home (Settings → Clock & typography), PixelBuddy keeps which app you started last,
-one app only, on the phone. It isn't backed up, exported or sent anywhere.
+one app only, on the phone, and only while that option is on: turning it off deletes it. It isn't backed up, exported
+or sent anywhere.
 
 ### Pixel pet (optional)
 

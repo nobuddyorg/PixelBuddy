@@ -137,8 +137,24 @@ class AppRepository(
         options: Bundle? = null,
     ): LaunchResult =
         attempt { source.start(app.component, app.user, sourceBounds, options) }.also { result ->
-            if (result is LaunchResult.Launched) history.record(app.key)
+            if (result is LaunchResult.Launched && keepsLastApp) history.record(app.key)
         }
+
+    /** Whether home shows the last app, so it is kept (#160); see [keepLastAppWhile]. */
+    @Volatile
+    private var keepsLastApp = true
+
+    /**
+     * Keeps the last started app only while [shown] says home shows it, and forgets it whenever [shown] turns false,
+     * however that happens (the settings, an import), so nothing is written to the phone for an option that is off
+     * (#160). Runs as long as [shown] does.
+     */
+    suspend fun keepLastAppWhile(shown: Flow<Boolean>) {
+        shown.distinctUntilChanged().collect { on ->
+            keepsLastApp = on
+            if (!on) history.clear()
+        }
+    }
 
     /** Opens the system's app info screen for [app]. */
     fun openDetails(
