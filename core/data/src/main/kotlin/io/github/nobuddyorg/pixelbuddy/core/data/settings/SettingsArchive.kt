@@ -68,19 +68,24 @@ object SettingsArchive {
         ) : ReadResult
     }
 
-    /** Writes [settings] and the pictures they use from [images] to [output] (left open). Blocking. */
+    /**
+     * Writes [settings] and the pictures they use from [images] to [output] (left open). Blocking. Without the Wi-Fi
+     * and the place the phone was last at (#162): they belong to this phone, an import keeps its own, and a shared
+     * file mustn't tell where it was.
+     */
     fun write(
         settings: Settings,
         images: CustomIconStore,
         output: OutputStream,
     ) {
+        val exported =
+            settings.copy(
+                version = SettingsSchema.CURRENT_VERSION,
+                cartridges = settings.cartridges.copy(seenWifi = null, seenPlace = null),
+            )
         val zip = ZipOutputStream(output)
         zip.putNextEntry(ZipEntry(SETTINGS_ENTRY))
-        zip.write(
-            SettingsSerializer.json
-                .encodeToString(Settings.serializer(), settings.copy(version = SettingsSchema.CURRENT_VERSION))
-                .encodeToByteArray(),
-        )
+        zip.write(SettingsSerializer.json.encodeToString(Settings.serializer(), exported).encodeToByteArray())
         zip.closeEntry()
         for (name in settings.iconImages.sorted()) {
             val bytes = images.bytes(name) ?: continue

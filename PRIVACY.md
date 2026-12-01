@@ -14,7 +14,9 @@ PixelBuddy is a launcher. It shows your apps and starts them; it does not collec
   chose a pause for, your time limits, focus mode's apps and schedules, the pixel world's choices (with the pixel pet's
   colour and name) and icon styles are
   stored in the app's private storage. Android's backup may include the settings and the pictures you chose as app icons
-  (not caches) if you have device backup turned on. The counts behind the most used apps in the search are never backed
+  (not caches) if you have device backup turned on. The settings hold your weather place and your cartridges' Wi-Fi
+  names and places, so they go to the cloud only end-to-end encrypted: not from a phone without a screen lock. A
+  transfer to a new phone works either way. The counts behind the most used apps in the search are never backed
   up or exported (see below).
 - **Suggested app groups** come from the category each app declares about itself (or the store that installed it
   gave it), which Android tells a launcher along with the app. It is read on the phone, never stored or sent, and
@@ -24,7 +26,7 @@ PixelBuddy is a launcher. It shows your apps and starts them; it does not collec
   deleted when you reset that icon or remove the app.
 - **Exported settings** (Settings → Back up & move) go only where you save them with the system file picker. The
   file holds all settings, including your weather place and your cartridges with the Wi-Fi names and places you gave
-  them, and the pictures you chose as app icons. Importing a file replaces your settings only after you confirm.
+  them, and the pictures you chose as app icons; not which of those Wi-Fis or places the phone was last at. Importing a file replaces your settings only after you confirm.
 - **Google Drive** (Settings → Back up & move, when the Drive app is installed) is that same file picker, so
   PixelBuddy gets no access to your Drive or Google account: the Drive app stores the file you save there. To open
   the picker in Drive next time, PixelBuddy remembers on the phone where the last file in Drive was (not backed up
