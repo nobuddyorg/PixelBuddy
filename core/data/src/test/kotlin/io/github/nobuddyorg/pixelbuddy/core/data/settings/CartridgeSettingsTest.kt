@@ -2,6 +2,7 @@ package io.github.nobuddyorg.pixelbuddy.core.data.settings
 
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import kotlinx.serialization.descriptors.SerialDescriptor
 import org.junit.Test
 import java.util.Random
 import kotlin.test.assertEquals
@@ -11,6 +12,66 @@ import kotlin.test.assertTrue
 
 /** Cartridges (#102): what they hold and how they are kept. */
 class CartridgeSettingsTest {
+    /**
+     * Every part of the look a cartridge could bring (#177): each of [Appearance]'s settings, and those of its
+     * [AdvancedLook], is part of [CartridgeLook] or named here as not part of a look, so a new one needs a decision.
+     */
+    private val notALookPart =
+        setOf(
+            // The clock, the sizes and the rows fit the hand and the phone, not a time of day.
+            "clockFormat",
+            "clockShadow",
+            "clockPosition",
+            "clockSize",
+            "textSize",
+            "iconSize",
+            "infoSize",
+            "favoriteLabels",
+            "lastApp",
+            "lastAppOutline",
+            "lastAppOutlineShape",
+            "railSize",
+            "railOnlyWhileTouched",
+            "railOnlyLettersWithApps",
+            // The wallpaper is the phone's.
+            "wallpaperSync",
+            // Holds the advanced look's parts, checked one by one.
+            "advanced",
+            "advanced.clockHeightDp",
+            "advanced.textSp",
+            "advanced.infoSp",
+            "advanced.iconDp",
+            "advanced.railSp",
+            "advanced.sideMarginDp",
+            "advanced.rowGapDp",
+            "advanced.iconGapDp",
+            "advanced.headerTopDp",
+            "advanced.headerBottomDp",
+        )
+
+    private fun names(descriptor: SerialDescriptor) = (0 until descriptor.elementsCount).map(descriptor::getElementName)
+
+    @Test
+    fun `every setting of the look is a part of a cartridge's look or said not to be one (#177)`() {
+        val appearance = names(Appearance.serializer().descriptor)
+        val advanced = names(AdvancedLook.serializer().descriptor)
+        val look = names(CartridgeLook.serializer().descriptor).toSet()
+
+        val undecided =
+            (appearance + advanced.map { "advanced.$it" })
+                .filter { it !in notALookPart && it.removePrefix("advanced.") !in look }
+        assertEquals(emptyList(), undecided, "add them to CartridgeLook, or to notALookPart")
+        // And the look has nothing else, nor anything named as not part of it.
+        assertEquals(look, look.filter { it in appearance || it in advanced }.toSet())
+        assertTrue(notALookPart.none { it.removePrefix("advanced.") in look })
+    }
+
+    @Test
+    fun `a cartridge's look starts with the defaults of the appearance (#177)`() {
+        assertEquals(CartridgeLook.of(Appearance()), CartridgeLook())
+        assertEquals(Appearance(), CartridgeLook().applyTo(Appearance()))
+    }
+
     private fun key(name: String) = AppKey("pkg.$name", "pkg.$name.Main", 0)
 
     private val maps = key("maps")
