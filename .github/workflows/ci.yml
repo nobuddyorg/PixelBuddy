@@ -16,7 +16,9 @@ jobs:
   build:
     name: Build, lint and test
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 45 like the emulator jobs: with a fresh test process per class (#147) the build needs 16-20 min on a fast runner
+    # and ran past 28 on slower ones (#185).
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
@@ -62,8 +64,10 @@ jobs:
 
   # Emulator smoke tests (#15): as the home app it lists apps, starts one and opens its settings; Google's
   # Accessibility Test Framework checks the settings screens.
+  # Each Android version runs at a common screen size (#184): the layout test checks home between the real system
+  # bars, and the screenshots land in the reports artifact.
   emulator:
-    name: Emulator tests (API ${{ matrix.api }})
+    name: Emulator tests (API ${{ matrix.api }}, ${{ matrix.screen }})
     # After the build: no emulator time on a broken build, and fewer downloads at once (Maven Central rate-limits).
     needs: build
     runs-on: ubuntu-latest
@@ -74,13 +78,25 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # 360 × 800 dp, the most common Android screen: HD+ phones such as most of Samsung's Galaxy A.
           - api: 29
             image: "29"
+            screen: 360x800 dp
+            size: 720x1600
+            density: 320
+          # The Pixel 6 profile as it is: 411 × 914 dp.
           - api: 33
             image: "33"
+            screen: 411x914 dp
+            size: 1080x2400
+            density: 420
+          # 384 × 832 dp: Samsung's Full HD+ phones (e.g. Galaxy A17/A36/A56) at the default screen zoom.
           # Android 17 is "37.0" in the SDK (platform and system image).
           - api: "37.0"
             image: "37.0"
+            screen: 384x832 dp
+            size: 1080x2340
+            density: 450
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -108,7 +124,10 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: ./gradlew :app:connectedGithubDebugAndroidTest
+          script: |
+            adb shell wm size ${{ matrix.size }}
+            adb shell wm density ${{ matrix.density }}
+            ./gradlew :app:connectedGithubDebugAndroidTest
 
       - name: Show failed tests
         if: ${{ failure() }}
@@ -124,7 +143,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: emulator-api-${{ matrix.api }}
-          path: app/build/reports/androidTests/
+          path: |
+            app/build/reports/androidTests/
+            app/build/outputs/connected_android_test_additional_output/
           retention-days: 14
           if-no-files-found: ignore
 

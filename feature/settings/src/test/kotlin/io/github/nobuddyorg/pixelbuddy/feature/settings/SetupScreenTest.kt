@@ -289,6 +289,26 @@ class SetupScreenTest {
         compose.onRoot().captureRoboImage("Setup_favorites.png")
     }
 
+    // The most common Android screen (360 × 800 dp, e.g. a Galaxy A with an HD+ screen): the first step's button shows
+    // without scrolling.
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-xhdpi")
+    fun `screenshot home app on the most common screen`() {
+        show()
+        compose.onNodeWithText("► Make PixelBuddy the home app").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("Setup_home_app_360x800.png")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-xhdpi")
+    fun `screenshot favorites on the most common screen`() {
+        settings.value = Settings(setup = SetupStep.Favorites, favorites = listOf(apps[1].key, apps[0].key))
+        show()
+        compose.onNodeWithText("Picked: 2").assertIsDisplayed()
+        compose.onNodeWithText("► Next").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("Setup_favorites_360x800.png")
+    }
+
     @Test
     fun `screenshot weather`() {
         settings.value = Settings(setup = SetupStep.Weather)
