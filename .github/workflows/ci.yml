@@ -37,6 +37,10 @@ jobs:
       - name: Test the CI check scripts
         run: python3 -m unittest discover -s scripts
 
+      # Every aapt2 version with its Linux, macOS and Windows jar, so builds verify on all three (#168).
+      - name: aapt2 checksums for every platform
+        run: scripts/aapt2-checksums.py --check gradle/verification-metadata.xml
+
       # The Google Play listing texts (#75) within Play's limits.
       - name: Store listing
         run: scripts/check-listing.py fastlane/metadata/android

@@ -40,7 +40,7 @@ change is one focused pull request with green CI, following [docs/PLAN.md](docs/
 | Frame timing (#55: scrolling all apps, dragging the rail, typing a search, opening an app's menu; #81: idle home and dragging the rail with the moving sky on, animations switched on for these two; CI budget per test in `.github/frame-budget.json`, the 90th percentile of CPU time per frame scaled by the Settings startup) | Runs with the startup benchmark; `scripts/check-frames.py baseline-profile/build/outputs/connected_android_test_additional_output build/reference-startup.txt`. On a phone: `./gradlew :baseline-profile:connectedBenchmarkReleaseAndroidTest` and read `frameOverrunMs` (negative is good: time to spare per frame) |
 | Memory (#56: heap and anonymous RSS while home starts and shows every app; CI limits in kB in `.github/memory-budget.json`) | Runs with the startup benchmark; `scripts/check-memory.py baseline-profile/build/outputs/connected_android_test_additional_output` |
 | Memory leaks | Debug builds include LeakCanary (a "Leaks" app appears next to the debug build) and the emulator tests fail on a leak; release builds don't include it |
-| CI check scripts (benchmarks, store listing) | `python3 -m unittest discover -s scripts` |
+| CI check scripts (benchmarks, store listing, aapt2 checksums) | `python3 -m unittest discover -s scripts` |
 | Store listing limits (#75: Google Play's title, short and full description) | `scripts/check-listing.py fastlane/metadata/android` |
 | Mutation tests (nightly in CI) | `./gradlew :core:pixel-engine:pitest :core:search:pitest` → `core/<module>/build/reports/pitest/index.html` |
 | README screenshots (#71: real apps on an emulator with the Play Store image) | Actions → *README screenshots* → run on a branch; it commits `docs/screenshots/`. Locally on an emulator: `./gradlew :app:connectedGithubDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.nobuddyorg.pixelbuddy.ReadmeScreenshots -Pandroid.testInstrumentationRunnerArguments.readmeScreenshots=true`, then `adb pull /data/local/tmp/readme-screenshots` |
@@ -76,8 +76,9 @@ Reference screenshots are recorded on Linux, like CI. Rendering on macOS or Wind
   ./gradlew --no-configuration-cache --write-verification-metadata sha256 spotlessCheck build :app:lintPlayDebug :app:bundlePlayRelease :koverVerifyUnit :core:pixel-engine:pitest :core:search:pitest
   ```
 
-  Review the diff: only the expected artifacts should change. When AGP changes, keep the macOS and Windows `aapt2`
-  entries (Gradle only records the one for your OS).
+  Review the diff: only the expected artifacts should change. Gradle only records the `aapt2` jar of your OS: when AGP
+  changes, run `scripts/aapt2-checksums.py gradle/verification-metadata.xml` to add the other platforms' from Google
+  Maven (CI fails without them, #168).
 - Dependabot opens weekly update PRs. For Gradle updates, a workflow regenerates the checksums and pushes them to
   the Dependabot branch; review that commit like any other change.
 

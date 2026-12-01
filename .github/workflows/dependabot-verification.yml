@@ -48,6 +48,10 @@ jobs:
           spotlessCheck build :app:lintPlayDebug :app:bundlePlayRelease :koverVerifyUnit :core:pixel-engine:pitest
           || echo "::warning::Build failed; checksums were still written for everything that resolved."
 
+      # Gradle records only the Linux aapt2; macOS and Windows builds need theirs too (#168).
+      - name: Add the other platforms' aapt2
+        run: scripts/aapt2-checksums.py gradle/verification-metadata.xml
+
       - name: Check for changes
         id: diff
         run: |
