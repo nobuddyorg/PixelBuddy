@@ -89,15 +89,25 @@ data class Settings(
 
     fun withoutFavorite(app: AppKey): Settings = copy(favorites = favorites - app)
 
-    /** Moves favorite [app] by [offset] places (negative: up), clamped to the list. */
+    /**
+     * Moves favorite [app] by [offset] places (negative: up), clamped to the list, counted in the favorites [shown]
+     * (#148): the stored list can hold apps home doesn't show (not installed yet, disabled, hidden by a focus), so
+     * [app] goes right before (up) or after (down) the shown favorite it moves past.
+     */
     fun withFavoriteMoved(
         app: AppKey,
         offset: Int,
+        shown: List<AppKey> = favorites,
     ): Settings {
-        val from = favorites.indexOf(app)
+        if (app !in favorites) return this
+        val from = shown.indexOf(app)
         if (from < 0) return this
-        val to = (from + offset).coerceIn(0, favorites.lastIndex)
-        return copy(favorites = favorites.toMutableList().apply { add(to, removeAt(from)) })
+        val to = (from + offset).coerceIn(0, shown.lastIndex)
+        val neighbour = shown[to]
+        if (to == from || neighbour !in favorites) return this
+        val moved = favorites - app
+        val at = moved.indexOf(neighbour) + if (to > from) 1 else 0
+        return copy(favorites = moved.toMutableList().apply { add(at, app) })
     }
 
     /** Hides [app] from home; a hidden app is no favorite, but keeps its group (#91), for when it shows again. */

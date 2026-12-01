@@ -83,6 +83,45 @@ class SettingsRepositoryTest {
         }
 
     @Test
+    fun `moves count in the favorites home shows, not in the stored ones (#148)`() =
+        runTest {
+            val job = Job()
+            val settings = open(job)
+            val waiting = key("waiting")
+            // Stored [maps, waiting, bahn]; home shows [maps, bahn] while "waiting" isn't installed.
+            listOf(maps, waiting, bahn).forEach { settings.addFavorite(it) }
+            val shown = listOf(maps, bahn)
+
+            settings.moveFavorite(bahn, -1, shown)
+            assertEquals(listOf(bahn, maps), settings.favorites.first().filter { it in shown })
+            settings.moveFavorite(bahn, 1, listOf(bahn, maps))
+            assertEquals(listOf(maps, bahn), settings.favorites.first().filter { it in shown })
+            assertEquals(3, settings.favorites.first().size)
+            job.cancel()
+        }
+
+    @Test
+    fun `dragging past hidden favorites lands next to the shown one it passed (#148)`() =
+        runTest {
+            val job = Job()
+            val settings = open(job)
+            val hidden1 = key("hidden1")
+            val hidden2 = key("hidden2")
+            listOf(maps, hidden1, bahn, hidden2, zug).forEach { settings.addFavorite(it) }
+
+            // A drag of zug from the third shown place to the first.
+            settings.moveFavorite(zug, -2, listOf(maps, bahn, zug))
+            assertEquals(listOf(zug, maps, hidden1, bahn, hidden2), settings.favorites.first())
+            // And of zug back to the end.
+            settings.moveFavorite(zug, 2, listOf(zug, maps, bahn))
+            assertEquals(listOf(maps, hidden1, bahn, zug, hidden2), settings.favorites.first())
+            // An app home doesn't show stays where it is.
+            settings.moveFavorite(hidden1, 1, listOf(maps, bahn, zug))
+            assertEquals(listOf(maps, hidden1, bahn, zug, hidden2), settings.favorites.first())
+            job.cancel()
+        }
+
+    @Test
     fun `hiding removes the favorite and unhiding brings the app back`() =
         runTest {
             val job = Job()

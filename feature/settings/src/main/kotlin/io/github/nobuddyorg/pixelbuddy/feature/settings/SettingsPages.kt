@@ -363,20 +363,22 @@ internal fun AppsPage(
     if (favorites.isEmpty()) {
         BasicText(stringResource(R.string.favorites_empty), style = BodyStyle)
     }
+    // The stored favorites can hold apps not shown here (#148): moves count in the shown ones.
+    val shownKeys = favorites.map { it.key }
     favorites.forEachIndexed { index, app ->
         val label = app.displayLabel()
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 56.dp)) {
             BasicText(label, style = BodyStyle, maxLines = 1, modifier = Modifier.weight(1f))
             if (index > 0) {
                 IconButton("▲", stringResource(R.string.favorite_up, label)) {
-                    update { it.withFavoriteMoved(app.key, -1) }
+                    update { it.withFavoriteMoved(app.key, -1, shownKeys) }
                 }
             } else {
                 Spacer(Modifier.size(48.dp))
             }
             if (index < favorites.lastIndex) {
                 IconButton("▼", stringResource(R.string.favorite_down, label)) {
-                    update { it.withFavoriteMoved(app.key, 1) }
+                    update { it.withFavoriteMoved(app.key, 1, shownKeys) }
                 }
             } else {
                 Spacer(Modifier.size(48.dp))
