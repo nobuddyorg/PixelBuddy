@@ -149,9 +149,10 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  # Cold startup with a freshly generated baseline profile, against the system Settings app's cold startup on the
-  # same emulator and .github/startup-budget-ratio (#15); frame timing against .github/frame-budget.json (#55);
-  # memory against .github/memory-budget.json (#56).
+  # Cold startup with the committed baseline profile, the one releases ship (#167), against the system Settings app's
+  # cold startup on the same emulator and .github/startup-budget-ratio (#15); frame timing against
+  # .github/frame-budget.json (#55); memory against .github/memory-budget.json (#56). Then a fresh profile is
+  # generated for the artifact, to commit when the app changed (docs/RELEASING.md).
   startup:
     name: Startup benchmark
     needs: build
@@ -177,7 +178,7 @@ jobs:
       - name: Build the app and the benchmark
         run: ./gradlew :app:assembleGithubNonMinifiedRelease :app:assembleGithubBenchmarkRelease :baseline-profile:assemble
 
-      - name: Generate the baseline profile and measure startup
+      - name: Measure startup and generate a fresh baseline profile
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 33
@@ -185,11 +186,17 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          # An emulator is no phone; the budget is a ratio to Settings measured on this same emulator.
+          # An emulator is no phone; the budget is a ratio to Settings measured on this same emulator. The benchmark
+          # first, with the committed profile; the fresh one overwrites it afterwards, only for the artifact.
           script: |
-            ./gradlew :app:generateGithubReleaseBaselineProfile -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
             ./gradlew :baseline-profile:connectedBenchmarkReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
             scripts/reference-startup.sh build/reference-startup.txt
+            ./gradlew :app:generateBaselineProfile -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
+
+      # How far the committed profile is from a fresh one; commit the artifact's when the app changed a lot.
+      - name: Compare the baseline profile
+        if: ${{ success() || failure() }}
+        run: git diff --stat -- app/src/main/generated/baselineProfiles/baseline-prof.txt
 
       - name: Startup budget
         run: scripts/check-startup.py baseline-profile/build/outputs/connected_android_test_additional_output build/reference-startup.txt
@@ -210,7 +217,7 @@ jobs:
         with:
           name: startup
           path: |
-            app/src/githubRelease/generated/baselineProfiles/
+            app/src/main/generated/baselineProfiles/baseline-prof.txt
             baseline-profile/build/outputs/connected_android_test_additional_output/**/*.json
             build/reference-startup.txt
           retention-days: 14

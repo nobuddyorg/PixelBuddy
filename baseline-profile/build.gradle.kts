@@ -1,7 +1,7 @@
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
 // Startup benchmark and baseline profile for :app (#15). Runs on a device or emulator (API 33+ without root):
-//   ./gradlew :app:generateGithubReleaseBaselineProfile               writes app/src/githubRelease/generated/baselineProfiles
+//   ./gradlew :app:generateBaselineProfile                            writes app/src/main/generated/baselineProfiles
 //   ./gradlew :baseline-profile:connectedBenchmarkReleaseAndroidTest  measures cold startup
 plugins {
     alias(libs.plugins.android.test)

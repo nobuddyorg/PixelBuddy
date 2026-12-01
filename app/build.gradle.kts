@@ -1,7 +1,7 @@
 plugins {
     alias(libs.plugins.pixelbuddy.android.application)
     alias(libs.plugins.pixelbuddy.android.compose)
-    // Ships the baseline profile from :baseline-profile in release APKs (#15).
+    // Ships the baseline profile from :baseline-profile in release APKs and bundles (#15, #167).
     alias(libs.plugins.androidx.baselineprofile)
 }
 
@@ -49,6 +49,13 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
+}
+
+// The baseline profile (#15) is generated on a device into src/main/generated/baselineProfiles and committed there
+// (#167), so both flavours ship it, also when built without a device (the release workflow); see docs/RELEASING.md.
+baselineProfile {
+    mergeIntoMain = true
+    saveInSrc = true
 }
 
 androidComponents {
