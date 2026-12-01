@@ -55,20 +55,24 @@ class CrashReportingTest {
 
     @Test
     fun `a new install shows the setup and skipping it shows home`() {
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("► Skip setup").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(
+            START_MILLIS,
+        ) { compose.onAllNodesWithText("► Skip setup").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("► Skip setup").performClick()
 
         val home = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Home screen")
-        compose.waitUntil(5_000) { compose.onAllNodes(home).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(START_MILLIS) { compose.onAllNodes(home).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
     fun `long press on home opens the settings`() {
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("► Skip setup").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(
+            START_MILLIS,
+        ) { compose.onAllNodesWithText("► Skip setup").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("► Skip setup").performClick()
         // Home shows once the setup is stored as done.
         val home = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Home screen")
-        compose.waitUntil(5_000) { compose.onAllNodes(home).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(START_MILLIS) { compose.onAllNodes(home).fetchSemanticsNodes().isNotEmpty() }
         compose.onRoot().performTouchInput { longClick() }
 
         val started = generateSequence { shadowOf(app).nextStartedActivity }.toList()
@@ -83,3 +87,9 @@ class CrashReportingTest {
         assertTrue(Intent(app, SettingsActivity::class.java).resolveActivity(app.packageManager) != null)
     }
 }
+
+/**
+ * How long the app may take to show its first screen: each test class starts in a fresh JVM, and on a busy CI runner
+ * the first Robolectric activity took longer than 5 s now and then.
+ */
+private const val START_MILLIS = 20_000L
