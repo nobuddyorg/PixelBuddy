@@ -96,6 +96,15 @@ class AppSearchTest {
     }
 
     @Test
+    fun `one Chinese or Japanese character is enough inside a label, one Latin letter isn't (#152)`() {
+        val chinese = AppSearch.match("微信", "信")
+        assertEquals(MatchKind.Contains, chinese?.kind)
+        assertEquals(listOf(1..1), chinese?.ranges)
+        assertEquals(MatchKind.Contains, AppSearch.match("ポケモンGO", "モ")?.kind)
+        assertNull(AppSearch.match("Firefox", "e"))
+    }
+
+    @Test
     fun `a blank query matches nothing`() {
         assertEquals(emptyList(), search(""))
         assertEquals(emptyList(), search("  "))

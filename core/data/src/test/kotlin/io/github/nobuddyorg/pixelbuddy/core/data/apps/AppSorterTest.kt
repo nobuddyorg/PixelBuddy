@@ -43,6 +43,24 @@ class AppSorterTest {
     }
 
     @Test
+    fun `in Turkish, apps starting with i are under I (#152)`() {
+        val turkish = AppSorter(Locale.forLanguageTag("tr-TR"))
+
+        listOf("imo", "iFood", "iHeartRadio", "İnstagram", "ılık").forEach {
+            assertEquals("I", turkish.sectionOf(it), "label '$it'")
+        }
+    }
+
+    @Test
+    fun `letters without a decomposition are folded like the search folds them (#152)`() {
+        assertEquals("O", german.sectionOf("Ørsted"))
+        assertEquals("L", german.sectionOf("Łódź"))
+        assertEquals("A", german.sectionOf("Æble"))
+        assertEquals("O", german.sectionOf("Œuvre"))
+        assertEquals("D", german.sectionOf("Đakovo"))
+    }
+
+    @Test
     fun `leading spaces are ignored for the section`() {
         assertEquals("M", german.sectionOf("  Maps"))
     }
