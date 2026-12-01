@@ -21,8 +21,11 @@ import kotlin.math.roundToInt
  * Everything the user sets, stored as one versioned JSON file (see [SettingsSerializer]).
  *
  * Compatibility rules: every property has a default, so a field added later reads from older files without a
- * migration. Renaming or removing a property, or changing its meaning, needs a [SettingsSchema] step and a new
- * [SettingsSchema.CURRENT_VERSION].
+ * migration. Renaming or removing a property or an enum constant, or changing its type or meaning, needs a
+ * [SettingsSchema] step and a new [SettingsSchema.CURRENT_VERSION]: the names are the file's keys and values, and the
+ * file ignores unknown keys and coerces unknown values, so a plain rename silently resets users' settings.
+ * SettingsFormatTest enforces this (#175) against fixtures in core/data/src/test/resources/settings: append a new
+ * property or constant to `schema-v1.txt` (never change a line there), and never edit `v1.json`.
  */
 @Serializable
 data class Settings(
