@@ -176,6 +176,42 @@ class MediaSessionsTest {
         }
 
     @Test
+    fun `album art that arrives after the title shows (#150)`() =
+        runTest {
+            val controller = player("org.example.music", "Chiptune", PlaybackState.STATE_PLAYING)
+
+            media.nowPlaying().test {
+                assertNull(assertNotNull(awaitItem()).art)
+                val art = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
+                val track = metadata("Chiptune").putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art).build()
+                shadowOf(controller).setMetadata(track)
+                shadowOf(controller).executeOnMetadataChanged(track)
+                idle()
+                assertEquals(art, assertNotNull(awaitItem()).art)
+            }
+        }
+
+    @Test
+    fun `state updates keep the metadata the session handed over, so they aren't a new track (#150)`() =
+        runTest {
+            val art = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
+            val controller =
+                player("org.example.music", "Chiptune", PlaybackState.STATE_PLAYING, actions = 0, art = art)
+
+            media.nowPlaying().test {
+                assertEquals(art, assertNotNull(awaitItem()).art)
+                // Android unparcels the metadata anew, with a new bitmap, each time a controller is asked for it.
+                val copy = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
+                shadowOf(controller).setMetadata(
+                    metadata("Chiptune").putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, copy).build(),
+                )
+                controller.changeState(state(PlaybackState.STATE_PLAYING, updateTime = SystemClock.elapsedRealtime()))
+                controller.changeState(state(PlaybackState.STATE_BUFFERING))
+                expectNoEvents()
+            }
+        }
+
+    @Test
     fun `stopped, empty and failed sessions don't show`() =
         runTest {
             player("org.example.stopped", "Chiptune", PlaybackState.STATE_STOPPED)

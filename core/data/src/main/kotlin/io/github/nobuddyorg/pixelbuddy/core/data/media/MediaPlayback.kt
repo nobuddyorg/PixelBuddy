@@ -12,7 +12,10 @@ data class NowPlaying(
     val playing: Boolean,
     val canSkipPrevious: Boolean,
     val canSkipNext: Boolean,
-    /** The album art as the app provides it; home pixelates it. */
+    /**
+     * The album art as the app provides it; home pixelates it. Compared by identity: the same metadata keeps the same
+     * bitmap, so a play or pause is no new track (#150).
+     */
     val art: Bitmap?,
 )
 
