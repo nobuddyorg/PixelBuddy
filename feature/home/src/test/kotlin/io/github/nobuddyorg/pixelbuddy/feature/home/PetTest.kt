@@ -61,6 +61,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneOffset
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -354,7 +355,11 @@ class PetTest {
         sky: SkyScene? = null,
     ) = compose.setContent {
         PixelBuddyTheme(PixelBuddyStyle(movingSky = sky)) {
-            LivePixelPet(PetSettings(enabled = true, name = "Pixel"), remember { mutableStateOf(at) }, world)
+            LivePixelPet(
+                PetSettings(enabled = true, name = "Pixel"),
+                remember { mutableStateOf(at.atZone(ZoneOffset.UTC)) },
+                world,
+            )
         }
     }
 

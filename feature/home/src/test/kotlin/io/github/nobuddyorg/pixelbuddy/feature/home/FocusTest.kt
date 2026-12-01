@@ -90,6 +90,7 @@ import org.robolectric.shadows.ShadowToast
 import java.io.File
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -389,6 +390,7 @@ class FocusTest {
         gestures: Gestures = Gestures(),
         pauseBefore: Boolean = false,
         onSettingsAt: (HomeSettingsPage) -> Unit = {},
+        clock: MutableClock = this.clock,
     ): SettingsRepository {
         val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
         runBlocking {
@@ -432,6 +434,18 @@ class FocusTest {
     private fun tick(time: String) {
         clock.instant = Instant.parse(time)
         context.sendBroadcast(Intent(Intent.ACTION_TIME_TICK))
+    }
+
+    @Test
+    fun `a focus started in the hour the clocks go back is on (#151)`() {
+        // Sunday 25 October 2026 in Berlin: 03:00 summer time becomes 02:00 again. 01:15 UTC is the second 02:15.
+        val second = MutableClock(Instant.parse("2026-10-25T01:15:00Z"), ZoneId.of("Europe/Berlin"))
+        val focus = FocusMode.start(FocusSettings(apps = setOf(signal.key)), second.instant(), 60)
+
+        showRoute(focus, clock = second)
+
+        assertTrue(countdownShows("03:15"))
+        compose.onNodeWithContentDescription("Signal, paused for focus").assertIsDisplayed()
     }
 
     @Test

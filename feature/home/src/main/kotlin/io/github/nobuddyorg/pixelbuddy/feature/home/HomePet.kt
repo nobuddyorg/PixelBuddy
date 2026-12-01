@@ -60,7 +60,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.petPixel
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberMotionAllowed
 import kotlinx.coroutines.delay
-import java.time.LocalDateTime
+import java.time.ZonedDateTime
 import kotlin.math.max
 
 /**
@@ -72,7 +72,7 @@ import kotlin.math.max
 @Composable
 internal fun LivePixelPet(
     pet: PetSettings,
-    now: State<LocalDateTime>,
+    now: State<ZonedDateTime>,
     world: WorldMood?,
     modifier: Modifier = Modifier,
     lane: (Int) -> Int = { 0 },

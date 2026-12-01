@@ -97,8 +97,8 @@ import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
-import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 
 /**
  * Home with state. Apps, settings, time and battery are only observed while home is visible (no background
@@ -269,7 +269,7 @@ fun HomeRoute(
     val focusSettings by settings.focus.collectAsStateWithLifecycle(initialValue = null)
     // Changes only when a focus starts or ends, not every minute.
     val focus by remember(now, clock) {
-        derivedStateOf { focusSettings?.let { FocusMode.at(it, now.value.atZone(zone()).toInstant(), zone()) } }
+        derivedStateOf { focusSettings?.let { FocusMode.at(it, now.value.toInstant(), zone()) } }
     }
     val focusApps = focusSettings?.apps.orEmpty()
     val hides = focus != null && focusSettings?.behavior == FocusBehavior.Hide
@@ -317,7 +317,7 @@ fun HomeRoute(
     // A new minute moves the half hour along, but only a new state recomposes home.
     val worldState by remember(world, phoneUse, focus != null, limitNear, mindfulAt, dots, clock) {
         derivedStateOf {
-            val tick = now.value.atZone(zone()).toInstant()
+            val tick = now.value.toInstant()
             homeWorld(world, phoneUse, tick, focus != null, limitNear, mindfulAt, dots, zone())
         }
     }
@@ -340,7 +340,7 @@ fun HomeRoute(
     ) {
         val focusing = focus
         if (focusing != null && !focusAnswered && app.key in focusApps) {
-            val until = FocusText.until(focusing.end, now.value.atZone(zone()).toInstant(), zone(), is24Hour, locale)
+            val until = FocusText.until(focusing.end, now.value.toInstant(), zone(), is24Hour, locale)
             if (focusSettings?.behavior == FocusBehavior.Ask) {
                 asking = FocusQuestion(app, until) { guarded(app, from, focusAnswered = true, launch) }
             } else {
@@ -519,7 +519,7 @@ fun HomeRoute(
                     onDateClick = context::openCalendar,
                     onBatteryClick = context::openBatteryUsage,
                     below = { time ->
-                        val instant = time.atZone(zone()).toInstant()
+                        val instant = time.toInstant()
                         // First, so the lines that come and go below it don't move it.
                         if (cartridgeSlot != null && cartridges.showsSlot) {
                             CartridgeLine(
@@ -752,7 +752,7 @@ fun HomeRoute(
 /** Reads [now] and the battery itself, so a new minute only recomposes the header, not the app list. */
 @Composable
 private fun LiveHomeHeader(
-    now: State<LocalDateTime>,
+    now: State<ZonedDateTime>,
     is24Hour: Boolean,
     appearance: Appearance,
     onClockClick: () -> Unit,
@@ -763,7 +763,7 @@ private fun LiveHomeHeader(
      * Under the info line: the cartridge slot (#102), the focus countdown (#95), the next event (#27), the media controls
      * (#25) or the access hint (#100).
      */
-    below: @Composable (now: LocalDateTime) -> Unit = {},
+    below: @Composable (now: ZonedDateTime) -> Unit = {},
     weather: @Composable (now: Instant) -> Unit,
 ) {
     val time by now
@@ -774,7 +774,7 @@ private fun LiveHomeHeader(
     PixelBuddyTheme(PixelBuddyTheme.style.copy(textScale = look.infoScale)) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = align) {
             HomeHeader(
-                now = time,
+                now = time.toLocalDateTime(),
                 is24Hour = is24Hour,
                 battery = battery,
                 onClockClick = onClockClick,
@@ -785,7 +785,7 @@ private fun LiveHomeHeader(
                 onBatteryClick = onBatteryClick,
                 onClockLongClick = onClockLongClick,
             ) {
-                weather(time.atZone(ZoneId.systemDefault()).toInstant())
+                weather(time.toInstant())
             }
             below(time)
         }
