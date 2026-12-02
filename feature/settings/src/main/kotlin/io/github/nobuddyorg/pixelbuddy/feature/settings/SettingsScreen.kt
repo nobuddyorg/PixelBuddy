@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -35,6 +36,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetHeights
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetProvider
+import io.github.nobuddyorg.pixelbuddy.core.data.world.WeekDay
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import java.time.Duration
 import java.time.ZoneId
@@ -212,6 +214,8 @@ data class SettingsState(
     val cartridgePlace: CartridgePlaceUi? = null,
     /** Groups to suggest from the apps' categories (#91), most apps first; only added with a tap. */
     val groupSuggestions: List<GroupSuggestion> = emptyList(),
+    /** The week in skies (#199), the oldest day first; null while it is off, not offered or not read yet. */
+    val week: List<WeekDay>? = null,
 )
 
 /** How a coffee is bought (#77): a page in the browser (GitHub build) or Google Play (Play build). */
@@ -428,6 +432,11 @@ sealed interface SettingsAction {
     /** Opens Android's usage access for the pixel world (#101): while it isn't allowed, only after asking (#75). */
     data object OpenWorldUsageAccess : SettingsAction
 
+    /** Hands the week in skies (#199), as a [picture], to Android's share sheet: only from the user's tap. */
+    class ShareWeek(
+        val picture: ImageBitmap,
+    ) : SettingsAction
+
     /** Turns the next calendar event on, asking for the calendar permission first (#27). */
     data object EnableCalendar : SettingsAction
 
@@ -539,7 +548,7 @@ private fun PageContent(
         }
 
         SettingsPage.World -> {
-            WorldPage(state.settings, state.usageAccess, state.restrictedSettings, update, onAction)
+            WorldPage(state.settings, state.usageAccess, state.restrictedSettings, update, onAction, state.week)
         }
 
         SettingsPage.Clock -> {

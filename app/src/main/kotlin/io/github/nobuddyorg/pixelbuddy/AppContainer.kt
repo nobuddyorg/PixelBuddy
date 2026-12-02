@@ -26,6 +26,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.UsageStatsSource
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.HomeWidgets
+import io.github.nobuddyorg.pixelbuddy.core.data.world.SkyWeek
 import io.github.nobuddyorg.pixelbuddy.core.weather.OpenMeteoClient
 import io.github.nobuddyorg.pixelbuddy.core.weather.PlatformLocationSource
 import io.github.nobuddyorg.pixelbuddy.core.weather.UrlConnectionHttpGet
@@ -75,6 +76,13 @@ class AppContainer(
      */
     val mostUsed: MostUsedApps =
         MostUsedApps.create(File(context.noBackupFilesDir, MostUsedApps.FILE_NAME), Dispatchers.IO + SupervisorJob())
+
+    /**
+     * The week in skies (#199): a small sky per day, from the reads home makes while the sky reacts. Outside backups,
+     * the settings export and cartridges: kept on this phone, for a week, and deleted while it is off.
+     */
+    val skyWeek: SkyWeek =
+        SkyWeek.create(File(context.noBackupFilesDir, SkyWeek.FILE_NAME), Dispatchers.IO + SupervisorJob())
 
     /** Work that should finish even if the screen that started it closes; lives as long as the process. */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -182,6 +190,8 @@ class AppContainer(
         // Turning the most used apps off deletes their counts at once, in the settings or by an import; it only reacts
         // to settings changes too.
         appScope.launch { mostUsed.clearWhileOff(settings.gestures.map { it.searchMostUsed }) }
+        // Likewise the week in skies, with the pixel world, its reaction to the day or the week itself (#199).
+        appScope.launch { skyWeek.clearWhileOff(settings.world.map { it.keepsWeek }) }
         // Likewise the last started app is kept only while home shows it (#160).
         appScope.launch {
             appRepository.keepLastAppWhile(

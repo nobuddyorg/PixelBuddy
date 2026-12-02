@@ -16,8 +16,8 @@ PixelBuddy is a launcher. It shows your apps and starts them; it does not collec
   stored in the app's private storage. Android's backup may include the settings and the pictures you chose as app icons
   (not caches) if you have device backup turned on. The settings hold your weather place and your cartridges' Wi-Fi
   names and places, so they go to the cloud only end-to-end encrypted: not from a phone without a screen lock. A
-  transfer to a new phone works either way. The counts behind the most used apps in the search are never backed
-  up or exported (see below).
+  transfer to a new phone works either way. The counts behind the most used apps in the search and the skies of the
+  week in skies are never backed up or exported (see below).
 - **Suggested app groups** come from the category each app declares about itself (or the store that installed it
   gave it), which Android tells a launcher along with the app. It is read on the phone, never stored or sent, and
   needs no permission. A suggestion becomes a group only when you tap it.
@@ -213,15 +213,31 @@ on and then allow the access in Android's settings.
 - With *Details on tap* (Settings → Pixel world, off by default), a tap on empty sky on home shows *Your day*: today's
   time in apps, the last hour, the unlocks and your daily goal. These are the numbers of that same read: nothing more is
   read for them, and they are only on screen while the panel is open.
-- Nothing is stored, logged, backed up, exported or sent; the times are only on screen, and the pixel world shows no
-  numbers unless you choose *Details on tap*. Your limits and the pixel world's choices are settings like the others (in
-  Android's backup and in exports).
+- Nothing of it is logged, backed up, exported or sent, and nothing is stored unless you choose *Week in skies* (see
+  below); the times are only on screen, and the pixel world shows no numbers unless you choose *Details on tap*. Your
+  limits and the pixel world's choices are settings like the others (in Android's backup and in exports).
 - PixelBuddy can't give the access back by itself. With time limits and *Reacts to your day* off (or the whole pixel
   world off) it reads nothing, and you can revoke the access in Android's settings at any time (the Time limits page
   opens them).
 - A launcher can only ask before an app opens from home. It can't stop an app that is already open, or one opened from
   a notification, another app or the recent apps. Apps in a work profile can't get a limit: Android keeps their usage
   apart.
+
+### Week in skies (optional)
+
+*Week in skies* (Settings → Pixel world, off by default, offered while the sky reacts to your day) shows the last seven
+days as seven small pixel skies, one per day, with no numbers.
+
+- **What is kept:** for each day, how many of home's reads (see above) found a clear sky, a few clouds, a cloudy or an
+  overcast one, and whether the evening's last read (from 18:00) was starry. No times in apps, no unlocks, no app
+  names. At most seven days; older ones are dropped. A day you didn't look at home has nothing and shows an empty frame.
+- **Where:** in its own small file in the app's private storage, on this phone only: not in Android's backup, not in
+  exported settings or cartridges, never sent anywhere.
+- **Sharing:** "Share as picture" hands Android's share sheet a PNG of the seven skies, with only the weekdays' first
+  letters under them: no numbers, no app names, no dates. It is written to PixelBuddy's cache and only the app you pick
+  may read it; it leaves the phone only if you send it on there.
+- **Deleting it:** turn *Week in skies*, *Reacts to your day* or the whole pixel world off; the days are deleted at
+  once. Clearing PixelBuddy's storage or uninstalling it deletes them too.
 
 ### Focus mode (optional)
 

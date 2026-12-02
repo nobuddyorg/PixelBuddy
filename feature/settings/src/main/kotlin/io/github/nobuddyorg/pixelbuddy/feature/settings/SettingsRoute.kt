@@ -3,8 +3,10 @@ package io.github.nobuddyorg.pixelbuddy.feature.settings
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.text.format.DateFormat
 import androidx.activity.compose.LocalActivity
@@ -24,10 +26,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -75,6 +80,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.AppUsage
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.HomeWidgets
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetBinding
+import io.github.nobuddyorg.pixelbuddy.core.data.world.SkyWeek
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.startFirstAvailable
 import io.github.nobuddyorg.pixelbuddy.core.weather.isFahrenheit
@@ -90,10 +96,12 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import android.provider.Settings as AndroidSettings
 
@@ -159,6 +167,8 @@ fun SettingsRoute(
     wifiSource: WifiSource? = null,
     /** Where the phone is, to save as a cartridge's place (#102); without it, places aren't offered. */
     placeSource: PlaceSource? = null,
+    /** The days of the week in skies (#199), read while the pixel world's page shows them; none without it. */
+    skyWeek: SkyWeek? = null,
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** The time and its zone, for tests; null for the phone's. */
     clock: Clock? = null,
@@ -657,6 +667,12 @@ fun SettingsRoute(
             )
         }
 
+    // The week in skies (#199): read only while the pixel world's page shows it, and only while it is kept.
+    val weekShown = page == SettingsPage.World && current.world.keepsWeek
+    val weekDays = remember(skyWeek, weekShown) { skyWeek?.days?.takeIf { weekShown } ?: flowOf(null) }
+    val skyDays by weekDays.collectAsStateWithLifecycle(initialValue = null)
+    val week = skyDays?.week(LocalDate.now(clock ?: Clock.systemDefaultZone()))
+
     val state =
         SettingsState(
             appVersion = appVersion,
@@ -708,6 +724,7 @@ fun SettingsRoute(
             cartridgeWifi = cartridgeWifi.ui.takeIf { wifiSource != null },
             cartridgePlace = cartridgePlace?.ui?.copy(location = cartridgeWifi.ui),
             groupSuggestions = groupSuggestions,
+            week = week,
         )
 
     Box(modifier) {
@@ -1030,6 +1047,10 @@ fun SettingsRoute(
                         openId = null
                     }
 
+                    is SettingsAction.ShareWeek -> {
+                        scope.launch { context.shareWeek(action.picture, ioDispatcher) }
+                    }
+
                     is SettingsAction.ShareReport -> {
                         context.shareCrashReport(action.report.text)
                     }
@@ -1183,3 +1204,40 @@ private fun Context.shareCrashReport(text: String) {
             .putExtra(Intent.EXTRA_TEXT, text)
     startActivity(Intent.createChooser(send, getString(R.string.crash_report_share_title)))
 }
+
+/**
+ * Hands the week in skies (#199) to Android's share sheet as a PNG: written into the cache's shared folder, which only
+ * the app the user picks may read, and replaced by the next one. Only ever called from the user's tap on "Share".
+ */
+private suspend fun Context.shareWeek(
+    picture: ImageBitmap,
+    ioDispatcher: CoroutineDispatcher,
+) {
+    val file =
+        withContext(ioDispatcher) {
+            val bitmap = picture.asAndroidBitmap()
+            // A picture drawn by the GPU can't be read pixel by pixel: a copy in memory can.
+            val readable =
+                if (bitmap.config == Bitmap.Config.HARDWARE) bitmap.copy(Bitmap.Config.ARGB_8888, false) else bitmap
+            File(cacheDir, SHARED_DIR).apply { mkdirs() }.resolve(WEEK_PICTURE).also { file ->
+                file.outputStream().use { readable.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, it) }
+            }
+        }
+    val uri = FileProvider.getUriForFile(this, "$packageName$SHARE_AUTHORITY", file)
+    val send =
+        Intent(Intent.ACTION_SEND)
+            .setType("image/png")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    // So the share sheet's preview may read it too.
+    send.clipData = ClipData.newRawUri(null, uri)
+    startActivity(Intent.createChooser(send, getString(R.string.world_week_share_title)))
+}
+
+/** The cache folder the app's FileProvider shares from (res/xml/share_paths.xml, with the provider in this module's manifest), and its authority. */
+private const val SHARED_DIR = "shared"
+private const val SHARE_AUTHORITY = ".share"
+private const val WEEK_PICTURE = "week-in-skies.png"
+
+/** Ignored for PNG, which is lossless. */
+private const val PNG_QUALITY = 100

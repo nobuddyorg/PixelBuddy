@@ -784,6 +784,11 @@ data class WorldSettings(
      * sky is the only feedback, no numbers.
      */
     val details: Boolean = false,
+    /**
+     * The week in skies (#199): seven small skies, one per day, kept on the phone for a week (outside exports, cartridges
+     * and backups) and shared only by hand, as a picture. Off until chosen.
+     */
+    val week: Boolean = false,
 ) {
     /** The goal, brought into [MIN_GOAL] to [MAX_GOAL] minutes, so a damaged file can't break home. */
     val goal: Duration get() = Duration.ofMinutes(goalMinutes.coerceIn(MIN_GOAL, MAX_GOAL).toLong())
@@ -793,6 +798,9 @@ data class WorldSettings(
 
     /** A tap on empty sky shows "Your day" right now: only while the sky reacts, since it shows what that reads. */
     val showsDetails: Boolean get() = reacts && details
+
+    /** The days of the week in skies are kept right now: only while the sky reacts, since they are what it read. */
+    val keepsWeek: Boolean get() = reacts && week
 
     companion object {
         const val DEFAULT_GOAL: Int = 120
