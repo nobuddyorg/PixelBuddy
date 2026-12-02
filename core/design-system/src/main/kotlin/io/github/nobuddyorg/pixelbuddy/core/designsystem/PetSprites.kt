@@ -49,8 +49,19 @@ enum class PetFrame {
     DrowsyBreath,
     Tired,
     TiredBlink,
+
+    /** Snacking: a bolt by its side, eyes closed happily; also the still frame while the phone charges. */
     Charging,
+
+    /** Taking the bolt in: a smaller bolt at its cheek. */
+    Take,
+
+    /** The bolt at its mouth, going in. */
+    Bite,
+
+    /** Chewing, the bolt gone: the mouth a pixel wider, then [ChewOther] as it is. */
     Chew,
+    ChewOther,
 
     /** Shaken: brows down, mouth open, a spark of anger above its ear. */
     Angry,
@@ -120,11 +131,20 @@ object PetSprites {
     private val LOOKING = REST.patch(EYES, 3, "bwe   bwe", "bee   bee")
 
     /**
-     * Snacking while the phone charges: eyes closed in two happy arches, a bolt held up by its cheek. Before, the bolt
-     * stood where the tail is and the mouth was a round hole under wide eyes, which read as staring, not eating. The
-     * bolt stays on the sky, light like home's text: on the body it would vanish on a light skin.
+     * Snacking while the phone charges: eyes closed in two little happy arches (^ ^) over the eyes' columns. A bolt
+     * waits on the sky by its side, light like home's text; it takes a smaller one to its cheek, then to its mouth,
+     * and chews once it is gone. Over the body the bolt has a dark outline, so it shows on a light skin too.
      */
-    private val SNACKING = REST.patch(EYES, 2, "beeb  beeb", "ebbe  ebbe", "bbbb  bbbb")
+    private val SNACKING = REST.patch(EYES, 3, "beb  beb", "ebe  ebe")
+
+    /** The bolt waiting by its side, rows 6 to 10 right of the body, above the tail. */
+    private val WAITING = SNACKING.patch(6, 13, "..z", ".zz", "zzz", ".z.", "z..")
+
+    /** A small bolt (`.z`, `zz`, `z.`) at its right cheek, outlined; a space keeps what is there. */
+    private val TAKEN = SNACKING.patch(8, 10, " ozo", "ozzo", "ozo")
+
+    /** The small bolt in front of its mouth, going in, outlined. */
+    private val BITING = SNACKING.patch(8, 6, "  o", " ozo", "ozzo", "ozo", " o")
 
     /** Angry: brows slanting down to the middle over the eyes, the mouth wide open, a spark by its right ear. */
     private val ANGRY =
@@ -159,9 +179,12 @@ object PetSprites {
             PetFrame.Tired to DROWSY.patch(2, 0, "................", ".oooo....oooo...", ".obsoooooosbo..."),
             PetFrame.TiredBlink to ASLEEP,
             // Mouth wide open, the whole bolt by its cheek.
-            PetFrame.Charging to SNACKING.patch(10, 5, "beeb", "eeee").patch(4, 13, "..z", ".zz", "zzz", ".z.", "z.."),
-            // Mouth closed, chewing; the bolt's top bitten off.
-            PetFrame.Chew to SNACKING.patch(5, 13, "...", ".z.", "zz.", "z.."),
+            PetFrame.Charging to WAITING,
+            PetFrame.Take to TAKEN,
+            PetFrame.Bite to BITING,
+            // Chewing is small: the mouth a pixel wider each side, then as it was.
+            PetFrame.Chew to SNACKING.with(10, 5, "eeee"),
+            PetFrame.ChewOther to SNACKING,
             PetFrame.Angry to ANGRY,
             // A paw up under the outline, like walking, but facing on.
             PetFrame.Stomp to ANGRY.with(SIZE - 1, 3, "o"),

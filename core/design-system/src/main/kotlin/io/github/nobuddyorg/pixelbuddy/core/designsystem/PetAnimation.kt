@@ -96,13 +96,7 @@ object PetAnimation {
             }
 
             PetMood.Charging -> {
-                steps(
-                    PetFrame.Chew to 400,
-                    PetFrame.Charging to 400,
-                    PetFrame.Chew to 400,
-                    PetFrame.Charging to 400,
-                    PetFrame.Chew to 400,
-                )
+                snacking(2)
             }
 
             PetMood.Sleepy -> {
@@ -293,9 +287,28 @@ object PetAnimation {
             }
 
             PetMood.Charging -> {
-                List(8) { steps(PetFrame.Charging to 400, PetFrame.Chew to 400) }.flatten()
+                snacking(3)
             }
         }
+
+    /**
+     * [bites] bolts eaten: it takes the bolt by its side to its cheek, then into its mouth, and chews slowly once it
+     * is gone; a fresh bolt waits by its side for a moment before the next (the phone is charging). Calm on purpose:
+     * the mouth moves only a little and no frame is short, so it reads as munching, not flickering. Ends on chewing,
+     * so the pause after it, with a bolt waiting, is the only still time.
+     */
+    private fun snacking(bites: Int): List<PetStep> {
+        val bite =
+            steps(
+                PetFrame.Take to 300,
+                PetFrame.Bite to 450,
+                PetFrame.Chew to 450,
+                PetFrame.ChewOther to 450,
+                PetFrame.Chew to 450,
+                PetFrame.ChewOther to 450,
+            )
+        return List(bites) { bite }.reduce { all, next -> all + steps(PetFrame.Charging to 700) + next }
+    }
 
     private fun steps(vararg steps: Pair<PetFrame, Int>): List<PetStep> =
         steps.map { (frame, millis) -> PetStep(frame, millis.toLong()) }
