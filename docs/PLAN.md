@@ -22,8 +22,7 @@ is the source of truth for progress; each sub-issue is one small, independently 
 | Updates | GitHub Releases (direct APK download) and Google Play (App Bundle uploaded by hand, Play App Signing, #75); no in-app updater |
 | Diagnostics | Local crash log only, shared manually; no telemetry |
 | Priority | Good looking over the concept screenshot |
-| Calm world (#101) | One local state (`CalmWorld`) for the sky and the pet (#94), from the usage access, focus, limits, the pause before opening and (opt-in) the count of notifications with a dot; read only while home is visible, nothing stored but the opt-in week in skies (#199: a small sky per day, seven days,
-in a no-backup file of its own, out of exports and cartridges, deleted while off); one switch for the whole world, which only gates parts that are off by default; no numbers unless chosen (a tap on the sky shows "Your day") |
+| Calm world (#101) | One local state (`CalmWorld`) for the sky and the pet (#94), from the usage access, focus, limits, the pause before opening and (opt-in) the count of notifications with a dot; read only while home is visible, nothing stored but the opt-in week in skies (#199: a small sky per day, seven days, in a no-backup file of its own, out of exports and cartridges, deleted while off); one switch for the whole world, which only gates parts that are off by default; no numbers unless chosen (a tap on the sky shows "Your day") |
 
 ## Visual direction
 
