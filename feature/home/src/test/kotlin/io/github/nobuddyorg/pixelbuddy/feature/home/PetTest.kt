@@ -241,11 +241,14 @@ class PetTest {
     fun `while home is on screen it does a little something again 2 to 5 seconds after each script`() {
         PetMood.entries.forEach { mood ->
             compose.mainClock.autoAdvance = false
+            shownMood = mood
+            if (mood == PetMood.Happy) show() else compose.waitForIdle()
+            // The frame that brings the new mood can still end the old mood's step with a rest, just before the
+            // new script starts: count only what comes after it.
+            compose.mainClock.advanceTimeByFrame()
             frames.clear()
             frameTimes.clear()
             pauses.clear()
-            shownMood = mood
-            if (mood == PetMood.Happy) show() else compose.waitForIdle()
 
             compose.mainClock.advanceTimeBy(60_000)
 
