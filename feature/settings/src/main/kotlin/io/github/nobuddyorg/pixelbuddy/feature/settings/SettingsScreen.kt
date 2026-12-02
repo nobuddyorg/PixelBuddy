@@ -36,6 +36,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetHeights
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetProvider
+import io.github.nobuddyorg.pixelbuddy.core.data.world.FindKind
 import io.github.nobuddyorg.pixelbuddy.core.data.world.WeekDay
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import java.time.Duration
@@ -216,6 +217,8 @@ data class SettingsState(
     val groupSuggestions: List<GroupSuggestion> = emptyList(),
     /** The week in skies (#199), the oldest day first; null while it is off, not offered or not read yet. */
     val week: List<WeekDay>? = null,
+    /** The pet's shelf (#200), in the order found; null while its finds are off or not read yet. */
+    val shelf: List<FindKind>? = null,
 )
 
 /** How a coffee is bought (#77): a page in the browser (GitHub build) or Google Play (Play build). */
@@ -548,7 +551,15 @@ private fun PageContent(
         }
 
         SettingsPage.World -> {
-            WorldPage(state.settings, state.usageAccess, state.restrictedSettings, update, onAction, state.week)
+            WorldPage(
+                state.settings,
+                state.usageAccess,
+                state.restrictedSettings,
+                update,
+                onAction,
+                state.week,
+                state.shelf,
+            )
         }
 
         SettingsPage.Clock -> {

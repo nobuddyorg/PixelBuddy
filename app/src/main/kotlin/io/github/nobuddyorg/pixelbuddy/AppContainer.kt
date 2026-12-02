@@ -26,6 +26,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.UsageStatsSource
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.HomeWidgets
+import io.github.nobuddyorg.pixelbuddy.core.data.world.PetFinds
 import io.github.nobuddyorg.pixelbuddy.core.data.world.SkyWeek
 import io.github.nobuddyorg.pixelbuddy.core.weather.OpenMeteoClient
 import io.github.nobuddyorg.pixelbuddy.core.weather.PlatformLocationSource
@@ -83,6 +84,13 @@ class AppContainer(
      */
     val skyWeek: SkyWeek =
         SkyWeek.create(File(context.noBackupFilesDir, SkyWeek.FILE_NAME), Dispatchers.IO + SupervisorJob())
+
+    /**
+     * What the pixel pet found after calm nights (#200): outside backups, the settings export and cartridges, on this
+     * phone only. Kept while finds are off: they only hide, nothing is taken away.
+     */
+    val petFinds: PetFinds =
+        PetFinds.create(File(context.noBackupFilesDir, PetFinds.FILE_NAME), Dispatchers.IO + SupervisorJob())
 
     /** Work that should finish even if the screen that started it closes; lives as long as the process. */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

@@ -74,7 +74,8 @@ as they are. It only replaces the look of the home screen and the app list, and 
 - **A calm pixel world (opt-in):** a moving sky lets pixel clouds drift and stars twinkle over home, with the moon in
   its real phase; lively, birds, a rare UFO, the weather (rain, snow, lightning, fog, a rainbow) and the seasons join
   in. A small pixel pet sits next to the search and now and then walks a few steps along the bottom: it sleeps at night,
-  snacks while the phone charges, gets tired on a low battery and says hello when you tap it. If you like, the sky also
+  snacks while the phone charges, gets tired on a low battery and says hello when you tap it; if you like, after a calm
+  night it has now and then found something small for its shelf. If you like, the sky also
   reacts to your day: clouds gather while you use your phone and clear when you put it down, the stars come out after a
   calm evening, and a storm cloud hints that a time limit is near; the pet naps when it's calm. The sky is the feedback:
   numbers only if you choose *Details on tap*, then a tap on empty sky shows your day, and *Week in skies* shows the

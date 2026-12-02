@@ -78,6 +78,7 @@ class MainActivity : ComponentActivity() {
                             homeApp = homeApp,
                             cartridgeSlot = container.cartridgeSlot,
                             skyWeek = container.skyWeek,
+                            petFinds = container.petFinds,
                         )
                     }
 

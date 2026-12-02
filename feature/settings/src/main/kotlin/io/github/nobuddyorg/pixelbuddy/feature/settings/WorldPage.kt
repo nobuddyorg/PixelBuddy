@@ -21,6 +21,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkyMode
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WorldSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.SkyPhase
+import io.github.nobuddyorg.pixelbuddy.core.data.world.FindKind
 import io.github.nobuddyorg.pixelbuddy.core.data.world.WeekDay
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.DitheredSky
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSky
@@ -72,6 +73,8 @@ internal fun WorldPage(
     onAction: (SettingsAction) -> Unit,
     /** The week in skies (#199) while it is on and read; null otherwise. */
     week: List<WeekDay>? = null,
+    /** The pet's shelf (#200) while its finds are on and read; null otherwise. */
+    shelf: List<FindKind>? = null,
 ) {
     val world = settings.world
     Column {
@@ -92,7 +95,7 @@ internal fun WorldPage(
         MovingSkySection(settings.appearance, settings.weather.enabled) { edit ->
             update { it.copy(appearance = it.appearance.copy(movingSky = edit(it.appearance.movingSky))) }
         }
-        PetSection(settings.pet, dayOffered = usageAccess != null) { edit ->
+        PetSection(settings.pet, dayOffered = usageAccess != null, reacts = world.reacts, shelf = shelf) { edit ->
             update { it.copy(pet = edit(it.pet)) }
         }
         if (usageAccess == null) return@Column

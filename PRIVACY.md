@@ -16,8 +16,8 @@ PixelBuddy is a launcher. It shows your apps and starts them; it does not collec
   stored in the app's private storage. Android's backup may include the settings and the pictures you chose as app icons
   (not caches) if you have device backup turned on. The settings hold your weather place and your cartridges' Wi-Fi
   names and places, so they go to the cloud only end-to-end encrypted: not from a phone without a screen lock. A
-  transfer to a new phone works either way. The counts behind the most used apps in the search and the skies of the
-  week in skies are never backed up or exported (see below).
+  transfer to a new phone works either way. The counts behind the most used apps in the search, the skies of the
+  week in skies and the pixel pet's small finds are never backed up or exported (see below).
 - **Suggested app groups** come from the category each app declares about itself (or the store that installed it
   gave it), which Android tells a launcher along with the app. It is read on the phone, never stored or sent, and
   needs no permission. A suggestion becomes a group only when you tap it.
@@ -168,7 +168,18 @@ turn it on, and the pixel world's one switch hides it too. It needs no permissio
   permission) only while home shows the pet, to tell when the phone is shaken. The readings are used at once and
   never kept, logged or sent.
 - Its colour and name are kept with the other settings, so they are in Android's backup and in exported settings like
-  them. It keeps no history, counts nothing and sends nothing.
+  them. It keeps no history, counts nothing and sends nothing; only its small finds, if you choose them, are kept (see
+  below).
+- **Small finds** (off by default, offered while the usage stats are there, working while the sky reacts to your day):
+  from 6:00, the first time home shows the pet each morning, PixelBuddy reads the phone's use of the night before
+  (22:00 to 6:00, see [Usage access](#usage-access-optional)) once, on the spot, to tell whether it was calm (less than
+  20 minutes in apps). After a calm night, on most mornings but not every one, a small thing lies next to the pet until
+  you tap it; then it goes on the pet's shelf in its settings. Rare ones come after a night of the full moon or while
+  the weather (if on) shows snow. What is kept is only the names of the kinds found, the one waiting and the date of the
+  last morning looked at: no times, no unlocks, no app names, no dates of finds and no counts. It is in its own small
+  file in the app's private storage, on this phone only: not in Android's backup, not in exported settings or
+  cartridges, never sent. Turning finds off only hides the shelf; clearing PixelBuddy's storage or uninstalling it
+  deletes it.
 
 ### Most used apps in the search (on by default, can be turned off)
 
@@ -214,7 +225,7 @@ on and then allow the access in Android's settings.
   time in apps, the last hour, the unlocks and your daily goal. These are the numbers of that same read: nothing more is
   read for them, and they are only on screen while the panel is open.
 - Nothing of it is logged, backed up, exported or sent, and nothing is stored unless you choose *Week in skies* (see
-  below); the times are only on screen, and the pixel world shows no numbers unless you choose *Details on tap*. Your
+  below; the pet's *Small finds* keep only what was found, see [Pixel pet](#pixel-pet-optional)); the times are only on screen, and the pixel world shows no numbers unless you choose *Details on tap*. Your
   limits and the pixel world's choices are settings like the others (in Android's backup and in exports).
 - PixelBuddy can't give the access back by itself. With time limits and *Reacts to your day* off (or the whole pixel
   world off) it reads nothing, and you can revoke the access in Android's settings at any time (the Time limits page

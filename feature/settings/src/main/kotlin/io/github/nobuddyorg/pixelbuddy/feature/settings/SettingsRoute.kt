@@ -80,6 +80,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.AppUsage
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.HomeWidgets
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetBinding
+import io.github.nobuddyorg.pixelbuddy.core.data.world.PetFinds
 import io.github.nobuddyorg.pixelbuddy.core.data.world.SkyWeek
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.startFirstAvailable
@@ -169,6 +170,8 @@ fun SettingsRoute(
     placeSource: PlaceSource? = null,
     /** The days of the week in skies (#199), read while the pixel world's page shows them; none without it. */
     skyWeek: SkyWeek? = null,
+    /** The pet's finds (#200), read for its shelf while the pixel world's page shows it; none without it. */
+    petFinds: PetFinds? = null,
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /** The time and its zone, for tests; null for the phone's. */
     clock: Clock? = null,
@@ -672,6 +675,10 @@ fun SettingsRoute(
     val weekDays = remember(skyWeek, weekShown) { skyWeek?.days?.takeIf { weekShown } ?: flowOf(null) }
     val skyDays by weekDays.collectAsStateWithLifecycle(initialValue = null)
     val week = skyDays?.week(LocalDate.now(clock ?: Clock.systemDefaultZone()))
+    // The pet's shelf (#200): read only while the pixel world's page shows it with finds on.
+    val shelfShown = page == SettingsPage.World && current.pet.finds
+    val shelfFinds = remember(petFinds, shelfShown) { petFinds?.finds?.takeIf { shelfShown } ?: flowOf(null) }
+    val finds by shelfFinds.collectAsStateWithLifecycle(initialValue = null)
 
     val state =
         SettingsState(
@@ -725,6 +732,7 @@ fun SettingsRoute(
             cartridgePlace = cartridgePlace?.ui?.copy(location = cartridgeWifi.ui),
             groupSuggestions = groupSuggestions,
             week = week,
+            shelf = finds?.shelf,
         )
 
     Box(modifier) {

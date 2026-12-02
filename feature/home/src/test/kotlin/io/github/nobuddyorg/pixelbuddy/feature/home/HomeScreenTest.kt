@@ -120,6 +120,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TemperatureUnit
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
+import io.github.nobuddyorg.pixelbuddy.core.data.world.FindKind
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSkyState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetAnimation
@@ -4609,6 +4610,25 @@ class HomeScreenTest {
             petSlot = pet(mood, skin)
             compose.onRoot().captureRoboImage("HomeScreen_pet_$name.png")
         }
+    }
+
+    @Test
+    fun `what the pet found lies at the end of its lane, before Search, and a tap picks it up`() {
+        var picked = 0
+        show(favorites = favorites)
+        petSlot = { lane, paused ->
+            PetFind(FindKind.Shell, lane, onPickUp = { picked++ })
+            HomePet(PetMood.Happy, PetSkin.Ember.petColors(), "Pixel", still = true, paused = paused)
+        }
+        val find = compose.onNodeWithContentDescription("Found: Shell")
+        val label = compose.onNodeWithText("▲ SEARCH", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val bounds = find.fetchSemanticsNode().boundsInRoot
+        assertTrue(bounds.right <= label.left, "$bounds, $label")
+        assertTrue(bounds.left > petNode().fetchSemanticsNode().boundsInRoot.right)
+        compose.onRoot().captureRoboImage("HomeScreen_pet_find.png")
+
+        find.performClick()
+        assertEquals(1, picked)
     }
 
     private fun hasPaneTitle(title: String) = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title)

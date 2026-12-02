@@ -48,6 +48,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.usage.PhoneUse
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.UseSpan
 import io.github.nobuddyorg.pixelbuddy.core.data.world.CalmWorld
 import io.github.nobuddyorg.pixelbuddy.core.data.world.DaySky
+import io.github.nobuddyorg.pixelbuddy.core.data.world.Finds
+import io.github.nobuddyorg.pixelbuddy.core.data.world.PetFinds
 import io.github.nobuddyorg.pixelbuddy.core.data.world.SkyDayReads
 import io.github.nobuddyorg.pixelbuddy.core.data.world.SkyWeek
 import io.github.nobuddyorg.pixelbuddy.core.data.world.WorldMood
@@ -80,6 +82,7 @@ import java.time.ZoneOffset
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -279,6 +282,8 @@ class WorldTest {
         pet: PetSettings = PetSettings(),
         /** The week in skies (#199). */
         skyWeek: SkyWeek? = null,
+        /** The pet's finds (#200). */
+        petFinds: PetFinds? = null,
     ): SettingsRepository {
         val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
         val signal = app("Signal")
@@ -316,6 +321,7 @@ class WorldTest {
                         onOpenSettingsAt = { settingsPages += it },
                         appUsage = usage,
                         skyWeek = skyWeek,
+                        petFinds = petFinds,
                         clock = clock,
                     )
                 }
@@ -521,6 +527,58 @@ class WorldTest {
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
         compose.waitUntil { usage.reads == 3 }
         assertEquals("Wide awake", petMood())
+    }
+
+    // The pet's finds (#200): after a calm night, now and then, something small next to it until it is tapped.
+
+    private val findShown get() =
+        compose
+            .onAllNodesWithContentDescription(
+                "Found:",
+                substring = true,
+            ).fetchSemanticsNodes()
+
+    @Test
+    fun `after a calm night the pet has found something by morning, and a tap puts it on its shelf`() {
+        // The first of December finds something after a calm night, far from the full moon.
+        clock.instant = Instant.parse("2026-12-01T09:00:00Z")
+        val finds = PetFinds.create(File(folder.root, PetFinds.FILE_NAME), Dispatchers.IO + storeJob)
+        val stored = { runBlocking { finds.finds.first() } }
+        val (start, end) = Finds.nightBefore(LocalDate.of(2026, 12, 1), ZoneOffset.UTC)
+        val usage = FakeUsage(PhoneUse(start, end))
+        showRoute(reacting, usage, pet = PetSettings(enabled = true, finds = true), petFinds = finds)
+
+        compose.waitUntil { findShown.isNotEmpty() }
+        val found = assertNotNull(stored().waitingKind)
+        assertFalse(found.rare)
+        assertEquals("2026-12-01", stored().decided)
+
+        val pick = compose.onAllNodesWithContentDescription("Found:", substring = true)[0]
+        val label = pick.fetchSemanticsNode().config[SemanticsActions.OnClick].label
+        assertEquals("pick up", label)
+        pick.performClick()
+        compose.waitUntil { findShown.isEmpty() }
+        assertEquals(listOf(found), stored().shelf)
+        // Looked at once this morning: nothing more today.
+        assertNull(stored().waiting)
+    }
+
+    @Test
+    fun `without the sky reacting to the day, the pet finds nothing and the night isn't looked at`() {
+        clock.instant = Instant.parse("2026-12-01T09:00:00Z")
+        val finds = PetFinds.create(File(folder.root, PetFinds.FILE_NAME), Dispatchers.IO + storeJob)
+        val (start, end) = Finds.nightBefore(LocalDate.of(2026, 12, 1), ZoneOffset.UTC)
+        showRoute(
+            WorldSettings(),
+            FakeUsage(PhoneUse(start, end)),
+            pet = PetSettings(enabled = true, finds = true),
+            petFinds = finds,
+        )
+        compose.waitUntil { petShown.size == 1 }
+        compose.waitForIdle()
+
+        assertEquals(0, findShown.size)
+        assertEquals(Finds(), runBlocking { finds.finds.first() })
     }
 
     // "Your day" (#101): the numbers of the last read, on a tap on empty sky, only once chosen.

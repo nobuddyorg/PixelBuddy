@@ -81,6 +81,7 @@ class SettingsActivity : ComponentActivity() {
                     wifiSource = container.wifi,
                     placeSource = container.places,
                     skyWeek = container.skyWeek,
+                    petFinds = container.petFinds,
                     onRunSetup = {
                         lifecycleScope.launch {
                             // Stored first, then home shows the setup.

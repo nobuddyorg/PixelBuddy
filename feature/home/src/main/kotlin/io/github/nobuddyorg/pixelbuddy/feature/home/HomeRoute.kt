@@ -81,9 +81,12 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WidgetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.AppUsage
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.HomeWidgets
+import io.github.nobuddyorg.pixelbuddy.core.data.world.Finds
+import io.github.nobuddyorg.pixelbuddy.core.data.world.PetFinds
 import io.github.nobuddyorg.pixelbuddy.core.data.world.SkyWeek
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelSymbol
+import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherCondition
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherRepository
 import io.github.nobuddyorg.pixelbuddy.core.weather.isFahrenheit
 import kotlinx.coroutines.delay
@@ -177,6 +180,11 @@ fun HomeRoute(
      * Null leaves it out.
      */
     skyWeek: SkyWeek? = null,
+    /**
+     * What the pixel pet found after calm nights (#200): once a morning while home shows the pet, the night before is
+     * looked at, and a find waits next to it until it is tapped. Null leaves them out.
+     */
+    petFinds: PetFinds? = null,
     /** The time and its zone, for tests; null for the phone's, read anew at every minute tick. */
     clock: Clock? = null,
 ) {
@@ -324,6 +332,25 @@ fun HomeRoute(
             if (state != null) skyWeek.record(state, use.to, zone())
         }
     }
+    // The pet's finds (#200): from six in the morning, the night before is looked at once, while home shows the pet.
+    val finding = petFinds != null && world?.let(pet::findsIn) == true
+    val finds by remember(petFinds, finding) { petFinds?.finds?.takeIf { finding } ?: flowOf(null) }
+        .collectAsStateWithLifecycle(initialValue = null)
+    if (petFinds != null && finding) {
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        val morning by remember(clock) {
+            derivedStateOf { now.value.let { it.toLocalDate() to !it.toLocalTime().isBefore(Finds.MORNING) } }
+        }
+        val snows = weatherSettings.enabled && report?.condition == WeatherCondition.Snow
+        LaunchedEffect(petFinds, lifecycle, morning, snows) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                petFinds.lookAtNight(now.value.withZoneSameInstant(zone()), snows) { from, until ->
+                    appUsage?.phoneUse(from, until)
+                }
+            }
+        }
+    }
+    val waitingFind = finds?.waitingKind
     // "Your day" on a tap on empty sky, if chosen (#101): what the sky is drawn from; Home ends it.
     var dayOpen by remember(resetKey) { mutableStateOf(false) }
     val details = world?.takeIf { it.showsDetails }
@@ -714,6 +741,10 @@ fun HomeRoute(
                 if (world?.let(pet::shownIn) == true) {
                     // As wide as the icons above it, so it stands in the middle under them.
                     { lane, paused ->
+                        // Under the pet, so it walks over what it found.
+                        if (petFinds != null && waitingFind != null) {
+                            PetFind(waitingFind, lane, onPickUp = { scope.launch { petFinds.pickUp() } })
+                        }
                         LivePixelPet(pet, now, worldState?.mood, Modifier.widthIn(min = iconSize), lane, paused)
                     }
                 } else {

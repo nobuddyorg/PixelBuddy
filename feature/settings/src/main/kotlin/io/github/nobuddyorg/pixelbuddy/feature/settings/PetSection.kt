@@ -37,6 +37,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSkin
+import io.github.nobuddyorg.pixelbuddy.core.data.world.FindKind
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetAnimation
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetFrame
@@ -55,6 +56,10 @@ import kotlinx.coroutines.flow.collectLatest
 internal fun PetSection(
     pet: PetSettings,
     dayOffered: Boolean,
+    /** Whether the sky reacts to the day, which tells a calm night for the pet's finds (#200). */
+    reacts: Boolean = false,
+    /** What the pet found and was picked up (#200), while finds are on and read; null otherwise. */
+    shelf: List<FindKind>? = null,
     change: ((PetSettings) -> PetSettings) -> Unit,
 ) {
     Column {
@@ -95,6 +100,22 @@ internal fun PetSection(
             on = stringResource(R.string.toggle_on),
             off = stringResource(R.string.toggle_off),
         )
+        // Small finds after a calm night (#200): only where the day can be told, kept on the phone only.
+        if (dayOffered) {
+            ToggleRow(
+                title = stringResource(R.string.pet_finds),
+                subtitle = stringResource(R.string.pet_finds_summary),
+                checked = pet.finds,
+                onChange = { on -> change { it.copy(finds = on) } },
+                on = stringResource(R.string.toggle_on),
+                off = stringResource(R.string.toggle_off),
+            )
+            if (pet.finds && !reacts) BasicText(stringResource(R.string.pet_finds_needs), style = MutedStyle)
+            if (pet.finds && shelf != null) {
+                PetShelf(shelf)
+                BasicText(stringResource(R.string.pet_finds_kept), style = MutedStyle)
+            }
+        }
         Spacer(Modifier.height(8.dp))
         if (dayOffered) BasicText(stringResource(R.string.pet_world), style = MutedStyle)
         BasicText(stringResource(R.string.pet_still), style = MutedStyle, modifier = Modifier.padding(top = 8.dp))
