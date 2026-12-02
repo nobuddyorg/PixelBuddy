@@ -273,3 +273,4 @@ WorldSettings.enabled: Boolean
 WorldSettings.goalMinutes: Int
 WorldSettings.habits: Boolean
 WorldSettings.notifications: Boolean
+PetSettings.angryWhenShaken: Boolean

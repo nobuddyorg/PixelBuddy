@@ -87,6 +87,14 @@ internal fun PetSection(
             style = MutedStyle,
             modifier = Modifier.padding(top = 4.dp),
         )
+        ToggleRow(
+            title = stringResource(R.string.pet_shake),
+            subtitle = stringResource(R.string.pet_shake_summary),
+            checked = pet.angryWhenShaken,
+            onChange = { on -> change { it.copy(angryWhenShaken = on) } },
+            on = stringResource(R.string.toggle_on),
+            off = stringResource(R.string.toggle_off),
+        )
         Spacer(Modifier.height(8.dp))
         if (dayOffered) BasicText(stringResource(R.string.pet_world), style = MutedStyle)
         BasicText(stringResource(R.string.pet_still), style = MutedStyle, modifier = Modifier.padding(top = 8.dp))

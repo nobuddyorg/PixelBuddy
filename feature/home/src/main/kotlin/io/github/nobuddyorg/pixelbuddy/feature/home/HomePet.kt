@@ -32,6 +32,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -81,6 +82,8 @@ internal fun LivePixelPet(
 ) {
     val time by now
     val battery by rememberBatteryState()
+    // Only while it can show: the motion sensor isn't read behind something on home.
+    val shakes by rememberShakes(enabled = pet.angryWhenShaken && !paused)
     HomePet(
         mood = PetMoods.of(time.toLocalTime(), battery, world),
         colors = pet.skin.petColors(),
@@ -90,6 +93,7 @@ internal fun LivePixelPet(
         lane = lane,
         spot = PetSpot.pixels,
         paused = paused,
+        shakes = shakes,
     )
 }
 
@@ -132,6 +136,11 @@ internal fun HomePet(
      * then on its still frame, and while home's window isn't focused (the notification shade is down).
      */
     paused: Boolean = false,
+    /**
+     * How often the phone was shaken: each new one makes it angry at once, also asleep or in a rest. It stomps around
+     * shouting a few comic words, one after the other ([PetAnimation.angry]), then goes on in its mood.
+     */
+    shakes: Int = 0,
     onFrame: (PetFrame) -> Unit = {},
     onPause: () -> Unit = {},
 ) {
@@ -139,11 +148,18 @@ internal fun HomePet(
     var frame by remember { mutableStateOf(PetAnimation.rest(mood)) }
     var mirrored by remember { mutableStateOf(false) }
     var hello by remember { mutableStateOf(false) }
+    var shout by remember { mutableStateOf(false) }
     var taps by remember { mutableIntStateOf(0) }
     // The bubble grows towards the row's start: the pet stands past its middle.
     var bubbleBack by remember { mutableStateOf(false) }
     // The tap the last hello was for: a new mood or coming back to home replays its script, not the hello.
     val greeted = remember { mutableIntStateOf(0) }
+    // Likewise the shake it was last angry about; it starts at the shakes there were, so none is old news.
+    val angered = remember { mutableIntStateOf(shakes) }
+    val shouts = stringArrayResource(R.array.home_pet_shouts)
+    // How many words it has shouted: each tantrum shouts a few, one after the other, never the same twice in a row.
+    var said by remember { mutableIntStateOf(0) }
+    val word = shouts[said.mod(shouts.size)]
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val report by rememberUpdatedState(onFrame)
     val reportPause by rememberUpdatedState(onPause)
@@ -152,14 +168,17 @@ internal fun HomePet(
     // What the last layout found room for; not state, the script reads it as it starts.
     val room = remember { PetRoom() }
     val running = !paused && LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(mood, still, taps, lifecycle, running) {
+    LaunchedEffect(mood, still, taps, shakes, lifecycle, running) {
         frame = PetAnimation.rest(mood)
         mirrored = false
         hello = false
+        shout = false
         // Covered: nothing plays, and no rest wakes it up; a tap's hello waits until home shows again.
         if (!running) return@LaunchedEffect
         var greet = taps != greeted.intValue
         greeted.intValue = taps
+        var angry = shakes != angered.intValue
+        angered.intValue = shakes
         // Each time home is resumed, and never while it isn't: nothing plays behind an app or the search, and the
         // pauses between its scripts stop there too.
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -173,23 +192,37 @@ internal fun HomePet(
                     bubbleBack = room.pastMiddle(from * pixel)
                     val reach = if (room.walks) room.pixels else 0
                     val steps =
-                        if (first) {
-                            PetAnimation.script(mood, greet, motion = !still, from = from, reach = reach)
-                        } else {
-                            PetAnimation.idle(mood, from, reach)
+                        when {
+                            angry -> PetAnimation.angry(motion = !still, from = from, reach = reach)
+                            first -> PetAnimation.script(mood, greet, motion = !still, from = from, reach = reach)
+                            else -> PetAnimation.idle(mood, from, reach)
                         }
+                    var stomps = 0
                     for (step in steps) {
+                        // A new word every other stomp and for the glare at the end.
+                        if (step.shout &&
+                            (step.frame == PetFrame.Angry || (step.frame == PetFrame.Stomp && stomps++ % 2 == 0))
+                        ) {
+                            said++
+                        }
                         if (step.move != 0) spot.intValue = (spot.intValue + step.move).coerceIn(0, room.pixels)
                         // The picture looks right; walking left on screen, it is turned around.
                         mirrored = if (step.move != 0) (step.move < 0) != rtl else step.turned
                         frame = step.frame
                         hello = step.hello
+                        shout = step.shout
                         report(step.frame)
                         delay(step.millis)
                     }
                     frame = PetAnimation.rest(mood)
                     mirrored = false
                     hello = false
+                    shout = false
+                    // Angry first: a tap's hello still comes after it.
+                    if (angry) {
+                        angry = false
+                        continue
+                    }
                     greet = false
                     first = false
                     // Held still without animations or in the battery saver: only a hello's picture, no idle scripts.
@@ -202,12 +235,13 @@ internal fun HomePet(
                 frame = PetAnimation.rest(mood)
                 mirrored = false
                 hello = false
+                shout = false
             }
         }
     }
     val description =
         if (name == null) stringResource(R.string.home_pet_unnamed) else stringResource(R.string.home_pet_named, name)
-    val moodText = stringResource(mood.description)
+    val moodText = if (shout) stringResource(R.string.home_pet_angry) else stringResource(mood.description)
     Box(
         contentAlignment = Alignment.Center,
         modifier =
@@ -233,12 +267,13 @@ internal fun HomePet(
     ) {
         PixelPet(frame = { frame }, colors = colors, mirrored = { mirrored })
         val heart = mood != PetMood.Sleepy
-        if (hello && (heart || name != null)) {
+        if (shout || (hello && (heart || name != null))) {
             // Towards the middle of home, so it stays on screen: from the pet's start, or past the middle from its end.
             val growsLeft = rtl != bubbleBack
             PetBubble(
-                heart = heart,
-                name = name,
+                heart = heart && !shout,
+                name = if (shout) word else name,
+                shout = shout,
                 pointRight = growsLeft,
                 // Above the pet, without taking room: it may cover the last favorite for a moment. By hand, as
                 // placeRelative doesn't mirror in a layout without width.
@@ -285,6 +320,8 @@ private fun PetBubble(
     name: String?,
     pointRight: Boolean,
     modifier: Modifier = Modifier,
+    /** An angry word instead of a hello: in the HP bar's red, like a comic's shout. */
+    shout: Boolean = false,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -306,7 +343,10 @@ private fun PetBubble(
                 .padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
         if (heart) PixelHeart(PixelBuddyTheme.style.accent)
-        if (name != null) BasicText(name, style = PixelText.style(BUBBLE_SP), maxLines = 1)
+        if (name != null) {
+            val color = if (shout) PixelBuddyColors.HpLow else PixelBuddyTheme.style.text
+            BasicText(name, style = PixelText.style(BUBBLE_SP, color), maxLines = 1)
+        }
     }
 }
 

@@ -5,9 +5,10 @@ import kotlin.math.sign
 import kotlin.random.Random
 
 /**
- * One frame of a pet's script and how long it shows; while [hello], the bubble above the pet shows too. As it shows,
- * the pet steps [move] of its own pixels towards the end of its row (towards the start if negative) and faces that way.
- * Standing, [turned] shows the picture mirrored: looking the other way, or turned over in its sleep.
+ * One frame of a pet's script and how long it shows; while [hello], the bubble above the pet shows too, while [shout]
+ * a bubble with an angry word. As it shows, the pet steps [move] of its own pixels towards the end of its row (towards
+ * the start if negative) and faces that way. Standing, [turned] shows the picture mirrored: looking the other way, or
+ * turned over in its sleep.
  */
 data class PetStep(
     val frame: PetFrame,
@@ -15,6 +16,7 @@ data class PetStep(
     val hello: Boolean = false,
     val move: Int = 0,
     val turned: Boolean = false,
+    val shout: Boolean = false,
 )
 
 /**
@@ -122,6 +124,50 @@ object PetAnimation {
             }
         }
     }
+
+    /**
+     * Shaken, it gets angry (whatever its mood, even asleep) and shouts a word in a bubble: it stomps around, a few
+     * stomps one way and back, then stands glaring. In a lane of [reach] pixels from [from] it stomps the way it has
+     * room; without room it stomps on the spot. Without [motion] only the angry picture, with its word.
+     */
+    fun angry(
+        motion: Boolean,
+        from: Int = 0,
+        reach: Int = 0,
+    ): List<PetStep> {
+        if (!motion) return listOf(PetStep(PetFrame.Angry, ANGRY_MILLIS + STOMPS * 2 * STOMP_MILLIS, shout = true))
+        // Towards the side with more room, then back; on the spot without room to stomp in.
+        val way = if (reach - from >= from) 1 else -1
+        val walks = reach >= STOMPS
+        val stomps =
+            List(2 * STOMPS) { i ->
+                val move =
+                    if (!walks) {
+                        0
+                    } else if (i < STOMPS) {
+                        way
+                    } else {
+                        -way
+                    }
+                PetStep(
+                    if (i % 2 == 0) PetFrame.Stomp else PetFrame.StompOther,
+                    STOMP_MILLIS,
+                    move = move,
+                    shout = true,
+                    turned = !walks && i % 4 >= 2,
+                )
+            }
+        return stomps + PetStep(PetFrame.Angry, ANGRY_MILLIS, shout = true)
+    }
+
+    /** A stomp, as fast as the frames go: an angry pet doesn't dawdle. */
+    const val STOMP_MILLIS: Long = 180
+
+    /** Stomps each way. */
+    const val STOMPS: Int = 4
+
+    /** How long it glares after stomping, with its word still up. */
+    const val ANGRY_MILLIS: Long = 1_200
 
     /** Looks one way, then the other: [rightFirst] or left first. */
     private fun look(rightFirst: Boolean): List<PetStep> =
