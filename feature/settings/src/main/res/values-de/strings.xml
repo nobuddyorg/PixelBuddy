@@ -409,7 +409,7 @@
     <string name="moving_sky_pauses">Der Himmel bewegt sich nur, während du auf den Startbildschirm schaust. Sind die Animationen in Android aus oder ist der Energiesparmodus an, bleibt er still.</string>
     <!-- Die ruhige Pixelwelt (#101) -->
     <string name="settings_world">Pixelwelt</string>
-    <string name="keywords_world">bewegter Himmel, Animation, Wolken, Sterne, Mond, Sternschnuppe, Satellit, Gewohnheiten, ruhig, Gewitter, Wohlbefinden, Haustier, Tier, Katze, Begleiter, dein Tag, Entsperrungen, Details, Woche, Rückblick, teilen</string>
+    <string name="keywords_world">bewegter Himmel, Animation, Wolken, Sterne, Mond, Sternschnuppe, Satellit, Gewohnheiten, ruhig, Gewitter, Wohlbefinden, Haustier, Tier, Katze, Begleiter, dein Tag, Entsperrungen, Details, Woche, Rückblick, teilen, Fundstücke, Regal, sammeln</string>
     <string name="world_summary_off">Aus</string>
     <string name="world_summary_empty">Noch nichts eingeschaltet</string>
     <string name="world_summary_habits">Reagiert auf deinen Tag</string>
@@ -466,9 +466,15 @@
     <string name="pet_name_summary">Er steht in einer Sprechblase, wenn du das Haustier antippst, und TalkBack liest ihn vor.</string>
     <string name="pet_shake">Wütend beim Schütteln</string>
     <string name="pet_shake_summary">Schüttelst du das Telefon, stampft das Haustier herum und schimpft. Den Bewegungssensor liest PixelBuddy nur, solange Home es zeigt, und behält nichts.</string>
+    <string name="pet_finds">Kleine Fundstücke</string>
+    <string name="pet_finds_summary">Ab und zu hat das Haustier nach einer ruhigen Nacht bis zum Morgen etwas Kleines gefunden. Tippe es auf Home an, dann kommt es in sein Regal.</string>
+    <string name="pet_finds_needs">Für Fundstücke muss der Himmel auf deinen Tag reagieren: Daran erkennt es eine ruhige Nacht.</string>
+    <string name="pet_finds_shelf">Das Regal des Haustiers</string>
+    <string name="pet_finds_empty">Noch nichts. Vielleicht bringt eine ruhige Nacht etwas.</string>
+    <string name="pet_finds_kept">Bleibt nur auf diesem Telefon: keine Sicherung, kein Export, nicht in Kassetten. Fundstücke auszuschalten blendet sie nur aus. Eine unruhige Nacht findet nichts, mehr nicht.</string>
     <string name="pet_world">Reagiert der Himmel auf deinen Tag, tut das Haustier es auch: Nach einer ruhigen halben Stunde schläft es, bei ein paar Wolken ruht es, und war viel los, ist es munter.</string>
     <string name="pet_still">Solange der Startbildschirm zu sehen ist, tut es alle paar Sekunden eine Kleinigkeit; ohne Animationen oder im Energiesparmodus hält es still.</string>
-    <string name="pet_calm">Keine Punkte, keine Serien, keine Erinnerungen: Das Haustier will nie etwas von dir. Es selbst liest nur die Uhrzeit und den Akku, solange der Startbildschirm zu sehen ist, und behält nichts.</string>
+    <string name="pet_calm">Keine Punkte, keine Serien, keine Erinnerungen: Das Haustier will nie etwas von dir. Es selbst liest nur die Uhrzeit und den Akku, solange der Startbildschirm zu sehen ist, und behält nichts außer den kleinen Fundstücken in seinem Regal, wenn du sie wählst.</string>
     <string name="usage_access_explanation_world">Mit dem Zugriff auf Nutzungsdaten von Android sieht eine App, wann und wie lange du jede App nutzt. Für die Zeitlimits liest PixelBuddy nur die heutige Zeit deiner Apps, nur solange der Startbildschirm oder diese Seite zu sehen ist. Reagiert die Pixelwelt auf deinen Tag, liest es außerdem, wann Apps offen waren und wann das Telefon entsperrt wurde, seit Mitternacht oder in den letzten drei Stunden, solange der Startbildschirm zu sehen ist. Nichts davon wird gespeichert, protokolliert oder gesendet.</string>
     <string name="usage_access_still_on_world">Der Zugriff auf Nutzungsdaten ist noch erlaubt: Die Pixelwelt nutzt ihn. Du kannst ihn in den Android-Einstellungen zurücknehmen.</string>
 

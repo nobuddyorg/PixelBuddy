@@ -826,9 +826,17 @@ data class PetSettings(
      * shows the pet; on until chosen otherwise.
      */
     val angryWhenShaken: Boolean = true,
+    /**
+     * After a calm night it may have found a small thing by morning (#200): a tap on home picks it up for its shelf,
+     * kept on the phone only. Needs the sky to react to the day, which tells a calm night. Off until chosen.
+     */
+    val finds: Boolean = false,
 ) {
     /** Shows on home: on, and the pixel world it lives in too. */
     fun shownIn(world: WorldSettings): Boolean = enabled && world.enabled
+
+    /** Finds things right now: it shows, finds are on and the sky reacts to the day, which tells a calm night. */
+    fun findsIn(world: WorldSettings): Boolean = shownIn(world) && finds && world.reacts
 
     /** The [name] as shown, cleaned like an app's own (#99), also one from a file (#21); null for none. */
     val displayName: String? get() = clean(name)

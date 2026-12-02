@@ -22,8 +22,7 @@ is the source of truth for progress; each sub-issue is one small, independently 
 | Updates | GitHub Releases (direct APK download) and Google Play (App Bundle uploaded by hand, Play App Signing, #75); no in-app updater |
 | Diagnostics | Local crash log only, shared manually; no telemetry |
 | Priority | Good looking over the concept screenshot |
-| Calm world (#101) | One local state (`CalmWorld`) for the sky and the pet (#94), from the usage access, focus, limits, the pause before opening and (opt-in) the count of notifications with a dot; read only while home is visible, nothing stored but the opt-in week in skies (#199: a small sky per day, seven days,
-in a no-backup file of its own, out of exports and cartridges, deleted while off); one switch for the whole world, which only gates parts that are off by default; no numbers unless chosen (a tap on the sky shows "Your day") |
+| Calm world (#101) | One local state (`CalmWorld`) for the sky and the pet (#94), from the usage access, focus, limits, the pause before opening and (opt-in) the count of notifications with a dot; read only while home is visible, nothing stored but the opt-in week in skies (#199: a small sky per day, seven days, in a no-backup file of its own, out of exports and cartridges, deleted while off) and the pet's opt-in finds (#200: the kinds found, in a no-backup file of their own, out of exports and cartridges, only hidden while off: they only ever gain); one switch for the whole world, which only gates parts that are off by default; no numbers unless chosen (a tap on the sky shows "Your day") |
 
 ## Visual direction
 
@@ -206,3 +205,13 @@ CI green.
   still `MovingSky` pictures (`WeekInSkies`), an empty frame for a day without reads, the weekdays' letters under them
   and no numbers; "Share as picture" records the strip with a `GraphicsLayer` and hands a PNG to the share sheet through
   the settings module's `FileProvider` (the cache's `shared/` folder only)
+- #200 the pixel pet's small finds (`PetSettings.finds`, off by default, offered with the usage stats, working while
+  the sky reacts, `findsIn`): from 06:00, the first time home shows the pet each morning, `PetFinds.lookAtNight` reads
+  the night before (22:00–06:00) once through `AppUsage.phoneUse`; calm is less than 20 minutes in apps and a read that
+  reaches back to 22:00. On about two calm mornings of three (`Finds.findsOn`, the same on every phone) a find waits at
+  the end of the pet's lane (`PetFind`, under the pet, before ▲ Search) until it is tapped: a Moonstone after a night of
+  the full moon or a Snow crystal while the weather shows snow, once each, else a common kind not found yet, then any.
+  `Finds` keeps the kinds by name (a newer version's kinds are kept), the waiting one and the last morning looked at, in
+  `noBackupFilesDir` (`pet-finds.json`, not exported, backed up or in a cartridge); turned off it only hides. The shelf
+  (`PetShelf`) under the pet's settings shows each kind once with its name: no count, no empty places, nothing to lose;
+  10×10 sprites drawn at the pet's pixel size (`FindSprites`, `PixelFind`)

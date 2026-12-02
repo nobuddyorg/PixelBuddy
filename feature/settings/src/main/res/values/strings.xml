@@ -441,7 +441,7 @@
     <string name="moving_sky_pauses">The sky moves only while you look at home. With Android\'s animations off or in battery saver, it stays still.</string>
     <!-- The calm pixel world (#101) -->
     <string name="settings_world">Pixel world</string>
-    <string name="keywords_world">moving sky, animation, clouds, stars, moon, shooting star, satellite, habits, calm, storm, wellbeing, pet, buddy, cat, companion, your day, unlocks, details, week, look back, share</string>
+    <string name="keywords_world">moving sky, animation, clouds, stars, moon, shooting star, satellite, habits, calm, storm, wellbeing, pet, buddy, cat, companion, your day, unlocks, details, week, look back, share, finds, shelf, collect</string>
     <string name="world_summary_off">Off</string>
     <string name="world_summary_empty">Nothing turned on yet</string>
     <string name="world_summary_habits">Reacts to your day</string>
@@ -498,9 +498,15 @@
     <string name="pet_name_summary">Shown in a bubble when you tap the pet, and read out by TalkBack.</string>
     <string name="pet_shake">Angry when shaken</string>
     <string name="pet_shake_summary">Shake the phone and the pet stomps around, shouting. Only while home shows it does PixelBuddy read the motion sensor, and it keeps nothing.</string>
+    <string name="pet_finds">Small finds</string>
+    <string name="pet_finds_summary">Now and then, after a calm night, the pet has found something small by morning. Tap it on home to put it on its shelf.</string>
+    <string name="pet_finds_needs">Small finds need the sky to react to your day: that tells a calm night.</string>
+    <string name="pet_finds_shelf">The pet\'s shelf</string>
+    <string name="pet_finds_empty">Nothing yet. A calm night may bring something.</string>
+    <string name="pet_finds_kept">Kept on this phone only: not backed up, not exported and not in cartridges. Turning finds off only hides them. A busy night finds nothing, and that is all.</string>
     <string name="pet_world">While the sky reacts to your day, so does the pet: it naps after a calm half hour, rests under a few clouds and is lively when the phone was busy.</string>
     <string name="pet_still">While home is on screen, it does a little something every few seconds; with animations removed or the battery saver on, it holds still.</string>
-    <string name="pet_calm">No points, no streaks, no reminders: the pet never asks for anything. By itself, it reads only the time and the battery, while home is on screen, and keeps nothing.</string>
+    <string name="pet_calm">No points, no streaks, no reminders: the pet never asks for anything. By itself, it reads only the time and the battery, while home is on screen, and keeps nothing but the small finds on its shelf, if you choose them.</string>
     <string name="usage_access_explanation_world">Android\'s usage access lets an app see when and how long you use each app. For the time limits, PixelBuddy reads only today\'s time of your apps, only while home or this page is on screen. While the pixel world reacts to your day, it also reads when apps were open and when the phone was unlocked, since midnight or in the last three hours, while home is on screen. It never stores, logs or sends any of it.</string>
     <string name="usage_access_still_on_world">Usage access is still allowed: the pixel world uses it. You can take it back in Android\'s settings.</string>
 

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The small things the pixel pet finds after a calm night (#200), on home and on its shelf. -->
+    <string name="find_shell">Shell</string>
+    <string name="find_leaf">Leaf</string>
+    <string name="find_star_piece">Star piece</string>
+    <string name="find_cartridge">Tiny cartridge</string>
+    <string name="find_pebble">Pebble</string>
+    <string name="find_feather">Feather</string>
+    <string name="find_acorn">Acorn</string>
+    <string name="find_key">Little key</string>
+    <string name="find_moon_stone">Moonstone</string>
+    <string name="find_snow_crystal">Snow crystal</string>
+</resources>

@@ -275,3 +275,4 @@ WorldSettings.habits: Boolean
 WorldSettings.notifications: Boolean
 PetSettings.angryWhenShaken: Boolean
 WorldSettings.week: Boolean
+PetSettings.finds: Boolean
