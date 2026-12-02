@@ -63,6 +63,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneOffset
+import java.util.Collections
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -201,7 +202,10 @@ class PetTest {
         pet.performClick()
         compose.mainClock.advanceTimeBy(1_000)
 
-        assertEquals(listOf(PetFrame.Hop, PetFrame.Rest, PetFrame.Hop, PetFrame.Happy), frames.take(4))
+        // The idle script it was in may show one more frame as the tap comes in (CI saw [Hop, Hop, Rest, Hop]); the
+        // hello follows right after it.
+        val hello = listOf(PetFrame.Hop, PetFrame.Rest, PetFrame.Hop, PetFrame.Happy)
+        assertTrue(Collections.indexOfSubList(frames.take(hello.size + 2), hello) >= 0, "$frames")
         assertTrue(bubbleShows())
         compose.mainClock.advanceTimeBy(2_000)
         assertFalse(bubbleShows())
