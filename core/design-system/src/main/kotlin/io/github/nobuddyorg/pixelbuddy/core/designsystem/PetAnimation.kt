@@ -292,14 +292,16 @@ object PetAnimation {
         }
 
     /**
-     * [bites] bites of its bolt: each a short bite, then slow chewing with the bolt shorter, then a fresh bolt for a
-     * moment before the next. Calm on purpose: the bolt stays in place and the mouth moves only a little, so it reads
-     * as munching, not flickering. Ends on chewing, so the pause after it is the only still time.
+     * [bites] bolts eaten: it takes the bolt by its side to its cheek, then into its mouth, and chews slowly once it
+     * is gone; a fresh bolt waits by its side for a moment before the next (the phone is charging). Calm on purpose:
+     * the mouth moves only a little and no frame is short, so it reads as munching, not flickering. Ends on chewing,
+     * so the pause after it, with a bolt waiting, is the only still time.
      */
     private fun snacking(bites: Int): List<PetStep> {
         val bite =
             steps(
-                PetFrame.Bite to 350,
+                PetFrame.Take to 300,
+                PetFrame.Bite to 450,
                 PetFrame.Chew to 450,
                 PetFrame.ChewOther to 450,
                 PetFrame.Chew to 450,

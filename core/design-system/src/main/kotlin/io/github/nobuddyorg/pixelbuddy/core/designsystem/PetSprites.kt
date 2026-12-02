@@ -50,13 +50,16 @@ enum class PetFrame {
     Tired,
     TiredBlink,
 
-    /** Snacking: holding its bolt, eyes closed happily, mouth shut; also the still frame while the phone charges. */
+    /** Snacking: a bolt by its side, eyes closed happily; also the still frame while the phone charges. */
     Charging,
 
-    /** Taking a bite: the mouth a little open, the whole bolt still there. */
+    /** Taking the bolt in: a smaller bolt at its cheek. */
+    Take,
+
+    /** The bolt at its mouth, going in. */
     Bite,
 
-    /** Chewing, the bolt's top bitten off: the mouth a little wider, then [ChewOther] as it is. */
+    /** Chewing, the bolt gone: the mouth a pixel wider, then [ChewOther] as it is. */
     Chew,
     ChewOther,
 
@@ -128,22 +131,20 @@ object PetSprites {
     private val LOOKING = REST.patch(EYES, 3, "bwe   bwe", "bee   bee")
 
     /**
-     * Snacking while the phone charges: eyes closed in two little happy arches (^ ^) over the eyes' columns, nothing
-     * else of the face changed. The bolt stays on the sky next to its cheek, light like home's text: drawn on the body
-     * it would be a dark blob, and vanish on a light skin. It stays in one place; only the bites take its top off.
+     * Snacking while the phone charges: eyes closed in two little happy arches (^ ^) over the eyes' columns. A bolt
+     * waits on the sky by its side, light like home's text; it takes a smaller one to its cheek, then to its mouth,
+     * and chews once it is gone. Over the body the bolt has a dark outline, so it shows on a light skin too.
      */
     private val SNACKING = REST.patch(EYES, 3, "beb  beb", "ebe  ebe")
 
-    /** The bolt by its cheek, bottom on row 10 above the tail, top first; a bite takes its top [BITE_ROWS] off. */
-    private val BOLT = listOf("..z", ".zz", "zzz", ".z.", "z..")
-    private const val BOLT_X = 13
-    private const val BOLT_BOTTOM = 10
-    private const val BITE_ROWS = 2
+    /** The bolt waiting by its side, rows 6 to 10 right of the body, above the tail. */
+    private val WAITING = SNACKING.patch(6, 13, "..z", ".zz", "zzz", ".z.", "z..")
 
-    private fun List<String>.bolt(bitten: Boolean): List<String> {
-        val bolt = if (bitten) BOLT.drop(BITE_ROWS) else BOLT
-        return patch(BOLT_BOTTOM + 1 - bolt.size, BOLT_X, *bolt.toTypedArray())
-    }
+    /** A small bolt (`.z`, `zz`, `z.`) at its right cheek, outlined; a space keeps what is there. */
+    private val TAKEN = SNACKING.patch(8, 10, " ozo", "ozzo", "ozo")
+
+    /** The small bolt in front of its mouth, going in, outlined. */
+    private val BITING = SNACKING.patch(8, 6, "  o", " ozo", "ozzo", "ozo", " o")
 
     /** Angry: brows slanting down to the middle over the eyes, the mouth wide open, a spark by its right ear. */
     private val ANGRY =
@@ -178,12 +179,12 @@ object PetSprites {
             PetFrame.Tired to DROWSY.patch(2, 0, "................", ".oooo....oooo...", ".obsoooooosbo..."),
             PetFrame.TiredBlink to ASLEEP,
             // Mouth wide open, the whole bolt by its cheek.
-            PetFrame.Charging to SNACKING.bolt(bitten = false),
-            // The mouth two pixels high, not a wide hole.
-            PetFrame.Bite to SNACKING.patch(10, 6, "ee", "ee").bolt(bitten = false),
+            PetFrame.Charging to WAITING,
+            PetFrame.Take to TAKEN,
+            PetFrame.Bite to BITING,
             // Chewing is small: the mouth a pixel wider each side, then as it was.
-            PetFrame.Chew to SNACKING.with(10, 5, "eeee").bolt(bitten = true),
-            PetFrame.ChewOther to SNACKING.bolt(bitten = true),
+            PetFrame.Chew to SNACKING.with(10, 5, "eeee"),
+            PetFrame.ChewOther to SNACKING,
             PetFrame.Angry to ANGRY,
             // A paw up under the outline, like walking, but facing on.
             PetFrame.Stomp to ANGRY.with(SIZE - 1, 3, "o"),

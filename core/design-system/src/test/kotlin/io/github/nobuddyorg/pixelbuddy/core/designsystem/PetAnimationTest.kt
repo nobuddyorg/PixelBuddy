@@ -275,33 +275,23 @@ class PetAnimationTest {
     }
 
     @Test
-    fun `snacking it bites, chews slowly and bites again, most of the time it is shown`() {
-        val snack = setOf(PetFrame.Charging, PetFrame.Bite, PetFrame.Chew, PetFrame.ChewOther)
+    fun `snacking it takes a bolt to its mouth, chews slowly and takes the next, most of the time it is shown`() {
+        val snack = setOf(PetFrame.Charging, PetFrame.Take, PetFrame.Bite, PetFrame.Chew, PetFrame.ChewOther)
         val awake = charging.dropWhile { it.hello }
         val idle = PetAnimation.idle(PetMood.Charging)
         listOf(awake, idle).forEach { steps ->
             assertTrue(steps.all { it.frame in snack && it.move == 0 }, "$steps")
-            // Never quicker than a bite: a calm munch, not a flicker.
-            assertTrue(steps.all { it.millis >= 350 }, "$steps")
-            assertEquals(PetFrame.Bite, steps.first().frame)
-            // Ends chewing: the pause after it is the only still time.
+            // Never quick: a calm munch, not a flicker.
+            assertTrue(steps.all { it.millis >= 300 }, "$steps")
+            assertEquals(PetFrame.Take, steps.first().frame)
+            // Ends chewing: the pause after it, a fresh bolt waiting, is the only still time.
             assertEquals(PetFrame.ChewOther, steps.last().frame)
         }
         assertEquals(3, awake.count { it.frame == PetFrame.Bite })
         assertEquals(2, idle.count { it.frame == PetFrame.Bite })
-        // Each bite is chewed twice, the mouth wider and back.
-        assertEquals(
-            listOf(
-                PetFrame.Bite,
-                PetFrame.Chew,
-                PetFrame.ChewOther,
-                PetFrame.Chew,
-                PetFrame.ChewOther,
-            ),
-            idle.take(5).map {
-                it.frame
-            },
-        )
+        // Each bolt goes to its cheek, then its mouth, and is chewed twice, the mouth wider and back.
+        val bolt = listOf(PetFrame.Take, PetFrame.Bite, PetFrame.Chew, PetFrame.ChewOther, PetFrame.Chew)
+        assertEquals(bolt + PetFrame.ChewOther, idle.take(6).map { it.frame })
         // An idle munch lasts longer than the longest pause between them.
         assertTrue(idle.sumOf { it.millis } >= 4_000, "${idle.sumOf { it.millis }}")
     }
