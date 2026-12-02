@@ -177,13 +177,7 @@ class LaunchPauseTest {
         compose.setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides (lifecycle ?: LocalLifecycleOwner.current)) {
                 Box {
-                    HomeScreen(
-                        home = HomeApps(favorites = listOf(maps), apps = AppSorter(Locale.GERMANY).sort(listOf(maps))),
-                        onAppClick = { _, _ -> },
-                        onAppAction = {},
-                        onOpenSettings = {},
-                        icon = { AppIcon(it, icons, IconPreset.Default.style) },
-                    )
+                    HomeScreenHost(HomeApps(listOf(maps), AppSorter(Locale.GERMANY).sort(listOf(maps))), icons)
                     LaunchPause(
                         app = app,
                         seconds = seconds,
@@ -254,11 +248,9 @@ class LaunchPauseTest {
         val tapped = mutableListOf<LauncherApp>()
         compose.setContent {
             Box {
-                HomeScreen(
-                    home = HomeApps(favorites = listOf(maps), apps = AppSorter(Locale.GERMANY).sort(listOf(maps))),
+                HomeScreenHost(
+                    HomeApps(favorites = listOf(maps), apps = AppSorter(Locale.GERMANY).sort(listOf(maps))),
                     onAppClick = { app, _ -> tapped += app },
-                    onAppAction = {},
-                    onOpenSettings = {},
                 )
                 LaunchPause(signal, 5, icon = {}, onOpen = {}, onCancel = {})
             }
@@ -401,7 +393,7 @@ class LaunchPauseTest {
                 onAppClick = { _, _ -> },
                 onAppAction = { actions += it },
                 onOpenSettings = {},
-                launchPauses = pauses,
+                marks = AppMarks(launchPauses = pauses),
             )
         }
 
@@ -432,7 +424,7 @@ class LaunchPauseTest {
                 onAppAction = {},
                 onOpenSettings = {},
                 icon = { AppIcon(it, icons, IconPreset.Default.style) },
-                launchPauses = setOf(signal.key),
+                marks = AppMarks(launchPauses = setOf(signal.key)),
             )
         }
 

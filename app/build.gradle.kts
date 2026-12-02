@@ -1,7 +1,7 @@
 plugins {
     alias(libs.plugins.pixelbuddy.android.application)
     alias(libs.plugins.pixelbuddy.android.compose)
-    // Ships the baseline profile from :baseline-profile in release APKs (#15).
+    // Ships the baseline profile from :baseline-profile in release APKs and bundles (#15, #167).
     alias(libs.plugins.androidx.baselineprofile)
 }
 
@@ -51,12 +51,27 @@ android {
     }
 }
 
+// The baseline profile (#15) is generated on a device into src/main/generated/baselineProfiles and committed there
+// (#167), so both flavours ship it, also when built without a device (the release workflow); see docs/RELEASING.md.
+baselineProfile {
+    mergeIntoMain = true
+    saveInSrc = true
+}
+
 androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         // Only kotlin-reflect reads Kotlin's builtins metadata, and only a coroutines debugger reads the debug probes;
         // PixelBuddy uses neither, so release APKs leave them out (about 14 KB). Debug and test builds keep them.
         variant.packaging.resources.excludes
             .addAll("kotlin/**.kotlin_builtins", "DebugProbesKt.bin")
+        // Four AndroidX libraries each bring the same Apache 2.0 licence text; one copy (annotation's) is enough, the
+        // other three left out save about 11 KB of the APK size budget.
+        variant.packaging.resources.excludes
+            .addAll(
+                "META-INF/androidx/collection/collection/LICENSE.txt",
+                "META-INF/androidx/collection/collection-ktx/LICENSE.txt",
+                "META-INF/androidx/lifecycle/lifecycle-common/LICENSE.txt",
+            )
         // No 32-bit x86 phone runs Android 10, PixelBuddy's minimum (sdk-min 29); x86 phones and Chromebooks on
         // Android 10 and newer are 64-bit. So release APKs leave out the libraries' 32-bit x86 copies: about 33 KB,
         // as native libraries lie uncompressed and page-aligned in the APK. Debug builds keep them for old emulator

@@ -28,15 +28,7 @@ class SmokeTest {
     val leaks = DetectLeaksAfterTestSuccess()
 
     @Before
-    fun becomeHome() {
-        // The role on Android 10+; the shell may grant it, as a person would in the system dialog.
-        device.executeShellCommand("cmd role add-role-holder --user 0 android.app.role.HOME $pkg")
-        device.pressHome()
-        assertTrue(device.wait(Until.hasObject(By.pkg(pkg).depth(0)), TIMEOUT_MS), "PixelBuddy isn't home")
-        // A fresh install starts with the setup; skipping it shows home.
-        device.wait(Until.findObject(By.textContains("Skip setup")), SHORT_MS)?.click()
-        assertNotNull(device.wait(Until.findObject(By.textContains("SEARCH")), TIMEOUT_MS), "home didn't show")
-    }
+    fun becomeHome() = device.becomeHome(pkg)
 
     @Test
     fun homeListsTheAppsAndStartsOne() {
@@ -107,9 +99,6 @@ class SmokeTest {
     }
 
     private companion object {
-        const val TIMEOUT_MS = 10_000L
-        const val SHORT_MS = 3_000L
-
         /** Swipe steps of about 5 ms each, standing still: a long press. */
         const val LONG_PRESS_STEPS = 200
     }

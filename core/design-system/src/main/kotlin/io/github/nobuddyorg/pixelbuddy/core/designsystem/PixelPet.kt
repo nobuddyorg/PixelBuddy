@@ -9,8 +9,10 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.max
@@ -27,15 +29,22 @@ data class PetColors(
     val outline: Color = PixelBuddyColors.Shadow,
     val eye: Color = PixelBuddyColors.Shadow,
     val light: Color = PixelBuddyColors.Text,
-)
+) {
+    /** A skin's [body] and [shade] colours as ARGB, as the settings store them (#181). */
+    constructor(body: Int, shade: Int) : this(Color(body), Color(shade))
+}
 
 /** The pet's size on home and in the settings' preview: its pixels are whole physical pixels, so it is at most this. */
 val PetSize: Dp = 48.dp
 
+/** How many physical pixels one of the pet's pixels is, drawn at most [size] wide: a whole number, at least one. */
+fun Density.petPixel(size: Dp = PetSize): Int = max(1, (size.toPx() / PetSprites.SIZE).toInt())
+
 /**
  * The pet (#94) as [PetSprites] draws it, in whole physical pixels and at most [size] wide and high. [frame] is read
- * while drawing only, in a layer of its own: a new frame redraws these few pixels and recomposes nothing. Only a
- * picture: TalkBack learns what it is from the caller.
+ * while drawing only, in a layer of its own: a new frame redraws these few pixels and recomposes nothing. So is
+ * [mirrored]: then it faces left, turned about the middle of the critter, so it stays where it stands and only its
+ * tail swaps sides. Only a picture: TalkBack learns what it is from the caller.
  */
 @Composable
 fun PixelPet(
@@ -43,9 +52,10 @@ fun PixelPet(
     colors: PetColors,
     modifier: Modifier = Modifier,
     size: Dp = PetSize,
+    mirrored: () -> Boolean = { false },
 ) {
     val density = LocalDensity.current
-    val cell = max(1, (with(density) { size.toPx() } / PetSprites.SIZE).toInt())
+    val cell = density.petPixel(size)
     Spacer(
         modifier
             .size(with(density) { (cell * PetSprites.SIZE).toDp() })
@@ -56,13 +66,19 @@ fun PixelPet(
                 val pixel = cell.toFloat()
                 onDrawBehind {
                     val shown = frame()
-                    runs.getOrPut(shown) { petRuns(PetSprites.rows(shown), colors) }.forEach { run ->
-                        drawRect(run.color, Offset(run.x * pixel, run.y * pixel), Size(run.length * pixel, pixel))
+                    val flip = if (mirrored()) -1f else 1f
+                    scale(flip, 1f, pivot = Offset(CRITTER_MIDDLE * pixel, 0f)) {
+                        runs.getOrPut(shown) { petRuns(PetSprites.rows(shown), colors) }.forEach { run ->
+                            drawRect(run.color, Offset(run.x * pixel, run.y * pixel), Size(run.length * pixel, pixel))
+                        }
                     }
                 }
             },
     )
 }
+
+/** The middle of the critter, between its columns 1 and 12, which a mirrored pet turns about. */
+private const val CRITTER_MIDDLE = 7f
 
 /** [length] pixels of [color] from column [x] in row [y]. */
 private class PetRun(

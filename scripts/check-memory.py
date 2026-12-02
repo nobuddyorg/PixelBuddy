@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Reports home's memory (MemoryBenchmark) and fails above the limits in .github/memory-budget.json (#56).
 
-The limits are per metric name, in kB (e.g. "memoryHeapSizeMaxKb"); a metric without a limit is only reported.
+The limits are per metric name, in kB (e.g. "memoryHeapSizeMaxKb"); a metric without a limit is only reported, and a
+limit for a metric that wasn't measured fails (#172): under a misspelt or renamed name it would never apply.
 The limits are absolute, about 1.5× the highest CI measurement. The same code measured a heap of 9.2 MB on most runners
 but 21.2 MB on one (anonymous RSS 67 vs 79 MB), steady within a run: the Java heap's size depends on the machine, not
 only on the app, so the limits sit above both and still catch a real leak.
@@ -27,6 +28,9 @@ def check(results_dir, budgets):
         return False, ["::error::homeMemory has no memory metrics"]
     ok = True
     lines = []
+    for name in sorted(set(budgets) - set(memory)):
+        lines.append(f"::error::.github/memory-budget.json has a limit for {name}, which wasn't measured")
+        ok = False
     for name, metric in sorted(memory.items()):
         median = metric["median"]
         budget = budgets.get(name)

@@ -223,34 +223,51 @@ private suspend fun move(
  * followed while it is resumed.
  */
 @Composable
-fun rememberMotionAllowed(): Boolean {
+fun rememberMotionAllowed(): Boolean =
+    rememberReadOnResume(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED, read = ::motionAllowed)
+
+/**
+ * True if the user turned animations off (developer options or accessibility "Remove animations"), for movement that
+ * still has a still form: the rail's wave, the search's pull, the launch pause's breathing. Re-read whenever the
+ * screen is resumed, like [rememberMotionAllowed] (#155): home lives for days, and a change of the scale is no
+ * configuration change.
+ */
+@Composable
+fun rememberReducedMotion(): Boolean = rememberReadOnResume(read = ::animationsOff)
+
+/** [read] from the context, again whenever the screen is resumed and, while it is, on each of the [broadcasts]. */
+@Composable
+private fun rememberReadOnResume(
+    vararg broadcasts: String,
+    read: (Context) -> Boolean,
+): Boolean {
     val context = LocalContext.current
-    var allowed by remember(context) { mutableStateOf(motionAllowed(context)) }
+    var value by remember(context) { mutableStateOf(read(context)) }
     LifecycleResumeEffect(context) {
-        allowed = motionAllowed(context)
+        value = read(context)
         val receiver =
             object : BroadcastReceiver() {
                 override fun onReceive(
                     context: Context,
                     intent: Intent,
                 ) {
-                    allowed = motionAllowed(context)
+                    value = read(context)
                 }
             }
-        ContextCompat.registerReceiver(
-            context,
-            receiver,
-            IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
-            ContextCompat.RECEIVER_NOT_EXPORTED,
-        )
-        onPauseOrDispose { context.unregisterReceiver(receiver) }
+        if (broadcasts.isNotEmpty()) {
+            val filter = IntentFilter().apply { broadcasts.forEach(::addAction) }
+            ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        }
+        onPauseOrDispose { if (broadcasts.isNotEmpty()) context.unregisterReceiver(receiver) }
     }
-    return allowed
+    return value
 }
 
+private fun animationsOff(context: Context): Boolean =
+    Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+
 private fun motionAllowed(context: Context): Boolean =
-    Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f &&
-        context.getSystemService<PowerManager>()?.isPowerSaveMode != true
+    !animationsOff(context) && context.getSystemService<PowerManager>()?.isPowerSaveMode != true
 
 /**
  * Draws a [SkyFrame] in [area], each sky pixel [block] screen pixels. The clouds, the moon and the other sprites of

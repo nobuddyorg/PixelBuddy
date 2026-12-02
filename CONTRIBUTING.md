@@ -25,24 +25,24 @@ change is one focused pull request with green CI, following [docs/PLAN.md](docs/
 
 | What | Command |
 |---|---|
-| Everything CI runs | `./gradlew spotlessCheck build :koverVerifyUnit :core:pixel-engine:koverVerify :core:search:koverVerify -Proborazzi.test.verify=true` |
+| Everything CI runs | `./gradlew spotlessCheck ciCheck -Proborazzi.test.verify=true` (build, lint of both flavours, unit and screenshot tests, coverage, the Play bundle; the release workflow runs the same, #171), plus `python3 -m unittest discover -s scripts` and `scripts/check-listing.py fastlane/metadata/android` |
 | Debug APK | `./gradlew :app:assembleGithubDebug` (installs next to a release build as `…pixelbuddy.debug`); `assemblePlayDebug` for the Google Play build (#77) |
 | Unit tests | `./gradlew testDebugUnitTest :core:pixel-engine:test :core:search:test` |
 | Lint | `./gradlew :app:lintGithubDebug :app:lintPlayDebug` (covers all modules) |
 | Format | `./gradlew spotlessApply` |
 | Coverage report | `./gradlew :koverHtmlReportUnit` → `build/reports/kover/htmlUnit/index.html` |
-| Screenshot tests | `./gradlew verifyRoborazziDebug`; after an intended UI change `./gradlew recordRoborazziDebug` |
+| Screenshot tests | `./gradlew verifyRoborazziDebug`; after an intended UI change `./gradlew recordRoborazziDebug`. `ScreenSizesTest` shows home on the most common screen sizes, a foldable and a tablet (#184) |
 | Pixel engine golden images | `./gradlew :core:pixel-engine:test`; after an intended change add `-Dpixelengine.record=true` and review `core/pixel-engine/src/test/resources/golden` |
 | Outline icon prototype (#29) | `cd tools/icon-outline && python3 -m unittest -v`, see its README |
-| Emulator smoke tests (CI: API 29, 33, 37) | `./gradlew :app:connectedGithubDebugAndroidTest` with an emulator or phone connected |
-| Baseline profile | `./gradlew :app:generateGithubReleaseBaselineProfile` (API 33+ emulator or phone; add `-Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR` on an emulator) |
+| Emulator smoke and layout tests (CI: API 29 at 360 × 800 dp, 33 at 411 × 914 dp, 37 at 384 × 832 dp, the most common screens, #184) | `./gradlew :app:connectedGithubDebugAndroidTest` with an emulator or phone connected; to try a screen size first `adb shell wm size 720x1600` and `adb shell wm density 320` (undo with `reset`). Home's screenshots land in `app/build/outputs/connected_android_test_additional_output` |
+| Baseline profile | Committed in `app/src/main/generated/baselineProfiles` and shipped by both flavours (#167). Regenerate with `./gradlew :app:generateBaselineProfile` (API 33+ emulator or phone; add `-Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR` on an emulator), or take it from CI's `startup` artifact; see [docs/RELEASING.md](docs/RELEASING.md) |
 | Startup benchmark (CI budget: `.github/startup-budget-ratio`, PixelBuddy's cold start relative to the system Settings app's on the same emulator, the highest ratio of the first CI runs (0.42, 0.51) plus 25 %) | `./gradlew :baseline-profile:connectedBenchmarkReleaseAndroidTest`, `scripts/reference-startup.sh build/reference-startup.txt`, then `scripts/check-startup.py baseline-profile/build/outputs/connected_android_test_additional_output build/reference-startup.txt` |
-| Frame timing (#55: scrolling all apps, dragging the rail, typing a search, opening an app's menu; #81: idle home and dragging the rail with the moving sky on, animations switched on for these two; CI budget per test in `.github/frame-budget.json`, the 90th percentile of CPU time per frame scaled by the Settings startup) | Runs with the startup benchmark; `scripts/check-frames.py baseline-profile/build/outputs/connected_android_test_additional_output build/reference-startup.txt`. On a phone: `./gradlew :app:generateGithubReleaseBaselineProfile :baseline-profile:connectedBenchmarkReleaseAndroidTest` and read `frameOverrunMs` (negative is good: time to spare per frame) |
+| Frame timing (#55: scrolling all apps, dragging the rail, typing a search, opening an app's menu; #81: idle home and dragging the rail with the moving sky on, animations switched on for these two; CI budget per test in `.github/frame-budget.json`, the 90th percentile of CPU time per frame scaled by the Settings startup) | Runs with the startup benchmark; `scripts/check-frames.py baseline-profile/build/outputs/connected_android_test_additional_output build/reference-startup.txt`. On a phone: `./gradlew :baseline-profile:connectedBenchmarkReleaseAndroidTest` and read `frameOverrunMs` (negative is good: time to spare per frame) |
 | Memory (#56: heap and anonymous RSS while home starts and shows every app; CI limits in kB in `.github/memory-budget.json`) | Runs with the startup benchmark; `scripts/check-memory.py baseline-profile/build/outputs/connected_android_test_additional_output` |
 | Memory leaks | Debug builds include LeakCanary (a "Leaks" app appears next to the debug build) and the emulator tests fail on a leak; release builds don't include it |
-| CI check scripts (benchmarks, store listing) | `python3 -m unittest discover -s scripts` |
+| CI check scripts (benchmarks, store listing, aapt2 checksums) | `python3 -m unittest discover -s scripts` |
 | Store listing limits (#75: Google Play's title, short and full description) | `scripts/check-listing.py fastlane/metadata/android` |
-| Mutation tests (nightly in CI) | `./gradlew :core:pixel-engine:pitest :core:search:pitest` → `core/<module>/build/reports/pitest/index.html` |
+| Mutation tests (nightly in CI; it fails below the mutation score and line coverage in each module's `pitest {}`, #174) | `./gradlew :core:pixel-engine:pitest :core:search:pitest` → `core/<module>/build/reports/pitest/index.html` |
 | README screenshots (#71: real apps on an emulator with the Play Store image) | Actions → *README screenshots* → run on a branch; it commits `docs/screenshots/`. Locally on an emulator: `./gradlew :app:connectedGithubDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.nobuddyorg.pixelbuddy.ReadmeScreenshots -Pandroid.testInstrumentationRunnerArguments.readmeScreenshots=true`, then `adb pull /data/local/tmp/readme-screenshots` |
 
 Reference screenshots are recorded on Linux, like CI. Rendering on macOS or Windows can differ slightly; if
@@ -76,8 +76,9 @@ Reference screenshots are recorded on Linux, like CI. Rendering on macOS or Wind
   ./gradlew --no-configuration-cache --write-verification-metadata sha256 spotlessCheck build :app:lintPlayDebug :app:bundlePlayRelease :koverVerifyUnit :core:pixel-engine:pitest :core:search:pitest
   ```
 
-  Review the diff: only the expected artifacts should change. When AGP changes, keep the macOS and Windows `aapt2`
-  entries (Gradle only records the one for your OS).
+  Review the diff: only the expected artifacts should change. Gradle only records the `aapt2` jar of your OS: when AGP
+  changes, run `scripts/aapt2-checksums.py gradle/verification-metadata.xml` to add the other platforms' from Google
+  Maven (CI fails without them, #168).
 - Dependabot opens weekly update PRs. For Gradle updates, a workflow regenerates the checksums and pushes them to
   the Dependabot branch; review that commit like any other change.
 

@@ -119,7 +119,7 @@ class AppearanceStyleTest {
         assertEquals(
             SkyScene(
                 time = SkyTime.Dusk,
-                moonPhase = MoonPhase.at(evening).toFloat(),
+                moonPhase = SkyScene.moonPhaseOf(MoonPhase.at(evening)),
                 southern = true,
                 weather = SkyWeather.Rain,
                 season = SkySeason.Winter,
@@ -129,6 +129,25 @@ class AppearanceStyleTest {
             scene,
         )
         assertEquals(scene, Appearance().toStyle(movingSky = scene).movingSky)
+    }
+
+    @Test
+    fun `scenes built a few minutes apart are the same scene (#164)`() {
+        val settings = MovingSkySettings(MovingSkyMode.Lively)
+        val zone = ZoneId.of("Australia/Sydney")
+
+        val first = settings.scene(SkyPhase.LateDusk, sydney, evening, zone, null)
+        val later = settings.scene(SkyPhase.LateDusk, sydney, evening.plus(Duration.ofMinutes(7)), zone, null)
+
+        assertEquals(first, later)
+    }
+
+    @Test
+    fun `the moon's phase is one of its looks`() {
+        assertEquals(0f, SkyScene.moonPhaseOf(0.01))
+        assertEquals(0.5f, SkyScene.moonPhaseOf(0.49))
+        assertEquals(0f, SkyScene.moonPhaseOf(0.99))
+        assertEquals(0.25f, SkyScene.moonPhaseOf(0.26))
     }
 
     // The pixel world (#101)

@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -81,6 +82,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntRect
@@ -110,6 +112,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelSymbol
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyHabit
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberMovingSkyState
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberReducedMotion
 import io.github.nobuddyorg.pixelbuddy.core.search.AppSearch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -126,6 +129,37 @@ private const val LAST_ROW = "last/"
 
 /** Every app, A to Z with section labels, and the groups (#91); the rail jumps between the sections. */
 internal const val ALL_APPS = "all"
+
+/**
+ * What marks apps on home (#179), passed together: the [lastApp] started (#69), shown with the favorites (above them
+ * if [lastAppOnTop]) unless it is one; its outline [lastAppOutline] (#93, null: none, the "Last used" mark in the
+ * accent colour) with [lastAppOutlineShape]'s corners (#112); apps with a pause before they open ([launchPauses],
+ * #98) and their daily [limits] (#97, empty while time limits are off); apps a focus [paused] (#95, shown grey and
+ * marked; empty while none is or it hides them), and whether it hides every favorite ([favoritesPaused]).
+ */
+@Immutable
+data class AppMarks(
+    val lastApp: LauncherApp? = null,
+    val lastAppOnTop: Boolean = true,
+    val lastAppOutline: Color? = null,
+    val lastAppOutlineShape: LastAppOutlineShape = LastAppOutlineShape.Rounded,
+    val launchPauses: Set<AppKey> = emptySet(),
+    val limits: Map<AppKey, LimitState> = emptyMap(),
+    val paused: Set<AppKey> = emptySet(),
+    val favoritesPaused: Boolean = false,
+)
+
+/**
+ * The alphabet rail's options (#179): its [letterSp], whether its letters show only while it is touched
+ * ([onlyWhileTouched]), and whether it leaves out letters without apps instead of fading them
+ * ([onlyLettersWithApps]).
+ */
+@Immutable
+data class RailOptions(
+    val letterSp: Float = DEFAULT_LETTER_SP,
+    val onlyWhileTouched: Boolean = false,
+    val onlyLettersWithApps: Boolean = false,
+)
 
 /**
  * Home screen: the dithered sky, the [header] (clock and info line), the app list and the [AlphabetRail].
@@ -168,7 +202,7 @@ internal const val ALL_APPS = "all"
  * "Your day" (not while they are reordered or something lies over home; the saucer still takes its tap first), and
  * TalkBack offers it as an action; elsewhere such a tap goes back to the favorites, as always. The [pet] (#94) sits at
  * the start of the row with "▲ Search", under the favorites' icons, and the button stays centred where it is; only on
- * the favorites, not while they are reordered.
+ * the favorites, not while they are reordered. It may walk along the row, before the label ([PetLane]).
  */
 @Composable
 fun HomeScreen(
@@ -200,43 +234,20 @@ fun HomeScreen(
     widgetBelow: Boolean = false,
     /** Searches the web for a query typed in the search; null leaves that out. */
     onWebSearch: ((String) -> Unit)? = null,
-    /** Letter size on the alphabet rail, in sp. */
-    railLetterSp: Float = DEFAULT_LETTER_SP,
     /** Names next to the favorites; without them only the icons show. */
     favoriteLabels: Boolean = true,
-    /** The alphabet rail's letters show only while it is touched. */
-    railOnlyWhileTouched: Boolean = false,
-    /** The alphabet rail leaves out letters without apps, instead of fading them. */
-    railOnlyLettersWithApps: Boolean = false,
+    /** The alphabet rail's letter size and when its letters show (#179). */
+    rail: RailOptions = RailOptions(),
     /** What else the search finds for a query: shortcuts, contacts, settings pages (#69). */
     moreResults: @Composable (String) -> List<SearchHit> = { emptyList() },
-    /**
-     * The last started app, shown with the favorites (above them if [lastAppOnTop]) unless it is one, marked as such
-     * (#69).
-     */
-    lastApp: LauncherApp? = null,
-    lastAppOnTop: Boolean = true,
-    /**
-     * The outline around the [lastApp]'s icon, in its own row or among the favorites, and the colour of its "Last
-     * used" mark (#93); null: no outline, the mark in the accent colour.
-     */
-    lastAppOutline: Color? = null,
-    /** The outline's corners: rounded like the icons' plate, or square (#112). */
-    lastAppOutlineShape: LastAppOutlineShape = LastAppOutlineShape.Rounded,
-    /** Apps that open only after a short pause (#98), for their menu. */
-    launchPauses: Set<AppKey> = emptySet(),
-    /** Apps with a daily limit and how far they are into it today (#97); empty while time limits are off. */
-    limits: Map<AppKey, LimitState> = emptyMap(),
+    /** What marks apps: the last one, pauses, time limits and focus (#179). */
+    marks: AppMarks = AppMarks(),
     /** Something lies over home, like the pause before an app opens (#98): the moving sky stops (#81). */
     covered: Boolean = false,
     /** Where the moving sky is (#81); for tests. */
     movingSkyState: MovingSkyState = rememberMovingSkyState(),
     /** Margins and gaps (#110), the same for the favorites, the list of all apps and the search. */
     layout: HomeLayout = HomeLayout(),
-    /** Apps paused by the focus that is on (#95), shown grey and marked; empty while none is or it hides them. */
-    paused: Set<AppKey> = emptySet(),
-    /** A focus hides every favorite (#95): home says so instead of how to add favorites. */
-    favoritesPaused: Boolean = false,
     /** A new value ends the search, as when an app starts: a paused app was opened anyway after its question (#95). */
     closeSearch: Int = 0,
     /**
@@ -250,11 +261,25 @@ fun HomeScreen(
     onEditGroup: (HomeGroup) -> Unit = {},
     /** The day on the sky (#101); null leaves the sky as the moving sky draws it. */
     skyHabit: SkyHabit? = null,
-    /** The pixel pet (#94); null for none. */
-    pet: (@Composable () -> Unit)? = null,
+    /**
+     * The pixel pet (#94); null for none. It gets its lane along the row (#94): given the room from its spot, how much
+     * of it is free to walk on, read while laying out.
+     */
+    pet: (@Composable (lane: (Int) -> Int, paused: Boolean) -> Unit)? = null,
     /** Opens "Your day" (#101); null: a tap on empty sky does what it always did. */
     onSkyTap: (() -> Unit)? = null,
 ) {
+    val lastApp = marks.lastApp
+    val lastAppOnTop = marks.lastAppOnTop
+    val lastAppOutline = marks.lastAppOutline
+    val lastAppOutlineShape = marks.lastAppOutlineShape
+    val launchPauses = marks.launchPauses
+    val limits = marks.limits
+    val paused = marks.paused
+    val favoritesPaused = marks.favoritesPaused
+    val railLetterSp = rail.letterSp
+    val railOnlyWhileTouched = rail.onlyWhileTouched
+    val railOnlyLettersWithApps = rail.onlyLettersWithApps
     val title = stringResource(R.string.home_screen_title)
     val openSettingsLabel = stringResource(R.string.home_open_settings)
     val lockLabel = stringResource(R.string.home_lock_screen)
@@ -341,8 +366,9 @@ fun HomeScreen(
     val sectionStarts = remember(rows) { sectionStarts(rows) }
     // The letter picked on the rail; it stays marked while its section is on screen.
     var railLetter by rememberSaveable(resetKey) { mutableStateOf(Rail.FAVORITES) }
-    // Otherwise the rail marks the section at the top of the list as it scrolls.
-    val visibleSection by remember(sectionStarts) {
+    // Otherwise the rail marks the section at the top of the list as it scrolls. Home makes a new list state and
+    // letter (#149): read those, not the first ones.
+    val visibleSection by remember(sectionStarts, allApps, resetKey) {
         derivedStateOf {
             val picked = sectionStarts[railLetter]
             if (picked != null && allApps.layoutInfo.visibleItemsInfo.any { it.index == picked }) {
@@ -453,6 +479,15 @@ fun HomeScreen(
         systemGestures.getLeft(density, layoutDirection).toFloat() to
             systemGestures.getRight(density, layoutDirection).toFloat(),
     )
+
+    // The pet's lane (#94): before "▲ Search", as wide as its longer label, or the whole row without the button.
+    val petLabel = petLabelWidth(gestures.showsSearchButton)
+    val petMargin = with(density) { layout.sideMargin.roundToPx() }
+    val petGap = with(density) { PetLane.GAP.roundToPx() }
+    val petLane: (Int) -> Int =
+        remember(petLabel, petMargin, petGap) {
+            { space -> PetLane.width(space + petMargin, petMargin, petLabel, petGap) }
+        }
 
     val hiddenKeys = remember(home.hidden) { home.hidden.mapTo(HashSet()) { it.app.key } }
     // The group of each app (#91), for its menu.
@@ -756,7 +791,8 @@ fun HomeScreen(
                                 Row(Modifier.fillMaxWidth()) {
                                     if (reordering && view == Rail.FAVORITES) {
                                         BottomButton(
-                                            "► " + stringResource(R.string.home_reorder_done).uppercase(),
+                                            "►",
+                                            stringResource(R.string.home_reorder_done),
                                             Modifier.weight(1f),
                                         ) { reordering = false }
                                         return@Row
@@ -765,7 +801,8 @@ fun HomeScreen(
                                     // Android's Back or ★ on the rail return.
                                     if (view == ALL_APPS && gestures.showsSearchButton) {
                                         BottomButton(
-                                            "◄ " + stringResource(R.string.home_back).uppercase(),
+                                            "◄",
+                                            stringResource(R.string.home_back),
                                             Modifier.weight(1f),
                                         ) { view = Rail.FAVORITES }
                                     }
@@ -773,10 +810,10 @@ fun HomeScreen(
                                     // no height on the favorites.
                                     if (gestures.showsSearchButton) {
                                         BottomButton(
-                                            "▲ " +
-                                                stringResource(
-                                                    if (armed) R.string.home_search_release else R.string.home_search,
-                                                ).uppercase(),
+                                            "▲",
+                                            stringResource(
+                                                if (armed) R.string.home_search_release else R.string.home_search,
+                                            ),
                                             Modifier.weight(1f).graphicsLayer {
                                                 // The button rises with an upward swipe once it pulls the search in,
                                                 // and stays there while the search takes over.
@@ -793,8 +830,15 @@ fun HomeScreen(
                                 // "▲ Search" stays centred where it is. Without the button, the row is as high as the
                                 // pet.
                                 if (pet != null && view == Rail.FAVORITES && !reordering) {
-                                    Box(Modifier.align(Alignment.BottomStart).padding(start = layout.sideMargin)) {
-                                        pet()
+                                    // Across the row, so the pet can walk in it; only the pet itself takes taps.
+                                    Box(
+                                        Modifier
+                                            .align(Alignment.BottomStart)
+                                            .fillMaxWidth()
+                                            .padding(start = layout.sideMargin),
+                                    ) {
+                                        // Still while something covers home, like the sky (#166).
+                                        pet(petLane, pulling || menuRow != null || renaming != null || covered)
                                     }
                                 }
                             }
@@ -1082,11 +1126,17 @@ internal fun SectionLabel(section: String) {
     }
 }
 
-private val SectionPlate = PixelBuddyColors.Shadow.copy(alpha = 0.85f)
+/** The dark plate behind section labels and the rail's selected letter, readable on any sky (#153). */
+internal val SectionPlate = PixelBuddyColors.Shadow.copy(alpha = 0.85f)
 
+/**
+ * "[glyph] [label]" in capitals, e.g. "▲ SEARCH". TalkBack says only the [label] (#157): depending on the voice, the
+ * glyph would be read as "black up-pointing triangle".
+ */
 @Composable
 private fun BottomButton(
-    text: String,
+    glyph: String,
+    label: String,
     modifier: Modifier = Modifier,
     color: Color = PixelBuddyTheme.style.text,
     onClick: () -> Unit,
@@ -1096,10 +1146,22 @@ private fun BottomButton(
         modifier =
             modifier
                 .heightIn(min = 48.dp)
-                .clickable(role = Role.Button, onClick = onClick),
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = label },
     ) {
-        BasicText(text, style = PixelText.small.copy(color = color))
+        BasicText("$glyph ${label.uppercase()}", style = PixelText.small.copy(color = color))
     }
+}
+
+/** How wide "▲ Search" is at its widest, also while it says to let go; null without the button. */
+@Composable
+private fun petLabelWidth(shown: Boolean): Int? {
+    if (!shown) return null
+    val measurer = rememberTextMeasurer()
+    val labels =
+        listOf(R.string.home_search, R.string.home_search_release).map { "▲ " + stringResource(it).uppercase() }
+    val style = PixelText.small
+    return remember(labels, style, measurer) { labels.maxOf { measurer.measure(it, style).size.width } }
 }
 
 private val SwipeDistance = 64.dp
@@ -1231,12 +1293,15 @@ private fun AppRow(
         }
     val name = if (paused) stringResource(R.string.home_focus_paused_app, profileName) else profileName
     // The dot is only drawn; TalkBack says it with the name, e.g. "Firefox, 2 notifications".
-    val description =
+    val withDots =
         if (notifications > 0) {
             pluralStringResource(R.plurals.home_app_notifications, notifications, name, notifications)
         } else {
             name
         }
+    // The description replaces the row's text for TalkBack, so it says the badges too (#154): "Hidden", "Last used"
+    // or the group of a search result.
+    val description = listOfNotNull(withDots, hiddenLabel.takeIf { hidden }, note).joinToString(", ")
     // So is the time bar: TalkBack says how much time is left, e.g. "8 min of 30 min left today" (#97).
     val limitText = limit?.let { limitDescription(it) }
     Row(

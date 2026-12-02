@@ -24,6 +24,15 @@ class LaunchHistoryTest {
     }
 
     @Test
+    fun `cleared, it is gone from the phone too (#160)`() {
+        StoredLaunchHistory(context).record(maps)
+
+        StoredLaunchHistory(context).clear()
+
+        assertNull(StoredLaunchHistory(context).last.value)
+    }
+
+    @Test
     fun `in memory it lasts as long as the app`() {
         val history = InMemoryLaunchHistory()
         history.record(maps)

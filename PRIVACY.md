@@ -14,7 +14,9 @@ PixelBuddy is a launcher. It shows your apps and starts them; it does not collec
   chose a pause for, your time limits, focus mode's apps and schedules, the pixel world's choices (with the pixel pet's
   colour and name) and icon styles are
   stored in the app's private storage. Android's backup may include the settings and the pictures you chose as app icons
-  (not caches) if you have device backup turned on. The counts behind the most used apps in the search are never backed
+  (not caches) if you have device backup turned on. The settings hold your weather place and your cartridges' Wi-Fi
+  names and places, so they go to the cloud only end-to-end encrypted: not from a phone without a screen lock. A
+  transfer to a new phone works either way. The counts behind the most used apps in the search are never backed
   up or exported (see below).
 - **Suggested app groups** come from the category each app declares about itself (or the store that installed it
   gave it), which Android tells a launcher along with the app. It is read on the phone, never stored or sent, and
@@ -24,7 +26,7 @@ PixelBuddy is a launcher. It shows your apps and starts them; it does not collec
   deleted when you reset that icon or remove the app.
 - **Exported settings** (Settings → Back up & move) go only where you save them with the system file picker. The
   file holds all settings, including your weather place and your cartridges with the Wi-Fi names and places you gave
-  them, and the pictures you chose as app icons. Importing a file replaces your settings only after you confirm.
+  them, and the pictures you chose as app icons; not which of those Wi-Fis or places the phone was last at. Importing a file replaces your settings only after you confirm.
 - **Google Drive** (Settings → Back up & move, when the Drive app is installed) is that same file picker, so
   PixelBuddy gets no access to your Drive or Google account: the Drive app stores the file you save there. To open
   the picker in Drive next time, PixelBuddy remembers on the phone where the last file in Drive was (not backed up
@@ -40,16 +42,23 @@ When weather is on, PixelBuddy talks only to [Open-Meteo](https://open-meteo.com
 
 | You chose | What is sent |
 |---|---|
-| City search | The city name you type, to find the place |
+| City search | The city name you type, to find the place, and your phone's language, for the place names |
 | A city | The city's coordinates, to get the forecast |
 | Approximate location | Your coarse location, rounded to about 10 km |
 
-Nothing else is sent: no device identifiers, no app list, no account. Open-Meteo's own privacy policy applies to
+Nothing else is sent: no device identifiers, no app list, no account. The requests name the app only
+(`User-Agent: PixelBuddy`), without its version or your phone's model. Open-Meteo's own privacy policy applies to
 those requests: <https://open-meteo.com/en/terms>.
 
 The **moving sky** (Settings → Pixel world, off by default) makes no requests of its own: its rain, snow,
 lightning, fog and rainbow come from the weather report already on the phone while the weather is on, and it works out
-the moon's phase and the season from the date. The last report is kept in memory only, to tell when the rain stopped.
+the moon's phase and the season from the date. The report before the last one is kept in memory only, to tell when the
+rain stopped.
+
+The **last weather report** is kept in one small file in the app's private storage (`weather.json`, never backed up
+or exported), so the weather shows at once after a restart or offline: the temperature, the weather and when and for
+which place it was fetched (that place's coordinates, rounded to about 10 km). It is deleted when you turn the weather
+off, and when you choose another place or location mode.
 
 **Web search** in the search (Settings → Search on home, on by default) makes no request either: only when you tap
 "Search the web for …" (or press Enter with no matching app) is the text you typed handed to your phone's web
@@ -113,7 +122,7 @@ then grant the access in Android's settings.
   newest one's title and text, which you can open or dismiss. It also notes whether Android shows a notification as
   silent, to leave those out if you choose.
 - With media controls on, home shows the playing track (title, artist, album art) while home is visible and sends
-  play/pause/skip to that player when you tap them.
+  play/pause/skip to that player when you tap them. With only the media controls on, no notification is read.
 - With the pixel world's *Notifications add clouds* (Settings → Pixel world), home also counts the notifications that
   have a dot, only while the dots are on, to add clouds to the sky; only the number is used and it isn't kept.
 - Notifications and track details are held in memory only while they are shown (and a track you swiped aside, while
@@ -144,7 +153,8 @@ and Android asks you for the calendar permission at that moment.
 ### Last started app (optional)
 
 To show the last started app on home (Settings → Clock & typography), PixelBuddy keeps which app you started last,
-one app only, on the phone. It isn't backed up, exported or sent anywhere.
+one app only, on the phone, and only while that option is on: turning it off deletes it. It isn't backed up, exported
+or sent anywhere.
 
 ### Pixel pet (optional)
 
@@ -154,6 +164,9 @@ turn it on, and the pixel world's one switch hides it too. It needs no permissio
 - Its mood comes from the time and the battery, read only while home is visible, the same way as the clock and the
   HP bar. While the pixel world reacts to your day, it also follows the sky's clouds (see
   [Usage access](#usage-access-optional)); the pet reads nothing more of its own.
+- With *Angry when shaken* (on while the pet is), PixelBuddy reads the phone's motion sensor (accelerometer, no
+  permission) only while home shows the pet, to tell when the phone is shaken. The readings are used at once and
+  never kept, logged or sent.
 - Its colour and name are kept with the other settings, so they are in Android's backup and in exported settings like
   them. It keeps no history, counts nothing and sends nothing.
 

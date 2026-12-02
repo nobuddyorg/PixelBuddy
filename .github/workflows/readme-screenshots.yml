@@ -2,10 +2,11 @@ name: README screenshots
 
 # The README screenshots (#71): PixelBuddy on an emulator with Google's Play Store image, whose real apps give real
 # icons. Run it from the Actions tab on a branch; it commits docs/screenshots/ to that branch. On main it pushes a new
-# branch instead and links it in the run summary, to open a pull request from. Pull requests that change the
-# screenshot test or this workflow run the capture too, but only upload the pictures as an artifact: a commit pushed
-# by a workflow doesn't start CI, so it would leave the pull request's head unchecked. Full-size copies for Google
-# Play's listing (#75) are only an artifact, play-screenshots.
+# branch instead and links it in the run summary, to open a pull request from. A commit pushed with the workflow's
+# token starts no CI by itself, so the workflow starts CI and CodeQL on it (#173). The pictures land on the commit they
+# were taken of: if the branch moved on meanwhile, nothing is pushed and they stay an artifact. Pull requests that
+# change the screenshot test or this workflow run the capture too, but only upload the pictures as an artifact.
+# Full-size copies for Google Play's listing (#75) are only an artifact, play-screenshots.
 
 on:
   workflow_dispatch:
@@ -109,13 +110,15 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      actions: write # start CI on the new commit (pushes made with GITHUB_TOKEN don't trigger workflows)
     env:
       BRANCH: ${{ github.head_ref || github.ref_name }}
     steps:
+      # The commit the pictures were taken of, not the branch's tip: that may have moved on during the capture.
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.BRANCH }}
+          ref: ${{ github.sha }}
 
       - name: Download
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -124,20 +127,41 @@ jobs:
           path: docs/screenshots
 
       - name: Commit and push
+        id: push
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           if [ -z "$(git status --porcelain docs/screenshots)" ]; then
             echo "The screenshots are unchanged." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           git config user.name "github-actions[bot]"
-          git config user.email "41898268+github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/screenshots
           git commit -m "README screenshots from the emulator (#71)"
-          if [ "$BRANCH" = "${{ github.event.repository.default_branch }}" ]; then
+          if [ "$BRANCH" = "$DEFAULT_BRANCH" ]; then
             target="readme-screenshots-${{ github.run_number }}"
             git push origin "HEAD:refs/heads/$target"
             echo "New screenshots on [$target](${{ github.server_url }}/${{ github.repository }}/compare/$BRANCH...$target?expand=1): open a pull request from there." >> "$GITHUB_STEP_SUMMARY"
           else
-            git push origin "HEAD:refs/heads/$BRANCH"
+            # Only onto the commit they were taken of (#173): pushing a newer branch's tip would fail anyway.
+            git fetch --no-tags --depth=1 origin "$BRANCH"
+            if [ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]; then
+              echo "$BRANCH moved on during the capture: nothing pushed. Run it again, or take the readme-screenshots artifact." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            target="$BRANCH"
+            git push origin "HEAD:refs/heads/$target"
             echo "New screenshots committed to $BRANCH." >> "$GITHUB_STEP_SUMMARY"
           fi
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+
+      # A pull request's head must not stay unchecked (#173), like the Dependabot workflow's commit.
+      - name: Run CI on the new commit
+        if: steps.push.outputs.target != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ steps.push.outputs.target }}
+        run: |
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$TARGET"
+          gh workflow run codeql.yml --repo "$GITHUB_REPOSITORY" --ref "$TARGET"

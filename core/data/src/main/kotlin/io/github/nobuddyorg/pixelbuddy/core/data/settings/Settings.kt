@@ -21,8 +21,11 @@ import kotlin.math.roundToInt
  * Everything the user sets, stored as one versioned JSON file (see [SettingsSerializer]).
  *
  * Compatibility rules: every property has a default, so a field added later reads from older files without a
- * migration. Renaming or removing a property, or changing its meaning, needs a [SettingsSchema] step and a new
- * [SettingsSchema.CURRENT_VERSION].
+ * migration. Renaming or removing a property or an enum constant, or changing its type or meaning, needs a
+ * [SettingsSchema] step and a new [SettingsSchema.CURRENT_VERSION]: the names are the file's keys and values, and the
+ * file ignores unknown keys and coerces unknown values, so a plain rename silently resets users' settings.
+ * SettingsFormatTest enforces this (#175) against fixtures in core/data/src/test/resources/settings: append a new
+ * property or constant to `schema-v1.txt` (never change a line there), and never edit `v1.json`.
  */
 @Serializable
 data class Settings(
@@ -89,15 +92,25 @@ data class Settings(
 
     fun withoutFavorite(app: AppKey): Settings = copy(favorites = favorites - app)
 
-    /** Moves favorite [app] by [offset] places (negative: up), clamped to the list. */
+    /**
+     * Moves favorite [app] by [offset] places (negative: up), clamped to the list, counted in the favorites [shown]
+     * (#148): the stored list can hold apps home doesn't show (not installed yet, disabled, hidden by a focus), so
+     * [app] goes right before (up) or after (down) the shown favorite it moves past.
+     */
     fun withFavoriteMoved(
         app: AppKey,
         offset: Int,
+        shown: List<AppKey> = favorites,
     ): Settings {
-        val from = favorites.indexOf(app)
+        if (app !in favorites) return this
+        val from = shown.indexOf(app)
         if (from < 0) return this
-        val to = (from + offset).coerceIn(0, favorites.lastIndex)
-        return copy(favorites = favorites.toMutableList().apply { add(to, removeAt(from)) })
+        val to = (from + offset).coerceIn(0, shown.lastIndex)
+        val neighbour = shown[to]
+        if (to == from || neighbour !in favorites) return this
+        val moved = favorites - app
+        val at = moved.indexOf(neighbour) + if (to > from) 1 else 0
+        return copy(favorites = moved.toMutableList().apply { add(at, app) })
     }
 
     /** Hides [app] from home; a hidden app is no favorite, but keeps its group (#91), for when it shows again. */
@@ -446,7 +459,20 @@ enum class MovingSkySpeed { Slow, Normal }
 enum class WallpaperSync { Off, Home, Lock, Both }
 
 @Serializable
-enum class ClockFormat { System, TwelveHour, TwentyFourHour }
+enum class ClockFormat {
+    System,
+    TwelveHour,
+    TwentyFourHour,
+    ;
+
+    /** Whether the clock shows 24 hours with this format, [system] being the phone's choice. */
+    fun is24Hour(system: Boolean): Boolean =
+        when (this) {
+            System -> system
+            TwelveHour -> false
+            TwentyFourHour -> true
+        }
+}
 
 /** Where the clock sits on home. Stored in the settings: don't rename. */
 @Serializable
@@ -787,6 +813,11 @@ data class PetSettings(
     val skin: PetSkin = PetSkin.Ember,
     /** Shown in a bubble when the pet is tapped and read out by TalkBack; empty for none. */
     val name: String = "",
+    /**
+     * Shaking the phone makes it angry: it stomps around and shouts a word. The accelerometer is read only while home
+     * shows the pet; on until chosen otherwise.
+     */
+    val angryWhenShaken: Boolean = true,
 ) {
     /** Shows on home: on, and the pixel world it lives in too. */
     fun shownIn(world: WorldSettings): Boolean = enabled && world.enabled

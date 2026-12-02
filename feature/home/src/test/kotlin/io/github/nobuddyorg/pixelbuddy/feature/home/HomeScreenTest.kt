@@ -3,6 +3,7 @@ package io.github.nobuddyorg.pixelbuddy.feature.home
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.Looper
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -36,6 +38,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -51,8 +54,10 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -117,6 +122,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.TemperatureUnit
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSkyState
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetAnimation
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetMood
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
@@ -247,7 +253,7 @@ class HomeScreenTest {
     private var skyState by mutableStateOf<MovingSkyState?>(null)
 
     /** Replaces the pixel pet while home shows, like turning it on in the settings (#94). */
-    private var petSlot by mutableStateOf<(@Composable () -> Unit)?>(null)
+    private var petSlot by mutableStateOf<(@Composable ((Int) -> Int, Boolean) -> Unit)?>(null)
 
     /** Replaces the rail's letter size while home shows, like a new size in the settings. */
     private var railSp by mutableStateOf<Float?>(null)
@@ -278,59 +284,65 @@ class HomeScreenTest {
         railOnlyLettersWithApps: Boolean = false,
         mostUsed: List<LauncherApp>? = null,
         skyHabit: SkyHabit? = null,
-        pet: (@Composable () -> Unit)? = null,
+        pet: (@Composable ((Int) -> Int, Boolean) -> Unit)? = null,
         onSkyTap: (() -> Unit)? = null,
+        direction: LayoutDirection? = null,
     ) = compose.setContent {
         val view = LocalView.current
         SideEffect { composeView = view }
         // The moving sky (#81) comes with the theme, like on the phone.
-        PixelBuddyTheme(PixelBuddyStyle(movingSky = movingSky)) {
-            HomeScreen(
-                home = HomeApps(favorites, apps, hidden),
-                onAppClick = { app, _ -> onAppClick(app) },
-                onAppAction = { actions += it },
-                onOpenSettings = onOpenSettings,
-                resetKey = resetKey,
-                gestures = gestures,
-                onOpenNotifications = onSwipeDown,
-                onLock = onLock,
-                onMissingApp = onMissingApp,
-                header = {
-                    Column {
-                        HomeHeader(
-                            LocalDateTime.of(2026, 11, 6, 21, 45),
-                            true,
-                            BatteryState(58, charging = false),
-                            {},
-                            {},
-                        )
-                        nowPlaying?.let { MediaRow(it, null, onMedia, onHideMedia) }
-                    }
-                },
-                icon = { app ->
-                    DisposableEffect(app.label) {
-                        iconRows[app.label] = iconsShown(app.label) + 1
-                        onDispose { iconRows[app.label] = iconsShown(app.label) - 1 }
-                    }
-                    AppIcon(app, icons, IconPreset.Default.style)
-                },
-                shortcuts = shortcuts,
-                shortcutIcon = { shortcut -> ShortcutIcon(shortcut, icons, IconPreset.Default.style) },
-                notifications = notifications,
-                onNotification = onNotification,
-                widget = widget,
-                widgetBelow = widgetBelow,
-                onWebSearch = onWebSearch,
-                moreResults = moreResults,
-                covered = covered,
-                movingSkyState = skyState ?: movingSkyState,
-                railLetterSp = railSp ?: railLetterSp,
-                railOnlyLettersWithApps = railOnlyLettersWithApps,
-                mostUsed = mostUsed,
-                skyHabit = skyHabit,
-                pet = pet ?: petSlot,
-                onSkyTap = onSkyTap,
-            )
+        CompositionLocalProvider(LocalLayoutDirection provides (direction ?: LocalLayoutDirection.current)) {
+            PixelBuddyTheme(PixelBuddyStyle(movingSky = movingSky)) {
+                HomeScreen(
+                    home = HomeApps(favorites, apps, hidden),
+                    onAppClick = { app, _ -> onAppClick(app) },
+                    onAppAction = { actions += it },
+                    onOpenSettings = onOpenSettings,
+                    resetKey = resetKey,
+                    gestures = gestures,
+                    onOpenNotifications = onSwipeDown,
+                    onLock = onLock,
+                    onMissingApp = onMissingApp,
+                    header = {
+                        Column {
+                            HomeHeader(
+                                LocalDateTime.of(2026, 11, 6, 21, 45),
+                                true,
+                                BatteryState(58, charging = false),
+                                {},
+                                {},
+                            )
+                            nowPlaying?.let { MediaRow(it, null, onMedia, onHideMedia) }
+                        }
+                    },
+                    icon = { app ->
+                        DisposableEffect(app.label) {
+                            iconRows[app.label] = iconsShown(app.label) + 1
+                            onDispose { iconRows[app.label] = iconsShown(app.label) - 1 }
+                        }
+                        AppIcon(app, icons, IconPreset.Default.style)
+                    },
+                    shortcuts = shortcuts,
+                    shortcutIcon = { shortcut -> ShortcutIcon(shortcut, icons, IconPreset.Default.style) },
+                    notifications = notifications,
+                    onNotification = onNotification,
+                    widget = widget,
+                    widgetBelow = widgetBelow,
+                    onWebSearch = onWebSearch,
+                    moreResults = moreResults,
+                    covered = covered,
+                    movingSkyState = skyState ?: movingSkyState,
+                    mostUsed = mostUsed,
+                    skyHabit = skyHabit,
+                    pet = pet ?: petSlot,
+                    onSkyTap = onSkyTap,
+                    rail =
+                        RailOptions(
+                            letterSp = railSp ?: railLetterSp,
+                            onlyLettersWithApps = railOnlyLettersWithApps,
+                        ),
+                )
+            }
         }
     }
 
@@ -1467,6 +1479,26 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `after Home the rail's letter still follows the list of all apps (#149)`() {
+        show(favorites = favorites)
+        tapRail("S")
+        railState("S")
+        resetKey++
+        compose.waitForIdle()
+
+        tapRail("A")
+        railState("A")
+        compose.onRoot().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.2f) }
+        compose.waitForIdle()
+
+        // The list moved on from A, and so did the rail, to a section on screen.
+        val rail = compose.onNodeWithContentDescription("Alphabet").fetchSemanticsNode()
+        val letter = rail.config[SemanticsProperties.StateDescription]
+        assertTrue(letter != "A", "the rail stayed on A")
+        compose.onNode(hasText(letter) and isHeading()).assertExists()
+    }
+
+    @Test
     fun `the rail has an accessibility action per letter with apps`() {
         show(favorites = favorites)
         val rail = compose.onNodeWithContentDescription("Alphabet")
@@ -1865,7 +1897,7 @@ class HomeScreenTest {
                 onAppClick = { _, _ -> },
                 onAppAction = {},
                 onOpenSettings = {},
-                railOnlyLettersWithApps = true,
+                rail = RailOptions(onlyLettersWithApps = true),
             )
         }
         // S is the sixth of ★, A, F, M, P, S, T and #.
@@ -2105,14 +2137,14 @@ class HomeScreenTest {
                 onAppAction = { actions += it },
                 onOpenSettings = {},
                 icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
-                lastApp = last,
-                lastAppOnTop = onTop,
-                lastAppOutline = OutlineRed,
+                marks = AppMarks(lastApp = last, lastAppOnTop = onTop, lastAppOutline = OutlineRed),
             )
         }
         assertEquals(listOf("Spotify", "Signal", "Firefox", "Maps"), appRowLabels())
         compose.onNode(hasText("Spotify") and hasText("Last used", substring = true)).assertIsDisplayed()
-        assertEquals(OutlineRed, colourLeftOfIcon("Spotify"))
+        // TalkBack says the badge too (#154).
+        compose.onNodeWithContentDescription("Spotify, Last used").assertIsDisplayed()
+        assertEquals(OutlineRed, colourLeftOfIcon("Spotify, Last used"))
         compose.onRoot().captureRoboImage("HomeScreen_last_app.png")
 
         onTop = false
@@ -2120,7 +2152,7 @@ class HomeScreenTest {
         assertEquals(listOf("Signal", "Firefox", "Maps", "Spotify"), appRowLabels())
 
         // It can become a favorite from its menu.
-        openMenu("Spotify")
+        openMenu("Spotify, Last used")
         compose.onNodeWithText("Add to favorites", substring = true).performClick()
         assertEquals(listOf<AppAction>(AppAction.AddFavorite(app("Spotify"))), actions)
 
@@ -2146,10 +2178,8 @@ class HomeScreenTest {
             onOpenSettings = {},
             icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
             favoriteLabels = favoriteLabels,
-            lastApp = last,
-            lastAppOutline = outline,
-            lastAppOutlineShape = outlineShape,
             notifications = notifications,
+            marks = AppMarks(lastApp = last, lastAppOutline = outline, lastAppOutlineShape = outlineShape),
         )
     }
 
@@ -2168,9 +2198,12 @@ class HomeScreenTest {
             .toPixelMap()[(row.left + x).toInt(), (top + y).toInt()]
     }
 
-    /** The colour just left of [label]'s icon, in the middle of where the outline's left side is. */
-    private fun colourLeftOfIcon(label: String): Color {
-        val row = compose.onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot
+    /**
+     * The colour just left of the icon of the row TalkBack calls [description] (e.g. "Spotify, Last used" for the last
+     * app, #154), in the middle of where the outline's left side is.
+     */
+    private fun colourLeftOfIcon(description: String): Color {
+        val row = compose.onNodeWithContentDescription(description).fetchSemanticsNode().boundsInRoot
         val outside = with(compose.density) { 3.dp.toPx() }
         return compose
             .onRoot()
@@ -2183,7 +2216,7 @@ class HomeScreenTest {
         showLastApp(app("Spotify"), outline = null)
 
         compose.onNode(hasText("Spotify") and hasText("Last used", substring = true)).assertIsDisplayed()
-        assertNotEquals(OutlineRed, colourLeftOfIcon("Spotify"))
+        assertNotEquals(OutlineRed, colourLeftOfIcon("Spotify, Last used"))
         compose.onRoot().captureRoboImage("HomeScreen_last_app_no_outline.png")
     }
 
@@ -2287,8 +2320,7 @@ class HomeScreenTest {
                 onAppAction = {},
                 onOpenSettings = {},
                 icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
-                lastApp = app("Bundesagentur für Arbeit Jobsuche"),
-                lastAppOutline = OutlineRed,
+                marks = AppMarks(lastApp = app("Bundesagentur für Arbeit Jobsuche"), lastAppOutline = OutlineRed),
             )
         }
 
@@ -2343,7 +2375,10 @@ class HomeScreenTest {
         searchField().performTextInput("un")
 
         // A hidden app of the work profile: both marks after its name (#114), also in German.
-        compose.onNodeWithContentDescription("Unternehmensportal Verwaltung, Arbeitsprofil").assertIsDisplayed()
+        compose
+            .onNodeWithContentDescription(
+                "Unternehmensportal Verwaltung, Arbeitsprofil, Ausgeblendet",
+            ).assertIsDisplayed()
         assertNameFits("Unternehmensportal Verwaltung")
         assertTrue(layoutOf("Unternehmensportal Verwaltung").isLineEllipsized(0))
         // Within the search's 32 dp margin.
@@ -2925,7 +2960,9 @@ class HomeScreenTest {
         assertFalse(hasApp("Signal"))
         searchField().performTextInput("sig")
         compose.onNode(hasText("Signal") and hasText("Hidden", substring = true)).assertIsDisplayed()
-        openMenu("Signal")
+        // TalkBack says it's hidden too (#154).
+        compose.onNodeWithContentDescription("Signal, Hidden").assertIsDisplayed()
+        openMenu("Signal, Hidden")
         compose.onNodeWithText("Hide", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Add to favorites", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Show again", substring = true).performClick()
@@ -3009,7 +3046,7 @@ class HomeScreenTest {
             .onAllNodesWithContentDescription("", substring = true)
             .fetchSemanticsNodes()
             .mapNotNull { it.config.getOrNull(SemanticsProperties.ContentDescription)?.single() }
-            .map { it.removeSuffix(", work profile") }
+            .map { it.removeSuffix(", Last used").removeSuffix(", Hidden").removeSuffix(", work profile") }
             .filter { it in apps }
     }
 
@@ -3215,7 +3252,7 @@ class HomeScreenTest {
             outline = OutlineRed,
             notifications = listOf(notification("Spotify", "New episode"), notification("Signal", "Ada", "Hi!")),
         )
-        compose.onNodeWithContentDescription("Spotify, 1 notification").assertExists()
+        compose.onNodeWithContentDescription("Spotify, 1 notification, Last used").assertExists()
 
         compose.onRoot().captureRoboImage("HomeScreen_notification_last_app.png")
     }
@@ -3324,6 +3361,63 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `screenshot rail with a letter low on the sky selected, on its plate (#153)`() {
+        show(favorites = favorites)
+
+        tapRail("T")
+
+        railState("T")
+        compose.onRoot().captureRoboImage("HomeScreen_rail_selected_low.png")
+    }
+
+    @Test
+    fun `right to left the rail grows and bends into the list, the bubble on its side (#156)`() {
+        show(favorites = favorites, direction = LayoutDirection.Rtl)
+
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput {
+            down(Offset(centerX, railY("F")))
+            // Right of the rail, into the list, at M's height.
+            moveTo(Offset(centerX + 200f, railY("M")))
+        }
+        railState("M")
+        // The bubble's letter is on screen, right of the rail.
+        val rail = compose.onNodeWithContentDescription("Alphabet").fetchSemanticsNode().boundsInRoot
+        val bubble = compose.onAllNodesWithText("M").fetchSemanticsNodes().map { it.boundsInRoot }
+        assertTrue(bubble.any { it.left > rail.right }, "$bubble right of $rail")
+        compose.onRoot().captureRoboImage("HomeScreen_rail_rtl.png")
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput { up() }
+    }
+
+    @Test
+    @Config(fontScale = 2f)
+    fun `at the largest font the rail's bubble still holds its letter (#157)`() {
+        show(favorites = favorites)
+
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput {
+            down(Offset(centerX, railY("A")))
+            moveTo(Offset(centerX, railY("S")))
+        }
+
+        val rail = compose.onNodeWithContentDescription("Alphabet").fetchSemanticsNode().boundsInRoot
+        val letters = compose.onAllNodesWithText("S").fetchSemanticsNodes().map { it.boundsInRoot }
+        // The bubble's, next to the rail; the list's section header is further left.
+        val bubble = letters.filter { it.right < rail.left }.maxBy { it.right }
+        assertTrue(bubble.height <= with(compose.density) { 64.dp.toPx() } - 8, "letter $bubble in a 64 dp bubble")
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput { up() }
+    }
+
+    @Test
+    fun `TalkBack says the buttons' and menu items' words, not their glyphs (#157)`() {
+        show(favorites = favorites)
+        compose.onNodeWithContentDescription("Search").assertHasClickAction()
+        tapRail("M")
+        compose.onNodeWithContentDescription("Back").assertHasClickAction()
+
+        openMenu("Maps")
+        compose.onNodeWithContentDescription("App info").assertHasClickAction()
+    }
+
+    @Test
     fun `the finger can move left of the rail, which bends towards it and keeps selecting`() {
         show(favorites = favorites)
 
@@ -3348,7 +3442,7 @@ class HomeScreenTest {
                 onAppAction = {},
                 onOpenSettings = {},
                 icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
-                railOnlyWhileTouched = true,
+                rail = RailOptions(onlyWhileTouched = true),
             )
         }
         compose.onRoot().captureRoboImage("HomeScreen_rail_hidden.png")
@@ -3366,7 +3460,7 @@ class HomeScreenTest {
                 onAppAction = {},
                 onOpenSettings = {},
                 icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
-                railOnlyWhileTouched = true,
+                rail = RailOptions(onlyWhileTouched = true),
             )
         }
         val hidden = railPixels()
@@ -3532,7 +3626,7 @@ class HomeScreenTest {
                     onAppAction = {},
                     onOpenSettings = {},
                     icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
-                    railLetterSp = RailSize.ExtraLarge.sp,
+                    rail = RailOptions(letterSp = RailSize.ExtraLarge.sp),
                 )
             }
         }
@@ -3611,6 +3705,40 @@ class HomeScreenTest {
 
         assertEquals(listOf("PlayPause", "hide"), media.calls)
         compose.onNodeWithContentDescription(track).assertDoesNotExist()
+    }
+
+    @Test
+    fun `album art that arrives after the title shows, a pause doesn't pixelate it again (#150)`() {
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
+        runBlocking { settings.update { it.copy(notifications = NotificationSettings(media = true)) } }
+        val media = FakeMedia(song)
+        compose.setContent {
+            HomeRoute(
+                AppRepository(FailingSource, settings),
+                settings,
+                icons,
+                onOpenSettings = {},
+                mediaPlayback = media,
+            )
+        }
+        val track = "Chiptune Sunrise, The Pixels"
+        compose.waitUntil { compose.onAllNodesWithContentDescription(track).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag(MEDIA_ART_TAG).assertDoesNotExist()
+
+        val cover =
+            Bitmap
+                .createBitmap(
+                    32,
+                    32,
+                    Bitmap.Config.ARGB_8888,
+                ).apply { eraseColor(android.graphics.Color.MAGENTA) }
+        media.playing.value = song.copy(art = cover)
+        compose.waitUntil { compose.onAllNodesWithTag(MEDIA_ART_TAG).fetchSemanticsNodes().isNotEmpty() }
+
+        // Paused: the same art, no new value to pixelate.
+        media.playing.value = song.copy(art = cover, playing = false)
+        compose.waitForIdle()
+        compose.onNodeWithTag(MEDIA_ART_TAG).assertExists()
     }
 
     // The notification access on home (#92, #100)
@@ -4333,7 +4461,10 @@ class HomeScreenTest {
     private fun pet(
         mood: PetMood = PetMood.Happy,
         skin: PetSkin = PetSkin.Ember,
-    ): @Composable () -> Unit = { HomePet(mood, skin.petColors(), "Pixel", still = true) }
+    ): @Composable ((Int) -> Int, Boolean) -> Unit =
+        { _, paused ->
+            HomePet(mood, skin.petColors(), "Pixel", still = true, paused = paused)
+        }
 
     private fun petNode() = compose.onNodeWithContentDescription("Pixel, your pixel pet")
 
@@ -4387,6 +4518,82 @@ class HomeScreenTest {
         show(favorites = favorites, gestures = Gestures(searchButton = false), pet = pet())
 
         petNode().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+    }
+
+    private val petSpot = mutableIntStateOf(0)
+
+    /** A pet that walks in the lane home gives it, standing [from] its pixels in. */
+    private fun walkingPet(from: Int = 0): @Composable ((Int) -> Int, Boolean) -> Unit {
+        petSpot.intValue = from
+        return { lane, paused ->
+            HomePet(
+                PetMood.Happy,
+                PetSkin.Ember.petColors(),
+                "Pixel",
+                still = false,
+                lane = lane,
+                spot = petSpot,
+                paused = paused,
+            )
+        }
+    }
+
+    @Test
+    fun `the pet walks before Search and never onto its label`() {
+        compose.mainClock.autoAdvance = false
+        show(favorites = favorites, pet = walkingPet(from = 10_000))
+        compose.mainClock.advanceTimeByFrame()
+        val label = compose.onNodeWithText("▲ SEARCH", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val icon = compose.onNodeWithText("Signal").fetchSemanticsNode().boundsInRoot
+
+        // As far as it may go: still a gap before the label.
+        val end = petNode().fetchSemanticsNode().boundsInRoot
+        assertTrue(end.right <= label.left - 8 * compose.density.density + 0.5f, "$end, $label")
+        assertTrue(end.left > icon.left)
+
+        compose.mainClock.advanceTimeBy(8_000)
+
+        val after = petNode().fetchSemanticsNode().boundsInRoot
+        assertTrue(after.left < end.left && after.left >= icon.left - 0.5f, "$after")
+        assertEquals(end.bottom, after.bottom, 0.5f)
+    }
+
+    @Test
+    fun `without the search button it walks across the row, off the rail`() {
+        compose.mainClock.autoAdvance = false
+        show(favorites = favorites, gestures = Gestures(searchButton = false), pet = walkingPet(from = 10_000))
+        compose.mainClock.advanceTimeByFrame()
+
+        val end = petNode().fetchSemanticsNode().boundsInRoot
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        // Past the middle, and the rail's touch area (its letters and the strip by the edge) stays free.
+        val rail = (Rail.WIDTH + Rail.MIN_INSET).value * compose.density.density
+        assertTrue(end.left > screen.width / 2, "$end")
+        assertTrue(end.right <= screen.right - rail, "$end")
+    }
+
+    @Test
+    fun `right to left the pet walks in the mirrored lane, before Search`() {
+        compose.mainClock.autoAdvance = false
+        show(favorites = favorites, pet = walkingPet(from = 10_000), direction = LayoutDirection.Rtl)
+        compose.mainClock.advanceTimeByFrame()
+        val label = compose.onNodeWithText("▲ SEARCH", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val icon = compose.onNodeWithText("Signal").fetchSemanticsNode().boundsInRoot
+
+        val end = petNode().fetchSemanticsNode().boundsInRoot
+        assertTrue(end.left >= label.right, "$end, $label")
+        assertTrue(end.right < icon.right)
+    }
+
+    @Test
+    fun `screenshot the pet on a walk, facing left`() {
+        compose.mainClock.autoAdvance = false
+        show(favorites = favorites, pet = walkingPet(from = 10_000))
+        compose.mainClock.advanceTimeByFrame()
+        // Its blink, then three steps of its walk back towards the start.
+        compose.mainClock.advanceTimeBy(1_650 + 2 * PetAnimation.HAPPY_PACE + 50)
+
+        compose.onRoot().captureRoboImage("HomeScreen_pet_walking.png")
     }
 
     @Test

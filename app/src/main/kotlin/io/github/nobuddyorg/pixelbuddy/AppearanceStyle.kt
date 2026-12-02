@@ -95,7 +95,7 @@ internal fun MovingSkySettings.scene(
 
                 SkyPhase.Dusk, SkyPhase.LateDusk -> SkyTime.Dusk
             },
-        moonPhase = MoonPhase.at(now).toFloat(),
+        moonPhase = SkyScene.moonPhaseOf(MoonPhase.at(now)),
         southern = southern,
         weather = report?.takeIf { Freshness.of(it, now) == Freshness.Fresh }?.skyWeather(),
         season = SkySeason.of(day.monthValue, southern),

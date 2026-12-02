@@ -4,14 +4,20 @@ import android.content.ActivityNotFoundException
 import android.graphics.Rect
 import android.os.Bundle
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
@@ -66,25 +72,54 @@ class AppRepository(
     private val history: LaunchHistory = InMemoryLaunchHistory(),
     /** More stores with entries per app, cleaned up after uninstalls like the settings: the most used apps. */
     private val appData: List<PerAppData> = emptyList(),
+    /**
+     * Lives as long as the app's process: package and profile changes are counted in it also while nothing collects,
+     * so home coming back after no change gets the apps it had without loading them again, and without [onReload]
+     * (#163). Counting is all it does meanwhile. Null: every new collector loads them anew (tests).
+     */
+    watch: CoroutineScope? = null,
 ) {
+    /** Package and profile changes seen since the start, while [watch] lives. */
+    private val changeCount = MutableStateFlow(0)
+
+    /** The last load and the [changeCount] it was for; only touched under [loading]. */
+    private var lastLoad: Pair<Int, List<LauncherApp>>? = null
+    private val loading = Mutex()
+
+    init {
+        watch?.launch { source.changes().collect { changeCount.update { it + 1 } } }
+    }
+
+    /** Every installed app, loaded again only after a change since the last load (#163), once for every collector. */
+    private suspend fun appsAt(changes: Int): List<LauncherApp> =
+        loading.withLock {
+            lastLoad?.takeIf { it.first == changes }?.second ?: load().also { lastLoad = changes to it }
+        }
+
+    private suspend fun load(): List<LauncherApp> {
+        onReload()
+        return source.loadApps().also { apps ->
+            forgetRemoved(apps)
+            onLoaded(apps)
+        }
+    }
+
     /**
      * Every installed app, hidden ones included, under the name the user gave it; reloads on every package or
      * profile change. A new name only sorts the list again: no reload, no cleanup.
      */
     private val installed: Flow<List<AppListEntry>> =
-        source
-            .changes()
-            .onStart { emit(Unit) }
-            .conflate()
-            .map {
-                onReload()
-                source.loadApps().also { apps ->
-                    forgetRemoved(apps)
-                    onLoaded(apps)
-                }
-            }.combine(preferences.labels) { apps, labels ->
-                AppSorter(locale()).sort(apps.map { app -> labels[app.key]?.let { app.copy(label = it) } ?: app })
-            }.flowOn(dispatcher)
+        if (watch != null) {
+            changeCount.map(::appsAt)
+        } else {
+            source
+                .changes()
+                .onStart { emit(Unit) }
+                .conflate()
+                .map { load() }
+        }.combine(preferences.labels) { apps, labels ->
+            AppSorter(locale()).sort(apps.map { app -> labels[app.key]?.let { app.copy(label = it) } ?: app })
+        }.flowOn(dispatcher)
 
     /** Home content. Collect only while home is visible. */
     val home: Flow<HomeApps> =
@@ -137,8 +172,24 @@ class AppRepository(
         options: Bundle? = null,
     ): LaunchResult =
         attempt { source.start(app.component, app.user, sourceBounds, options) }.also { result ->
-            if (result is LaunchResult.Launched) history.record(app.key)
+            if (result is LaunchResult.Launched && keepsLastApp) history.record(app.key)
         }
+
+    /** Whether home shows the last app, so it is kept (#160); see [keepLastAppWhile]. */
+    @Volatile
+    private var keepsLastApp = true
+
+    /**
+     * Keeps the last started app only while [shown] says home shows it, and forgets it whenever [shown] turns false,
+     * however that happens (the settings, an import), so nothing is written to the phone for an option that is off
+     * (#160). Runs as long as [shown] does.
+     */
+    suspend fun keepLastAppWhile(shown: Flow<Boolean>) {
+        shown.distinctUntilChanged().collect { on ->
+            keepsLastApp = on
+            if (!on) history.clear()
+        }
+    }
 
     /** Opens the system's app info screen for [app]. */
     fun openDetails(

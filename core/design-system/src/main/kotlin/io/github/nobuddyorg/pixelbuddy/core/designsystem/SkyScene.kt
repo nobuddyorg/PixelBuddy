@@ -1,6 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.core.designsystem
 
 import androidx.compose.runtime.Immutable
+import kotlin.math.roundToInt
 
 /**
  * What the moving sky on home shows (#81): the time of day, the moon, the weather and the user's choices. The app
@@ -73,6 +74,13 @@ data class SkyScene(
     companion object {
         const val STEP_MILLIS: Long = 125
         const val SLOW_STEP_MILLIS: Long = 250
+
+        /**
+         * The moon's [phase] (0 to 1) as the sky draws it: one of its looks through the month. A scene built a few
+         * minutes later is then the same scene, so it doesn't build the theme and the sky's pictures anew (#164).
+         */
+        fun moonPhaseOf(phase: Double): Float =
+            (phase * SkySprites.MOON_LOOKS).roundToInt().mod(SkySprites.MOON_LOOKS) / SkySprites.MOON_LOOKS.toFloat()
 
         private val OPEN_SKY = setOf(SkyWeather.Clear, SkyWeather.PartlyCloudy, SkyWeather.Showers)
         private val PRECIPITATION = setOf(SkyWeather.Rain, SkyWeather.Showers, SkyWeather.Thunder, SkyWeather.Snow)

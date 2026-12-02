@@ -68,19 +68,24 @@ object SettingsArchive {
         ) : ReadResult
     }
 
-    /** Writes [settings] and the pictures they use from [images] to [output] (left open). Blocking. */
+    /**
+     * Writes [settings] and the pictures they use from [images] to [output] (left open). Blocking. Without the Wi-Fi
+     * and the place the phone was last at (#162): they belong to this phone, an import keeps its own, and a shared
+     * file mustn't tell where it was.
+     */
     fun write(
         settings: Settings,
         images: CustomIconStore,
         output: OutputStream,
     ) {
+        val exported =
+            settings.copy(
+                version = SettingsSchema.CURRENT_VERSION,
+                cartridges = settings.cartridges.copy(seenWifi = null, seenPlace = null),
+            )
         val zip = ZipOutputStream(output)
         zip.putNextEntry(ZipEntry(SETTINGS_ENTRY))
-        zip.write(
-            SettingsSerializer.json
-                .encodeToString(Settings.serializer(), settings.copy(version = SettingsSchema.CURRENT_VERSION))
-                .encodeToByteArray(),
-        )
+        zip.write(SettingsSerializer.json.encodeToString(Settings.serializer(), exported).encodeToByteArray())
         zip.closeEntry()
         for (name in settings.iconImages.sorted()) {
             val bytes = images.bytes(name) ?: continue
@@ -154,19 +159,24 @@ object SettingsArchive {
      * The settings to store for [archive], replacing [current]: the archive's pictures go into [images] (decoded
      * again, so they get this phone's names), apps it refers to wait for their install, and the setup, a focus that
      * is on and the Wi-Fi and place the cartridges saw stay as they are. Overrides whose picture is missing or broken
-     * use the app's icon. Blocking.
+     * use the app's icon, and so do all without [images] (null: nowhere to keep pictures). Blocking. The one place
+     * that knows what belongs to this phone (#176).
      */
     fun restore(
         archive: Archive,
         current: Settings,
-        images: CustomIconStore,
+        images: CustomIconStore?,
     ): Settings {
         val renamed =
-            archive.images
-                .mapNotNull { (name, bytes) ->
-                    val result = images.import(ByteArrayInputStream(bytes))
-                    (result as? CustomIconStore.ImportResult.Imported)?.let { name to it.name }
-                }.toMap()
+            if (images == null) {
+                emptyMap()
+            } else {
+                archive.images
+                    .mapNotNull { (name, bytes) ->
+                        val result = images.import(ByteArrayInputStream(bytes))
+                        (result as? CustomIconStore.ImportResult.Imported)?.let { name to it.name }
+                    }.toMap()
+            }
         val imported = archive.settings
         return imported.copy(
             iconOverrides = imported.iconOverrides.map { it.copy(image = it.image?.let(renamed::get)) },

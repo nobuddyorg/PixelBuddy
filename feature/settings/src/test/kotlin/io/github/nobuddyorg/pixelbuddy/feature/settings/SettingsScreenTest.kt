@@ -518,7 +518,10 @@ class SettingsScreenTest {
 
         compose.onNodeWithText("Scanlines").performClick()
         assertTrue(settings.value.appearance.scanlines)
-        compose.onNodeWithText("[ON]").assertIsDisplayed()
+        compose.onNodeWithText("Scanlines").assertIsOn()
+        // The switch says its state itself; "[ON]" is only shown, not said again (#157).
+        compose.onNodeWithText("[ON]").assertDoesNotExist()
+        compose.onNodeWithText("[ON]", useUnmergedTree = true).assertDoesNotExist()
     }
 
     // The moving sky (#81)

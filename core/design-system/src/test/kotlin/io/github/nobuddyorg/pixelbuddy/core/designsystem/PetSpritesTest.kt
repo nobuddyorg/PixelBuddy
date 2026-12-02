@@ -85,7 +85,65 @@ class PetSpritesTest {
     }
 
     @Test
+    fun `snacking it holds the bolt by its cheek, eyes closed happily, and bites it shorter`() {
+        val bite = PetSprites.rows(PetFrame.Charging)
+        val chew = PetSprites.rows(PetFrame.Chew)
+        listOf(bite, chew).forEach { rows ->
+            // No shine: the eyes are closed. The bolt is on the sky by its head, the tail where it always is.
+            assertTrue(rows.none { 'w' in it })
+            rows.forEachIndexed { y, row ->
+                row.forEachIndexed { x, c -> if (c == 'z') assertTrue(x >= 13 && y in 4..8, "bolt at ($x, $y)") }
+            }
+            (11..15).forEach { y -> assertEquals(rest[y].substring(12), rows[y].substring(12)) }
+        }
+        // Biting, the mouth is wide open; chewing, it is closed and the bolt's top is gone.
+        assertEquals("eeee", bite[11].substring(5, 9))
+        assertEquals(rest[11], chew[11])
+        assertTrue(bite.sumOf { row -> row.count { it == 'z' } } > chew.sumOf { row -> row.count { it == 'z' } })
+    }
+
+    @Test
+    fun `walking it looks the way it goes, one paw tucked up and then the other`() {
+        val walk = PetSprites.rows(PetFrame.Walk)
+        val step = PetSprites.rows(PetFrame.WalkStep)
+
+        // Only the eyes and the paws change.
+        assertEquals(listOf(7, 8, 15), rest.indices.filter { rest[it] != walk[it] })
+        assertEquals(listOf(15), walk.indices.filter { walk[it] != step[it] })
+        // The eyes a pixel to the right, the way the picture walks.
+        listOf(7, 8).forEach { y -> assertEquals(rest[y].substring(2, 11), walk[y].substring(3, 12)) }
+        assertTrue(rest.last()[3] == 'b' && walk.last()[3] == 'o' && step.last()[3] == 'b')
+        assertTrue(rest.last()[10] == 'b' && walk.last()[10] == 'b' && step.last()[10] == 'o')
+    }
+
+    @Test
+    fun `looking around it only moves its eyes, resting it breathes with its head`() {
+        val look = PetSprites.rows(PetFrame.Look)
+        assertEquals(listOf(7, 8), rest.indices.filter { rest[it] != look[it] })
+        assertEquals(PetSprites.rows(PetFrame.Walk).take(PetSprites.SIZE - 1), look.take(PetSprites.SIZE - 1))
+
+        val drowsy = PetSprites.rows(PetFrame.Drowsy)
+        val breath = PetSprites.rows(PetFrame.DrowsyBreath)
+        // The head a row lower, the body and paws where they were.
+        assertEquals(drowsy.subList(2, 9), breath.subList(3, 10))
+        assertEquals(drowsy.drop(10), breath.drop(10))
+    }
+
+    @Test
     fun `the heart in the bubble is a mirrored picture`() {
         PetSprites.HEART.forEach { row -> assertEquals(row, row.reversed()) }
+    }
+
+    @Test
+    fun `angry it frowns the same on both sides, and stomps with one paw and then the other`() {
+        val angry = PetSprites.rows(PetFrame.Angry)
+        angry.subList(2, PetSprites.SIZE - 2).forEach { row ->
+            val critter = row.substring(1, 13)
+            assertEquals(critter, critter.reversed(), row)
+        }
+        val stomp = PetSprites.rows(PetFrame.Stomp)
+        val other = PetSprites.rows(PetFrame.StompOther)
+        assertEquals(listOf(15), angry.indices.filter { angry[it] != stomp[it] })
+        assertTrue(stomp.last()[3] == 'o' && other.last()[10] == 'o')
     }
 }

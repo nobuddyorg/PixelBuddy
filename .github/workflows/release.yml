@@ -43,6 +43,17 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The whole history, to tell whether the commit is on main.
+          fetch-depth: 0
+
+      # Only what is on main is released (#170), also from a tag pushed on another branch's commit.
+      - name: On main
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
+            echo "::error::$GITHUB_SHA isn't on main; release only what is merged there"
+            exit 1
+          fi
 
       - name: Version from tag
         id: version
@@ -66,6 +77,9 @@ jobs:
             tag="$GITHUB_REF_NAME"
           fi
           version=$(scripts/version-from-tag.sh "$tag")
+          # Higher than the latest release, so it can update it (#170). None yet: the first release.
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2> /dev/null || true)
+          scripts/version-increases.sh "$tag" "$latest"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
@@ -79,9 +93,8 @@ jobs:
       - name: Check, test and build release APK and AAB
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: >-
-          ./gradlew spotlessCheck build :app:lintPlayDebug :app:bundlePlayRelease :koverVerifyUnit :core:pixel-engine:koverVerify
-          -Proborazzi.test.verify=true -Ppixelbuddy.versionName="$VERSION"
+        # ciCheck: what CI checks (#171), which builds the APK and the bundle too.
+        run: ./gradlew spotlessCheck ciCheck -Proborazzi.test.verify=true -Ppixelbuddy.versionName="$VERSION"
 
       - name: APK size budget
         run: scripts/check-apk-size.sh app/build/outputs/apk/github/release/app-github-release-unsigned.apk

@@ -27,7 +27,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AdvancedLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
-import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TextColour
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.DitheredSky
@@ -258,12 +257,7 @@ private fun AdvancedPreview(
     systemIs24Hour: Boolean,
 ) {
     val look = appearance.look
-    val is24Hour =
-        when (appearance.clockFormat) {
-            ClockFormat.System -> systemIs24Hour
-            ClockFormat.TwelveHour -> false
-            ClockFormat.TwentyFourHour -> true
-        }
+    val is24Hour = appearance.clockFormat.is24Hour(systemIs24Hour)
     val locale = LocalConfiguration.current.locales[0]
     // In the phone's language, like home's info line.
     val date = remember(locale) { PreviewDay.format(DateTimeFormatter.ofPattern("EEE d MMM", locale)) }

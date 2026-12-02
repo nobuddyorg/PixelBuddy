@@ -220,6 +220,21 @@
     <string name="home_pet_tired">Müde, der Akku ist fast leer</string>
     <string name="home_pet_charging">Nascht, während das Telefon lädt</string>
     <string name="home_pet_hello">Hallo sagen</string>
+    <string name="home_pet_angry">Wütend, du hast es geschüttelt</string>
+    <string-array name="home_pet_shouts">
+        <item>GRRR!</item>
+        <item>HEY!</item>
+        <item>#@%&amp;!</item>
+        <item>ARGH!</item>
+        <item>LASS DAS!</item>
+        <item>PAH!</item>
+        <item>RAWR!</item>
+        <item>MENNO!</item>
+        <item>PFUI!</item>
+        <item>HÖR AUF!</item>
+        <item>GRMPF!</item>
+        <item>KA-BUMM!</item>
+    </string-array>
     <!-- „Dein Tag“ beim Tippen auf den Himmel, wenn gewählt (#101) -->
     <string name="home_your_day">Dein Tag</string>
     <string name="home_day_in_apps">Heute in Apps: %1$s</string>

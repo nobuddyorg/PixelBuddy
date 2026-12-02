@@ -1,7 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.apps
 
+import io.github.nobuddyorg.pixelbuddy.core.search.AppSearch
 import java.text.Collator
-import java.text.Normalizer
 import java.util.Locale
 
 /**
@@ -28,19 +28,17 @@ class AppSorter(
                     .thenBy { it.app.key.userSerial },
             )
 
+    /**
+     * The first letter folded like the search folds it (#152): Ø → O, Æ → A, Ł → L, and uppercased the same in every
+     * locale, so Turkish "imo" is under I, not İ in the other section. The locale only orders the names.
+     */
     fun sectionOf(label: String): String {
         val first = label.trimStart().firstOrNull() ?: return OTHER_SECTION
-        val folded =
-            Normalizer
-                .normalize(first.toString(), Normalizer.Form.NFD)
-                .replace(COMBINING_MARKS, "")
-                .uppercase(locale)
-                .firstOrNull() ?: return OTHER_SECTION
+        val folded = AppSearch.fold(first.toString()).firstOrNull()?.uppercaseChar() ?: return OTHER_SECTION
         return if (folded in 'A'..'Z') folded.toString() else OTHER_SECTION
     }
 
     companion object {
         const val OTHER_SECTION = "#"
-        private val COMBINING_MARKS = Regex("\\p{Mn}+")
     }
 }

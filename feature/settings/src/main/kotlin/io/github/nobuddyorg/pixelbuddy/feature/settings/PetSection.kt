@@ -68,7 +68,7 @@ internal fun PetSection(
             off = stringResource(R.string.toggle_off),
         )
         if (!pet.enabled) return@Column
-        PetMoodPreview(pet.skin.petColors())
+        PetMoodPreview(PetColors(pet.skin.body, pet.skin.shade))
         BasicText(stringResource(R.string.pet_colour), style = BodyStyle, modifier = Modifier.padding(top = 8.dp))
         SwatchRow(
             options = PetSkin.entries,
@@ -76,7 +76,9 @@ internal fun PetSection(
             color = { Color(it.body) },
             label = { stringResource(it.label) },
             onSelect = { skin -> change { it.copy(skin = skin) } },
-            swatch = { skin -> PixelPet(frame = { PetFrame.Rest }, colors = skin.petColors(), size = SwatchSize) },
+            swatch = { skin ->
+                PixelPet(frame = { PetFrame.Rest }, colors = PetColors(skin.body, skin.shade), size = SwatchSize)
+            },
         )
         BasicText(stringResource(R.string.pet_name), style = BodyStyle, modifier = Modifier.padding(top = 8.dp))
         PetNameField(pet.name, change, Modifier.padding(top = 4.dp))
@@ -84,6 +86,14 @@ internal fun PetSection(
             stringResource(R.string.pet_name_summary),
             style = MutedStyle,
             modifier = Modifier.padding(top = 4.dp),
+        )
+        ToggleRow(
+            title = stringResource(R.string.pet_shake),
+            subtitle = stringResource(R.string.pet_shake_summary),
+            checked = pet.angryWhenShaken,
+            onChange = { on -> change { it.copy(angryWhenShaken = on) } },
+            on = stringResource(R.string.toggle_on),
+            off = stringResource(R.string.toggle_off),
         )
         Spacer(Modifier.height(8.dp))
         if (dayOffered) BasicText(stringResource(R.string.pet_world), style = MutedStyle)
@@ -166,9 +176,6 @@ private fun PetNameField(
         },
     )
 }
-
-/** The pet's colours in [this] skin, as home draws it. */
-private fun PetSkin.petColors(): PetColors = PetColors(Color(body), Color(shade))
 
 private val PetSkin.label: Int
     get() =

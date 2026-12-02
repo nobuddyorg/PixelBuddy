@@ -75,13 +75,7 @@ class RenameTest {
     private fun show(vararg apps: LauncherApp) {
         val sorted = AppSorter(Locale.GERMANY).sort(apps.toList())
         compose.setContent {
-            HomeScreen(
-                home = HomeApps(favorites = apps.toList(), apps = sorted),
-                onAppClick = { _, _ -> },
-                onAppAction = { actions += it },
-                onOpenSettings = {},
-                icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
-            )
+            HomeScreenHost(HomeApps(favorites = apps.toList(), apps = sorted), icons, onAppAction = { actions += it })
         }
     }
 

@@ -35,6 +35,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -55,6 +56,9 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
+
+/** The album art in the media row, for tests: it has no text of its own. */
+internal const val MEDIA_ART_TAG = "media-art"
 
 /**
  * What is playing (#25), below the info line: pixelated [art], title, artist and the controls. Skip buttons only
@@ -121,7 +125,7 @@ internal fun MediaRow(
                     it,
                     contentDescription = null,
                     filterQuality = FilterQuality.None,
-                    modifier = Modifier.size(ArtSize),
+                    modifier = Modifier.size(ArtSize).testTag(MEDIA_ART_TAG),
                 )
             }
         }

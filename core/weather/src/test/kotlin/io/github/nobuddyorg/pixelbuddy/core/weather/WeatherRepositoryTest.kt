@@ -16,8 +16,10 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class WeatherRepositoryTest {
     @get:Rule
@@ -50,6 +52,9 @@ class WeatherRepositoryTest {
     private val http = FakeHttp()
     private val clock = MutableClock(Instant.parse("2026-11-22T12:00:00Z"))
     private var approximate: Coordinates? = null
+
+    /** Whether each location request could ask for a new fix. */
+    private val locationAsks = mutableListOf<Boolean>()
     private val cacheFile by lazy { File(folder.root, "weather.json") }
 
     private fun kotlinx.coroutines.test.TestScope.repository() =
@@ -57,7 +62,10 @@ class WeatherRepositoryTest {
             settings,
             OpenMeteoClient(http),
             WeatherCache(cacheFile),
-            { approximate },
+            { mayAskForFix ->
+                locationAsks += mayAskForFix
+                approximate
+            },
             clock,
             StandardTestDispatcher(testScheduler),
         )
@@ -69,6 +77,46 @@ class WeatherRepositoryTest {
 
             assertEquals(RefreshResult.Off, repository().refreshIfStale(force = true))
             assertEquals(emptyList(), http.urls)
+        }
+
+    @Test
+    fun `turned off, the last report and its location are gone from the disk (#159)`() =
+        runTest {
+            val repository = repository()
+            assertIs<RefreshResult.Updated>(repository.refreshIfStale())
+            assertTrue(cacheFile.exists())
+
+            settings.value = settings.value.copy(enabled = false)
+            assertEquals(RefreshResult.Off, repository.refreshIfStale())
+
+            assertFalse(cacheFile.exists())
+            assertNull(repository.report.value)
+            // Nor is it back after a restart.
+            val restarted = repository()
+            restarted.refreshIfStale()
+            assertNull(restarted.report.value)
+        }
+
+    @Test
+    fun `for another place, or none, the stored location goes before anything is asked (#159)`() =
+        runTest {
+            val repository = repository()
+            assertIs<RefreshResult.Updated>(repository.refreshIfStale())
+
+            // Approximate location chosen, but no fix yet.
+            settings.value = settings.value.copy(approximateLocation = true)
+            assertEquals(RefreshResult.NoLocation, repository.refreshIfStale())
+            assertFalse(cacheFile.exists())
+
+            // Another city, and its request fails: nothing about Berlin stays on the disk.
+            settings.value =
+                settings.value.copy(
+                    approximateLocation = false,
+                    place = WeatherPlace("Paris", latitude = 48.85, longitude = 2.35),
+                )
+            http.failure = WeatherError.Timeout(SocketTimeoutException())
+            assertIs<RefreshResult.Failed>(repository.refreshIfStale())
+            assertFalse(cacheFile.exists())
         }
 
     @Test
@@ -131,6 +179,29 @@ class WeatherRepositoryTest {
             val report = assertIs<RefreshResult.Updated>(repository().refreshIfStale()).report
 
             assertEquals(Coordinates(48.1, 11.6), report.coordinates)
+        }
+
+    @Test
+    fun `a fresh report for the approximate location asks for no new fix (#165)`() =
+        runTest {
+            approximate = Coordinates(48.137, 11.575)
+            settings.value = WeatherSettings(enabled = true, approximateLocation = true)
+            val repository = repository()
+            assertIs<RefreshResult.Updated>(repository.refreshIfStale())
+
+            // Indoors, no recent location: the report's own place will do while it is fresh.
+            approximate = null
+            clock.now += Duration.ofMinutes(10)
+            assertEquals(RefreshResult.UpToDate, repository.refreshIfStale())
+            // Moved meanwhile, as Android knows without a new fix: the weather there.
+            approximate = Coordinates(52.52, 13.41)
+            assertIs<RefreshResult.Updated>(repository.refreshIfStale())
+            // Stale: now a new fix may be asked for.
+            clock.now += Duration.ofMinutes(30)
+            repository.refreshIfStale()
+
+            assertEquals(listOf(true, false, false, true), locationAsks)
+            assertEquals(3, http.urls.size)
         }
 
     @Test

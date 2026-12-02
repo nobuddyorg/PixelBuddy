@@ -76,6 +76,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.usage.AppUsage
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.HomeWidgets
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetBinding
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.startFirstAvailable
 import io.github.nobuddyorg.pixelbuddy.core.weather.isFahrenheit
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -331,40 +332,7 @@ fun SettingsRoute(
     }
     var wallpaper by remember { mutableStateOf(WallpaperStatus.Idle) }
     var fontLicense by remember { mutableStateOf<String?>(null) }
-    var backupMessage by remember { mutableStateOf<Int?>(null) }
-    // A read archive waiting for "Replace"; a configuration change forgets it, so it is picked again.
-    var pendingImport by remember { mutableStateOf<SettingsArchive.Archive?>(null) }
-    val hasGoogleDrive = remember(context) { GoogleDrive.isInstalled(context) }
-    val driveLocation = remember(context) { DriveLocation(context) }
-    val exporter =
-        rememberLauncherForActivityResult(SaveSettingsFile()) { uri ->
-            val settingsNow = stored
-            if (uri != null && settingsNow != null && customIcons != null) {
-                scope.launch {
-                    val written = withContext(ioDispatcher) { context.exportTo(uri, settingsNow, customIcons) }
-                    if (written) driveLocation.remember(uri)
-                    backupMessage = if (written) R.string.backup_exported else R.string.backup_export_failed
-                }
-            }
-        }
-    val importer =
-        rememberLauncherForActivityResult(OpenSettingsFile()) { uri ->
-            if (uri != null) {
-                scope.launch {
-                    when (val result = withContext(ioDispatcher) { context.readArchive(uri) }) {
-                        is SettingsArchive.ReadResult.Read -> {
-                            driveLocation.remember(uri)
-                            backupMessage = null
-                            pendingImport = result.archive
-                        }
-
-                        is SettingsArchive.ReadResult.Refused -> {
-                            backupMessage = result.problem.message
-                        }
-                    }
-                }
-            }
-        }
+    val backup = rememberSettingsBackup(stored, customIcons, ioDispatcher)
     val systemIs24Hour = remember(context) { DateFormat.is24HourFormat(context) }
 
     val updateWeather: ((WeatherSettings) -> WeatherSettings) -> Unit = { change ->
@@ -678,71 +646,15 @@ fun SettingsRoute(
     }
 
     // Adding a widget: Android's bind screen if needed, then the widget's own setup, then it goes into the slot.
-    var widgetGeneration by remember { mutableIntStateOf(0) }
-    var widgetMessage by remember { mutableStateOf<Int?>(null) }
-    var pendingWidget by rememberSaveable { mutableStateOf<Int?>(null) }
-    val placeWidget: (Int) -> Unit = { id ->
-        val old = current.widget.id
-        onUpdate { it.copy(widget = it.widget.copy(id = id, heightDp = null)) }
-        if (old != null && old != id) homeWidgets?.remove(old)
-        widgetGeneration++
-        page = SettingsPage.Widget
-    }
-    val dropWidget: (Int, Int) -> Unit = { id, message ->
-        homeWidgets?.remove(id)
-        widgetMessage = message
-        page = SettingsPage.Widget
-    }
-    val configureWidget =
-        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            val id = pendingWidget ?: return@rememberLauncherForActivityResult
-            pendingWidget = null
-            if (result.resultCode ==
-                Activity.RESULT_OK
-            ) {
-                placeWidget(id)
-            } else {
-                dropWidget(id, R.string.widget_setup_cancelled)
-            }
-        }
-    val afterBind: (Int) -> Unit = { id ->
-        val setup = homeWidgets?.configureIntent(id)
-        if (setup == null) {
-            placeWidget(id)
-        } else {
-            pendingWidget = id
-            try {
-                configureWidget.launch(setup)
-            } catch (_: ActivityNotFoundException) {
-                pendingWidget = null
-                dropWidget(id, R.string.widget_setup_unavailable)
-            } catch (_: SecurityException) {
-                pendingWidget = null
-                dropWidget(id, R.string.widget_setup_unavailable)
-            }
-        }
-    }
-    val bindWidget =
-        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            val id = pendingWidget ?: return@rememberLauncherForActivityResult
-            pendingWidget = null
-            if (result.resultCode == Activity.RESULT_OK) afterBind(id) else dropWidget(id, R.string.widget_not_allowed)
-        }
-    val widgetUi =
+    val widgetSlot =
         homeWidgets?.let { widgets ->
-            val id = current.widget.id
-            val providers =
-                remember(widgets, page == SettingsPage.WidgetPicker) {
-                    if (page == SettingsPage.WidgetPicker) widgets.providers() else emptyList()
-                }
-            remember(widgets, id, widgetGeneration, providers, widgetMessage) {
-                WidgetUi(
-                    label = id?.let(widgets::label),
-                    heights = id?.let(widgets::heights),
-                    providers = providers,
-                    message = widgetMessage,
-                )
-            }
+            rememberWidgetBinding(
+                widgets = widgets,
+                placed = current.widget.id,
+                pickerOpen = page == SettingsPage.WidgetPicker,
+                onUpdate = onUpdate,
+                showWidgetPage = { page = SettingsPage.Widget },
+            )
         }
 
     val state =
@@ -766,8 +678,8 @@ fun SettingsRoute(
             fontLicense = fontLicense,
             canRunSetup = onRunSetup != null,
             apps = allApps,
-            backupMessage = backupMessage,
-            hasGoogleDrive = hasGoogleDrive,
+            backupMessage = backup.message,
+            hasGoogleDrive = backup.hasGoogleDrive,
             lockServiceOn = if (screenLock != null) lockServiceOn else null,
             neonTimings = if (page == SettingsPage.About) icons?.timings?.summary(neonStyle = true) else null,
             pixelTimings = if (page == SettingsPage.About) icons?.timings?.summary(neonStyle = false) else null,
@@ -778,7 +690,7 @@ fun SettingsRoute(
             calendars = if (calendarSource != null) calendars else null,
             calendarDenied = calendarDenied,
             calendarAccess = calendarAccess,
-            widget = widgetUi,
+            widget = widgetSlot?.ui,
             coffee =
                 when (donations) {
                     is Donations.Link -> CoffeeUi.Link(donations.label)
@@ -894,46 +806,27 @@ fun SettingsRoute(
                     }
 
                     SettingsAction.ExportSettings -> {
-                        backupMessage = null
-                        exporter.launchSafely(SaveSettingsFile.Input(settingsFileName()))
+                        backup.export()
                     }
 
                     SettingsAction.ImportSettings -> {
-                        backupMessage = null
-                        importer.launchSafely(OpenSettingsFile.Input())
+                        backup.import()
                     }
 
                     SettingsAction.ExportToDrive -> {
-                        backupMessage = null
-                        exporter.launchSafely(SaveSettingsFile.Input(settingsFileName(), at = driveLocation.last))
+                        backup.export(toDrive = true)
                     }
 
                     SettingsAction.ImportFromDrive -> {
-                        backupMessage = null
-                        importer.launchSafely(OpenSettingsFile.Input(at = driveLocation.last))
+                        backup.import(fromDrive = true)
                     }
 
                     is SettingsAction.AddWidget -> {
-                        widgetMessage = null
-                        homeWidgets?.let { widgets ->
-                            when (val binding = widgets.add(action.provider)) {
-                                is WidgetBinding.Bound -> {
-                                    afterBind(binding.id)
-                                }
-
-                                is WidgetBinding.NeedsPermission -> {
-                                    pendingWidget = binding.id
-                                    bindWidget.launch(binding.intent)
-                                }
-                            }
-                        }
+                        widgetSlot?.add(action.provider)
                     }
 
                     SettingsAction.RemoveWidget -> {
-                        current.widget.id?.let { homeWidgets?.remove(it) }
-                        onUpdate { it.copy(widget = it.widget.copy(id = null, heightDp = null)) }
-                        widgetMessage = null
-                        widgetGeneration++
+                        widgetSlot?.remove()
                     }
 
                     SettingsAction.EnableCalendar -> {
@@ -954,7 +847,7 @@ fun SettingsRoute(
                     }
 
                     SettingsAction.OpenAppInfo -> {
-                        context.startSafely(
+                        context.startFirstAvailable(
                             Intent(
                                 AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS,
                                 Uri.fromParts("package", context.packageName, null),
@@ -1066,7 +959,10 @@ fun SettingsRoute(
                     SettingsAction.OpenNfcSettings -> {
                         // Some phones have no page of NFC's own: then the one it is on.
                         cartridgeTags?.let {
-                            context.startSafely(it.settingsIntent(), Intent(AndroidSettings.ACTION_WIRELESS_SETTINGS))
+                            context.startFirstAvailable(
+                                it.settingsIntent(),
+                                Intent(AndroidSettings.ACTION_WIRELESS_SETTINGS),
+                            )
                         }
                     }
 
@@ -1074,7 +970,7 @@ fun SettingsRoute(
                         // Some phones have no page for it: then NFC's own, or the one NFC is on.
                         cartridgeTags?.let { tags ->
                             tags.allowIntent()?.let {
-                                context.startSafely(
+                                context.startFirstAvailable(
                                     it,
                                     tags.settingsIntent(),
                                     Intent(AndroidSettings.ACTION_WIRELESS_SETTINGS),
@@ -1099,7 +995,7 @@ fun SettingsRoute(
                     }
 
                     SettingsAction.OpenLocationSettings -> {
-                        context.startSafely(Intent(AndroidSettings.ACTION_LOCATION_SOURCE_SETTINGS))
+                        context.startFirstAvailable(Intent(AndroidSettings.ACTION_LOCATION_SOURCE_SETTINGS))
                     }
 
                     is SettingsAction.StartFocus -> {
@@ -1163,7 +1059,7 @@ fun SettingsRoute(
                 onAgree = {
                     disclosure = null
                     when (shown) {
-                        Disclosure.LockService -> screenLock?.let { context.startSafely(it.settingsIntent()) }
+                        Disclosure.LockService -> screenLock?.let { context.startFirstAvailable(it.settingsIntent()) }
                         Disclosure.NotificationAccess -> appNotifications?.let { context.openNotificationAccess(it) }
                         Disclosure.UsageAccess, Disclosure.WorldUsageAccess -> appUsage?.let(context::openUsageAccess)
                         Disclosure.CartridgeWifi -> cartridgeWifi.agreed()
@@ -1215,46 +1111,7 @@ fun SettingsRoute(
                 onCancel = { deletingGroup = null },
             )
         }
-        pendingImport?.let { archive ->
-            val imported = archive.settings
-            ConfirmDialog(
-                title = stringResource(R.string.backup_confirm_title),
-                text =
-                    stringResource(
-                        R.string.backup_confirm_text,
-                        imported.favorites.size,
-                        imported.hidden.size,
-                        imported.iconOverrides.size,
-                        imported.groups.groups.size,
-                    ),
-                confirm = stringResource(R.string.backup_replace),
-                cancel = stringResource(R.string.backup_cancel),
-                onConfirm = {
-                    pendingImport = null
-                    scope.launch {
-                        val restored =
-                            withContext(ioDispatcher) {
-                                customIcons?.let { SettingsArchive.restore(archive, current, it) }
-                                    ?: archive.settings.copy(
-                                        iconOverrides = archive.settings.iconOverrides.map { it.copy(image = null) },
-                                        setup = current.setup,
-                                        waitingApps = archive.settings.appKeys,
-                                        focus = archive.settings.focus.withRunning(current.focus),
-                                        cartridges =
-                                            archive.settings.cartridges.copy(
-                                                seenWifi = current.cartridges.seenWifi,
-                                                seenPlace = current.cartridges.seenPlace,
-                                            ),
-                                    )
-                            }
-                        onUpdate { now -> restored.copy(setup = now.setup) }
-                        onIconsChanged()
-                        backupMessage = R.string.backup_imported
-                    }
-                },
-                onCancel = { pendingImport = null },
-            )
-        }
+        ImportConfirmDialog(backup, current, customIcons, ioDispatcher, onUpdate, onIconsChanged)
     }
 }
 
@@ -1268,31 +1125,6 @@ private const val PRIVACY_URL = "$SOURCE_URL/blob/main/PRIVACY.md"
 /** Bundled by the design system together with the font. */
 private const val FONT_LICENSE_ASSET = "licenses/departure_mono_OFL.txt"
 
-private val SettingsArchive.Problem.message: Int
-    get() =
-        when (this) {
-            SettingsArchive.Problem.NotAnArchive,
-            SettingsArchive.Problem.NoSettings,
-            -> R.string.backup_problem_not_archive
-
-            SettingsArchive.Problem.NewerVersion -> R.string.backup_problem_newer
-
-            SettingsArchive.Problem.TooLarge -> R.string.backup_problem_too_large
-
-            SettingsArchive.Problem.UnsafeEntry -> R.string.backup_problem_unsafe
-
-            SettingsArchive.Problem.Unreadable -> R.string.backup_problem_unreadable
-        }
-
-/** Starts a document picker; phones without one get nothing instead of a crash. */
-private fun <I> ActivityResultLauncher<I>.launchSafely(input: I) {
-    try {
-        launch(input)
-    } catch (_: ActivityNotFoundException) {
-        // No document picker on this phone.
-    }
-}
-
 /** Starts the first of [intents] that something can open; false if none can. */
 internal fun ActivityResultLauncher<Intent>.launchFirst(intents: List<Intent>): Boolean =
     intents.any { intent ->
@@ -1302,31 +1134,6 @@ internal fun ActivityResultLauncher<Intent>.launchFirst(intents: List<Intent>): 
         } catch (_: ActivityNotFoundException) {
             false
         }
-    }
-
-/** Writes the archive to [uri]; false if that failed. */
-private fun Context.exportTo(
-    uri: Uri,
-    settings: Settings,
-    images: CustomIconStore,
-): Boolean =
-    try {
-        contentResolver.openOutputStream(uri, "wt")?.use { SettingsArchive.write(settings, images, it) } != null
-    } catch (_: IOException) {
-        false
-    } catch (_: SecurityException) {
-        false
-    }
-
-/** Reads the archive at [uri]; a file that can't be opened counts as no archive. */
-private suspend fun Context.readArchive(uri: Uri): SettingsArchive.ReadResult =
-    try {
-        contentResolver.openInputStream(uri)?.use { SettingsArchive.read(it) }
-            ?: SettingsArchive.ReadResult.Refused(SettingsArchive.Problem.NotAnArchive)
-    } catch (_: IOException) {
-        SettingsArchive.ReadResult.Refused(SettingsArchive.Problem.NotAnArchive)
-    } catch (_: SecurityException) {
-        SettingsArchive.ReadResult.Refused(SettingsArchive.Problem.NotAnArchive)
     }
 
 /** Imports the picture at [uri] into [store], reading it once; anything that goes wrong means unreadable. */
@@ -1353,31 +1160,19 @@ private fun Context.readAsset(path: String): String? =
 
 private fun Context.openWebPage(url: String) {
     // No browser: nothing to open.
-    startSafely(Intent(Intent.ACTION_VIEW, url.toUri()))
-}
-
-/** Starts the first of [intents] that something can open; nothing if none can. */
-private fun Context.startSafely(vararg intents: Intent) {
-    for (intent in intents) {
-        try {
-            startActivity(intent)
-            return
-        } catch (_: ActivityNotFoundException) {
-            // Nothing can open it: try the next one.
-        }
-    }
+    startFirstAvailable(Intent(Intent.ACTION_VIEW, url.toUri()))
 }
 
 /** Android's page for PixelBuddy's notification access, or else the list of all apps with it (some phones, #100). */
 private fun Context.openNotificationAccess(notifications: AppNotifications) =
-    startSafely(
+    startFirstAvailable(
         notifications.settingsIntent(),
         Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
     )
 
 /** Android's usage access page for PixelBuddy, or else the list of all apps with it (#97, like #100). */
 private fun Context.openUsageAccess(usage: AppUsage) =
-    startSafely(usage.settingsIntent(), Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS))
+    startFirstAvailable(usage.settingsIntent(), Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS))
 
 /** Opens the system share sheet. Only ever called from the user's tap on "Share". */
 private fun Context.shareCrashReport(text: String) {

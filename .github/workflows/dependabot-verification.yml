@@ -4,7 +4,8 @@ name: Dependabot verification metadata
 # This workflow regenerates the checksums on those PRs and pushes them to the Dependabot branch.
 #
 # Security: the job that runs Gradle (and so the updated dependencies) has a read-only token. The job
-# that pushes runs no project code: it only takes the single XML file produced by the first job.
+# that pushes runs no code of the Dependabot branch: it only takes the single XML file produced by the first job and
+# checks it with the base branch's scripts/check-verification-diff.py (#169).
 
 on:
   pull_request:
@@ -48,6 +49,10 @@ jobs:
           spotlessCheck build :app:lintPlayDebug :app:bundlePlayRelease :koverVerifyUnit :core:pixel-engine:pitest
           || echo "::warning::Build failed; checksums were still written for everything that resolved."
 
+      # Gradle records only the Linux aapt2; macOS and Windows builds need theirs too (#168).
+      - name: Add the other platforms' aapt2
+        run: scripts/aapt2-checksums.py gradle/verification-metadata.xml
+
       - name: Check for changes
         id: diff
         run: |
@@ -87,19 +92,17 @@ jobs:
           name: verification-metadata
           path: ${{ runner.temp }}/metadata
 
+      # The file comes from a build of the updated dependencies, which could have rewritten it (#169): only new
+      # checksums may come in, no changed configuration, no removed or changed line, no trust. The check is the base
+      # branch's, not the Dependabot branch's.
       - name: Validate and apply
         env:
           FILE: ${{ runner.temp }}/metadata/verification-metadata.xml
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          python3 - "$FILE" <<'PY'
-          import sys
-          import xml.etree.ElementTree as ET
-
-          root = ET.parse(sys.argv[1]).getroot()
-          expected = "{https://schema.gradle.org/dependency-verification}verification-metadata"
-          if root.tag != expected:
-              sys.exit(f"unexpected root element {root.tag}")
-          PY
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          git show FETCH_HEAD:scripts/check-verification-diff.py > "$RUNNER_TEMP/check-verification-diff.py"
+          python3 "$RUNNER_TEMP/check-verification-diff.py" gradle/verification-metadata.xml "$FILE"
           cp "$FILE" gradle/verification-metadata.xml
           git status --porcelain
           test "$(git status --porcelain)" = " M gradle/verification-metadata.xml"

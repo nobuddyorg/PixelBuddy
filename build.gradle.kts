@@ -65,3 +65,23 @@ kover {
         }
     }
 }
+
+// Everything CI and the release check with Gradle, in one place (#171):
+//   ./gradlew ciCheck -Proborazzi.test.verify=true
+// The format (spotlessCheck) and the Python checks run as steps of their own.
+tasks.register("ciCheck") {
+    group = "verification"
+    description = "Build, lint (both flavours), unit and screenshot tests, coverage and the Play bundle, as in CI."
+    // Every module's build, as `./gradlew build` runs it: a plain "build" here would be the root project's alone, which
+    // leaves out the modules' assemble (the release APK the size check measures) and their lint. The folders that only
+    // group modules (:core, :feature) have no build task.
+    dependsOn(subprojects.map { module -> module.tasks.matching { it.name == "build" } })
+    dependsOn(
+        ":app:lintPlayDebug",
+        ":app:bundlePlayRelease",
+        ":koverVerify",
+        ":koverVerifyUnit",
+        ":core:pixel-engine:koverVerify",
+        ":core:search:koverVerify",
+    )
+}

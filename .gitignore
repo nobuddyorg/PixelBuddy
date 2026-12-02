@@ -22,3 +22,6 @@ keystore.properties
 # Python bytecode (scripts/, tools/)
 __pycache__/
 *.pyc
+
+# The baseline profile generator also writes a startup profile, only used with dexLayoutOptimization (#167).
+app/src/main/generated/baselineProfiles/startup-prof.txt

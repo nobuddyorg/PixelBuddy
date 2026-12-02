@@ -1,6 +1,5 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
-import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -29,14 +28,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -55,6 +55,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberReducedMotion
 import kotlin.math.roundToInt
 
 /**
@@ -141,7 +142,8 @@ private fun LetterBlock(
     val currentEntries by rememberUpdatedState(entries)
     val select by rememberUpdatedState(onSelect)
     val fingerY = remember { mutableFloatStateOf(0f) }
-    // The finger's x on the rail: negative left of it, where the letters bend towards it.
+    // The finger's x on the rail, from its edge towards the screen's: negative beyond its other edge, in the list,
+    // where the letters bend towards it. Left of it, or right of it right to left (#156).
     val fingerX = remember { mutableFloatStateOf(0f) }
     var dragging by remember { mutableStateOf(false) }
     var dragKey by remember { mutableStateOf<String?>(null) }
@@ -212,7 +214,7 @@ private fun LetterBlock(
             fun update(position: Offset) {
                 val y = position.y
                 fingerY.floatValue = y
-                fingerX.floatValue = position.x - railStart
+                fingerX.floatValue = if (rtl) railEnd - position.x else position.x - railStart
                 val list = currentEntries
                 val index = Rail.nearestActive(Rail.indexAt(y, size.height.toFloat(), list.size), list) ?: return
                 val key = list[index].key
@@ -286,6 +288,10 @@ private fun LetterBlock(
                             entry.active -> PixelBuddyTheme.style.text
                             else -> PixelBuddyTheme.style.text.copy(alpha = 0.4f)
                         }
+                    // The selected letter sits on a dark plate (#153): low on the rail the sky is as orange as the
+                    // default accent, and the selection mustn't rely on colour alone. Not ★: the favorites are
+                    // home itself, high up on the dark sky.
+                    val plated = entry.key == selected && entry.key != Rail.FAVORITES
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier =
@@ -301,9 +307,12 @@ private fun LetterBlock(
                                     val scale = Rail.waveScale(index - dragIndex.intValue)
                                     scaleX = scale
                                     scaleY = scale
-                                    transformOrigin = TransformOrigin(1f, 0.5f)
-                                    translationX = -(scale - 1f) * waveShift - Rail.bend(distance, pull(), bendStep)
-                                },
+                                    // Growing and bending into the list, away from the screen's edge: right to left
+                                    // that is the other way (#156); the layer's numbers aren't mirrored.
+                                    transformOrigin = TransformOrigin(if (rtl) 0f else 1f, 0.5f)
+                                    val shift = (scale - 1f) * waveShift + Rail.bend(distance, pull(), bendStep)
+                                    translationX = if (rtl) shift else -shift
+                                }.then(if (plated) Modifier.drawBehind { drawPlate() } else Modifier),
                     ) {
                         // Letters without apps are faded; without their drop shadow, which stays dark and made them
                         // look like dark smudges instead of faded letters.
@@ -327,6 +336,7 @@ private fun LetterBlock(
                         key = key,
                         left = { bubbleGap + maxOf(selectedBend(), -fingerX.floatValue) },
                         y = { fingerY.floatValue.coerceIn(firstCentre, lastCentre) },
+                        rtl = rtl,
                     )
                 }
             }
@@ -346,12 +356,16 @@ private suspend fun AwaitPointerEventScope.consumeUntilUp(pointer: PointerId) {
     }
 }
 
-/** A pixel speech bubble centred [y] px down the rail, pointing at it, [left] px left of the letters. */
+/**
+ * A pixel speech bubble centred [y] px down the rail, pointing at it, [left] px left of the letters: towards the list,
+ * so right of them right to left ([rtl], #156), where the offset is mirrored and the pointer drawn on its other side.
+ */
 @Composable
 private fun SpeechBubble(
     key: String,
     left: () -> Float,
     y: () -> Float,
+    rtl: Boolean = false,
 ) {
     val density = LocalDensity.current
     val side = with(density) { BubbleSize.roundToPx() }
@@ -369,21 +383,17 @@ private fun SpeechBubble(
                     drawRect(PixelBuddyColors.Shadow, topLeft = Offset(step, step), size = size)
                     // Stepped pointer towards the rail.
                     val midY = size.height / 2f
-                    drawRect(PixelBuddyColors.Text, Offset(size.width, midY - 1.5f * step), size.copy(step, 3 * step))
-                    drawRect(PixelBuddyColors.Text, Offset(size.width + step, midY - step / 2f), size.copy(step, step))
+                    val near = if (rtl) -step else size.width
+                    val far = if (rtl) -2 * step else size.width + step
+                    drawRect(PixelBuddyColors.Text, Offset(near, midY - 1.5f * step), size.copy(step, 3 * step))
+                    drawRect(PixelBuddyColors.Text, Offset(far, midY - step / 2f), size.copy(step, step))
                 }.background(PixelBuddyColors.Navy)
                 .border(4.dp, PixelBuddyColors.Text),
     ) {
-        BasicText(key, style = PixelText.style(36f, PixelBuddyTheme.style.accent))
-    }
-}
-
-/** True if the user turned animations off (developer options or accessibility "remove animations"). */
-@Composable
-internal fun rememberReducedMotion(): Boolean {
-    val resolver = LocalContext.current.contentResolver
-    return remember(resolver) {
-        Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        // As big as at the normal font size, whatever text size and font scale (#157): the bubble is a magnifier of
+        // a fixed size, and a scaled letter spilled over its border at the largest font.
+        val letter = PixelText.style(BUBBLE_LETTER_SP / density.fontScale, PixelBuddyTheme.style.accent, scaled = false)
+        BasicText(key, style = letter)
     }
 }
 
@@ -397,9 +407,18 @@ internal val DEFAULT_LETTER_SP: Float = RailSize.Medium.sp
 internal val MIN_LETTER_SP: Float = RailSize.Small.sp
 
 private val BubbleSize = 64.dp
+private const val BUBBLE_LETTER_SP = 36f
 private val BubbleGap = 12.dp
 
 /** The bend at the finger while it is on the rail, and at most as it moves left of it. */
 private val BaseBend = 12.dp
 private val MaxBend = 72.dp
 private val BendStep = 2.dp
+
+/** A square plate as tall as the letter's cell, a little wider, in its middle; for the selected letter (#153). */
+private fun DrawScope.drawPlate() {
+    val width = minOf(size.width, size.height + PLATE_EXTRA_WIDTH.toPx())
+    drawRect(SectionPlate, topLeft = Offset((size.width - width) / 2f, 0f), size = Size(width, size.height))
+}
+
+private val PLATE_EXTRA_WIDTH = 4.dp

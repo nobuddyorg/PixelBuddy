@@ -77,14 +77,17 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.math.roundToInt
 
-private typealias Update = ((Settings) -> Settings) -> Unit
+internal typealias Update = ((Settings) -> Settings) -> Unit
 
-private fun Update.appearance(change: (Appearance) -> Appearance) = this { it.copy(appearance = change(it.appearance)) }
+internal fun Update.appearance(change: (Appearance) -> Appearance) =
+    this {
+        it.copy(appearance = change(it.appearance))
+    }
 
-private fun Update.gestures(change: (Gestures) -> Gestures) = this { it.copy(gestures = change(it.gestures)) }
+internal fun Update.gestures(change: (Gestures) -> Gestures) = this { it.copy(gestures = change(it.gestures)) }
 
 /** The next value of an enum, wrapping around: for rows that cycle through their options. */
-private inline fun <reified T : Enum<T>> T.next(): T = enumValues<T>().let { it[(ordinal + 1) % it.size] }
+internal inline fun <reified T : Enum<T>> T.next(): T = enumValues<T>().let { it[(ordinal + 1) % it.size] }
 
 /**
  * The main page (#105): the search, and while nothing is typed in it every page in its section ([SettingsMenu]), with
@@ -160,12 +163,7 @@ internal fun ClockPage(
     update: Update,
     onAction: (SettingsAction) -> Unit,
 ) {
-    val is24Hour =
-        when (appearance.clockFormat) {
-            ClockFormat.System -> systemIs24Hour
-            ClockFormat.TwelveHour -> false
-            ClockFormat.TwentyFourHour -> true
-        }
+    val is24Hour = appearance.clockFormat.is24Hour(systemIs24Hour)
     val look = appearance.look
     val advanced = appearance.advanced
     SectionHeader(stringResource(R.string.preview))
@@ -363,20 +361,22 @@ internal fun AppsPage(
     if (favorites.isEmpty()) {
         BasicText(stringResource(R.string.favorites_empty), style = BodyStyle)
     }
+    // The stored favorites can hold apps not shown here (#148): moves count in the shown ones.
+    val shownKeys = favorites.map { it.key }
     favorites.forEachIndexed { index, app ->
         val label = app.displayLabel()
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 56.dp)) {
             BasicText(label, style = BodyStyle, maxLines = 1, modifier = Modifier.weight(1f))
             if (index > 0) {
                 IconButton("▲", stringResource(R.string.favorite_up, label)) {
-                    update { it.withFavoriteMoved(app.key, -1) }
+                    update { it.withFavoriteMoved(app.key, -1, shownKeys) }
                 }
             } else {
                 Spacer(Modifier.size(48.dp))
             }
             if (index < favorites.lastIndex) {
                 IconButton("▼", stringResource(R.string.favorite_down, label)) {
-                    update { it.withFavoriteMoved(app.key, 1) }
+                    update { it.withFavoriteMoved(app.key, 1, shownKeys) }
                 }
             } else {
                 Spacer(Modifier.size(48.dp))
@@ -755,89 +755,6 @@ private fun NotificationAccessInfo(
     }
 }
 
-/** The widget slot (#26): which widget, where, how tall; add, change or remove it. */
-@Composable
-internal fun WidgetPage(
-    widget: WidgetSettings,
-    ui: WidgetUi,
-    update: Update,
-    onAction: (SettingsAction) -> Unit,
-) {
-    Column {
-        Spacer(Modifier.height(16.dp))
-        val label = ui.label
-        when {
-            widget.id == null -> {
-                BasicText(stringResource(R.string.widget_explain), style = MutedStyle)
-            }
-
-            label == null -> {
-                BasicText(stringResource(R.string.widget_gone), style = BodyStyle)
-            }
-
-            else -> {
-                BasicText(label, style = BodyStyle)
-            }
-        }
-        ui.message?.let {
-            BasicText(
-                stringResource(it),
-                style = MutedStyle,
-                modifier = Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        TextButton(
-            stringResource(if (widget.id == null) R.string.widget_add else R.string.widget_change),
-            { onAction(SettingsAction.Navigate(SettingsPage.WidgetPicker)) },
-        )
-        if (widget.id == null) return@Column
-        TextButton(stringResource(R.string.widget_remove), { onAction(SettingsAction.RemoveWidget) })
-        if (label == null) return@Column
-        ToggleRow(
-            title = stringResource(R.string.widget_below),
-            subtitle = stringResource(R.string.widget_below_summary),
-            checked = widget.below,
-            onChange = { on -> update { it.copy(widget = it.widget.copy(below = on)) } },
-            on = stringResource(R.string.toggle_on),
-            off = stringResource(R.string.toggle_off),
-        )
-        val heights = ui.heights
-        if (heights != null && heights.resizable) {
-            // Steps of 8 dp: the pixel grid of home.
-            val height = (widget.heightDp ?: heights.default).coerceIn(heights.min, heights.max)
-            PixelSlider(
-                label = stringResource(R.string.widget_height),
-                value = height / HEIGHT_STEP,
-                range = (heights.min + HEIGHT_STEP - 1) / HEIGHT_STEP..heights.max / HEIGHT_STEP,
-                valueText = "${height / HEIGHT_STEP * HEIGHT_STEP} dp",
-                onChange = { steps -> update { it.copy(widget = it.widget.copy(heightDp = steps * HEIGHT_STEP)) } },
-            )
-        }
-    }
-}
-
-private const val HEIGHT_STEP = 8
-
-/** Every widget the apps offer, by app; picking one adds it. */
-@Composable
-internal fun WidgetPickerPage(
-    providers: List<WidgetProvider>,
-    onAction: (SettingsAction) -> Unit,
-) {
-    Spacer(Modifier.height(16.dp))
-    if (providers.isEmpty()) {
-        BasicText(stringResource(R.string.widget_no_providers), style = MutedStyle)
-    }
-    providers.forEach { provider ->
-        ListRow(
-            title = provider.label,
-            subtitle = provider.appLabel,
-            onClick = { onAction(SettingsAction.AddWidget(provider)) },
-        )
-    }
-}
-
 /**
  * The next calendar event on home (#27): on/off (asking for the calendar permission when turned on), all-day events,
  * and which calendars. On without [access], it says so and asks again (#105).
@@ -1085,237 +1002,6 @@ internal fun WallpaperPage(
     }
 }
 
-@Composable
-internal fun BackupPage(
-    message: Int?,
-    hasGoogleDrive: Boolean,
-    onAction: (SettingsAction) -> Unit,
-) {
-    Column {
-        Spacer(Modifier.height(16.dp))
-        BasicText(stringResource(R.string.backup_text), style = BodyStyle)
-        Spacer(Modifier.height(8.dp))
-        TextButton(stringResource(R.string.backup_export), { onAction(SettingsAction.ExportSettings) })
-        TextButton(stringResource(R.string.backup_import), { onAction(SettingsAction.ImportSettings) })
-        if (hasGoogleDrive) {
-            TextButton(stringResource(R.string.backup_export_drive), { onAction(SettingsAction.ExportToDrive) })
-            TextButton(stringResource(R.string.backup_import_drive), { onAction(SettingsAction.ImportFromDrive) })
-            BasicText(stringResource(R.string.backup_drive_hint), style = MutedStyle)
-        }
-        Spacer(Modifier.height(8.dp))
-        BasicText(stringResource(R.string.backup_switch_versions), style = MutedStyle)
-        if (message != null) {
-            BasicText(
-                stringResource(message),
-                style = BodyStyle,
-                modifier = Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        }
-    }
-}
-
-@Composable
-internal fun AboutPage(
-    state: SettingsState,
-    onAction: (SettingsAction) -> Unit,
-) {
-    Column {
-        Spacer(Modifier.height(16.dp))
-        BasicText(stringResource(R.string.settings_version, state.appVersion), style = BodyStyle)
-        Spacer(Modifier.height(8.dp))
-        ListRow(
-            title = stringResource(R.string.source_code),
-            subtitle = stringResource(R.string.source_code_link),
-            onClick = { onAction(SettingsAction.OpenSource) },
-        )
-        ListRow(
-            title = stringResource(R.string.privacy),
-            subtitle = stringResource(R.string.privacy_summary),
-            onClick = { onAction(SettingsAction.OpenPrivacy) },
-        )
-        state.coffee?.let { coffee ->
-            ListRow(
-                title = stringResource(R.string.coffee_title),
-                subtitle =
-                    when (coffee) {
-                        is CoffeeUi.Link -> coffee.label
-                        is CoffeeUi.Shop -> stringResource(R.string.coffee_through_play)
-                    },
-                onClick = { onAction(SettingsAction.OpenCoffee) },
-            )
-        }
-        ListRow(
-            title = stringResource(R.string.licenses),
-            subtitle = stringResource(R.string.licenses_summary),
-            onClick = { onAction(SettingsAction.Navigate(SettingsPage.Licenses)) },
-        )
-        WeatherAttribution(onClick = { onAction(SettingsAction.Weather(WeatherAction.OpenAttribution)) })
-        ListRow(
-            title = stringResource(R.string.crash_reports_title),
-            subtitle =
-                if (state.reports.isEmpty()) {
-                    stringResource(R.string.crash_reports_empty)
-                } else {
-                    stringResource(R.string.crash_reports_count, state.reports.size)
-                },
-            onClick = { onAction(SettingsAction.Navigate(SettingsPage.CrashReports)) },
-        )
-        // Rarely needed, so here rather than on the main page (#105).
-        if (state.canRunSetup) {
-            ListRow(
-                title = stringResource(R.string.settings_run_setup),
-                subtitle = stringResource(R.string.settings_run_setup_summary),
-                onClick = { onAction(SettingsAction.RunSetup) },
-            )
-        }
-        IconTimings(state.neonTimings, state.pixelTimings)
-    }
-}
-
-/** Render times of the icons on this phone (#29), so the budget can be checked without tools. */
-@Composable
-private fun IconTimings(
-    neon: RenderTimings.Summary?,
-    pixel: RenderTimings.Summary?,
-) {
-    if (neon == null && pixel == null) return
-    Column(Modifier.padding(vertical = 8.dp).semantics(true) {}) {
-        BasicText(stringResource(R.string.icon_timings), style = BodyStyle)
-        listOfNotNull(
-            neon?.let { R.plurals.icon_timings_neon to it },
-            pixel?.let { R.plurals.icon_timings_pixels to it },
-        ).forEach { (text, t) ->
-            BasicText(pluralStringResource(text, t.count, t.medianMs, t.p90Ms, t.count), style = MutedStyle)
-        }
-    }
-}
-
-/** Coffees from Google Play (#77), each bought as often as someone likes. */
-@Composable
-internal fun CoffeePage(
-    shop: CoffeeShop,
-    onAction: (SettingsAction) -> Unit,
-) {
-    Column {
-        Spacer(Modifier.height(16.dp))
-        BasicText(stringResource(R.string.coffee_text), style = BodyStyle)
-        Spacer(Modifier.height(8.dp))
-        shop.coffees.forEach { coffee ->
-            TextButton(
-                stringResource(R.string.coffee_buy, coffee.name, coffee.price),
-                { onAction(SettingsAction.BuyCoffee(coffee)) },
-            )
-        }
-        val message =
-            when (shop.status) {
-                CoffeeStatus.Loading -> R.string.coffee_loading
-                CoffeeStatus.Ready -> null
-                CoffeeStatus.Unavailable -> R.string.coffee_unavailable
-                CoffeeStatus.Pending -> R.string.coffee_pending
-                CoffeeStatus.Thanks -> R.string.coffee_thanks
-                CoffeeStatus.Failed -> R.string.coffee_failed
-            }
-        if (message != null) {
-            BasicText(
-                stringResource(message),
-                style = BodyStyle,
-                modifier = Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        }
-    }
-}
-
-@Composable
-internal fun LicensesPage(fontLicense: String?) {
-    Spacer(Modifier.height(16.dp))
-
-    @Composable
-    fun Entry(
-        name: String,
-        license: String,
-    ) = Column(Modifier.padding(vertical = 8.dp).semantics(true) {}) {
-        BasicText(name, style = BodyStyle)
-        BasicText(license, style = MutedStyle)
-    }
-
-    Entry(stringResource(R.string.license_font), stringResource(R.string.license_font_name))
-    Entry(stringResource(R.string.weather_attribution), stringResource(R.string.weather_attribution_licence))
-    Entry(stringResource(R.string.license_libraries), stringResource(R.string.license_apache))
-    if (fontLicense != null) {
-        SectionHeader(stringResource(R.string.license_font_text))
-        BasicText(
-            fontLicense,
-            style = MutedStyle.copy(fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 16.sp),
-        )
-    }
-}
-
-@Composable
-internal fun CrashReportsPage(
-    reports: List<CrashReport>,
-    zone: ZoneId,
-    onAction: (SettingsAction) -> Unit,
-) {
-    Column {
-        val locale = LocalConfiguration.current.locales[0]
-        val timeFormat = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).withLocale(locale).withZone(zone)
-        Spacer(Modifier.height(16.dp))
-        BasicText(stringResource(R.string.crash_reports_privacy), style = MutedStyle)
-        Spacer(Modifier.height(8.dp))
-        if (reports.isEmpty()) {
-            BasicText(stringResource(R.string.crash_reports_empty), style = BodyStyle)
-            return@Column
-        }
-        reports.forEach { report ->
-            ListRow(
-                title = timeFormat.format(report.time),
-                subtitle = report.summary,
-                onClick = { onAction(SettingsAction.OpenReport(report.id)) },
-            )
-        }
-        TextButton(stringResource(R.string.crash_reports_delete_all), { onAction(SettingsAction.DeleteAllReports) })
-    }
-}
-
-@Composable
-internal fun clockFormatLabel(
-    format: ClockFormat,
-    systemIs24Hour: Boolean,
-): String =
-    when (format) {
-        ClockFormat.System -> {
-            stringResource(
-                R.string.clock_format_system,
-                stringResource(if (systemIs24Hour) R.string.clock_format_24 else R.string.clock_format_12),
-            )
-        }
-
-        ClockFormat.TwelveHour -> {
-            stringResource(R.string.clock_format_12)
-        }
-
-        ClockFormat.TwentyFourHour -> {
-            stringResource(R.string.clock_format_24)
-        }
-    }
-
-@Composable
-internal fun iconStyleName(setting: IconStyleSetting): String {
-    val preset = stringResource(setting.basePreset.label)
-    return if (setting.custom == null) preset else stringResource(R.string.icons_custom, preset)
-}
-
-internal val Accent.label: Int
-    get() =
-        when (this) {
-            Accent.Orange -> R.string.accent_orange
-            Accent.Pink -> R.string.accent_pink
-            Accent.Yellow -> R.string.accent_yellow
-            Accent.Green -> R.string.accent_green
-            Accent.Cyan -> R.string.accent_cyan
-            Accent.Lavender -> R.string.accent_lavender
-        }
-
 /** The day's skies from night to night, as a preview of what following the sun looks like with these settings. */
 @Composable
 private fun SkyPhaseStrip(appearance: Appearance) {
@@ -1336,117 +1022,3 @@ private fun SkyPhaseStrip(appearance: Appearance) {
         BasicText(stringResource(R.string.sky_phases), style = MutedStyle, modifier = Modifier.padding(top = 4.dp))
     }
 }
-
-internal val Sky.label: Int
-    get() =
-        when (this) {
-            Sky.Dusk -> R.string.sky_dusk
-            Sky.Night -> R.string.sky_night
-            Sky.Dawn -> R.string.sky_dawn
-            Sky.Forest -> R.string.sky_forest
-            Sky.Ocean -> R.string.sky_ocean
-            Sky.Mono -> R.string.sky_mono
-        }
-
-private val LastAppOutline.label: Int
-    get() =
-        when (this) {
-            LastAppOutline.Off -> R.string.last_app_outline_off
-            LastAppOutline.Red -> R.string.last_app_outline_red
-            LastAppOutline.Yellow -> R.string.last_app_outline_yellow
-            LastAppOutline.Cyan -> R.string.last_app_outline_cyan
-            LastAppOutline.White -> R.string.last_app_outline_white
-        }
-
-private val LastAppOutlineShape.label: Int
-    get() =
-        when (this) {
-            LastAppOutlineShape.Rounded -> R.string.last_app_outline_rounded
-            LastAppOutlineShape.Square -> R.string.last_app_outline_square
-        }
-
-private val LastAppPlacement.label: Int
-    get() =
-        when (this) {
-            LastAppPlacement.Off -> R.string.last_app_off
-            LastAppPlacement.Top -> R.string.last_app_top
-            LastAppPlacement.Bottom -> R.string.last_app_bottom
-        }
-
-internal val RailSize.label: Int
-    get() =
-        when (this) {
-            RailSize.Small -> R.string.size_small
-            RailSize.Medium -> R.string.size_medium
-            RailSize.Large -> R.string.size_large
-            RailSize.ExtraLarge -> R.string.size_extra_large
-        }
-
-internal val IconSize.label: Int
-    get() =
-        when (this) {
-            IconSize.Small -> R.string.size_small
-            IconSize.Medium -> R.string.size_medium
-            IconSize.Large -> R.string.size_large
-        }
-
-internal val SizeStep.label: Int
-    get() =
-        when (this) {
-            SizeStep.ExtraSmall -> R.string.size_extra_small
-            SizeStep.Small -> R.string.size_small
-            SizeStep.Medium -> R.string.size_medium
-            SizeStep.Large -> R.string.size_large
-        }
-
-private val GestureAction.label: Int
-    get() =
-        when (this) {
-            GestureAction.Nothing -> R.string.gesture_nothing
-            GestureAction.Search -> R.string.gesture_search
-            GestureAction.AllApps -> R.string.gesture_all_apps
-            GestureAction.Notifications -> R.string.gesture_notifications
-            GestureAction.Settings -> R.string.gesture_settings
-            GestureAction.Lock -> R.string.gesture_lock
-            GestureAction.App -> R.string.gesture_app
-        }
-
-internal val Gesture.title: Int
-    get() =
-        when (this) {
-            Gesture.SwipeUp -> R.string.gesture_swipe_up
-            Gesture.SwipeDown -> R.string.gesture_swipe_down
-            Gesture.SwipeLeft -> R.string.gesture_swipe_left
-            Gesture.SwipeRight -> R.string.gesture_swipe_right
-            Gesture.DoubleTap -> R.string.gesture_double_tap
-            Gesture.LongPress -> R.string.gesture_long_press
-        }
-
-private val WallpaperSync.label: Int
-    get() =
-        when (this) {
-            WallpaperSync.Off -> R.string.wallpaper_sync_off
-            WallpaperSync.Home -> R.string.wallpaper_home
-            WallpaperSync.Lock -> R.string.wallpaper_lock
-            WallpaperSync.Both -> R.string.wallpaper_both
-        }
-
-internal val IconPreset.label: Int
-    get() =
-        when (this) {
-            IconPreset.EightBit -> R.string.icon_preset_eight_bit
-            IconPreset.SixteenBit -> R.string.icon_preset_sixteen_bit
-            IconPreset.Pocket -> R.string.icon_preset_pocket
-            IconPreset.Neon -> R.string.icon_preset_neon
-            IconPreset.Mono -> R.string.icon_preset_mono
-            IconPreset.NeonLines -> R.string.icon_preset_neon_lines
-            IconPreset.NeonSingle -> R.string.icon_preset_neon_single
-        }
-
-private val WallpaperTarget.label: Int
-    get() =
-        when (this) {
-            WallpaperTarget.Home -> R.string.wallpaper_home
-            WallpaperTarget.Lock -> R.string.wallpaper_lock
-            WallpaperTarget.Both -> R.string.wallpaper_both
-        }

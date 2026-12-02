@@ -18,17 +18,18 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import java.time.Clock
-import java.time.LocalDateTime
+import java.time.ZonedDateTime
 
 /**
  * The current minute, updated by `ACTION_TIME_TICK` only while home is visible (started); no background work.
  * Time, time-zone and 12/24 h changes also refresh it. Without a [clock], the phone's, in the time zone it has at
- * that moment.
+ * that moment. With its offset, so it is the real instant also in the hour the clocks go back (#151): a local time
+ * alone would be the earlier of the two.
  */
 @Composable
-fun rememberCurrentTime(clock: Clock? = null): State<LocalDateTime> {
+fun rememberCurrentTime(clock: Clock? = null): State<ZonedDateTime> {
     val context = LocalContext.current
-    val now = { if (clock == null) LocalDateTime.now() else LocalDateTime.now(clock) }
+    val now = { if (clock == null) ZonedDateTime.now() else ZonedDateTime.now(clock) }
     val state = remember { mutableStateOf(now()) }
     LifecycleStartEffect(clock) {
         state.value = now()

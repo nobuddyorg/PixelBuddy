@@ -7,9 +7,13 @@ import android.os.Bundle
 import android.os.UserHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,6 +21,7 @@ import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
@@ -28,7 +33,9 @@ class AppRepositoryTest {
         val removed = mutableSetOf<AppKey>()
         val calls = mutableListOf<String>()
 
-        override fun loadApps() = apps
+        var loads = 0
+
+        override fun loadApps() = apps.also { loads++ }
 
         override fun changes() = changes
 
@@ -99,6 +106,44 @@ class AppRepositoryTest {
                 source.changes.emit(Unit)
                 assertEquals(listOf("Maps"), awaitItem().apps.map { it.app.label })
             }
+        }
+
+    @Test
+    fun `home coming back without a change in between gets its apps without loading them again (#163)`() =
+        runTest {
+            source.apps = listOf(app("Bahn"))
+            var rechecks = 0
+            val repository =
+                AppRepository(
+                    source,
+                    preferences,
+                    locale = { Locale.GERMANY },
+                    dispatcher = StandardTestDispatcher(testScheduler),
+                    onReload = { rechecks++ },
+                    watch = backgroundScope,
+                )
+
+            repeat(3) {
+                repository.home.test { assertEquals(listOf("Bahn"), awaitItem().apps.map { it.app.label }) }
+            }
+            assertEquals(1, source.loads)
+            assertEquals(1, rechecks)
+
+            // A change while home is away: loaded again when it comes back.
+            source.apps = listOf(app("Bahn"), app("Maps"))
+            source.changes.emit(Unit)
+            repository.home.test { assertEquals(listOf("Bahn", "Maps"), awaitItem().apps.map { it.app.label }) }
+            assertEquals(2, source.loads)
+            assertEquals(2, rechecks)
+
+            // And while it is there.
+            repository.home.test {
+                awaitItem()
+                source.apps = listOf(app("Maps"))
+                source.changes.emit(Unit)
+                assertEquals(listOf("Maps"), awaitItem().apps.map { it.app.label })
+            }
+            assertEquals(3, source.loads)
         }
 
     @Test
@@ -374,6 +419,31 @@ class AppRepositoryTest {
 
         assertEquals(listOf("start pkg.maps", "details pkg.maps", "uninstall pkg.maps"), source.calls)
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class) // runCurrent is still experimental.
+    @Test
+    fun `the last app is kept only while home shows it, and forgotten once it doesn't (#160)`() =
+        runTest {
+            val maps = app("Maps")
+            val history = InMemoryLaunchHistory()
+            val repository = AppRepository(source, preferences, history = history)
+            val shown = MutableStateFlow(false)
+            val keeping = launch { repository.keepLastAppWhile(shown) }
+            runCurrent()
+
+            repository.launch(maps)
+            assertNull(history.last.value)
+
+            shown.value = true
+            runCurrent()
+            repository.launch(maps)
+            assertEquals(maps.key, history.last.value)
+
+            shown.value = false
+            runCurrent()
+            assertNull(history.last.value)
+            keeping.cancel()
+        }
 
     @Test
     fun `system actions on a removed or disabled app fail without crashing`() {

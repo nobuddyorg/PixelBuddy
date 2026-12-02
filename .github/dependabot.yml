@@ -7,6 +7,9 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 10
+    # A week before a new release is proposed (#169): time for a compromised one to be found and pulled.
+    cooldown:
+      default-days: 7
     groups:
       # Kotlin and the Compose compiler plugin share one version.
       kotlin:

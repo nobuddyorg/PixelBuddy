@@ -5,8 +5,8 @@ Each test in FrameBenchmark and MovingSkyBenchmark (#81) gives frameDurationCpuM
 The check uses the 90th percentile of the CPU time per frame, scaled by the runner's speed: divided by the Settings
 app's median cold start on the same emulator (in seconds), so a slow runner doesn't fail it.
 .github/frame-budget.json holds the limit per test, about twice the higher of the first two CI runs (emulator frame
-times are noisy: few frames, software rendering), so only a clear regression fails; a test without a limit is only
-reported.
+times are noisy: few frames, software rendering), so only a clear regression fails. Every test needs an entry there,
+null to only report it, and every entry a test (#172): a budget under a misspelt or renamed name would never apply.
 
 Usage: scripts/check-frames.py <directory with *-benchmarkData.json> <file from scripts/reference-startup.sh>
 """
@@ -35,6 +35,13 @@ def check(results_dir, reference_file, budgets):
     reference, _, _ = benchmarks.reference_ms(reference_file)
     ok = True
     lines = []
+    for name in sorted(set(budgets) - set(TESTS)):
+        lines.append(f"::error::.github/frame-budget.json has a budget for {name}, which is no test")
+        ok = False
+    for name in TESTS:
+        if name not in budgets:
+            lines.append(f"::error::.github/frame-budget.json has no entry for {name} (null to only report it)")
+            ok = False
     table = [
         "| Frames | CPU P50 / P90 / P99 ms | Overrun P50 / P90 / P99 ms | Scaled CPU P90 | Budget |",
         "|---|---|---|---|---|",

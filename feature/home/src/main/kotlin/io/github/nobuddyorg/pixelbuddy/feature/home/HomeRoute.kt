@@ -66,7 +66,6 @@ import io.github.nobuddyorg.pixelbuddy.core.data.notifications.forDots
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CalendarSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSettings
-import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusBehavior
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
@@ -97,8 +96,9 @@ import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
-import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.startFirstAvailable as startFirstThatWorks
 
 /**
  * Home with state. Apps, settings, time and battery are only observed while home is visible (no background
@@ -205,8 +205,10 @@ fun HomeRoute(
     val widgetHeights =
         remember(homeWidgets, widgetId, widgetGeneration) { widgetId?.let { homeWidgets?.heights(it) } }
     val artStyle = iconStyles.default
-    val art by produceState<ImageBitmap?>(null, nowPlaying?.title, nowPlaying?.artist, artStyle) {
-        val picture = nowPlaying?.art
+    // Pixelated again for new art, also when it arrives after the title or another app plays the same song (#150),
+    // not for a play or pause: the same metadata keeps the same bitmap.
+    val picture = nowPlaying?.art
+    val art by produceState<ImageBitmap?>(null, nowPlaying?.packageName, picture, artStyle) {
         value = picture?.let { icons.pixelate(it, artStyle).asImageBitmap() }
     }
 
@@ -244,19 +246,6 @@ fun HomeRoute(
         scope.launch { if (settings.gestures.first().searchMostUsed) counts.record(app.key, at) }
     }
 
-    /**
-     * [launch] at once from [from], or after the pause for apps that have one (#98), then from the pause's icon. It
-     * says whether the app opened: only then it counts for the most used apps, at the very end of the gate.
-     */
-    fun afterPause(
-        app: LauncherApp,
-        from: LaunchFrom?,
-        launch: (LaunchFrom?) -> Boolean,
-    ) {
-        val open: (LaunchFrom?) -> Unit = { at -> if (launch(at)) counted(app) }
-        if (app.key in launchPause.apps) pending = PendingLaunch(app, open) else open(from)
-    }
-
     // The minute, for the header and focus mode (#95): only read there, so a new minute doesn't recompose home.
     val now = rememberCurrentTime(clock)
     val zone = { clock?.zone ?: ZoneId.systemDefault() }
@@ -267,7 +256,7 @@ fun HomeRoute(
     val focusSettings by settings.focus.collectAsStateWithLifecycle(initialValue = null)
     // Changes only when a focus starts or ends, not every minute.
     val focus by remember(now, clock) {
-        derivedStateOf { focusSettings?.let { FocusMode.at(it, now.value.atZone(zone()).toInstant(), zone()) } }
+        derivedStateOf { focusSettings?.let { FocusMode.at(it, now.value.toInstant(), zone()) } }
     }
     val focusApps = focusSettings?.apps.orEmpty()
     val hides = focus != null && focusSettings?.behavior == FocusBehavior.Hide
@@ -315,7 +304,7 @@ fun HomeRoute(
     // A new minute moves the half hour along, but only a new state recomposes home.
     val worldState by remember(world, phoneUse, focus != null, limitNear, mindfulAt, dots, clock) {
         derivedStateOf {
-            val tick = now.value.atZone(zone()).toInstant()
+            val tick = now.value.toInstant()
             homeWorld(world, phoneUse, tick, focus != null, limitNear, mindfulAt, dots, zone())
         }
     }
@@ -324,34 +313,53 @@ fun HomeRoute(
     val details = world?.takeIf { it.showsDetails }
 
     /**
-     * The one way home opens an app, also one a gesture opens (#96), its shortcuts (#17) and its notification from
-     * its menu (#92): an app a focus pauses (#95) stays shut and says until when, or asks first; then an app whose
-     * daily time is up asks first, if so chosen (#97); then it opens [afterPause]. One question is enough: opened
-     * anyway past the focus ([focusAnswered]), it doesn't ask about its time too. Work apps have no limit: Android
-     * keeps their use apart. [launch] says whether the app opened.
+     * Opens [app] through the launch gate ([LaunchGate], #178), showing what it decides: the focus's toast or question
+     * (#95), the question at the time limit (#97), the pause before opening (#98). [launch] opens it from [from], or
+     * from the pause's icon, and says whether it opened: only then it counts for the most used apps, at the very end
+     * of the gate. "Open anyway" goes through the gate again, [answered].
      */
     fun guarded(
         app: LauncherApp,
         from: LaunchFrom? = null,
-        focusAnswered: Boolean = false,
+        answered: Boolean = false,
         launch: (LaunchFrom?) -> Boolean,
     ) {
-        val focusing = focus
-        if (focusing != null && !focusAnswered && app.key in focusApps) {
-            val until = FocusText.until(focusing.end, now.value.atZone(zone()).toInstant(), zone(), is24Hour, locale)
-            if (focusSettings?.behavior == FocusBehavior.Ask) {
-                asking = FocusQuestion(app, until) { guarded(app, from, focusAnswered = true, launch) }
-            } else {
+        val step =
+            LaunchGate.decide(
+                app = app,
+                focus = focus,
+                focusApps = focusApps,
+                focusBehavior = focusSettings?.behavior,
+                limit = limits.states[app.key],
+                atLimit = limitSettings.atLimit,
+                pauseApps = launchPause.apps,
+                answered = answered,
+            )
+        val again = { guarded(app, from, answered = true, launch) }
+        val open: (LaunchFrom?) -> Unit = { at -> if (launch(at)) counted(app) }
+        when (step) {
+            is GateStep.Blocked -> {
+                val until = FocusText.until(step.until, now.value.toInstant(), zone(), is24Hour, locale)
                 val message = resources.getString(R.string.home_focus_paused_toast, app.label, until)
                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             }
-            return
-        }
-        val upToday = limits.states[app.key]?.takeIf { app.isMainProfile && it.reached }
-        if (!focusAnswered && upToday != null && limitSettings.atLimit == LimitAction.Ask) {
-            limitAsking = PendingLimit(app, upToday) { afterPause(app, from, launch) }
-        } else {
-            afterPause(app, from, launch)
+
+            is GateStep.AskFocus -> {
+                val until = FocusText.until(step.until, now.value.toInstant(), zone(), is24Hour, locale)
+                asking = FocusQuestion(app, until, again)
+            }
+
+            is GateStep.AskLimit -> {
+                limitAsking = PendingLimit(app, step.state, again)
+            }
+
+            GateStep.Pause -> {
+                pending = PendingLaunch(app, open)
+            }
+
+            GateStep.Open -> {
+                open(from)
+            }
         }
     }
 
@@ -416,7 +424,9 @@ fun HomeRoute(
                     }
 
                     is AppAction.MoveFavorite -> {
-                        scope.launch { settings.moveFavorite(app.key, action.offset) }
+                        // Counted in the favorites home shows (#148).
+                        val keys = shown.favorites.map { it.key }
+                        scope.launch { settings.moveFavorite(app.key, action.offset, keys) }
                     }
 
                     is AppAction.EditIcon -> {
@@ -481,15 +491,25 @@ fun HomeRoute(
             resetKey = resetKey,
             gestures = gestures,
             onWebSearch = if (gestures.webSearch) context::searchWeb else null,
-            railLetterSp = look.railSp,
+            rail =
+                RailOptions(
+                    letterSp = look.railSp,
+                    onlyWhileTouched = appearance.railOnlyWhileTouched,
+                    onlyLettersWithApps = appearance.railOnlyLettersWithApps,
+                ),
             layout = look.layout(),
             favoriteLabels = appearance.favoriteLabels,
-            railOnlyWhileTouched = appearance.railOnlyWhileTouched,
-            railOnlyLettersWithApps = appearance.railOnlyLettersWithApps,
-            lastApp = shown.last.takeIf { appearance.lastApp != LastAppPlacement.Off },
-            lastAppOnTop = appearance.lastApp == LastAppPlacement.Top,
-            lastAppOutline = appearance.lastAppOutline.argb?.let(::Color),
-            lastAppOutlineShape = appearance.lastAppOutlineShape,
+            marks =
+                AppMarks(
+                    lastApp = shown.last.takeIf { appearance.lastApp != LastAppPlacement.Off },
+                    lastAppOnTop = appearance.lastApp == LastAppPlacement.Top,
+                    lastAppOutline = appearance.lastAppOutline.argb?.let(::Color),
+                    lastAppOutlineShape = appearance.lastAppOutlineShape,
+                    launchPauses = launchPause.apps,
+                    limits = limits.states,
+                    paused = paused,
+                    favoritesPaused = hides && shown.favorites.isEmpty() && home.favorites.isNotEmpty(),
+                ),
             onOpenNotifications = context::expandNotificationShade,
             onLock = {
                 if (screenLock?.lock() != true) {
@@ -515,7 +535,7 @@ fun HomeRoute(
                     onDateClick = context::openCalendar,
                     onBatteryClick = context::openBatteryUsage,
                     below = { time ->
-                        val instant = time.atZone(zone()).toInstant()
+                        val instant = time.toInstant()
                         // First, so the lines that come and go below it don't move it.
                         if (cartridgeSlot != null && cartridges.showsSlot) {
                             CartridgeLine(
@@ -666,12 +686,8 @@ fun HomeRoute(
                     )
                 moreSearchResults(query, sources)
             },
-            launchPauses = launchPause.apps,
-            limits = limits.states,
             // Like the questions, "Your day" lies over home (#101): the sky holds still behind it.
             covered = pausing != null || asking != null || limitAsking != null || (dayOpen && details != null),
-            paused = paused,
-            favoritesPaused = hides && shown.favorites.isEmpty() && home.favorites.isNotEmpty(),
             closeSearch = closeSearch,
             mostUsed = usedApps,
             groupIcon = { group -> PixelSymbol(group.icon.pixels, iconSize) },
@@ -681,7 +697,9 @@ fun HomeRoute(
             pet =
                 if (world?.let(pet::shownIn) == true) {
                     // As wide as the icons above it, so it stands in the middle under them.
-                    { LivePixelPet(pet, now, worldState?.mood, Modifier.widthIn(min = iconSize)) }
+                    { lane, paused ->
+                        LivePixelPet(pet, now, worldState?.mood, Modifier.widthIn(min = iconSize), lane, paused)
+                    }
                 } else {
                     null
                 },
@@ -748,7 +766,7 @@ fun HomeRoute(
 /** Reads [now] and the battery itself, so a new minute only recomposes the header, not the app list. */
 @Composable
 private fun LiveHomeHeader(
-    now: State<LocalDateTime>,
+    now: State<ZonedDateTime>,
     is24Hour: Boolean,
     appearance: Appearance,
     onClockClick: () -> Unit,
@@ -759,7 +777,7 @@ private fun LiveHomeHeader(
      * Under the info line: the cartridge slot (#102), the focus countdown (#95), the next event (#27), the media controls
      * (#25) or the access hint (#100).
      */
-    below: @Composable (now: LocalDateTime) -> Unit = {},
+    below: @Composable (now: ZonedDateTime) -> Unit = {},
     weather: @Composable (now: Instant) -> Unit,
 ) {
     val time by now
@@ -770,7 +788,7 @@ private fun LiveHomeHeader(
     PixelBuddyTheme(PixelBuddyTheme.style.copy(textScale = look.infoScale)) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = align) {
             HomeHeader(
-                now = time,
+                now = time.toLocalDateTime(),
                 is24Hour = is24Hour,
                 battery = battery,
                 onClockClick = onClockClick,
@@ -781,7 +799,7 @@ private fun LiveHomeHeader(
                 onBatteryClick = onBatteryClick,
                 onClockLongClick = onClockLongClick,
             ) {
-                weather(time.atZone(ZoneId.systemDefault()).toInstant())
+                weather(time.toInstant())
             }
             below(time)
         }
@@ -879,27 +897,13 @@ internal fun Context.searchWeb(query: String) {
     )
 }
 
+/**
+ * The first of [intents] that works, in a task of its own, as other apps open from a launcher; with no clock or
+ * calendar app, nothing happens. One copy of the rules for all screens (#181), in the design system.
+ */
 internal fun Context.startFirstAvailable(vararg intents: Intent) {
-    for (intent in intents) {
-        try {
-            // Other apps open in their own task, like any launcher does.
-            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return
-        } catch (_: ActivityNotFoundException) {
-            // Try the next one; with no clock or calendar app, nothing happens.
-        } catch (_: SecurityException) {
-            // The app guards this page with a permission: try the next one.
-        }
-    }
+    startFirstThatWorks(*intents, newTask = true)
 }
-
-/** Whether the clock shows 24 hours with this format, [system] being the phone's choice. */
-internal fun ClockFormat.is24Hour(system: Boolean): Boolean =
-    when (this) {
-        ClockFormat.System -> system
-        ClockFormat.TwelveHour -> false
-        ClockFormat.TwentyFourHour -> true
-    }
 
 /** The clock's place as a layout alignment. */
 internal val ClockPosition.alignment: Alignment.Horizontal

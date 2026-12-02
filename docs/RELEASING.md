@@ -17,8 +17,9 @@ a workflow artifact for 30 days; it is not attached to the release.
 Gradle and all third-party build code run without access to the keystore; the signing job runs no project code.
 
 Version numbers come from the tag: `versionName = X.Y.Z`, `versionCode = X·1,000,000 + Y·1,000 + Z`
-(X ≤ 2099, Y and Z < 1000). Tags that don't match `vX.Y.Z` fail the build job, and so does a version started by
-hand whose tag exists already.
+(X ≤ 2099, Y and Z < 1000). Tags that don't match `vX.Y.Z` (leading zeros included) fail the build job, and so does
+a version started by hand whose tag exists already, a version not higher than the latest release's, and a commit
+that isn't on `main` (#170).
 
 ## One-time setup (maintainers)
 
@@ -38,7 +39,8 @@ keytool -genkeypair -keystore pixelbuddy-release.keystore -storetype PKCS12 \
 
 Repository **Settings → Environments → New environment** `release`:
 
-- **Required reviewers (optional):** add yourself, so every release waits for approval before the key is used.
+- **Required reviewers:** add yourself, so every release waits for approval before the key is used. Not optional
+  (#170): anyone who can push a `v*` tag could otherwise have the key sign a build.
 - **Deployment branches and tags:** "Selected branches and tags", add the tag rule `v*` and the branch rule `main`
   (a release started by hand runs on `main`). "No restriction" works too.
 - **Environment secrets:**
@@ -49,6 +51,10 @@ Repository **Settings → Environments → New environment** `release`:
   | `KEYSTORE_PASSWORD` | keystore password |
   | `KEY_ALIAS` | `pixelbuddy` |
   | `KEY_PASSWORD` | key password (for PKCS12 the same as the keystore password) |
+
+Also limit who may create release tags: **Settings → Rules → Rulesets → New tag ruleset**, target `v*`, restrict
+creations, updates and deletions to the maintainers (bypass list). The workflow itself refuses a tag on a commit that
+isn't on `main`, and a version that isn't higher than the latest release's (it couldn't update it).
 
 ### 3. Note the certificate fingerprint
 
@@ -61,7 +67,12 @@ keytool -list -v -keystore pixelbuddy-release.keystore -alias pixelbuddy | grep 
 ## Making a release
 
 1. Make sure `main` is green.
-2. Start it, either way:
+2. Refresh the baseline profile if the app changed since it was last committed (#167): the release workflow builds
+   without a device, so it ships the profile in `app/src/main/generated/baselineProfiles/baseline-prof.txt`. Take
+   `baseline-prof.txt` from the `startup` artifact of the latest CI run on `main` (its *Compare the baseline profile*
+   step shows how far it is from the committed one), put it there and merge that like any change. On an emulator or
+   phone, `./gradlew :app:generateBaselineProfile` writes it in place.
+3. Start it, either way:
    - **On GitHub, no clone needed:** Actions → Release → **Run workflow**, branch `main`, version `1.2.3`. The
      release creates the tag `v1.2.3` on the commit it built.
    - **With git:**
@@ -71,10 +82,10 @@ keytool -list -v -keystore pixelbuddy-release.keystore -alias pixelbuddy | grep 
      git push origin v1.2.3
      ```
 
-3. Approve the `sign` job when GitHub asks, if the `release` environment has required reviewers.
-4. Check the release page: one APK, `SHA256SUMS`, generated notes. Stable releases are never marked as pre-release.
-5. Install the APK on the test device over the previous release to confirm the update path.
-6. For Google Play: download `play-bundle-v1.2.3` from the run's artifacts and upload the `.aab` in Play Console.
+4. Approve the `sign` job when GitHub asks, if the `release` environment has required reviewers.
+5. Check the release page: one APK, `SHA256SUMS`, generated notes. Stable releases are never marked as pre-release.
+6. Install the APK on the test device over the previous release to confirm the update path.
+7. For Google Play: download `play-bundle-v1.2.3` from the run's artifacts and upload the `.aab` in Play Console.
    The release key is the Play *upload key*; Google holds the app signing key (Play App Signing), so Play and GitHub
    installs have different signatures and can't update each other. The store listing, Play Console's forms and the
    accessibility video: [PLAY.md](PLAY.md).
@@ -118,5 +129,7 @@ gestures, launch pause, rename, settings in sections with a search, advanced set
 3,396,932 bytes, almost all of it code (`classes.dex` is stored uncompressed for faster loading). The budget is now
 3,500,000 bytes, the "under 3.5 MB" the README promises. Time limits (#97) and focus mode (#95) took it to
 3,525,308 bytes. Keeping only the English and German resources (`localeFilters` in `app/build.gradle.kts`) then
-dropped the libraries' strings in about 85 other languages and brought it down to 3,240,400 bytes. Raise the budget only
-on purpose, in its own commit with the reason.
+dropped the libraries' strings in about 85 other languages and brought it down to 3,240,400 bytes. The fixes and
+features up to #182 brought it to 3,505,985 bytes; leaving out three of the four identical copies of the Apache licence
+that AndroidX libraries bring took it back to 3,494,745. Raise the budget only on purpose, in its own commit with the
+reason.

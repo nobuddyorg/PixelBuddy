@@ -2,9 +2,11 @@
 <!--
     Android 12 and newer. Only the settings (#8) and the pictures imported as app icons (#14) are backed up and
     transferred: with include rules everything else is left out, e.g. crash reports (#22). Caches are never backed up.
+    The settings hold places and Wi-Fi names (cartridges, weather): to the cloud only end-to-end encrypted, so not
+    from a phone without a screen lock (#162). A transfer from phone to phone still works.
 -->
 <data-extraction-rules>
-    <cloud-backup>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
         <include domain="file" path="datastore/settings.json" />
         <include domain="file" path="icon-images/" />
     </cloud-backup>

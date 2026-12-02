@@ -32,6 +32,10 @@ pitest {
     jvmArgs = listOf("-Dpixelengine.record=false")
     // Timing tests can't pass under PIT's instrumentation; they run with the unit tests (@Tag("performance")).
     excludedGroups = setOf("performance")
+    // A drop fails the nightly run (#174): a little below the scores in November 2026 (89 % of mutations killed,
+    // 98 % of lines covered).
+    mutationThreshold = 86
+    coverageThreshold = 95
 }
 
 tasks.test {

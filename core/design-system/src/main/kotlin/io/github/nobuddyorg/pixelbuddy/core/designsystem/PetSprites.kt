@@ -27,6 +27,15 @@ enum class PetFrame {
     Blink,
     Hop,
 
+    /** A step to the right, looking that way, the left paw tucked up; mirrored while it walks left. */
+    Walk,
+
+    /** The next step: the right paw tucked up. */
+    WalkStep,
+
+    /** Standing, looking right; mirrored, it looks left. */
+    Look,
+
     /** Happy eyes, for a hello. */
     Happy,
     Sleep,
@@ -35,10 +44,20 @@ enum class PetFrame {
     /** One eye open while asleep, for a hello. */
     Peek,
     Drowsy,
+
+    /** Resting, breathing out: the head a row lower. */
+    DrowsyBreath,
     Tired,
     TiredBlink,
     Charging,
     Chew,
+
+    /** Shaken: brows down, mouth open, a spark of anger above its ear. */
+    Angry,
+
+    /** Stomping while angry: the left paw up, then [StompOther] the right. */
+    Stomp,
+    StompOther,
 }
 
 /**
@@ -97,15 +116,25 @@ object PetSprites {
     /** Heavy eyes: a dark lid over the lower half. */
     private val DROWSY = REST.eyes("oo", "we")
 
-    /** Without its tail, which the bolt takes the place of. */
-    private val HOLDING =
-        REST
-            .with(11, 13, ".")
-            .with(12, 13, "..")
-            .with(13, 13, "..")
-            .with(14, 12, "o.")
+    /** Looking right, the way it walks: the eyes a pixel over. */
+    private val LOOKING = REST.patch(EYES, 3, "bwe   bwe", "bee   bee")
 
-    private val CHEW = HOLDING.patch(9, 13, "...", ".zz", "zzz", "zz.", "z..")
+    /**
+     * Snacking while the phone charges: eyes closed in two happy arches, a bolt held up by its cheek. Before, the bolt
+     * stood where the tail is and the mouth was a round hole under wide eyes, which read as staring, not eating. The
+     * bolt stays on the sky, light like home's text: on the body it would vanish on a light skin.
+     */
+    private val SNACKING = REST.patch(EYES, 2, "beeb  beeb", "ebbe  ebbe", "bbbb  bbbb")
+
+    /** Angry: brows slanting down to the middle over the eyes, the mouth wide open, a spark by its right ear. */
+    private val ANGRY =
+        REST
+            .with(6, 3, "e")
+            .with(6, 10, "e")
+            .with(EYES, 3, "be")
+            .with(EYES, 9, "eb")
+            .with(10, 5, "eeee")
+            .patch(0, 13, "z.z", ".z.", "z.z")
 
     private val FRAMES: Map<PetFrame, List<String>> =
         mapOf(
@@ -113,6 +142,10 @@ object PetSprites {
             PetFrame.Blink to BLINK,
             // Two rows up, off the ground, the paws outlined below too.
             PetFrame.Hop to REST.drop(2) + "...o......o....." + ".".repeat(SIZE),
+            // One paw tucked up under the outline, then the other.
+            PetFrame.Walk to LOOKING.with(SIZE - 1, 3, "o"),
+            PetFrame.WalkStep to LOOKING.with(SIZE - 1, 10, "o"),
+            PetFrame.Look to LOOKING,
             // Eyes as two little arches.
             PetFrame.Happy to REST.patch(EYES, 2, "beeb  beeb", "ebbe  ebbe"),
             PetFrame.Sleep to SLEEP,
@@ -121,12 +154,18 @@ object PetSprites {
                 (ASLEEP.take(3) + ASLEEP.drop(2).take(7) + ASLEEP.drop(10)).patch(0, 14, "zz", ".z", "z.", "zz"),
             PetFrame.Peek to SLEEP.with(EYES, 3, "we"),
             PetFrame.Drowsy to DROWSY,
+            PetFrame.DrowsyBreath to DROWSY.take(2) + ".".repeat(SIZE) + DROWSY.drop(2).take(7) + DROWSY.drop(10),
             // Ears down like asleep, eyes heavy.
             PetFrame.Tired to DROWSY.patch(2, 0, "................", ".oooo....oooo...", ".obsoooooosbo..."),
             PetFrame.TiredBlink to ASLEEP,
-            // Mouth open for a bite of the bolt.
-            PetFrame.Charging to CHEW.with(9, 6, "ee").with(10, 6, "ee").with(9, 13, "..z"),
-            PetFrame.Chew to CHEW,
+            // Mouth wide open, the whole bolt by its cheek.
+            PetFrame.Charging to SNACKING.patch(10, 5, "beeb", "eeee").patch(4, 13, "..z", ".zz", "zzz", ".z.", "z.."),
+            // Mouth closed, chewing; the bolt's top bitten off.
+            PetFrame.Chew to SNACKING.patch(5, 13, "...", ".z.", "zz.", "z.."),
+            PetFrame.Angry to ANGRY,
+            // A paw up under the outline, like walking, but facing on.
+            PetFrame.Stomp to ANGRY.with(SIZE - 1, 3, "o"),
+            PetFrame.StompOther to ANGRY.with(SIZE - 1, 10, "o"),
         )
 
     /** The heart a hello shows in the bubble above the pet, `X` for a pixel. */

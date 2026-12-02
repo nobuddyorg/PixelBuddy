@@ -101,7 +101,8 @@ class NotificationServiceTest {
         )
 
         service.onListenerConnected()
-        shadowOf(Looper.getMainLooper()).idle()
+        // The dots are read from the settings first.
+        idleUntil { NotificationService.active.value.isNotEmpty() }
 
         assertTrue(NotificationService.connected.value)
         val active = NotificationService.active.value
@@ -112,6 +113,59 @@ class NotificationServiceTest {
     }
 
     @Test
+    fun `with only the media controls on, no notification is read (#161)`() {
+        useNotifications(NotificationSettings(media = true))
+        val service = controller.create().get()
+        val shadow = shadowOf(service)
+        shadow.addActiveNotification("org.example.chat", 1, notification("Ada", "Hi!"))
+        service.onListenerConnected()
+        // Time for the settings to be read: still nothing.
+        idleUntil { false }
+
+        val key = shadow.addActiveNotification("org.example.chat", 2, notification("Ada", "Are you there?"))
+        service.onNotificationPosted(service.activeNotifications.first { it.key == key }, null)
+
+        assertTrue(NotificationService.active.value.isEmpty())
+    }
+
+    @Test
+    fun `updates come from each notification, without reading them all again (#161)`() {
+        val service = controller.create().get()
+        val shadow = shadowOf(service)
+        shadow.addActiveNotification("org.example.chat", 1, notification("Ada", "Hi!") { setWhen(1) })
+        service.onListenerConnected()
+        idleUntil { NotificationService.active.value.isNotEmpty() }
+        // Android would announce this one; left unannounced, it shows only if everything were read again.
+        shadow.addActiveNotification("org.example.mail", 2, notification("Unannounced"))
+
+        val timer = shadow.addActiveNotification("org.example.clock", 3, notification("Timer") { setOngoing(true) })
+        service.onNotificationPosted(service.activeNotifications.first { it.key == timer }, null)
+        assertEquals(listOf("Ada"), NotificationService.active.value.map { it.title })
+
+        val message = shadow.addActiveNotification("org.example.chat", 4, notification("Bob", "Hey") { setWhen(2) })
+        val posted = service.activeNotifications.first { it.key == message }
+        service.onNotificationPosted(posted, null)
+        assertEquals(listOf("Bob", "Ada"), NotificationService.active.value.map { it.title })
+
+        service.onNotificationRemoved(posted, null)
+        assertEquals(listOf("Ada"), NotificationService.active.value.map { it.title })
+    }
+
+    @Test
+    fun `turning the dots off forgets the notifications at once (#161)`() {
+        val service = controller.create().get()
+        shadowOf(service).addActiveNotification("org.example.chat", 1, notification("Ada", "Hi!"))
+        service.onListenerConnected()
+        idleUntil { NotificationService.active.value.isNotEmpty() }
+
+        useNotifications(NotificationSettings(media = true))
+        idleUntil { NotificationService.active.value.isEmpty() }
+
+        assertTrue(NotificationService.active.value.isEmpty())
+        assertTrue(NotificationService.connected.value)
+    }
+
+    @Test
     fun `notifications without title and text get no dot`() {
         val service = controller.create().get()
         val shadow = shadowOf(service)
@@ -119,7 +173,8 @@ class NotificationServiceTest {
         shadow.addActiveNotification("org.example.chat", 2, notification("", "Hi!"))
 
         service.onListenerConnected()
-        shadowOf(Looper.getMainLooper()).idle()
+        // The dots are read from the settings first.
+        idleUntil { NotificationService.active.value.isNotEmpty() }
 
         assertEquals(listOf("org.example.chat"), NotificationService.active.value.map { it.packageName })
     }
@@ -147,7 +202,8 @@ class NotificationServiceTest {
         val chat = shadow.addActiveNotification("org.example.chat", 1, notification("Ada", "Hi!"))
         val store = shadow.addActiveNotification("org.example.store", 2, notification("3 apps updated"))
         service.onListenerConnected()
-        shadowOf(Looper.getMainLooper()).idle()
+        // The dots are read from the settings first.
+        idleUntil { NotificationService.active.value.isNotEmpty() }
         // Without a ranking nothing counts as silent.
         assertFalse(NotificationService.active.value.any { it.silent })
 
@@ -200,7 +256,8 @@ class NotificationServiceTest {
                 },
             )
         service.onListenerConnected()
-        shadowOf(Looper.getMainLooper()).idle()
+        // The dots are read from the settings first.
+        idleUntil { NotificationService.active.value.isNotEmpty() }
 
         assertTrue(NotificationService.open(key))
 
@@ -213,7 +270,8 @@ class NotificationServiceTest {
         val service = controller.create().get()
         val key = shadowOf(service).addActiveNotification("org.example.chat", 1, notification("Ada"))
         service.onListenerConnected()
-        shadowOf(Looper.getMainLooper()).idle()
+        // The dots are read from the settings first.
+        idleUntil { NotificationService.active.value.isNotEmpty() }
 
         assertFalse(NotificationService.open(key))
         NotificationService.dismiss(key)
@@ -328,7 +386,8 @@ class NotificationServiceTest {
         val service = controller.create().get()
         shadowOf(service).addActiveNotification("org.example.chat", 1, notification("Ada"))
         service.onListenerConnected()
-        shadowOf(Looper.getMainLooper()).idle()
+        // The dots are read from the settings first.
+        idleUntil { NotificationService.active.value.isNotEmpty() }
 
         service.onListenerDisconnected()
 
