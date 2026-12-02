@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -132,6 +133,23 @@ class WeekInSkiesTest {
     private fun strip(spoken: String) =
         compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(spoken)))
 
+    /** Once the days are read from their file, which happens off the main thread, the strip [spoken] shows. */
+    private fun stripShown(spoken: String) =
+        strip(spoken).also {
+            compose.waitUntil {
+                compose
+                    .onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(spoken)))
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+        }
+
+    /** The share button, once the days are read. */
+    private fun shareShown(text: String) =
+        compose.onNodeWithText(text).also {
+            compose.waitUntil { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        }
+
     private val emptyWeek =
         "Thursday: not seen. Friday: not seen. Saturday: not seen. Sunday: not seen. Monday: not seen. " +
             "Tuesday: not seen. Wednesday: not seen"
@@ -147,7 +165,7 @@ class WeekInSkiesTest {
         toggle.performClick()
 
         assertTrue(world.week)
-        strip(emptyWeek).performScrollTo().assertIsDisplayed()
+        stripShown(emptyWeek).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Today is the last one and still changes", substring = true).assertExists()
 
         toggle.performScrollTo().performClick()
@@ -171,7 +189,7 @@ class WeekInSkiesTest {
 
         showRoute()
 
-        strip(
+        stripShown(
             "Thursday: a few clouds. Friday: overcast. Saturday: not seen. Sunday: cloudy. Monday: starry night. " +
                 "Tuesday: stars between clouds. Wednesday: clear",
         ).performScrollTo().assertIsDisplayed()
@@ -193,7 +211,7 @@ class WeekInSkiesTest {
         read(0, WorldState(clouds = 2))
         showRoute()
 
-        compose.onNodeWithText("► Share as picture").performScrollTo().performClick()
+        shareShown("► Share as picture").performScrollTo().performClick()
         compose.waitUntil { shadowOf(app).peekNextStartedActivity() != null }
 
         val chooser = shadowOf(app).nextStartedActivity
@@ -224,7 +242,7 @@ class WeekInSkiesTest {
         read(3, WorldState(clouds = 0, starry = true), hour = 22)
         showRoute()
 
-        compose.onNodeWithText("► Share as picture").performScrollTo()
+        shareShown("► Share as picture").performScrollTo()
         compose.onRoot().captureRoboImage("SettingsScreen_world_week.png")
     }
 
@@ -236,7 +254,7 @@ class WeekInSkiesTest {
         read(0, WorldState(clouds = 1))
         showRoute()
 
-        compose.onNodeWithText("► Als Bild teilen").performScrollTo()
+        shareShown("► Als Bild teilen").performScrollTo()
         compose.onRoot().captureRoboImage("Settings_de_world_week.png")
     }
 }
