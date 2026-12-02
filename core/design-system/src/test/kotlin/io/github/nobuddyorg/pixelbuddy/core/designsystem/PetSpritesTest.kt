@@ -85,21 +85,36 @@ class PetSpritesTest {
     }
 
     @Test
-    fun `snacking it holds the bolt by its cheek, eyes closed happily, and bites it shorter`() {
-        val bite = PetSprites.rows(PetFrame.Charging)
-        val chew = PetSprites.rows(PetFrame.Chew)
-        listOf(bite, chew).forEach { rows ->
-            // No shine: the eyes are closed. The bolt is on the sky by its head, the tail where it always is.
+    fun `snacking it takes the bolt from its side to its mouth, then chews with it gone`() {
+        val frames = listOf(PetFrame.Charging, PetFrame.Take, PetFrame.Bite, PetFrame.Chew, PetFrame.ChewOther)
+        val (waiting, taken, biting, chew, chewOther) = frames.map { PetSprites.rows(it) }
+
+        fun bolt(rows: List<String>) =
+            rows.flatMapIndexed { y, row -> row.indices.filter { row[it] == 'z' }.map { x -> x to y } }.toSet()
+        frames.map { PetSprites.rows(it) }.forEach { rows ->
+            // No shine: the eyes are closed. The ears, the feet and the tail stay as they are.
             assertTrue(rows.none { 'w' in it })
-            rows.forEachIndexed { y, row ->
-                row.forEachIndexed { x, c -> if (c == 'z') assertTrue(x >= 13 && y in 4..8, "bolt at ($x, $y)") }
-            }
-            (11..15).forEach { y -> assertEquals(rest[y].substring(12), rows[y].substring(12)) }
+            (0..5).forEach { y -> assertEquals(rest[y], rows[y]) }
+            (13..15).forEach { y -> assertEquals(rest[y], rows[y]) }
+            (11..12).forEach { y -> assertEquals(rest[y].substring(12), rows[y].substring(12)) }
         }
-        // Biting, the mouth is wide open; chewing, it is closed and the bolt's top is gone.
-        assertEquals("eeee", bite[11].substring(5, 9))
-        assertEquals(rest[11], chew[11])
-        assertTrue(bite.sumOf { row -> row.count { it == 'z' } } > chew.sumOf { row -> row.count { it == 'z' } })
+        // By its side on the sky, then at its cheek, then in front of its mouth: always closer, never back.
+        assertTrue(bolt(waiting).all { (x, y) -> x >= 13 && y in 6..10 })
+        assertTrue(bolt(taken).all { (x, y) -> x in 11..12 && y in 8..10 })
+        assertTrue(bolt(biting).all { (x, y) -> x in 7..8 && y in 9..11 })
+        assertTrue(bolt(taken).size < bolt(waiting).size)
+        // Over the body it has a dark outline, so it shows on a light skin.
+        listOf(taken, biting).forEach { rows ->
+            bolt(rows).forEach { (x, y) ->
+                listOf(x - 1 to y, x + 1 to y, x to y - 1, x to y + 1).forEach { (nx, ny) ->
+                    assertTrue(rows[ny][nx] in "oz", "next to the bolt at ($nx, $ny)")
+                }
+            }
+        }
+        // Eaten: no bolt while it chews; the mouth a pixel wider, then as it was.
+        assertTrue(bolt(chew).isEmpty() && bolt(chewOther).isEmpty())
+        assertEquals("eeee", chew[10].substring(5, 9))
+        assertEquals(rest[10], chewOther[10])
     }
 
     @Test
