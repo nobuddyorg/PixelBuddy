@@ -47,6 +47,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.usage.AppUsage
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.PhoneUse
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.UseSpan
 import io.github.nobuddyorg.pixelbuddy.core.data.world.CalmWorld
+import io.github.nobuddyorg.pixelbuddy.core.data.world.DaySky
+import io.github.nobuddyorg.pixelbuddy.core.data.world.SkyDayReads
+import io.github.nobuddyorg.pixelbuddy.core.data.world.SkyWeek
 import io.github.nobuddyorg.pixelbuddy.core.data.world.WorldMood
 import io.github.nobuddyorg.pixelbuddy.core.data.world.WorldState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
@@ -58,6 +61,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyWeather
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
@@ -70,6 +74,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.test.assertEquals
@@ -272,6 +277,8 @@ class WorldTest {
         limit: Boolean = false,
         /** The pixel pet (#94). */
         pet: PetSettings = PetSettings(),
+        /** The week in skies (#199). */
+        skyWeek: SkyWeek? = null,
     ): SettingsRepository {
         val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
         val signal = app("Signal")
@@ -308,6 +315,7 @@ class WorldTest {
                         resetKey = resetKey,
                         onOpenSettingsAt = { settingsPages += it },
                         appUsage = usage,
+                        skyWeek = skyWeek,
                         clock = clock,
                     )
                 }
@@ -361,6 +369,40 @@ class WorldTest {
 
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
         compose.waitUntil { usage.reads == 3 }
+    }
+
+    @Test
+    fun `with the week in skies on, each read counts once for today's small sky, and none while it is off`() {
+        val week = SkyWeek.create(File(folder.root, SkyWeek.FILE_NAME), Dispatchers.IO + storeJob)
+        val days = { runBlocking { week.days.first() }.days }
+        val usage = FakeUsage(lately(25))
+        val owner = TestLifecycle()
+        val settings = showRoute(reacting, usage, owner, skyWeek = week)
+        compose.waitUntil { usage.reads == 1 }
+        compose.waitForIdle()
+        assertEquals(emptyList(), days())
+
+        // Turned on, the read on screen counts at once: an overcast half hour.
+        runBlocking { settings.update { it.copy(world = reacting.copy(week = true)) } }
+        compose.waitUntil { days().isNotEmpty() }
+        assertEquals(listOf(SkyDayReads("2026-11-30", listOf(0, 0, 0, 1))), days())
+
+        // Each new read counts once; showing home again reads anew.
+        usage.use = lately(0)
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
+        compose.waitUntil { usage.reads == 2 }
+        compose.waitUntil { days().single().reads.sum() == 2 }
+        assertEquals(listOf(1, 0, 0, 1), days().single().reads)
+        assertEquals(DaySky(LocalDate.of(2026, 11, 30), clouds = 0, starry = false), days().single().sky)
+
+        // Off again: nothing more is kept.
+        runBlocking { settings.update { it.copy(world = reacting) } }
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
+        compose.waitUntil { usage.reads == 3 }
+        compose.waitForIdle()
+        assertEquals(2, days().single().reads.sum())
     }
 
     @Test

@@ -441,7 +441,7 @@
     <string name="moving_sky_pauses">The sky moves only while you look at home. With Android\'s animations off or in battery saver, it stays still.</string>
     <!-- The calm pixel world (#101) -->
     <string name="settings_world">Pixel world</string>
-    <string name="keywords_world">moving sky, animation, clouds, stars, moon, shooting star, satellite, habits, calm, storm, wellbeing, pet, buddy, cat, companion, your day, unlocks, details</string>
+    <string name="keywords_world">moving sky, animation, clouds, stars, moon, shooting star, satellite, habits, calm, storm, wellbeing, pet, buddy, cat, companion, your day, unlocks, details, week, look back, share</string>
     <string name="world_summary_off">Off</string>
     <string name="world_summary_empty">Nothing turned on yet</string>
     <string name="world_summary_habits">Reacts to your day</string>
@@ -461,12 +461,24 @@
     <string name="world_goal_summary">Once your time in apps passes the goal, one light cloud stays until midnight. Nothing more.</string>
     <string name="world_details">Details on tap</string>
     <string name="world_details_summary">A tap on empty sky on home shows today\'s time in apps and unlocks</string>
+    <string name="world_week">Week in skies</string>
+    <string name="world_week_summary">Seven small skies, one per day, to look back on and to share. Keeps one small sky per day on this phone, for a week</string>
+    <string name="world_week_text">Today is the last one and still changes. A day you didn\'t look at home stays an empty frame. The picture holds only the skies and the weekdays.</string>
+    <string name="world_week_share">Share as picture</string>
+    <string name="world_week_share_title">Share week in skies</string>
+    <string name="world_week_none">not seen</string>
+    <string name="world_week_clear">clear</string>
+    <string name="world_week_few">a few clouds</string>
+    <string name="world_week_cloudy">cloudy</string>
+    <string name="world_week_overcast">overcast</string>
+    <string name="world_week_starry">starry night</string>
+    <string name="world_week_starry_clouds">stars between clouds</string>
     <string name="world_notifications">Notifications add clouds</string>
     <string name="world_notifications_summary">Counts the notifications with a dot, never reads them</string>
     <string name="world_notifications_needs">Works while notification dots are on (Notifications &amp; media)</string>
     <string name="world_feeds">Focus mode keeps the sky calm, letting an app go at the pause before opening clears it a little, and a time limit that is near brings a storm.</string>
-    <string name="world_usage_explanation">Android\'s usage access lets an app see when and how long you use each app. For the sky, PixelBuddy reads only when apps were open and when the phone was unlocked, since midnight or in the last three hours, while home is on screen. It keeps nothing: the sky is worked out each time and forgotten. It can\'t see apps in the work profile.</string>
-    <string name="world_usage_dialog_text">The pixel world needs Android\'s usage access to react to your day. With it, PixelBuddy can see when and how long you use each app.\n\nPixelBuddy reads only when apps were open and when the phone was unlocked, since midnight or in the last three hours, while home is on screen, to draw the sky. It never stores, logs, sends or shares it.\n\nIf you agree, Android\'s usage access opens: turn it on for PixelBuddy there.</string>
+    <string name="world_usage_explanation">Android\'s usage access lets an app see when and how long you use each app. For the sky, PixelBuddy reads only when apps were open and when the phone was unlocked, since midnight or in the last three hours, while home is on screen. It keeps nothing: the sky is worked out each time and forgotten. Only with Week in skies on, one small sky per day stays on the phone, for a week. It can\'t see apps in the work profile.</string>
+    <string name="world_usage_dialog_text">The pixel world needs Android\'s usage access to react to your day. With it, PixelBuddy can see when and how long you use each app.\n\nPixelBuddy reads only when apps were open and when the phone was unlocked, since midnight or in the last three hours, while home is on screen, to draw the sky. It never logs, sends or shares it, and keeps nothing of it unless you turn on Week in skies: then one small sky per day, for a week.\n\nIf you agree, Android\'s usage access opens: turn it on for PixelBuddy there.</string>
     <!-- The pixel pet (#94), a section of the pixel world's page. -->
     <string name="pet_title">Pixel pet</string>
     <string name="pet_show">Show the pixel pet</string>

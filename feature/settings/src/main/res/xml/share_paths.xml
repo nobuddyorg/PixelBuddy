@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the FileProvider may share (#199): only the cache's shared folder, where the week in skies is written. -->
+<paths>
+    <cache-path name="shared" path="shared/" />
+</paths>

@@ -21,6 +21,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkyMode
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WorldSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.SkyPhase
+import io.github.nobuddyorg.pixelbuddy.core.data.world.WeekDay
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.DitheredSky
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSky
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
@@ -57,7 +58,8 @@ internal fun worldSummary(
  * the pixel pet (#94) and how the sky and the pet react to the day. Off, the parts hide and keep their settings, and
  * the page says that the tools (focus mode, time limits, the pause before opening) keep working. The reaction is off
  * until chosen; switched on without the usage access ([usageAccess] false), the access is explained first
- * ([SettingsAction.SetWorldHabits]). On, it offers the daily goal, "Your day" on a tap on the sky, the opt-in count of
+ * ([SettingsAction.SetWorldHabits]). On, it offers the daily goal, "Your day" on a tap on the sky, the week in skies
+ * (#199) with its seven skies once it is on and read ([week]), the opt-in count of
  * notifications and the access with the steps for [restrictedSettings] (#100). Without the usage stats at all
  * ([usageAccess] null), there is no reaction to offer.
  */
@@ -68,6 +70,8 @@ internal fun WorldPage(
     restrictedSettings: Boolean,
     update: ((Settings) -> Settings) -> Unit,
     onAction: (SettingsAction) -> Unit,
+    /** The week in skies (#199) while it is on and read; null otherwise. */
+    week: List<WeekDay>? = null,
 ) {
     val world = settings.world
     Column {
@@ -124,6 +128,20 @@ internal fun WorldPage(
             on = stringResource(R.string.toggle_on),
             off = stringResource(R.string.toggle_off),
         )
+        // A look back without numbers (#199): kept on the phone for a week only while it is on.
+        ToggleRow(
+            title = stringResource(R.string.world_week),
+            subtitle = stringResource(R.string.world_week_summary),
+            checked = world.week,
+            onChange = { on -> update { it.copy(world = it.world.copy(week = on)) } },
+            on = stringResource(R.string.toggle_on),
+            off = stringResource(R.string.toggle_off),
+        )
+        if (world.week && week != null) {
+            WeekInSkies(week, settings.appearance, onShare = { onAction(SettingsAction.ShareWeek(it)) })
+            BasicText(stringResource(R.string.world_week_text), style = MutedStyle)
+            Spacer(Modifier.height(8.dp))
+        }
         ToggleRow(
             title = stringResource(R.string.world_notifications),
             // Stored either way; home counts them only while the dots are on.

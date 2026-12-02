@@ -81,6 +81,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WidgetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.AppUsage
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.HomeWidgets
+import io.github.nobuddyorg.pixelbuddy.core.data.world.SkyWeek
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelSymbol
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherRepository
@@ -171,6 +172,11 @@ fun HomeRoute(
      * them out.
      */
     cartridgeSlot: CartridgeSlot? = null,
+    /**
+     * The week in skies (#199): each read of the day while the sky reacts counts for today's small sky, if it is on.
+     * Null leaves it out.
+     */
+    skyWeek: SkyWeek? = null,
     /** The time and its zone, for tests; null for the phone's, read anew at every minute tick. */
     clock: Clock? = null,
 ) {
@@ -306,6 +312,16 @@ fun HomeRoute(
         derivedStateOf {
             val tick = now.value.toInstant()
             homeWorld(world, phoneUse, tick, focus != null, limitNear, mindfulAt, dots, zone())
+        }
+    }
+    // The week in skies (#199): each new read counts once for today's small sky, as the world was at that read.
+    val keepsWeek = world?.keepsWeek == true
+    if (skyWeek != null && keepsWeek) {
+        val read = phoneUse
+        LaunchedEffect(skyWeek, read) {
+            val use = read ?: return@LaunchedEffect
+            val state = homeWorld(world, use, use.to, focus != null, limitNear, mindfulAt, dots, zone())
+            if (state != null) skyWeek.record(state, use.to, zone())
         }
     }
     // "Your day" on a tap on empty sky, if chosen (#101): what the sky is drawn from; Home ends it.

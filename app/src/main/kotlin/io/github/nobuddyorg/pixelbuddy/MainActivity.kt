@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity() {
                             mostUsed = container.mostUsed,
                             homeApp = homeApp,
                             cartridgeSlot = container.cartridgeSlot,
+                            skyWeek = container.skyWeek,
                         )
                     }
 

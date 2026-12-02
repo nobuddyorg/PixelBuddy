@@ -10,4 +10,20 @@
     <queries>
         <provider android:authorities="com.google.android.apps.docs.storage" />
     </queries>
+
+    <application>
+        <!--
+            Shares the week in skies as a picture (#199), only when the user taps "Share as picture": the one file in
+            the cache's shared folder (res/xml/share_paths.xml), readable only by the app picked in the share sheet.
+        -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_paths" />
+        </provider>
+    </application>
 </manifest>

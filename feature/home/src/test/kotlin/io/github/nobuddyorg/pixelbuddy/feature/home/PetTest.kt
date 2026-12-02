@@ -756,10 +756,14 @@ class PetTest {
         frames.clear()
 
         shake()
+        // A step of its sleep that was due in the shake's frame still shows then; the tantrum starts with the next.
+        val shaken = frames.size
         compose.mainClock.advanceTimeBy(5_000)
 
-        assertEquals(PetFrame.Stomp, frames.first())
-        assertTrue(PetFrame.Sleep in frames.dropWhile { it != PetFrame.Angry })
+        val after = frames.drop(shaken)
+        assertTrue(shaken <= 1, "$frames")
+        assertEquals(PetFrame.Stomp, after.first(), "$frames")
+        assertTrue(PetFrame.Sleep in after.dropWhile { it != PetFrame.Angry })
     }
 
     @Test

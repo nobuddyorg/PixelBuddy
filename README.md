@@ -28,7 +28,7 @@ reads stays on your phone.
 respective owners; PixelBuddy isn't affiliated with them.</sub>
 
 **[⬇ Download the latest APK](https://github.com/nobuddyorg/PixelBuddy/releases/latest)** · Android 10 or newer ·
-under 3.5 MB · English and German
+under 3.6 MB · English and German
 
 > **Status:** [1.0](https://github.com/nobuddyorg/PixelBuddy/releases/tag/v1.0.0), the first complete version, is
 > out. What comes next is in the [plan](docs/PLAN.md); expect changes between releases.
@@ -77,8 +77,9 @@ as they are. It only replaces the look of the home screen and the app list, and 
   snacks while the phone charges, gets tired on a low battery and says hello when you tap it. If you like, the sky also
   reacts to your day: clouds gather while you use your phone and clear when you put it down, the stars come out after a
   calm evening, and a storm cloud hints that a time limit is near; the pet naps when it's calm. The sky is the feedback:
-  numbers only if you choose *Details on tap*, then a tap on empty sky shows your day. Everything is worked out on the
-  phone and nothing leaves it; one switch turns the whole world off.
+  numbers only if you choose *Details on tap*, then a tap on empty sky shows your day, and *Week in skies* shows the
+  last seven days as seven small skies, to look back on or to share as a picture. Everything is worked out on the phone
+  and nothing leaves it unless you share it; one switch turns the whole world off.
 - **For tinkerers:** Settings → Advanced sets the clock, text, icon and alphabet sizes to the exact dp or sp, the
   margins and gaps, and the colours of the text and the clock, from colours that stay readable on every sky. Each
   value is automatic until you set it, so nothing changes otherwise.

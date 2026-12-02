@@ -409,7 +409,7 @@
     <string name="moving_sky_pauses">Der Himmel bewegt sich nur, während du auf den Startbildschirm schaust. Sind die Animationen in Android aus oder ist der Energiesparmodus an, bleibt er still.</string>
     <!-- Die ruhige Pixelwelt (#101) -->
     <string name="settings_world">Pixelwelt</string>
-    <string name="keywords_world">bewegter Himmel, Animation, Wolken, Sterne, Mond, Sternschnuppe, Satellit, Gewohnheiten, ruhig, Gewitter, Wohlbefinden, Haustier, Tier, Katze, Begleiter, dein Tag, Entsperrungen, Details</string>
+    <string name="keywords_world">bewegter Himmel, Animation, Wolken, Sterne, Mond, Sternschnuppe, Satellit, Gewohnheiten, ruhig, Gewitter, Wohlbefinden, Haustier, Tier, Katze, Begleiter, dein Tag, Entsperrungen, Details, Woche, Rückblick, teilen</string>
     <string name="world_summary_off">Aus</string>
     <string name="world_summary_empty">Noch nichts eingeschaltet</string>
     <string name="world_summary_habits">Reagiert auf deinen Tag</string>
@@ -429,12 +429,24 @@
     <string name="world_goal_summary">Ist deine Zeit in Apps über dem Ziel, bleibt bis Mitternacht eine leichte Wolke. Mehr nicht.</string>
     <string name="world_details">Details beim Antippen</string>
     <string name="world_details_summary">Tippen auf freien Himmel zeigt die Zeit in Apps und die Entsperrungen von heute</string>
+    <string name="world_week">Woche als Himmel</string>
+    <string name="world_week_summary">Sieben kleine Himmel, einer pro Tag, zum Zurückschauen und Teilen. Behält einen kleinen Himmel pro Tag auf diesem Telefon, eine Woche lang</string>
+    <string name="world_week_text">Heute ist der letzte und ändert sich noch. Ein Tag, an dem du den Startbildschirm nicht angesehen hast, bleibt ein leerer Rahmen. Das Bild zeigt nur die Himmel und die Wochentage.</string>
+    <string name="world_week_share">Als Bild teilen</string>
+    <string name="world_week_share_title">Woche als Himmel teilen</string>
+    <string name="world_week_none">nicht gesehen</string>
+    <string name="world_week_clear">klar</string>
+    <string name="world_week_few">ein paar Wolken</string>
+    <string name="world_week_cloudy">bewölkt</string>
+    <string name="world_week_overcast">bedeckt</string>
+    <string name="world_week_starry">Sternennacht</string>
+    <string name="world_week_starry_clouds">Sterne zwischen Wolken</string>
     <string name="world_notifications">Benachrichtigungen bringen Wolken</string>
     <string name="world_notifications_summary">Zählt die Benachrichtigungen mit Punkt, liest sie nie</string>
     <string name="world_notifications_needs">Wirkt, solange Benachrichtigungspunkte an sind (Benachrichtigungen &amp; Medien)</string>
     <string name="world_feeds">Der Fokusmodus hält den Himmel ruhig, eine App bei der Pause vor dem Öffnen loszulassen klärt ihn ein wenig, und ein nahes Zeitlimit bringt ein Gewitter.</string>
-    <string name="world_usage_explanation">Mit dem Zugriff auf Nutzungsdaten von Android sieht eine App, wann und wie lange du jede App nutzt. Für den Himmel liest PixelBuddy nur, wann Apps offen waren und wann das Telefon entsperrt wurde, seit Mitternacht oder in den letzten drei Stunden, solange der Startbildschirm zu sehen ist. PixelBuddy behält nichts: Der Himmel wird jedes Mal neu berechnet und vergessen. Apps im Arbeitsprofil sieht es nicht.</string>
-    <string name="world_usage_dialog_text">Die Pixelwelt braucht den Zugriff auf Nutzungsdaten von Android, um auf deinen Tag zu reagieren. Damit kann PixelBuddy sehen, wann und wie lange du jede App nutzt.\n\nPixelBuddy liest nur, wann Apps offen waren und wann das Telefon entsperrt wurde, seit Mitternacht oder in den letzten drei Stunden, solange der Startbildschirm zu sehen ist, um den Himmel zu zeichnen. Nichts davon wird gespeichert, protokolliert, gesendet oder geteilt.\n\nWenn du zustimmst, öffnet sich der Zugriff auf Nutzungsdaten von Android: Schalte ihn dort für PixelBuddy ein.</string>
+    <string name="world_usage_explanation">Mit dem Zugriff auf Nutzungsdaten von Android sieht eine App, wann und wie lange du jede App nutzt. Für den Himmel liest PixelBuddy nur, wann Apps offen waren und wann das Telefon entsperrt wurde, seit Mitternacht oder in den letzten drei Stunden, solange der Startbildschirm zu sehen ist. PixelBuddy behält nichts: Der Himmel wird jedes Mal neu berechnet und vergessen. Nur mit „Woche als Himmel“ bleibt ein kleiner Himmel pro Tag auf dem Telefon, eine Woche lang. Apps im Arbeitsprofil sieht es nicht.</string>
+    <string name="world_usage_dialog_text">Die Pixelwelt braucht den Zugriff auf Nutzungsdaten von Android, um auf deinen Tag zu reagieren. Damit kann PixelBuddy sehen, wann und wie lange du jede App nutzt.\n\nPixelBuddy liest nur, wann Apps offen waren und wann das Telefon entsperrt wurde, seit Mitternacht oder in den letzten drei Stunden, solange der Startbildschirm zu sehen ist, um den Himmel zu zeichnen. Nichts davon wird protokolliert, gesendet oder geteilt, und nichts davon bleibt, außer du schaltest „Woche als Himmel“ ein: dann ein kleiner Himmel pro Tag, eine Woche lang.\n\nWenn du zustimmst, öffnet sich der Zugriff auf Nutzungsdaten von Android: Schalte ihn dort für PixelBuddy ein.</string>
     <!-- Das Pixel-Haustier (#94), ein Abschnitt der Seite der Pixelwelt. -->
     <string name="pet_title">Pixel-Haustier</string>
     <string name="pet_show">Pixel-Haustier zeigen</string>

@@ -22,7 +22,7 @@ is the source of truth for progress; each sub-issue is one small, independently 
 | Updates | GitHub Releases (direct APK download) and Google Play (App Bundle uploaded by hand, Play App Signing, #75); no in-app updater |
 | Diagnostics | Local crash log only, shared manually; no telemetry |
 | Priority | Good looking over the concept screenshot |
-| Calm world (#101) | One local state (`CalmWorld`) for the sky and the pet (#94), from the usage access, focus, limits, the pause before opening and (opt-in) the count of notifications with a dot; read only while home is visible, nothing stored; one switch for the whole world, which only gates parts that are off by default; no numbers unless chosen (a tap on the sky shows "Your day") |
+| Calm world (#101) | One local state (`CalmWorld`) for the sky and the pet (#94), from the usage access, focus, limits, the pause before opening and (opt-in) the count of notifications with a dot; read only while home is visible, nothing stored but the opt-in week in skies (#199: a small sky per day, seven days, in a no-backup file of its own, out of exports and cartridges, deleted while off); one switch for the whole world, which only gates parts that are off by default; no numbers unless chosen (a tap on the sky shows "Your day") |
 
 ## Visual direction
 
@@ -197,3 +197,11 @@ CI green.
   (awake a blink, a look around, a hop or about every third time a walk; asleep a breath, turning over or a peek, never
   walking), so it never stands still for long; nothing behind an app, and it stays still without animations or in
   battery saver
+- #199 week in skies, part of the pixel world (`WorldSettings.week`, off by default, offered while the sky reacts):
+  each read home makes (`PhoneUse`, every 5 minutes while visible) counts once for today in `SkyWeek`, a DataStore file
+  in `noBackupFilesDir` (`sky-week.json`, not exported, backed up or in a cartridge): reads per cloud level and whether
+  the evening's last read (from 18:00) was starry, at most seven days, cleared whenever `keepsWeek` is off; a day's
+  sky is the level most of its reads found (the calmer one of a tie). Settings → Pixel world shows the seven days as
+  still `MovingSky` pictures (`WeekInSkies`), an empty frame for a day without reads, the weekdays' letters under them
+  and no numbers; "Share as picture" records the strip with a `GraphicsLayer` and hands a PNG to the share sheet through
+  the settings module's `FileProvider` (the cache's `shared/` folder only)

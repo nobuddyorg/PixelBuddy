@@ -131,5 +131,6 @@ gestures, launch pause, rename, settings in sections with a search, advanced set
 3,525,308 bytes. Keeping only the English and German resources (`localeFilters` in `app/build.gradle.kts`) then
 dropped the libraries' strings in about 85 other languages and brought it down to 3,240,400 bytes. The fixes and
 features up to #182 brought it to 3,505,985 bytes; leaving out three of the four identical copies of the Apache licence
-that AndroidX libraries bring took it back to 3,494,745. Raise the budget only on purpose, in its own commit with the
-reason.
+that AndroidX libraries bring took it back to 3,494,745. The week in skies (#199) and the pixel pet's small finds
+(#200) took it to 3,550,713, almost all of it code again, so the budget is now 3,600,000 bytes ("under 3.6 MB" in the
+README). Raise the budget only on purpose, in its own commit with the reason.
