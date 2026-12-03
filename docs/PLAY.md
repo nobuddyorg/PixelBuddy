@@ -26,7 +26,7 @@ Play Console → Grow users → Store presence → Main store listing, for en-US
 - **Category:** Personalization. **Website:** <https://github.com/nobuddyorg/PixelBuddy>. **Email:** the developer's.
 - **Phone screenshots (4 to 8):** run Actions → *README screenshots* on a branch and download the artifact
   `play-screenshots`: the full-size captures (1080 × 2340), without alpha, as Play needs them.
-- **App icon, 512 × 512, 32-bit PNG:** the adaptive icon, `ic_launcher_foreground` on navy (`#141833`), with the
+- **App icon, 512 × 512, 32-bit PNG:** the adaptive icon, `ic_launcher_foreground` on dark brown (`#2D2410`), with the
   foreground's middle 72 of its 108 dp filling the square. For example, export `ic_launcher-playstore.png` from Android
   Studio's Image Asset wizard (don't commit the resources it regenerates).
 - **Feature graphic, 1024 × 500, no alpha:** the sky and clock from a full-size home screenshot, e.g.
