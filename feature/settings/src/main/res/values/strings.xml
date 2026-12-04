@@ -501,6 +501,9 @@
     <string name="pet_finds">Small finds</string>
     <string name="pet_finds_summary">Now and then, after a calm night, the pet has found something small by morning. Tap it on home to put it on its shelf.</string>
     <string name="pet_finds_needs">Small finds need the sky to react to your day: that tells a calm night.</string>
+    <string name="pet_dizzy">Dizzy after a busy phone</string>
+    <string name="pet_dizzy_summary">After a busy half hour on the phone, when the sky is overcast, the pet gets a little dizzy. Put the phone down and it gets better by itself as the sky clears: nothing to do, nothing to lose.</string>
+    <string name="pet_dizzy_needs">Dizzy needs the sky to react to your day: that tells a busy half hour.</string>
     <string name="pet_finds_shelf">The pet\'s shelf</string>
     <string name="pet_finds_empty">Nothing yet. A calm night may bring something.</string>
     <string name="pet_finds_kept">Kept on this phone only: not backed up, not exported and not in cartridges. Turning finds off only hides them. A busy night finds nothing, and that is all.</string>

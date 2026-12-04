@@ -91,6 +91,7 @@ internal val SettingsMenu: List<SettingsEntry> =
                     R.string.world_details,
                     R.string.world_week,
                     R.string.pet_finds,
+                    R.string.pet_dizzy,
                     R.string.world_notifications,
                 ),
         ) { state -> worldSummary(state.settings, state.usageAccess) },

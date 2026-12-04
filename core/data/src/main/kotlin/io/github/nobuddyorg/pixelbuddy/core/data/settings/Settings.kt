@@ -831,9 +831,17 @@ data class PetSettings(
      * kept on the phone only. Needs the sky to react to the day, which tells a calm night. Off until chosen.
      */
     val finds: Boolean = false,
+    /**
+     * After a busy half hour on the phone, the busiest sky's, it is dizzy for a while and gets better by itself as the
+     * sky clears: nothing to do, nothing that goes down. Needs the sky to react to the day. Off until chosen.
+     */
+    val dizzy: Boolean = false,
 ) {
     /** Shows on home: on, and the pixel world it lives in too. */
     fun shownIn(world: WorldSettings): Boolean = enabled && world.enabled
+
+    /** Can be dizzy right now: it shows, dizzy is on and the sky reacts to the day, which tells a busy half hour. */
+    fun dizzyIn(world: WorldSettings): Boolean = shownIn(world) && dizzy && world.reacts
 
     /** Finds things right now: it shows, finds are on and the sky reacts to the day, which tells a calm night. */
     fun findsIn(world: WorldSettings): Boolean = shownIn(world) && finds && world.reacts

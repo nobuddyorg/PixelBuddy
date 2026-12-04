@@ -19,6 +19,12 @@ enum class PetMood {
 
     /** Snacking on a bolt while the phone charges. */
     Charging,
+
+    /**
+     * Dizzy after a busy half hour on the phone, like the overcast sky (opt-in): rolling eyes and little stars. It gets
+     * better by itself as the sky clears once the phone is put down; nothing is needed and nothing goes down.
+     */
+    Dizzy,
 }
 
 /** Every picture the pet has: each mood's still frame and the few it moves through. */
@@ -84,6 +90,12 @@ enum class PetFrame {
 
     /** The ball lower, bouncing by its side. */
     BallDown,
+
+    /** Dizzy: the eyes' shine rolled round to the right, the mouth wavy, little stars above its head. */
+    Dizzy,
+
+    /** Dizzy, the next moment: the shine rolled further round, the mouth and the stars the other way. */
+    DizzyOther,
 }
 
 /**
@@ -185,6 +197,13 @@ object PetSprites {
     private val BALL_UP = LOOKING.patch(1, 13, "zz", "zz")
     private val BALL_DOWN = LOOKING.patch(7, 13, "zz", "zz")
 
+    /**
+     * Dizzy: the eyes' shine goes round, top right then bottom left, the mouth a pixel off to one side and then the
+     * other, and two little stars, light like the "z", circle above its head in the free top rows.
+     */
+    private val DIZZY = REST.eyes("ew", "ee").with(10, 5, "eeb").patch(0, 2, "z.........", ".......z..")
+    private val DIZZY_OTHER = REST.eyes("ee", "we").with(10, 6, "bee").patch(0, 2, ".......z..", "z.........")
+
     private val FRAMES: Map<PetFrame, List<String>> =
         mapOf(
             PetFrame.Rest to REST,
@@ -223,6 +242,8 @@ object PetSprites {
             PetFrame.Purr to HAPPY.take(2) + ".".repeat(SIZE) + HAPPY.drop(2).take(7) + HAPPY.drop(10),
             PetFrame.BallUp to BALL_UP,
             PetFrame.BallDown to BALL_DOWN,
+            PetFrame.Dizzy to DIZZY,
+            PetFrame.DizzyOther to DIZZY_OTHER,
         )
 
     /** The heart a hello shows in the bubble above the pet, `X` for a pixel. */

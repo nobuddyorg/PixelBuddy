@@ -219,6 +219,7 @@
     <string name="home_pet_resting">Ruht sich aus</string>
     <string name="home_pet_tired">Müde, der Akku ist fast leer</string>
     <string name="home_pet_charging">Nascht, während das Telefon lädt</string>
+    <string name="home_pet_dizzy">Etwas schwindelig vom vielen Telefon, wird besser, wenn du es weglegst</string>
     <string name="home_pet_hello">Hallo sagen</string>
     <string name="home_pet_care">Umsorgen</string>
     <string name="home_pet_feed">Leckerli geben</string>

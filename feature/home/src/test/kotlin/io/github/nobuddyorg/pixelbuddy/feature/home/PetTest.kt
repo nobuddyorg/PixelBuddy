@@ -91,7 +91,8 @@ class PetTest {
         time: LocalTime = noon,
         battery: BatteryState? = halfFull,
         world: WorldMood? = null,
-    ) = PetMoods.of(time, battery, world)
+        dizzy: Boolean = false,
+    ) = PetMoods.of(time, battery, world, dizzy)
 
     @Test
     fun `by the clock it sleeps from ten at night until seven`() {
@@ -965,5 +966,69 @@ class PetTest {
         compose.mainClock.advanceTimeBy(1_700)
 
         compose.onRoot().captureRoboImage("HomePet_petted.png")
+    }
+
+    // Dizzy after a busy half hour (opt-in), better by itself as the sky clears.
+
+    @Test
+    fun `dizzy where chosen under the overcast sky - the night still wins, the battery and the world don't`() {
+        assertEquals(PetMood.Dizzy, mood(dizzy = true))
+        assertEquals(PetMood.Dizzy, mood(world = WorldMood.Lively, dizzy = true))
+        assertEquals(PetMood.Dizzy, mood(battery = BatteryState(10, charging = false), dizzy = true))
+        assertEquals(PetMood.Dizzy, mood(battery = BatteryState(40, charging = true), dizzy = true))
+        assertEquals(PetMood.Sleepy, mood(LocalTime.of(23, 0), dizzy = true))
+        // The sky cleared: in its mood again at once.
+        assertEquals(PetMood.Happy, mood(world = WorldMood.Lively, dizzy = false))
+    }
+
+    @Test
+    fun `dizzy it sways where it stands, eyes rolling, and TalkBack says it gets better`() {
+        compose.mainClock.autoAdvance = false
+        show(PetMood.Dizzy)
+        compose.mainClock.advanceTimeBy(20_000)
+
+        pet.assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.StateDescription,
+                "A little dizzy from the busy phone, getting better as you put it down",
+            ),
+        )
+        assertTrue(PetFrame.Dizzy in frames && PetFrame.DizzyOther in frames, "$frames")
+        assertTrue(frames.none { it == PetFrame.Walk || it == PetFrame.WalkStep }, "$frames")
+    }
+
+    @Test
+    fun `once the sky clears it is well again and goes on in its mood`() {
+        compose.mainClock.autoAdvance = false
+        show(PetMood.Dizzy)
+        compose.mainClock.advanceTimeBy(5_000)
+        frames.clear()
+
+        Snapshot.withMutableSnapshot { shownMood = PetMood.Happy }
+        compose.mainClock.advanceTimeBy(5_000)
+
+        pet.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Wide awake"))
+        assertTrue(
+            frames.dropWhile { it == PetFrame.Dizzy || it == PetFrame.DizzyOther }.none {
+                it == PetFrame.Dizzy || it == PetFrame.DizzyOther
+            },
+            "$frames",
+        )
+    }
+
+    @Test
+    fun `screenshot dizzy`() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            Box(
+                contentAlignment = Alignment.BottomStart,
+                modifier = Modifier.background(PixelBuddyColors.Navy).size(200.dp, 120.dp).padding(16.dp),
+            ) {
+                HomePet(PetMood.Dizzy, PetSkin.Mint.petColors(), "Pixel", still = true)
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+
+        compose.onRoot().captureRoboImage("HomePet_dizzy.png")
     }
 }

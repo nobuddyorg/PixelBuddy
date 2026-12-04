@@ -198,7 +198,11 @@ CI green.
   walking), so it never stands still for long; nothing behind an app, and it stays still without animations or in
   battery saver; a long press opens its menu (`PetMenu`, also TalkBack actions of their own): a treat, petting or a ball
   (`PetCare`, `PetAnimation.care`) plays at once like a hello and ends on a heart, calmer while it rests or is tired and
-  never waking it (asleep it peeks and purrs); with the pet, no switch of its own, nothing counted or kept, no hunger
+  never waking it (asleep it peeks and purrs); with the pet, no switch of its own, nothing counted or kept, no hunger;
+  opt-in dizzy (`PetSettings.dizzy`, offered with the usage stats, working while the sky reacts, `dizzyIn`): under the
+  overcast sky of a busy half hour (`WorldState.overcast`, 20 minutes in apps of the last 30) its mood is `Dizzy`
+  (after the night, before the battery): rolling eyes, stars, a slow sway, no walk, calm hellos and cares; it clears
+  with the sky by itself, nothing read for it, kept or needed, never ill
 - #199 week in skies, part of the pixel world (`WorldSettings.week`, off by default, offered while the sky reacts):
   each read home makes (`PhoneUse`, every 5 minutes while visible) counts once for today in `SkyWeek`, a DataStore file
   in `noBackupFilesDir` (`sky-week.json`, not exported, backed up or in a cartridge): reads per cloud level and whether

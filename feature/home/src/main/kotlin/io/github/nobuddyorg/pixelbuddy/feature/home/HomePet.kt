@@ -93,13 +93,15 @@ internal fun LivePixelPet(
     modifier: Modifier = Modifier,
     lane: (Int) -> Int = { 0 },
     paused: Boolean = false,
+    /** Under the overcast sky of a busy half hour, where it may be dizzy (opt-in, [PetSettings.dizzyIn]). */
+    dizzy: Boolean = false,
 ) {
     val time by now
     val battery by rememberBatteryState()
     // Only while it can show: the motion sensor isn't read behind something on home.
     val shakes by rememberShakes(enabled = pet.angryWhenShaken && !paused)
     HomePet(
-        mood = PetMoods.of(time.toLocalTime(), battery, world),
+        mood = PetMoods.of(time.toLocalTime(), battery, world, dizzy),
         colors = pet.skin.petColors(),
         name = pet.displayName,
         still = !rememberMotionAllowed(),
@@ -434,6 +436,7 @@ private val PetMood.description: Int
             PetMood.Resting -> R.string.home_pet_resting
             PetMood.Tired -> R.string.home_pet_tired
             PetMood.Charging -> R.string.home_pet_charging
+            PetMood.Dizzy -> R.string.home_pet_dizzy
         }
 
 /**

@@ -745,7 +745,16 @@ fun HomeRoute(
                         if (petFinds != null && waitingFind != null) {
                             PetFind(waitingFind, lane, onPickUp = { scope.launch { petFinds.pickUp() } })
                         }
-                        LivePixelPet(pet, now, worldState?.mood, Modifier.widthIn(min = iconSize), lane, paused)
+                        LivePixelPet(
+                            pet = pet,
+                            now = now,
+                            world = worldState?.mood,
+                            modifier = Modifier.widthIn(min = iconSize),
+                            lane = lane,
+                            paused = paused,
+                            // Opt-in, under the overcast sky of a busy half hour; it clears with the sky (#94).
+                            dizzy = world?.let(pet::dizzyIn) == true && worldState?.overcast == true,
+                        )
                     }
                 } else {
                     null

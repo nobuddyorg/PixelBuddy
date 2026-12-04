@@ -55,6 +55,7 @@ object PetAnimation {
             PetMood.Resting -> PetFrame.Drowsy
             PetMood.Tired -> PetFrame.Tired
             PetMood.Charging -> PetFrame.Charging
+            PetMood.Dizzy -> PetFrame.Dizzy
         }
 
     /** The shortest rest between two scripts. */
@@ -70,8 +71,8 @@ object PetAnimation {
      * A little something for [mood] after a [pause], as [random] picks: awake a blink, a look around, a hop, or now
      * and then ([WALK_CHANCE]) a little [walk] from [from] in its lane of [reach]; resting a slow blink, a breath or
      * now and then a short stroll; tired a slow blink; snacking a few bites; asleep a breath, now and then turning
-     * over or a sleepy peek. Never a walk asleep, tired or snacking. Each ends on something other than the still
-     * frame, so the pause after it is the only still time.
+     * over or a sleepy peek; dizzy a slow sway. Never a walk asleep, tired, snacking or dizzy. Each ends on something
+     * other than the still frame, so the pause after it is the only still time.
      */
     fun idle(
         mood: PetMood,
@@ -109,6 +110,10 @@ object PetAnimation {
 
             PetMood.Charging -> {
                 snacking(2)
+            }
+
+            PetMood.Dizzy -> {
+                sway(if (pick == 0) 1 else 2)
             }
 
             PetMood.Sleepy -> {
@@ -301,7 +306,28 @@ object PetAnimation {
             PetMood.Charging -> {
                 snacking(3)
             }
+
+            PetMood.Dizzy -> {
+                steps(PetFrame.Dizzy to 1_500) + sway(3)
+            }
         }
+
+    /**
+     * Dizzy, it sways [times] to one side and the other, slowly, its eyes rolling and the stars circling. Ends turned
+     * the other way, not on the still frame.
+     */
+    private fun sway(times: Int): List<PetStep> =
+        List(times) {
+            listOf(
+                PetStep(PetFrame.DizzyOther, SWAY_MILLIS),
+                PetStep(PetFrame.Dizzy, SWAY_MILLIS, turned = true),
+                PetStep(PetFrame.DizzyOther, SWAY_MILLIS, turned = true),
+                PetStep(PetFrame.Dizzy, SWAY_MILLIS),
+            )
+        }.flatten().dropLast(1)
+
+    /** Swaying is slow: dizzy, not shaking. */
+    private const val SWAY_MILLIS: Long = 500
 
     /**
      * [bites] bolts eaten: it takes the bolt by its side to its cheek, then into its mouth, and chews slowly once it

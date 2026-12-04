@@ -115,6 +115,16 @@ internal fun PetSection(
                 PetShelf(shelf)
                 BasicText(stringResource(R.string.pet_finds_kept), style = MutedStyle)
             }
+            // Dizzy after a busy half hour (#94): it gets better by itself, as the sky clears.
+            ToggleRow(
+                title = stringResource(R.string.pet_dizzy),
+                subtitle = stringResource(R.string.pet_dizzy_summary),
+                checked = pet.dizzy,
+                onChange = { on -> change { it.copy(dizzy = on) } },
+                on = stringResource(R.string.toggle_on),
+                off = stringResource(R.string.toggle_off),
+            )
+            if (pet.dizzy && !reacts) BasicText(stringResource(R.string.pet_dizzy_needs), style = MutedStyle)
         }
         Spacer(Modifier.height(8.dp))
         if (dayOffered) BasicText(stringResource(R.string.pet_world), style = MutedStyle)

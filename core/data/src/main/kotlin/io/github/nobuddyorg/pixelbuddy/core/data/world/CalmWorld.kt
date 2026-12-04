@@ -33,7 +33,17 @@ data class WorldState(
     val starry: Boolean = false,
     /** The pet's mood from the same state (#94); null without the usage, so it can follow its own rules. */
     val mood: WorldMood? = null,
-)
+) {
+    /**
+     * The busiest sky, overcast: 20 minutes or more in apps in the last half hour. A pet that may be dizzy is, until
+     * the sky clears a level by itself once the phone is put down (or a focus or an app let go clears it sooner).
+     */
+    val overcast: Boolean get() = clouds >= OVERCAST_CLOUDS
+
+    private companion object {
+        const val OVERCAST_CLOUDS = 3
+    }
+}
 
 /** The pet's mood from the world (#94, #101): the busier the phone, the livelier the pet. Never sad, never punished. */
 enum class WorldMood { Sleeping, Resting, Lively }

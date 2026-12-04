@@ -207,4 +207,20 @@ class PetSpritesTest {
             rows.indices.forEach { y -> assertEquals(look[y].take(13), rows[y].take(13)) }
         }
     }
+
+    @Test
+    fun `dizzy its eyes' shine rolls round and its mouth wobbles, with stars above, its body as it is`() {
+        val dizzy = PetSprites.rows(PetFrame.Dizzy)
+        val other = PetSprites.rows(PetFrame.DizzyOther)
+
+        listOf(dizzy, other).forEach { rows ->
+            // Only the eyes, the mouth and the stars on the free top rows differ from resting.
+            assertTrue(listOf(0, 1, 7, 8, 10).containsAll(rest.indices.filter { rest[it] != rows[it] }))
+            assertTrue(rows.take(2).all { row -> row.count { it == 'z' } == 1 })
+            assertEquals(2, rows[10].count { it == 'e' })
+        }
+        // The shine somewhere else in each: rolling round, not blinking.
+        assertTrue(dizzy[7].count { it == 'w' } == 2 && other[8].count { it == 'w' } == 2)
+        assertTrue(dizzy[10] != other[10] && dizzy[0] != other[0])
+    }
 }

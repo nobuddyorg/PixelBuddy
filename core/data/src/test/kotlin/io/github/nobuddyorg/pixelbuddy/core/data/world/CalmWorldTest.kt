@@ -181,4 +181,17 @@ class CalmWorldTest {
             CalmWorld.queryFrom(Instant.parse("2026-10-24T23:30:00Z"), berlin),
         )
     }
+
+    @Test
+    fun `only the busiest sky is overcast, and it clears as the last half hour calms down`() {
+        assertFalse(state(lately(minutes(19))).overcast)
+        assertTrue(state(lately(minutes(20))).overcast)
+        // Put down 15 minutes ago after 20 in apps: only 15 of them are in the last half hour, so it is better.
+        assertFalse(state(use(minutes(35) to minutes(20))).overcast)
+        // Unlocks and notifications alone never get it there; a focus or an app let go clear it at once.
+        assertFalse(state(use(unlocks = List(20) { seconds(it * 60L) }), notifications = 30).overcast)
+        assertFalse(state(lately(minutes(25)), focus = true).overcast)
+        assertFalse(state(lately(minutes(25)), mindfulAt = ago(minutes(5))).overcast)
+        assertFalse(state(null).overcast)
+    }
 }

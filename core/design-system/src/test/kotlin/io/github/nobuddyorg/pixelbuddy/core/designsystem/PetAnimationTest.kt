@@ -48,7 +48,7 @@ class PetAnimationTest {
 
     @Test
     fun `asleep, tired or resting it doesn't hop for a hello`() {
-        listOf(PetMood.Sleepy, PetMood.Tired, PetMood.Resting).forEach { mood ->
+        listOf(PetMood.Sleepy, PetMood.Tired, PetMood.Resting, PetMood.Dizzy).forEach { mood ->
             val hello = PetAnimation.script(mood, hello = true, motion = true).takeWhile { it.hello }
             assertTrue(hello.none { it.frame == PetFrame.Hop }, "$mood")
         }
@@ -151,7 +151,7 @@ class PetAnimationTest {
 
     @Test
     fun `asleep, tired or snacking it stays put, resting it only strolls a little, slowly`() {
-        listOf(PetMood.Sleepy, PetMood.Tired, PetMood.Charging).forEach { mood ->
+        listOf(PetMood.Sleepy, PetMood.Tired, PetMood.Charging, PetMood.Dizzy).forEach { mood ->
             assertEquals(emptyList(), walk(mood, from = 50), "$mood")
             val script = PetAnimation.script(mood, hello = true, motion = true, from = 50, reach = 100)
             assertTrue(script.all { it.move == 0 }, "$mood")
@@ -251,7 +251,7 @@ class PetAnimationTest {
 
     @Test
     fun `asleep, tired or snacking it never walks in an idle script either`() {
-        listOf(PetMood.Sleepy, PetMood.Tired, PetMood.Charging).forEach { mood ->
+        listOf(PetMood.Sleepy, PetMood.Tired, PetMood.Charging, PetMood.Dizzy).forEach { mood ->
             assertTrue(idles(mood).flatten().all { it.move == 0 }, "$mood")
         }
         // Resting it strolls now and then, slowly and only a little.
@@ -420,7 +420,7 @@ class PetAnimationTest {
 
     @Test
     fun `resting or tired it is cared for calmly - no hops and no dash`() {
-        listOf(PetMood.Resting, PetMood.Tired).forEach { mood ->
+        listOf(PetMood.Resting, PetMood.Tired, PetMood.Dizzy).forEach { mood ->
             PetCare.entries.forEach { care ->
                 val script = PetAnimation.care(care, mood, motion = true, from = 0, reach = 40)
                 assertTrue(script.none { it.frame == PetFrame.Hop || it.move != 0 }, "$care, $mood")
@@ -438,6 +438,22 @@ class PetAnimationTest {
             val asleep = setOf(PetFrame.Peek, PetFrame.Sleep, PetFrame.SleepBreath)
             assertTrue(script.all { it.frame in asleep && it.move == 0 }, "$care")
             assertTrue(script.drop(1).all { it.heart }, "$care")
+        }
+    }
+
+    // Dizzy
+
+    @Test
+    fun `dizzy it rests on its dizzy picture and sways slowly, eyes rolling, never walking`() {
+        assertEquals(PetFrame.Dizzy, PetAnimation.rest(PetMood.Dizzy))
+        val dizzy = setOf(PetFrame.Dizzy, PetFrame.DizzyOther)
+        val scripts =
+            listOf(PetAnimation.script(PetMood.Dizzy, hello = false, motion = true, from = 10, reach = 40)) +
+                List(30) { PetAnimation.idle(PetMood.Dizzy, from = 10, reach = 40, random = Random(it)) }
+        scripts.forEach { script ->
+            assertTrue(script.all { it.frame in dizzy && it.move == 0 }, "$script")
+            assertTrue(script.any { it.turned } && script.any { !it.turned }, "sways both ways: $script")
+            assertTrue(script.all { it.millis >= 500 }, "slowly: $script")
         }
     }
 }
