@@ -26,11 +26,15 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasPaneTitle
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -38,6 +42,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
@@ -804,4 +809,159 @@ class PetTest {
 
         compose.onRoot().captureRoboImage("HomePet_angry.png")
     }
+
+    // Cared for: a long press opens its menu, TalkBack has the cares as actions.
+
+    private fun menuShows() = compose.onAllNodes(hasPaneTitle("Pixel")).fetchSemanticsNodes().isNotEmpty()
+
+    private fun care(label: String) {
+        pet.performTouchInput { longClick() }
+        compose.mainClock.advanceTimeBy(500)
+        assertTrue(menuShows())
+        compose.onNodeWithText("► $label").performClick()
+        compose.mainClock.advanceTimeByFrame()
+        assertFalse(menuShows())
+    }
+
+    @Test
+    fun `a long press opens its menu, and a treat makes it eat, with a heart at the end`() {
+        compose.mainClock.autoAdvance = false
+        show()
+        compose.mainClock.advanceTimeBy(15_000)
+        frames.clear()
+
+        care("Give a treat")
+        compose.mainClock.advanceTimeBy(1_500)
+        assertTrue(PetFrame.Treat in frames && PetFrame.TreatBite in frames, "$frames")
+        compose.mainClock.advanceTimeBy(2_500)
+
+        assertEquals(PetFrame.Happy, frames.last())
+        assertTrue(bubbleShows())
+        // Then it rests and goes on in its mood.
+        compose.mainClock.advanceTimeBy(2_000)
+        assertFalse(bubbleShows())
+        compose.mainClock.advanceTimeBy(15_000)
+        assertTrue(frames.takeLast(5).none { it == PetFrame.Treat || it == PetFrame.TreatBite }, "$frames")
+    }
+
+    @Test
+    fun `petted it purrs, and playing ball it watches the ball and dashes after it`() {
+        compose.mainClock.autoAdvance = false
+        show()
+        compose.mainClock.advanceTimeBy(15_000)
+        frames.clear()
+
+        care("Pet")
+        compose.mainClock.advanceTimeBy(1_500)
+        assertTrue(PetFrame.Purr in frames, "$frames")
+        assertTrue(bubbleShows())
+        compose.mainClock.advanceTimeBy(6_000)
+        frames.clear()
+
+        care("Play ball")
+        compose.mainClock.advanceTimeBy(5_000)
+        assertTrue(PetFrame.BallUp in frames && PetFrame.BallDown in frames, "$frames")
+    }
+
+    @Test
+    fun `Back or a tap outside closes the menu, and nothing plays for it`() {
+        compose.mainClock.autoAdvance = false
+        show()
+        compose.mainClock.advanceTimeBy(15_000)
+
+        pet.performTouchInput { longClick() }
+        compose.mainClock.advanceTimeBy(500)
+        assertTrue(menuShows())
+        compose.onNodeWithText("► Pet").assertExists()
+        compose.onNodeWithText("► Play ball").assertExists()
+        Espresso.pressBack()
+        compose.mainClock.advanceTimeByFrame()
+        assertFalse(menuShows())
+        frames.clear()
+        compose.mainClock.advanceTimeBy(10_000)
+
+        assertTrue(frames.none { it == PetFrame.Treat || it == PetFrame.Purr || it == PetFrame.BallUp }, "$frames")
+    }
+
+    @Test
+    fun `TalkBack can open its menu and has each care as an action of its own`() {
+        compose.mainClock.autoAdvance = false
+        show()
+        compose.mainClock.advanceTimeBy(15_000)
+        frames.clear()
+
+        val node = pet.fetchSemanticsNode().config
+        assertEquals("Care for it", node[SemanticsActions.OnLongClick].label)
+        val actions = node[SemanticsActions.CustomActions]
+        assertEquals(listOf("Give a treat", "Pet", "Play ball"), actions.map { it.label })
+
+        compose.runOnUiThread { actions.first { it.label == "Pet" }.action() }
+        compose.mainClock.advanceTimeBy(1_500)
+
+        assertTrue(PetFrame.Purr in frames, "$frames")
+        assertFalse(menuShows())
+    }
+
+    @Test
+    fun `asleep a care doesn't wake it - it peeks and purrs in its sleep, with a heart`() {
+        compose.mainClock.autoAdvance = false
+        show(PetMood.Sleepy)
+        compose.mainClock.advanceTimeBy(15_000)
+        frames.clear()
+
+        care("Play ball")
+        compose.mainClock.advanceTimeBy(1_500)
+
+        assertTrue(PetFrame.Peek in frames.take(2), "$frames")
+        assertTrue(frames.none { it == PetFrame.BallUp || it == PetFrame.Hop || it == PetFrame.Walk }, "$frames")
+        assertTrue(bubbleShows())
+    }
+
+    @Test
+    fun `with animations removed a care shows happy eyes and a heart for a moment`() {
+        Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        compose.mainClock.autoAdvance = false
+        show()
+        compose.mainClock.advanceTimeBy(1_000)
+        frames.clear()
+
+        care("Give a treat")
+        compose.mainClock.advanceTimeBy(300)
+
+        assertEquals(listOf(PetFrame.Happy), frames)
+        assertTrue(bubbleShows())
+        compose.mainClock.advanceTimeBy(PetAnimation.HELLO_MILLIS)
+        assertFalse(bubbleShows())
+    }
+
+    @Test
+    fun `screenshot its menu`() {
+        compose.setContent {
+            Box(Modifier.background(PixelBuddyColors.Navy).padding(16.dp)) {
+                PetMenuContent("Pixel", onCare = {})
+            }
+        }
+        compose.onNode(hasPaneTitle("Pixel")).captureRoboImage("PetMenu.png")
+    }
+
+    @Test
+    fun `screenshot petted, with a heart`() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            Box(
+                contentAlignment = Alignment.BottomStart,
+                modifier = Modifier.background(PixelBuddyColors.Orange).size(200.dp, 120.dp).padding(16.dp),
+            ) {
+                HomePet(PetMood.Happy, PetSkin.Mint.petColors(), "Pixel", still = false)
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        val pet = compose.onNodeWithContentDescription("Pixel, your pixel pet").fetchSemanticsNode().config
+        compose.runOnUiThread { pet[SemanticsActions.CustomActions].first { it.label == "Pet" }.action() }
+        // On the second lean into the hand.
+        compose.mainClock.advanceTimeBy(1_700)
+
+        compose.onRoot().captureRoboImage("HomePet_petted.png")
+    }
 }
+

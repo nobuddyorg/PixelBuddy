@@ -196,7 +196,9 @@ CI green.
   while home stays resumed, a rest of 2–5 s (a delay, nothing drawn) then a little idle script per mood, again and again
   (awake a blink, a look around, a hop or about every third time a walk; asleep a breath, turning over or a peek, never
   walking), so it never stands still for long; nothing behind an app, and it stays still without animations or in
-  battery saver
+  battery saver; a long press opens its menu (`PetMenu`, also TalkBack actions of their own): a treat, petting or a ball
+  (`PetCare`, `PetAnimation.care`) plays at once like a hello and ends on a heart, calmer while it rests or is tired and
+  never waking it (asleep it peeks and purrs); with the pet, no switch of its own, nothing counted or kept, no hunger
 - #199 week in skies, part of the pixel world (`WorldSettings.week`, off by default, offered while the sky reacts):
   each read home makes (`PhoneUse`, every 5 minutes while visible) counts once for today in `SkyWeek`, a DataStore file
   in `noBackupFilesDir` (`sky-week.json`, not exported, backed up or in a cartridge): reads per cloud level and whether

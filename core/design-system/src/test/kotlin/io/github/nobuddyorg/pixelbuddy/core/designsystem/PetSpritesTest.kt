@@ -161,4 +161,50 @@ class PetSpritesTest {
         assertEquals(listOf(15), angry.indices.filter { angry[it] != stomp[it] })
         assertTrue(stomp.last()[3] == 'o' && other.last()[10] == 'o')
     }
+
+    private fun light(rows: List<String>) =
+        rows.flatMapIndexed { y, row -> row.indices.filter { row[it] == 'z' }.map { x -> x to y } }.toSet()
+
+    @Test
+    fun `fed it looks at the treat by its side, then has a smaller one at its mouth`() {
+        val treat = PetSprites.rows(PetFrame.Treat)
+        val bite = PetSprites.rows(PetFrame.TreatBite)
+
+        // Looking the way the treat is: the eyes like looking around, the treat on the sky right of it.
+        assertEquals(PetSprites.rows(PetFrame.Look).take(7), treat.take(7))
+        assertTrue(light(treat).all { (x, y) -> x >= 13 && y in 7..9 })
+        // At its mouth with its eyes closed happily, smaller and outlined, so it shows on a light skin.
+        assertTrue(bite.none { 'w' in it })
+        assertTrue(light(bite).all { (x, y) -> x in 6..7 && y == 10 })
+        assertTrue(light(bite).size < light(treat).size)
+        light(bite).forEach { (x, y) ->
+            listOf(x - 1 to y, x + 1 to y, x to y - 1, x to y + 1).forEach { (nx, ny) ->
+                assertTrue(bite[ny][nx] in "oz", "next to the treat at ($nx, $ny)")
+            }
+        }
+    }
+
+    @Test
+    fun `petted it leans its head into the hand with happy eyes`() {
+        val happy = PetSprites.rows(PetFrame.Happy)
+        val purr = PetSprites.rows(PetFrame.Purr)
+
+        assertEquals(happy.subList(2, 9), purr.subList(3, 10))
+        assertEquals(happy.drop(10), purr.drop(10))
+    }
+
+    @Test
+    fun `playing it watches the ball by its side, high up and lower down`() {
+        val up = PetSprites.rows(PetFrame.BallUp)
+        val down = PetSprites.rows(PetFrame.BallDown)
+        val look = PetSprites.rows(PetFrame.Look)
+
+        assertTrue(light(up).isNotEmpty() && light(up).all { (x, _) -> x >= 13 })
+        assertEquals(light(up).size, light(down).size)
+        assertTrue(light(up).maxOf { it.second } < light(down).minOf { it.second })
+        // The pet itself only looks: nothing but the ball differs from looking around.
+        listOf(up, down).forEach { rows ->
+            rows.indices.forEach { y -> assertEquals(look[y].take(13), rows[y].take(13)) }
+        }
+    }
 }

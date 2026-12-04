@@ -220,6 +220,10 @@
     <string name="home_pet_tired">Müde, der Akku ist fast leer</string>
     <string name="home_pet_charging">Nascht, während das Telefon lädt</string>
     <string name="home_pet_hello">Hallo sagen</string>
+    <string name="home_pet_care">Umsorgen</string>
+    <string name="home_pet_feed">Leckerli geben</string>
+    <string name="home_pet_pet">Streicheln</string>
+    <string name="home_pet_play">Ball spielen</string>
     <string name="home_pet_find">Gefunden: %1$s</string>
     <string name="home_pet_find_pick">aufheben</string>
     <string name="home_pet_angry">Wütend, du hast es geschüttelt</string>

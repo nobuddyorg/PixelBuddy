@@ -69,6 +69,21 @@ enum class PetFrame {
     /** Stomping while angry: the left paw up, then [StompOther] the right. */
     Stomp,
     StompOther,
+
+    /** Fed: a treat waits by its side, and it looks at it. */
+    Treat,
+
+    /** The treat at its mouth, eyes closed happily; then it chews like a bolt ([Chew], [ChewOther]). */
+    TreatBite,
+
+    /** Petted: happy eyes, the head leaning a row down into the hand; between it and [Happy] it purrs. */
+    Purr,
+
+    /** Playing: a ball high up by its side, and it looks at it. */
+    BallUp,
+
+    /** The ball lower, bouncing by its side. */
+    BallDown,
 }
 
 /**
@@ -156,6 +171,20 @@ object PetSprites {
             .with(10, 5, "eeee")
             .patch(0, 13, "z.z", ".z.", "z.z")
 
+    /** Happy eyes, as two little arches. */
+    private val HAPPY = REST.patch(EYES, 2, "beeb  beeb", "ebbe  ebbe")
+
+    /**
+     * A treat (#94), light like the bolt, waits by its side at the height of its eyes, which look at it; then a smaller
+     * one is at its mouth, outlined, so it shows on a light skin too.
+     */
+    private val TREAT = LOOKING.patch(7, 13, ".z.", "zzz", ".z.")
+    private val TREAT_BITE = SNACKING.patch(9, 5, "oooo", "ozzo", "oooo")
+
+    /** A ball by its side, high up and lower down, and it looks at it. */
+    private val BALL_UP = LOOKING.patch(1, 13, "zz", "zz")
+    private val BALL_DOWN = LOOKING.patch(7, 13, "zz", "zz")
+
     private val FRAMES: Map<PetFrame, List<String>> =
         mapOf(
             PetFrame.Rest to REST,
@@ -166,8 +195,7 @@ object PetSprites {
             PetFrame.Walk to LOOKING.with(SIZE - 1, 3, "o"),
             PetFrame.WalkStep to LOOKING.with(SIZE - 1, 10, "o"),
             PetFrame.Look to LOOKING,
-            // Eyes as two little arches.
-            PetFrame.Happy to REST.patch(EYES, 2, "beeb  beeb", "ebbe  ebbe"),
+            PetFrame.Happy to HAPPY,
             PetFrame.Sleep to SLEEP,
             // Breathing: the head a row lower, a smaller "z" drifting up.
             PetFrame.SleepBreath to
@@ -189,6 +217,12 @@ object PetSprites {
             // A paw up under the outline, like walking, but facing on.
             PetFrame.Stomp to ANGRY.with(SIZE - 1, 3, "o"),
             PetFrame.StompOther to ANGRY.with(SIZE - 1, 10, "o"),
+            PetFrame.Treat to TREAT,
+            PetFrame.TreatBite to TREAT_BITE,
+            // The head a row lower, like resting's breath, the body and paws where they were.
+            PetFrame.Purr to HAPPY.take(2) + ".".repeat(SIZE) + HAPPY.drop(2).take(7) + HAPPY.drop(10),
+            PetFrame.BallUp to BALL_UP,
+            PetFrame.BallDown to BALL_DOWN,
         )
 
     /** The heart a hello shows in the bubble above the pet, `X` for a pixel. */
