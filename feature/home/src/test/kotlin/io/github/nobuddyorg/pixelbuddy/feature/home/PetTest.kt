@@ -26,7 +26,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.hasPaneTitle
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -812,6 +811,8 @@ class PetTest {
 
     // Cared for: a long press opens its menu, TalkBack has the cares as actions.
 
+    private fun hasPaneTitle(title: String) = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title)
+
     private fun menuShows() = compose.onAllNodes(hasPaneTitle("Pixel")).fetchSemanticsNodes().isNotEmpty()
 
     private fun care(label: String) {
@@ -895,7 +896,8 @@ class PetTest {
         val actions = node[SemanticsActions.CustomActions]
         assertEquals(listOf("Give a treat", "Pet", "Play ball"), actions.map { it.label })
 
-        compose.runOnUiThread { actions.first { it.label == "Pet" }.action() }
+        Snapshot.withMutableSnapshot { actions.first { it.label == "Pet" }.action() }
+        compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeBy(1_500)
 
         assertTrue(PetFrame.Purr in frames, "$frames")
@@ -957,11 +959,11 @@ class PetTest {
         }
         compose.mainClock.advanceTimeByFrame()
         val pet = compose.onNodeWithContentDescription("Pixel, your pixel pet").fetchSemanticsNode().config
-        compose.runOnUiThread { pet[SemanticsActions.CustomActions].first { it.label == "Pet" }.action() }
+        Snapshot.withMutableSnapshot { pet[SemanticsActions.CustomActions].first { it.label == "Pet" }.action() }
+        compose.mainClock.advanceTimeByFrame()
         // On the second lean into the hand.
         compose.mainClock.advanceTimeBy(1_700)
 
         compose.onRoot().captureRoboImage("HomePet_petted.png")
     }
 }
-
