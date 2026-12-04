@@ -198,13 +198,10 @@ data class LimitState(
             return (1 - used.toMillis().toDouble() / limit.toMillis()).coerceIn(0.0, 1.0).toFloat()
         }
 
-    /** The time is up: the icon is greyed out and, if so chosen, opening it asks first. */
+    /** The time is up: the icon has no colour left and, if so chosen, opening it asks first. */
     val reached: Boolean get() = used >= limit
 
-    /** Home marks the icon only from half the limit on, so most of the day it looks as always. */
-    val shown: Boolean get() = used.multipliedBy(2) >= limit
-
-    /** The last quarter: the bar turns red. */
+    /** The last quarter: the time is nearly up. */
     val low: Boolean get() = used.multipliedBy(4) >= limit.multipliedBy(3)
 
     /** What is left of the limit today, never less than nothing. */

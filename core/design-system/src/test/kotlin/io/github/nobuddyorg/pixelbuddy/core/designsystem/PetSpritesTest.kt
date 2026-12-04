@@ -208,19 +208,38 @@ class PetSpritesTest {
         }
     }
 
-    @Test
-    fun `dizzy its eyes' shine rolls round and its mouth wobbles, with stars above, its body as it is`() {
-        val dizzy = PetSprites.rows(PetFrame.Dizzy)
-        val other = PetSprites.rows(PetFrame.DizzyOther)
+    private val spinning =
+        listOf(PetFrame.Dizzy, PetFrame.DizzyQuarter, PetFrame.DizzyHalf, PetFrame.DizzyThreeQuarters)
 
-        listOf(dizzy, other).forEach { rows ->
+    @Test
+    fun `dizzy its spiral eyes turn a quarter each frame, both the same way, with stars above and its body as it is`() {
+        val frames = spinning.map(PetSprites::rows)
+
+        fun eye(
+            rows: List<String>,
+            x: Int,
+        ) = (6..8).map { rows[it].substring(x, x + 3) }
+
+        fun turned(eye: List<String>) =
+            eye.indices.map { x ->
+                eye.indices
+                    .reversed()
+                    .map { eye[it][x] }
+                    .joinToString("")
+            }
+        frames.forEach { rows ->
             // Only the eyes, the mouth and the stars on the free top rows differ from resting.
-            assertTrue(listOf(0, 1, 7, 8, 10).containsAll(rest.indices.filter { rest[it] != rows[it] }))
+            assertTrue(listOf(0, 1, 6, 7, 8, 10).containsAll(rest.indices.filter { rest[it] != rows[it] }))
+            // A spiral: seven dark pixels of nine, the shine gone, both eyes alike.
+            assertEquals(7, eye(rows, 3).sumOf { row -> row.count { it == 'e' } })
+            assertEquals(eye(rows, 3), eye(rows, 8))
+            assertTrue(rows.none { 'w' in it })
             assertTrue(rows.take(2).all { row -> row.count { it == 'z' } == 1 })
             assertEquals(2, rows[10].count { it == 'e' })
         }
-        // The shine somewhere else in each: rolling round, not blinking.
-        assertTrue(dizzy[7].count { it == 'w' } == 2 && other[8].count { it == 'w' } == 2)
-        assertTrue(dizzy[10] != other[10] && dizzy[0] != other[0])
+        frames.zipWithNext { a, b -> assertEquals(turned(eye(a, 3)), eye(b, 3)) }
+        assertEquals(turned(eye(frames.last(), 3)), eye(frames.first(), 3))
+        // The stars go round and the mouth wobbles from one frame to the next.
+        frames.zipWithNext { a, b -> assertTrue(a[0] != b[0] && a[10] != b[10]) }
     }
 }

@@ -182,9 +182,9 @@ turn it on, and the pixel world's one switch hides it too. It needs no permissio
   cartridges, never sent. Turning finds off only hides the shelf; clearing PixelBuddy's storage or uninstalling it
   deletes it.
 - **Dizzy after a busy phone** (off by default, offered while the usage stats are there, working while the sky reacts
-  to your day): while the sky is overcast after a busy half hour, the pet is a little dizzy. It uses the same read the
-  sky already makes and nothing more: nothing is read for it, kept, counted or sent, and it gets better by itself as
-  the sky clears.
+  to your day): after a busy half hour (15 minutes or more in apps), the pet is dizzy, the busier the more. It uses the
+  same read the sky already makes and nothing more: nothing is read for it, kept, counted or sent, and it gets better
+  by itself, bit by bit, once the phone is put down.
 
 ### Most used apps in the search (on by default, can be turned off)
 

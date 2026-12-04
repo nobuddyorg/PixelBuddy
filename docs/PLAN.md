@@ -155,7 +155,7 @@ CI green.
   in `SettingsMenu`
 - #110 advanced settings: exact sizes, spacing and text colours, each automatic (null) until set and kept in range where
   home reads them (`Appearance.look`)
-- #97 daily time limits per app (usage access; a time bar, a grey icon, "Open anyway?")
+- #97 daily time limits per app (usage access; an icon losing its colour as the time goes, "Open anyway?")
 - #95 focus mode: chosen apps hidden, greyed out or asking first, started by hand or by weekday schedules, worked out
   from the settings and the time while home is visible (no alarms, services or permissions); the launch gate in
   `HomeRoute` asks it first, then the time limits (#97), then the pause before opening (#98)
@@ -199,10 +199,11 @@ CI green.
   battery saver; a long press opens its menu (`PetMenu`, also TalkBack actions of their own): a treat, petting or a ball
   (`PetCare`, `PetAnimation.care`) plays at once like a hello and ends on a heart, calmer while it rests or is tired and
   never waking it (asleep it peeks and purrs); with the pet, no switch of its own, nothing counted or kept, no hunger;
-  opt-in dizzy (`PetSettings.dizzy`, offered with the usage stats, working while the sky reacts, `dizzyIn`): under the
-  overcast sky of a busy half hour (`WorldState.overcast`, 20 minutes in apps of the last 30) its mood is `Dizzy`
-  (after the night, before the battery): rolling eyes, stars, a slow sway, no walk, calm hellos and cares; it clears
-  with the sky by itself, nothing read for it, kept or needed, never ill
+  opt-in dizzy (`PetSettings.dizzy`, offered with the usage stats, working while the sky reacts, `dizzyIn`): after a
+  busy half hour its mood is `Dizzy` (after the night, before the battery), as much as `WorldState.dizziness` says
+  (1 from 15 minutes in apps of the last 30, 2 from 20, 3 from 25; none in a focus, a level less after an app let go):
+  spiral eyes turning a quarter a frame, circling stars, faster and swaying the more dizzy, no walk, calm hellos and
+  cares; better bit by bit by itself as the half hour moves on, nothing read for it, kept or needed, never ill
 - #199 week in skies, part of the pixel world (`WorldSettings.week`, off by default, offered while the sky reacts):
   each read home makes (`PhoneUse`, every 5 minutes while visible) counts once for today in `SkyWeek`, a DataStore file
   in `noBackupFilesDir` (`sky-week.json`, not exported, backed up or in a cartridge): reads per cloud level and whether

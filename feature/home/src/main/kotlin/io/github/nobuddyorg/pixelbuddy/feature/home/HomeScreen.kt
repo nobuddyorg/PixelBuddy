@@ -182,8 +182,8 @@ data class RailOptions(
  * a long press opens its menu ([AppMenu]) with its newest notification at the top (#92); its "Rename" asks for the
  * new name here ([RenameDialog], #99), which goes to [onAppAction] as [AppAction.SetLabel]. The menu of an app in
  * [launchPauses] takes its pause before opening away again (#98); the pause itself is the caller's, like opening the
- * app. Apps in [limits] show how far they are into their daily time (#97): a time bar on the icon from half of it, the
- * icon greyed out once it is up; asking before they open is the caller's too. TalkBack always offers opening the
+ * app. Apps in [limits] show how far they are into their daily time (#97): the icon's colour drains with it, grey once
+ * it is up; asking before they open is the caller's too. TalkBack always offers opening the
  * settings, and locking when a gesture locks. The theme's moving sky (#81) moves over the sky while home shows the
  * favorites and stops while the search, the list of all apps, a menu or something else ([covered]) lies over it.
  * The one touch it takes is a tap on its rare saucer, which zips away; any other tap does what it always did. Apps
@@ -1271,7 +1271,7 @@ private fun AppRow(
     outline: Color? = null,
     /** The frame's corners are rounded like the icon's plate (#112), else square. */
     roundOutline: Boolean = true,
-    /** How far the app is into its daily limit (#97): a time bar on the icon from half of it, grey once it is up. */
+    /** How far the app is into its daily limit (#97): the icon's colour drains with it, grey once it is up. */
     limit: LimitState? = null,
     /** Paused by a focus (#95): grey, marked and read as such; its menu still opens. */
     paused: Boolean = false,
@@ -1302,7 +1302,7 @@ private fun AppRow(
     // The description replaces the row's text for TalkBack, so it says the badges too (#154): "Hidden", "Last used"
     // or the group of a search result.
     val description = listOfNotNull(withDots, hiddenLabel.takeIf { hidden }, note).joinToString(", ")
-    // So is the time bar: TalkBack says how much time is left, e.g. "8 min of 30 min left today" (#97).
+    // So is the fading icon: TalkBack says how much time is left, e.g. "8 min of 30 min left today" (#97).
     val limitText = limit?.let { limitDescription(it) }
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -1330,14 +1330,12 @@ private fun AppRow(
             Modifier
                 .onGloballyPositioned { iconBounds = it.boundsInWindow().roundToIntRect() }
                 .then(if (outline != null) Modifier.pixelOutline(outline, roundOutline) else Modifier)
-                // Over the paused look, so the time left stays readable on a paused app too (#97, #95).
-                .then(if (limit?.shown == true) Modifier.timeLeftBar(limit) else Modifier)
                 // Inside the outline: that still marks the last app (#93).
                 .then(if (paused) Modifier.pausedLook() else Modifier),
         ) {
-            // Only the icon greys out once its time is up (#97); the outline and the dot keep their colours. A paused
-            // one is grey already (#95): once is enough.
-            Box(if (limit?.reached == true && !paused) Modifier.greyedOut() else Modifier) { icon() }
+            // Only the icon fades as its time goes (#97); the outline and the dot keep their colours. A paused one is
+            // grey already (#95): once is enough.
+            Box(if (limit != null && !paused && IconFade.fades(limit)) Modifier.fadedBy(limit) else Modifier) { icon() }
             // On the icon's top-right corner (#92), inside the last app's outline if it has one (#93): that frame
             // is 2 dp further out, so the dot sits in its corner. A rounded one curves away there: the dot sits on
             // the curve instead, 2 dp further out (#112). Still within the row's padding.

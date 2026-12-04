@@ -443,17 +443,44 @@ class PetAnimationTest {
 
     // Dizzy
 
+    private val spinning = setOf(PetFrame.Dizzy, PetFrame.DizzyQuarter, PetFrame.DizzyHalf, PetFrame.DizzyThreeQuarters)
+
+    private fun dizzyScripts(dizziness: Int) =
+        listOf(PetAnimation.script(PetMood.Dizzy, false, true, from = 10, reach = 40, dizziness = dizziness)) +
+            List(60) { PetAnimation.idle(PetMood.Dizzy, 10, 40, Random(it), dizziness) }
+
     @Test
-    fun `dizzy it rests on its dizzy picture and sways slowly, eyes rolling, never walking`() {
+    fun `dizzy its spiral eyes spin where it stands, the more dizzy the faster and the more it sways`() {
         assertEquals(PetFrame.Dizzy, PetAnimation.rest(PetMood.Dizzy))
-        val dizzy = setOf(PetFrame.Dizzy, PetFrame.DizzyOther)
-        val scripts =
-            listOf(PetAnimation.script(PetMood.Dizzy, hello = false, motion = true, from = 10, reach = 40)) +
-                List(30) { PetAnimation.idle(PetMood.Dizzy, from = 10, reach = 40, random = Random(it)) }
-        scripts.forEach { script ->
-            assertTrue(script.all { it.frame in dizzy && it.move == 0 }, "$script")
-            assertTrue(script.any { it.turned } && script.any { !it.turned }, "sways both ways: $script")
-            assertTrue(script.all { it.millis >= 500 }, "slowly: $script")
+        (1..PetAnimation.MAX_DIZZINESS).forEach { dizziness ->
+            dizzyScripts(dizziness).forEach { script ->
+                assertTrue(script.all { it.frame in spinning && it.move == 0 }, "$dizziness: $script")
+                assertTrue(script.sumOf { it.millis } <= PetAnimation.MAX_SCRIPT_MILLIS, "$dizziness")
+                assertTrue(script.all { it.millis >= PetAnimation.MIN_STEP_MILLIS }, "$dizziness")
+                assertTrue(script.last().frame != PetFrame.Dizzy, "$dizziness: $script")
+            }
         }
+
+        fun pace(dizziness: Int) =
+            dizzyScripts(dizziness).flatten().filter { it.frame != PetFrame.Dizzy }.minOf { it.millis }
+
+        fun swaying(dizziness: Int) = dizzyScripts(dizziness).count { script -> script.any { it.turned } }
+        assertTrue(pace(1) > pace(2) && pace(2) > pace(3))
+        // A little dizzy, it mostly only spins its eyes; more, it always sways.
+        assertTrue(swaying(1) in 1 until 61, "${swaying(1)}")
+        assertEquals(61, swaying(2))
+        assertEquals(61, swaying(3))
+    }
+
+    @Test
+    fun `a dizziness out of range counts as the nearest one`() {
+        assertEquals(
+            PetAnimation.idle(PetMood.Dizzy, random = Random(1), dizziness = PetAnimation.MAX_DIZZINESS),
+            PetAnimation.idle(PetMood.Dizzy, random = Random(1), dizziness = 9),
+        )
+        assertEquals(
+            PetAnimation.idle(PetMood.Dizzy, random = Random(1), dizziness = 1),
+            PetAnimation.idle(PetMood.Dizzy, random = Random(1), dizziness = 0),
+        )
     }
 }

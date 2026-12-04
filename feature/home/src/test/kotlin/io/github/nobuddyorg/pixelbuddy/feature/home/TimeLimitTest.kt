@@ -16,7 +16,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
@@ -93,13 +92,10 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import androidx.compose.ui.geometry.Rect as BarRect
 
-/** Daily time limits on home (#97): the time bar, the grey icon, what TalkBack hears, the question before opening. */
+/** Daily time limits on home (#97): the icon fading, what TalkBack hears, the question before opening. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp-420dpi")
@@ -132,32 +128,29 @@ class TimeLimitTest {
 
     private fun hasPaneTitle(title: String) = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title)
 
-    // The time bar's shape.
+    // How much colour an icon keeps.
 
     @Test
-    fun `the time bar sits inside the icon, clear of its corners, in whole pixels`() {
-        // A 48 dp icon on the S24.
-        val (track, fill) = TimeBar.rects(Size(126f, 126f), left = 0.5f)
-
-        assertEquals(BarRect(24f, 99f, 102f, 110f), track)
-        // Half of the inside of the track's frame.
-        assertEquals(BarRect(26f, 101f, 63f, 108f), fill)
+    fun `the icon's colour drains smoothly with the day's time, from full to grey`() {
+        assertEquals(1f, IconFade.saturation(state(minutes(0))))
+        assertEquals(0.9f, IconFade.saturation(state(minutes(3))), 0.001f)
+        assertEquals(0.5f, IconFade.saturation(state(minutes(15))), 0.001f)
+        assertEquals(0.1f, IconFade.saturation(state(minutes(27))), 0.001f)
+        assertEquals(0f, IconFade.saturation(state(minutes(30))))
+        assertEquals(0f, IconFade.saturation(state(minutes(90))))
+        // Every minute takes a little more, never a jump.
+        val steps = (0..30L).map { IconFade.saturation(state(minutes(it))) }
+        assertTrue(steps.zipWithNext().all { (a, b) -> b < a && a - b < 0.05f }, "$steps")
     }
 
     @Test
-    fun `the bar drains to an empty track, keeping a pixel while any time is left`() {
-        val size = Size(126f, 126f)
-
-        assertEquals(74f, assertNotNull(TimeBar.rects(size, 1f).second).width)
-        assertEquals(1f, assertNotNull(TimeBar.rects(size, 0.001f).second).width)
-        assertNull(TimeBar.rects(size, 0f).second)
-        // A small icon still gets a bar of three pixels, a pixel of it fill.
-        val (track, fill) = TimeBar.rects(Size(24f, 24f), 1f)
-        assertEquals(3f, track.height)
-        assertEquals(1f, assertNotNull(fill).height)
+    fun `only an icon whose time was used fades at all`() {
+        assertFalse(IconFade.fades(state(Duration.ZERO)))
+        assertTrue(IconFade.fades(state(Duration.ofSeconds(30))))
+        assertTrue(IconFade.fades(state(minutes(40))))
     }
 
-    // On home: the time bar, the grey icon and what TalkBack hears.
+    // On home: the fading icon and what TalkBack hears.
 
     private fun showHome(
         limits: Map<AppKey, LimitState>,
@@ -183,10 +176,11 @@ class TimeLimitTest {
     }
 
     @Test
-    fun `from half its limit an app tells TalkBack what is left, at the limit that it is reached`() {
+    fun `once used an app tells TalkBack what is left, at the limit that it is reached`() {
         showHome(
             mapOf(
-                maps.key to state(minutes(14)),
+                maps.key to state(minutes(0)),
+                clock.key to state(minutes(14)),
                 signal.key to state(minutes(22)),
                 firefox.key to state(minutes(31)),
             ),
@@ -195,7 +189,7 @@ class TimeLimitTest {
         compose.onNodeWithContentDescription("Maps").assert(noState)
         compose.onNodeWithContentDescription("Signal").assert(hasState("8 min of 30 min left today"))
         compose.onNodeWithContentDescription("Firefox").assert(hasState("Daily limit reached"))
-        compose.onNodeWithContentDescription("Clock").assert(noState)
+        compose.onNodeWithContentDescription("Clock").assert(hasState("16 min of 30 min left today"))
     }
 
     @Test
@@ -222,7 +216,7 @@ class TimeLimitTest {
         compose.onNodeWithContentDescription("Teams, work profile").assert(noState)
     }
 
-    /** A plain red square for each app's icon, so the bar and the grey are easy to tell apart. */
+    /** A plain red square for each app's icon, so how much of its colour is left is easy to see. */
     private val redIcon: @Composable (LauncherApp) -> Unit = { app ->
         Box(Modifier.testTag(app.label).size(48.dp).background(Color.Red))
     }
@@ -234,40 +228,37 @@ class TimeLimitTest {
             .captureToImage()
             .toPixelMap()
 
+    /** How far [color] is from grey: 0 for none of its colour left. */
+    private fun colourOf(color: Color) = color.red - (color.green + color.blue) / 2
+
     @Test
-    fun `the bar shows from half the limit, red in the last quarter, the icon grey once the time is up`() {
+    fun `the icon loses its colour bit by bit as the time is used, grey once it is up, and nothing else`() {
         showHome(
             mapOf(
-                maps.key to state(minutes(14)),
-                signal.key to state(minutes(20)),
-                firefox.key to state(minutes(25)),
+                maps.key to state(minutes(0)),
+                signal.key to state(minutes(10)),
+                firefox.key to state(minutes(20)),
                 clock.key to state(minutes(30)),
             ),
             icon = redIcon,
         )
 
-        // Below half: the icon as always.
-        val below = iconPixels("Maps")
-        assertEquals(Color.Red, below[63, 104])
-        assertEquals(Color.Red, below[28, 104])
-        // A third left: a light bar from the left, the dark track after it; the icon above is as always.
-        val third = iconPixels("Signal")
-        assertEquals(PixelBuddyColors.Text, third[28, 104])
-        assertNotEquals(Color.Red, third[95, 104])
-        assertTrue(third[95, 104].red < 0.2f, "${third[95, 104]}")
-        assertEquals(Color.Red, third[63, 50])
-        // The last quarter: red.
-        assertEquals(PixelBuddyColors.HpLow, iconPixels("Firefox")[28, 104])
-        // Up: no colour left, an empty dark track.
-        val up = iconPixels("Clock")
-        val middle = up[63, 50]
-        assertTrue(middle.red < 0.4f && abs(middle.red - middle.green) < 0.1f, "$middle")
-        assertNotEquals(PixelBuddyColors.Text, up[28, 104])
-        assertTrue(up[28, 104].red < 0.2f, "${up[28, 104]}")
+        val icons = listOf("Maps", "Signal", "Firefox", "Clock").map(::iconPixels)
+        // Not used: the icon as always.
+        assertEquals(Color.Red, icons[0][63, 50])
+        // Less colour with every step, the same all over the icon: no bar, nothing over it.
+        val colours = icons.map { colourOf(it[63, 50]) }
+        assertTrue(colours.zipWithNext().all { (a, b) -> b < a - 0.1f }, "$colours")
+        icons.forEach { pixels ->
+            listOf(28 to 104, 95 to 104, 63 to 20).forEach { (x, y) -> assertEquals(pixels[63, 50], pixels[x, y]) }
+        }
+        // Up: no colour left, but not gone either.
+        val up = icons[3][63, 50]
+        assertTrue(abs(colours[3]) < 0.02f && up.alpha == 1f && up.red > 0.1f, "$up")
     }
 
     @Test
-    fun `paused by a focus too, an app keeps its time bar and greys out only once (#95)`() {
+    fun `paused by a focus too, an app greys out only once (#95)`() {
         showHome(
             mapOf(
                 maps.key to state(minutes(30)),
@@ -278,15 +269,10 @@ class TimeLimitTest {
             paused = setOf(signal.key, firefox.key),
         )
 
-        // Up and paused: as grey as up alone, not faded twice.
+        // Up and paused: as a pause looks, not faded twice; up alone is grey too, only not see-through.
         val up = iconPixels("Maps")[63, 50]
-        val both = iconPixels("Signal")[63, 50]
-        assertTrue(abs(up.red - both.red) < 0.05f && abs(up.green - both.green) < 0.05f, "$up $both")
-        // Paused with time left: grey, and the bar over it in its own colour.
-        val paused = iconPixels("Firefox")
-        val middle = paused[63, 50]
-        assertTrue(middle.red < 0.4f && abs(middle.red - middle.green) < 0.1f, "$middle")
-        assertEquals(PixelBuddyColors.Text, paused[28, 104])
+        assertEquals(iconPixels("Firefox")[63, 50], iconPixels("Signal")[63, 50])
+        assertTrue(abs(colourOf(up)) < 0.02f && up.alpha == 1f, "$up")
         // TalkBack hears both.
         compose.onNodeWithContentDescription("Signal, paused for focus").assert(hasState("Daily limit reached"))
         val tenLeft = hasState("10 min of 30 min left today")
@@ -303,7 +289,7 @@ class TimeLimitTest {
     @Test
     fun `screenshot time limits on home`() {
         val spotify = app("Spotify")
-        // Spotify, started last with its outline (#93), and Signal have a dot (#92) as well as a time bar.
+        // Spotify, started last with its outline (#93), and Signal have a dot (#92) as well as a fading icon.
         showHome(
             mapOf(
                 spotify.key to state(minutes(20)),

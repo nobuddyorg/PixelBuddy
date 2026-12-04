@@ -166,7 +166,7 @@
         <item quantity="other">%1$d apps with a limit</item>
     </plurals>
     <string name="time_limits_enabled">Daily time limits</string>
-    <string name="time_limits_enabled_summary">Give the apps you choose a daily time. Their icon on home shows when the time runs low and turns grey once it\'s up.</string>
+    <string name="time_limits_enabled_summary">Give the apps you choose a daily time. Their icon on home loses its colour bit by bit as the time goes and is grey once it\'s up.</string>
     <string name="time_limits_at_limit">When the time is up</string>
     <string name="time_limits_at_limit_mark">Grey icon</string>
     <string name="time_limits_at_limit_ask">Ask first</string>
@@ -502,7 +502,7 @@
     <string name="pet_finds_summary">Now and then, after a calm night, the pet has found something small by morning. Tap it on home to put it on its shelf.</string>
     <string name="pet_finds_needs">Small finds need the sky to react to your day: that tells a calm night.</string>
     <string name="pet_dizzy">Dizzy after a busy phone</string>
-    <string name="pet_dizzy_summary">After a busy half hour on the phone, when the sky is overcast, the pet gets a little dizzy. Put the phone down and it gets better by itself as the sky clears: nothing to do, nothing to lose.</string>
+    <string name="pet_dizzy_summary">After a busy half hour on the phone the pet gets dizzy, the busier the more. Put the phone down and it gets better by itself, bit by bit: nothing to do, nothing to lose.</string>
     <string name="pet_dizzy_needs">Dizzy needs the sky to react to your day: that tells a busy half hour.</string>
     <string name="pet_finds_shelf">The pet\'s shelf</string>
     <string name="pet_finds_empty">Nothing yet. A calm night may bring something.</string>

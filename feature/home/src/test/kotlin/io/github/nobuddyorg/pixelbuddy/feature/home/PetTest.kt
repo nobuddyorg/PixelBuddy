@@ -142,6 +142,7 @@ class PetTest {
     private var shownMood by mutableStateOf(PetMood.Happy)
     private var covered by mutableStateOf(false)
     private var shakes by mutableIntStateOf(0)
+    private var dizziness by mutableIntStateOf(1)
 
     private fun show(
         mood: PetMood = PetMood.Happy,
@@ -158,6 +159,7 @@ class PetTest {
                     still = !rememberMotionAllowed(),
                     paused = covered,
                     shakes = shakes,
+                    dizziness = dizziness,
                     onFrame = {
                         frames += it
                         frameTimes += compose.mainClock.currentTime
@@ -981,39 +983,60 @@ class PetTest {
         assertEquals(PetMood.Happy, mood(world = WorldMood.Lively, dizzy = false))
     }
 
+    private val spinning = setOf(PetFrame.Dizzy, PetFrame.DizzyQuarter, PetFrame.DizzyHalf, PetFrame.DizzyThreeQuarters)
+
+    private fun stateIs(text: String) =
+        pet.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text))
+
     @Test
-    fun `dizzy it sways where it stands, eyes rolling, and TalkBack says it gets better`() {
+    fun `dizzy its spiral eyes spin where it stands, and TalkBack says how dizzy and that it gets better`() {
         compose.mainClock.autoAdvance = false
         show(PetMood.Dizzy)
         compose.mainClock.advanceTimeBy(20_000)
 
-        pet.assert(
-            SemanticsMatcher.expectValue(
-                SemanticsProperties.StateDescription,
-                "A little dizzy from the busy phone, getting better as you put it down",
-            ),
-        )
-        assertTrue(PetFrame.Dizzy in frames && PetFrame.DizzyOther in frames, "$frames")
-        assertTrue(frames.none { it == PetFrame.Walk || it == PetFrame.WalkStep }, "$frames")
+        stateIs("A little dizzy from the busy phone, better as you put it down")
+        assertTrue(PetFrame.DizzyQuarter in frames && PetFrame.DizzyHalf in frames, "$frames")
+        assertTrue(frames.all { it in spinning }, "$frames")
+
+        Snapshot.withMutableSnapshot { dizziness = 3 }
+        compose.mainClock.advanceTimeBy(1_000)
+        stateIs("Very dizzy from the busy phone, better bit by bit as you put it down")
     }
 
     @Test
-    fun `once the sky clears it is well again and goes on in its mood`() {
+    fun `very dizzy its eyes spin faster than a little dizzy`() {
         compose.mainClock.autoAdvance = false
         show(PetMood.Dizzy)
+        compose.mainClock.advanceTimeBy(1_000)
+        frames.clear()
+        compose.mainClock.advanceTimeBy(30_000)
+        val little = frames.size
+
+        Snapshot.withMutableSnapshot { dizziness = 3 }
+        compose.mainClock.advanceTimeByFrame()
+        frames.clear()
+        compose.mainClock.advanceTimeBy(30_000)
+
+        assertTrue(frames.size > little, "$little, ${frames.size}")
+    }
+
+    @Test
+    fun `less and less dizzy it calms bit by bit, and once well it goes on in its mood`() {
+        compose.mainClock.autoAdvance = false
+        dizziness = 3
+        show(PetMood.Dizzy)
         compose.mainClock.advanceTimeBy(5_000)
+
+        Snapshot.withMutableSnapshot { dizziness = 2 }
+        compose.mainClock.advanceTimeBy(1_000)
+        stateIs("Dizzy from the busy phone, better bit by bit as you put it down")
         frames.clear()
 
         Snapshot.withMutableSnapshot { shownMood = PetMood.Happy }
         compose.mainClock.advanceTimeBy(5_000)
 
-        pet.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Wide awake"))
-        assertTrue(
-            frames.dropWhile { it == PetFrame.Dizzy || it == PetFrame.DizzyOther }.none {
-                it == PetFrame.Dizzy || it == PetFrame.DizzyOther
-            },
-            "$frames",
-        )
+        stateIs("Wide awake")
+        assertTrue(frames.dropWhile { it in spinning }.none { it in spinning }, "$frames")
     }
 
     @Test

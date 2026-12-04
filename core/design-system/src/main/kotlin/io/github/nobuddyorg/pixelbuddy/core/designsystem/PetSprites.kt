@@ -21,8 +21,8 @@ enum class PetMood {
     Charging,
 
     /**
-     * Dizzy after a busy half hour on the phone, like the overcast sky (opt-in): rolling eyes and little stars. It gets
-     * better by itself as the sky clears once the phone is put down; nothing is needed and nothing goes down.
+     * Dizzy after a busy half hour on the phone (opt-in), more the busier it was: swirly eyes and little stars. It gets
+     * better by itself, bit by bit, once the phone is put down; nothing is needed and nothing goes down.
      */
     Dizzy,
 }
@@ -91,11 +91,13 @@ enum class PetFrame {
     /** The ball lower, bouncing by its side. */
     BallDown,
 
-    /** Dizzy: the eyes' shine rolled round to the right, the mouth wavy, little stars above its head. */
+    /** Dizzy: spiral eyes, the mouth a pixel off to one side, little stars above its head. */
     Dizzy,
 
-    /** Dizzy, the next moment: the shine rolled further round, the mouth and the stars the other way. */
-    DizzyOther,
+    /** The spirals a quarter turn on, the mouth the other way, the stars further round; then [DizzyHalf]... */
+    DizzyQuarter,
+    DizzyHalf,
+    DizzyThreeQuarters,
 }
 
 /**
@@ -198,11 +200,38 @@ object PetSprites {
     private val BALL_DOWN = LOOKING.patch(7, 13, "zz", "zz")
 
     /**
-     * Dizzy: the eyes' shine goes round, top right then bottom left, the mouth a pixel off to one side and then the
-     * other, and two little stars, light like the "z", circle above its head in the free top rows.
+     * Dizzy: each eye a little spiral, three by three where the eyes are, a pixel in from the face's outline, both
+     * turning the same way a quarter turn a frame, like a cartoon's dizzy spell. The mouth goes a pixel off to one side
+     * and then the other, and two little stars, light like the "z", circle above its head in the free top rows.
      */
-    private val DIZZY = REST.eyes("ew", "ee").with(10, 5, "eeb").patch(0, 2, "z.........", ".......z..")
-    private val DIZZY_OTHER = REST.eyes("ee", "we").with(10, 6, "bee").patch(0, 2, ".......z..", "z.........")
+    private val SPIRAL = listOf("eeb", "ebe", "eee")
+
+    /** [SPIRAL] turned [quarters] quarter turns clockwise. */
+    private fun spiral(quarters: Int): List<String> =
+        (0 until quarters).fold(SPIRAL) { rows, _ ->
+            rows.indices.map { x ->
+                rows.indices
+                    .reversed()
+                    .map { y -> rows[y][x] }
+                    .joinToString("")
+            }
+        }
+
+    /** Where the two stars are in each frame, in the top two rows: going round its head. */
+    private val STARS =
+        listOf(
+            listOf(2 to 0, 10 to 1),
+            listOf(5 to 1, 13 to 0),
+            listOf(9 to 0, 1 to 1),
+            listOf(12 to 1, 6 to 0),
+        )
+
+    private fun dizzy(quarters: Int): List<String> {
+        val eye = spiral(quarters)
+        val mouth = if (quarters % 2 == 0) REST.with(10, 5, "eeb") else REST.with(10, 6, "bee")
+        val eyes = mouth.patch(6, 3, *eye.toTypedArray()).patch(6, 8, *eye.toTypedArray())
+        return STARS[quarters].fold(eyes) { rows, (x, y) -> rows.with(y, x, "z") }
+    }
 
     private val FRAMES: Map<PetFrame, List<String>> =
         mapOf(
@@ -242,8 +271,10 @@ object PetSprites {
             PetFrame.Purr to HAPPY.take(2) + ".".repeat(SIZE) + HAPPY.drop(2).take(7) + HAPPY.drop(10),
             PetFrame.BallUp to BALL_UP,
             PetFrame.BallDown to BALL_DOWN,
-            PetFrame.Dizzy to DIZZY,
-            PetFrame.DizzyOther to DIZZY_OTHER,
+            PetFrame.Dizzy to dizzy(0),
+            PetFrame.DizzyQuarter to dizzy(1),
+            PetFrame.DizzyHalf to dizzy(2),
+            PetFrame.DizzyThreeQuarters to dizzy(3),
         )
 
     /** The heart a hello shows in the bubble above the pet, `X` for a pixel. */

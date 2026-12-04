@@ -71,7 +71,8 @@ object PetAnimation {
      * A little something for [mood] after a [pause], as [random] picks: awake a blink, a look around, a hop, or now
      * and then ([WALK_CHANCE]) a little [walk] from [from] in its lane of [reach]; resting a slow blink, a breath or
      * now and then a short stroll; tired a slow blink; snacking a few bites; asleep a breath, now and then turning
-     * over or a sleepy peek; dizzy a slow sway. Never a walk asleep, tired, snacking or dizzy. Each ends on something
+     * over or a sleepy peek; dizzy its eyes spin, a little dizzy slowly and in place, more dizzy faster and swaying
+     * ([dizziness], 1 to [MAX_DIZZINESS]). Never a walk asleep, tired, snacking or dizzy. Each ends on something
      * other than the still frame, so the pause after it is the only still time.
      */
     fun idle(
@@ -79,6 +80,7 @@ object PetAnimation {
         from: Int = 0,
         reach: Int = 0,
         random: Random = Random.Default,
+        dizziness: Int = 1,
     ): List<PetStep> {
         val walk = if (random.nextInt(WALK_CHANCE) == 0) walk(mood, from, reach, random) else emptyList()
         if (walk.isNotEmpty()) return walk
@@ -113,7 +115,14 @@ object PetAnimation {
             }
 
             PetMood.Dizzy -> {
-                sway(if (pick == 0) 1 else 2)
+                when (dizziness.coerceIn(1, MAX_DIZZINESS)) {
+                    // A little dizzy: the eyes spin once, slowly, in place; now and then a sway.
+                    1 -> if (pick == 0) spin(6, 400, sway = true) else spin(3, 400, sway = false)
+
+                    2 -> spin(if (pick == 0) 10 else 6, 350, sway = true)
+
+                    else -> spin(if (pick == 0) 14 else 10, 250, sway = true)
+                }
             }
 
             PetMood.Sleepy -> {
@@ -208,9 +217,11 @@ object PetAnimation {
         from: Int = 0,
         reach: Int = 0,
         random: Random = Random.Default,
+        /** How dizzy, while it is ([PetMood.Dizzy]): 1 to [MAX_DIZZINESS]. */
+        dizziness: Int = 1,
     ): List<PetStep> {
         val greeting = if (hello) greeting(mood, motion) else emptyList()
-        return if (motion) greeting + awake(mood, walk(mood, from, reach, random)) else greeting
+        return if (motion) greeting + awake(mood, walk(mood, from, reach, random), dizziness) else greeting
     }
 
     /**
@@ -266,11 +277,12 @@ object PetAnimation {
 
     /**
      * What each mood does on its own for a few seconds: blinks, a [walk] and a hop, breaths, slow blinks and a stroll,
-     * bites.
+     * bites, spiral eyes spinning as [dizziness] has them.
      */
     private fun awake(
         mood: PetMood,
         walk: List<PetStep>,
+        dizziness: Int,
     ): List<PetStep> =
         when (mood) {
             PetMood.Happy -> {
@@ -308,26 +320,32 @@ object PetAnimation {
             }
 
             PetMood.Dizzy -> {
-                steps(PetFrame.Dizzy to 1_500) + sway(3)
+                steps(PetFrame.Dizzy to 1_500) +
+                    when (dizziness.coerceIn(1, MAX_DIZZINESS)) {
+                        1 -> spin(7, 400, sway = false)
+                        2 -> spin(10, 350, sway = true)
+                        else -> spin(14, 250, sway = true)
+                    }
             }
         }
 
-    /**
-     * Dizzy, it sways [times] to one side and the other, slowly, its eyes rolling and the stars circling. Ends turned
-     * the other way, not on the still frame.
-     */
-    private fun sway(times: Int): List<PetStep> =
-        List(times) {
-            listOf(
-                PetStep(PetFrame.DizzyOther, SWAY_MILLIS),
-                PetStep(PetFrame.Dizzy, SWAY_MILLIS, turned = true),
-                PetStep(PetFrame.DizzyOther, SWAY_MILLIS, turned = true),
-                PetStep(PetFrame.Dizzy, SWAY_MILLIS),
-            )
-        }.flatten().dropLast(1)
+    /** Dizzy from a little (1) to very (this): the busier the last half hour was, the more. */
+    const val MAX_DIZZINESS: Int = 3
 
-    /** Swaying is slow: dizzy, not shaking. */
-    private const val SWAY_MILLIS: Long = 500
+    /** The spiral eyes' four turns, the first of them the dizzy pet's still frame. */
+    private val SPIN = listOf(PetFrame.Dizzy, PetFrame.DizzyQuarter, PetFrame.DizzyHalf, PetFrame.DizzyThreeQuarters)
+
+    /**
+     * Dizzy, its spiral eyes turn [quarters] quarter turns, [millis] each, the stars circling; with [sway] it leans to
+     * one side for two of them and to the other for the next two. Starts a quarter on from the still frame; [quarters]
+     * that aren't whole turns end elsewhere too.
+     */
+    private fun spin(
+        quarters: Int,
+        millis: Long,
+        sway: Boolean,
+    ): List<PetStep> =
+        List(quarters) { i -> PetStep(SPIN[(i + 1) % SPIN.size], millis, turned = sway && (i / 2) % 2 == 1) }
 
     /**
      * [bites] bolts eaten: it takes the bolt by its side to its cheek, then into its mouth, and chews slowly once it

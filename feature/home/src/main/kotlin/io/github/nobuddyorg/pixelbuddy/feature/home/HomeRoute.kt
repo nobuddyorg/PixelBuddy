@@ -752,8 +752,8 @@ fun HomeRoute(
                             modifier = Modifier.widthIn(min = iconSize),
                             lane = lane,
                             paused = paused,
-                            // Opt-in, under the overcast sky of a busy half hour; it clears with the sky (#94).
-                            dizzy = world?.let(pet::dizzyIn) == true && worldState?.overcast == true,
+                            // Opt-in, after a busy half hour; better bit by bit as the phone rests (#94).
+                            dizziness = if (world?.let(pet::dizzyIn) == true) worldState?.dizziness ?: 0 else 0,
                         )
                     }
                 } else {

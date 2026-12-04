@@ -62,9 +62,10 @@ class TimeLimitsTest {
     ) = LimitState(Duration.ofMinutes(usedMinutes), Duration.ofMinutes(limitMinutes))
 
     @Test
-    fun `the icon is marked from half the limit on, red in the last quarter, greyed at the limit`() {
-        assertFalse(state(19).shown)
-        assertTrue(state(20).shown)
+    fun `the last quarter is near the limit, used up at it, and what is left drains with the time`() {
+        assertEquals(1f, state(0).left)
+        assertEquals(0.5f, state(20).left)
+        assertEquals(0f, state(60).left)
         assertFalse(state(29).low)
         assertTrue(state(30).low)
         assertFalse(state(39).reached)

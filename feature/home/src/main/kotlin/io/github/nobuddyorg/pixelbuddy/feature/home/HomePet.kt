@@ -93,15 +93,18 @@ internal fun LivePixelPet(
     modifier: Modifier = Modifier,
     lane: (Int) -> Int = { 0 },
     paused: Boolean = false,
-    /** Under the overcast sky of a busy half hour, where it may be dizzy (opt-in, [PetSettings.dizzyIn]). */
-    dizzy: Boolean = false,
+    /**
+     * How dizzy it is after a busy half hour, where it may be (opt-in, [PetSettings.dizzyIn]): 0 not at all to
+     * [PetAnimation.MAX_DIZZINESS].
+     */
+    dizziness: Int = 0,
 ) {
     val time by now
     val battery by rememberBatteryState()
     // Only while it can show: the motion sensor isn't read behind something on home.
     val shakes by rememberShakes(enabled = pet.angryWhenShaken && !paused)
     HomePet(
-        mood = PetMoods.of(time.toLocalTime(), battery, world, dizzy),
+        mood = PetMoods.of(time.toLocalTime(), battery, world, dizzy = dizziness > 0),
         colors = pet.skin.petColors(),
         name = pet.displayName,
         still = !rememberMotionAllowed(),
@@ -110,6 +113,7 @@ internal fun LivePixelPet(
         spot = PetSpot.pixels,
         paused = paused,
         shakes = shakes,
+        dizziness = dizziness,
     )
 }
 
@@ -159,6 +163,8 @@ internal fun HomePet(
      * shouting a few comic words, one after the other ([PetAnimation.angry]), then goes on in its mood.
      */
     shakes: Int = 0,
+    /** While it is dizzy ([PetMood.Dizzy]), how much: 1 a little to [PetAnimation.MAX_DIZZINESS]. */
+    dizziness: Int = 1,
     onFrame: (PetFrame) -> Unit = {},
     onPause: () -> Unit = {},
 ) {
@@ -194,7 +200,7 @@ internal fun HomePet(
     // What the last layout found room for; not state, the script reads it as it starts.
     val room = remember { PetRoom() }
     val running = !paused && LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(mood, still, taps, cares, shakes, lifecycle, running) {
+    LaunchedEffect(mood, dizziness, still, taps, cares, shakes, lifecycle, running) {
         frame = PetAnimation.rest(mood)
         mirrored = false
         hello = false
@@ -223,10 +229,28 @@ internal fun HomePet(
                     val care = caring
                     val steps =
                         when {
-                            angry -> PetAnimation.angry(motion = !still, from = from, reach = reach)
-                            care != null -> PetAnimation.care(care, mood, motion = !still, from, reach)
-                            first -> PetAnimation.script(mood, greet, motion = !still, from = from, reach = reach)
-                            else -> PetAnimation.idle(mood, from, reach)
+                            angry -> {
+                                PetAnimation.angry(motion = !still, from = from, reach = reach)
+                            }
+
+                            care != null -> {
+                                PetAnimation.care(care, mood, motion = !still, from, reach)
+                            }
+
+                            first -> {
+                                PetAnimation.script(
+                                    mood,
+                                    greet,
+                                    motion = !still,
+                                    from = from,
+                                    reach = reach,
+                                    dizziness = dizziness,
+                                )
+                            }
+
+                            else -> {
+                                PetAnimation.idle(mood, from, reach, dizziness = dizziness)
+                            }
                         }
                     var stomps = 0
                     for (step in steps) {
@@ -277,7 +301,12 @@ internal fun HomePet(
     }
     val description =
         if (name == null) stringResource(R.string.home_pet_unnamed) else stringResource(R.string.home_pet_named, name)
-    val moodText = if (shout) stringResource(R.string.home_pet_angry) else stringResource(mood.description)
+    val moodText =
+        when {
+            shout -> stringResource(R.string.home_pet_angry)
+            mood == PetMood.Dizzy -> stringResource(dizzyDescription(dizziness))
+            else -> stringResource(mood.description)
+        }
     val careLabel = stringResource(R.string.home_pet_care)
     val careActions =
         PetCare.entries.map { care ->
@@ -438,6 +467,14 @@ private val PetMood.description: Int
             PetMood.Charging -> R.string.home_pet_charging
             PetMood.Dizzy -> R.string.home_pet_dizzy
         }
+
+/** What TalkBack says the dizzy pet is, by how dizzy it is. */
+private fun dizzyDescription(dizziness: Int): Int =
+    when {
+        dizziness <= 1 -> R.string.home_pet_dizzy_little
+        dizziness >= PetAnimation.MAX_DIZZINESS -> R.string.home_pet_dizzy_very
+        else -> R.string.home_pet_dizzy
+    }
 
 /**
  * The pixel speech bubble of a hello, like the alphabet rail's: dark, a light frame and a hard shadow, its point down
