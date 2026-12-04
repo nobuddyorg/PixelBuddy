@@ -122,7 +122,8 @@ then grant the access in Android's settings.
   newest one's title and text, which you can open or dismiss. It also notes whether Android shows a notification as
   silent, to leave those out if you choose.
 - With media controls on, home shows the playing track (title, artist, album art) while home is visible and sends
-  play/pause/skip to that player when you tap them. With only the media controls on, no notification is read.
+  play/pause/skip to that player when you tap them. Like Android's own media controls, it shows only players that
+  have a media notification; with only the media controls on, nothing else of any notification is read.
 - With the pixel world's *Notifications add clouds* (Settings → Pixel world), home also counts the notifications that
   have a dot, only while the dots are on, to add clouds to the sky; only the number is used and it isn't kept.
 - Notifications and track details are held in memory only while they are shown (and a track you swiped aside, while

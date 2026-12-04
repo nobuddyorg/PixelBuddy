@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.session.MediaSession
 import android.os.Looper
 import android.provider.Settings
 import android.service.notification.NotificationListenerService.Ranking
@@ -31,6 +32,7 @@ import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
@@ -113,7 +115,7 @@ class NotificationServiceTest {
     }
 
     @Test
-    fun `with only the media controls on, no notification is read (#161)`() {
+    fun `with only the media controls on, no notification is read for dots (#161)`() {
         useNotifications(NotificationSettings(media = true))
         val service = controller.create().get()
         val shadow = shadowOf(service)
@@ -126,6 +128,50 @@ class NotificationServiceTest {
         service.onNotificationPosted(service.activeNotifications.first { it.key == key }, null)
 
         assertTrue(NotificationService.active.value.isEmpty())
+    }
+
+    @Test
+    fun `with the media controls on, it knows which media sessions have a media notification`() {
+        useNotifications(NotificationSettings(media = true))
+        val session = MediaSession(app, "music")
+        val other = MediaSession(app, "podcast")
+        try {
+            val service = controller.create().get()
+            val shadow = shadowOf(service)
+            shadow.addActiveNotification("org.example.chat", 1, notification("Ada", "Hi!"))
+            shadow.addActiveNotification(
+                "org.example.music",
+                2,
+                notification("Chiptune") { setStyle(Notification.MediaStyle().setMediaSession(session.sessionToken)) },
+            )
+            service.onListenerConnected()
+            idleUntil { NotificationService.mediaSessions.value != null }
+            assertEquals(setOf(session.sessionToken), NotificationService.mediaSessions.value)
+
+            val key =
+                shadow.addActiveNotification(
+                    "org.example.podcast",
+                    3,
+                    notification("Episode 12") {
+                        setStyle(Notification.MediaStyle().setMediaSession(other.sessionToken))
+                    },
+                )
+            val posted = service.activeNotifications.first { it.key == key }
+            service.onNotificationPosted(posted, null)
+            assertEquals(setOf(session.sessionToken, other.sessionToken), NotificationService.mediaSessions.value)
+
+            service.onNotificationRemoved(posted, null)
+            assertEquals(setOf(session.sessionToken), NotificationService.mediaSessions.value)
+            // Still no dots: the chat isn't read.
+            assertTrue(NotificationService.active.value.isEmpty())
+
+            useNotifications(NotificationSettings(media = false, dots = true))
+            idleUntil { NotificationService.mediaSessions.value == null }
+            assertNull(NotificationService.mediaSessions.value)
+        } finally {
+            session.release()
+            other.release()
+        }
     }
 
     @Test

@@ -8,10 +8,12 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.session.MediaSession
 import android.os.Build
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import androidx.core.os.BundleCompat
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotifications
 import kotlinx.coroutines.CoroutineScope
@@ -40,7 +42,7 @@ class NotificationService : NotificationListenerService() {
     /**
      * The notifications that may get a dot, by key, with their content intents; in memory only. Kept up to date from
      * each callback's own notification (#161): no full re-read for every update. Empty while the dots are off, so
-     * with only the media controls on no notification is read at all.
+     * with only the media controls on nothing but each notification's media session is read.
      */
     private var entries: Map<String, Entry> = emptyMap()
 
@@ -49,6 +51,15 @@ class NotificationService : NotificationListenerService() {
 
     /** Whether the dots are on, as the settings say; only then are notifications read (#161). */
     private var dots = false
+
+    /**
+     * The media sessions with a media notification, by notification key; in memory only. Only while the media
+     * controls are on, and only the session of each is read, nothing else of the notification.
+     */
+    private var mediaEntries: Map<String, MediaSession.Token> = emptyMap()
+
+    /** Whether the media controls are on, as the settings say; only then are media notifications read. */
+    private var media = false
 
     private class Entry(
         val notification: AppNotification,
@@ -68,6 +79,15 @@ class NotificationService : NotificationListenerService() {
                     dots = on
                     // Read all once when the dots come on; dropped when they go.
                     if (on) readAll() else forget()
+                }
+        }
+        scope.launch {
+            appContainer.settings.notifications
+                .map { it.media }
+                .distinctUntilChanged()
+                .collect { on ->
+                    media = on
+                    if (on) readMedia() else forgetMedia()
                 }
         }
         // Not needed any more once no feature uses it: let go, so nothing keeps listening.
@@ -92,7 +112,9 @@ class NotificationService : NotificationListenerService() {
         sbn: StatusBarNotification?,
         rankingMap: RankingMap?,
     ) {
-        if (!listening() || sbn == null) return
+        if (sbn == null) return
+        if (listeningForMedia()) mediaPosted(sbn)
+        if (!listening()) return
         rankingMap?.let { ranking = it }
         if (sbn.mayShowBadge()) {
             entries = entries + (sbn.key to sbn.toEntry())
@@ -111,7 +133,12 @@ class NotificationService : NotificationListenerService() {
         sbn: StatusBarNotification?,
         rankingMap: RankingMap?,
     ) {
-        if (!listening() || sbn == null) return
+        if (sbn == null) return
+        if (listeningForMedia() && sbn.key in mediaEntries) {
+            mediaEntries = mediaEntries - sbn.key
+            publishMedia()
+        }
+        if (!listening()) return
         rankingMap?.let { ranking = it }
         if (sbn.key !in entries) return
         entries = entries - sbn.key
@@ -125,6 +152,49 @@ class NotificationService : NotificationListenerService() {
     }
 
     private fun listening() = dots && current?.get() === this
+
+    private fun listeningForMedia() = media && current?.get() === this
+
+    /** A media notification posted, updated, or no longer one: only its session is read. */
+    private fun mediaPosted(sbn: StatusBarNotification) {
+        val token = sbn.mediaSession()
+        if (token == mediaEntries[sbn.key]) return
+        mediaEntries = if (token != null) mediaEntries + (sbn.key to token) else mediaEntries - sbn.key
+        publishMedia()
+    }
+
+    /** Every media notification, read once: when the media controls come on. */
+    private fun readMedia() {
+        if (current?.get() !== this) return
+        val notifications =
+            try {
+                activeNotifications.orEmpty().toList()
+            } catch (_: SecurityException) {
+                emptyList()
+            }
+        mediaEntries =
+            notifications
+                .mapNotNull { sbn -> sbn.mediaSession()?.let { sbn.key to it } }
+                .toMap()
+        publishMedia()
+    }
+
+    private fun forgetMedia() {
+        mediaEntries = emptyMap()
+        mediaState.value = null
+    }
+
+    private fun publishMedia() {
+        mediaState.value = mediaEntries.values.toSet()
+    }
+
+    /** The session a media notification shows (MediaStyle's), as Android's own media controls take it. */
+    private fun StatusBarNotification.mediaSession(): MediaSession.Token? =
+        BundleCompat.getParcelable(
+            notification.extras,
+            Notification.EXTRA_MEDIA_SESSION,
+            MediaSession.Token::class.java,
+        )
 
     /** Every active notification, read once: when the dots come on. */
     private fun readAll() {
@@ -231,7 +301,9 @@ class NotificationService : NotificationListenerService() {
         if (current?.get() === this) {
             current = null
             dots = false
+            media = false
             forget()
+            forgetMedia()
             connectedState.value = false
         }
     }
@@ -241,6 +313,13 @@ class NotificationService : NotificationListenerService() {
         private var current: WeakReference<NotificationService>? = null
         private val connectedState = MutableStateFlow(false)
         private val activeState = MutableStateFlow(emptyList<AppNotification>())
+        private val mediaState = MutableStateFlow<Set<MediaSession.Token>?>(null)
+
+        /**
+         * The media sessions that have a media notification now, as Android's own media controls show them; null
+         * while not known: the listener isn't connected or the media controls are off.
+         */
+        val mediaSessions: StateFlow<Set<MediaSession.Token>?> = mediaState.asStateFlow()
 
         override val connected: StateFlow<Boolean> = connectedState.asStateFlow()
         override val active: StateFlow<List<AppNotification>> = activeState.asStateFlow()

@@ -17,21 +17,35 @@ import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaPlayback
 import io.github.nobuddyorg.pixelbuddy.core.data.media.NowPlaying
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import java.time.Duration
 
 /**
  * The playing media (#25) through the media sessions Android lets a granted notification listener see. Listens
  * only while [nowPlaying] is collected (home visible); nothing is stored. The controls act on a session through
  * [playerOf].
+ *
+ * Like Android's own media controls, only sessions with a media notification show ([mediaNotifications]): an app
+ * may keep a session active, even "playing", without anything to hear or control, e.g. a muted video in a feed.
  */
 class MediaSessions internal constructor(
     context: Context,
+    /**
+     * The sessions that have a media notification now; null while that isn't known (the listener isn't connected
+     * yet), then every session counts, rather than the controls missing.
+     */
+    private val mediaNotifications: StateFlow<Set<MediaSession.Token>?>,
     private val playerOf: (MediaController) -> Player,
 ) : MediaPlayback {
-    constructor(context: Context) : this(context, { it.transportControls.asPlayer() })
+    constructor(context: Context) : this(
+        context,
+        NotificationService.mediaSessions,
+        { it.transportControls.asPlayer() },
+    )
 
     private val manager = context.getSystemService(MediaSessionManager::class.java)
     private val listener = ComponentName(context, NotificationService::class.java)
@@ -47,11 +61,17 @@ class MediaSessions internal constructor(
     private var dismissal: MediaDismissal? = null
 
     /**
-     * When home first saw a session paused, for players that don't say when they paused (#104); kept while it stays
-     * paused and home stays visible. Away from home a resume and a new pause go unseen, so home coming back counts
-     * afresh: shown a bit longer rather than gone at once. Only touched on the main thread.
+     * When home first saw a session paused, and where: for players that don't say when they paused (#104), and for
+     * ones that tell the same pause again with a new time. Kept while it stays paused, also while home is away, so an
+     * old pause doesn't come back each time home does. Away from home a resume and a new pause go unseen; the new
+     * pause is told by its other position, and counts afresh. Only touched on the main thread.
      */
-    private val firstSeenPaused = mutableMapOf<MediaSession.Token, Long>()
+    private val firstSeenPaused = mutableMapOf<MediaSession.Token, SeenPaused>()
+
+    private data class SeenPaused(
+        val since: Long,
+        val position: Long,
+    )
 
     /** Picks again and sends the result while [nowPlaying] is collected. */
     private var refresh: () -> Unit = {}
@@ -111,12 +131,12 @@ class MediaSessions internal constructor(
                 // No notification access (yet): nothing to show.
                 trySend(null)
             }
+            // A media notification that comes or goes shows or hides its session; once the sessions are watched.
+            launch { mediaNotifications.collect { update() } }
             awaitClose {
                 manager.removeOnActiveSessionsChangedListener(sessionsChanged)
                 watched.forEach { (controller, callback) -> controller.unregisterCallback(callback) }
                 main.removeCallbacksAndMessages(pauseTimer)
-                // Away from home a new pause can't be told from the old one (#104).
-                firstSeenPaused.clear()
                 shown = null
                 refresh = {}
             }
@@ -130,8 +150,8 @@ class MediaSessions internal constructor(
 
     /**
      * The first session that plays, else the first one paused less than [PAUSED_TIMEOUT] before [now] (#104), so it
-     * can still be resumed. Stopped, failed and empty sessions never show, nor ones without a title; nothing shows
-     * while the controls are hidden (#103).
+     * can still be resumed. Stopped, failed and empty sessions never show, nor ones without a title or without a
+     * media notification; nothing shows while the controls are hidden (#103).
      */
     private fun pick(
         controllers: List<MediaController>,
@@ -140,7 +160,9 @@ class MediaSessions internal constructor(
     ): Pick {
         // Each session's state read once.
         val states = controllers.associateWith { it.playbackState }
-        val candidates = controllers.filter { metadataOf[it]?.title() != null }
+        val notified = mediaNotifications.value
+        val candidates =
+            controllers.filter { metadataOf[it]?.title() != null && (notified == null || it.sessionToken in notified) }
         val paused = candidates.filter { states[it]?.state == PlaybackState.STATE_PAUSED }
         firstSeenPaused.keys.retainAll(paused.map { it.sessionToken }.toSet())
         val pauseEnds = paused.associateWith { it.pausedSince(states[it], now) + PAUSED_TIMEOUT.toMillis() }
@@ -156,15 +178,20 @@ class MediaSessions internal constructor(
 
     /**
      * When this session paused, on the clock its state is timed with ([SystemClock.elapsedRealtime]): the state's
-     * update time. A player that leaves it out (0) or uses another clock (later than [now]) counts from when home
-     * first saw it paused (since home came back, see [firstSeenPaused]).
+     * update time, the first time home sees this pause. A player that leaves it out (0) or uses another clock (later
+     * than [now]) counts from when home first saw it paused. The same pause told again later, at the same position,
+     * keeps its first time, so it doesn't show anew (see [firstSeenPaused]).
      */
     private fun MediaController.pausedSince(
         state: PlaybackState?,
         now: Long,
-    ): Long =
-        state?.lastPositionUpdateTime?.takeIf { it in 1..now }
-            ?: firstSeenPaused.getOrPut(sessionToken) { now }
+    ): Long {
+        val position = state?.position ?: PlaybackState.PLAYBACK_POSITION_UNKNOWN
+        firstSeenPaused[sessionToken]?.takeIf { it.position == position }?.let { return it.since }
+        val since = state?.lastPositionUpdateTime?.takeIf { it in 1..now } ?: now
+        firstSeenPaused[sessionToken] = SeenPaused(since, position)
+        return since
+    }
 
     private fun MediaController.nowPlaying(): NowPlaying? = nowPlaying(this, metadata, playbackState)
 
