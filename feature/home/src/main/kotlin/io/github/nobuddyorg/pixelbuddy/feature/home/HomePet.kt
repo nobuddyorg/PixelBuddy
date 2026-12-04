@@ -218,10 +218,11 @@ internal fun HomePet(
                     spot.intValue = from
                     bubbleBack = room.pastMiddle(from * pixel)
                     val reach = if (room.walks) room.pixels else 0
+                    val care = caring
                     val steps =
                         when {
                             angry -> PetAnimation.angry(motion = !still, from = from, reach = reach)
-                            caring != null -> PetAnimation.care(caring, mood, motion = !still, from, reach)
+                            care != null -> PetAnimation.care(care, mood, motion = !still, from, reach)
                             first -> PetAnimation.script(mood, greet, motion = !still, from = from, reach = reach)
                             else -> PetAnimation.idle(mood, from, reach)
                         }
