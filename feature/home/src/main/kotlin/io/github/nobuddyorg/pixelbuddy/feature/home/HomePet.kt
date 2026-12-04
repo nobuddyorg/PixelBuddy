@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
@@ -60,6 +61,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSide
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSkin
 import io.github.nobuddyorg.pixelbuddy.core.data.world.WorldMood
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetAnimation
@@ -91,7 +93,7 @@ internal fun LivePixelPet(
     now: State<ZonedDateTime>,
     world: WorldMood?,
     modifier: Modifier = Modifier,
-    lane: (Int) -> Int = { 0 },
+    lane: (Int) -> PetLane.Span = { PetLane.Span(0, 0) },
     paused: Boolean = false,
     /**
      * How dizzy it is after a busy half hour, where it may be (opt-in, [PetSettings.dizzyIn]): 0 not at all to
@@ -110,6 +112,8 @@ internal fun LivePixelPet(
         still = !rememberMotionAllowed(),
         modifier = modifier,
         lane = lane,
+        fromEnd = pet.side == PetSide.End,
+        size = pet.size.dp.dp,
         spot = PetSpot.pixels,
         paused = paused,
         shakes = shakes,
@@ -118,7 +122,7 @@ internal fun LivePixelPet(
 }
 
 /**
- * Where the pet on home stands, in its own pixels from the start of its lane (#94): in memory while PixelBuddy runs,
+ * Where the pet on home stands, in its own pixels from its side of its lane (#94): in memory while PixelBuddy runs,
  * so it walks on from there after Home or an app, never stored.
  */
 internal object PetSpot {
@@ -139,10 +143,12 @@ internal fun PetSkin.petColors(): PetColors = PetColors(body, shade)
  * last picture. TalkBack reads the pet with its name and mood, can say hello and has the cares as actions of their
  * own. [onFrame] tells tests each frame as it shows, [onPause] each rest as it starts.
  *
- * In its script it may walk along its [lane]: given the room it has from where it is placed, how many pixels of it the
- * lane takes, read while laying out (none by default); see [PetAnimation.walk] and [PetLane]. It faces the way it
- * walks and moves a whole pixel of its own a step; its [spot] is read while placing it only, so a step moves it and
- * recomposes nothing. A hello's bubble grows towards the middle of the row, so it stays on screen wherever it stands.
+ * In its script it may walk along its [lane]: given the row it is placed in, where in it the lane is, read while
+ * laying out (none by default); see [PetAnimation.walk] and [PetLane]. It stands at the lane's start, or at its end
+ * [fromEnd], facing the middle, and walks from there. It faces the way it walks and moves a whole pixel of its own a
+ * step; its [spot] is read while placing it only, so a step moves it and recomposes nothing, nor does a dizzy wobble.
+ * It is [size] wide and high, in whole pixels of its own. A hello's bubble grows towards the middle of the row, so it
+ * stays on screen wherever it stands.
  */
 @Composable
 internal fun HomePet(
@@ -151,7 +157,9 @@ internal fun HomePet(
     name: String?,
     still: Boolean,
     modifier: Modifier = Modifier,
-    lane: (Int) -> Int = { 0 },
+    lane: (Int) -> PetLane.Span = { PetLane.Span(0, 0) },
+    fromEnd: Boolean = false,
+    size: Dp = PetSize,
     spot: MutableIntState = remember { mutableIntStateOf(0) },
     /**
      * Something covers home (#166): the search's pull, a menu, a dialog, the pause before an app. Like the sky, it rests
@@ -170,7 +178,10 @@ internal fun HomePet(
 ) {
     // Read while drawing only: a new frame redraws the pet's own layer, nothing recomposes.
     var frame by remember { mutableStateOf(PetAnimation.rest(mood)) }
-    var mirrored by remember { mutableStateOf(false) }
+    // Facing the middle of the row at rest.
+    var mirrored by remember { mutableStateOf(fromEnd) }
+    // A dizzy wobble's lean, in its own pixels; read while placing only.
+    var shift by remember { mutableIntStateOf(0) }
     var hello by remember { mutableStateOf(false) }
     var shout by remember { mutableStateOf(false) }
     var heart by remember { mutableStateOf(false) }
@@ -196,13 +207,14 @@ internal fun HomePet(
     val report by rememberUpdatedState(onFrame)
     val reportPause by rememberUpdatedState(onPause)
     val rtl by rememberUpdatedState(LocalLayoutDirection.current == LayoutDirection.Rtl)
-    val pixel = LocalDensity.current.petPixel()
+    val pixel = LocalDensity.current.petPixel(size)
     // What the last layout found room for; not state, the script reads it as it starts.
     val room = remember { PetRoom() }
     val running = !paused && LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(mood, dizziness, still, taps, cares, shakes, lifecycle, running) {
+    LaunchedEffect(mood, dizziness, still, taps, cares, shakes, lifecycle, running, fromEnd) {
         frame = PetAnimation.rest(mood)
-        mirrored = false
+        mirrored = fromEnd
+        shift = 0
         hello = false
         shout = false
         heart = false
@@ -224,7 +236,7 @@ internal fun HomePet(
                 while (true) {
                     val from = spot.intValue.coerceIn(0, room.pixels)
                     spot.intValue = from
-                    bubbleBack = room.pastMiddle(from * pixel)
+                    bubbleBack = room.pastMiddle(room.at(from, fromEnd) * pixel)
                     val reach = if (room.walks) room.pixels else 0
                     val care = caring
                     val steps =
@@ -261,8 +273,10 @@ internal fun HomePet(
                             said++
                         }
                         if (step.move != 0) spot.intValue = (spot.intValue + step.move).coerceIn(0, room.pixels)
-                        // The picture looks right; walking left on screen, it is turned around.
-                        mirrored = if (step.move != 0) (step.move < 0) != rtl else step.turned
+                        // The picture looks right; walking left on screen, it is turned around. From the end, its steps
+                        // and the way it looks are the other way round.
+                        mirrored = if (step.move != 0) (step.move < 0) != (rtl != fromEnd) else step.turned != fromEnd
+                        shift = step.shift
                         frame = step.frame
                         hello = step.hello
                         shout = step.shout
@@ -271,7 +285,8 @@ internal fun HomePet(
                         delay(step.millis)
                     }
                     frame = PetAnimation.rest(mood)
-                    mirrored = false
+                    mirrored = fromEnd
+                    shift = 0
                     hello = false
                     shout = false
                     heart = false
@@ -292,7 +307,8 @@ internal fun HomePet(
                 }
             } finally {
                 frame = PetAnimation.rest(mood)
-                mirrored = false
+                mirrored = fromEnd
+                shift = 0
                 hello = false
                 shout = false
                 heart = false
@@ -322,15 +338,23 @@ internal fun HomePet(
             modifier
                 .layout { measurable, constraints ->
                     val pet = measurable.measure(constraints)
-                    val width = if (constraints.hasBoundedWidth) lane(constraints.maxWidth) else 0
-                    room.pixels = PetLane.room(width, pet.width, pixel)
-                    room.walks = PetLane.walks(width, pet.width)
+                    // The row: where the pet may stand goes in its lane, at the lane's start or its end.
+                    val row = if (constraints.hasBoundedWidth) constraints.maxWidth else 0
+                    val span = if (row > 0) lane(row) else PetLane.Span(0, 0)
+                    room.pixels = PetLane.room(span.width, pet.width, pixel)
+                    room.walks = PetLane.walks(span.width, pet.width)
                     room.pet = pet.width
+                    val stand = pet.width + room.pixels * pixel
+                    room.offset =
+                        (if (fromEnd) span.end - stand else span.start).coerceAtMost(row - stand).coerceAtLeast(0)
                     // The middle of the row it stands in, about.
-                    room.middle = if (width > 0) constraints.maxWidth / 2 else Int.MAX_VALUE
-                    // As wide as where it may stand, so the pet is always inside and gets its taps.
-                    layout((pet.width + room.pixels * pixel).coerceAtMost(constraints.maxWidth), pet.height) {
-                        pet.placeRelative(spot.intValue.coerceIn(0, room.pixels) * pixel, 0)
+                    room.middle = if (span.width > 0) row / 2 else Int.MAX_VALUE
+                    // Up to the end of where it may stand, so the pet is always inside and gets its taps; nothing in it
+                    // but the pet takes them.
+                    val width = if (row > 0) (room.offset + stand).coerceAtMost(row) else pet.width
+                    layout(width, pet.height) {
+                        val at = room.at(spot.intValue.coerceIn(0, room.pixels), fromEnd)
+                        pet.placeRelative(room.offset + (at + shift) * pixel, 0)
                     }
                 }.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .combinedClickable(
@@ -345,7 +369,7 @@ internal fun HomePet(
                     customActions = careActions
                 },
     ) {
-        PixelPet(frame = { frame }, colors = colors, mirrored = { mirrored })
+        PixelPet(frame = { frame }, colors = colors, mirrored = { mirrored }, size = size)
         // Asleep a hello has no heart; a care always does.
         val moodHeart = mood != PetMood.Sleepy
         if (shout || heart || (hello && (moodHeart || name != null))) {
@@ -445,15 +469,25 @@ private val PetCare.label: Int
             PetCare.Play -> R.string.home_pet_play
         }
 
-/** What the pet's last layout found room for: how far it may stand, in its own pixels, and whether it may walk. */
+/**
+ * What the pet's last layout found room for: how far it may stand, in its own pixels, whether it may walk, and how far
+ * into the row where it may stand starts.
+ */
 private class PetRoom {
     var pixels = 0
     var walks = false
     var pet = 0
+    var offset = 0
     var middle = Int.MAX_VALUE
 
-    /** Standing [x] pixels into the lane, the pet's middle is past the row's. */
-    fun pastMiddle(x: Int): Boolean = x + pet / 2 > middle
+    /** Where standing [spot] pixels from its side is, in its own pixels from the start of where it may stand. */
+    fun at(
+        spot: Int,
+        fromEnd: Boolean,
+    ): Int = if (fromEnd) pixels - spot else spot
+
+    /** Standing [x] pixels into where it may stand, the pet's middle is past the row's. */
+    fun pastMiddle(x: Int): Boolean = offset + x + pet / 2 > middle
 }
 
 /** What TalkBack says the pet is doing. */

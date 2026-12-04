@@ -832,10 +832,24 @@ data class PetSettings(
      */
     val finds: Boolean = false,
     /**
-     * After a busy half hour on the phone, the busiest sky's, it is dizzy for a while and gets better by itself as the
-     * sky clears: nothing to do, nothing that goes down. Needs the sky to react to the day. Off until chosen.
+     * After a busy half hour on the phone it is dizzy for a while, the busier the more, wobbling from side to side, and
+     * gets better by itself as the phone rests: nothing to do, nothing that goes down. Needs the sky to react to the
+     * day. Off until chosen.
      */
     val dizzy: Boolean = false,
+    /** Which side of home's bottom row it stands at, and walks from: the start (left) as always, or the end. */
+    val side: PetSide = PetSide.Start,
+    /** How big it is on home, in whole pixels of its own. */
+    val size: PetScale = PetScale.Normal,
+    /** Raised (positive) or lowered (negative) from where it stands, in dp, [MIN_LIFT] to [MAX_LIFT]. */
+    val liftDp: Int = 0,
+    /**
+     * Where its lane on home's bottom row starts and ends, in dp from the row's start and from its end, up to
+     * [MAX_EDGE]: it never walks past them. Null for the usual: the side margin at its own side and a little before
+     * "▲ Search" at the other.
+     */
+    val startEdgeDp: Int? = null,
+    val endEdgeDp: Int? = null,
 ) {
     /** Shows on home: on, and the pixel world it lives in too. */
     fun shownIn(world: WorldSettings): Boolean = enabled && world.enabled
@@ -849,12 +863,61 @@ data class PetSettings(
     /** The [name] as shown, cleaned like an app's own (#99), also one from a file (#21); null for none. */
     val displayName: String? get() = clean(name)
 
+    /** [liftDp] as home uses it, also one out of range from a file. */
+    val lift: Int get() = liftDp.coerceIn(MIN_LIFT, MAX_LIFT)
+
+    /** [startEdgeDp] as home uses it; null for the usual. */
+    val startEdge: Int? get() = startEdgeDp?.coerceIn(0, MAX_EDGE)
+
+    /** [endEdgeDp] as home uses it; null for the usual. */
+    val endEdge: Int? get() = endEdgeDp?.coerceIn(0, MAX_EDGE)
+
+    /** Whether any of where it stands and how big it is was changed. */
+    val placed: Boolean
+        get() =
+            side != PetSide.Start || size != PetScale.Normal || liftDp != 0 || startEdgeDp != null ||
+                endEdgeDp != null
+
+    /** Where it stands and how big it is, back to the usual. */
+    fun withUsualPlace(): PetSettings =
+        copy(side = PetSide.Start, size = PetScale.Normal, liftDp = 0, startEdgeDp = null, endEdgeDp = null)
+
     companion object {
         /** Longer names are cut: the bubble shows the name on one line, above the pet. */
         const val MAX_NAME: Int = 12
 
+        /** How far it can be lowered and raised, dp: a little into the bottom margin, or up to about its own height. */
+        const val MIN_LIFT: Int = -16
+        const val MAX_LIFT: Int = 48
+
+        /** The steps it is raised or lowered in, dp. */
+        const val LIFT_STEP: Int = 2
+
+        /** How far in from the row's ends its lane's edges can be set, dp. */
+        const val MAX_EDGE: Int = 240
+
+        /** The steps the edges are set in, dp. */
+        const val EDGE_STEP: Int = 4
+
         fun clean(name: String): String? = cleanName(name, MAX_NAME)
     }
+}
+
+/** Which side of home's bottom row the pet stands at (#94): its start, left to right, or its end. Stored by name. */
+@Serializable
+enum class PetSide {
+    Start,
+    End,
+}
+
+/** How big the pet is on home (#94), [dp] wide and high, in whole pixels of its own. Stored by name. */
+@Serializable
+enum class PetScale(
+    val dp: Int,
+) {
+    Small(36),
+    Normal(48),
+    Large(72),
 }
 
 /** The pet's colours, ARGB: its [body] and a lighter [shade] for the belly and the ears. Stored by name. */

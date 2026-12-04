@@ -28,6 +28,31 @@ class PetLaneTest {
     }
 
     @Test
+    fun `its span is the usual lane from its side, mirrored at the end`() {
+        // A 1000 px row, 80 px margins, the label 300 px in its middle: free from 80 to 330 and from 670 to 920.
+        assertEquals(PetLane.Span(80, 250), PetLane.span(row = 1_000, margin = 80, label = 300, gap = 20))
+        val atEnd = PetLane.span(row = 1_000, margin = 80, label = 300, gap = 20, fromEnd = true)
+        assertEquals(PetLane.Span(670, 250), atEnd)
+        assertEquals(920, atEnd.end)
+        // Without Search, the whole row up to the other margin, from either side.
+        listOf(false, true).forEach { fromEnd ->
+            assertEquals(PetLane.Span(80, 840), PetLane.span(1_000, 80, null, 20, fromEnd))
+        }
+    }
+
+    @Test
+    fun `edges set by hand replace the usual ends, also across the label`() {
+        // Its own start, the usual far end before the label.
+        assertEquals(PetLane.Span(20, 310), PetLane.span(1_000, 80, 300, 20, startEdge = 20))
+        // From the start right across the row.
+        assertEquals(PetLane.Span(0, 1_000), PetLane.span(1_000, 80, 300, 20, startEdge = 0, endEdge = 0))
+        // At the end: the edge at the end replaces the margin there.
+        assertEquals(PetLane.Span(670, 300), PetLane.span(1_000, 80, 300, 20, fromEnd = true, endEdge = 30))
+        // Edges that cross leave no room: never less than nothing.
+        assertEquals(0, PetLane.span(1_000, 80, 300, 20, startEdge = 700, endEdge = 400).width)
+    }
+
+    @Test
     fun `a lane is never less than nothing`() {
         assertEquals(0, PetLane.width(row = 300, margin = 80, label = 280, gap = 20))
         assertEquals(0, PetLane.width(row = 100, margin = 80, label = null, gap = 20))

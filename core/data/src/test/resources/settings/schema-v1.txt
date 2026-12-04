@@ -277,3 +277,13 @@ PetSettings.angryWhenShaken: Boolean
 WorldSettings.week: Boolean
 PetSettings.finds: Boolean
 PetSettings.dizzy: Boolean
+PetSettings.side: PetSide
+PetSide.Start
+PetSide.End
+PetSettings.size: PetScale
+PetScale.Small
+PetScale.Normal
+PetScale.Large
+PetSettings.liftDp: Int
+PetSettings.startEdgeDp: Int?
+PetSettings.endEdgeDp: Int?

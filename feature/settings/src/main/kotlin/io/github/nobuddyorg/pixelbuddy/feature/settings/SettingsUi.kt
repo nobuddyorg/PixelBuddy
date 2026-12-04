@@ -397,11 +397,12 @@ internal fun ExactValueRow(
     onSet: (Int) -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
+    /** What it shows for the [value]; while it isn't [exact], e.g. "Automatic" where home has no single value. */
+    valueText: String = "$value $unit",
 ) {
     val accent = PixelBuddyTheme.style.accent
     // The step home shows now; an automatic value may lie between two of them.
     val index = values.indices.minBy { abs(values[it] - value) }
-    val valueText = "$value $unit"
     val state = if (exact) valueText else "$valueText, $auto"
     val set: (Int) -> Unit = { step -> onSet(values[step.coerceIn(values.indices)]) }
     Column(modifier.padding(vertical = 4.dp)) {

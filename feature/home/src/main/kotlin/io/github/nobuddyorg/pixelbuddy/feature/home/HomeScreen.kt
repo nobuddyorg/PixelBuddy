@@ -85,6 +85,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -262,10 +263,11 @@ fun HomeScreen(
     /** The day on the sky (#101); null leaves the sky as the moving sky draws it. */
     skyHabit: SkyHabit? = null,
     /**
-     * The pixel pet (#94); null for none. It gets its lane along the row (#94): given the room from its spot, how much
-     * of it is free to walk on, read while laying out.
+     * The pixel pet (#94); null for none. It gets its lane along the row (#94): given the row's width, where in it the
+     * lane is, read while laying out. [petPlace] says where the user wants it.
      */
-    pet: (@Composable (lane: (Int) -> Int, paused: Boolean) -> Unit)? = null,
+    pet: (@Composable (lane: (Int) -> PetLane.Span, paused: Boolean) -> Unit)? = null,
+    petPlace: PetPlace = PetPlace(),
     /** Opens "Your day" (#101); null: a tap on empty sky does what it always did. */
     onSkyTap: (() -> Unit)? = null,
 ) {
@@ -484,9 +486,13 @@ fun HomeScreen(
     val petLabel = petLabelWidth(gestures.showsSearchButton)
     val petMargin = with(density) { layout.sideMargin.roundToPx() }
     val petGap = with(density) { PetLane.GAP.roundToPx() }
-    val petLane: (Int) -> Int =
-        remember(petLabel, petMargin, petGap) {
-            { space -> PetLane.width(space + petMargin, petMargin, petLabel, petGap) }
+    val petStartEdge = petPlace.startEdge?.let { with(density) { it.roundToPx() } }
+    val petEndEdge = petPlace.endEdge?.let { with(density) { it.roundToPx() } }
+    val petLane: (Int) -> PetLane.Span =
+        remember(petLabel, petMargin, petGap, petPlace.fromEnd, petStartEdge, petEndEdge) {
+            { row ->
+                PetLane.span(row, petMargin, petLabel, petGap, petPlace.fromEnd, petStartEdge, petEndEdge)
+            }
         }
 
     val hiddenKeys = remember(home.hidden) { home.hidden.mapTo(HashSet()) { it.app.key } }
@@ -830,12 +836,13 @@ fun HomeScreen(
                                 // "▲ Search" stays centred where it is. Without the button, the row is as high as the
                                 // pet.
                                 if (pet != null && view == Rail.FAVORITES && !reordering) {
-                                    // Across the row, so the pet can walk in it; only the pet itself takes taps.
+                                    // Across the row, so the pet can walk in its lane; only the pet itself takes
+                                    // taps. Raised or lowered as chosen, without moving the row.
                                     Box(
                                         Modifier
                                             .align(Alignment.BottomStart)
                                             .fillMaxWidth()
-                                            .padding(start = layout.sideMargin),
+                                            .offset { IntOffset(0, -petPlace.lift.roundToPx()) },
                                     ) {
                                         // Still while something covers home, like the sky (#166).
                                         pet(petLane, pulling || menuRow != null || renaming != null || covered)

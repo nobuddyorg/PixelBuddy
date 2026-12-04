@@ -95,7 +95,13 @@ internal fun WorldPage(
         MovingSkySection(settings.appearance, settings.weather.enabled) { edit ->
             update { it.copy(appearance = it.appearance.copy(movingSky = edit(it.appearance.movingSky))) }
         }
-        PetSection(settings.pet, dayOffered = usageAccess != null, reacts = world.reacts, shelf = shelf) { edit ->
+        PetSection(
+            settings.pet,
+            dayOffered = usageAccess != null,
+            reacts = world.reacts,
+            shelf = shelf,
+            onOpenPlace = { onAction(SettingsAction.Navigate(SettingsPage.PetPlace)) },
+        ) { edit ->
             update { it.copy(pet = edit(it.pet)) }
         }
         if (usageAccess == null) return@Column

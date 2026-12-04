@@ -9,7 +9,8 @@ import kotlin.random.Random
  * a bubble with an angry word, while [heart] a bubble with only a heart, in any mood (a care, [PetCare]). As it shows,
  * the pet steps [move] of its own pixels towards the end of its row (towards the start if negative) and faces that
  * way. Standing, [turned] shows the picture mirrored: looking the other way, or
- * turned over in its sleep.
+ * turned over in its sleep. [shift] leans it that many of its own pixels towards the row's end (the start if
+ * negative) for this step only, without leaving its spot: the dizzy pet wobbling.
  */
 data class PetStep(
     val frame: PetFrame,
@@ -19,6 +20,7 @@ data class PetStep(
     val turned: Boolean = false,
     val shout: Boolean = false,
     val heart: Boolean = false,
+    val shift: Int = 0,
 )
 
 /**
@@ -71,8 +73,9 @@ object PetAnimation {
      * A little something for [mood] after a [pause], as [random] picks: awake a blink, a look around, a hop, or now
      * and then ([WALK_CHANCE]) a little [walk] from [from] in its lane of [reach]; resting a slow blink, a breath or
      * now and then a short stroll; tired a slow blink; snacking a few bites; asleep a breath, now and then turning
-     * over or a sleepy peek; dizzy its eyes spin, a little dizzy slowly and in place, more dizzy faster and swaying
-     * ([dizziness], 1 to [MAX_DIZZINESS]). Never a walk asleep, tired, snacking or dizzy. Each ends on something
+     * over or a sleepy peek; dizzy it wobbles from side to side, unsteadily, its spiral eyes turning: the dizzier
+     * ([dizziness], 1 to [MAX_DIZZINESS]), the further and the faster ([wobble]). Never a walk asleep, tired, snacking
+     * or dizzy. Each ends on something
      * other than the still frame, so the pause after it is the only still time.
      */
     fun idle(
@@ -115,14 +118,7 @@ object PetAnimation {
             }
 
             PetMood.Dizzy -> {
-                when (dizziness.coerceIn(1, MAX_DIZZINESS)) {
-                    // A little dizzy: the eyes spin once, slowly, in place; now and then a sway.
-                    1 -> if (pick == 0) spin(6, 400, sway = true) else spin(3, 400, sway = false)
-
-                    2 -> spin(if (pick == 0) 10 else 6, 350, sway = true)
-
-                    else -> spin(if (pick == 0) 14 else 10, 250, sway = true)
-                }
+                wobble(dizziness, swings = if (pick == 0) 4 else 2, random)
             }
 
             PetMood.Sleepy -> {
@@ -221,7 +217,7 @@ object PetAnimation {
         dizziness: Int = 1,
     ): List<PetStep> {
         val greeting = if (hello) greeting(mood, motion) else emptyList()
-        return if (motion) greeting + awake(mood, walk(mood, from, reach, random), dizziness) else greeting
+        return if (motion) greeting + awake(mood, walk(mood, from, reach, random), dizziness, random) else greeting
     }
 
     /**
@@ -277,12 +273,13 @@ object PetAnimation {
 
     /**
      * What each mood does on its own for a few seconds: blinks, a [walk] and a hop, breaths, slow blinks and a stroll,
-     * bites, spiral eyes spinning as [dizziness] has them.
+     * bites, a dizzy wobble as [dizziness] has it.
      */
     private fun awake(
         mood: PetMood,
         walk: List<PetStep>,
         dizziness: Int,
+        random: Random,
     ): List<PetStep> =
         when (mood) {
             PetMood.Happy -> {
@@ -320,32 +317,55 @@ object PetAnimation {
             }
 
             PetMood.Dizzy -> {
-                steps(PetFrame.Dizzy to 1_500) +
-                    when (dizziness.coerceIn(1, MAX_DIZZINESS)) {
-                        1 -> spin(7, 400, sway = false)
-                        2 -> spin(10, 350, sway = true)
-                        else -> spin(14, 250, sway = true)
-                    }
+                steps(PetFrame.Dizzy to 1_500) + wobble(dizziness, swings = 5, random)
             }
         }
 
     /** Dizzy from a little (1) to very (this): the busier the last half hour was, the more. */
     const val MAX_DIZZINESS: Int = 3
 
+    /** How much a [wobble]'s steps differ from their pace, either way: what makes it unsteady. */
+    private const val WOBBLE_JITTER = 0.35
+
     /** The spiral eyes' four turns, the first of them the dizzy pet's still frame. */
     private val SPIN = listOf(PetFrame.Dizzy, PetFrame.DizzyQuarter, PetFrame.DizzyHalf, PetFrame.DizzyThreeQuarters)
 
     /**
-     * Dizzy, its spiral eyes turn [quarters] quarter turns, [millis] each, the stars circling; with [sway] it leans to
-     * one side for two of them and to the other for the next two. Starts a quarter on from the still frame; [quarters]
-     * that aren't whole turns end elsewhere too.
+     * Dizzy, it wobbles from side to side on the spot, unsteadily: [swings] swings, each to a side and back, as far as
+     * [random] picks up to [dizziness] of its own pixels, one pixel a step, each step a little quicker or slower than
+     * the last; a little dizzy it barely sways, very dizzy it sways further and faster ([wobblePace]). It leans the
+     * way it tips, its spiral eyes turning a quarter each step, and ends upright, on the spot it stood on.
      */
-    private fun spin(
-        quarters: Int,
-        millis: Long,
-        sway: Boolean,
-    ): List<PetStep> =
-        List(quarters) { i -> PetStep(SPIN[(i + 1) % SPIN.size], millis, turned = sway && (i / 2) % 2 == 1) }
+    fun wobble(
+        dizziness: Int,
+        swings: Int,
+        random: Random = Random.Default,
+    ): List<PetStep> {
+        val level = dizziness.coerceIn(1, MAX_DIZZINESS)
+        val pace = wobblePace(level)
+        val shifts = mutableListOf<Int>()
+        var side = if (random.nextBoolean()) 1 else -1
+        repeat(swings.coerceAtLeast(1)) {
+            val far = side * random.nextInt(1, level + 1)
+            (1..abs(far)).forEach { shifts += it * side }
+            (abs(far) - 1 downTo 0).forEach { shifts += it * side }
+            side = -side
+        }
+        // Not on its still frame at the end: the pause after it is the only still time.
+        if (shifts.size % SPIN.size == 0) shifts += 0
+        return shifts.mapIndexed { i, shift ->
+            val wobbly = (pace * random.nextDouble(1 - WOBBLE_JITTER, 1 + WOBBLE_JITTER)).toLong()
+            PetStep(SPIN[(i + 1) % SPIN.size], wobbly.coerceAtLeast(MIN_STEP_MILLIS), turned = shift < 0, shift = shift)
+        }
+    }
+
+    /** How long a step of the dizzy [wobble] takes on average, by how dizzy it is: the dizzier, the quicker. */
+    fun wobblePace(dizziness: Int): Long =
+        when (dizziness.coerceIn(1, MAX_DIZZINESS)) {
+            1 -> 380
+            2 -> 290
+            else -> 210
+        }
 
     /**
      * [bites] bolts eaten: it takes the bolt by its side to its cheek, then into its mouth, and chews slowly once it

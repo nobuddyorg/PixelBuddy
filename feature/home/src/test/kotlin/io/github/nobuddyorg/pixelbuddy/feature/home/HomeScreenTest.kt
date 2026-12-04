@@ -132,6 +132,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkySeason
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyTime
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyWeather
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.petPixel
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import io.github.nobuddyorg.pixelbuddy.core.weather.HttpGet
 import io.github.nobuddyorg.pixelbuddy.core.weather.OpenMeteoClient
@@ -254,7 +255,9 @@ class HomeScreenTest {
     private var skyState by mutableStateOf<MovingSkyState?>(null)
 
     /** Replaces the pixel pet while home shows, like turning it on in the settings (#94). */
-    private var petSlot by mutableStateOf<(@Composable ((Int) -> Int, Boolean) -> Unit)?>(null)
+    private var placeSlot by mutableStateOf(PetPlace())
+
+    private var petSlot by mutableStateOf<(@Composable ((Int) -> PetLane.Span, Boolean) -> Unit)?>(null)
 
     /** Replaces the rail's letter size while home shows, like a new size in the settings. */
     private var railSp by mutableStateOf<Float?>(null)
@@ -285,9 +288,10 @@ class HomeScreenTest {
         railOnlyLettersWithApps: Boolean = false,
         mostUsed: List<LauncherApp>? = null,
         skyHabit: SkyHabit? = null,
-        pet: (@Composable ((Int) -> Int, Boolean) -> Unit)? = null,
+        pet: (@Composable ((Int) -> PetLane.Span, Boolean) -> Unit)? = null,
         onSkyTap: (() -> Unit)? = null,
         direction: LayoutDirection? = null,
+        petPlace: PetPlace? = null,
     ) = compose.setContent {
         val view = LocalView.current
         SideEffect { composeView = view }
@@ -336,6 +340,7 @@ class HomeScreenTest {
                     mostUsed = mostUsed,
                     skyHabit = skyHabit,
                     pet = pet ?: petSlot,
+                    petPlace = petPlace ?: placeSlot,
                     onSkyTap = onSkyTap,
                     rail =
                         RailOptions(
@@ -4462,9 +4467,9 @@ class HomeScreenTest {
     private fun pet(
         mood: PetMood = PetMood.Happy,
         skin: PetSkin = PetSkin.Ember,
-    ): @Composable ((Int) -> Int, Boolean) -> Unit =
-        { _, paused ->
-            HomePet(mood, skin.petColors(), "Pixel", still = true, paused = paused)
+    ): @Composable ((Int) -> PetLane.Span, Boolean) -> Unit =
+        { lane, paused ->
+            HomePet(mood, skin.petColors(), "Pixel", still = true, lane = lane, paused = paused)
         }
 
     private fun petNode() = compose.onNodeWithContentDescription("Pixel, your pixel pet")
@@ -4524,7 +4529,10 @@ class HomeScreenTest {
     private val petSpot = mutableIntStateOf(0)
 
     /** A pet that walks in the lane home gives it, standing [from] its pixels in. */
-    private fun walkingPet(from: Int = 0): @Composable ((Int) -> Int, Boolean) -> Unit {
+    private fun walkingPet(
+        from: Int = 0,
+        fromEnd: Boolean = false,
+    ): @Composable ((Int) -> PetLane.Span, Boolean) -> Unit {
         petSpot.intValue = from
         return { lane, paused ->
             HomePet(
@@ -4533,6 +4541,7 @@ class HomeScreenTest {
                 "Pixel",
                 still = false,
                 lane = lane,
+                fromEnd = fromEnd,
                 spot = petSpot,
                 paused = paused,
             )
@@ -4587,6 +4596,66 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `placed at the end it walks after Search up to the margin`() {
+        compose.mainClock.autoAdvance = false
+        show(favorites = favorites, pet = walkingPet(fromEnd = true), petPlace = PetPlace(fromEnd = true))
+        compose.mainClock.advanceTimeByFrame()
+        val label = compose.onNodeWithText("▲ SEARCH", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+
+        val first = petNode().fetchSemanticsNode().boundsInRoot
+        assertTrue(first.left > label.right && first.right <= screen.right, "$first, $label")
+
+        compose.mainClock.advanceTimeBy(8_000)
+
+        val after = petNode().fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            after.left < first.left && after.left >= label.right + 8 * compose.density.density - 0.5f,
+            "$after, $first, $label",
+        )
+    }
+
+    @Test
+    fun `raised or lowered as chosen, it stays where it stands along the row`() {
+        show(favorites = favorites, pet = pet())
+        val usual = petNode().fetchSemanticsNode().boundsInRoot
+
+        placeSlot = PetPlace(lift = 8.dp)
+        val raised = petNode().fetchSemanticsNode().boundsInRoot
+        placeSlot = PetPlace(lift = (-4).dp)
+        val lowered = petNode().fetchSemanticsNode().boundsInRoot
+
+        val dp = compose.density.density
+        assertEquals(usual.bottom - 8 * dp, raised.bottom, 0.5f)
+        assertEquals(usual.bottom + 4 * dp, lowered.bottom, 0.5f)
+        assertEquals(usual.left, raised.left, 0.5f)
+    }
+
+    @Test
+    fun `edges set by hand let it walk only between them`() {
+        compose.mainClock.autoAdvance = false
+        val dp = compose.density.density
+        show(favorites = favorites, pet = walkingPet(from = 10_000), gestures = Gestures(searchButton = false))
+        compose.mainClock.advanceTimeByFrame()
+
+        fun bounds(place: PetPlace) =
+            run {
+                Snapshot.withMutableSnapshot { placeSlot = place }
+                compose.mainClock.advanceTimeByFrame()
+                petNode().fetchSemanticsNode().boundsInRoot
+            }
+        // As usual first, standing at the far end of its lane.
+        val usual = bounds(PetPlace())
+        // There: as far from the row's end as the edge says, in whole pixels of its own.
+        val forty = bounds(PetPlace(endEdge = 40.dp))
+        val eighty = bounds(PetPlace(endEdge = 80.dp))
+        assertEquals(40 * dp, forty.right - eighty.right, compose.density.petPixel().toFloat(), "$usual $forty $eighty")
+        // At its start: right at the edge.
+        petSpot.intValue = 0
+        assertEquals(60 * dp, bounds(PetPlace(startEdge = 60.dp, endEdge = 80.dp)).left, 1f)
+    }
+
+    @Test
     fun `screenshot the pet on a walk, facing left`() {
         compose.mainClock.autoAdvance = false
         show(favorites = favorites, pet = walkingPet(from = 10_000))
@@ -4618,7 +4687,7 @@ class HomeScreenTest {
         show(favorites = favorites)
         petSlot = { lane, paused ->
             PetFind(FindKind.Shell, lane, onPickUp = { picked++ })
-            HomePet(PetMood.Happy, PetSkin.Ember.petColors(), "Pixel", still = true, paused = paused)
+            HomePet(PetMood.Happy, PetSkin.Ember.petColors(), "Pixel", still = true, lane = lane, paused = paused)
         }
         val find = compose.onNodeWithContentDescription("Found: Shell")
         val label = compose.onNodeWithText("▲ SEARCH", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot

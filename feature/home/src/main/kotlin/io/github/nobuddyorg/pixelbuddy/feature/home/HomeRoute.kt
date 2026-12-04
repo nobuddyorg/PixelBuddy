@@ -75,6 +75,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.LaunchPauseSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LimitAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSide
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TimeLimitSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
@@ -743,7 +744,12 @@ fun HomeRoute(
                     { lane, paused ->
                         // Under the pet, so it walks over what it found.
                         if (petFinds != null && waitingFind != null) {
-                            PetFind(waitingFind, lane, onPickUp = { scope.launch { petFinds.pickUp() } })
+                            PetFind(
+                                waitingFind,
+                                lane,
+                                onPickUp = { scope.launch { petFinds.pickUp() } },
+                                fromEnd = pet.side == PetSide.End,
+                            )
                         }
                         LivePixelPet(
                             pet = pet,
@@ -759,6 +765,7 @@ fun HomeRoute(
                 } else {
                     null
                 },
+            petPlace = PetPlace.of(pet),
             onSkyTap = if (details != null) ({ dayOpen = true }) else null,
         )
         pausing?.let { launch ->

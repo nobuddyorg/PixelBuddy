@@ -202,8 +202,12 @@ CI green.
   opt-in dizzy (`PetSettings.dizzy`, offered with the usage stats, working while the sky reacts, `dizzyIn`): after a
   busy half hour its mood is `Dizzy` (after the night, before the battery), as much as `WorldState.dizziness` says
   (1 from 15 minutes in apps of the last 30, 2 from 20, 3 from 25; none in a focus, a level less after an app let go):
-  spiral eyes turning a quarter a frame, circling stars, faster and swaying the more dizzy, no walk, calm hellos and
-  cares; better bit by bit by itself as the half hour moves on, nothing read for it, kept or needed, never ill
+  spiral eyes turning a quarter a frame, circling stars, an unsteady wobble from side to side (`PetAnimation.wobble`,
+  `PetStep.shift`, on the spot), further and faster the more dizzy, no walk, calm hellos and cares;
+  better bit by bit by itself as the half hour moves on, nothing read for it, kept or needed, never ill; where it
+  stands ("Pet position and size", `PetSettings.side`/`size`/`liftDp`/`startEdgeDp`/`endEdgeDp`, all usual until set):
+  the row's start or end, small/normal/large in whole pixels, raised or lowered a few dp, and the edges of its lane
+  (`PetLane.span`, `PetPlace`), automatic until set
 - #199 week in skies, part of the pixel world (`WorldSettings.week`, off by default, offered while the sky reacts):
   each read home makes (`PhoneUse`, every 5 minutes while visible) counts once for today in `SkyWeek`, a DataStore file
   in `noBackupFilesDir` (`sky-week.json`, not exported, backed up or in a cartridge): reads per cloud level and whether

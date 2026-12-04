@@ -34,6 +34,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -51,6 +52,8 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetAnimation
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetFrame
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetMood
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetSize
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetSprites
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
@@ -477,9 +480,12 @@ class PetTest {
     private fun showWalking(
         mood: PetMood = PetMood.Happy,
         from: Int = 0,
-        lane: (Int) -> Int = { it },
+        lane: (Int) -> PetLane.Span = { PetLane.Span(0, it) },
         lifecycle: LifecycleOwner? = null,
         direction: LayoutDirection = LayoutDirection.Ltr,
+        fromEnd: Boolean = false,
+        size: Dp = PetSize,
+        dizziness: Int = 1,
     ) {
         spot.intValue = from
         shownMood = mood
@@ -496,7 +502,10 @@ class PetTest {
                         name = "Pixel",
                         still = !rememberMotionAllowed(),
                         lane = lane,
+                        fromEnd = fromEnd,
+                        size = size,
                         spot = spot,
+                        dizziness = dizziness,
                         onFrame = { frames += it },
                     )
                 }
@@ -535,7 +544,7 @@ class PetTest {
     fun `from the end of its lane it walks back, and never past either end`() {
         // Its lane ends 300 dp in; it stood further, where a wider lane once let it.
         val lane = (300 * compose.density.density).toInt()
-        showWalking(from = 10_000, lane = { lane })
+        showWalking(from = 10_000, lane = { PetLane.Span(0, lane) })
         val end = petBounds()
         assertTrue(end.right <= lane, "$end in $lane")
         assertTrue(end.right > lane - pixel, "$end in $lane")
@@ -547,8 +556,55 @@ class PetTest {
     }
 
     @Test
+    fun `at the end of its lane it stands at the end, walks towards the start, and never past either end`() {
+        val density = compose.density.density
+        val start = (40 * density).toInt()
+        val end = (340 * density).toInt()
+        showWalking(lane = { PetLane.Span(start, end - start) }, fromEnd = true)
+        val first = petBounds()
+        assertTrue(first.right <= end + 0.5f && first.right > end - pixel, "$first, $start to $end")
+
+        compose.mainClock.advanceTimeBy(8_000)
+
+        val after = petBounds()
+        assertTrue(spot.intValue >= PetAnimation.MIN_WALK, "${spot.intValue}")
+        assertEquals(first.left - spot.intValue * pixel, after.left, absoluteTolerance = 0.5f)
+        repeat(30) {
+            compose.mainClock.advanceTimeBy(2_000)
+            val now = petBounds()
+            assertTrue(now.left >= start - 0.5f && now.right <= end + 0.5f, "$now, $start to $end")
+        }
+    }
+
+    @Test
+    fun `its size is drawn in whole pixels of its own, bigger pixels for a bigger pet`() {
+        showWalking(size = 72.dp)
+        val big = petBounds()
+
+        assertEquals(compose.density.petPixel(72.dp) * PetSprites.SIZE.toFloat(), big.width, 0.5f)
+        assertTrue(compose.density.petPixel(72.dp) > compose.density.petPixel())
+    }
+
+    @Test
+    fun `dizzy it wobbles from side to side, a few pixels, and stays on its spot`() {
+        showWalking(PetMood.Dizzy, from = 5, dizziness = PetAnimation.MAX_DIZZINESS)
+        val still = petBounds().left
+        val lefts = mutableSetOf<Float>()
+        repeat(300) {
+            compose.mainClock.advanceTimeBy(50)
+            lefts += petBounds().left
+        }
+
+        assertEquals(5, spot.intValue)
+        assertTrue(lefts.size >= 3, "$lefts")
+        assertTrue(lefts.any { it < still } && lefts.any { it > still }, "$lefts from $still")
+        val far = PetAnimation.MAX_DIZZINESS * pixel + 0.5f
+        assertTrue(lefts.all { kotlin.math.abs(it - still) <= far }, "$lefts from $still")
+    }
+
+    @Test
     fun `in a lane narrower than two of it, it stays put`() {
-        showWalking(lane = { (90 * compose.density.density).toInt() })
+        showWalking(lane = { PetLane.Span(0, (90 * compose.density.density).toInt()) })
 
         compose.mainClock.advanceTimeBy(15_000)
 

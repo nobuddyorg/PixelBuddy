@@ -450,7 +450,7 @@ class PetAnimationTest {
             List(60) { PetAnimation.idle(PetMood.Dizzy, 10, 40, Random(it), dizziness) }
 
     @Test
-    fun `dizzy its spiral eyes spin where it stands, the more dizzy the faster and the more it sways`() {
+    fun `dizzy it wobbles from side to side where it stands, its spiral eyes turning, upright at the end`() {
         assertEquals(PetFrame.Dizzy, PetAnimation.rest(PetMood.Dizzy))
         (1..PetAnimation.MAX_DIZZINESS).forEach { dizziness ->
             dizzyScripts(dizziness).forEach { script ->
@@ -458,18 +458,30 @@ class PetAnimationTest {
                 assertTrue(script.sumOf { it.millis } <= PetAnimation.MAX_SCRIPT_MILLIS, "$dizziness")
                 assertTrue(script.all { it.millis >= PetAnimation.MIN_STEP_MILLIS }, "$dizziness")
                 assertTrue(script.last().frame != PetFrame.Dizzy, "$dizziness: $script")
+                // A pixel a step, never further than how dizzy it is, back where it stood at the end.
+                val shifts = listOf(0) + script.map { it.shift } + 0
+                assertTrue(shifts.zipWithNext().all { (a, b) -> kotlin.math.abs(a - b) <= 1 }, "$shifts")
+                assertTrue(shifts.all { kotlin.math.abs(it) <= dizziness }, "$dizziness: $shifts")
+                assertTrue(shifts.any { it > 0 } && shifts.any { it < 0 }, "$dizziness: $shifts")
+                // Leaning the way it tips.
+                assertTrue(script.all { it.turned == it.shift < 0 }, "$script")
             }
         }
+    }
 
-        fun pace(dizziness: Int) =
-            dizzyScripts(dizziness).flatten().filter { it.frame != PetFrame.Dizzy }.minOf { it.millis }
+    @Test
+    fun `its wobble is unsteady, and the dizzier the further and the faster`() {
+        val wobble = PetAnimation.wobble(dizziness = 3, swings = 6, random = Random(7))
+        // Not a beat: its steps take different times, and its swings go different ways and lengths.
+        assertTrue(wobble.map { it.millis }.distinct().size > wobble.size / 2, "$wobble")
+        val furthest = (1..PetAnimation.MAX_DIZZINESS).map { d -> List(30) { PetAnimation.wobble(d, 4, Random(it)) } }
+        assertEquals(listOf(1, 2, 3), furthest.map { w -> w.flatten().maxOf { kotlin.math.abs(it.shift) } })
+        assertTrue(furthest[2].any { w -> w.map { kotlin.math.abs(it.shift) }.toSet().containsAll(listOf(1, 3)) })
+        assertTrue(PetAnimation.wobblePace(1) > PetAnimation.wobblePace(2))
+        assertTrue(PetAnimation.wobblePace(2) > PetAnimation.wobblePace(3))
 
-        fun swaying(dizziness: Int) = dizzyScripts(dizziness).count { script -> script.any { it.turned } }
-        assertTrue(pace(1) > pace(2) && pace(2) > pace(3))
-        // A little dizzy, it mostly only spins its eyes; more, it always sways.
-        assertTrue(swaying(1) in 1 until 61, "${swaying(1)}")
-        assertEquals(61, swaying(2))
-        assertEquals(61, swaying(3))
+        fun average(dizziness: Int) = furthest[dizziness - 1].flatten().map { it.millis }.average()
+        assertTrue(average(1) > average(2) && average(2) > average(3))
     }
 
     @Test

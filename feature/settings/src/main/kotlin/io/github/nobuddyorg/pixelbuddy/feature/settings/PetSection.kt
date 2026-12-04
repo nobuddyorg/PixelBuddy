@@ -60,6 +60,8 @@ internal fun PetSection(
     reacts: Boolean = false,
     /** What the pet found and was picked up (#200), while finds are on and read; null otherwise. */
     shelf: List<FindKind>? = null,
+    /** Opens where it stands and how big it is ([PetPlacePage]). */
+    onOpenPlace: () -> Unit = {},
     change: ((PetSettings) -> PetSettings) -> Unit,
 ) {
     Column {
@@ -91,6 +93,12 @@ internal fun PetSection(
             stringResource(R.string.pet_name_summary),
             style = MutedStyle,
             modifier = Modifier.padding(top = 4.dp),
+        )
+        ListRow(
+            title = stringResource(R.string.pet_place),
+            subtitle = petPlaceSummary(pet),
+            onClick = onOpenPlace,
+            modifier = Modifier.padding(top = 8.dp),
         )
         ToggleRow(
             title = stringResource(R.string.pet_shake),
