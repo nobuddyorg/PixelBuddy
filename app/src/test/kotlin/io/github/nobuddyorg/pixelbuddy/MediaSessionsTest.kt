@@ -13,6 +13,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
 import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaAction
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
@@ -32,7 +33,10 @@ class MediaSessionsTest {
     private val manager = app.getSystemService(MediaSessionManager::class.java)
     private val sessions = mutableListOf<MediaSession>()
     private val recorder = RecordingPlayer()
-    private val media = MediaSessions(app) { recorder }
+
+    /** The sessions with a media notification; unknown (every session counts) unless a test says. */
+    private val notified = MutableStateFlow<Set<MediaSession.Token>?>(null)
+    private val media = MediaSessions(app, notified) { recorder }
 
     @After
     fun tearDown() {
@@ -45,9 +49,10 @@ class MediaSessionsTest {
         state: Int,
         actions: Long = 0,
         updateTime: Long = SystemClock.elapsedRealtime(),
+        position: Long = 0,
     ) = PlaybackState
         .Builder()
-        .setState(state, 0, 1f, updateTime)
+        .setState(state, position, 1f, updateTime)
         .setActions(actions)
         .build()
 
@@ -355,15 +360,84 @@ class MediaSessionsTest {
             val flow = media.nowPlaying()
 
             flow.test { assertFalse(assertNotNull(awaitItem()).playing) }
-            // Away from home: played on for 20 minutes in the player app, then paused again.
+            // Away from home: played on for 20 minutes in the player app, then paused again, further on.
             controller.changeState(state(PlaybackState.STATE_PLAYING, updateTime = 0))
             idle(Duration.ofMinutes(20))
-            controller.changeState(state(PlaybackState.STATE_PAUSED, updateTime = 0))
+            controller.changeState(
+                state(PlaybackState.STATE_PAUSED, updateTime = 0, position = Duration.ofMinutes(20).toMillis()),
+            )
 
             flow.test {
                 assertFalse(assertNotNull(awaitItem()).playing)
                 idle(Duration.ofMinutes(5))
                 assertNull(awaitItem())
+            }
+        }
+
+    @Test
+    fun `an old pause of a player that doesn't say when it paused doesn't come back each time home does`() =
+        runTest {
+            val controller = player("org.example.podcast", "Episode 12", PlaybackState.STATE_PLAYING)
+            controller.changeState(state(PlaybackState.STATE_PAUSED, updateTime = 0))
+            val flow = media.nowPlaying()
+
+            flow.test { assertFalse(assertNotNull(awaitItem()).playing) }
+            idle(Duration.ofMinutes(6))
+
+            flow.test { assertNull(awaitItem()) }
+            idle(Duration.ofHours(2))
+            flow.test { assertNull(awaitItem()) }
+        }
+
+    @Test
+    fun `the same pause told again with a new time doesn't show anew`() =
+        runTest {
+            val controller = player("org.example.music", "Chiptune", PlaybackState.STATE_PAUSED)
+            val flow = media.nowPlaying()
+
+            flow.test {
+                assertFalse(assertNotNull(awaitItem()).playing)
+                idle(Duration.ofMinutes(3))
+                // E.g. on reconnecting: the player tells its pause again, timed now.
+                controller.changeState(PlaybackState.STATE_PAUSED)
+                expectNoEvents()
+                idle(Duration.ofMinutes(2))
+                assertNull(awaitItem())
+            }
+            idle(Duration.ofHours(1))
+            controller.changeState(PlaybackState.STATE_PAUSED)
+
+            flow.test { assertNull(awaitItem()) }
+        }
+
+    @Test
+    fun `only sessions with a media notification show, like in Android's own media controls`() =
+        runTest {
+            // E.g. a muted video in a feed: a session that "plays", but no media notification.
+            val feed = player("org.example.feed", "Clip", PlaybackState.STATE_PLAYING)
+            val music = player("org.example.music", "Chiptune", PlaybackState.STATE_PAUSED)
+            notified.value = setOf(music.sessionToken)
+
+            media.nowPlaying().test {
+                assertEquals("Chiptune", assertNotNull(awaitItem()).title)
+                // The music's notification goes: so do the controls.
+                notified.value = emptySet()
+                assertNull(awaitItem())
+                notified.value = setOf(feed.sessionToken)
+                assertEquals("Clip", assertNotNull(awaitItem()).title)
+            }
+        }
+
+    @Test
+    fun `the controls don't reach a session without a media notification`() =
+        runTest {
+            player("org.example.feed", "Clip", PlaybackState.STATE_PLAYING)
+            notified.value = emptySet()
+
+            media.nowPlaying().test {
+                assertNull(awaitItem())
+                media.control(MediaAction.PlayPause)
+                assertEquals(emptyList<String>(), recorder.calls)
             }
         }
 
