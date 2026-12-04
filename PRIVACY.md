@@ -168,7 +168,7 @@ turn it on, and the pixel world's one switch hides it too. It needs no permissio
 - With *Angry when shaken* (on while the pet is), PixelBuddy reads the phone's motion sensor (accelerometer, no
   permission) only while home shows the pet, to tell when the phone is shaken. The readings are used at once and
   never kept, logged or sent.
-- Its colour and name are kept with the other settings, so they are in Android's backup and in exported settings like
+- Its colour, name, position and size are kept with the other settings, so they are in Android's backup and in exported settings like
   them. It keeps no history, counts nothing and sends nothing; only its small finds, if you choose them, are kept (see
   below).
 - **Small finds** (off by default, offered while the usage stats are there, working while the sky reacts to your day):
@@ -181,6 +181,10 @@ turn it on, and the pixel world's one switch hides it too. It needs no permissio
   file in the app's private storage, on this phone only: not in Android's backup, not in exported settings or
   cartridges, never sent. Turning finds off only hides the shelf; clearing PixelBuddy's storage or uninstalling it
   deletes it.
+- **Dizzy after a busy phone** (off by default, offered while the usage stats are there, working while the sky reacts
+  to your day): after a busy half hour (15 minutes or more in apps), the pet is dizzy and wobbles, the busier the more. It uses the
+  same read the sky already makes and nothing more: nothing is read for it, kept, counted or sent, and it gets better
+  by itself, bit by bit, once the phone is put down.
 
 ### Most used apps in the search (on by default, can be turned off)
 

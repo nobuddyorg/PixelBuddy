@@ -60,6 +60,8 @@ internal fun PetSection(
     reacts: Boolean = false,
     /** What the pet found and was picked up (#200), while finds are on and read; null otherwise. */
     shelf: List<FindKind>? = null,
+    /** Opens where it stands and how big it is ([PetPlacePage]). */
+    onOpenPlace: () -> Unit = {},
     change: ((PetSettings) -> PetSettings) -> Unit,
 ) {
     Column {
@@ -92,6 +94,12 @@ internal fun PetSection(
             style = MutedStyle,
             modifier = Modifier.padding(top = 4.dp),
         )
+        ListRow(
+            title = stringResource(R.string.pet_place),
+            subtitle = petPlaceSummary(pet),
+            onClick = onOpenPlace,
+            modifier = Modifier.padding(top = 8.dp),
+        )
         ToggleRow(
             title = stringResource(R.string.pet_shake),
             subtitle = stringResource(R.string.pet_shake_summary),
@@ -115,6 +123,16 @@ internal fun PetSection(
                 PetShelf(shelf)
                 BasicText(stringResource(R.string.pet_finds_kept), style = MutedStyle)
             }
+            // Dizzy after a busy half hour (#94): it gets better by itself, as the sky clears.
+            ToggleRow(
+                title = stringResource(R.string.pet_dizzy),
+                subtitle = stringResource(R.string.pet_dizzy_summary),
+                checked = pet.dizzy,
+                onChange = { on -> change { it.copy(dizzy = on) } },
+                on = stringResource(R.string.toggle_on),
+                off = stringResource(R.string.toggle_off),
+            )
+            if (pet.dizzy && !reacts) BasicText(stringResource(R.string.pet_dizzy_needs), style = MutedStyle)
         }
         Spacer(Modifier.height(8.dp))
         if (dayOffered) BasicText(stringResource(R.string.pet_world), style = MutedStyle)

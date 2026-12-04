@@ -37,4 +37,46 @@ class PetSettingsTest {
         // The world's one switch hides it, and keeps it on for when the world comes back (#101).
         assertFalse(PetSettings(enabled = true).shownIn(WorldSettings(enabled = false)))
     }
+
+    @Test
+    fun `where it stands and how big it is are as always until changed, and reset together`() {
+        val usual = PetSettings()
+        assertEquals(PetSide.Start, usual.side)
+        assertEquals(PetScale.Normal, usual.size)
+        assertEquals(48, usual.size.dp)
+        assertFalse(usual.placed)
+        assertNull(usual.startEdge)
+        assertNull(usual.endEdge)
+
+        val placed =
+            usual.copy(
+                side = PetSide.End,
+                size = PetScale.Large,
+                liftDp = 6,
+                startEdgeDp = 40,
+                endEdgeDp = 8,
+                name = "Mo",
+            )
+        assertTrue(placed.placed)
+        listOf(
+            usual.copy(side = PetSide.End),
+            usual.copy(size = PetScale.Small),
+            usual.copy(liftDp = -2),
+            usual.copy(startEdgeDp = 0),
+            usual.copy(endEdgeDp = 0),
+        ).forEach { assertTrue(it.placed, "$it") }
+        // Only where it stands and its size: its name stays.
+        assertEquals(usual.copy(name = "Mo"), placed.withUsualPlace())
+    }
+
+    @Test
+    fun `values out of range from a file count as the nearest`() {
+        val wild = PetSettings(liftDp = 500, startEdgeDp = -3, endEdgeDp = 9_000)
+        assertEquals(PetSettings.MAX_LIFT, wild.lift)
+        assertEquals(PetSettings.MIN_LIFT, PetSettings(liftDp = -500).lift)
+        assertEquals(0, wild.startEdge)
+        assertEquals(PetSettings.MAX_EDGE, wild.endEdge)
+        // The sizes grow in whole steps.
+        assertEquals(listOf(36, 48, 72), PetScale.entries.map { it.dp })
+    }
 }

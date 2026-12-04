@@ -154,7 +154,7 @@
         <item quantity="other">%1$d Apps mit Limit</item>
     </plurals>
     <string name="time_limits_enabled">Tägliche Zeitlimits</string>
-    <string name="time_limits_enabled_summary">Gib ausgewählten Apps eine Zeit pro Tag. Ihr Symbol auf dem Startbildschirm zeigt, wenn die Zeit knapp wird, und wird grau, sobald sie um ist.</string>
+    <string name="time_limits_enabled_summary">Gib ausgewählten Apps eine Zeit pro Tag. Ihr Symbol auf dem Startbildschirm verliert nach und nach seine Farbe, während die Zeit vergeht, und ist grau, sobald sie um ist.</string>
     <string name="time_limits_at_limit">Wenn die Zeit um ist</string>
     <string name="time_limits_at_limit_mark">Graues Symbol</string>
     <string name="time_limits_at_limit_ask">Erst fragen</string>
@@ -469,6 +469,30 @@
     <string name="pet_finds">Kleine Fundstücke</string>
     <string name="pet_finds_summary">Ab und zu hat das Haustier nach einer ruhigen Nacht bis zum Morgen etwas Kleines gefunden. Tippe es auf Home an, dann kommt es in sein Regal.</string>
     <string name="pet_finds_needs">Für Fundstücke muss der Himmel auf deinen Tag reagieren: Daran erkennt es eine ruhige Nacht.</string>
+    <string name="pet_dizzy">Schwindelig vom vielen Telefon</string>
+    <string name="pet_place">Position und Größe</string>
+    <string name="pet_place_usual">Wie üblich: unten links, normale Größe</string>
+    <string name="pet_place_intro">Wo das Haustier auf dem Startbildschirm steht und wie groß es ist. Es läuft nur zwischen seinen Rändern.</string>
+    <string name="pet_side">Steht</string>
+    <string name="pet_side_left">Links</string>
+    <string name="pet_side_right">Rechts</string>
+    <string name="pet_size">Größe</string>
+    <string name="pet_size_small">Klein</string>
+    <string name="pet_size_normal">Normal</string>
+    <string name="pet_size_large">Groß</string>
+    <string name="pet_lift">Hoch und runter</string>
+    <string name="pet_lift_summary">Hebe oder senke es um ein paar Pixel.</string>
+    <string name="pet_lift_up">%1$d dp höher</string>
+    <string name="pet_lift_down">%1$d dp tiefer</string>
+    <string name="pet_edge_left">Linker Rand</string>
+    <string name="pet_edge_right">Rechter Rand</string>
+    <string name="pet_edge_margin">Automatisch: der Seitenrand</string>
+    <string name="pet_edge_search">Automatisch: kurz vor ▲ Suchen</string>
+    <string name="pet_edges">eigene Ränder</string>
+    <string name="pet_place_search">SUCHEN</string>
+    <string name="pet_place_reset">Position und Größe zurücksetzen</string>
+    <string name="pet_dizzy_summary">Nach einer vollen halben Stunde am Telefon wird dem Haustier schwindelig und es wackelt hin und her, je voller, desto mehr. Leg das Telefon weg, dann geht es ihm von selbst nach und nach besser: nichts zu tun, nichts zu verlieren.</string>
+    <string name="pet_dizzy_needs">Dafür muss der Himmel auf deinen Tag reagieren: Daran erkennt es eine volle halbe Stunde.</string>
     <string name="pet_finds_shelf">Das Regal des Haustiers</string>
     <string name="pet_finds_empty">Noch nichts. Vielleicht bringt eine ruhige Nacht etwas.</string>
     <string name="pet_finds_kept">Bleibt nur auf diesem Telefon: keine Sicherung, kein Export, nicht in Kassetten. Fundstücke auszuschalten blendet sie nur aus. Eine unruhige Nacht findet nichts, mehr nicht.</string>
@@ -781,6 +805,7 @@
     <string name="backup_problem_unreadable">Die Einstellungen in der Datei können nicht gelesen werden.</string>
     <!-- Erweitert (#110) -->
     <string name="settings_advanced">Erweitert</string>
+    <string name="settings_pet_place">Position und Größe des Haustiers</string>
     <string name="keywords_advanced">genau, exakt, Pixel, Größe, dp, sp, Abstand, Abstände, Lücke, Rand, Farbe, Schriftfarbe, Textfarbe, Nerd</string>
     <string name="advanced_summary_off">Aus</string>
     <plurals name="advanced_summary">

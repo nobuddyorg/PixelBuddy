@@ -155,7 +155,7 @@ CI green.
   in `SettingsMenu`
 - #110 advanced settings: exact sizes, spacing and text colours, each automatic (null) until set and kept in range where
   home reads them (`Appearance.look`)
-- #97 daily time limits per app (usage access; a time bar, a grey icon, "Open anyway?")
+- #97 daily time limits per app (usage access; an icon losing its colour as the time goes, "Open anyway?")
 - #95 focus mode: chosen apps hidden, greyed out or asking first, started by hand or by weekday schedules, worked out
   from the settings and the time while home is visible (no alarms, services or permissions); the launch gate in
   `HomeRoute` asks it first, then the time limits (#97), then the pause before opening (#98)
@@ -196,7 +196,18 @@ CI green.
   while home stays resumed, a rest of 2–5 s (a delay, nothing drawn) then a little idle script per mood, again and again
   (awake a blink, a look around, a hop or about every third time a walk; asleep a breath, turning over or a peek, never
   walking), so it never stands still for long; nothing behind an app, and it stays still without animations or in
-  battery saver
+  battery saver; a long press opens its menu (`PetMenu`, also TalkBack actions of their own): a treat, petting or a ball
+  (`PetCare`, `PetAnimation.care`) plays at once like a hello and ends on a heart, calmer while it rests or is tired and
+  never waking it (asleep it peeks and purrs); with the pet, no switch of its own, nothing counted or kept, no hunger;
+  opt-in dizzy (`PetSettings.dizzy`, offered with the usage stats, working while the sky reacts, `dizzyIn`): after a
+  busy half hour its mood is `Dizzy` (after the night, before the battery), as much as `WorldState.dizziness` says
+  (1 from 15 minutes in apps of the last 30, 2 from 20, 3 from 25; none in a focus, a level less after an app let go):
+  spiral eyes turning a quarter a frame, circling stars, an unsteady wobble from side to side (`PetAnimation.wobble`,
+  `PetStep.shift`, on the spot), further and faster the more dizzy, no walk, calm hellos and cares;
+  better bit by bit by itself as the half hour moves on, nothing read for it, kept or needed, never ill; where it
+  stands ("Pet position and size", `PetSettings.side`/`size`/`liftDp`/`startEdgeDp`/`endEdgeDp`, all usual until set):
+  the row's start or end, small/normal/large in whole pixels, raised or lowered a few dp, and the edges of its lane
+  (`PetLane.span`, `PetPlace`), automatic until set
 - #199 week in skies, part of the pixel world (`WorldSettings.week`, off by default, offered while the sky reacts):
   each read home makes (`PhoneUse`, every 5 minutes while visible) counts once for today in `SkyWeek`, a DataStore file
   in `noBackupFilesDir` (`sky-week.json`, not exported, backed up or in a cartridge): reads per cloud level and whether

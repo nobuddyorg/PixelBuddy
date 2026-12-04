@@ -181,4 +181,25 @@ class CalmWorldTest {
             CalmWorld.queryFrom(Instant.parse("2026-10-24T23:30:00Z"), berlin),
         )
     }
+
+    @Test
+    fun `dizziness grows with the last half hour in apps and goes down bit by bit as it calms`() {
+        assertEquals(0, state(lately(minutes(14))).dizziness)
+        assertEquals(1, state(lately(minutes(15))).dizziness)
+        assertEquals(2, state(lately(minutes(20))).dizziness)
+        assertEquals(3, state(lately(minutes(25))).dizziness)
+        assertEquals(3, state(lately(minutes(30))).dizziness)
+        // 28 minutes in apps, put down 8, 13 and 18 minutes ago: 22, 17 and 12 of them in the last half hour.
+        assertEquals(2, state(use(minutes(36) to minutes(28))).dizziness)
+        assertEquals(1, state(use(minutes(41) to minutes(28))).dizziness)
+        assertEquals(0, state(use(minutes(46) to minutes(28))).dizziness)
+    }
+
+    @Test
+    fun `only time in apps makes it dizzy - a focus stops it, an app let go makes it a level less`() {
+        assertEquals(0, state(use(unlocks = List(20) { seconds(it * 60L) }), notifications = 30).dizziness)
+        assertEquals(0, state(lately(minutes(28)), focus = true).dizziness)
+        assertEquals(2, state(lately(minutes(28)), mindfulAt = ago(minutes(5))).dizziness)
+        assertEquals(0, state(null).dizziness)
+    }
 }

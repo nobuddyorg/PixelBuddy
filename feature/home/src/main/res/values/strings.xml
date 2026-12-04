@@ -246,7 +246,14 @@
     <string name="home_pet_resting">Resting</string>
     <string name="home_pet_tired">Tired, the battery is low</string>
     <string name="home_pet_charging">Snacking while the phone charges</string>
+    <string name="home_pet_dizzy_little">A little dizzy from the busy phone, better as you put it down</string>
+    <string name="home_pet_dizzy">Dizzy from the busy phone, better bit by bit as you put it down</string>
+    <string name="home_pet_dizzy_very">Very dizzy from the busy phone, better bit by bit as you put it down</string>
     <string name="home_pet_hello">Say hello</string>
+    <string name="home_pet_care">Care for it</string>
+    <string name="home_pet_feed">Give a treat</string>
+    <string name="home_pet_pet">Pet</string>
+    <string name="home_pet_play">Play ball</string>
     <string name="home_pet_find">Found: %1$s</string>
     <string name="home_pet_find_pick">pick up</string>
     <string name="home_pet_angry">Angry, you shook it</string>

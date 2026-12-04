@@ -12,10 +12,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -41,8 +38,6 @@ import io.github.nobuddyorg.pixelbuddy.core.data.usage.todayTicks
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import java.time.Duration
-import kotlin.math.ceil
-import kotlin.math.roundToInt
 
 /**
  * What home knows about the daily limits (#97): where each app with one stands today, and whether the usage access
@@ -92,64 +87,34 @@ internal fun rememberLimits(
 }
 
 /**
- * A thin time bar inside the bottom of an app's icon (#97), drained like the battery's HP bar as the day's time goes:
- * light while there is time, red in the last quarter, an empty dark track once it is up. Within the icon's plate,
- * clear of its rounded corners, so the outline around it (#93) and the dot on its corner (#92) stay as they are. Whole
- * pixels and plain rectangles; it draws over the content and changes no layout.
+ * The icon fading with the day's time (#97): its colour drains smoothly as the limit is used, from full colour while
+ * the app wasn't used today to grey once the time is up ([IconFade]). No bar and nothing see-through: only the colour,
+ * on the icon alone, not its row, so its name stays readable and the outline (#93) and the dot (#92) keep theirs.
  */
-internal fun Modifier.timeLeftBar(state: LimitState): Modifier =
-    drawWithContent {
-        drawContent()
-        val (track, fill) = TimeBar.rects(size, state.left)
-        drawRect(TrackColor, track.topLeft, track.size)
-        fill?.let { drawRect(if (state.low) PixelBuddyColors.HpLow else PixelBuddyColors.Text, it.topLeft, it.size) }
-    }
-
-/** The rectangles of a [timeLeftBar]. Pure, so the shape is tested without drawing. */
-internal object TimeBar {
-    /**
-     * For an icon of [size] with [left] of its time (1 to 0): the dark track, three sixteenths of the icon in from
-     * each side and an eighth up from the bottom, above the plate's rounded corners, and the fill inside it, at least a
-     * pixel while any time is left, none once it is up. In whole pixels.
-     */
-    fun rects(
-        size: Size,
-        left: Float,
-    ): Pair<Rect, Rect?> {
-        val side = size.minDimension
-        val inset = (side * 3 / 16).roundToInt().toFloat()
-        val bottom = (side / 8).roundToInt().toFloat()
-        val height = (side / 12).roundToInt().coerceAtLeast(3).toFloat()
-        val border = (height / 5).roundToInt().coerceAtLeast(1).toFloat()
-        val track = Rect(Offset(inset, size.height - bottom - height), Size(size.width - 2 * inset, height))
-        val inner = track.width - 2 * border
-        val width = ceil(inner * left.coerceIn(0f, 1f))
-        val fill =
-            if (width <= 0f || inner <= 0f) {
-                null
-            } else {
-                Rect(Offset(track.left + border, track.top + border), Size(width, height - 2 * border))
-            }
-        return track to fill
-    }
-}
-
-/**
- * The icon greyed out (#97): no colour and half see-through, so an app whose time is up looks put away. On the icon
- * alone, not its row, so its name stays readable.
- */
-internal fun Modifier.greyedOut(): Modifier =
+internal fun Modifier.fadedBy(state: LimitState): Modifier =
     drawWithCache {
         val layer =
             obtainGraphicsLayer().apply {
-                colorFilter = Greyscale
-                alpha = GREYED_ALPHA
+                colorFilter =
+                    ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(IconFade.saturation(state)) })
             }
         onDrawWithContent {
             layer.record { this@onDrawWithContent.drawContent() }
             drawLayer(layer)
         }
     }
+
+/** How much colour an icon with a limit keeps (#97). Pure, so it is tested without drawing. */
+internal object IconFade {
+    /**
+     * The icon's saturation for [state]: what is [LimitState.left] of the time, 1 (full colour, nothing used) to 0
+     * (grey, the time is up), in between all the way, so it drains a little with each minute.
+     */
+    fun saturation(state: LimitState): Float = state.left
+
+    /** Whether the icon is drawn faded at all: not while nothing of its time is used, so most icons stay as they are. */
+    fun fades(state: LimitState): Boolean = state.left < 1f
+}
 
 /** A short duration: "8 min", "2 h", "1 h 30 min"; whole minutes, down unless [roundUp]. */
 @Composable
@@ -168,13 +133,13 @@ internal fun durationText(
 }
 
 /**
- * What TalkBack says about an app's limit (#97), while its icon shows it: "8 min of 30 min left today", or that the
- * daily limit is reached. What is left is rounded up, so it never says nothing is left while something is.
+ * What TalkBack says about an app's limit (#97), while its icon fades with it: "8 min of 30 min left today", or that
+ * the daily limit is reached. What is left is rounded up, so it never says nothing is left while something is.
  */
 @Composable
 internal fun limitDescription(state: LimitState): String? =
     when {
-        !state.shown -> {
+        !IconFade.fades(state) -> {
             null
         }
 
@@ -247,7 +212,3 @@ internal fun LimitDialog(
         }
     }
 }
-
-private val TrackColor = PixelBuddyColors.Shadow.copy(alpha = 0.85f)
-private val Greyscale = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
-private const val GREYED_ALPHA = 0.5f

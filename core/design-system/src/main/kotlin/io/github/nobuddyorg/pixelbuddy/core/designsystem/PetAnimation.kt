@@ -6,9 +6,11 @@ import kotlin.random.Random
 
 /**
  * One frame of a pet's script and how long it shows; while [hello], the bubble above the pet shows too, while [shout]
- * a bubble with an angry word. As it shows, the pet steps [move] of its own pixels towards the end of its row (towards
- * the start if negative) and faces that way. Standing, [turned] shows the picture mirrored: looking the other way, or
- * turned over in its sleep.
+ * a bubble with an angry word, while [heart] a bubble with only a heart, in any mood (a care, [PetCare]). As it shows,
+ * the pet steps [move] of its own pixels towards the end of its row (towards the start if negative) and faces that
+ * way. Standing, [turned] shows the picture mirrored: looking the other way, or
+ * turned over in its sleep. [shift] leans it that many of its own pixels towards the row's end (the start if
+ * negative) for this step only, without leaving its spot: the dizzy pet wobbling.
  */
 data class PetStep(
     val frame: PetFrame,
@@ -17,7 +19,19 @@ data class PetStep(
     val move: Int = 0,
     val turned: Boolean = false,
     val shout: Boolean = false,
+    val heart: Boolean = false,
+    val shift: Int = 0,
 )
+
+/**
+ * What a long press on the pet can do for it (#94): give it a treat, pet it or play ball with it. Only ever a little
+ * joy: nothing is counted or kept, and nothing goes down when it is never done.
+ */
+enum class PetCare {
+    Feed,
+    Pet,
+    Play,
+}
 
 /**
  * How the pet moves (#94): short scripts that end. One plays when home shows, when the mood changes and after a tap
@@ -43,6 +57,7 @@ object PetAnimation {
             PetMood.Resting -> PetFrame.Drowsy
             PetMood.Tired -> PetFrame.Tired
             PetMood.Charging -> PetFrame.Charging
+            PetMood.Dizzy -> PetFrame.Dizzy
         }
 
     /** The shortest rest between two scripts. */
@@ -58,14 +73,17 @@ object PetAnimation {
      * A little something for [mood] after a [pause], as [random] picks: awake a blink, a look around, a hop, or now
      * and then ([WALK_CHANCE]) a little [walk] from [from] in its lane of [reach]; resting a slow blink, a breath or
      * now and then a short stroll; tired a slow blink; snacking a few bites; asleep a breath, now and then turning
-     * over or a sleepy peek. Never a walk asleep, tired or snacking. Each ends on something other than the still
-     * frame, so the pause after it is the only still time.
+     * over or a sleepy peek; dizzy it wobbles from side to side, unsteadily, its spiral eyes turning: the dizzier
+     * ([dizziness], 1 to [MAX_DIZZINESS]), the further and the faster ([wobble]). Never a walk asleep, tired, snacking
+     * or dizzy. Each ends on something
+     * other than the still frame, so the pause after it is the only still time.
      */
     fun idle(
         mood: PetMood,
         from: Int = 0,
         reach: Int = 0,
         random: Random = Random.Default,
+        dizziness: Int = 1,
     ): List<PetStep> {
         val walk = if (random.nextInt(WALK_CHANCE) == 0) walk(mood, from, reach, random) else emptyList()
         if (walk.isNotEmpty()) return walk
@@ -97,6 +115,10 @@ object PetAnimation {
 
             PetMood.Charging -> {
                 snacking(2)
+            }
+
+            PetMood.Dizzy -> {
+                wobble(dizziness, swings = if (pick == 0) 4 else 2, random)
             }
 
             PetMood.Sleepy -> {
@@ -191,9 +213,11 @@ object PetAnimation {
         from: Int = 0,
         reach: Int = 0,
         random: Random = Random.Default,
+        /** How dizzy, while it is ([PetMood.Dizzy]): 1 to [MAX_DIZZINESS]. */
+        dizziness: Int = 1,
     ): List<PetStep> {
         val greeting = if (hello) greeting(mood, motion) else emptyList()
-        return if (motion) greeting + awake(mood, walk(mood, from, reach, random)) else greeting
+        return if (motion) greeting + awake(mood, walk(mood, from, reach, random), dizziness, random) else greeting
     }
 
     /**
@@ -249,11 +273,13 @@ object PetAnimation {
 
     /**
      * What each mood does on its own for a few seconds: blinks, a [walk] and a hop, breaths, slow blinks and a stroll,
-     * bites.
+     * bites, a dizzy wobble as [dizziness] has it.
      */
     private fun awake(
         mood: PetMood,
         walk: List<PetStep>,
+        dizziness: Int,
+        random: Random,
     ): List<PetStep> =
         when (mood) {
             PetMood.Happy -> {
@@ -289,6 +315,56 @@ object PetAnimation {
             PetMood.Charging -> {
                 snacking(3)
             }
+
+            PetMood.Dizzy -> {
+                steps(PetFrame.Dizzy to 1_500) + wobble(dizziness, swings = 5, random)
+            }
+        }
+
+    /** Dizzy from a little (1) to very (this): the busier the last half hour was, the more. */
+    const val MAX_DIZZINESS: Int = 3
+
+    /** How much a [wobble]'s steps differ from their pace, either way: what makes it unsteady. */
+    private const val WOBBLE_JITTER = 0.35
+
+    /** The spiral eyes' four turns, the first of them the dizzy pet's still frame. */
+    private val SPIN = listOf(PetFrame.Dizzy, PetFrame.DizzyQuarter, PetFrame.DizzyHalf, PetFrame.DizzyThreeQuarters)
+
+    /**
+     * Dizzy, it wobbles from side to side on the spot, unsteadily: [swings] swings, each to a side and back, as far as
+     * [random] picks up to [dizziness] of its own pixels, one pixel a step, each step a little quicker or slower than
+     * the last; a little dizzy it barely sways, very dizzy it sways further and faster ([wobblePace]). It leans the
+     * way it tips, its spiral eyes turning a quarter each step, and ends upright, on the spot it stood on.
+     */
+    fun wobble(
+        dizziness: Int,
+        swings: Int,
+        random: Random = Random.Default,
+    ): List<PetStep> {
+        val level = dizziness.coerceIn(1, MAX_DIZZINESS)
+        val pace = wobblePace(level)
+        val shifts = mutableListOf<Int>()
+        var side = if (random.nextBoolean()) 1 else -1
+        repeat(swings.coerceAtLeast(1)) {
+            val far = side * random.nextInt(1, level + 1)
+            (1..abs(far)).forEach { shifts += it * side }
+            (abs(far) - 1 downTo 0).forEach { shifts += it * side }
+            side = -side
+        }
+        // Not on its still frame at the end: the pause after it is the only still time.
+        if (shifts.size % SPIN.size == 0) shifts += 0
+        return shifts.mapIndexed { i, shift ->
+            val wobbly = (pace * random.nextDouble(1 - WOBBLE_JITTER, 1 + WOBBLE_JITTER)).toLong()
+            PetStep(SPIN[(i + 1) % SPIN.size], wobbly.coerceAtLeast(MIN_STEP_MILLIS), turned = shift < 0, shift = shift)
+        }
+    }
+
+    /** How long a step of the dizzy [wobble] takes on average, by how dizzy it is: the dizzier, the quicker. */
+    fun wobblePace(dizziness: Int): Long =
+        when (dizziness.coerceIn(1, MAX_DIZZINESS)) {
+            1 -> 380
+            2 -> 290
+            else -> 210
         }
 
     /**
@@ -308,6 +384,87 @@ object PetAnimation {
                 PetFrame.ChewOther to 450,
             )
         return List(bites) { bite }.reduce { all, next -> all + steps(PetFrame.Charging to 700) + next }
+    }
+
+    /**
+     * What plays for [care] in [mood]; each ends on a heart in a bubble. A treat: it looks at it by its side, takes it
+     * to its mouth and chews. Petted: happy eyes, purring as it leans its head into the hand and back. Ball: it
+     * watches the ball bounce by its side, then dashes a few pixels after it and back, if its lane from [from] up to
+     * [reach] has room. Hops and the dash only while it is awake and lively or snacking, like the hello's hops;
+     * resting or tired it is fed and petted as calmly and only watches the ball. Asleep it never wakes for a care: it
+     * peeks and purrs in its sleep. Without [motion] only the last picture, with its heart, and no dash.
+     */
+    fun care(
+        care: PetCare,
+        mood: PetMood,
+        motion: Boolean,
+        from: Int = 0,
+        reach: Int = 0,
+    ): List<PetStep> {
+        val sleepy = mood == PetMood.Sleepy
+        val last = PetStep(if (sleepy) PetFrame.Peek else PetFrame.Happy, HELLO_MILLIS, heart = true)
+        if (!motion) return listOf(last)
+        if (sleepy) {
+            return steps(PetFrame.Peek to 600) +
+                listOf(PetFrame.SleepBreath, PetFrame.Sleep, PetFrame.SleepBreath).map {
+                    PetStep(it, 1_200, heart = true)
+                }
+        }
+        val lively = mood == PetMood.Happy || mood == PetMood.Charging
+        val hops = if (lively) steps(PetFrame.Hop to 180, PetFrame.Rest to 160, PetFrame.Hop to 180) else emptyList()
+        val playing =
+            when (care) {
+                PetCare.Feed -> {
+                    steps(PetFrame.Treat to 700) + hops +
+                        steps(
+                            PetFrame.TreatBite to 450,
+                            PetFrame.Chew to 450,
+                            PetFrame.ChewOther to 450,
+                            PetFrame.Chew to 450,
+                            PetFrame.ChewOther to 450,
+                        )
+                }
+
+                PetCare.Pet -> {
+                    List(2 * PURRS) { i ->
+                        PetStep(if (i % 2 == 0) PetFrame.Happy else PetFrame.Purr, PURR_MILLIS, heart = true)
+                    }
+                }
+
+                PetCare.Play -> {
+                    val watch = List(2) { steps(PetFrame.BallUp to 400, PetFrame.BallDown to 300) }.flatten()
+                    if (lively) watch + hops + dash(from, reach) else watch
+                }
+            }
+        return playing + last
+    }
+
+    /** How often it leans into the hand while it is petted, and how long each lean and each look up shows. */
+    private const val PURRS = 3
+    private const val PURR_MILLIS: Long = 500
+
+    /** A dash after the ball goes this many of its pixels, then back. */
+    const val DASH: Int = 8
+
+    /**
+     * After the ball: as fast as frames go, up to [DASH] pixels from [from] towards the side with more room in a lane
+     * of [reach], then back to where it was. Nothing without room for [MIN_WALK] pixels.
+     */
+    private fun dash(
+        from: Int,
+        reach: Int,
+    ): List<PetStep> {
+        val start = from.coerceIn(0, reach)
+        val way = if (reach - start >= start) 1 else -1
+        val length = minOf(DASH, if (way > 0) reach - start else start)
+        if (length < MIN_WALK) return emptyList()
+        return List(2 * length) { i ->
+            PetStep(
+                if (i % 2 == 0) PetFrame.Walk else PetFrame.WalkStep,
+                MIN_STEP_MILLIS,
+                move = if (i < length) way else -way,
+            )
+        }
     }
 
     private fun steps(vararg steps: Pair<PetFrame, Int>): List<PetStep> =

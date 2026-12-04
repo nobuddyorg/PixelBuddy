@@ -2,15 +2,21 @@ package io.github.nobuddyorg.pixelbuddy.feature.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
@@ -34,22 +40,32 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSide
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSkin
 import io.github.nobuddyorg.pixelbuddy.core.data.world.WorldMood
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetAnimation
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetCare
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetFrame
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetMood
@@ -77,28 +93,36 @@ internal fun LivePixelPet(
     now: State<ZonedDateTime>,
     world: WorldMood?,
     modifier: Modifier = Modifier,
-    lane: (Int) -> Int = { 0 },
+    lane: (Int) -> PetLane.Span = { PetLane.Span(0, 0) },
     paused: Boolean = false,
+    /**
+     * How dizzy it is after a busy half hour, where it may be (opt-in, [PetSettings.dizzyIn]): 0 not at all to
+     * [PetAnimation.MAX_DIZZINESS].
+     */
+    dizziness: Int = 0,
 ) {
     val time by now
     val battery by rememberBatteryState()
     // Only while it can show: the motion sensor isn't read behind something on home.
     val shakes by rememberShakes(enabled = pet.angryWhenShaken && !paused)
     HomePet(
-        mood = PetMoods.of(time.toLocalTime(), battery, world),
+        mood = PetMoods.of(time.toLocalTime(), battery, world, dizzy = dizziness > 0),
         colors = pet.skin.petColors(),
         name = pet.displayName,
         still = !rememberMotionAllowed(),
         modifier = modifier,
         lane = lane,
+        fromEnd = pet.side == PetSide.End,
+        size = pet.size.dp.dp,
         spot = PetSpot.pixels,
         paused = paused,
         shakes = shakes,
+        dizziness = dizziness,
     )
 }
 
 /**
- * Where the pet on home stands, in its own pixels from the start of its lane (#94): in memory while PixelBuddy runs,
+ * Where the pet on home stands, in its own pixels from its side of its lane (#94): in memory while PixelBuddy runs,
  * so it walks on from there after Home or an app, never stored.
  */
 internal object PetSpot {
@@ -114,13 +138,17 @@ internal fun PetSkin.petColors(): PetColors = PetColors(body, shade)
  * again ([PetAnimation.idle]), so it never stands still for long. The rests are a delay: nothing is drawn in them. A
  * tap says hello at once, also in a rest: two hops and happy eyes, only the happy eyes while it rests or is tired, a
  * peek with one eye while it sleeps; a bubble above it holds a heart while it is awake and its [name], if it has one.
- * [still] plays no script: a tap shows only the hello's last picture. TalkBack reads the pet with its name and mood,
- * and can say hello. [onFrame] tells tests each frame as it shows, [onPause] each rest as it starts.
+ * A long press opens a little menu to give it a treat, pet it or play ball ([PetCare]): that plays at once like a
+ * hello, ending on a heart, and is counted or kept nowhere. [still] plays no script: a tap or a care shows only its
+ * last picture. TalkBack reads the pet with its name and mood, can say hello and has the cares as actions of their
+ * own. [onFrame] tells tests each frame as it shows, [onPause] each rest as it starts.
  *
- * In its script it may walk along its [lane]: given the room it has from where it is placed, how many pixels of it the
- * lane takes, read while laying out (none by default); see [PetAnimation.walk] and [PetLane]. It faces the way it
- * walks and moves a whole pixel of its own a step; its [spot] is read while placing it only, so a step moves it and
- * recomposes nothing. A hello's bubble grows towards the middle of the row, so it stays on screen wherever it stands.
+ * In its script it may walk along its [lane]: given the row it is placed in, where in it the lane is, read while
+ * laying out (none by default); see [PetAnimation.walk] and [PetLane]. It stands at the lane's start, or at its end
+ * [fromEnd], facing the middle, and walks from there. It faces the way it walks and moves a whole pixel of its own a
+ * step; its [spot] is read while placing it only, so a step moves it and recomposes nothing, nor does a dizzy wobble.
+ * It is [size] wide and high, in whole pixels of its own. A hello's bubble grows towards the middle of the row, so it
+ * stays on screen wherever it stands.
  */
 @Composable
 internal fun HomePet(
@@ -129,7 +157,9 @@ internal fun HomePet(
     name: String?,
     still: Boolean,
     modifier: Modifier = Modifier,
-    lane: (Int) -> Int = { 0 },
+    lane: (Int) -> PetLane.Span = { PetLane.Span(0, 0) },
+    fromEnd: Boolean = false,
+    size: Dp = PetSize,
     spot: MutableIntState = remember { mutableIntStateOf(0) },
     /**
      * Something covers home (#166): the search's pull, a menu, a dialog, the pause before an app. Like the sky, it rests
@@ -141,15 +171,28 @@ internal fun HomePet(
      * shouting a few comic words, one after the other ([PetAnimation.angry]), then goes on in its mood.
      */
     shakes: Int = 0,
+    /** While it is dizzy ([PetMood.Dizzy]), how much: 1 a little to [PetAnimation.MAX_DIZZINESS]. */
+    dizziness: Int = 1,
     onFrame: (PetFrame) -> Unit = {},
     onPause: () -> Unit = {},
 ) {
     // Read while drawing only: a new frame redraws the pet's own layer, nothing recomposes.
     var frame by remember { mutableStateOf(PetAnimation.rest(mood)) }
-    var mirrored by remember { mutableStateOf(false) }
+    // Facing the middle of the row at rest.
+    var mirrored by remember { mutableStateOf(fromEnd) }
+    // A dizzy wobble's lean, in its own pixels; read while placing only.
+    var shift by remember { mutableIntStateOf(0) }
     var hello by remember { mutableStateOf(false) }
     var shout by remember { mutableStateOf(false) }
+    var heart by remember { mutableStateOf(false) }
     var taps by remember { mutableIntStateOf(0) }
+    // Each care picked, and the last one: like a tap's hello, it plays once, also after the menu covered home.
+    var cares by remember { mutableIntStateOf(0) }
+    var chosen by remember { mutableStateOf<PetCare?>(null) }
+    val cared = remember { mutableIntStateOf(0) }
+    var menu by remember { mutableStateOf(false) }
+    // Like any other view on home, the menu closes as home goes out of sight.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { menu = false }
     // The bubble grows towards the row's start: the pet stands past its middle.
     var bubbleBack by remember { mutableStateOf(false) }
     // The tap the last hello was for: a new mood or coming back to home replays its script, not the hello.
@@ -164,21 +207,25 @@ internal fun HomePet(
     val report by rememberUpdatedState(onFrame)
     val reportPause by rememberUpdatedState(onPause)
     val rtl by rememberUpdatedState(LocalLayoutDirection.current == LayoutDirection.Rtl)
-    val pixel = LocalDensity.current.petPixel()
+    val pixel = LocalDensity.current.petPixel(size)
     // What the last layout found room for; not state, the script reads it as it starts.
     val room = remember { PetRoom() }
     val running = !paused && LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(mood, still, taps, shakes, lifecycle, running) {
+    LaunchedEffect(mood, dizziness, still, taps, cares, shakes, lifecycle, running, fromEnd) {
         frame = PetAnimation.rest(mood)
-        mirrored = false
+        mirrored = fromEnd
+        shift = 0
         hello = false
         shout = false
+        heart = false
         // Covered: nothing plays, and no rest wakes it up; a tap's hello waits until home shows again.
         if (!running) return@LaunchedEffect
         var greet = taps != greeted.intValue
         greeted.intValue = taps
         var angry = shakes != angered.intValue
         angered.intValue = shakes
+        var caring = if (cares != cared.intValue) chosen else null
+        cared.intValue = cares
         // Each time home is resumed, and never while it isn't: nothing plays behind an app or the search, and the
         // pauses between its scripts stop there too.
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -189,13 +236,33 @@ internal fun HomePet(
                 while (true) {
                     val from = spot.intValue.coerceIn(0, room.pixels)
                     spot.intValue = from
-                    bubbleBack = room.pastMiddle(from * pixel)
+                    bubbleBack = room.pastMiddle(room.at(from, fromEnd) * pixel)
                     val reach = if (room.walks) room.pixels else 0
+                    val care = caring
                     val steps =
                         when {
-                            angry -> PetAnimation.angry(motion = !still, from = from, reach = reach)
-                            first -> PetAnimation.script(mood, greet, motion = !still, from = from, reach = reach)
-                            else -> PetAnimation.idle(mood, from, reach)
+                            angry -> {
+                                PetAnimation.angry(motion = !still, from = from, reach = reach)
+                            }
+
+                            care != null -> {
+                                PetAnimation.care(care, mood, motion = !still, from, reach)
+                            }
+
+                            first -> {
+                                PetAnimation.script(
+                                    mood,
+                                    greet,
+                                    motion = !still,
+                                    from = from,
+                                    reach = reach,
+                                    dizziness = dizziness,
+                                )
+                            }
+
+                            else -> {
+                                PetAnimation.idle(mood, from, reach, dizziness = dizziness)
+                            }
                         }
                     var stomps = 0
                     for (step in steps) {
@@ -206,23 +273,30 @@ internal fun HomePet(
                             said++
                         }
                         if (step.move != 0) spot.intValue = (spot.intValue + step.move).coerceIn(0, room.pixels)
-                        // The picture looks right; walking left on screen, it is turned around.
-                        mirrored = if (step.move != 0) (step.move < 0) != rtl else step.turned
+                        // The picture looks right; walking left on screen, it is turned around. From the end, its steps
+                        // and the way it looks are the other way round.
+                        mirrored = if (step.move != 0) (step.move < 0) != (rtl != fromEnd) else step.turned != fromEnd
+                        shift = step.shift
                         frame = step.frame
                         hello = step.hello
                         shout = step.shout
+                        heart = step.heart
                         report(step.frame)
                         delay(step.millis)
                     }
                     frame = PetAnimation.rest(mood)
-                    mirrored = false
+                    mirrored = fromEnd
+                    shift = 0
                     hello = false
                     shout = false
-                    // Angry first: a tap's hello still comes after it.
+                    heart = false
+                    // Angry first: a tap's hello or a care still comes after it.
                     if (angry) {
                         angry = false
                         continue
                     }
+                    // A care stands for the script and the hello it came with; then it rests and goes on in its mood.
+                    caring = null
                     greet = false
                     first = false
                     // Held still without animations or in the battery saver: only a hello's picture, no idle scripts.
@@ -233,46 +307,82 @@ internal fun HomePet(
                 }
             } finally {
                 frame = PetAnimation.rest(mood)
-                mirrored = false
+                mirrored = fromEnd
+                shift = 0
                 hello = false
                 shout = false
+                heart = false
             }
         }
     }
     val description =
         if (name == null) stringResource(R.string.home_pet_unnamed) else stringResource(R.string.home_pet_named, name)
-    val moodText = if (shout) stringResource(R.string.home_pet_angry) else stringResource(mood.description)
+    val moodText =
+        when {
+            shout -> stringResource(R.string.home_pet_angry)
+            mood == PetMood.Dizzy -> stringResource(dizzyDescription(dizziness))
+            else -> stringResource(mood.description)
+        }
+    val careLabel = stringResource(R.string.home_pet_care)
+    val careActions =
+        PetCare.entries.map { care ->
+            CustomAccessibilityAction(stringResource(care.label)) {
+                chosen = care
+                cares++
+                true
+            }
+        }
     Box(
         contentAlignment = Alignment.Center,
         modifier =
             modifier
                 .layout { measurable, constraints ->
                     val pet = measurable.measure(constraints)
-                    val width = if (constraints.hasBoundedWidth) lane(constraints.maxWidth) else 0
-                    room.pixels = PetLane.room(width, pet.width, pixel)
-                    room.walks = PetLane.walks(width, pet.width)
+                    // The row: where the pet may stand goes in its lane, at the lane's start or its end.
+                    val row = if (constraints.hasBoundedWidth) constraints.maxWidth else 0
+                    val span = if (row > 0) lane(row) else PetLane.Span(0, 0)
+                    room.pixels = PetLane.room(span.width, pet.width, pixel)
+                    room.walks = PetLane.walks(span.width, pet.width)
                     room.pet = pet.width
+                    val stand = pet.width + room.pixels * pixel
+                    room.offset =
+                        (if (fromEnd) span.end - stand else span.start).coerceAtMost(row - stand).coerceAtLeast(0)
                     // The middle of the row it stands in, about.
-                    room.middle = if (width > 0) constraints.maxWidth / 2 else Int.MAX_VALUE
-                    // As wide as where it may stand, so the pet is always inside and gets its taps.
-                    layout((pet.width + room.pixels * pixel).coerceAtMost(constraints.maxWidth), pet.height) {
-                        pet.placeRelative(spot.intValue.coerceIn(0, room.pixels) * pixel, 0)
+                    room.middle = if (span.width > 0) row / 2 else Int.MAX_VALUE
+                    // Up to the end of where it may stand, so the pet is always inside and gets its taps; nothing in it
+                    // but the pet takes them.
+                    val width = if (row > 0) (room.offset + stand).coerceAtMost(row) else pet.width
+                    layout(width, pet.height) {
+                        val at = room.at(spot.intValue.coerceIn(0, room.pixels), fromEnd)
+                        pet.placeRelative(room.offset + (at + shift) * pixel, 0)
                     }
                 }.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.home_pet_hello)) { taps++ }
-                .semantics {
+                .combinedClickable(
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.home_pet_hello),
+                    onLongClickLabel = careLabel,
+                    onLongClick = { menu = true },
+                    onClick = { taps++ },
+                ).semantics {
                     contentDescription = description
                     stateDescription = moodText
+                    customActions = careActions
                 },
     ) {
-        PixelPet(frame = { frame }, colors = colors, mirrored = { mirrored })
-        val heart = mood != PetMood.Sleepy
-        if (shout || (hello && (heart || name != null))) {
+        PixelPet(frame = { frame }, colors = colors, mirrored = { mirrored }, size = size)
+        // Asleep a hello has no heart; a care always does.
+        val moodHeart = mood != PetMood.Sleepy
+        if (shout || heart || (hello && (moodHeart || name != null))) {
             // Towards the middle of home, so it stays on screen: from the pet's start, or past the middle from its end.
             val growsLeft = rtl != bubbleBack
             PetBubble(
-                heart = heart && !shout,
-                name = if (shout) word else name,
+                heart = !shout && (heart || moodHeart),
+                name =
+                    when {
+                        shout -> word
+                        heart -> null
+                        else -> name
+                    },
                 shout = shout,
                 pointRight = growsLeft,
                 // Above the pet, without taking room: it may cover the last favorite for a moment. By hand, as
@@ -285,18 +395,99 @@ internal fun HomePet(
                     },
             )
         }
+        if (menu) {
+            PetMenu(
+                title = name ?: stringResource(R.string.home_pet_unnamed),
+                onCare = { care ->
+                    chosen = care
+                    cares++
+                },
+                onDismiss = { menu = false },
+            )
+        }
     }
 }
 
-/** What the pet's last layout found room for: how far it may stand, in its own pixels, and whether it may walk. */
+/**
+ * What a long press on the pet offers ([PetCare]), in the look of an app's menu, above the pet or below it. Picking
+ * one closes it and the pet plays it; so do Back and a tap outside ([onDismiss]).
+ */
+@Composable
+private fun PetMenu(
+    title: String,
+    onCare: (PetCare) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Popup(
+        popupPositionProvider = BelowOrAboveAnchor,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true),
+    ) {
+        PetMenuContent(
+            title = title,
+            onCare = { care ->
+                onDismiss()
+                onCare(care)
+            },
+        )
+    }
+}
+
+/** What [PetMenu] shows: the pet's name, or what it is, then its cares. With the largest font it scrolls. */
+@Composable
+internal fun PetMenuContent(
+    title: String,
+    onCare: (PetCare) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier
+            .pixelPanel()
+            .semantics { paneTitle = title }
+            .widthIn(min = 220.dp)
+            .width(IntrinsicSize.Max)
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 8.dp),
+    ) {
+        BasicText(
+            title,
+            style = PixelText.small,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+        PetCare.entries.forEach { care -> MenuItem(stringResource(care.label)) { onCare(care) } }
+    }
+}
+
+/** What the menu and TalkBack call a care. */
+private val PetCare.label: Int
+    get() =
+        when (this) {
+            PetCare.Feed -> R.string.home_pet_feed
+            PetCare.Pet -> R.string.home_pet_pet
+            PetCare.Play -> R.string.home_pet_play
+        }
+
+/**
+ * What the pet's last layout found room for: how far it may stand, in its own pixels, whether it may walk, and how far
+ * into the row where it may stand starts.
+ */
 private class PetRoom {
     var pixels = 0
     var walks = false
     var pet = 0
+    var offset = 0
     var middle = Int.MAX_VALUE
 
-    /** Standing [x] pixels into the lane, the pet's middle is past the row's. */
-    fun pastMiddle(x: Int): Boolean = x + pet / 2 > middle
+    /** Where standing [spot] pixels from its side is, in its own pixels from the start of where it may stand. */
+    fun at(
+        spot: Int,
+        fromEnd: Boolean,
+    ): Int = if (fromEnd) pixels - spot else spot
+
+    /** Standing [x] pixels into where it may stand, the pet's middle is past the row's. */
+    fun pastMiddle(x: Int): Boolean = offset + x + pet / 2 > middle
 }
 
 /** What TalkBack says the pet is doing. */
@@ -308,7 +499,16 @@ private val PetMood.description: Int
             PetMood.Resting -> R.string.home_pet_resting
             PetMood.Tired -> R.string.home_pet_tired
             PetMood.Charging -> R.string.home_pet_charging
+            PetMood.Dizzy -> R.string.home_pet_dizzy
         }
+
+/** What TalkBack says the dizzy pet is, by how dizzy it is. */
+private fun dizzyDescription(dizziness: Int): Int =
+    when {
+        dizziness <= 1 -> R.string.home_pet_dizzy_little
+        dizziness >= PetAnimation.MAX_DIZZINESS -> R.string.home_pet_dizzy_very
+        else -> R.string.home_pet_dizzy
+    }
 
 /**
  * The pixel speech bubble of a hello, like the alphabet rail's: dark, a light frame and a hard shadow, its point down

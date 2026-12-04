@@ -19,6 +19,12 @@ enum class PetMood {
 
     /** Snacking on a bolt while the phone charges. */
     Charging,
+
+    /**
+     * Dizzy after a busy half hour on the phone (opt-in), more the busier it was: swirly eyes and little stars. It gets
+     * better by itself, bit by bit, once the phone is put down; nothing is needed and nothing goes down.
+     */
+    Dizzy,
 }
 
 /** Every picture the pet has: each mood's still frame and the few it moves through. */
@@ -69,6 +75,29 @@ enum class PetFrame {
     /** Stomping while angry: the left paw up, then [StompOther] the right. */
     Stomp,
     StompOther,
+
+    /** Fed: a treat waits by its side, and it looks at it. */
+    Treat,
+
+    /** The treat at its mouth, eyes closed happily; then it chews like a bolt ([Chew], [ChewOther]). */
+    TreatBite,
+
+    /** Petted: happy eyes, the head leaning a row down into the hand; between it and [Happy] it purrs. */
+    Purr,
+
+    /** Playing: a ball high up by its side, and it looks at it. */
+    BallUp,
+
+    /** The ball lower, bouncing by its side. */
+    BallDown,
+
+    /** Dizzy: spiral eyes, the mouth a pixel off to one side, little stars above its head. */
+    Dizzy,
+
+    /** The spirals a quarter turn on, the mouth the other way, the stars further round; then [DizzyHalf]... */
+    DizzyQuarter,
+    DizzyHalf,
+    DizzyThreeQuarters,
 }
 
 /**
@@ -156,6 +185,54 @@ object PetSprites {
             .with(10, 5, "eeee")
             .patch(0, 13, "z.z", ".z.", "z.z")
 
+    /** Happy eyes, as two little arches. */
+    private val HAPPY = REST.patch(EYES, 2, "beeb  beeb", "ebbe  ebbe")
+
+    /**
+     * A treat (#94), light like the bolt, waits by its side at the height of its eyes, which look at it; then a smaller
+     * one is at its mouth, outlined, so it shows on a light skin too.
+     */
+    private val TREAT = LOOKING.patch(7, 13, ".z.", "zzz", ".z.")
+    private val TREAT_BITE = SNACKING.patch(9, 5, "oooo", "ozzo", "oooo")
+
+    /** A ball by its side, high up and lower down, and it looks at it. */
+    private val BALL_UP = LOOKING.patch(1, 13, "zz", "zz")
+    private val BALL_DOWN = LOOKING.patch(7, 13, "zz", "zz")
+
+    /**
+     * Dizzy: each eye a little spiral, three by three where the eyes are, a pixel in from the face's outline, both
+     * turning the same way a quarter turn a frame, like a cartoon's dizzy spell. The mouth goes a pixel off to one side
+     * and then the other, and two little stars, light like the "z", circle above its head in the free top rows.
+     */
+    private val SPIRAL = listOf("eeb", "ebe", "eee")
+
+    /** [SPIRAL] turned [quarters] quarter turns clockwise. */
+    private fun spiral(quarters: Int): List<String> =
+        (0 until quarters).fold(SPIRAL) { rows, _ ->
+            rows.indices.map { x ->
+                rows.indices
+                    .reversed()
+                    .map { y -> rows[y][x] }
+                    .joinToString("")
+            }
+        }
+
+    /** Where the two stars are in each frame, in the top two rows: going round its head. */
+    private val STARS =
+        listOf(
+            listOf(2 to 0, 10 to 1),
+            listOf(5 to 1, 13 to 0),
+            listOf(9 to 0, 1 to 1),
+            listOf(12 to 1, 6 to 0),
+        )
+
+    private fun dizzy(quarters: Int): List<String> {
+        val eye = spiral(quarters)
+        val mouth = if (quarters % 2 == 0) REST.with(10, 5, "eeb") else REST.with(10, 6, "bee")
+        val eyes = mouth.patch(6, 3, *eye.toTypedArray()).patch(6, 8, *eye.toTypedArray())
+        return STARS[quarters].fold(eyes) { rows, (x, y) -> rows.with(y, x, "z") }
+    }
+
     private val FRAMES: Map<PetFrame, List<String>> =
         mapOf(
             PetFrame.Rest to REST,
@@ -166,8 +243,7 @@ object PetSprites {
             PetFrame.Walk to LOOKING.with(SIZE - 1, 3, "o"),
             PetFrame.WalkStep to LOOKING.with(SIZE - 1, 10, "o"),
             PetFrame.Look to LOOKING,
-            // Eyes as two little arches.
-            PetFrame.Happy to REST.patch(EYES, 2, "beeb  beeb", "ebbe  ebbe"),
+            PetFrame.Happy to HAPPY,
             PetFrame.Sleep to SLEEP,
             // Breathing: the head a row lower, a smaller "z" drifting up.
             PetFrame.SleepBreath to
@@ -189,6 +265,16 @@ object PetSprites {
             // A paw up under the outline, like walking, but facing on.
             PetFrame.Stomp to ANGRY.with(SIZE - 1, 3, "o"),
             PetFrame.StompOther to ANGRY.with(SIZE - 1, 10, "o"),
+            PetFrame.Treat to TREAT,
+            PetFrame.TreatBite to TREAT_BITE,
+            // The head a row lower, like resting's breath, the body and paws where they were.
+            PetFrame.Purr to HAPPY.take(2) + ".".repeat(SIZE) + HAPPY.drop(2).take(7) + HAPPY.drop(10),
+            PetFrame.BallUp to BALL_UP,
+            PetFrame.BallDown to BALL_DOWN,
+            PetFrame.Dizzy to dizzy(0),
+            PetFrame.DizzyQuarter to dizzy(1),
+            PetFrame.DizzyHalf to dizzy(2),
+            PetFrame.DizzyThreeQuarters to dizzy(3),
         )
 
     /** The heart a hello shows in the bubble above the pet, `X` for a pixel. */

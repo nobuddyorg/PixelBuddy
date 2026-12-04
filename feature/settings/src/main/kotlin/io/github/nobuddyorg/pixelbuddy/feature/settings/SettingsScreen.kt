@@ -70,6 +70,9 @@ enum class SettingsPage {
 
     /** Exact sizes, spacing and colours for home (#110). */
     Advanced,
+
+    /** Where the pixel pet stands on home and how big it is (#94). */
+    PetPlace,
     Apps,
 
     /** App groups (#91): every group and where they show; from there one group's editor, and from that its apps. */
@@ -127,6 +130,7 @@ enum class SettingsPage {
                 CartridgeEditor -> Cartridges
                 CartridgeTag -> CartridgeEditor
                 Licenses, CrashReports, Coffee -> About
+                PetPlace -> World
                 else -> Main
             }
 }
@@ -574,6 +578,10 @@ private fun PageContent(
             AdvancedPage(state.settings.appearance, state.systemIs24Hour, update, onAction)
         }
 
+        SettingsPage.PetPlace -> {
+            PetPlacePage(state.settings.pet) { edit -> update { it.copy(pet = edit(it.pet)) } }
+        }
+
         SettingsPage.Apps -> {
             AppsPage(
                 state.favorites,
@@ -789,6 +797,7 @@ internal val SettingsPage.title: Int
             SettingsPage.Clock -> R.string.settings_clock
             SettingsPage.Icons, SettingsPage.IconStyle, SettingsPage.AppIconEditor -> R.string.settings_icons
             SettingsPage.Advanced -> R.string.settings_advanced
+            SettingsPage.PetPlace -> R.string.settings_pet_place
             SettingsPage.Apps -> R.string.settings_apps
             SettingsPage.Groups -> R.string.settings_groups
             SettingsPage.GroupEditor -> R.string.group_edit_title

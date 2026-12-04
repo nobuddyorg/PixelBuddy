@@ -33,6 +33,11 @@ data class WorldState(
     val starry: Boolean = false,
     /** The pet's mood from the same state (#94); null without the usage, so it can follow its own rules. */
     val mood: WorldMood? = null,
+    /**
+     * How dizzy a pet that may be dizzy is (#94): 0 not at all, 1 a little, 2 dizzy, 3 very. It follows the time in
+     * apps in the last half hour, so it gets better bit by bit by itself once the phone is put down.
+     */
+    val dizziness: Int = 0,
 )
 
 /** The pet's mood from the world (#94, #101): the busier the phone, the livelier the pet. Never sad, never punished. */
@@ -61,6 +66,11 @@ object CalmWorld {
     private val CLOUDY: Duration = Duration.ofMinutes(12)
     private val OVERCAST: Duration = Duration.ofMinutes(20)
 
+    /** In apps in the last half hour: from 15 minutes a little dizzy, from 20 dizzy, from 25 very (#94). */
+    private val A_LITTLE_DIZZY: Duration = Duration.ofMinutes(15)
+    private val DIZZY: Duration = Duration.ofMinutes(20)
+    private val VERY_DIZZY: Duration = Duration.ofMinutes(25)
+
     /** Unlocks in the last half hour: from 4 at least a few clouds, from 8 at least cloudy. */
     private const val SOME_UNLOCKS = 4
     private const val MANY_UNLOCKS = 8
@@ -83,7 +93,9 @@ object CalmWorld {
      * clouds at most, and an app let go at the pause in the last 15 minutes clears one level. A storm hints at a limit
      * that is near; once it is reached the storm passes, so nothing lingers all day. The night is starry after less
      * than 20 minutes in apps in the last three hours. The pet sleeps under a clear sky, rests under a few clouds and
-     * is lively when it is busier or a storm is near.
+     * is lively when it is busier or a storm is near. Where it may be dizzy, it is a little from 15 minutes in apps in
+     * the last half hour, dizzy from 20 and very from 25; never during a focus, and an app let go at the pause in the
+     * last 15 minutes makes it a level less.
      */
     fun state(
         signals: WorldSignals,
@@ -116,10 +128,21 @@ object CalmWorld {
                 else -> 0
             }
         var clouds = maxOf(busy, pickedUp, pastGoal, notified)
-        if (signals.focus) clouds = minOf(clouds, 1)
+        var dizziness =
+            when {
+                recent >= VERY_DIZZY -> 3
+                recent >= DIZZY -> 2
+                recent >= A_LITTLE_DIZZY -> 1
+                else -> 0
+            }
+        if (signals.focus) {
+            clouds = minOf(clouds, 1)
+            dizziness = 0
+        }
         val mindful = signals.mindfulAt
         if (mindful != null && !mindful.isAfter(now) && !mindful.isBefore(now.minus(MINDFUL))) {
             clouds = maxOf(0, clouds - 1)
+            dizziness = maxOf(0, dizziness - 1)
         }
         val storm = signals.limitNear
         return WorldState(
@@ -132,6 +155,7 @@ object CalmWorld {
                     clouds == 1 -> WorldMood.Resting
                     else -> WorldMood.Sleeping
                 },
+            dizziness = dizziness,
         )
     }
 }

@@ -13,6 +13,9 @@ import java.time.LocalTime
  * the same rule that turns the HP bar red, and snacking while charging. Then, while the pixel world reacts to the day,
  * its [world] mood: asleep after a calm half hour, resting under a few clouds, lively when the phone was busy. Else
  * awake, also without a battery reading. Never sad.
+ *
+ * Where it may be dizzy (opt-in, [dizzy] under the overcast sky of a busy half hour), it is, right after the night,
+ * which still wins, and before the battery: a picture of your day, never ill, and better by itself as the sky clears.
  */
 internal object PetMoods {
     val BEDTIME: LocalTime = LocalTime.of(22, 0)
@@ -22,9 +25,11 @@ internal object PetMoods {
         time: LocalTime,
         battery: BatteryState?,
         world: WorldMood? = null,
+        dizzy: Boolean = false,
     ): PetMood =
         when {
             time >= BEDTIME || time < WAKE_UP -> PetMood.Sleepy
+            dizzy -> PetMood.Dizzy
             battery?.isLow == true -> PetMood.Tired
             battery?.charging == true -> PetMood.Charging
             world == WorldMood.Sleeping -> PetMood.Sleepy

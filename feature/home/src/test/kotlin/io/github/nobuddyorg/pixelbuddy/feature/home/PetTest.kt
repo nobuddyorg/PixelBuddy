@@ -27,10 +27,14 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -38,6 +42,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
@@ -47,6 +52,8 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetAnimation
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetFrame
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetMood
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetSize
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetSprites
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
@@ -87,7 +94,8 @@ class PetTest {
         time: LocalTime = noon,
         battery: BatteryState? = halfFull,
         world: WorldMood? = null,
-    ) = PetMoods.of(time, battery, world)
+        dizzy: Boolean = false,
+    ) = PetMoods.of(time, battery, world, dizzy)
 
     @Test
     fun `by the clock it sleeps from ten at night until seven`() {
@@ -137,6 +145,7 @@ class PetTest {
     private var shownMood by mutableStateOf(PetMood.Happy)
     private var covered by mutableStateOf(false)
     private var shakes by mutableIntStateOf(0)
+    private var dizziness by mutableIntStateOf(1)
 
     private fun show(
         mood: PetMood = PetMood.Happy,
@@ -153,6 +162,7 @@ class PetTest {
                     still = !rememberMotionAllowed(),
                     paused = covered,
                     shakes = shakes,
+                    dizziness = dizziness,
                     onFrame = {
                         frames += it
                         frameTimes += compose.mainClock.currentTime
@@ -470,9 +480,12 @@ class PetTest {
     private fun showWalking(
         mood: PetMood = PetMood.Happy,
         from: Int = 0,
-        lane: (Int) -> Int = { it },
+        lane: (Int) -> PetLane.Span = { PetLane.Span(0, it) },
         lifecycle: LifecycleOwner? = null,
         direction: LayoutDirection = LayoutDirection.Ltr,
+        fromEnd: Boolean = false,
+        size: Dp = PetSize,
+        dizziness: Int = 1,
     ) {
         spot.intValue = from
         shownMood = mood
@@ -489,7 +502,10 @@ class PetTest {
                         name = "Pixel",
                         still = !rememberMotionAllowed(),
                         lane = lane,
+                        fromEnd = fromEnd,
+                        size = size,
                         spot = spot,
+                        dizziness = dizziness,
                         onFrame = { frames += it },
                     )
                 }
@@ -528,7 +544,7 @@ class PetTest {
     fun `from the end of its lane it walks back, and never past either end`() {
         // Its lane ends 300 dp in; it stood further, where a wider lane once let it.
         val lane = (300 * compose.density.density).toInt()
-        showWalking(from = 10_000, lane = { lane })
+        showWalking(from = 10_000, lane = { PetLane.Span(0, lane) })
         val end = petBounds()
         assertTrue(end.right <= lane, "$end in $lane")
         assertTrue(end.right > lane - pixel, "$end in $lane")
@@ -540,8 +556,55 @@ class PetTest {
     }
 
     @Test
+    fun `at the end of its lane it stands at the end, walks towards the start, and never past either end`() {
+        val density = compose.density.density
+        val start = (40 * density).toInt()
+        val end = (340 * density).toInt()
+        showWalking(lane = { PetLane.Span(start, end - start) }, fromEnd = true)
+        val first = petBounds()
+        assertTrue(first.right <= end + 0.5f && first.right > end - pixel, "$first, $start to $end")
+
+        compose.mainClock.advanceTimeBy(8_000)
+
+        val after = petBounds()
+        assertTrue(spot.intValue >= PetAnimation.MIN_WALK, "${spot.intValue}")
+        assertEquals(first.left - spot.intValue * pixel, after.left, absoluteTolerance = 0.5f)
+        repeat(30) {
+            compose.mainClock.advanceTimeBy(2_000)
+            val now = petBounds()
+            assertTrue(now.left >= start - 0.5f && now.right <= end + 0.5f, "$now, $start to $end")
+        }
+    }
+
+    @Test
+    fun `its size is drawn in whole pixels of its own, bigger pixels for a bigger pet`() {
+        showWalking(size = 72.dp)
+        val big = petBounds()
+
+        assertEquals(compose.density.petPixel(72.dp) * PetSprites.SIZE.toFloat(), big.width, 0.5f)
+        assertTrue(compose.density.petPixel(72.dp) > compose.density.petPixel())
+    }
+
+    @Test
+    fun `dizzy it wobbles from side to side, a few pixels, and stays on its spot`() {
+        showWalking(PetMood.Dizzy, from = 5, dizziness = PetAnimation.MAX_DIZZINESS)
+        val still = petBounds().left
+        val lefts = mutableSetOf<Float>()
+        repeat(300) {
+            compose.mainClock.advanceTimeBy(50)
+            lefts += petBounds().left
+        }
+
+        assertEquals(5, spot.intValue)
+        assertTrue(lefts.size >= 3, "$lefts")
+        assertTrue(lefts.any { it < still } && lefts.any { it > still }, "$lefts from $still")
+        val far = PetAnimation.MAX_DIZZINESS * pixel + 0.5f
+        assertTrue(lefts.all { kotlin.math.abs(it - still) <= far }, "$lefts from $still")
+    }
+
+    @Test
     fun `in a lane narrower than two of it, it stays put`() {
-        showWalking(lane = { (90 * compose.density.density).toInt() })
+        showWalking(lane = { PetLane.Span(0, (90 * compose.density.density).toInt()) })
 
         compose.mainClock.advanceTimeBy(15_000)
 
@@ -803,5 +866,248 @@ class PetTest {
         compose.mainClock.advanceTimeBy(PetAnimation.STOMPS * 2 * PetAnimation.STOMP_MILLIS + 300)
 
         compose.onRoot().captureRoboImage("HomePet_angry.png")
+    }
+
+    // Cared for: a long press opens its menu, TalkBack has the cares as actions.
+
+    private fun hasPaneTitle(title: String) = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title)
+
+    private fun menuShows() = compose.onAllNodes(hasPaneTitle("Pixel")).fetchSemanticsNodes().isNotEmpty()
+
+    private fun care(label: String) {
+        pet.performTouchInput { longClick() }
+        compose.mainClock.advanceTimeBy(500)
+        assertTrue(menuShows())
+        compose.onNodeWithText("► $label").performClick()
+        compose.mainClock.advanceTimeByFrame()
+        assertFalse(menuShows())
+    }
+
+    @Test
+    fun `a long press opens its menu, and a treat makes it eat, with a heart at the end`() {
+        compose.mainClock.autoAdvance = false
+        show()
+        compose.mainClock.advanceTimeBy(15_000)
+        frames.clear()
+
+        care("Give a treat")
+        compose.mainClock.advanceTimeBy(1_500)
+        assertTrue(PetFrame.Treat in frames && PetFrame.TreatBite in frames, "$frames")
+        compose.mainClock.advanceTimeBy(2_500)
+
+        assertEquals(PetFrame.Happy, frames.last())
+        assertTrue(bubbleShows())
+        // Then it rests and goes on in its mood.
+        compose.mainClock.advanceTimeBy(2_000)
+        assertFalse(bubbleShows())
+        compose.mainClock.advanceTimeBy(15_000)
+        assertTrue(frames.takeLast(5).none { it == PetFrame.Treat || it == PetFrame.TreatBite }, "$frames")
+    }
+
+    @Test
+    fun `petted it purrs, and playing ball it watches the ball and dashes after it`() {
+        compose.mainClock.autoAdvance = false
+        show()
+        compose.mainClock.advanceTimeBy(15_000)
+        frames.clear()
+
+        care("Pet")
+        compose.mainClock.advanceTimeBy(1_500)
+        assertTrue(PetFrame.Purr in frames, "$frames")
+        assertTrue(bubbleShows())
+        compose.mainClock.advanceTimeBy(6_000)
+        frames.clear()
+
+        care("Play ball")
+        compose.mainClock.advanceTimeBy(5_000)
+        assertTrue(PetFrame.BallUp in frames && PetFrame.BallDown in frames, "$frames")
+    }
+
+    @Test
+    fun `Back or a tap outside closes the menu, and nothing plays for it`() {
+        compose.mainClock.autoAdvance = false
+        show()
+        compose.mainClock.advanceTimeBy(15_000)
+
+        pet.performTouchInput { longClick() }
+        compose.mainClock.advanceTimeBy(500)
+        assertTrue(menuShows())
+        compose.onNodeWithText("► Pet").assertExists()
+        compose.onNodeWithText("► Play ball").assertExists()
+        Espresso.pressBack()
+        compose.mainClock.advanceTimeByFrame()
+        assertFalse(menuShows())
+        frames.clear()
+        compose.mainClock.advanceTimeBy(10_000)
+
+        assertTrue(frames.none { it == PetFrame.Treat || it == PetFrame.Purr || it == PetFrame.BallUp }, "$frames")
+    }
+
+    @Test
+    fun `TalkBack can open its menu and has each care as an action of its own`() {
+        compose.mainClock.autoAdvance = false
+        show()
+        compose.mainClock.advanceTimeBy(15_000)
+        frames.clear()
+
+        val node = pet.fetchSemanticsNode().config
+        assertEquals("Care for it", node[SemanticsActions.OnLongClick].label)
+        val actions = node[SemanticsActions.CustomActions]
+        assertEquals(listOf("Give a treat", "Pet", "Play ball"), actions.map { it.label })
+
+        Snapshot.withMutableSnapshot { actions.first { it.label == "Pet" }.action() }
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeBy(1_500)
+
+        assertTrue(PetFrame.Purr in frames, "$frames")
+        assertFalse(menuShows())
+    }
+
+    @Test
+    fun `asleep a care doesn't wake it - it peeks and purrs in its sleep, with a heart`() {
+        compose.mainClock.autoAdvance = false
+        show(PetMood.Sleepy)
+        compose.mainClock.advanceTimeBy(15_000)
+        frames.clear()
+
+        care("Play ball")
+        compose.mainClock.advanceTimeBy(1_500)
+
+        assertTrue(PetFrame.Peek in frames.take(2), "$frames")
+        assertTrue(frames.none { it == PetFrame.BallUp || it == PetFrame.Hop || it == PetFrame.Walk }, "$frames")
+        assertTrue(bubbleShows())
+    }
+
+    @Test
+    fun `with animations removed a care shows happy eyes and a heart for a moment`() {
+        Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        compose.mainClock.autoAdvance = false
+        show()
+        compose.mainClock.advanceTimeBy(1_000)
+        frames.clear()
+
+        care("Give a treat")
+        compose.mainClock.advanceTimeBy(300)
+
+        assertEquals(listOf(PetFrame.Happy), frames)
+        assertTrue(bubbleShows())
+        compose.mainClock.advanceTimeBy(PetAnimation.HELLO_MILLIS)
+        assertFalse(bubbleShows())
+    }
+
+    @Test
+    fun `screenshot its menu`() {
+        compose.setContent {
+            Box(Modifier.background(PixelBuddyColors.Navy).padding(16.dp)) {
+                PetMenuContent("Pixel", onCare = {})
+            }
+        }
+        compose.onNode(hasPaneTitle("Pixel")).captureRoboImage("PetMenu.png")
+    }
+
+    @Test
+    fun `screenshot petted, with a heart`() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            Box(
+                contentAlignment = Alignment.BottomStart,
+                modifier = Modifier.background(PixelBuddyColors.Orange).size(200.dp, 120.dp).padding(16.dp),
+            ) {
+                HomePet(PetMood.Happy, PetSkin.Mint.petColors(), "Pixel", still = false)
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        val pet = compose.onNodeWithContentDescription("Pixel, your pixel pet").fetchSemanticsNode().config
+        Snapshot.withMutableSnapshot { pet[SemanticsActions.CustomActions].first { it.label == "Pet" }.action() }
+        compose.mainClock.advanceTimeByFrame()
+        // On the second lean into the hand.
+        compose.mainClock.advanceTimeBy(1_700)
+
+        compose.onRoot().captureRoboImage("HomePet_petted.png")
+    }
+
+    // Dizzy after a busy half hour (opt-in), better by itself as the sky clears.
+
+    @Test
+    fun `dizzy where chosen under the overcast sky - the night still wins, the battery and the world don't`() {
+        assertEquals(PetMood.Dizzy, mood(dizzy = true))
+        assertEquals(PetMood.Dizzy, mood(world = WorldMood.Lively, dizzy = true))
+        assertEquals(PetMood.Dizzy, mood(battery = BatteryState(10, charging = false), dizzy = true))
+        assertEquals(PetMood.Dizzy, mood(battery = BatteryState(40, charging = true), dizzy = true))
+        assertEquals(PetMood.Sleepy, mood(LocalTime.of(23, 0), dizzy = true))
+        // The sky cleared: in its mood again at once.
+        assertEquals(PetMood.Happy, mood(world = WorldMood.Lively, dizzy = false))
+    }
+
+    private val spinning = setOf(PetFrame.Dizzy, PetFrame.DizzyQuarter, PetFrame.DizzyHalf, PetFrame.DizzyThreeQuarters)
+
+    private fun stateIs(text: String) =
+        pet.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text))
+
+    @Test
+    fun `dizzy its spiral eyes spin where it stands, and TalkBack says how dizzy and that it gets better`() {
+        compose.mainClock.autoAdvance = false
+        show(PetMood.Dizzy)
+        compose.mainClock.advanceTimeBy(20_000)
+
+        stateIs("A little dizzy from the busy phone, better as you put it down")
+        assertTrue(PetFrame.DizzyQuarter in frames && PetFrame.DizzyHalf in frames, "$frames")
+        assertTrue(frames.all { it in spinning }, "$frames")
+
+        Snapshot.withMutableSnapshot { dizziness = 3 }
+        compose.mainClock.advanceTimeBy(1_000)
+        stateIs("Very dizzy from the busy phone, better bit by bit as you put it down")
+    }
+
+    @Test
+    fun `very dizzy its eyes spin faster than a little dizzy`() {
+        compose.mainClock.autoAdvance = false
+        show(PetMood.Dizzy)
+        compose.mainClock.advanceTimeBy(1_000)
+        frames.clear()
+        compose.mainClock.advanceTimeBy(30_000)
+        val little = frames.size
+
+        Snapshot.withMutableSnapshot { dizziness = 3 }
+        compose.mainClock.advanceTimeByFrame()
+        frames.clear()
+        compose.mainClock.advanceTimeBy(30_000)
+
+        assertTrue(frames.size > little, "$little, ${frames.size}")
+    }
+
+    @Test
+    fun `less and less dizzy it calms bit by bit, and once well it goes on in its mood`() {
+        compose.mainClock.autoAdvance = false
+        dizziness = 3
+        show(PetMood.Dizzy)
+        compose.mainClock.advanceTimeBy(5_000)
+
+        Snapshot.withMutableSnapshot { dizziness = 2 }
+        compose.mainClock.advanceTimeBy(1_000)
+        stateIs("Dizzy from the busy phone, better bit by bit as you put it down")
+        frames.clear()
+
+        Snapshot.withMutableSnapshot { shownMood = PetMood.Happy }
+        compose.mainClock.advanceTimeBy(5_000)
+
+        stateIs("Wide awake")
+        assertTrue(frames.dropWhile { it in spinning }.none { it in spinning }, "$frames")
+    }
+
+    @Test
+    fun `screenshot dizzy`() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            Box(
+                contentAlignment = Alignment.BottomStart,
+                modifier = Modifier.background(PixelBuddyColors.Navy).size(200.dp, 120.dp).padding(16.dp),
+            ) {
+                HomePet(PetMood.Dizzy, PetSkin.Mint.petColors(), "Pixel", still = true)
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+
+        compose.onRoot().captureRoboImage("HomePet_dizzy.png")
     }
 }

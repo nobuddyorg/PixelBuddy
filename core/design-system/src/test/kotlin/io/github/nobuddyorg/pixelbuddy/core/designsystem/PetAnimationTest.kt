@@ -48,7 +48,7 @@ class PetAnimationTest {
 
     @Test
     fun `asleep, tired or resting it doesn't hop for a hello`() {
-        listOf(PetMood.Sleepy, PetMood.Tired, PetMood.Resting).forEach { mood ->
+        listOf(PetMood.Sleepy, PetMood.Tired, PetMood.Resting, PetMood.Dizzy).forEach { mood ->
             val hello = PetAnimation.script(mood, hello = true, motion = true).takeWhile { it.hello }
             assertTrue(hello.none { it.frame == PetFrame.Hop }, "$mood")
         }
@@ -151,7 +151,7 @@ class PetAnimationTest {
 
     @Test
     fun `asleep, tired or snacking it stays put, resting it only strolls a little, slowly`() {
-        listOf(PetMood.Sleepy, PetMood.Tired, PetMood.Charging).forEach { mood ->
+        listOf(PetMood.Sleepy, PetMood.Tired, PetMood.Charging, PetMood.Dizzy).forEach { mood ->
             assertEquals(emptyList(), walk(mood, from = 50), "$mood")
             val script = PetAnimation.script(mood, hello = true, motion = true, from = 50, reach = 100)
             assertTrue(script.all { it.move == 0 }, "$mood")
@@ -251,7 +251,7 @@ class PetAnimationTest {
 
     @Test
     fun `asleep, tired or snacking it never walks in an idle script either`() {
-        listOf(PetMood.Sleepy, PetMood.Tired, PetMood.Charging).forEach { mood ->
+        listOf(PetMood.Sleepy, PetMood.Tired, PetMood.Charging, PetMood.Dizzy).forEach { mood ->
             assertTrue(idles(mood).flatten().all { it.move == 0 }, "$mood")
         }
         // Resting it strolls now and then, slowly and only a little.
@@ -335,5 +335,164 @@ class PetAnimationTest {
 
         assertEquals(listOf(PetFrame.Angry), still.map { it.frame })
         assertTrue(still.single().shout)
+    }
+
+    // Cared for
+
+    private val cares =
+        PetCare.entries.flatMap { care ->
+            PetMood.entries.flatMap { mood -> listOf(true, false).map { motion -> Triple(care, mood, motion) } }
+        }
+
+    @Test
+    fun `every care ends within seconds on a heart, and no frame flickers`() {
+        cares.forEach { (care, mood, motion) ->
+            listOf(0 to 0, 0 to 40, 40 to 40, 20 to 40).forEach { (from, reach) ->
+                val script = PetAnimation.care(care, mood, motion, from, reach)
+
+                val what = "$care, $mood, motion $motion, from $from of $reach"
+                assertTrue(script.isNotEmpty(), what)
+                assertTrue(script.sumOf { it.millis } <= PetAnimation.MAX_SCRIPT_MILLIS, what)
+                assertTrue(script.all { it.millis >= PetAnimation.MIN_STEP_MILLIS }, what)
+                assertTrue(script.last().heart, what)
+                assertTrue(script.none { it.hello || it.shout }, what)
+            }
+        }
+    }
+
+    @Test
+    fun `without motion a care is one picture with a heart`() {
+        PetCare.entries.forEach { care ->
+            assertEquals(
+                listOf(PetStep(PetFrame.Happy, PetAnimation.HELLO_MILLIS, heart = true)),
+                PetAnimation.care(care, PetMood.Happy, motion = false, from = 0, reach = 40),
+            )
+            assertEquals(
+                listOf(PetStep(PetFrame.Peek, PetAnimation.HELLO_MILLIS, heart = true)),
+                PetAnimation.care(care, PetMood.Sleepy, motion = false),
+            )
+        }
+    }
+
+    @Test
+    fun `fed it looks at the treat, hops, takes it to its mouth and chews`() {
+        val frames = PetAnimation.care(PetCare.Feed, PetMood.Happy, motion = true).map { it.frame }
+
+        assertEquals(
+            listOf(PetFrame.Treat, PetFrame.Hop, PetFrame.Rest, PetFrame.Hop, PetFrame.TreatBite, PetFrame.Chew),
+            frames.take(6),
+        )
+        assertEquals(PetFrame.Happy, frames.last())
+    }
+
+    @Test
+    fun `petted it purrs, leaning into the hand, with a heart all along`() {
+        val script = PetAnimation.care(PetCare.Pet, PetMood.Happy, motion = true)
+
+        assertTrue(script.all { it.heart })
+        assertTrue(script.count { it.frame == PetFrame.Purr } >= 2)
+        assertTrue(script.all { it.frame == PetFrame.Purr || it.frame == PetFrame.Happy })
+    }
+
+    @Test
+    fun `playing it watches the ball bounce, then dashes after it and comes back`() {
+        val script = PetAnimation.care(PetCare.Play, PetMood.Happy, motion = true, from = 10, reach = 40)
+
+        assertEquals(PetFrame.BallUp, script.first().frame)
+        assertTrue(PetFrame.BallDown in script.map { it.frame })
+        val dash = script.filter { it.move != 0 }
+        assertEquals(2 * PetAnimation.DASH, dash.size)
+        // Towards the side with more room, and back to where it was.
+        assertEquals(1, dash.first().move)
+        assertEquals(0, dash.sumOf { it.move })
+        assertTrue(dash.all { it.millis == PetAnimation.MIN_STEP_MILLIS })
+    }
+
+    @Test
+    fun `at the end of its lane it dashes back first, a short lane only as far as there is room`() {
+        val back = PetAnimation.care(PetCare.Play, PetMood.Happy, motion = true, from = 40, reach = 40)
+        assertEquals(-1, back.first { it.move != 0 }.move)
+
+        val short = PetAnimation.care(PetCare.Play, PetMood.Happy, motion = true, from = 0, reach = 5)
+        assertEquals(10, short.count { it.move != 0 })
+        assertTrue(PetAnimation.care(PetCare.Play, PetMood.Happy, motion = true, reach = 2).none { it.move != 0 })
+    }
+
+    @Test
+    fun `resting or tired it is cared for calmly - no hops and no dash`() {
+        listOf(PetMood.Resting, PetMood.Tired, PetMood.Dizzy).forEach { mood ->
+            PetCare.entries.forEach { care ->
+                val script = PetAnimation.care(care, mood, motion = true, from = 0, reach = 40)
+                assertTrue(script.none { it.frame == PetFrame.Hop || it.move != 0 }, "$care, $mood")
+            }
+        }
+        assertTrue(PetAnimation.care(PetCare.Feed, PetMood.Charging, motion = true).any { it.frame == PetFrame.Hop })
+    }
+
+    @Test
+    fun `asleep it never wakes for a care - it peeks and purrs in its sleep`() {
+        PetCare.entries.forEach { care ->
+            val script = PetAnimation.care(care, PetMood.Sleepy, motion = true, from = 0, reach = 40)
+
+            assertEquals(PetFrame.Peek, script.first().frame)
+            val asleep = setOf(PetFrame.Peek, PetFrame.Sleep, PetFrame.SleepBreath)
+            assertTrue(script.all { it.frame in asleep && it.move == 0 }, "$care")
+            assertTrue(script.drop(1).all { it.heart }, "$care")
+        }
+    }
+
+    // Dizzy
+
+    private val spinning = setOf(PetFrame.Dizzy, PetFrame.DizzyQuarter, PetFrame.DizzyHalf, PetFrame.DizzyThreeQuarters)
+
+    private fun dizzyScripts(dizziness: Int) =
+        listOf(PetAnimation.script(PetMood.Dizzy, false, true, from = 10, reach = 40, dizziness = dizziness)) +
+            List(60) { PetAnimation.idle(PetMood.Dizzy, 10, 40, Random(it), dizziness) }
+
+    @Test
+    fun `dizzy it wobbles from side to side where it stands, its spiral eyes turning, upright at the end`() {
+        assertEquals(PetFrame.Dizzy, PetAnimation.rest(PetMood.Dizzy))
+        (1..PetAnimation.MAX_DIZZINESS).forEach { dizziness ->
+            dizzyScripts(dizziness).forEach { script ->
+                assertTrue(script.all { it.frame in spinning && it.move == 0 }, "$dizziness: $script")
+                assertTrue(script.sumOf { it.millis } <= PetAnimation.MAX_SCRIPT_MILLIS, "$dizziness")
+                assertTrue(script.all { it.millis >= PetAnimation.MIN_STEP_MILLIS }, "$dizziness")
+                assertTrue(script.last().frame != PetFrame.Dizzy, "$dizziness: $script")
+                // A pixel a step, never further than how dizzy it is, back where it stood at the end.
+                val shifts = listOf(0) + script.map { it.shift } + 0
+                assertTrue(shifts.zipWithNext().all { (a, b) -> kotlin.math.abs(a - b) <= 1 }, "$shifts")
+                assertTrue(shifts.all { kotlin.math.abs(it) <= dizziness }, "$dizziness: $shifts")
+                assertTrue(shifts.any { it > 0 } && shifts.any { it < 0 }, "$dizziness: $shifts")
+                // Leaning the way it tips.
+                assertTrue(script.all { it.turned == it.shift < 0 }, "$script")
+            }
+        }
+    }
+
+    @Test
+    fun `its wobble is unsteady, and the dizzier the further and the faster`() {
+        val wobble = PetAnimation.wobble(dizziness = 3, swings = 6, random = Random(7))
+        // Not a beat: its steps take different times, and its swings go different ways and lengths.
+        assertTrue(wobble.map { it.millis }.distinct().size > wobble.size / 2, "$wobble")
+        val furthest = (1..PetAnimation.MAX_DIZZINESS).map { d -> List(30) { PetAnimation.wobble(d, 4, Random(it)) } }
+        assertEquals(listOf(1, 2, 3), furthest.map { w -> w.flatten().maxOf { kotlin.math.abs(it.shift) } })
+        assertTrue(furthest[2].any { w -> w.map { kotlin.math.abs(it.shift) }.toSet().containsAll(listOf(1, 3)) })
+        assertTrue(PetAnimation.wobblePace(1) > PetAnimation.wobblePace(2))
+        assertTrue(PetAnimation.wobblePace(2) > PetAnimation.wobblePace(3))
+
+        fun average(dizziness: Int) = furthest[dizziness - 1].flatten().map { it.millis }.average()
+        assertTrue(average(1) > average(2) && average(2) > average(3))
+    }
+
+    @Test
+    fun `a dizziness out of range counts as the nearest one`() {
+        assertEquals(
+            PetAnimation.idle(PetMood.Dizzy, random = Random(1), dizziness = PetAnimation.MAX_DIZZINESS),
+            PetAnimation.idle(PetMood.Dizzy, random = Random(1), dizziness = 9),
+        )
+        assertEquals(
+            PetAnimation.idle(PetMood.Dizzy, random = Random(1), dizziness = 1),
+            PetAnimation.idle(PetMood.Dizzy, random = Random(1), dizziness = 0),
+        )
     }
 }

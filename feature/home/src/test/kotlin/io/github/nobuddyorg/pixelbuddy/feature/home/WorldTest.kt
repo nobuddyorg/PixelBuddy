@@ -190,7 +190,7 @@ class WorldTest {
         val back = now.plus(Duration.ofMinutes(31))
 
         assertEquals(
-            WorldState(clouds = 3, mood = WorldMood.Lively),
+            WorldState(clouds = 3, mood = WorldMood.Lively, dizziness = 3),
             homeWorld(reacting, left, back, false, false, null, null, utc),
         )
         // Nor does an app let go since judge it later: it clears one level, not the whole sky.
