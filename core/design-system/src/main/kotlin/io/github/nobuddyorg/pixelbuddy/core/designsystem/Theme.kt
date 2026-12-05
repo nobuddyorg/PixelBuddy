@@ -21,6 +21,8 @@ data class PixelBuddyStyle(
     val pixelFont: Boolean = true,
     /** How the big [PixelClock] looks: pixel digits, slim digits or analog. */
     val clockFace: ClockFace = ClockFace.Pixel,
+    /** The battery and weather symbols drawn smooth instead of in whole pixels. */
+    val smoothSymbols: Boolean = false,
     /** Factor for [PixelText] sizes, on top of the system font size. */
     val textScale: Float = 1f,
     /** The colour of [PixelText], and of [PixelText.small]'s quieter lines (#110). */

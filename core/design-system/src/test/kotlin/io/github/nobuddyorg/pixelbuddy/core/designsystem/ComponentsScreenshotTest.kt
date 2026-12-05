@@ -159,6 +159,26 @@ class ComponentsScreenshotTest {
         compose.onRoot().captureRoboImage("Components.png")
     }
 
+    @Test
+    fun `smooth battery states, also from the theme`() {
+        compose.setContent {
+            PixelBuddyTheme(PixelBuddyStyle(smoothSymbols = true)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.background(PixelBuddyColors.Navy).padding(16.dp),
+                ) {
+                    HpBar(BatteryState(0, charging = false))
+                    HpBar(BatteryState(9, charging = false))
+                    HpBar(BatteryState(58, charging = false))
+                    HpBar(BatteryState(40, charging = true))
+                    HpBar(BatteryState(100, charging = false, full = true))
+                    HpBar(BatteryState(40, charging = true), height = 24.dp)
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("Components_smooth_battery.png")
+    }
+
     /**
      * The moving sky (#81) over [colors] at [step], a fixed frame; 12 dp left free at the top, like a status bar. A
      * rainbow is all there already.

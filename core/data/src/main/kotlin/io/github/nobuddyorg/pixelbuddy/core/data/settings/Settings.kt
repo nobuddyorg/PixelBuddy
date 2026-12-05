@@ -247,6 +247,8 @@ data class Appearance(
     val background: BackgroundPicture = BackgroundPicture(),
     /** How home's big clock looks: pixel digits, slim digits in the phone's font, or analog. */
     val clockStyle: ClockStyle = ClockStyle.Pixel,
+    /** How home's battery and weather symbols look: whole pixels or smooth. */
+    val symbols: SymbolStyle = SymbolStyle.Pixel,
     /** Exact sizes, spacing and colours (#110); none set until chosen, so the steps above decide. */
     val advanced: AdvancedLook = AdvancedLook(),
 ) {
@@ -594,6 +596,16 @@ enum class ClockStyle {
 
     /** A minimal analog clock. */
     Analog,
+}
+
+/** How home's battery and weather symbols look. Stored in the settings: don't rename. */
+@Serializable
+enum class SymbolStyle {
+    /** Pixel art: an HP bar and pixel weather. */
+    Pixel,
+
+    /** Smooth shapes, like the phone's own. */
+    Smooth,
 }
 
 /** The font of PixelBuddy's text. */

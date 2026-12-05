@@ -37,6 +37,7 @@ class RetroLevelTest {
         with(clean.appearance) {
             assertEquals(AppFont.Phone, font)
             assertEquals(ClockStyle.Slim, clockStyle)
+            assertEquals(SymbolStyle.Smooth, symbols)
             assertFalse(dithering)
             assertFalse(scanlines)
             assertFalse(background.retro)
@@ -54,6 +55,7 @@ class RetroLevelTest {
 
         assertEquals(AppFont.Phone, mixed.appearance.font)
         assertEquals(ClockStyle.Pixel, mixed.appearance.clockStyle)
+        assertEquals(SymbolStyle.Pixel, mixed.appearance.symbols)
         assertTrue(mixed.appearance.dithering)
         assertEquals(IconStyleSetting(), mixed.iconStyle)
         assertEquals(RetroLevel.Mixed, RetroLevel.of(mixed))

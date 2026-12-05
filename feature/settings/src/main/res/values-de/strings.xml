@@ -367,7 +367,7 @@
     <string name="settings_search_summary">Verknüpfungen, Kontakte, Web</string>
     <string name="keywords_appearance">Akzent, Farbe, Thema, Röhre, CRT</string>
     <string name="keywords_wallpaper">Hintergrund, Wallpaper, Sperrbildschirm, Verlauf, Sonnenaufgang, Sonnenuntergang, Nacht, Dämmerung, Bild, Foto, retro, verpixeln</string>
-    <string name="keywords_clock">Zeit, Uhrzeit, 12 h, 24 h, analog, digital, schlank, Schrift, Größe, Alphabet, Buchstaben, zuletzt</string>
+    <string name="keywords_clock">Zeit, Uhrzeit, 12 h, 24 h, analog, digital, schlank, Schrift, Akku, Wetter, Symbole, Größe, Alphabet, Buchstaben, zuletzt</string>
     <string name="keywords_icons">Pixel, Neon, 8-Bit, 16-Bit, Stil, Editor, Bild, Foto, Palette, Icons, Original, eigene Symbole</string>
     <string name="keywords_apps">ausblenden, einblenden, Reihenfolge, sortieren, umbenennen, Name, Arbeit</string>
     <string name="keywords_groups">Ordner, Kategorien, ordnen, zusammenfassen, Spiele, Chats</string>
@@ -530,13 +530,16 @@
     <string name="font_pixel">Pixelschrift</string>
     <string name="font_phone">Schrift des Handys</string>
     <string name="font_summary">Für alle Texte auf dem Startbildschirm und in den Einstellungen. Die Schrift des Handys ist glatt und weniger retro.</string>
+    <string name="symbols">Akku und Wetter</string>
+    <string name="symbols_pixel">Pixelart</string>
+    <string name="symbols_smooth">Glatt</string>
     <string name="retro_level">Wie retro?</string>
     <string name="retro_level_retro">Retro</string>
     <string name="retro_level_mixed">Gemischt</string>
     <string name="retro_level_clean">Schlicht</string>
     <string name="retro_level_retro_summary">Pixelschrift, Pixeluhr und Pixelsymbole</string>
     <string name="retro_level_mixed_summary">Pixeluhr und Pixelsymbole mit der Schrift des Handys</string>
-    <string name="retro_level_clean_summary">Die Schrift des Handys, eine schlanke Uhr, die Originalsymbole, glatte Farben</string>
+    <string name="retro_level_clean_summary">Die Schrift des Handys, eine schlanke Uhr, glatter Akku und Wetter, die Originalsymbole, glatte Farben</string>
     <string name="retro_level_summary">Stellt Schrift, Uhr, Symbole und Effekte auf einmal ein. Alles lässt sich danach einzeln ändern.</string>
     <string name="retro_level_own">Gerade deine eigene Mischung.</string>
     <string name="setup_look_text">Wähle einen Look. Er und jedes Detail lassen sich später in den Einstellungen ändern.</string>

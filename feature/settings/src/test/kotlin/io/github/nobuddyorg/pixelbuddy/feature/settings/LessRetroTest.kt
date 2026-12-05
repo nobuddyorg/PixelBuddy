@@ -3,6 +3,7 @@ package io.github.nobuddyorg.pixelbuddy.feature.settings
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.core.graphics.createBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -23,6 +25,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockStyle
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RetroLevel
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RetroPalette
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.SymbolStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackgroundLook
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
@@ -136,6 +139,20 @@ class LessRetroTest {
             )
         compose.setContent { SettingsScreen(SettingsPage.Clock, state, onAction = {}, zone = ZoneOffset.UTC) }
         compose.onRoot().captureRoboImage("SettingsScreen_clock_analog.png")
+    }
+
+    // Battery and weather symbols
+
+    @Test
+    fun `battery and weather are pixel art until smooth is chosen`() {
+        showRoute()
+        open("Clock & typography")
+        compose.onNodeWithText("Pixel art").performScrollTo().assertIsSelected()
+
+        compose.onNodeWithText("Smooth").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+
+        assertEquals(SymbolStyle.Smooth, appearance.symbols)
+        compose.onNodeWithText("Smooth").assertIsSelected()
     }
 
     // How retro?

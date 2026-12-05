@@ -316,3 +316,6 @@ OriginalIconShape.Rounded
 OriginalIconShape.Square
 CustomIconStyle.originalThemed: Boolean
 SetupStep.Look
+Appearance.symbols: SymbolStyle
+SymbolStyle.Pixel
+SymbolStyle.Smooth

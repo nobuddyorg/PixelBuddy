@@ -20,7 +20,10 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.ClockFace
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.weather.Coordinates
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherCondition
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherReport
@@ -51,17 +54,20 @@ class WeatherInfoTest {
         age: Duration = Duration.ofMinutes(10),
         onClick: () -> Unit = {},
         onLongClick: (() -> Unit)? = null,
+        style: PixelBuddyStyle = PixelBuddyStyle(),
     ) = compose.setContent {
-        Box(Modifier.background(PixelBuddyColors.Navy).padding(24.dp)) {
-            HomeHeader(LocalDateTime.of(2026, 11, 6, 21, 45), true, BatteryState(58, charging = false), {}, {}) {
-                WeatherInfo(
-                    report,
-                    fahrenheit,
-                    report.fetchedAt + age,
-                    "Refresh weather",
-                    onClick,
-                    onLongClick = onLongClick,
-                )
+        PixelBuddyTheme(style) {
+            Box(Modifier.background(PixelBuddyColors.Navy).padding(24.dp)) {
+                HomeHeader(LocalDateTime.of(2026, 11, 6, 21, 45), true, BatteryState(58, charging = false), {}, {}) {
+                    WeatherInfo(
+                        report,
+                        fahrenheit,
+                        report.fetchedAt + age,
+                        "Refresh weather",
+                        onClick,
+                        onLongClick = onLongClick,
+                    )
+                }
             }
         }
     }
@@ -173,5 +179,27 @@ class WeatherInfoTest {
         }
 
         compose.onRoot().captureRoboImage("WeatherGlyphs.png")
+    }
+
+    @Test
+    fun `screenshot all glyphs smooth`() {
+        compose.setContent {
+            Row(
+                Modifier.background(PixelBuddyColors.Navy).padding(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                WeatherCondition.entries.forEach { WeatherGlyph(it, smooth = true) }
+            }
+        }
+
+        compose.onRoot().captureRoboImage("WeatherGlyphs_smooth.png")
+    }
+
+    @Test
+    fun `screenshot a clean header with smooth symbols`() {
+        show(style = PixelBuddyStyle(pixelFont = false, clockFace = ClockFace.Slim, smoothSymbols = true))
+
+        compose.onNodeWithContentDescription("Rain, 4 °C").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("HomeHeader_weather_smooth.png")
     }
 }

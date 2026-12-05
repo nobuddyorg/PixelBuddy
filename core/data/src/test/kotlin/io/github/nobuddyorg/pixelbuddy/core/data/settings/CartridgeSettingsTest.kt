@@ -21,6 +21,7 @@ class CartridgeSettingsTest {
             // The clock, the sizes and the rows fit the hand and the phone, not a time of day.
             "clockFormat",
             "clockStyle",
+            "symbols",
             "font",
             "clockShadow",
             "clockPosition",

@@ -3,7 +3,7 @@ package io.github.nobuddyorg.pixelbuddy.core.data.settings
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 
 /**
- * "How retro?": one tap for the whole look. Each level sets the font, the clock, the icons, the sky's dithering, the
+ * "How retro?": one tap for the whole look. Each level sets the font, the clock, the battery and weather symbols, the icons, the sky's dithering, the
  * scanlines and how an own background picture shows; [Clean] also stops the moving sky and the pet. Every choice can
  * be changed afterwards on its own page, and then no level matches any more ([of] is null): an own mix. Not stored:
  * the settings it sets are.
@@ -12,10 +12,10 @@ enum class RetroLevel {
     /** All pixels: the pixel font and clock, pixel icons, dithering, a retro background picture. */
     Retro,
 
-    /** Pixel clock and icons, the rest smooth: the phone's font, no scanlines, the background picture as it is. */
+    /** Pixel clock, symbols and icons, the rest smooth: the phone's font, no scanlines, the background picture as it is. */
     Mixed,
 
-    /** Nothing retro: the phone's font, a slim clock, the original icons, smooth gradients, a still sky, no pet. */
+    /** Nothing retro: the phone's font, a slim clock, smooth symbols, the original icons, smooth gradients, a still sky, no pet. */
     Clean,
     ;
 
@@ -34,6 +34,7 @@ enum class RetroLevel {
             appearance.copy(
                 font = if (this == Retro) AppFont.Pixel else AppFont.Phone,
                 clockStyle = if (keepsPixels) ClockStyle.Pixel else ClockStyle.Slim,
+                symbols = if (keepsPixels) SymbolStyle.Pixel else SymbolStyle.Smooth,
                 dithering = keepsPixels,
                 // Retro leaves the scanlines as they are: an extra, off on a new phone.
                 scanlines = if (this == Retro) appearance.scanlines else false,

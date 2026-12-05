@@ -73,8 +73,8 @@ as they are. It only replaces the look of the home screen and the app list, and 
 - **Your look:** accent colours, six sky gradients or a sky that follows the sun (night, dawn, day, dusk), dithering,
   CRT scanlines, clock, text and icon sizes. The sky can also become your wallpaper (home and lock screen). Less retro
   if you like: one tap on "How retro?" (Retro, Mixed or Clean) sets it all, or choose each: the phone's font instead
-  of the pixel font, a pixel, slim or analog clock, and a picture of your own instead of the sky, as it is or made
-  retro in big pixels and few colours.
+  of the pixel font, a pixel, slim or analog clock, a smooth battery and weather instead of pixel art, and a picture
+  of your own instead of the sky, as it is or made retro in big pixels and few colours.
 - **A calm pixel world (opt-in):** a moving sky lets pixel clouds drift and stars twinkle over home, with the moon in
   its real phase; lively, birds, a rare UFO, the weather (rain, snow, lightning, fog, a rainbow) and the seasons join
   in. A small pixel pet sits next to the search and now and then walks a few steps along the bottom: it sleeps at night,

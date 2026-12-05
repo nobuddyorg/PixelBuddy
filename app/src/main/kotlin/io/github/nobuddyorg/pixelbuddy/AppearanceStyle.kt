@@ -29,6 +29,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySpeed
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SkySteps
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.SymbolStyle
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WorldSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.GeoPoint
@@ -73,6 +74,7 @@ internal fun Appearance.toStyle(
         dithering = dithering,
         pixelFont = font == AppFont.Pixel,
         clockFace = clockStyle.face,
+        smoothSymbols = symbols == SymbolStyle.Smooth,
         textScale = home.textScale,
         text = Color(home.textArgb),
         textMuted = Color(home.secondaryArgb),

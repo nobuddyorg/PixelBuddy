@@ -68,6 +68,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SizeStep
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Sky
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SkySteps
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.SymbolStyle
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WallpaperSync
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WidgetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.SkyPhase
@@ -236,6 +237,13 @@ internal fun ClockPage(
         onSelect = { font -> update.appearance { it.copy(font = font) } },
     )
     BasicText(stringResource(R.string.font_summary), style = MutedStyle)
+    ChoiceRow(
+        label = stringResource(R.string.symbols),
+        options = SymbolStyle.entries,
+        selected = appearance.symbols,
+        text = { stringResource(if (it == SymbolStyle.Pixel) R.string.symbols_pixel else R.string.symbols_smooth) },
+        onSelect = { symbols -> update.appearance { it.copy(symbols = symbols) } },
+    )
     ListRow(
         title = stringResource(R.string.clock_format),
         subtitle = clockFormatLabel(appearance.clockFormat, systemIs24Hour),
