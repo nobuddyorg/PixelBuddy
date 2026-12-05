@@ -523,8 +523,10 @@
     <string name="pet_edges">own edges</string>
     <string name="pet_place_search">SEARCH</string>
     <string name="pet_place_reset">Reset position and size</string>
-    <string name="pet_dizzy_summary">After a busy half hour on the phone the pet gets dizzy and wobbles from side to side, the busier the more. Put the phone down and it gets better by itself, bit by bit: nothing to do, nothing to lose.</string>
-    <string name="pet_dizzy_needs">Dizzy needs the sky to react to your day: that tells a busy half hour.</string>
+    <string name="pet_dizzy_summary">After a long while on the phone the pet gets dizzy and wobbles from side to side, the longer the more. Put the phone down and it gets better by itself, bit by bit: nothing to do, nothing to lose.</string>
+    <string name="pet_dizzy_after">Dizzy from</string>
+    <string name="pet_dizzy_after_summary">After this long in apps with hardly a break, it starts to get dizzy. The longer it goes on from there, the dizzier it gets.</string>
+    <string name="pet_dizzy_needs">Dizzy needs the sky to react to your day: that tells a long while on the phone.</string>
     <string name="pet_finds_shelf">The pet\'s shelf</string>
     <string name="pet_finds_empty">Nothing yet. A calm night may bring something.</string>
     <string name="pet_finds_kept">Kept on this phone only: not backed up, not exported and not in cartridges. Turning finds off only hides them. A busy night finds nothing, and that is all.</string>

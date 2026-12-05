@@ -1,6 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.settings
 
 import org.junit.Test
+import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -76,6 +77,10 @@ class PetSettingsTest {
         assertEquals(PetSettings.MIN_LIFT, PetSettings(liftDp = -500).lift)
         assertEquals(0, wild.startEdge)
         assertEquals(PetSettings.MAX_EDGE, wild.endEdge)
+        // Dizzy from 20 minutes unless chosen otherwise, 10 minutes to an hour.
+        assertEquals(Duration.ofMinutes(20), PetSettings().dizzyAfter)
+        assertEquals(Duration.ofMinutes(10), PetSettings(dizzyAfterMinutes = 0).dizzyAfter)
+        assertEquals(Duration.ofHours(1), PetSettings(dizzyAfterMinutes = 300).dizzyAfter)
         // The sizes grow in whole steps.
         assertEquals(listOf(36, 48, 72), PetScale.entries.map { it.dp })
     }

@@ -49,7 +49,8 @@ class CalmWorldTest {
         notifications: Int? = null,
         goal: Duration = this.goal,
         now: Instant = this.now,
-    ) = CalmWorld.state(WorldSignals(use, focus, limitNear, mindfulAt, notifications), goal, now, utc)
+        dizzyAfter: Duration = CalmWorld.DIZZY_AFTER,
+    ) = CalmWorld.state(WorldSignals(use, focus, limitNear, mindfulAt, notifications), goal, now, utc, dizzyAfter)
 
     @Test
     fun `without the usage nothing reacts and the pet keeps its own mood`() {
@@ -184,15 +185,53 @@ class CalmWorldTest {
 
     @Test
     fun `dizziness grows with the last half hour in apps and goes down bit by bit as it calms`() {
-        assertEquals(0, state(lately(minutes(14))).dizziness)
-        assertEquals(1, state(lately(minutes(15))).dizziness)
-        assertEquals(2, state(lately(minutes(20))).dizziness)
-        assertEquals(3, state(lately(minutes(25))).dizziness)
+        // From 20 minutes, then a third and two thirds of the way to the whole half hour: 23:20 and 26:40.
+        assertEquals(0, state(lately(minutes(19))).dizziness)
+        assertEquals(1, state(lately(minutes(20))).dizziness)
+        assertEquals(1, state(lately(minutes(23))).dizziness)
+        assertEquals(2, state(lately(minutes(24))).dizziness)
+        assertEquals(2, state(lately(minutes(26))).dizziness)
+        assertEquals(3, state(lately(minutes(27))).dizziness)
         assertEquals(3, state(lately(minutes(30))).dizziness)
-        // 28 minutes in apps, put down 8, 13 and 18 minutes ago: 22, 17 and 12 of them in the last half hour.
-        assertEquals(2, state(use(minutes(36) to minutes(28))).dizziness)
-        assertEquals(1, state(use(minutes(41) to minutes(28))).dizziness)
-        assertEquals(0, state(use(minutes(46) to minutes(28))).dizziness)
+        // 28 minutes in apps, put down 3, 6 and 9 minutes ago: 27, 24 and 21 of them in the last half hour.
+        assertEquals(3, state(use(minutes(31) to minutes(28))).dizziness)
+        assertEquals(2, state(use(minutes(34) to minutes(28))).dizziness)
+        assertEquals(1, state(use(minutes(37) to minutes(28))).dizziness)
+        assertEquals(0, state(use(minutes(40) to minutes(28))).dizziness)
+    }
+
+    @Test
+    fun `it gets dizzy sooner or later as chosen, looking back half as long again, at least the half hour`() {
+        fun levels(after: Long) = (0L..100L).map { state(lately(minutes(it)), dizzyAfter = minutes(after)).dizziness }
+
+        // Up to 20 minutes within the half hour. From 10: 16:40 and 23:20. From 15: 20 and 25.
+        assertEquals(listOf(10, 17, 24), (1..3).map { levels(10).indexOf(it) })
+        assertEquals(listOf(15, 20, 25), (1..3).map { levels(15).indexOf(it) })
+        // Later it looks back further. From 25: 29:10 and 33:20 of 37:30. From 45: 52:30 and 60 of 67:30.
+        assertEquals(listOf(25, 30, 34), (1..3).map { levels(25).indexOf(it) })
+        assertEquals(listOf(30, 35, 40), (1..3).map { levels(30).indexOf(it) })
+        assertEquals(listOf(45, 53, 60), (1..3).map { levels(45).indexOf(it) })
+        assertEquals(listOf(60, 70, 80), (1..3).map { levels(60).indexOf(it) })
+        // Never less dizzy for more time in apps, and never more than very.
+        listOf(10L, 15L, 20L, 25L, 30L, 45L, 60L).forEach { after ->
+            assertEquals(levels(after).sorted(), levels(after))
+            assertEquals(3, levels(after).last())
+        }
+        // One out of range counts as the nearest that can be: ten minutes and an hour.
+        assertEquals(levels(60), levels(300))
+        assertEquals(levels(10), levels(-5))
+    }
+
+    @Test
+    fun `chosen later it gets better as slowly, bit by bit, once the phone is put down`() {
+        // 85 minutes in apps, dizzy from an hour: of the last 90 it has 85, 75, 65 and 55 as the minutes pass.
+        fun after(rest: Long) = state(use(minutes(85 + rest) to minutes(85)), dizzyAfter = minutes(60)).dizziness
+
+        assertEquals(listOf(3, 2, 1, 0), listOf(5L, 15L, 25L, 35L).map(::after))
+        // An hour of on and off over two hours is no hour with hardly a break; its last 20 minutes still count.
+        val onAndOff = use(minutes(120) to minutes(20), minutes(80) to minutes(20), minutes(30) to minutes(20))
+        assertEquals(0, state(onAndOff, dizzyAfter = minutes(60)).dizziness)
+        assertEquals(1, state(onAndOff, dizzyAfter = minutes(20)).dizziness)
     }
 
     @Test

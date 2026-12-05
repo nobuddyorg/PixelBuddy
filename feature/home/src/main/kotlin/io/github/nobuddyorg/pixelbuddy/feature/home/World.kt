@@ -15,6 +15,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.world.WorldState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyHabit
 import kotlinx.coroutines.delay
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 
@@ -51,7 +52,8 @@ internal fun rememberPhoneUse(
  * and not more than [CalmWorld.REFRESH] after it, when the next read is due: a read from before home was hidden lacks
  * the time in apps since, and judged later its half hour would look calm until the fresh read is there. An app let go
  * at the pause ([mindfulAt]) after that time counts as let go at it, so it clears the sky at once. [dots] are the
- * notifications with a dot, counted only if the world counts them and the dots are on.
+ * notifications with a dot, counted only if the world counts them and the dots are on. The pet starts to get dizzy
+ * from [dizzyAfter] in apps in the half hour, as chosen for it.
  */
 internal fun homeWorld(
     world: WorldSettings?,
@@ -62,12 +64,13 @@ internal fun homeWorld(
     mindfulAt: Instant?,
     dots: Int?,
     zone: ZoneId,
+    dizzyAfter: Duration = CalmWorld.DIZZY_AFTER,
 ): WorldState? {
     if (world == null || !world.reacts) return null
     val now = use?.let { tick.coerceIn(it.to, it.to.plus(CalmWorld.REFRESH)) } ?: tick
     val mindful = mindfulAt?.coerceAtMost(now)
     val counted = dots?.takeIf { world.notifications }
-    return CalmWorld.state(WorldSignals(use, focus, limitNear, mindful, counted), world.goal, now, zone)
+    return CalmWorld.state(WorldSignals(use, focus, limitNear, mindful, counted), world.goal, now, zone, dizzyAfter)
 }
 
 /** The day as the sky draws it (#101); null without the usage, so the sky stays as the moving sky draws it. */

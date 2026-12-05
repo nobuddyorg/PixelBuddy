@@ -287,3 +287,4 @@ PetScale.Large
 PetSettings.liftDp: Int
 PetSettings.startEdgeDp: Int?
 PetSettings.endEdgeDp: Int?
+PetSettings.dizzyAfterMinutes: Int

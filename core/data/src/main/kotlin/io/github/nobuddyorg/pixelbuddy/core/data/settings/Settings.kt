@@ -837,6 +837,11 @@ data class PetSettings(
      * day. Off until chosen.
      */
     val dizzy: Boolean = false,
+    /**
+     * How long in apps, with hardly a break, until it starts to get dizzy, in minutes, [MIN_DIZZY_AFTER] to
+     * [MAX_DIZZY_AFTER]: the later, the slower it gets dizzy.
+     */
+    val dizzyAfterMinutes: Int = DEFAULT_DIZZY_AFTER,
     /** Which side of home's bottom row it stands at, and walks from: the start (left) as always, or the end. */
     val side: PetSide = PetSide.Start,
     /** How big it is on home, in whole pixels of its own. */
@@ -856,6 +861,10 @@ data class PetSettings(
 
     /** Can be dizzy right now: it shows, dizzy is on and the sky reacts to the day, which tells a busy half hour. */
     fun dizzyIn(world: WorldSettings): Boolean = shownIn(world) && dizzy && world.reacts
+
+    /** [dizzyAfterMinutes] as home uses it, also one out of range from a file. */
+    val dizzyAfter: Duration
+        get() = Duration.ofMinutes(dizzyAfterMinutes.coerceIn(MIN_DIZZY_AFTER, MAX_DIZZY_AFTER).toLong())
 
     /** Finds things right now: it shows, finds are on and the sky reacts to the day, which tells a calm night. */
     fun findsIn(world: WorldSettings): Boolean = shownIn(world) && finds && world.reacts
@@ -898,6 +907,12 @@ data class PetSettings(
 
         /** The steps the edges are set in, dp. */
         const val EDGE_STEP: Int = 4
+
+        /** From how many minutes in apps it starts to get dizzy, up to an hour, and the steps it is set in. */
+        const val DEFAULT_DIZZY_AFTER: Int = 20
+        const val MIN_DIZZY_AFTER: Int = 10
+        const val MAX_DIZZY_AFTER: Int = 60
+        const val DIZZY_AFTER_STEP: Int = 5
 
         fun clean(name: String): String? = cleanName(name, MAX_NAME)
     }

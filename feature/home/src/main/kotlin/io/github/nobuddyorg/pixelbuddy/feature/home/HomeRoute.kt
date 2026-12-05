@@ -317,10 +317,11 @@ fun HomeRoute(
     val limitNear = limits.states.values.any { it.low && !it.reached }
     val dots = notifications.size.takeIf { notificationSettings.dots }
     // A new minute moves the half hour along, but only a new state recomposes home.
-    val worldState by remember(world, phoneUse, focus != null, limitNear, mindfulAt, dots, clock) {
+    val dizzyAfter = pet.dizzyAfter
+    val worldState by remember(world, phoneUse, focus != null, limitNear, mindfulAt, dots, clock, dizzyAfter) {
         derivedStateOf {
             val tick = now.value.toInstant()
-            homeWorld(world, phoneUse, tick, focus != null, limitNear, mindfulAt, dots, zone())
+            homeWorld(world, phoneUse, tick, focus != null, limitNear, mindfulAt, dots, zone(), dizzyAfter)
         }
     }
     // The week in skies (#199): each new read counts once for today's small sky, as the world was at that read.

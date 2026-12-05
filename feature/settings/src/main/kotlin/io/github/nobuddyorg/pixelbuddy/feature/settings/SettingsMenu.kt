@@ -92,6 +92,7 @@ internal val SettingsMenu: List<SettingsEntry> =
                     R.string.world_week,
                     R.string.pet_finds,
                     R.string.pet_dizzy,
+                    R.string.pet_dizzy_after,
                     R.string.pet_place,
                     R.string.world_notifications,
                 ),
