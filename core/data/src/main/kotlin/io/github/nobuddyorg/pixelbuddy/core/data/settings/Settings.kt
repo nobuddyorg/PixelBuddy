@@ -838,7 +838,7 @@ data class PetSettings(
      */
     val dizzy: Boolean = false,
     /**
-     * How long in apps within the half hour until it starts to get dizzy, in minutes, [MIN_DIZZY_AFTER] to
+     * How long in apps, with hardly a break, until it starts to get dizzy, in minutes, [MIN_DIZZY_AFTER] to
      * [MAX_DIZZY_AFTER]: the later, the slower it gets dizzy.
      */
     val dizzyAfterMinutes: Int = DEFAULT_DIZZY_AFTER,
@@ -908,10 +908,10 @@ data class PetSettings(
         /** The steps the edges are set in, dp. */
         const val EDGE_STEP: Int = 4
 
-        /** From how many minutes in apps within the half hour it starts to get dizzy, and the steps it is set in. */
+        /** From how many minutes in apps it starts to get dizzy, up to an hour, and the steps it is set in. */
         const val DEFAULT_DIZZY_AFTER: Int = 20
         const val MIN_DIZZY_AFTER: Int = 10
-        const val MAX_DIZZY_AFTER: Int = 25
+        const val MAX_DIZZY_AFTER: Int = 60
         const val DIZZY_AFTER_STEP: Int = 5
 
         fun clean(name: String): String? = cleanName(name, MAX_NAME)

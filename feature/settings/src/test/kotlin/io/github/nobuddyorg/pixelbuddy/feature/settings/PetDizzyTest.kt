@@ -107,7 +107,7 @@ class PetDizzyTest {
     }
 
     @Test
-    fun `how soon it gets dizzy is chosen in five minutes' steps, from 10 to 25, once dizzy is on`() {
+    fun `how soon it gets dizzy is chosen in five minutes' steps, from 10 to an hour, once dizzy is on`() {
         showRoute()
         compose.onNodeWithContentDescription("Dizzy from").assertDoesNotExist()
 
@@ -123,7 +123,8 @@ class PetDizzyTest {
         after.performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
         assertEquals(10, pet.dizzyAfterMinutes)
         after.performSemanticsAction(SemanticsActions.SetProgress) { it(99f) }
-        assertEquals(25, pet.dizzyAfterMinutes)
+        assertEquals(60, pet.dizzyAfterMinutes)
+        after.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "1 h"))
     }
 
     @Test
@@ -138,7 +139,7 @@ class PetDizzyTest {
         compose
             .onNodeWithContentDescription("Dizzy from")
             .performScrollTo()
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "25 min"))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "1 h"))
     }
 
     @Test
@@ -156,7 +157,7 @@ class PetDizzyTest {
         settings.value = Settings(world = WorldSettings(habits = true), pet = PetSettings(enabled = true, dizzy = true))
         showRoute()
 
-        compose.onNodeWithText("dann wird ihm schwindelig", substring = true).performScrollTo()
+        compose.onNodeWithText("fast ohne Pause", substring = true).performScrollTo()
         compose.onRoot().captureRoboImage("Settings_de_pet_dizzy.png")
     }
 

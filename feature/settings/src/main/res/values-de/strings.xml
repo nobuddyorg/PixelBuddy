@@ -491,10 +491,10 @@
     <string name="pet_edges">eigene Ränder</string>
     <string name="pet_place_search">SUCHEN</string>
     <string name="pet_place_reset">Position und Größe zurücksetzen</string>
-    <string name="pet_dizzy_summary">Nach einer vollen halben Stunde am Telefon wird dem Haustier schwindelig und es wackelt hin und her, je voller, desto mehr. Leg das Telefon weg, dann geht es ihm von selbst nach und nach besser: nichts zu tun, nichts zu verlieren.</string>
+    <string name="pet_dizzy_summary">Nach langer Zeit am Telefon wird dem Haustier schwindelig und es wackelt hin und her, je länger, desto mehr. Leg das Telefon weg, dann geht es ihm von selbst nach und nach besser: nichts zu tun, nichts zu verlieren.</string>
     <string name="pet_dizzy_after">Schwindelig ab</string>
-    <string name="pet_dizzy_after_summary">So lange in Apps innerhalb einer halben Stunde, dann wird ihm schwindelig. Je länger es danach weitergeht, desto schwindeliger wird ihm.</string>
-    <string name="pet_dizzy_needs">Dafür muss der Himmel auf deinen Tag reagieren: Daran erkennt es eine volle halbe Stunde.</string>
+    <string name="pet_dizzy_after_summary">Nach so langer Zeit in Apps fast ohne Pause wird ihm schwindelig. Je länger es danach weitergeht, desto schwindeliger wird ihm.</string>
+    <string name="pet_dizzy_needs">Dafür muss der Himmel auf deinen Tag reagieren: Daran erkennt es die lange Zeit am Telefon.</string>
     <string name="pet_finds_shelf">Das Regal des Haustiers</string>
     <string name="pet_finds_empty">Noch nichts. Vielleicht bringt eine ruhige Nacht etwas.</string>
     <string name="pet_finds_kept">Bleibt nur auf diesem Telefon: keine Sicherung, kein Export, nicht in Kassetten. Fundstücke auszuschalten blendet sie nur aus. Eine unruhige Nacht findet nichts, mehr nicht.</string>

@@ -69,13 +69,14 @@ object CalmWorld {
     private val OVERCAST: Duration = Duration.ofMinutes(20)
 
     /**
-     * In apps in the last half hour: from this a little dizzy, unless chosen otherwise (#94). Dizzy and very dizzy
-     * follow a third and two thirds of the way from there to the whole half hour: from 20 minutes that is 23:20 and
-     * 26:40.
+     * In apps for this long, with hardly a break: a little dizzy, unless chosen otherwise (#94). It looks back half as
+     * long again as that, at least the clouds' half hour; dizzy and very dizzy follow a third and two thirds of the
+     * way from there to the whole of it. From 20 minutes that is 23:20 and 26:40 of the last 30, from an hour 70 and
+     * 80 minutes of the last 90.
      */
     val DIZZY_AFTER: Duration = Duration.ofMinutes(PetSettings.DEFAULT_DIZZY_AFTER.toLong())
 
-    /** The levels after the first: the rest of the half hour in this many parts, the last of them very dizzy. */
+    /** The levels after the first: the rest of the time looked back at in this many parts, the last very dizzy. */
     private const val DIZZY_PARTS = 3L
 
     /** Unlocks in the last half hour: from 4 at least a few clouds, from 8 at least cloudy. */
@@ -100,10 +101,10 @@ object CalmWorld {
      * clouds at most, and an app let go at the pause in the last 15 minutes clears one level. A storm hints at a limit
      * that is near; once it is reached the storm passes, so nothing lingers all day. The night is starry after less
      * than 20 minutes in apps in the last three hours. The pet sleeps under a clear sky, rests under a few clouds and
-     * is lively when it is busier or a storm is near. Where it may be dizzy, it is a little from [dizzyAfter] in apps in
-     * the last half hour, dizzy a third of the way from there to the whole half hour and very from two thirds (from
-     * 20 minutes: 23:20 and 26:40); never during a focus, and an app let go at the pause in the last 15 minutes makes
-     * it a level less.
+     * is lively when it is busier or a storm is near. Where it may be dizzy, it is a little from [dizzyAfter] in apps
+     * (10 minutes to an hour) in the time looked back at, half as long again and at least the half hour, dizzy a
+     * third of the way from there to the whole of it and very from two thirds (from 20 minutes: 23:20 and 26:40 of the
+     * last 30); never during a focus, and an app let go at the pause in the last 15 minutes makes it a level less.
      */
     fun state(
         signals: WorldSignals,
@@ -137,14 +138,20 @@ object CalmWorld {
                 else -> 0
             }
         var clouds = maxOf(busy, pickedUp, pastGoal, notified)
-        // Each level a third further into what is left of the half hour.
-        val little = dizzyAfter.coerceIn(Duration.ZERO, RECENT)
-        val further = RECENT.minus(little).dividedBy(DIZZY_PARTS)
+        // Each level a third further into what is left of the time looked back at.
+        val little =
+            dizzyAfter.coerceIn(
+                Duration.ofMinutes(PetSettings.MIN_DIZZY_AFTER.toLong()),
+                Duration.ofMinutes(PetSettings.MAX_DIZZY_AFTER.toLong()),
+            )
+        val back = maxOf(RECENT, little.multipliedBy(DIZZY_PARTS).dividedBy(2))
+        val busyFor = use.inApps(now.minus(back), now)
+        val further = back.minus(little).dividedBy(DIZZY_PARTS)
         var dizziness =
             when {
-                recent < little -> 0
-                recent < little.plus(further) -> 1
-                recent < little.plus(further.multipliedBy(2)) -> 2
+                busyFor < little -> 0
+                busyFor < little.plus(further) -> 1
+                busyFor < little.plus(further.multipliedBy(2)) -> 2
                 else -> 3
             }
         if (signals.focus) {

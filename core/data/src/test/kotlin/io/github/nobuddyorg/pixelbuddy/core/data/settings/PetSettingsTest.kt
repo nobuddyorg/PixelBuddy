@@ -77,10 +77,10 @@ class PetSettingsTest {
         assertEquals(PetSettings.MIN_LIFT, PetSettings(liftDp = -500).lift)
         assertEquals(0, wild.startEdge)
         assertEquals(PetSettings.MAX_EDGE, wild.endEdge)
-        // Dizzy from 20 minutes unless chosen otherwise, 10 to 25.
+        // Dizzy from 20 minutes unless chosen otherwise, 10 minutes to an hour.
         assertEquals(Duration.ofMinutes(20), PetSettings().dizzyAfter)
         assertEquals(Duration.ofMinutes(10), PetSettings(dizzyAfterMinutes = 0).dizzyAfter)
-        assertEquals(Duration.ofMinutes(25), PetSettings(dizzyAfterMinutes = 300).dizzyAfter)
+        assertEquals(Duration.ofHours(1), PetSettings(dizzyAfterMinutes = 300).dizzyAfter)
         // The sizes grow in whole steps.
         assertEquals(listOf(36, 48, 72), PetScale.entries.map { it.dp })
     }

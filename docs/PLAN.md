@@ -211,9 +211,9 @@ CI green.
   nothing counted or kept, no hunger;
   opt-in dizzy (`PetSettings.dizzy`, offered with the usage stats, working while the sky reacts, `dizzyIn`): after a
   busy half hour its mood is `Dizzy` (after the night, before the battery), as much as `WorldState.dizziness` says
-  (1 from `PetSettings.dizzyAfterMinutes` in apps of the last 30, a slider from 10 to 25 in fives, 20 unless set; 2
-  and 3 a third and two thirds of the way from there to 30, so 23:20 and 26:40; none in a focus, a level less after
-  an app let go):
+  (1 from `PetSettings.dizzyAfterMinutes` in apps, a slider from 10 to 60 in fives, 20 unless set, within half as
+  long again and at least the last 30; 2 and 3 a third and two thirds of the way from there to the whole of it, so
+  23:20 and 26:40 of 30, or from an hour 70 and 80 of 90; none in a focus, a level less after an app let go):
   spiral eyes turning a quarter a frame, circling stars, an unsteady wobble from side to side (`PetAnimation.wobble`,
   `PetStep.shift`, on the spot), further and faster the more dizzy, no walk, calm hellos and cares;
   better bit by bit by itself as the half hour moves on, nothing read for it, kept or needed, never ill; where it

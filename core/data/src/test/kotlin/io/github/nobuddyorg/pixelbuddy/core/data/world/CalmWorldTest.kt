@@ -201,22 +201,37 @@ class CalmWorldTest {
     }
 
     @Test
-    fun `it gets dizzy sooner or later as chosen, the levels sharing what is left of the half hour`() {
-        fun levels(after: Long) = (0L..30L).map { state(lately(minutes(it)), dizzyAfter = minutes(after)).dizziness }
+    fun `it gets dizzy sooner or later as chosen, looking back half as long again, at least the half hour`() {
+        fun levels(after: Long) = (0L..100L).map { state(lately(minutes(it)), dizzyAfter = minutes(after)).dizziness }
 
-        // From 10 minutes: 16:40 and 23:20. From 15: 20 and 25. From 25: 26:40 and 28:20.
+        // Up to 20 minutes within the half hour. From 10: 16:40 and 23:20. From 15: 20 and 25.
         assertEquals(listOf(10, 17, 24), (1..3).map { levels(10).indexOf(it) })
         assertEquals(listOf(15, 20, 25), (1..3).map { levels(15).indexOf(it) })
-        assertEquals(listOf(25, 27, 29), (1..3).map { levels(25).indexOf(it) })
+        // Later it looks back further. From 25: 29:10 and 33:20 of 37:30. From 45: 52:30 and 60 of 67:30.
+        assertEquals(listOf(25, 30, 34), (1..3).map { levels(25).indexOf(it) })
+        assertEquals(listOf(30, 35, 40), (1..3).map { levels(30).indexOf(it) })
+        assertEquals(listOf(45, 53, 60), (1..3).map { levels(45).indexOf(it) })
+        assertEquals(listOf(60, 70, 80), (1..3).map { levels(60).indexOf(it) })
         // Never less dizzy for more time in apps, and never more than very.
-        listOf(10L, 15L, 20L, 25L).forEach { after ->
+        listOf(10L, 15L, 20L, 25L, 30L, 45L, 60L).forEach { after ->
             assertEquals(levels(after).sorted(), levels(after))
             assertEquals(3, levels(after).last())
         }
-        // One out of range counts as the nearest that can be: the whole half hour at most.
-        assertEquals(0, state(lately(minutes(29)), dizzyAfter = minutes(90)).dizziness)
-        assertEquals(3, state(lately(minutes(30)), dizzyAfter = minutes(90)).dizziness)
-        assertEquals(3, state(lately(minutes(20)), dizzyAfter = minutes(-5)).dizziness)
+        // One out of range counts as the nearest that can be: ten minutes and an hour.
+        assertEquals(levels(60), levels(300))
+        assertEquals(levels(10), levels(-5))
+    }
+
+    @Test
+    fun `chosen later it gets better as slowly, bit by bit, once the phone is put down`() {
+        // 85 minutes in apps, dizzy from an hour: of the last 90 it has 85, 75, 65 and 55 as the minutes pass.
+        fun after(rest: Long) = state(use(minutes(85 + rest) to minutes(85)), dizzyAfter = minutes(60)).dizziness
+
+        assertEquals(listOf(3, 2, 1, 0), listOf(5L, 15L, 25L, 35L).map(::after))
+        // An hour of on and off over two hours is no hour with hardly a break; its last 20 minutes still count.
+        val onAndOff = use(minutes(120) to minutes(20), minutes(80) to minutes(20), minutes(30) to minutes(20))
+        assertEquals(0, state(onAndOff, dizzyAfter = minutes(60)).dizziness)
+        assertEquals(1, state(onAndOff, dizzyAfter = minutes(20)).dizziness)
     }
 
     @Test
