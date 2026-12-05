@@ -1,5 +1,6 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.world
 
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.PhoneUse
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.startOfDay
 import java.time.Duration
@@ -35,7 +36,8 @@ data class WorldState(
     val mood: WorldMood? = null,
     /**
      * How dizzy a pet that may be dizzy is (#94): 0 not at all, 1 a little, 2 dizzy, 3 very. It follows the time in
-     * apps in the last half hour, so it gets better bit by bit by itself once the phone is put down.
+     * apps in the last half hour, from where it was chosen to start, so it gets better bit by bit by itself once the
+     * phone is put down.
      */
     val dizziness: Int = 0,
 )
@@ -66,10 +68,15 @@ object CalmWorld {
     private val CLOUDY: Duration = Duration.ofMinutes(12)
     private val OVERCAST: Duration = Duration.ofMinutes(20)
 
-    /** In apps in the last half hour: from 15 minutes a little dizzy, from 20 dizzy, from 25 very (#94). */
-    private val A_LITTLE_DIZZY: Duration = Duration.ofMinutes(15)
-    private val DIZZY: Duration = Duration.ofMinutes(20)
-    private val VERY_DIZZY: Duration = Duration.ofMinutes(25)
+    /**
+     * In apps in the last half hour: from this a little dizzy, unless chosen otherwise (#94). Dizzy and very dizzy
+     * follow a third and two thirds of the way from there to the whole half hour: from 20 minutes that is 23:20 and
+     * 26:40.
+     */
+    val DIZZY_AFTER: Duration = Duration.ofMinutes(PetSettings.DEFAULT_DIZZY_AFTER.toLong())
+
+    /** The levels after the first: the rest of the half hour in this many parts, the last of them very dizzy. */
+    private const val DIZZY_PARTS = 3L
 
     /** Unlocks in the last half hour: from 4 at least a few clouds, from 8 at least cloudy. */
     private const val SOME_UNLOCKS = 4
@@ -93,15 +100,17 @@ object CalmWorld {
      * clouds at most, and an app let go at the pause in the last 15 minutes clears one level. A storm hints at a limit
      * that is near; once it is reached the storm passes, so nothing lingers all day. The night is starry after less
      * than 20 minutes in apps in the last three hours. The pet sleeps under a clear sky, rests under a few clouds and
-     * is lively when it is busier or a storm is near. Where it may be dizzy, it is a little from 15 minutes in apps in
-     * the last half hour, dizzy from 20 and very from 25; never during a focus, and an app let go at the pause in the
-     * last 15 minutes makes it a level less.
+     * is lively when it is busier or a storm is near. Where it may be dizzy, it is a little from [dizzyAfter] in apps in
+     * the last half hour, dizzy a third of the way from there to the whole half hour and very from two thirds (from
+     * 20 minutes: 23:20 and 26:40); never during a focus, and an app let go at the pause in the last 15 minutes makes
+     * it a level less.
      */
     fun state(
         signals: WorldSignals,
         goal: Duration,
         now: Instant,
         zone: ZoneId,
+        dizzyAfter: Duration = DIZZY_AFTER,
     ): WorldState {
         val use = signals.use ?: return WorldState()
         val recent = use.inApps(now.minus(RECENT), now)
@@ -128,12 +137,15 @@ object CalmWorld {
                 else -> 0
             }
         var clouds = maxOf(busy, pickedUp, pastGoal, notified)
+        // Each level a third further into what is left of the half hour.
+        val little = dizzyAfter.coerceIn(Duration.ZERO, RECENT)
+        val further = RECENT.minus(little).dividedBy(DIZZY_PARTS)
         var dizziness =
             when {
-                recent >= VERY_DIZZY -> 3
-                recent >= DIZZY -> 2
-                recent >= A_LITTLE_DIZZY -> 1
-                else -> 0
+                recent < little -> 0
+                recent < little.plus(further) -> 1
+                recent < little.plus(further.multipliedBy(2)) -> 2
+                else -> 3
             }
         if (signals.focus) {
             clouds = minOf(clouds, 1)

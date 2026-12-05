@@ -49,7 +49,8 @@ class CalmWorldTest {
         notifications: Int? = null,
         goal: Duration = this.goal,
         now: Instant = this.now,
-    ) = CalmWorld.state(WorldSignals(use, focus, limitNear, mindfulAt, notifications), goal, now, utc)
+        dizzyAfter: Duration = CalmWorld.DIZZY_AFTER,
+    ) = CalmWorld.state(WorldSignals(use, focus, limitNear, mindfulAt, notifications), goal, now, utc, dizzyAfter)
 
     @Test
     fun `without the usage nothing reacts and the pet keeps its own mood`() {
@@ -184,15 +185,38 @@ class CalmWorldTest {
 
     @Test
     fun `dizziness grows with the last half hour in apps and goes down bit by bit as it calms`() {
-        assertEquals(0, state(lately(minutes(14))).dizziness)
-        assertEquals(1, state(lately(minutes(15))).dizziness)
-        assertEquals(2, state(lately(minutes(20))).dizziness)
-        assertEquals(3, state(lately(minutes(25))).dizziness)
+        // From 20 minutes, then a third and two thirds of the way to the whole half hour: 23:20 and 26:40.
+        assertEquals(0, state(lately(minutes(19))).dizziness)
+        assertEquals(1, state(lately(minutes(20))).dizziness)
+        assertEquals(1, state(lately(minutes(23))).dizziness)
+        assertEquals(2, state(lately(minutes(24))).dizziness)
+        assertEquals(2, state(lately(minutes(26))).dizziness)
+        assertEquals(3, state(lately(minutes(27))).dizziness)
         assertEquals(3, state(lately(minutes(30))).dizziness)
-        // 28 minutes in apps, put down 8, 13 and 18 minutes ago: 22, 17 and 12 of them in the last half hour.
-        assertEquals(2, state(use(minutes(36) to minutes(28))).dizziness)
-        assertEquals(1, state(use(minutes(41) to minutes(28))).dizziness)
-        assertEquals(0, state(use(minutes(46) to minutes(28))).dizziness)
+        // 28 minutes in apps, put down 3, 6 and 9 minutes ago: 27, 24 and 21 of them in the last half hour.
+        assertEquals(3, state(use(minutes(31) to minutes(28))).dizziness)
+        assertEquals(2, state(use(minutes(34) to minutes(28))).dizziness)
+        assertEquals(1, state(use(minutes(37) to minutes(28))).dizziness)
+        assertEquals(0, state(use(minutes(40) to minutes(28))).dizziness)
+    }
+
+    @Test
+    fun `it gets dizzy sooner or later as chosen, the levels sharing what is left of the half hour`() {
+        fun levels(after: Long) = (0L..30L).map { state(lately(minutes(it)), dizzyAfter = minutes(after)).dizziness }
+
+        // From 10 minutes: 16:40 and 23:20. From 15: 20 and 25. From 25: 26:40 and 28:20.
+        assertEquals(listOf(10, 17, 24), (1..3).map { levels(10).indexOf(it) })
+        assertEquals(listOf(15, 20, 25), (1..3).map { levels(15).indexOf(it) })
+        assertEquals(listOf(25, 27, 29), (1..3).map { levels(25).indexOf(it) })
+        // Never less dizzy for more time in apps, and never more than very.
+        listOf(10L, 15L, 20L, 25L).forEach { after ->
+            assertEquals(levels(after).sorted(), levels(after))
+            assertEquals(3, levels(after).last())
+        }
+        // One out of range counts as the nearest that can be: the whole half hour at most.
+        assertEquals(0, state(lately(minutes(29)), dizzyAfter = minutes(90)).dizziness)
+        assertEquals(3, state(lately(minutes(30)), dizzyAfter = minutes(90)).dizziness)
+        assertEquals(3, state(lately(minutes(20)), dizzyAfter = minutes(-5)).dizziness)
     }
 
     @Test

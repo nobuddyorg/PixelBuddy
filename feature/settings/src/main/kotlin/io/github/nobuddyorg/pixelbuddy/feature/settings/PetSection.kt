@@ -133,6 +133,18 @@ internal fun PetSection(
                 off = stringResource(R.string.toggle_off),
             )
             if (pet.dizzy && !reacts) BasicText(stringResource(R.string.pet_dizzy_needs), style = MutedStyle)
+            // How soon: in five minutes' steps, from the time as home uses it, also one out of range from a file.
+            if (pet.dizzy) {
+                val step = PetSettings.DIZZY_AFTER_STEP
+                PixelSlider(
+                    label = stringResource(R.string.pet_dizzy_after),
+                    value = pet.dizzyAfter.toMinutes().toInt() / step,
+                    range = PetSettings.MIN_DIZZY_AFTER / step..PetSettings.MAX_DIZZY_AFTER / step,
+                    valueText = limitDuration(pet.dizzyAfter),
+                    onChange = { steps -> change { it.copy(dizzyAfterMinutes = steps * step) } },
+                )
+                BasicText(stringResource(R.string.pet_dizzy_after_summary), style = MutedStyle)
+            }
         }
         Spacer(Modifier.height(8.dp))
         if (dayOffered) BasicText(stringResource(R.string.pet_world), style = MutedStyle)

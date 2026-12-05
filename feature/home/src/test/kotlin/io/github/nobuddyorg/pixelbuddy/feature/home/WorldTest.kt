@@ -190,9 +190,12 @@ class WorldTest {
         val back = now.plus(Duration.ofMinutes(31))
 
         assertEquals(
-            WorldState(clouds = 3, mood = WorldMood.Lively, dizziness = 3),
+            WorldState(clouds = 3, mood = WorldMood.Lively, dizziness = 2),
             homeWorld(reacting, left, back, false, false, null, null, utc),
         )
+        // The pet is as dizzy as chosen for it: sooner, it is very dizzy by then.
+        val sooner = homeWorld(reacting, left, back, false, false, null, null, utc, Duration.ofMinutes(15))
+        assertEquals(3, sooner?.dizziness)
         // Nor does an app let go since judge it later: it clears one level, not the whole sky.
         assertEquals(2, homeWorld(reacting, left, back, false, false, mindfulAt = back, null, utc)?.clouds)
     }
