@@ -19,6 +19,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,7 +41,10 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.io.IOException
+import java.util.Locale
+import kotlin.math.abs
 
 /**
  * The weather settings as shown: [tapAppLabel] names the app a tap opens; [systemFahrenheit] is the region's unit.
@@ -91,7 +97,7 @@ internal fun WeatherSection(
         subtitle =
             when {
                 settings.approximateLocation -> stringResource(R.string.weather_location_approximate)
-                settings.place != null -> settings.place!!.display()
+                settings.place != null -> stringResource(R.string.weather_location_fixed, settings.place!!.display())
                 else -> stringResource(R.string.weather_location_none)
             },
         onClick = { onAction(WeatherAction.ChoosePlace) },
@@ -137,11 +143,36 @@ internal fun WeatherAttribution(onClick: () -> Unit) {
     )
 }
 
-private fun WeatherPlace.display(): String = listOfNotNull(name, region, country).distinct().joinToString(", ")
+/** The fixed place as the settings show it: its name, or for one saved where the phone was, its coordinates. */
+@Composable
+private fun WeatherPlace.display(): String =
+    if (fromLocation) {
+        stringResource(R.string.weather_place_here, coordinatesText(latitude, longitude))
+    } else {
+        listOfNotNull(name, region, country).distinct().joinToString(", ")
+    }
+
+/** Rounded coordinates as "52.5° N, 13.4° E", in the language's numbers and letters. */
+@Composable
+private fun coordinatesText(
+    latitude: Double,
+    longitude: Double,
+): String {
+    val number = { value: Double -> String.format(Locale.getDefault(), "%.1f", abs(value)) }
+    return stringResource(
+        R.string.weather_coordinates,
+        number(latitude),
+        stringResource(if (latitude < 0) R.string.weather_south else R.string.weather_north),
+        number(longitude),
+        stringResource(if (longitude < 0) R.string.weather_west else R.string.weather_east),
+    )
+}
 
 /**
- * Choosing where the weather is for: a place by name (searched with [search] once the user stops typing) or the
- * phone's approximate location ([onApproximate] asks for the permission).
+ * Choosing where the weather is for, [current]ly: fixed or dynamic. A fixed place is found by name (searched with
+ * [search] once the user stops typing) or saved where the phone is now ([locateHere], once, after the coarse location
+ * permission), and [onPick] keeps it. Dynamic follows the phone's approximate location: [onApproximate] asks for the
+ * permission and keeps it; [message] says why it couldn't.
  */
 @Composable
 internal fun WeatherPlaceContent(
@@ -150,8 +181,62 @@ internal fun WeatherPlaceContent(
     onApproximate: () -> Unit,
     onBack: () -> Unit,
     message: String? = null,
+    locateHere: suspend () -> WeatherPlace? = { null },
+    current: WeatherSettings = WeatherSettings(),
 ) {
     BackHandler(onBack = onBack)
+    var dynamic by rememberSaveable { mutableStateOf(current.approximateLocation) }
+    Column {
+        Title(stringResource(R.string.weather_location))
+        TextButton(stringResource(R.string.action_back), onBack, color = TextColor, pointer = "◄")
+        ChoiceRow(
+            label = stringResource(R.string.weather_location_mode),
+            options = listOf(false, true),
+            selected = dynamic,
+            text = { dynamicOption -> stringResource(dynamicOption.optionLabel) },
+            onSelect = { dynamic = it },
+        )
+        if (dynamic) {
+            DynamicLocation(inUse = current.enabled && current.approximateLocation, onApproximate, message)
+        } else {
+            FixedPlace(search, onPick, locateHere, current)
+        }
+    }
+}
+
+/** Dynamic: what it does, and the way to choose it, or that it is chosen ([inUse]). */
+@Composable
+private fun DynamicLocation(
+    inUse: Boolean,
+    onApproximate: () -> Unit,
+    message: String?,
+) {
+    BasicText(stringResource(R.string.weather_location_dynamic_text), style = MutedStyle)
+    if (inUse) {
+        BasicText(
+            stringResource(R.string.weather_location_in_use),
+            style = BodyStyle,
+            modifier = Modifier.padding(vertical = 12.dp),
+        )
+    } else {
+        TextButton(stringResource(R.string.weather_location_use_approximate), onApproximate)
+    }
+    message?.let {
+        BasicText(it, style = MutedStyle, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    }
+}
+
+/**
+ * Fixed: the place kept from before, to use again; where the phone is now; and the name search. The keyboard comes
+ * up for the search at once.
+ */
+@Composable
+private fun FixedPlace(
+    search: suspend (String) -> List<WeatherPlace>,
+    onPick: (WeatherPlace) -> Unit,
+    locateHere: suspend () -> WeatherPlace?,
+    current: WeatherSettings,
+) {
     val query = rememberTextFieldState()
     var results by remember { mutableStateOf<SearchState>(SearchState.Idle) }
     val text = query.text.toString().trim()
@@ -170,68 +255,114 @@ internal fun WeatherPlaceContent(
                 SearchState.Failed
             }
     }
+    val scope = rememberCoroutineScope()
+    var here by remember { mutableStateOf(HereState.Idle) }
+    val pick by rememberUpdatedState(onPick)
+    val findHere =
+        rememberApproximateLocation(
+            onGranted = {
+                here = HereState.Finding
+                scope.launch {
+                    val place = locateHere()
+                    if (place != null) pick(place) else here = HereState.Failed
+                }
+            },
+            onDenied = { here = HereState.Denied },
+        )
     val focus = remember { FocusRequester() }
     LaunchedEffect(focus) { focus.requestFocus() }
     val hint = stringResource(R.string.weather_search_hint)
 
-    Column {
-        Title(stringResource(R.string.weather_location))
-        TextButton(stringResource(R.string.action_back), onBack, color = TextColor, pointer = "◄")
-        BasicTextField(
-            state = query,
-            textStyle = BodyStyle,
-            cursorBrush = SolidColor(PixelBuddyColors.Orange),
-            lineLimits = TextFieldLineLimits.SingleLine,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focus)
-                    .semantics { contentDescription = hint },
-            decorator = { field ->
-                Box(
-                    contentAlignment = Alignment.CenterStart,
-                    modifier =
-                        Modifier
-                            .border(3.dp, TextColor)
-                            .heightIn(min = 48.dp)
-                            .padding(horizontal = 12.dp),
-                ) {
-                    if (query.text.isEmpty()) BasicText(hint, style = MutedStyle)
-                    field()
-                }
-            },
+    BasicText(stringResource(R.string.weather_location_fixed_text), style = MutedStyle)
+    current.place?.let { saved ->
+        val inUse = current.enabled && !current.approximateLocation
+        ListRow(
+            title = saved.display(),
+            subtitle =
+                stringResource(if (inUse) R.string.weather_location_in_use else R.string.weather_location_use_again),
+            onClick = { onPick(saved) },
         )
-        TextButton(stringResource(R.string.weather_location_use_approximate), onApproximate)
-        message?.let { BasicText(it, style = MutedStyle) }
-        when (val state = results) {
-            SearchState.Idle -> {
-                BasicText(stringResource(R.string.weather_search_privacy), style = MutedStyle)
+    }
+    BasicTextField(
+        state = query,
+        textStyle = BodyStyle,
+        cursorBrush = SolidColor(PixelBuddyColors.Orange),
+        lineLimits = TextFieldLineLimits.SingleLine,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp)
+                .focusRequester(focus)
+                .semantics { contentDescription = hint },
+        decorator = { field ->
+            Box(
+                contentAlignment = Alignment.CenterStart,
+                modifier =
+                    Modifier
+                        .border(3.dp, TextColor)
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 12.dp),
+            ) {
+                if (query.text.isEmpty()) BasicText(hint, style = MutedStyle)
+                field()
             }
+        },
+    )
+    if (here == HereState.Finding) {
+        BasicText(
+            stringResource(R.string.weather_location_finding),
+            style = BodyStyle,
+            modifier = Modifier.padding(vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    } else {
+        TextButton(stringResource(R.string.weather_location_here), findHere)
+    }
+    when (here) {
+        HereState.Failed -> R.string.weather_location_here_failed
+        HereState.Denied -> R.string.weather_location_denied
+        else -> null
+    }?.let {
+        BasicText(
+            stringResource(it),
+            style = MutedStyle,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+    when (val state = results) {
+        SearchState.Idle -> {
+            BasicText(stringResource(R.string.weather_search_privacy), style = MutedStyle)
+        }
 
-            SearchState.Searching -> {
-                BasicText(stringResource(R.string.weather_searching), style = MutedStyle)
-            }
+        SearchState.Searching -> {
+            BasicText(stringResource(R.string.weather_searching), style = MutedStyle)
+        }
 
-            SearchState.Failed -> {
-                BasicText(stringResource(R.string.weather_search_failed), style = MutedStyle)
-            }
+        SearchState.Failed -> {
+            BasicText(stringResource(R.string.weather_search_failed), style = MutedStyle)
+        }
 
-            is SearchState.Found -> {
-                if (state.places.isEmpty()) BasicText(stringResource(R.string.weather_search_empty), style = MutedStyle)
-                LazyColumn {
-                    items(state.places) { place ->
-                        ListRow(
-                            title = place.name,
-                            subtitle = listOfNotNull(place.region, place.country).joinToString(", "),
-                            onClick = { onPick(place) },
-                        )
-                    }
+        is SearchState.Found -> {
+            if (state.places.isEmpty()) BasicText(stringResource(R.string.weather_search_empty), style = MutedStyle)
+            LazyColumn {
+                items(state.places) { place ->
+                    ListRow(
+                        title = place.name,
+                        subtitle = listOfNotNull(place.region, place.country).joinToString(", "),
+                        onClick = { onPick(place) },
+                    )
                 }
             }
         }
     }
 }
+
+/** The chip for dynamic (true) or fixed (false). */
+private val Boolean.optionLabel: Int
+    get() = if (this) R.string.weather_location_dynamic_option else R.string.weather_location_fixed_option
+
+/** Saving where the phone is now as the fixed place. */
+private enum class HereState { Idle, Finding, Failed, Denied }
 
 private sealed interface SearchState {
     data object Idle : SearchState

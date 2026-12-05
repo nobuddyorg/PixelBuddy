@@ -110,7 +110,8 @@ import android.provider.Settings as AndroidSettings
  * Settings with state. [settings] are changed through [onUpdate] and apply on home at once. [favoriteApps] and
  * [hiddenApps] are the apps behind those settings, [apps] every app (to open with a tap on the weather or a gesture,
  * #96). Crash reports are loaded from [store] off the main thread; places are found with [searchPlaces] (network,
- * only while the user searches). "Set as wallpaper" renders the sky of the current [PixelBuddyTheme].
+ * only while the user searches) or saved where the phone is with [locateHere]. "Set as wallpaper" renders the sky of
+ * the current [PixelBuddyTheme].
  */
 @Composable
 fun SettingsRoute(
@@ -123,6 +124,8 @@ fun SettingsRoute(
     hiddenApps: Flow<List<LauncherApp>> = flowOf(emptyList()),
     apps: Flow<List<LauncherApp>> = flowOf(emptyList()),
     searchPlaces: suspend (String) -> List<WeatherPlace> = { emptyList() },
+    /** Where the phone is now, as a fixed weather place; null if Android can't tell. */
+    locateHere: suspend () -> WeatherPlace? = { null },
     /** Runs the setup again (it shows on home); null leaves the entry out. */
     onRunSetup: (() -> Unit)? = null,
     /** Renders the icon editor's previews; none without it. */
@@ -500,7 +503,9 @@ fun SettingsRoute(
                     },
                     onApproximate = useApproximate,
                     onBack = { page = SettingsPage.Weather },
-                    message = if (locationDenied) stringResource(R.string.weather_location_denied) else null,
+                    message = if (locationDenied) stringResource(R.string.weather_location_dynamic_denied) else null,
+                    locateHere = locateHere,
+                    current = current.weather,
                 )
             }
             return

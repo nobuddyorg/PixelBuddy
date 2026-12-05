@@ -94,6 +94,20 @@ class SettingsSerializerTest {
     }
 
     @Test
+    fun `a fixed weather place saved where the phone was keeps no name, and comes back as such`() =
+        runTest {
+            val serializer = SettingsSerializer()
+            val here = WeatherPlace.here(52.5, 13.4)
+            val settings = Settings(weather = WeatherSettings(enabled = true, place = here))
+
+            val read = serializer.read(serializer.write(settings))
+
+            assertEquals(settings, read)
+            assertTrue(read.weather.place!!.fromLocation)
+            assertFalse(WeatherPlace("Berlin", latitude = 52.52, longitude = 13.41).fromLocation)
+        }
+
+    @Test
     fun `the search button shows and the last started app's outline is red by default`() =
         runTest {
             // Files from before #90 and #93 don't have these yet.

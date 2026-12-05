@@ -111,13 +111,16 @@ class AppContainer(
             watch = appScope,
         )
 
+    /** The phone's approximate location for the weather: a dynamic location, or a fixed place saved where it is. */
+    private val weatherLocation = PlatformLocationSource(context)
+
     /** Weather (#11): the only network access, and only while weather is on. Cached outside backups. */
     val weatherRepository: WeatherRepository =
         WeatherRepository(
             settings = settings.weather,
             client = OpenMeteoClient(UrlConnectionHttpGet()),
             cache = WeatherCache(File(context.noBackupFilesDir, "weather.json")),
-            location = PlatformLocationSource(context),
+            location = weatherLocation,
         )
 
     /** The widget slot on home (#26). */
@@ -213,6 +216,13 @@ class AppContainer(
         weatherRepository.searchPlaces(name, Locale.getDefault().language).map {
             WeatherPlace(it.name, it.region, it.country, it.coordinates.latitude, it.coordinates.longitude)
         }
+
+    /**
+     * Where the phone is now, as a fixed weather place, rounded like every weather request; null without the location
+     * permission or a fix. Read once, only when the user asks for it: nothing is sent.
+     */
+    suspend fun locateHere(): WeatherPlace? =
+        weatherLocation.approximate(mayAskForFix = true)?.let { WeatherPlace.here(it.latitude, it.longitude) }
 
     companion object {
         const val CRASH_REPORTS_DIR = "crash-reports"

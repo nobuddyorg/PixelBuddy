@@ -43,8 +43,9 @@ When weather is on, PixelBuddy talks only to [Open-Meteo](https://open-meteo.com
 | You chose | What is sent |
 |---|---|
 | City search | The city name you type, to find the place, and your phone's language, for the place names |
-| A city | The city's coordinates, to get the forecast |
-| Approximate location | Your coarse location, rounded to about 10 km |
+| Fixed: a city | The city's coordinates, to get the forecast |
+| Fixed: where you are now | Where the phone was when you saved it, rounded to about 10 km. It is read once, when you tap the button, and kept in the settings as that rounded place; it doesn't follow you |
+| Dynamic location | Your coarse location, rounded to about 10 km, read as the weather refreshes while home is on screen |
 
 Nothing else is sent: no device identifiers, no app list, no account. The requests name the app only
 (`User-Agent: PixelBuddy`), without its version or your phone's model. Open-Meteo's own privacy policy applies to
@@ -69,7 +70,7 @@ search app, or else your browser. That app's own privacy policy applies.
 | Permission | Why |
 |---|---|
 | `INTERNET` | Weather requests only |
-| `ACCESS_COARSE_LOCATION` | Only if you choose approximate location for weather; asked when you choose it. Also asked together with precise location below, as Android wants |
+| `ACCESS_COARSE_LOCATION` | Only if you choose a dynamic location for weather, or save a fixed place where you are now; asked when you choose it. Also asked together with precise location below, as Android wants |
 | `ACCESS_FINE_LOCATION` | Only if you add a Wi-Fi or a place to a cartridge: Android tells an app the Wi-Fi's name only with precise location, and approximate location is too rough for a place. Asked when you add one, used only then and while home is on screen, never in the background (PixelBuddy never asks for background location) |
 | `REQUEST_DELETE_PACKAGES` | Lets you start an uninstall from the long-press menu (Android asks you to confirm) |
 | `SET_WALLPAPER` | Lets you set the launcher gradient as wallpaper |

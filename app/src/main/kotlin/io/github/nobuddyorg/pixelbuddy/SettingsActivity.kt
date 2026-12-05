@@ -53,6 +53,7 @@ class SettingsActivity : ComponentActivity() {
                     hiddenApps = container.appRepository.hiddenApps,
                     apps = launchableApps,
                     searchPlaces = container::searchPlaces,
+                    locateHere = container::locateHere,
                     icons = container.iconRepository,
                     customIcons = container.customIcons,
                     onIconsChanged = {
