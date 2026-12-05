@@ -231,8 +231,8 @@ class PetSpritesTest {
         val outline = pictures.map { rows -> rows.map { row -> row.map { it == '.' || it == 'o' } } }
 
         assertEquals(1, outline.toSet().size)
-        // Its band, in the pet's colour, lies another way in each.
-        assertTrue(pictures.all { rows -> rows.any { 'b' in it } && rows.any { 'z' in it } })
+        // Its band, in a colour of its own, lies another way in each.
+        assertTrue(pictures.all { rows -> rows.any { 'm' in it } && rows.any { 'z' in it } })
         val flat = PetSprites.rows(PetProp.BallFlat)
         assertTrue(flat.size < pictures.first().size && flat.first().length > pictures.first().first().length)
     }

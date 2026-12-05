@@ -20,7 +20,7 @@ import kotlin.math.max
 /**
  * The pet's colours (#94): its [body] and [shade] come from the colour chosen for it; the [outline], the [eye] and the
  * [light] of the eyes' shine, the "z" and the bolt are the same for all, dark and light like home's text and its
- * shadow, so it shows on every sky. So is the [treat]: the meat of the drumstick it is fed.
+ * shadow, so it shows on every sky. So is the [treat]: the meat of the drumstick it is fed, and the band of its ball.
  */
 @Immutable
 data class PetColors(

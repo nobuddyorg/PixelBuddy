@@ -99,7 +99,7 @@ enum class PetFrame {
  * its script ([PetPropAt]), so a ball can bounce away and a brush can sweep over its ears.
  */
 enum class PetProp {
-    /** A ball with a band in the pet's colour: the next three are the same ball, turned on a bit each. */
+    /** A ball with a band around it: the next three are the same ball, turned on a bit each. */
     Ball,
     BallQuarter,
     BallHalf,
@@ -310,22 +310,22 @@ object PetSprites {
             PetFrame.DizzyThreeQuarters to dizzy(3),
         )
 
-    /** The characters a prop is drawn with: the picture's, and `m` for a treat's meat. */
+    /** The characters a prop is drawn with: the picture's, and `m` for a treat's meat and the ball's band. */
     const val PROP_PIXELS: String = PIXELS + "m"
 
     /**
      * The props, in [PROP_PIXELS]. The ball, the drumstick and the bone have the pet's dark outline, so they show on
-     * every sky and on the pet itself: the ball light with a band in the pet's own colour, which turns with it, the
-     * meat in a colour of its own, the bone light. The brush and the twinkles float on the sky like the "z". The four
+     * every sky and on the pet itself: the ball light with a band that turns with it, the band and the meat in a colour
+     * of their own, the same for every pet, the bone light. The brush and the twinkles float on the sky like the "z". The four
      * balls are as high and wide each, and so are the two drumsticks and the bone, so one takes the other's place.
      */
     private val PROPS: Map<PetProp, List<String>> =
         mapOf(
-            PetProp.Ball to listOf("..oo..", ".obbo.", "ozbbzo", "ozbbzo", ".obbo.", "..oo.."),
-            PetProp.BallQuarter to listOf("..oo..", ".ozbo.", "ozzbbo", "obbzzo", ".obzo.", "..oo.."),
-            PetProp.BallHalf to listOf("..oo..", ".ozzo.", "obbbbo", "obbbbo", ".ozzo.", "..oo.."),
-            PetProp.BallThreeQuarters to listOf("..oo..", ".obzo.", "obbzzo", "ozzbbo", ".ozbo.", "..oo.."),
-            PetProp.BallFlat to listOf(".oooooo.", "ozzbbzzo", "ozzbbzzo", ".oooooo."),
+            PetProp.Ball to listOf("..oo..", ".ommo.", "ozmmzo", "ozmmzo", ".ommo.", "..oo.."),
+            PetProp.BallQuarter to listOf("..oo..", ".ozmo.", "ozzmmo", "ommzzo", ".omzo.", "..oo.."),
+            PetProp.BallHalf to listOf("..oo..", ".ozzo.", "ommmmo", "ommmmo", ".ozzo.", "..oo.."),
+            PetProp.BallThreeQuarters to listOf("..oo..", ".omzo.", "ommzzo", "ozzmmo", ".ozmo.", "..oo.."),
+            PetProp.BallFlat to listOf(".oooooo.", "ozzmmzzo", "ozzmmzzo", ".oooooo."),
             PetProp.Drumstick to
                 listOf("..oooo.", ".ommmmo", ".ommmmo", ".ommmmo", "..ommmo", ".ozooo.", "ozzo...", ".oo...."),
             PetProp.DrumstickBitten to
