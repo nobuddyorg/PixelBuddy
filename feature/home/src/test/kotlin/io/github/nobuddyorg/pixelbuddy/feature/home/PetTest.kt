@@ -897,7 +897,10 @@ class PetTest {
         assertFalse(bubbleShows())
         // Then it eats, bite by bite, chewing with its mouth open and shut.
         compose.mainClock.advanceTimeBy(2_500)
-        assertTrue(frames.count { it == PetFrame.Munch } >= 4 && frames.count { it == PetFrame.MunchDown } >= 4, "$frames")
+        assertTrue(
+            frames.count { it == PetFrame.Munch } >= 4 && frames.count { it == PetFrame.MunchDown } >= 4,
+            "$frames",
+        )
         compose.mainClock.advanceTimeBy(3_000)
 
         assertEquals(PetFrame.Happy, frames.last())

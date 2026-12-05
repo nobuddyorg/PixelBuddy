@@ -405,7 +405,14 @@ class PetAnimationTest {
                 a.frame == PetFrame.Munch && b.frame == PetFrame.MunchDown && a.props.single().x <= atMouth + 1 &&
                     b.props.single() == a.props.single().copy(y = a.props.single().y + 1)
             }
-        assertEquals(listOf(PetProp.DrumstickHeld, PetProp.DrumstickBitten), bites.map { it.first.props.single().prop })
+        assertEquals(
+            listOf(PetProp.DrumstickHeld, PetProp.DrumstickBitten),
+            bites.map {
+                it.first.props
+                    .single()
+                    .prop
+            },
+        )
         // Then it chews, mouth open and shut, what is left held away from its mouth.
         val chewing = eating.filter { it.props.single().x > atMouth + 1 }
         assertEquals(2 * 2 * PetAnimation.CHEWS, chewing.size)

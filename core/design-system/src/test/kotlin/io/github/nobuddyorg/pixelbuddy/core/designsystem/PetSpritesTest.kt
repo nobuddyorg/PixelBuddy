@@ -246,7 +246,14 @@ class PetSpritesTest {
         // Held to its mouth, the meat is first and the bone behind; a bite takes the meat from the front.
         assertTrue(meat(lying) > 0 && meat(held) > meat(bitten) && meat(bitten) > 0)
         assertEquals(held.size to held.first().length, bitten.size to bitten.first().length)
-        assertTrue(held.all { row -> row.indexOf('m').let { it < 0 || it < row.indexOf('z').let { z -> if (z < 0) 99 else z } } })
+        assertTrue(
+            held.all { row ->
+                row.indexOf('m').let {
+                    it < 0 ||
+                        it < row.indexOf('z').let { z -> if (z < 0) 99 else z }
+                }
+            },
+        )
         assertEquals(held.map { it.substring(5) }, bitten.map { it.substring(5) })
         // The bone has no meat on it, and thrown it turns: the same bone, upright.
         val (bone, turned) = bones.map(PetSprites::rows)

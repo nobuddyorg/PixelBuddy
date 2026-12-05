@@ -669,7 +669,18 @@ object PetAnimation {
         val away =
             listOf(lands().copy(face = 1)) +
                 flight(ON_HEAD_X, ON_HEAD - 2, edge).mapIndexed { i, (x, y) ->
-                    shows(if (i == 0 && lively) PetFrame.Hop else PetFrame.LookUp, MIN_STEP_MILLIS, 1, ball(x, y, turn++))
+                    shows(
+                        if (i == 0 &&
+                            lively
+                        ) {
+                            PetFrame.Hop
+                        } else {
+                            PetFrame.LookUp
+                        },
+                        MIN_STEP_MILLIS,
+                        1,
+                        ball(x, y, turn++),
+                    )
                 }
         return drop + bounces + shows(PetFrame.Happy, 500, 0, lying) + flicks + shows(PetFrame.Happy, 300, 0, lying) +
             away + loved(1)
