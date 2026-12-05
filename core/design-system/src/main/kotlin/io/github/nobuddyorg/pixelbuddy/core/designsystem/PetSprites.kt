@@ -76,23 +76,14 @@ enum class PetFrame {
     Stomp,
     StompOther,
 
-    /** Fed: a treat, a drumstick, waits by its side, and it looks at it. */
-    Treat,
+    /** Looking up to the right, at what falls or bounces there: the eyes a row up and a pixel over. */
+    LookUp,
 
-    /** The treat at its mouth, eyes closed happily; then it chews like a bolt ([Chew], [ChewOther]). */
-    TreatBite,
+    /** Looking straight up, at what is above its head: the eyes a row up. */
+    LookAbove,
 
-    /** Petted: a brush on its left ear, happy eyes; then [Purr]. */
-    Brush,
-
-    /** The brush over its right ear, the head leaning a row down into it, purring. */
+    /** Petted: happy eyes, the head leaning a row down into the brush, purring. */
     Purr,
-
-    /** Playing: a round ball high up by its side, and it looks at it. */
-    BallUp,
-
-    /** The ball lower, bouncing by its side. */
-    BallDown,
 
     /** Dizzy: spiral eyes, the mouth a pixel off to one side, little stars above its head. */
     Dizzy,
@@ -102,6 +93,52 @@ enum class PetFrame {
     DizzyHalf,
     DizzyThreeQuarters,
 }
+
+/**
+ * What a care brings along (#94, [PetCare]): little pictures of their own, drawn with the pet and moved around it by
+ * its script ([PetPropAt]), so a ball can bounce away and a brush can sweep over its ears.
+ */
+enum class PetProp {
+    /** A ball with a band in the pet's colour: the next three are the same ball, turned on a bit each. */
+    Ball,
+    BallQuarter,
+    BallHalf,
+    BallThreeQuarters,
+
+    /** The ball as it lands: squashed flat and wide for a moment. */
+    BallFlat,
+
+    /** A treat: a drumstick, the meat up and the bone sticking out below. */
+    Drumstick,
+
+    /** After the first bite: a piece of the meat is gone. */
+    DrumstickBitten,
+
+    /** After the second: only the bone. */
+    Bone,
+
+    /** A bite of it at its mouth. */
+    Morsel,
+
+    /** A brush: its back and handle, the bristles down. */
+    Brush,
+
+    /** A big twinkle and a small one: brushed, it shines. */
+    Sparkle,
+
+    /** The twinkles the other way round. */
+    SparkleOther,
+}
+
+/**
+ * [prop] with its top left pixel [x] of the pet's pixels right of the picture's left edge and [y] below its top; both
+ * may lie outside the picture. Like the picture, it turns around with the pet: right is the way the pet looks.
+ */
+data class PetPropAt(
+    val prop: PetProp,
+    val x: Int,
+    val y: Int,
+)
 
 /**
  * The pet, "Buddy" (#94): a small cat-like critter with square ears and a curled tail, an original design, as rows of
@@ -191,26 +228,11 @@ object PetSprites {
     /** Happy eyes, as two little arches. */
     private val HAPPY = REST.patch(EYES, 2, "beeb  beeb", "ebbe  ebbe")
 
-    /**
-     * A treat (#94), light like the bolt, waits by its side at the height of its eyes, which look at it: a drumstick,
-     * the meat up and the bone sticking out below. Then a smaller bite is at its mouth, outlined, so it shows on a light
-     * skin too.
-     */
-    private val TREAT = LOOKING.patch(6, 13, ".zz", "zzz", "zz.", "z..")
-    private val TREAT_BITE = SNACKING.patch(9, 5, "oooo", "ozzo", "oooo")
+    /** Looking up to the right: the eyes a row higher than [LOOKING]. */
+    private val LOOKING_UP = REST.patch(6, 3, "bwe   bwe", "bee   bee", "bbb   bbb")
 
-    /**
-     * Petted: a little brush, light like the "z", its bristles down and its handle to the right. In the free top rows
-     * it strokes over the left ear while the pet looks up happily, then over the right one as it leans its head a row
-     * down into it ([PURR]).
-     */
-    private val BRUSH = listOf("zzzzzzz", "z.z.z..")
-    private val PURR = HAPPY.take(2) + ".".repeat(SIZE) + HAPPY.drop(2).take(7) + HAPPY.drop(10)
-
-    /** A round ball by its side, high up and lower down, and it looks at it. */
-    private val BALL = listOf(".z.", "zzz", ".z.")
-    private val BALL_UP = LOOKING.patch(0, 13, *BALL.toTypedArray())
-    private val BALL_DOWN = LOOKING.patch(8, 13, *BALL.toTypedArray())
+    /** Looking straight up: the eyes a row higher than at [REST]. */
+    private val LOOKING_ABOVE = REST.patch(6, 3, "we    we", "ee    ee", "bb    bb")
 
     /**
      * Dizzy: each eye a little spiral, three by three where the eyes are, a pixel in from the face's outline, both
@@ -278,18 +300,46 @@ object PetSprites {
             // A paw up under the outline, like walking, but facing on.
             PetFrame.Stomp to ANGRY.with(SIZE - 1, 3, "o"),
             PetFrame.StompOther to ANGRY.with(SIZE - 1, 10, "o"),
-            PetFrame.Treat to TREAT,
-            PetFrame.TreatBite to TREAT_BITE,
-            PetFrame.Brush to HAPPY.patch(0, 1, *BRUSH.toTypedArray()),
-            // The head a row lower, like resting's breath, the body and paws where they were; the brush follows it.
-            PetFrame.Purr to PURR.patch(1, 9, *BRUSH.toTypedArray()),
-            PetFrame.BallUp to BALL_UP,
-            PetFrame.BallDown to BALL_DOWN,
+            PetFrame.LookUp to LOOKING_UP,
+            PetFrame.LookAbove to LOOKING_ABOVE,
+            // The head a row lower, like resting's breath, the body and paws where they were.
+            PetFrame.Purr to HAPPY.take(2) + ".".repeat(SIZE) + HAPPY.drop(2).take(7) + HAPPY.drop(10),
             PetFrame.Dizzy to dizzy(0),
             PetFrame.DizzyQuarter to dizzy(1),
             PetFrame.DizzyHalf to dizzy(2),
             PetFrame.DizzyThreeQuarters to dizzy(3),
         )
+
+    /** The characters a prop is drawn with: the picture's, and `m` for a treat's meat. */
+    const val PROP_PIXELS: String = PIXELS + "m"
+
+    /**
+     * The props, in [PROP_PIXELS]. The ball, the drumstick and the bone have the pet's dark outline, so they show on
+     * every sky and on the pet itself: the ball light with a band in the pet's own colour, which turns with it, the
+     * meat in a colour of its own, the bone light. The brush and the twinkles float on the sky like the "z". The four
+     * balls are as high and wide each, and so are the two drumsticks and the bone, so one takes the other's place.
+     */
+    private val PROPS: Map<PetProp, List<String>> =
+        mapOf(
+            PetProp.Ball to listOf("..oo..", ".obbo.", "ozbbzo", "ozbbzo", ".obbo.", "..oo.."),
+            PetProp.BallQuarter to listOf("..oo..", ".ozbo.", "ozzbbo", "obbzzo", ".obzo.", "..oo.."),
+            PetProp.BallHalf to listOf("..oo..", ".ozzo.", "obbbbo", "obbbbo", ".ozzo.", "..oo.."),
+            PetProp.BallThreeQuarters to listOf("..oo..", ".obzo.", "obbzzo", "ozzbbo", ".ozbo.", "..oo.."),
+            PetProp.BallFlat to listOf(".oooooo.", "ozzbbzzo", "ozzbbzzo", ".oooooo."),
+            PetProp.Drumstick to
+                listOf("..oooo.", ".ommmmo", ".ommmmo", ".ommmmo", "..ommmo", ".ozooo.", "ozzo...", ".oo...."),
+            PetProp.DrumstickBitten to
+                listOf("..oo...", ".ommo..", ".ommmo.", ".ommmmo", "..ommmo", ".ozooo.", "ozzo...", ".oo...."),
+            PetProp.Bone to
+                listOf(".......", ".......", "....oo.", "...ozzo", "..ozoo.", ".ozo...", "ozzo...", ".oo...."),
+            PetProp.Morsel to listOf("oooo", "ommo", "oooo"),
+            PetProp.Brush to listOf("zzzzzzzz", "zzzzz...", "z.z.z..."),
+            PetProp.Sparkle to listOf(".z..........", "zzz.......z.", ".z.........."),
+            PetProp.SparkleOther to listOf("..........z.", ".z.......zzz", "..........z."),
+        )
+
+    /** The rows of [prop], top to bottom, all as long, of [PROP_PIXELS]. */
+    fun rows(prop: PetProp): List<String> = PROPS.getValue(prop)
 
     /** The heart a hello shows in the bubble above the pet, `X` for a pixel. */
     val HEART: List<String> =

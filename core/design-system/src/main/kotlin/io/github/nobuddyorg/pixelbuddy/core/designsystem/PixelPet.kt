@@ -20,7 +20,7 @@ import kotlin.math.max
 /**
  * The pet's colours (#94): its [body] and [shade] come from the colour chosen for it; the [outline], the [eye] and the
  * [light] of the eyes' shine, the "z" and the bolt are the same for all, dark and light like home's text and its
- * shadow, so it shows on every sky.
+ * shadow, so it shows on every sky. So is the [treat]: the meat of the drumstick it is fed.
  */
 @Immutable
 data class PetColors(
@@ -29,6 +29,7 @@ data class PetColors(
     val outline: Color = PixelBuddyColors.Shadow,
     val eye: Color = PixelBuddyColors.Shadow,
     val light: Color = PixelBuddyColors.Text,
+    val treat: Color = PixelBuddyColors.Dusk,
 ) {
     /** A skin's [body] and [shade] colours as ARGB, as the settings store them (#181). */
     constructor(body: Int, shade: Int) : this(Color(body), Color(shade))
@@ -44,7 +45,9 @@ fun Density.petPixel(size: Dp = PetSize): Int = max(1, (size.toPx() / PetSprites
  * The pet (#94) as [PetSprites] draws it, in whole physical pixels and at most [size] wide and high. [frame] is read
  * while drawing only, in a layer of its own: a new frame redraws these few pixels and recomposes nothing. So is
  * [mirrored]: then it faces left, turned about the middle of the critter, so it stays where it stands and only its
- * tail swaps sides. Only a picture: TalkBack learns what it is from the caller.
+ * tail swaps sides. [props] are the things a care brings, a ball or a brush, drawn over it where each is; they turn
+ * around with it and may lie outside its picture, which takes no room for them. Only a picture: TalkBack learns what
+ * it is from the caller.
  */
 @Composable
 fun PixelPet(
@@ -53,6 +56,7 @@ fun PixelPet(
     modifier: Modifier = Modifier,
     size: Dp = PetSize,
     mirrored: () -> Boolean = { false },
+    props: () -> List<PetPropAt> = { emptyList() },
 ) {
     val density = LocalDensity.current
     val cell = density.petPixel(size)
@@ -63,6 +67,7 @@ fun PixelPet(
             .drawWithCache {
                 // Each frame's pixels as runs of one colour along a row, worked out once it first shows.
                 val runs = HashMap<PetFrame, List<PetRun>>()
+                val propRuns = HashMap<PetProp, List<PetRun>>()
                 val pixel = cell.toFloat()
                 onDrawBehind {
                     val shown = frame()
@@ -70,6 +75,15 @@ fun PixelPet(
                     scale(flip, 1f, pivot = Offset(CRITTER_MIDDLE * pixel, 0f)) {
                         runs.getOrPut(shown) { petRuns(PetSprites.rows(shown), colors) }.forEach { run ->
                             drawRect(run.color, Offset(run.x * pixel, run.y * pixel), Size(run.length * pixel, pixel))
+                        }
+                        props().forEach { at ->
+                            propRuns.getOrPut(at.prop) { petRuns(PetSprites.rows(at.prop), colors) }.forEach { run ->
+                                drawRect(
+                                    run.color,
+                                    Offset((at.x + run.x) * pixel, (at.y + run.y) * pixel),
+                                    Size(run.length * pixel, pixel),
+                                )
+                            }
                         }
                     }
                 }
@@ -112,5 +126,6 @@ private fun PetColors.of(pixel: Char): Color? =
         's' -> shade
         'e' -> eye
         'w', 'z' -> light
+        'm' -> treat
         else -> null
     }

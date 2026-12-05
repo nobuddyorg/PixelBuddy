@@ -891,9 +891,14 @@ class PetTest {
         frames.clear()
 
         care("Give a treat")
+        // It watches the treat drop by its side and hops for joy.
         compose.mainClock.advanceTimeBy(1_500)
-        assertTrue(PetFrame.Treat in frames && PetFrame.TreatBite in frames, "$frames")
+        assertTrue(PetFrame.LookUp in frames && PetFrame.Hop in frames, "$frames")
+        assertFalse(bubbleShows())
+        // Then it eats, bite by bite.
         compose.mainClock.advanceTimeBy(2_500)
+        assertTrue(frames.count { it == PetFrame.Chew } >= 4 && PetFrame.ChewOther in frames, "$frames")
+        compose.mainClock.advanceTimeBy(3_000)
 
         assertEquals(PetFrame.Happy, frames.last())
         assertTrue(bubbleShows())
@@ -901,11 +906,11 @@ class PetTest {
         compose.mainClock.advanceTimeBy(2_000)
         assertFalse(bubbleShows())
         compose.mainClock.advanceTimeBy(15_000)
-        assertTrue(frames.takeLast(5).none { it == PetFrame.Treat || it == PetFrame.TreatBite }, "$frames")
+        assertTrue(frames.takeLast(5).none { it == PetFrame.LookUp || it == PetFrame.Chew }, "$frames")
     }
 
     @Test
-    fun `petted it purrs, and playing ball it watches the ball and dashes after it`() {
+    fun `petted it purrs under the brush and shines with a heart, and with a ball it keeps it up on its head`() {
         compose.mainClock.autoAdvance = false
         show()
         compose.mainClock.advanceTimeBy(15_000)
@@ -913,14 +918,39 @@ class PetTest {
 
         care("Pet")
         compose.mainClock.advanceTimeBy(1_500)
-        assertTrue(PetFrame.Purr in frames, "$frames")
+        assertTrue(frames.count { it == PetFrame.Purr } >= 4, "$frames")
+        assertFalse(bubbleShows())
+        compose.mainClock.advanceTimeBy(3_000)
         assertTrue(bubbleShows())
         compose.mainClock.advanceTimeBy(6_000)
         frames.clear()
 
+        // It has no lane here, so it plays where it stands.
         care("Play ball")
         compose.mainClock.advanceTimeBy(5_000)
-        assertTrue(PetFrame.BallUp in frames && PetFrame.BallDown in frames, "$frames")
+        assertTrue(PetFrame.LookAbove in frames && PetFrame.Purr in frames && PetFrame.Hop in frames, "$frames")
+        assertTrue(frames.none { it == PetFrame.Walk }, "$frames")
+    }
+
+    @Test
+    fun `with room it dashes after the ball and carries it back to where it stood`() {
+        showWalking(from = 5)
+        frames.clear()
+
+        care("Play ball")
+        // The ball bounces away, and it looks after it.
+        compose.mainClock.advanceTimeBy(2_000)
+        assertEquals(5, spot.intValue)
+        assertTrue(PetFrame.LookUp in frames && PetFrame.Look in frames, "$frames")
+        assertTrue(frames.none { it == PetFrame.Walk }, "$frames")
+        // The dash.
+        compose.mainClock.advanceTimeBy(2_200)
+        assertEquals(5 + PetAnimation.DASH, spot.intValue)
+        // And back, with a heart at the end.
+        compose.mainClock.advanceTimeBy(3_500)
+        assertEquals(5, spot.intValue)
+        assertEquals(PetFrame.Happy, frames.last())
+        assertTrue(bubbleShows())
     }
 
     @Test
@@ -940,7 +970,7 @@ class PetTest {
         frames.clear()
         compose.mainClock.advanceTimeBy(10_000)
 
-        assertTrue(frames.none { it == PetFrame.Treat || it == PetFrame.Purr || it == PetFrame.BallUp }, "$frames")
+        assertTrue(frames.none { it == PetFrame.LookUp || it == PetFrame.Purr || it == PetFrame.LookAbove }, "$frames")
     }
 
     @Test
@@ -974,12 +1004,12 @@ class PetTest {
         compose.mainClock.advanceTimeBy(1_500)
 
         assertTrue(PetFrame.Peek in frames.take(2), "$frames")
-        assertTrue(PetFrame.BallUp in frames, "$frames")
-        compose.mainClock.advanceTimeBy(1_500)
+        assertTrue(PetFrame.LookAbove in frames, "$frames")
+        compose.mainClock.advanceTimeBy(3_500)
         assertTrue(bubbleShows())
 
         // Drowsy again, then it rests asleep, without a bubble.
-        compose.mainClock.advanceTimeBy(3_000)
+        compose.mainClock.advanceTimeBy(1_800)
         assertEquals(PetFrame.Drowsy, frames.last(), "$frames")
         assertTrue(frames.none { it == PetFrame.Hop || it == PetFrame.Walk }, "$frames")
         assertFalse(bubbleShows())
@@ -1012,25 +1042,61 @@ class PetTest {
         compose.onNode(hasPaneTitle("Pixel")).captureRoboImage("PetMenu.png")
     }
 
-    @Test
-    fun `screenshot petted, with a heart`() {
+    /** The pet in a little piece of home, [care] picked [millis] ago; with a [lane] it has room to run. */
+    private fun captureCare(
+        care: String,
+        millis: Long,
+        file: String,
+        lane: Boolean = false,
+    ) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             Box(
                 contentAlignment = Alignment.BottomStart,
-                modifier = Modifier.background(PixelBuddyColors.Orange).size(200.dp, 120.dp).padding(16.dp),
+                modifier = Modifier.background(PixelBuddyColors.Purple).size(240.dp, 140.dp).padding(16.dp),
             ) {
-                HomePet(PetMood.Happy, PetSkin.Mint.petColors(), "Pixel", still = false)
+                HomePet(
+                    PetMood.Happy,
+                    PetSkin.Ember.petColors(),
+                    "Pixel",
+                    still = false,
+                    lane = { if (lane) PetLane.Span(0, it) else PetLane.Span(0, 0) },
+                )
             }
         }
         compose.mainClock.advanceTimeByFrame()
         val pet = compose.onNodeWithContentDescription("Pixel, your pixel pet").fetchSemanticsNode().config
-        Snapshot.withMutableSnapshot { pet[SemanticsActions.CustomActions].first { it.label == "Pet" }.action() }
+        Snapshot.withMutableSnapshot { pet[SemanticsActions.CustomActions].first { it.label == care }.action() }
         compose.mainClock.advanceTimeByFrame()
-        // On the second lean into the hand.
-        compose.mainClock.advanceTimeBy(1_700)
+        compose.mainClock.advanceTimeBy(millis)
 
-        compose.onRoot().captureRoboImage("HomePet_petted.png")
+        compose.onRoot().captureRoboImage(file)
+    }
+
+    @Test
+    fun `screenshot petted, the brush on its head`() {
+        // In the second stroke, leaning into it.
+        captureCare("Pet", 1_700, "HomePet_petted.png")
+    }
+
+    @Test
+    fun `screenshot fed, chewing with the bitten drumstick by its side`() {
+        captureCare("Give a treat", 2_300, "HomePet_fed.png")
+    }
+
+    @Test
+    fun `screenshot playing, the ball bouncing away along its lane`() {
+        captureCare("Play ball", 900, "HomePet_ball.png", lane = true)
+    }
+
+    @Test
+    fun `screenshot playing, carrying the ball back`() {
+        captureCare("Play ball", 5_200, "HomePet_ball_carried.png", lane = true)
+    }
+
+    @Test
+    fun `screenshot playing without room, the ball up above its head`() {
+        captureCare("Play ball", 900, "HomePet_ball_juggled.png")
     }
 
     // Dizzy after a busy half hour (opt-in), better by itself as the sky clears.
