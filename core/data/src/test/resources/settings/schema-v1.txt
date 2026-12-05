@@ -288,3 +288,31 @@ PetSettings.liftDp: Int
 PetSettings.startEdgeDp: Int?
 PetSettings.endEdgeDp: Int?
 PetSettings.dizzyAfterMinutes: Int
+CustomIconStyle.original: Boolean
+Appearance.font: AppFont
+AppFont.Pixel
+AppFont.Phone
+Appearance.background: BackgroundPicture
+BackgroundPicture.image: String?
+BackgroundPicture.dimPercent: Int
+BackgroundPicture.retro: Boolean
+BackgroundPicture.retroWidth: Int
+BackgroundPicture.retroPalette: RetroPalette
+RetroPalette.Own
+RetroPalette.Retro16
+RetroPalette.Pocket
+RetroPalette.Neon
+RetroPalette.Mono
+BackgroundPicture.retroDithering: Boolean
+Appearance.clockStyle: ClockStyle
+ClockStyle.Pixel
+ClockStyle.Slim
+ClockStyle.Analog
+CustomIconStyle.originalShape: OriginalIconShape
+OriginalIconShape.Phone
+OriginalIconShape.Circle
+OriginalIconShape.Squircle
+OriginalIconShape.Rounded
+OriginalIconShape.Square
+CustomIconStyle.originalThemed: Boolean
+SetupStep.Look

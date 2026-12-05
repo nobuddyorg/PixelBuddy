@@ -308,7 +308,8 @@ internal object SkyMotion {
         val size = SkySprite.Moon.width
         // Never into a cut off column, so the moon's lit edge always shows.
         val x = ((area.width * MOON_X).roundToInt() - size / 2).coerceIn(0, max(0, area.visibleWidth - size))
-        val y = area.top + max(0, (area.moonBand - size) / 2)
+        // Low in its strip, nearer home's clock than the status bar.
+        val y = area.top + max(0, (area.moonBand - size) * MOON_DOWN / MOON_DOWN_OF)
         val look = (scene.moonPhase * SkySprites.MOON_LOOKS).roundToInt().mod(SkySprites.MOON_LOOKS)
         return PlacedSprite(SkySprite.Moon, x, y, look)
     }
@@ -874,7 +875,11 @@ internal object SkyMotion {
     private const val SPARKLER_EVERY = 6
 
     /** The moon's middle, as a fraction of the width. */
-    private const val MOON_X = 0.78f
+    private const val MOON_X = 0.84f
+
+    /** How far down its strip the moon is: 3/4 of the room the strip leaves it. */
+    private const val MOON_DOWN = 3
+    private const val MOON_DOWN_OF = 4
 
     private const val CALM_CLOUDS = 2
     private const val LIVELY_CLOUDS = 3

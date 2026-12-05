@@ -6,6 +6,8 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.InsetDrawable
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconShape
+import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconStyle
+import io.github.nobuddyorg.pixelbuddy.core.pixelengine.OriginalShape
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
@@ -120,6 +122,44 @@ class IconSourceRendererTest {
         assertEquals(IconSourceRenderer.render(legacy, 96), image)
         assertNull(none)
         assertFalse(IconSourceRenderer.hasMonochrome(legacy))
+    }
+
+    @Test
+    fun `original icons take the shape chosen for them`() {
+        fun shown(shape: OriginalShape) = IconSourceRenderer.renderShown(adaptive(), 96, shape = shape)
+
+        OriginalShape.entries.forEach { shape ->
+            val image = shown(shape)
+            assertEquals(blue, image[48, 48], "$shape")
+            assertEquals(red, image[48, 6], "$shape")
+            // Only the square fills its corners.
+            assertEquals(shape == OriginalShape.Square, image[1, 1] == red, "$shape")
+        }
+        // The rounded square reaches further into its corners than the circle.
+        assertEquals(red, shown(OriginalShape.Rounded)[12, 12])
+        assertEquals(0, shown(OriginalShape.Circle)[12, 12] ushr 24)
+    }
+
+    @Test
+    fun `themed original icons are their monochrome layer on a plate, others keep their colours`() {
+        val themed = IconSourceRenderer.renderShown(adaptive(monochrome = true), 96, themed = true)
+        val plain = IconSourceRenderer.renderShown(adaptive(), 96, shape = OriginalShape.Square, themed = true)
+
+        assertEquals(IconStyle.THEMED_INK, themed[48, 48])
+        assertEquals(IconStyle.THEMED_PLATE, themed[48, 6])
+        assertEquals(0, themed[1, 1] ushr 24)
+        assertEquals(red, plain[1, 1])
+        assertEquals(blue, plain[48, 48])
+    }
+
+    @Test
+    fun `a layer of an original icon is free-standing, and legacy icons stay as they are`() {
+        val foreground = IconSourceRenderer.renderShown(adaptive(), 96, IconLayer.Foreground, OriginalShape.Square)
+        val legacy = IconSourceRenderer.renderShown(ColorDrawable(red), 96, shape = OriginalShape.Circle, themed = true)
+
+        assertEquals(0, foreground[1, 1])
+        assertEquals(blue, foreground[48, 48])
+        assertEquals(red, legacy[0, 0])
     }
 
     @Test

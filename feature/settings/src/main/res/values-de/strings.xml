@@ -366,9 +366,9 @@
     <string name="settings_search_empty">Keine Einstellung gefunden</string>
     <string name="settings_search_summary">Verknüpfungen, Kontakte, Web</string>
     <string name="keywords_appearance">Akzent, Farbe, Thema, Röhre, CRT</string>
-    <string name="keywords_wallpaper">Hintergrund, Wallpaper, Sperrbildschirm, Verlauf, Sonnenaufgang, Sonnenuntergang, Nacht, Dämmerung</string>
-    <string name="keywords_clock">Zeit, Uhrzeit, 12 h, 24 h, Schrift, Größe, Alphabet, Buchstaben, zuletzt</string>
-    <string name="keywords_icons">Pixel, Neon, 8-Bit, 16-Bit, Stil, Editor, Bild, Foto, Palette, Icons</string>
+    <string name="keywords_wallpaper">Hintergrund, Wallpaper, Sperrbildschirm, Verlauf, Sonnenaufgang, Sonnenuntergang, Nacht, Dämmerung, Bild, Foto, retro, verpixeln</string>
+    <string name="keywords_clock">Zeit, Uhrzeit, 12 h, 24 h, analog, digital, schlank, Schrift, Größe, Alphabet, Buchstaben, zuletzt</string>
+    <string name="keywords_icons">Pixel, Neon, 8-Bit, 16-Bit, Stil, Editor, Bild, Foto, Palette, Icons, Original, eigene Symbole</string>
     <string name="keywords_apps">ausblenden, einblenden, Reihenfolge, sortieren, umbenennen, Name, Arbeit</string>
     <string name="keywords_groups">Ordner, Kategorien, ordnen, zusammenfassen, Spiele, Chats</string>
     <string name="keywords_widget">App-Widget, Höhe, unter, über</string>
@@ -526,6 +526,24 @@
     <string name="usage_access_still_on_world">Der Zugriff auf Nutzungsdaten ist noch erlaubt: Die Pixelwelt nutzt ihn. Du kannst ihn in den Android-Einstellungen zurücknehmen.</string>
 
     <string name="clock_format">Uhrzeitformat</string>
+    <string name="font">Schrift</string>
+    <string name="font_pixel">Pixelschrift</string>
+    <string name="font_phone">Schrift des Handys</string>
+    <string name="font_summary">Für alle Texte auf dem Startbildschirm und in den Einstellungen. Die Schrift des Handys ist glatt und weniger retro.</string>
+    <string name="retro_level">Wie retro?</string>
+    <string name="retro_level_retro">Retro</string>
+    <string name="retro_level_mixed">Gemischt</string>
+    <string name="retro_level_clean">Schlicht</string>
+    <string name="retro_level_retro_summary">Pixelschrift, Pixeluhr und Pixelsymbole</string>
+    <string name="retro_level_mixed_summary">Pixeluhr und Pixelsymbole mit der Schrift des Handys</string>
+    <string name="retro_level_clean_summary">Die Schrift des Handys, eine schlanke Uhr, die Originalsymbole, glatte Farben</string>
+    <string name="retro_level_summary">Stellt Schrift, Uhr, Symbole und Effekte auf einmal ein. Alles lässt sich danach einzeln ändern.</string>
+    <string name="retro_level_own">Gerade deine eigene Mischung.</string>
+    <string name="setup_look_text">Wähle einen Look. Er und jedes Detail lassen sich später in den Einstellungen ändern.</string>
+    <string name="clock_style">Uhr</string>
+    <string name="clock_style_pixel">Pixel</string>
+    <string name="clock_style_slim">Schlank</string>
+    <string name="clock_style_analog">Analog</string>
     <string name="clock_format_system">Wie das Telefon (%1$s)</string>
     <string name="clock_format_12">12 h</string>
     <string name="clock_format_24">24 h</string>
@@ -573,6 +591,7 @@
     <string name="icon_preset_mono">Mono</string>
     <string name="icon_preset_neon_lines">Neonlinien</string>
     <string name="icon_preset_neon_single">Neon einfarbig</string>
+    <string name="icon_preset_original">Original</string>
 
     <string name="favorites_title">Favoriten</string>
     <string name="favorites_empty">Keine Favoriten. Halte eine App auf dem Startbildschirm gedrückt, um sie hinzuzufügen.</string>
@@ -675,6 +694,22 @@
     <string name="lock_service_dialog_text">Android lässt eine App den Bildschirm nur über einen Bedienungshilfen-Dienst sperren. Die PixelBuddy-Sperre ist so ein Dienst und macht nichts anderes: Sie sperrt den Bildschirm, wenn du auf dem Startbildschirm die Sperrgeste nutzt.\n\nSie bekommt keine Bedienungshilfen-Ereignisse und kann weder den Bildschirm noch deine Eingaben oder andere Apps lesen. Sie hat also keine Daten, die sie speichern, protokollieren, senden oder teilen könnte. Entsperren per Fingerabdruck und Gesicht funktioniert weiter.\n\nWenn du zustimmst, öffnen sich die Bedienungshilfen von Android: Schalte dort die PixelBuddy-Sperre ein. Sie schaltet sich selbst aus, sobald keine Geste mehr sperrt.</string>
 
     <string name="sky_title">Himmelsfarben</string>
+    <string name="background_title">Hintergrund</string>
+    <string name="background_home">Hintergrund des Startbildschirms</string>
+    <string name="background_sky">Himmel</string>
+    <string name="background_picture">Dein Bild</string>
+    <string name="background_explain">Wird auf dem Startbildschirm statt des Himmels gezeigt. Es bleibt auf diesem Handy: nicht in einer Sicherung oder einem Export.</string>
+    <string name="background_choose_other">Anderes Bild wählen</string>
+    <string name="background_dim">Dunkler</string>
+    <string name="background_retro">Retro machen</string>
+    <string name="background_retro_summary">Große Pixel in wenigen Farben, wie der Rest von PixelBuddy</string>
+    <string name="background_pixels">Pixel in der Breite</string>
+    <string name="background_colours">Farben</string>
+    <string name="background_palette_own">Aus dem Bild</string>
+    <string name="background_dithering_summary">Mischt die wenigen Farben in einem Pixelmuster zu weicheren Tönen</string>
+    <string name="background_too_large">Dieses Bild ist zu groß. Wähle ein kleineres.</string>
+    <string name="background_unreadable">Dieses Bild kann nicht gelesen werden. Wähle ein anderes.</string>
+    <string name="background_sky_wallpaper">Der Startbildschirm zeigt dein Bild; der Himmel ist für das Hintergrundbild.</string>
     <string name="sky_dusk">Abend</string>
     <string name="sky_night">Nacht</string>
     <string name="sky_dawn">Morgen</string>
@@ -769,6 +804,16 @@
     <string name="icons_kind">Gezeichnet als</string>
     <string name="icons_kind_pixels">Pixel</string>
     <string name="icons_kind_neon">Neonlinien</string>
+    <string name="icons_kind_original">Original</string>
+    <string name="icons_kind_original_summary">Die eigenen Symbole der Apps, wie sie sind, in der Form deiner Wahl.</string>
+    <string name="icons_original_shape">Form</string>
+    <string name="original_shape_phone">Wie das Handy</string>
+    <string name="original_shape_circle">Kreis</string>
+    <string name="original_shape_squircle">Squircle</string>
+    <string name="original_shape_rounded">Abgerundet</string>
+    <string name="original_shape_square">Quadrat</string>
+    <string name="icons_themed">Einfarbig</string>
+    <string name="icons_themed_summary">In einer Farbe, wie die Designsymbole von Android. Apps ohne solches Symbol behalten ihre Farben.</string>
     <string name="icons_neon_colours">Linienfarben</string>
     <string name="neon_colours_sampled">Aus dem Symbol</string>
     <string name="neon_colours_sweep">Verlauf</string>

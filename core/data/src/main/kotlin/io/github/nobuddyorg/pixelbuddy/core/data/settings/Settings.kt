@@ -10,6 +10,7 @@ import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconShape
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconStyle
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.NeonStyle
+import io.github.nobuddyorg.pixelbuddy.core.pixelengine.OriginalShape
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.Palette
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.Palettes
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.outline.OutlineColours
@@ -240,9 +241,18 @@ data class Appearance(
     val wallpaperSync: WallpaperSync = WallpaperSync.Off,
     /** Pixel clouds, stars, the moon and more moving over the sky on home (#81); off until chosen. Never the wallpaper. */
     val movingSky: MovingSkySettings = MovingSkySettings(),
+    /** The font on home and in the settings: the pixel font, or the phone's own for a less retro look. */
+    val font: AppFont = AppFont.Pixel,
+    /** A picture of your own instead of the sky on home, as it is or made retro; none until chosen. */
+    val background: BackgroundPicture = BackgroundPicture(),
+    /** How home's big clock looks: pixel digits, slim digits in the phone's font, or analog. */
+    val clockStyle: ClockStyle = ClockStyle.Pixel,
     /** Exact sizes, spacing and colours (#110); none set until chosen, so the steps above decide. */
     val advanced: AdvancedLook = AdvancedLook(),
 ) {
+    /** With the picture [image] as home's background, its other choices kept from the one before. */
+    fun withBackground(image: String): Appearance = copy(background = background.copy(image = image))
+
     /** What home is drawn with: the [advanced] values where set, else the steps and defaults. */
     val look: HomeLook
         get() =
@@ -573,6 +583,78 @@ enum class Sky(
     Mono(0xFF101014.toInt(), 0xFF26262E.toInt(), 0xFF44444F.toInt(), 0xFF6A6A78.toInt()),
 }
 
+/** How home's big clock looks. Stored in the settings: don't rename. */
+@Serializable
+enum class ClockStyle {
+    /** Digits of whole pixels. */
+    Pixel,
+
+    /** Slim digits in the phone's own font. */
+    Slim,
+
+    /** A minimal analog clock. */
+    Analog,
+}
+
+/** The font of PixelBuddy's text. */
+@Serializable
+enum class AppFont {
+    /** Departure Mono, crisp on the pixel grid. */
+    Pixel,
+
+    /** The phone's own font, smooth. */
+    Phone,
+}
+
+/**
+ * A picture of the user's own as home's background, instead of the sky. [image] is its name in the background store:
+ * it stays on this phone, never in a backup or an export, so another phone shows its sky. Drawn [dim] percent darker,
+ * so the text on it stays readable, and, made [retro], with [width] big pixels across in [palette]'s few colours.
+ */
+@Serializable
+data class BackgroundPicture(
+    val image: String? = null,
+    val dimPercent: Int = DEFAULT_DIM,
+    val retro: Boolean = false,
+    val retroWidth: Int = DEFAULT_WIDTH,
+    val retroPalette: RetroPalette = RetroPalette.Own,
+    val retroDithering: Boolean = true,
+) {
+    /** [dimPercent] within [DIM]: a file can hold anything. */
+    val dim: Int get() = dimPercent.coerceIn(DIM)
+
+    /** [retroWidth] if it is one of [WIDTHS], else the default. */
+    val width: Int get() = retroWidth.takeIf { it in WIDTHS } ?: DEFAULT_WIDTH
+
+    companion object {
+        val DIM: IntRange = 0..80
+        const val DEFAULT_DIM: Int = 30
+        val WIDTHS: List<Int> = listOf(48, 72, 96, 144, 192)
+        const val DEFAULT_WIDTH: Int = 96
+    }
+}
+
+/** The colours of a retro background picture. */
+@Serializable
+enum class RetroPalette(
+    val palette: Palette,
+) {
+    /** 16 colours picked from the picture itself. */
+    Own(Palette.Adaptive(16)),
+
+    /** PixelBuddy's 16-colour retro palette. */
+    Retro16(Palettes.Retro16),
+
+    /** Four greens, like an old handheld screen. */
+    Pocket(Palettes.Pocket),
+
+    /** Bright neon colours. */
+    Neon(Palettes.Neon),
+
+    /** Five shades of grey. */
+    Mono(Palette.MonochromeTint(0xFFE8E8F0.toInt(), shades = 5)),
+}
+
 /**
  * Steps of the first-start setup, in order. Stored, so the setup goes on where it was after the process was
  * killed (e.g. while the system's home-app dialog was open).
@@ -581,6 +663,9 @@ enum class Sky(
 enum class SetupStep {
     HomeApp,
     Favorites,
+
+    /** "How retro?" ([RetroLevel]). */
+    Look,
     Weather,
     Done,
     ;
@@ -1153,6 +1238,12 @@ data class CustomIconStyle(
     val masked: Boolean = true,
     /** Neon outlines (#29) instead of pixel art; the pixel values above are kept for switching back. */
     val neon: NeonSetting? = null,
+    /** The app's own icon as it is, instead of pixel art or neon; their values are kept for switching back. */
+    val original: Boolean = false,
+    /** The outline of the original icons. */
+    val originalShape: OriginalIconShape = OriginalIconShape.Phone,
+    /** Original icons in one colour, like Android's themed icons. */
+    val originalThemed: Boolean = false,
 ) {
     fun toStyle(): IconStyle =
         IconStyle(
@@ -1164,6 +1255,9 @@ data class CustomIconStyle(
             outlineColor = outlineColor or OPAQUE,
             shape = if (masked) IconShape.Masked else IconShape.FreeStanding,
             neon = neon?.toStyle(),
+            original = original,
+            originalShape = originalShape.shape,
+            themed = originalThemed,
         )
 
     companion object {
@@ -1203,6 +1297,9 @@ data class CustomIconStyle(
                 outlineColor = style.outlineColor,
                 masked = style.shape == IconShape.Masked,
                 neon = style.neon?.let(NeonSetting::from),
+                original = style.original,
+                originalShape = OriginalIconShape.entries.first { it.shape == style.originalShape },
+                originalThemed = style.themed,
             )
         }
     }
@@ -1221,6 +1318,18 @@ data class NeonSetting(
         fun from(style: NeonStyle): NeonSetting =
             NeonSetting(NeonColours.entries.first { it.mode == style.colours }, style.glow, style.pixelated)
     }
+}
+
+/** The outline of original icons. Stored in the settings: don't rename. */
+@Serializable
+enum class OriginalIconShape(
+    internal val shape: OriginalShape,
+) {
+    Phone(OriginalShape.Phone),
+    Circle(OriginalShape.Circle),
+    Squircle(OriginalShape.Squircle),
+    Rounded(OriginalShape.Rounded),
+    Square(OriginalShape.Square),
 }
 
 /** Where neon strokes get their colours. Stored in the settings: don't rename. */

@@ -26,6 +26,9 @@ public enum class IconPreset(
 
     /** Smooth glowing outlines in the icon's dominant colour (#29). */
     NeonSingle(IconStyle(neon = NeonStyle(OutlineColours.Single))),
+
+    /** The apps' own icons as they are, for a less retro home. */
+    Original(IconStyle(original = true)),
     ;
 
     public companion object {

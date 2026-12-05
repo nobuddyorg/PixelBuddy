@@ -191,6 +191,7 @@ class PixelEngineTest {
                 "Mono",
                 "NeonLines",
                 "NeonSingle",
+                "Original",
             ),
             IconPreset.entries.map {
                 it.name

@@ -43,10 +43,13 @@ import io.github.nobuddyorg.pixelbuddy.core.data.donations.CoffeeStatus
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.RenderTimings
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.NotificationAccess
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Accent
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.AppFont
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.BackgroundPicture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CalendarSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockStyle
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
@@ -59,6 +62,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.LaunchPauseSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PauseLength
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.RetroLevel
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.RetroPalette
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SizeStep
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Sky
@@ -67,11 +72,14 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.WallpaperSync
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WidgetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.SkyPhase
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetProvider
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.ClockFace
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.DitheredSky
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.HomeBackground
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelClock
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -116,6 +124,7 @@ internal fun MainPage(
                 modifier = Modifier.padding(top = 16.dp),
             )
         }
+        RetroLevelRow(state.settings) { level -> onAction(SettingsAction.Update(level::applyTo)) }
         SettingsSection.entries.forEach { section ->
             val rows = offered.filter { it.section == section }
             if (rows.isEmpty()) return@forEach
@@ -130,6 +139,42 @@ internal fun MainPage(
         }
     }
 }
+
+/** "How retro?": one tap for the whole look, or none chosen while the settings are an own mix. */
+@Composable
+private fun RetroLevelRow(
+    settings: Settings,
+    onChoose: (RetroLevel) -> Unit,
+) {
+    val level = RetroLevel.of(settings)
+    // None selected for an own mix.
+    ChoiceRow<RetroLevel?>(
+        label = stringResource(R.string.retro_level),
+        options = RetroLevel.entries,
+        selected = level,
+        text = { stringResource(checkNotNull(it).label) },
+        onSelect = { it?.let(onChoose) },
+        modifier = Modifier.padding(top = 16.dp),
+    )
+    val own = if (level == null) " " + stringResource(R.string.retro_level_own) else ""
+    BasicText(stringResource(R.string.retro_level_summary) + own, style = MutedStyle)
+}
+
+internal val RetroLevel.label: Int
+    get() =
+        when (this) {
+            RetroLevel.Retro -> R.string.retro_level_retro
+            RetroLevel.Mixed -> R.string.retro_level_mixed
+            RetroLevel.Clean -> R.string.retro_level_clean
+        }
+
+internal val RetroLevel.summary: Int
+    get() =
+        when (this) {
+            RetroLevel.Retro -> R.string.retro_level_retro_summary
+            RetroLevel.Mixed -> R.string.retro_level_mixed_summary
+            RetroLevel.Clean -> R.string.retro_level_clean_summary
+        }
 
 /** The accent and the scanlines; the moving sky lives with the pixel world now (#101). */
 @Composable
@@ -172,8 +217,25 @@ internal fun ClockPage(
         height = look.clockHeightDp.dp,
         color = Color(look.clockArgb),
         shadow = if (appearance.clockShadow) PixelBuddyColors.Shadow else null,
+        time = ClockPreviewTime,
+        face = appearance.clockStyle.face,
     )
     Spacer(Modifier.height(16.dp))
+    ChoiceRow(
+        label = stringResource(R.string.clock_style),
+        options = ClockStyle.entries,
+        selected = appearance.clockStyle,
+        text = { stringResource(it.label) },
+        onSelect = { style -> update.appearance { it.copy(clockStyle = style) } },
+    )
+    ChoiceRow(
+        label = stringResource(R.string.font),
+        options = AppFont.entries,
+        selected = appearance.font,
+        text = { stringResource(if (it == AppFont.Pixel) R.string.font_pixel else R.string.font_phone) },
+        onSelect = { font -> update.appearance { it.copy(font = font) } },
+    )
+    BasicText(stringResource(R.string.font_summary), style = MutedStyle)
     ListRow(
         title = stringResource(R.string.clock_format),
         subtitle = clockFormatLabel(appearance.clockFormat, systemIs24Hour),
@@ -905,8 +967,13 @@ internal fun WallpaperPage(
     update: Update,
     onAction: (SettingsAction) -> Unit,
     hasWeatherPlace: Boolean = false,
+    background: BackgroundUi = BackgroundUi(),
 ) {
+    if (background.available) BackgroundSection(appearance.background, background.problem, update, onAction)
     SectionHeader(stringResource(R.string.sky_title))
+    if (appearance.background.image != null) {
+        BasicText(stringResource(R.string.background_sky_wallpaper), style = MutedStyle)
+    }
     ToggleRow(
         title = stringResource(R.string.sky_follows_sun),
         subtitle =
@@ -1022,3 +1089,138 @@ private fun SkyPhaseStrip(appearance: Appearance) {
         BasicText(stringResource(R.string.sky_phases), style = MutedStyle, modifier = Modifier.padding(top = 4.dp))
     }
 }
+
+/** The background section's state: whether a picture can be chosen here, and why the last one couldn't be used. */
+data class BackgroundUi(
+    val available: Boolean = false,
+    val problem: Int? = null,
+)
+
+/**
+ * A picture of your own instead of the sky on home: chosen with the photo picker, darkened so the text stays readable,
+ * and made retro if wanted, with its pixels and colours. A preview shows it as home does; the sky stays the
+ * wallpaper's.
+ */
+@Composable
+private fun BackgroundSection(
+    picture: BackgroundPicture,
+    problem: Int?,
+    update: Update,
+    onAction: (SettingsAction) -> Unit,
+) {
+    val change: ((BackgroundPicture) -> BackgroundPicture) -> Unit = { edit ->
+        update.appearance { it.copy(background = edit(it.background)) }
+    }
+    SectionHeader(stringResource(R.string.background_title))
+    ChoiceRow(
+        label = stringResource(R.string.background_home),
+        options = listOf(false, true),
+        selected = picture.image != null,
+        text = { stringResource(if (it) R.string.background_picture else R.string.background_sky) },
+        onSelect = { own ->
+            when {
+                !own -> change { it.copy(image = null) }
+                picture.image == null -> onAction(SettingsAction.PickBackground)
+            }
+        },
+    )
+    problem?.let {
+        BasicText(
+            stringResource(it),
+            style = MutedStyle,
+            modifier =
+                Modifier.semantics {
+                    liveRegion =
+                        LiveRegionMode.Polite
+                },
+        )
+    }
+    if (picture.image == null) {
+        BasicText(stringResource(R.string.background_explain), style = MutedStyle)
+        return
+    }
+    Row(Modifier.padding(vertical = 8.dp)) {
+        HomeBackground(
+            Modifier
+                .size(width = 96.dp, height = 200.dp)
+                .border(2.dp, PixelBuddyColors.TextMuted)
+                .clearAndSetSemantics {},
+        )
+        Column(Modifier.padding(start = 16.dp).widthIn(max = 240.dp)) {
+            BasicText(stringResource(R.string.background_explain), style = MutedStyle)
+            TextButton(stringResource(R.string.background_choose_other), { onAction(SettingsAction.PickBackground) })
+        }
+    }
+    val dim = picture.dim
+    PixelSlider(
+        label = stringResource(R.string.background_dim),
+        value = dim / DIM_STEP,
+        range = BackgroundPicture.DIM.first / DIM_STEP..BackgroundPicture.DIM.last / DIM_STEP,
+        valueText = "$dim %",
+        onChange = { step -> change { it.copy(dimPercent = step * DIM_STEP) } },
+    )
+    ToggleRow(
+        title = stringResource(R.string.background_retro),
+        subtitle = stringResource(R.string.background_retro_summary),
+        checked = picture.retro,
+        onChange = { on -> change { it.copy(retro = on) } },
+        on = stringResource(R.string.toggle_on),
+        off = stringResource(R.string.toggle_off),
+    )
+    if (!picture.retro) return
+    ChoiceRow(
+        label = stringResource(R.string.background_pixels),
+        options = BackgroundPicture.WIDTHS,
+        selected = picture.width,
+        text = { "$it" },
+        onSelect = { width -> change { it.copy(retroWidth = width) } },
+    )
+    ChoiceRow(
+        label = stringResource(R.string.background_colours),
+        options = RetroPalette.entries,
+        selected = picture.retroPalette,
+        text = { stringResource(it.label) },
+        onSelect = { palette -> change { it.copy(retroPalette = palette) } },
+    )
+    ToggleRow(
+        title = stringResource(R.string.dithering),
+        subtitle = stringResource(R.string.background_dithering_summary),
+        checked = picture.retroDithering,
+        onChange = { on -> change { it.copy(retroDithering = on) } },
+        on = stringResource(R.string.toggle_on),
+        off = stringResource(R.string.toggle_off),
+    )
+}
+
+/** The time the clock previews show: the analog face needs one. */
+internal val ClockPreviewTime: LocalTime = LocalTime.of(21, 9)
+
+/** How [ClockStyle] draws in the design system. */
+internal val ClockStyle.face: ClockFace
+    get() =
+        when (this) {
+            ClockStyle.Pixel -> ClockFace.Pixel
+            ClockStyle.Slim -> ClockFace.Slim
+            ClockStyle.Analog -> ClockFace.Analog
+        }
+
+private val ClockStyle.label: Int
+    get() =
+        when (this) {
+            ClockStyle.Pixel -> R.string.clock_style_pixel
+            ClockStyle.Slim -> R.string.clock_style_slim
+            ClockStyle.Analog -> R.string.clock_style_analog
+        }
+
+/** The dim slider's step in percent. */
+private const val DIM_STEP = 10
+
+private val RetroPalette.label: Int
+    get() =
+        when (this) {
+            RetroPalette.Own -> R.string.background_palette_own
+            RetroPalette.Retro16 -> R.string.palette_retro16
+            RetroPalette.Pocket -> R.string.palette_pocket
+            RetroPalette.Neon -> R.string.palette_neon
+            RetroPalette.Mono -> R.string.palette_mono
+        }
