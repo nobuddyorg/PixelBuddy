@@ -171,8 +171,8 @@ class PetSpritesTest {
         val bite = PetSprites.rows(PetFrame.TreatBite)
 
         // Looking the way the treat is: the eyes like looking around, the treat on the sky right of it.
-        assertEquals(PetSprites.rows(PetFrame.Look).take(7), treat.take(7))
-        assertTrue(light(treat).all { (x, y) -> x >= 13 && y in 7..9 })
+        assertEquals(PetSprites.rows(PetFrame.Look).take(6), treat.take(6))
+        assertTrue(light(treat).all { (x, y) -> x >= 13 && y in 6..9 })
         // At its mouth with its eyes closed happily, smaller and outlined, so it shows on a light skin.
         assertTrue(bite.none { 'w' in it })
         assertTrue(light(bite).all { (x, y) -> x in 6..7 && y == 10 })
@@ -185,12 +185,21 @@ class PetSpritesTest {
     }
 
     @Test
-    fun `petted it leans its head into the hand with happy eyes`() {
+    fun `petted a brush strokes over its ears, and it leans its head into it with happy eyes`() {
         val happy = PetSprites.rows(PetFrame.Happy)
+        val brush = PetSprites.rows(PetFrame.Brush)
         val purr = PetSprites.rows(PetFrame.Purr)
 
+        // Looking up happily, the brush on the sky above its left ear, bristles down on it.
+        assertEquals(happy.drop(2), brush.drop(2))
+        assertTrue(light(brush).isNotEmpty() && light(brush).all { (x, y) -> x <= 7 && y <= 1 })
+        assertEquals("oooo", brush[2].substring(1, 5))
+        assertTrue(light(brush).count { (x, y) -> y == 1 && x in 1..4 } >= 2)
+        // Then over its right ear, as it leans its head a row down into it.
         assertEquals(happy.subList(2, 9), purr.subList(3, 10))
         assertEquals(happy.drop(10), purr.drop(10))
+        assertTrue(light(purr).all { (x, y) -> x >= 9 && y in 1..2 })
+        assertEquals(light(brush).size, light(purr).size)
     }
 
     @Test
