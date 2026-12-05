@@ -20,6 +20,8 @@ class CartridgeSettingsTest {
         setOf(
             // The clock, the sizes and the rows fit the hand and the phone, not a time of day.
             "clockFormat",
+            "clockStyle",
+            "font",
             "clockShadow",
             "clockPosition",
             "clockSize",
@@ -33,8 +35,9 @@ class CartridgeSettingsTest {
             "railSize",
             "railOnlyWhileTouched",
             "railOnlyLettersWithApps",
-            // The wallpaper is the phone's.
+            // The wallpaper is the phone's, and so is an own background picture: it never leaves the phone.
             "wallpaperSync",
+            "background",
             // Holds the advanced look's parts, checked one by one.
             "advanced",
             "advanced.clockHeightDp",
