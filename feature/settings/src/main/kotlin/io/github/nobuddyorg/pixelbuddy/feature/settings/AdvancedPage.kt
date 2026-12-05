@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AdvancedLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockStyle
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TextColour
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.HomeBackground
@@ -290,8 +291,10 @@ private fun AdvancedPreview(
                         height = look.clockHeightDp.dp,
                         shadow = if (appearance.clockShadow) PixelBuddyColors.Shadow else null,
                         modifier = Modifier.weight(1f, fill = false),
+                        time = PreviewTime,
+                        face = appearance.clockStyle.face,
                     )
-                    if (!is24Hour) {
+                    if (!is24Hour && appearance.clockStyle != ClockStyle.Analog) {
                         Spacer(Modifier.width(8.dp))
                         PixelBuddyTheme(style.copy(textScale = look.infoScale)) {
                             BasicText(amPm, style = PixelText.small)

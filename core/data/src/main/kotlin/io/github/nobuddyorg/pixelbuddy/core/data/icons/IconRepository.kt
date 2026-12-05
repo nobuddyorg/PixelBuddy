@@ -226,7 +226,7 @@ class IconRepository(
             val style = look.style
             val kind =
                 when {
-                    style.original -> "original"
+                    style.original -> "original|${style.originalShape}|${style.themed}"
                     style.neon != null -> "neon"
                     else -> "${style.shape}"
                 }
@@ -357,7 +357,9 @@ class IconRepository(
                 sizePx: Int,
             ): Source {
                 if (style.original) {
-                    return Source(IconShape.FreeStanding, IconSourceRenderer.renderShown(drawable, sizePx, layer))
+                    val shown =
+                        IconSourceRenderer.renderShown(drawable, sizePx, layer, style.originalShape, style.themed)
+                    return Source(IconShape.FreeStanding, shown)
                 }
                 if (style.neon != null) {
                     val (shapes, colours) = IconSourceRenderer.neonSources(drawable, style.sourceSize, layer)

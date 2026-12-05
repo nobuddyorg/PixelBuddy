@@ -23,6 +23,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.background.BackgroundStore
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AppFont
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.BackgroundPicture
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockStyle
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkyMode
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySpeed
@@ -35,6 +36,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.sky.MoonPhase
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.SkyLocation
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.SkyPhase
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackgroundLook
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.ClockFace
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
@@ -70,6 +72,7 @@ internal fun Appearance.toStyle(
         sky = (phase?.stops(darkNights) ?: sky.stops.toList()).map { Color(it) },
         dithering = dithering,
         pixelFont = font == AppFont.Pixel,
+        clockFace = clockStyle.face,
         textScale = home.textScale,
         text = Color(home.textArgb),
         textMuted = Color(home.secondaryArgb),
@@ -314,3 +317,12 @@ private fun rememberSkyNow(
 
 private val MIN_WAIT = Duration.ofSeconds(1)
 private val MAX_WAIT = Duration.ofHours(1)
+
+/** How [ClockStyle] draws in the design system. */
+private val ClockStyle.face: ClockFace
+    get() =
+        when (this) {
+            ClockStyle.Pixel -> ClockFace.Pixel
+            ClockStyle.Slim -> ClockFace.Slim
+            ClockStyle.Analog -> ClockFace.Analog
+        }

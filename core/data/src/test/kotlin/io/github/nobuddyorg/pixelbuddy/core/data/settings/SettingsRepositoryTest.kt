@@ -374,7 +374,8 @@ class SettingsRepositoryTest {
             job.cancel()
             assertEquals(SetupStep.Done, SetupStep.Done.next)
             assertEquals(SetupStep.HomeApp, SetupStep.HomeApp.previous)
-            assertEquals(SetupStep.Favorites, SetupStep.Weather.previous)
+            assertEquals(SetupStep.Look, SetupStep.Weather.previous)
+            assertEquals(SetupStep.Favorites, SetupStep.Look.previous)
         }
 
     @Test

@@ -64,6 +64,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconChoice
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NeonColours
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NeonSetting
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.OriginalIconShape
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PaletteChoice
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.HomeBackground
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
@@ -385,6 +386,21 @@ internal fun IconEditorScreen(
             val neon = custom.neon
             if (kind == IconKind.Original) {
                 BasicText(stringResource(R.string.icons_kind_original_summary), style = MutedStyle)
+                ChoiceRow(
+                    label = stringResource(R.string.icons_original_shape),
+                    options = OriginalIconShape.entries,
+                    selected = custom.originalShape,
+                    text = { stringResource(it.label) },
+                    onSelect = { shape -> edit { it.copy(originalShape = shape) } },
+                )
+                ToggleRow(
+                    title = stringResource(R.string.icons_themed),
+                    subtitle = stringResource(R.string.icons_themed_summary),
+                    checked = custom.originalThemed,
+                    onChange = { on -> edit { it.copy(originalThemed = on) } },
+                    on = stringResource(R.string.toggle_on),
+                    off = stringResource(R.string.toggle_off),
+                )
             } else if (neon == null) {
                 ChoiceRow(
                     label = stringResource(R.string.icons_grid),
@@ -464,6 +480,16 @@ internal fun IconEditorScreen(
         }
     }
 }
+
+private val OriginalIconShape.label: Int
+    get() =
+        when (this) {
+            OriginalIconShape.Phone -> R.string.original_shape_phone
+            OriginalIconShape.Circle -> R.string.original_shape_circle
+            OriginalIconShape.Squircle -> R.string.original_shape_squircle
+            OriginalIconShape.Rounded -> R.string.original_shape_rounded
+            OriginalIconShape.Square -> R.string.original_shape_square
+        }
 
 /** What the icons are: the apps' own, pixel art or neon outlines. */
 private enum class IconKind(

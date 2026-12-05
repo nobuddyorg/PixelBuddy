@@ -14,7 +14,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -84,6 +87,38 @@ class ComponentsScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage("Components_clock_no_shadow.png")
+    }
+
+    @Test
+    fun `the clock faces, and a countdown stays digits with the analog face`() {
+        compose.setContent {
+            PixelBuddyTheme(PixelBuddyStyle(accent = PixelBuddyColors.DefaultAccent)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.background(PixelBuddyColors.Navy).padding(16.dp),
+                ) {
+                    ClockFace.entries.forEach { face ->
+                        PixelClock("21:09", height = 56.dp, time = java.time.LocalTime.of(21, 9), face = face)
+                    }
+                    PixelClock("0:25", height = 40.dp, face = ClockFace.Analog)
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("0:25").assertExists()
+        compose.onRoot().captureRoboImage("Components_clock_faces.png")
+    }
+
+    @Test
+    fun `the clock face comes from the theme`() {
+        compose.setContent {
+            PixelBuddyTheme(PixelBuddyStyle(clockFace = ClockFace.Analog)) {
+                Box(Modifier.background(PixelBuddyColors.Navy)) {
+                    PixelClock("10:10", height = 48.dp, time = java.time.LocalTime.of(10, 10))
+                }
+            }
+        }
+        // 1.5 × the digits' height across.
+        compose.onNodeWithContentDescription("10:10").assertWidthIsEqualTo(72.dp).assertHeightIsEqualTo(72.dp)
     }
 
     @Test

@@ -26,6 +26,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.home.HomeAppAccess
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.RetroLevel
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SetupStep
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
@@ -108,7 +109,7 @@ class SetupScreenTest {
     fun `a new install starts with the home app`() {
         show()
 
-        compose.onNodeWithText("SETUP · 1 OF 3").assertIsDisplayed()
+        compose.onNodeWithText("SETUP · 1 OF 4").assertIsDisplayed()
         compose.onNodeWithText("► Make PixelBuddy the home app").assertIsDisplayed()
     }
 
@@ -116,7 +117,7 @@ class SetupScreenTest {
     fun `the home app step is skipped when PixelBuddy already is the home app`() {
         show(FakeHomeApp(isHome = true))
 
-        compose.onNodeWithText("SETUP · 1 OF 2").assertIsDisplayed()
+        compose.onNodeWithText("SETUP · 1 OF 3").assertIsDisplayed()
         compose.onNodeWithText("Favorites").assertIsDisplayed()
         assertEquals(SetupStep.Favorites, step)
         // There is no step to go back to.
@@ -174,7 +175,7 @@ class SetupScreenTest {
         compose.onNodeWithText("Maps").assertIsOn()
 
         compose.onNodeWithText("► Next").performClick()
-        assertEquals(SetupStep.Weather, step)
+        assertEquals(SetupStep.Look, step)
     }
 
     private fun label(key: AppKey) = apps.single { it.key == key }.label
@@ -185,9 +186,30 @@ class SetupScreenTest {
         show()
 
         back()
+        assertEquals(SetupStep.Look, step)
+        back()
         assertEquals(SetupStep.Favorites, step)
         back()
         assertEquals(SetupStep.HomeApp, step)
+    }
+
+    @Test
+    fun `a look is chosen at once and the setup goes on to the weather`() {
+        settings.value = Settings(setup = SetupStep.Look)
+        show()
+
+        compose.onNodeWithText("Clean").performClick()
+
+        assertEquals(SetupStep.Weather, step)
+        assertEquals(RetroLevel.Clean, RetroLevel.of(settings.value))
+        compose.onNodeWithText("No weather").assertIsDisplayed()
+    }
+
+    @Test
+    fun `screenshot how retro`() {
+        settings.value = Settings(setup = SetupStep.Look)
+        show()
+        compose.onRoot().captureRoboImage("Setup_look.png")
     }
 
     @Test
@@ -260,8 +282,8 @@ class SetupScreenTest {
 
         process++
 
-        compose.onNodeWithText("SETUP · 3 OF 3").assertIsDisplayed()
-        compose.onNodeWithText("No weather").assertIsDisplayed()
+        compose.onNodeWithText("SETUP · 3 OF 4").assertIsDisplayed()
+        compose.onNodeWithText("How retro?").assertIsDisplayed()
         back()
         compose.onNodeWithText("Bahn").assertIsOn()
     }
@@ -321,7 +343,7 @@ class SetupScreenTest {
     fun `screenshot German`() {
         settings.value = Settings(setup = SetupStep.Favorites, favorites = listOf(apps[2].key))
         show()
-        compose.onNodeWithText("EINRICHTUNG · 2 VON 3").assertIsDisplayed()
+        compose.onNodeWithText("EINRICHTUNG · 2 VON 4").assertIsDisplayed()
         compose.onRoot().captureRoboImage("Setup_de.png")
     }
 }

@@ -58,8 +58,11 @@ public enum class IconShape {
  * @property shape [IconShape.Masked] clips to a pixel-rounded square, inset by 1 px when there is an outline.
  * @property neon neon outline strokes (#29) instead of pixel art. Palette, intensity, dithering, outline and shape
  *   are then not used; [grid] and [alphaThreshold] only when [NeonStyle.pixelated].
- * @property original the app's own icon as it is, drawn smooth at the size on screen: nothing else is used, and it
- *   wins over [neon].
+ * @property original the app's own icon as it is, drawn smooth at the size on screen: nothing else is used but
+ *   [originalShape] and [themed], and it wins over [neon].
+ * @property originalShape the outline of an [original] icon.
+ * @property themed an [original] icon in one colour on a plate, like Android's themed icons, where the app has a
+ *   themed (monochrome) icon; others keep their colours.
  */
 public data class IconStyle(
     val grid: Int = 24,
@@ -72,6 +75,8 @@ public data class IconStyle(
     val shape: IconShape = IconShape.Masked,
     val neon: NeonStyle? = null,
     val original: Boolean = false,
+    val originalShape: OriginalShape = OriginalShape.Phone,
+    val themed: Boolean = false,
 ) {
     init {
         require(grid in GRIDS) { "grid must be one of $GRIDS, was $grid" }
@@ -92,7 +97,27 @@ public data class IconStyle(
 
         /** Neon sources are drawn at the tracer's work size, so no detail is lost before tracing. */
         public val NEON_SOURCE_SIZE: Int = OutlineParams().workSize
+
+        /** A [themed] icon's plate: a dark indigo, like Android's themed icons at night. */
+        public const val THEMED_PLATE: Int = 0xFF2A2C50.toInt()
+
+        /** A [themed] icon's glyph: a light lavender on the [THEMED_PLATE]. */
+        public const val THEMED_INK: Int = 0xFFD8DAFF.toInt()
     }
+}
+
+/** The outline of an original icon ([IconStyle.original]). */
+public enum class OriginalShape {
+    /** The phone's own icon shape. */
+    Phone,
+    Circle,
+
+    /** Between a circle and a square: a superellipse. */
+    Squircle,
+
+    /** A square with rounded corners. */
+    Rounded,
+    Square,
 }
 
 /**

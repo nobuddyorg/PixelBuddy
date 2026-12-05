@@ -19,6 +19,8 @@ data class PixelBuddyStyle(
     val dithering: Boolean = true,
     /** Text in the pixel font, or in the phone's own font (smooth, sizes not snapped to the pixel grid). */
     val pixelFont: Boolean = true,
+    /** How the big [PixelClock] looks: pixel digits, slim digits or analog. */
+    val clockFace: ClockFace = ClockFace.Pixel,
     /** Factor for [PixelText] sizes, on top of the system font size. */
     val textScale: Float = 1f,
     /** The colour of [PixelText], and of [PixelText.small]'s quieter lines (#110). */

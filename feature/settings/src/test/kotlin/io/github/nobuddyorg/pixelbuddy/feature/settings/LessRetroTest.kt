@@ -19,6 +19,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReportStore
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AppFont
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.BackgroundPicture
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockStyle
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.RetroLevel
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RetroPalette
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackgroundLook
@@ -111,6 +113,52 @@ class LessRetroTest {
         compose.onRoot().captureRoboImage("SettingsScreen_clock_phone_font.png")
     }
 
+    // Clock style
+
+    @Test
+    fun `the clock is pixels until slim or analog is chosen`() {
+        showRoute()
+        open("Clock & typography")
+        compose.onNodeWithText("Pixel").assertIsSelected()
+
+        compose.onNodeWithText("Analog").performClick()
+        assertEquals(ClockStyle.Analog, appearance.clockStyle)
+        compose.onNodeWithText("Slim").performClick()
+        assertEquals(ClockStyle.Slim, appearance.clockStyle)
+    }
+
+    @Test
+    fun `screenshot the analog clock`() {
+        val state =
+            SettingsState(
+                appVersion = "1.2.3",
+                settings = Settings(appearance = Appearance(clockStyle = ClockStyle.Analog)),
+            )
+        compose.setContent { SettingsScreen(SettingsPage.Clock, state, onAction = {}, zone = ZoneOffset.UTC) }
+        compose.onRoot().captureRoboImage("SettingsScreen_clock_analog.png")
+    }
+
+    // How retro?
+
+    @Test
+    fun `how retro sets the whole look at once and says when it is an own mix`() {
+        showRoute()
+        compose.onNodeWithText("Retro").assertIsSelected()
+        compose.onNodeWithText("Now your own mix", substring = true).assertDoesNotExist()
+
+        compose.onNodeWithText("Clean").performClick()
+        assertEquals(RetroLevel.Clean, RetroLevel.of(settings.value))
+        assertEquals(ClockStyle.Slim, appearance.clockStyle)
+        assertTrue(settings.value.iconStyle.style.original)
+        compose.onNodeWithText("Clean").assertIsSelected()
+
+        settings.value = settings.value.copy(appearance = appearance.copy(clockStyle = ClockStyle.Analog))
+        compose.onNodeWithText("Now your own mix", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Mixed").performClick()
+        assertEquals(RetroLevel.Mixed, RetroLevel.of(settings.value))
+    }
+
+    // Background picture
     // Background picture
 
     @Test

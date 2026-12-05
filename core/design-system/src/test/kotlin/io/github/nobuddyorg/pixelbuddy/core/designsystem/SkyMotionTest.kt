@@ -177,11 +177,12 @@ class SkyMotionTest {
     }
 
     @Test
-    fun `the moon lies in its strip at 78 percent of the width, in the look of its phase`() {
+    fun `the moon lies low in its strip at 84 percent of the width, in the look of its phase`() {
         val moon = frame(night.copy(moonPhase = 0.3f)).single { it.sprite == SkySprite.Moon }
 
         assertTrue(moon.y >= area.top && moon.y + SkySprites.MOON_SIZE <= area.top + area.moonBand, "$moon")
-        assertEquals((area.width * 0.78f).roundToInt(), moon.x + SkySprites.MOON_SIZE / 2)
+        assertEquals((area.width * 0.84f).roundToInt(), moon.x + SkySprites.MOON_SIZE / 2)
+        assertEquals(area.top + (area.moonBand - SkySprites.MOON_SIZE) * 3 / 4, moon.y)
         assertEquals(5, moon.level)
         assertEquals(0, frame(night.copy(moonPhase = 0.99f)).single { it.sprite == SkySprite.Moon }.level)
         assertEquals(8, frame(night.copy(moonPhase = 0.5f)).single { it.sprite == SkySprite.Moon }.level)

@@ -49,6 +49,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.BackgroundPicture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CalendarSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockStyle
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
@@ -61,6 +62,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.LaunchPauseSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PauseLength
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.RetroLevel
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RetroPalette
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SizeStep
@@ -70,12 +72,14 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.WallpaperSync
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WidgetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.SkyPhase
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetProvider
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.ClockFace
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.DitheredSky
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.HomeBackground
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelClock
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -120,6 +124,7 @@ internal fun MainPage(
                 modifier = Modifier.padding(top = 16.dp),
             )
         }
+        RetroLevelRow(state.settings) { level -> onAction(SettingsAction.Update(level::applyTo)) }
         SettingsSection.entries.forEach { section ->
             val rows = offered.filter { it.section == section }
             if (rows.isEmpty()) return@forEach
@@ -134,6 +139,42 @@ internal fun MainPage(
         }
     }
 }
+
+/** "How retro?": one tap for the whole look, or none chosen while the settings are an own mix. */
+@Composable
+private fun RetroLevelRow(
+    settings: Settings,
+    onChoose: (RetroLevel) -> Unit,
+) {
+    val level = RetroLevel.of(settings)
+    // None selected for an own mix.
+    ChoiceRow<RetroLevel?>(
+        label = stringResource(R.string.retro_level),
+        options = RetroLevel.entries,
+        selected = level,
+        text = { stringResource(checkNotNull(it).label) },
+        onSelect = { it?.let(onChoose) },
+        modifier = Modifier.padding(top = 16.dp),
+    )
+    val own = if (level == null) " " + stringResource(R.string.retro_level_own) else ""
+    BasicText(stringResource(R.string.retro_level_summary) + own, style = MutedStyle)
+}
+
+internal val RetroLevel.label: Int
+    get() =
+        when (this) {
+            RetroLevel.Retro -> R.string.retro_level_retro
+            RetroLevel.Mixed -> R.string.retro_level_mixed
+            RetroLevel.Clean -> R.string.retro_level_clean
+        }
+
+internal val RetroLevel.summary: Int
+    get() =
+        when (this) {
+            RetroLevel.Retro -> R.string.retro_level_retro_summary
+            RetroLevel.Mixed -> R.string.retro_level_mixed_summary
+            RetroLevel.Clean -> R.string.retro_level_clean_summary
+        }
 
 /** The accent and the scanlines; the moving sky lives with the pixel world now (#101). */
 @Composable
@@ -176,8 +217,17 @@ internal fun ClockPage(
         height = look.clockHeightDp.dp,
         color = Color(look.clockArgb),
         shadow = if (appearance.clockShadow) PixelBuddyColors.Shadow else null,
+        time = ClockPreviewTime,
+        face = appearance.clockStyle.face,
     )
     Spacer(Modifier.height(16.dp))
+    ChoiceRow(
+        label = stringResource(R.string.clock_style),
+        options = ClockStyle.entries,
+        selected = appearance.clockStyle,
+        text = { stringResource(it.label) },
+        onSelect = { style -> update.appearance { it.copy(clockStyle = style) } },
+    )
     ChoiceRow(
         label = stringResource(R.string.font),
         options = AppFont.entries,
@@ -1141,6 +1191,26 @@ private fun BackgroundSection(
         off = stringResource(R.string.toggle_off),
     )
 }
+
+/** The time the clock previews show: the analog face needs one. */
+internal val ClockPreviewTime: LocalTime = LocalTime.of(21, 9)
+
+/** How [ClockStyle] draws in the design system. */
+internal val ClockStyle.face: ClockFace
+    get() =
+        when (this) {
+            ClockStyle.Pixel -> ClockFace.Pixel
+            ClockStyle.Slim -> ClockFace.Slim
+            ClockStyle.Analog -> ClockFace.Analog
+        }
+
+private val ClockStyle.label: Int
+    get() =
+        when (this) {
+            ClockStyle.Pixel -> R.string.clock_style_pixel
+            ClockStyle.Slim -> R.string.clock_style_slim
+            ClockStyle.Analog -> R.string.clock_style_analog
+        }
 
 /** The dim slider's step in percent. */
 private const val DIM_STEP = 10

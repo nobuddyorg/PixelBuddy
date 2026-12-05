@@ -109,6 +109,7 @@ internal val SettingsMenu: List<SettingsEntry> =
             keywords = R.string.keywords_clock,
             settings =
                 listOf(
+                    R.string.clock_style,
                     R.string.font,
                     R.string.clock_format,
                     R.string.clock_shadow,
