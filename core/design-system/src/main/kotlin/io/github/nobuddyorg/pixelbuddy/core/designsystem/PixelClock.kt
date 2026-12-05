@@ -67,11 +67,11 @@ fun PixelClock(
     face: ClockFace = PixelBuddyTheme.style.clockFace,
 ) {
     if (face == ClockFace.Analog && time != null) {
-        AnalogClock(time, modifier, height * ANALOG_SCALE, color, shadow, contentDescription)
+        AnalogClock(time, height * ANALOG_SCALE, color, shadow, contentDescription, modifier)
         return
     }
     if (face != ClockFace.Pixel) {
-        SmoothClock(text, modifier, height, color, shadow, contentDescription)
+        SmoothClock(text, height, color, shadow, contentDescription, modifier)
         return
     }
     val glyphs = remember(text) { PixelGlyphs.layout(text) }
@@ -108,11 +108,11 @@ fun PixelClock(
 @Composable
 private fun SmoothClock(
     text: String,
-    modifier: Modifier,
     height: Dp,
     color: Color,
     shadow: Color?,
     contentDescription: String,
+    modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
     val size = with(density) { (height * SMOOTH_CLOCK_EM).toSp() }
@@ -144,11 +144,11 @@ private fun SmoothClock(
 @Composable
 private fun AnalogClock(
     time: LocalTime,
-    modifier: Modifier,
     size: Dp,
     color: Color,
     shadow: Color?,
     contentDescription: String,
+    modifier: Modifier = Modifier,
 ) {
     val accent = PixelBuddyTheme.style.accent
     Canvas(modifier.size(size).semantics { this.contentDescription = contentDescription }) {

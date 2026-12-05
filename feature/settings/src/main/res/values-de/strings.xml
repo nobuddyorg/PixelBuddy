@@ -804,7 +804,7 @@
     <string name="icons_kind">Gezeichnet als</string>
     <string name="icons_kind_pixels">Pixel</string>
     <string name="icons_kind_neon">Neonlinien</string>
-    <string name="icons_kind_original">Original</string>
+    <string name="icons_kind_original">Wie die App</string>
     <string name="icons_kind_original_summary">Die eigenen Symbole der Apps, wie sie sind, in der Form deiner Wahl.</string>
     <string name="icons_original_shape">Form</string>
     <string name="original_shape_phone">Wie das Handy</string>

@@ -317,7 +317,7 @@ class IconEditorTest {
         compose.onNodeWithText("Icon of Maps").assertIsDisplayed()
 
         compose.onNodeWithText("Foreground only").performScrollTo().performClick()
-        compose.onNodeWithText("Neon lines").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("Neon").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText("► Apply").performClick()
 
         val override = settings.value.iconOverrideFor(maps.key)!!
@@ -454,7 +454,7 @@ class IconEditorTest {
     fun `original icons have nothing to adjust and leaving them starts from a pixel or neon look`() {
         showEditor()
 
-        compose.onNodeWithText("Original").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("App's own").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText("The apps' own icons as they are", substring = true).assertExists()
         compose.onNodeWithText("Palette").assertDoesNotExist()
         compose.onNodeWithText("Pixels per side").assertDoesNotExist()
@@ -472,7 +472,7 @@ class IconEditorTest {
         compose.onNodeWithText("► Apply").performClick()
         assertEquals(IconStyleSetting.of(IconPreset.NeonLines), stored)
 
-        compose.onNodeWithText("Original").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("App's own").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText("Pixels").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText("► Apply").performClick()
         assertEquals(IconStyleSetting.of(IconPreset.Default), stored)

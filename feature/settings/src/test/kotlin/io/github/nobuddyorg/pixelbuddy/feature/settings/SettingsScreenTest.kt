@@ -760,15 +760,16 @@ class SettingsScreenTest {
 
         compose.onNodeWithText("Outline of the last started app").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Red").assertIsSelected()
-        compose.onNodeWithText("Yellow").performScrollTo().performClick()
+        // A chip in a row that scrolls sideways, far down the page: its click action, not a tap at a guessed spot.
+        compose.onNodeWithText("Yellow").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(LastAppOutline.Yellow, settings.value.appearance.lastAppOutline)
         // Rounded like the icons by default, or square (#112). The row after the chips brings them on screen.
         compose.onNodeWithText("Alphabet letters on the side").performScrollTo()
         compose.onNodeWithText("Shape of the outline").assertIsDisplayed()
         compose.onNodeWithText("Rounded").assertIsSelected()
-        compose.onNodeWithText("Square").performClick()
+        compose.onNodeWithText("Square").performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(LastAppOutlineShape.Square, settings.value.appearance.lastAppOutlineShape)
-        compose.onNodeWithText("Off").performScrollTo().performClick()
+        compose.onNodeWithText("Off").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(LastAppOutline.Off, settings.value.appearance.lastAppOutline)
         // No outline: nothing to shape.
         compose.onNodeWithText("Shape of the outline").assertDoesNotExist()

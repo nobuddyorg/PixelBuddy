@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.BackgroundPicture
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.PictureRenderer
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.PixelImage
@@ -205,7 +206,7 @@ class BackgroundStore(
             val scale = size.toFloat() / longest
             val w = max(1, (source.width * scale).roundToInt())
             val h = max(1, (source.height * scale).roundToInt())
-            return Bitmap.createScaledBitmap(source, w, h, true)
+            return source.scale(w, h)
         }
 
         /** The middle of [source] in the shape of [width] × [height], scaled to that size. */
@@ -243,12 +244,12 @@ class BackgroundStore(
         ): Bitmap {
             var current = source
             while (current.width / 2 >= width && current.height / 2 >= height) {
-                val half = Bitmap.createScaledBitmap(current, current.width / 2, current.height / 2, true)
+                val half = current.scale(current.width / 2, current.height / 2)
                 current.recycle()
                 current = half
             }
             if (current.width == width && current.height == height) return current
-            val out = Bitmap.createScaledBitmap(current, width, height, true)
+            val out = current.scale(width, height)
             current.recycle()
             return out
         }
