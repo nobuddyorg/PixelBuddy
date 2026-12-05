@@ -198,9 +198,17 @@ CI green.
   walking), so it never stands still for long; nothing behind an app, and it stays still without animations or in
   battery saver; a long press opens its menu (`PetMenu`, also TalkBack actions of their own): a treat, petting or a ball
   (`PetCare`, `PetAnimation.care`) plays at once like a hello and ends on a heart, calmer while it rests or is tired;
-  asleep it wakes for a moment (peeks, opens its eyes, is cared for calmly, grows drowsy and sleeps on); the treat a
-  drumstick, petting a brush over its ears (`PetFrame.Brush`, `Purr`), the ball round; with the pet, no switch of its
-  own, nothing counted or kept, no hunger;
+  asleep it wakes for a moment (peeks, opens its eyes, is cared for calmly, grows drowsy and sleeps on); each care a
+  scene of 5–9 s with props of their own (`PetProp`, placed a step at a time by `PetStep.props`, drawn by `PixelPet`
+  over the pet and outside its picture, turning around with it; `PetStep.face` turns it standing): a drumstick drops
+  onto its tail, it takes it to its mouth, bites (mouth wide, then head down on it: `Munch`, `MunchDown`) and chews
+  with the rest by its cheek, twice, down to the bone, which it throws away turning (`fed`); a brush sweeps over its
+  ears three times, then twinkles (`brushed`); a ball with a turning band drops in, bounces away lower each time, flat
+  as it lands, and it dashes up to 12 px after it, carries it back in its mouth, drops it and kicks it away
+  (`chased`, the ball inside its lane until the kick), or without room, resting or tired keeps it up on its head and
+  heads it away (`juggled`); what is thrown, kicked or headed away flies off the screen (`flight`, the row's edges
+  from `PetRoom.beyond`/`before`, 24 px further to be sure); with the pet, no switch of its own,
+  nothing counted or kept, no hunger;
   opt-in dizzy (`PetSettings.dizzy`, offered with the usage stats, working while the sky reacts, `dizzyIn`): after a
   busy half hour its mood is `Dizzy` (after the night, before the battery), as much as `WorldState.dizziness` says
   (1 from 15 minutes in apps of the last 30, 2 from 20, 3 from 25; none in a focus, a level less after an app let go):

@@ -69,6 +69,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetCare
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetFrame
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetMood
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetPropAt
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetSize
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetSprites
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
@@ -139,7 +140,7 @@ internal fun PetSkin.petColors(): PetColors = PetColors(body, shade)
  * tap says hello at once, also in a rest: two hops and happy eyes, only the happy eyes while it rests or is tired, a
  * peek with one eye while it sleeps; a bubble above it holds a heart while it is awake and its [name], if it has one.
  * A long press opens a little menu to give it a treat, pet it or play ball ([PetCare]): that plays at once like a
- * hello, ending on a heart, and is counted or kept nowhere. [still] plays no script: a tap or a care shows only its
+ * hello, a little scene with a drumstick, a brush or a ball, ending on a heart, and is counted or kept nowhere. [still] plays no script: a tap or a care shows only its
  * last picture. TalkBack reads the pet with its name and mood, can say hello and has the cares as actions of their
  * own. [onFrame] tells tests each frame as it shows, [onPause] each rest as it starts.
  *
@@ -182,6 +183,8 @@ internal fun HomePet(
     var mirrored by remember { mutableStateOf(fromEnd) }
     // A dizzy wobble's lean, in its own pixels; read while placing only.
     var shift by remember { mutableIntStateOf(0) }
+    // What a care brings, a ball or a brush, where each is by now; read while drawing only.
+    var props by remember { mutableStateOf(emptyList<PetPropAt>()) }
     var hello by remember { mutableStateOf(false) }
     var shout by remember { mutableStateOf(false) }
     var heart by remember { mutableStateOf(false) }
@@ -215,6 +218,7 @@ internal fun HomePet(
         frame = PetAnimation.rest(mood)
         mirrored = fromEnd
         shift = 0
+        props = emptyList()
         hello = false
         shout = false
         heart = false
@@ -246,7 +250,15 @@ internal fun HomePet(
                             }
 
                             care != null -> {
-                                PetAnimation.care(care, mood, motion = !still, from, reach)
+                                PetAnimation.care(
+                                    care,
+                                    mood,
+                                    motion = !still,
+                                    from = from,
+                                    reach = reach,
+                                    beyond = room.beyond(room.at(from, fromEnd) * pixel, fromEnd) / pixel,
+                                    before = room.before(room.at(from, fromEnd) * pixel, fromEnd) / pixel,
+                                )
                             }
 
                             first -> {
@@ -273,10 +285,12 @@ internal fun HomePet(
                             said++
                         }
                         if (step.move != 0) spot.intValue = (spot.intValue + step.move).coerceIn(0, room.pixels)
-                        // The picture looks right; walking left on screen, it is turned around. From the end, its steps
-                        // and the way it looks are the other way round.
-                        mirrored = if (step.move != 0) (step.move < 0) != (rtl != fromEnd) else step.turned != fromEnd
+                        // The picture looks right; walking left on screen, or standing to face that way, it is turned
+                        // around. From the end, its steps and the way it looks are the other way round.
+                        val way = if (step.move != 0) step.move else step.face
+                        mirrored = if (way != 0) (way < 0) != (rtl != fromEnd) else step.turned != fromEnd
                         shift = step.shift
+                        props = step.props
                         frame = step.frame
                         hello = step.hello
                         shout = step.shout
@@ -287,6 +301,7 @@ internal fun HomePet(
                     frame = PetAnimation.rest(mood)
                     mirrored = fromEnd
                     shift = 0
+                    props = emptyList()
                     hello = false
                     shout = false
                     heart = false
@@ -309,6 +324,7 @@ internal fun HomePet(
                 frame = PetAnimation.rest(mood)
                 mirrored = fromEnd
                 shift = 0
+                props = emptyList()
                 hello = false
                 shout = false
                 heart = false
@@ -344,6 +360,7 @@ internal fun HomePet(
                     room.pixels = PetLane.room(span.width, pet.width, pixel)
                     room.walks = PetLane.walks(span.width, pet.width)
                     room.pet = pet.width
+                    room.row = row
                     val stand = pet.width + room.pixels * pixel
                     room.offset =
                         (if (fromEnd) span.end - stand else span.start).coerceAtMost(row - stand).coerceAtLeast(0)
@@ -369,7 +386,7 @@ internal fun HomePet(
                     customActions = careActions
                 },
     ) {
-        PixelPet(frame = { frame }, colors = colors, mirrored = { mirrored }, size = size)
+        PixelPet(frame = { frame }, colors = colors, mirrored = { mirrored }, size = size, props = { props })
         // Asleep a hello has no heart; a care always does.
         val moodHeart = mood != PetMood.Sleepy
         if (shout || heart || (hello && (moodHeart || name != null))) {
@@ -478,6 +495,7 @@ private class PetRoom {
     var walks = false
     var pet = 0
     var offset = 0
+    var row = 0
     var middle = Int.MAX_VALUE
 
     /** Where standing [spot] pixels from its side is, in its own pixels from the start of where it may stand. */
@@ -485,6 +503,21 @@ private class PetRoom {
         spot: Int,
         fromEnd: Boolean,
     ): Int = if (fromEnd) pixels - spot else spot
+
+    /**
+     * Standing [x] pixels into where it may stand, how much of the row lies past the pet the way its steps go: up to
+     * the row's end, or [fromEnd] up to its start. What it kicks away flies off there. 0 without a row.
+     */
+    fun beyond(
+        x: Int,
+        fromEnd: Boolean,
+    ): Int = (if (fromEnd) offset + x else row - offset - x - pet).coerceAtLeast(0)
+
+    /** Likewise the other way: how much of the row lies behind it. */
+    fun before(
+        x: Int,
+        fromEnd: Boolean,
+    ): Int = (if (fromEnd) row - offset - x - pet else offset + x).coerceAtLeast(0)
 
     /** Standing [x] pixels into where it may stand, the pet's middle is past the row's. */
     fun pastMiddle(x: Int): Boolean = offset + x + pet / 2 > middle

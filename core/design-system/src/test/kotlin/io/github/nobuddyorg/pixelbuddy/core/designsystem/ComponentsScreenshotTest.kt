@@ -376,6 +376,53 @@ class ComponentsScreenshotTest {
     }
 
     @Test
+    fun `what a care brings with the pet - the drumstick, the brush and the ball, on a dark and on the orange sky`() {
+        val ember = PetColors(Color(0xFFFF8A3D), Color(0xFFFFC27A))
+        val snow = PetColors(Color(0xFFF2EEFF), Color(0xFFB4ADCF))
+        // Each as its script places it: by its side, at its mouth, by its cheek, over its ears, in front, on its head.
+        val scenes =
+            listOf(
+                PetFrame.Look to listOf(PetPropAt(PetProp.Drumstick, 11, 3)),
+                PetFrame.Munch to listOf(PetPropAt(PetProp.DrumstickHeld, 4, 9)),
+                PetFrame.MunchDown to listOf(PetPropAt(PetProp.DrumstickBitten, 8, 9)),
+                PetFrame.Munch to listOf(PetPropAt(PetProp.Bone, 8, 9)),
+                PetFrame.LookUp to listOf(PetPropAt(PetProp.BoneTurned, 16, -4)),
+                PetFrame.Purr to listOf(PetPropAt(PetProp.Brush, 3, 0)),
+                PetFrame.Happy to listOf(PetPropAt(PetProp.Sparkle, 1, -1)),
+                PetFrame.Happy to listOf(PetPropAt(PetProp.SparkleOther, 1, -1)),
+                PetFrame.Look to listOf(PetPropAt(PetProp.Ball, 15, 10)),
+                PetFrame.Look to listOf(PetPropAt(PetProp.BallQuarter, 15, 4)),
+                PetFrame.Look to listOf(PetPropAt(PetProp.BallFlat, 14, 12)),
+                PetFrame.Walk to listOf(PetPropAt(PetProp.Ball, 4, 8)),
+                PetFrame.LookAbove to listOf(PetPropAt(PetProp.BallHalf, 4, -9)),
+                PetFrame.Purr to listOf(PetPropAt(PetProp.BallFlat, 3, -1)),
+                PetFrame.LookAbove to listOf(PetPropAt(PetProp.BallThreeQuarters, 4, -6)),
+            )
+        compose.setContent {
+            Column {
+                listOf(PixelBuddyColors.Navy to ember, PixelBuddyColors.Orange to ember, PixelBuddyColors.Navy to snow)
+                    .forEach { (sky, colors) ->
+                        Column(
+                            Modifier.background(sky).padding(start = 4.dp, top = 40.dp, end = 24.dp, bottom = 4.dp),
+                        ) {
+                            scenes.chunked(PET_FRAMES_PER_ROW).forEach { row ->
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(28.dp),
+                                    modifier = Modifier.padding(top = 36.dp),
+                                ) {
+                                    row.forEach { (frame, props) ->
+                                        PixelPet(frame = { frame }, colors = colors, props = { props })
+                                    }
+                                }
+                            }
+                        }
+                    }
+            }
+        }
+        compose.onRoot().captureRoboImage("PixelPet_props.png")
+    }
+
+    @Test
     fun `accent colour is configurable`() {
         compose.setContent {
             PixelBuddyTheme(PixelBuddyStyle(accent = PixelBuddyColors.HpFull)) {
