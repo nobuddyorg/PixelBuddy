@@ -6,6 +6,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherAppsSource
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.MostUsedApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.StoredLaunchHistory
+import io.github.nobuddyorg.pixelbuddy.core.data.background.BackgroundStore
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarProviderSource
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeSlot
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeTags
@@ -62,6 +63,9 @@ class AppContainer(
 
     /** Pictures imported as app icons (#14); included in backups with the settings that use them. */
     val customIcons: CustomIconStore = CustomIconStore(File(context.filesDir, CUSTOM_ICONS_DIR))
+
+    /** The picture chosen as home's background; it stays on this phone (not in backup_rules.xml, not exported). */
+    val backgrounds: BackgroundStore = BackgroundStore(File(context.filesDir, BACKGROUND_DIR))
 
     /** Pixelated icons, cached in memory and in the cache directory (#7). */
     val iconRepository: IconRepository =
@@ -198,6 +202,13 @@ class AppContainer(
         }
         // Pictures of overrides that are gone (reset, app uninstalled, older import) are deleted on start.
         appScope.launch { customIcons.retain(settings.settings.first().iconImages) }
+        // Only the background picture in use is kept: another one chosen, or the sky again, deletes the one before.
+        appScope.launch(Dispatchers.IO) {
+            settings.appearance
+                .map { it.background.image }
+                .distinctUntilChanged()
+                .collect { backgrounds.retain(it) }
+        }
         // Turning the most used apps off deletes their counts at once, in the settings or by an import; it only reacts
         // to settings changes too.
         appScope.launch { mostUsed.clearWhileOff(settings.gestures.map { it.searchMostUsed }) }
@@ -227,5 +238,6 @@ class AppContainer(
     companion object {
         const val CRASH_REPORTS_DIR = "crash-reports"
         const val CUSTOM_ICONS_DIR = "icon-images"
+        const val BACKGROUND_DIR = "background"
     }
 }

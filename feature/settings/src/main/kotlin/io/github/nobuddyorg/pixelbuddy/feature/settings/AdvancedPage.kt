@@ -29,7 +29,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.AdvancedLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TextColour
-import io.github.nobuddyorg.pixelbuddy.core.designsystem.DitheredSky
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.HomeBackground
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelClock
@@ -279,7 +279,7 @@ private fun AdvancedPreview(
             // Only a picture: TalkBack reads the values in the rows below.
             .clearAndSetSemantics {},
     ) {
-        DitheredSky(Modifier.matchParentSize())
+        HomeBackground(Modifier.matchParentSize())
         PixelBuddyTheme(style) {
             Column(Modifier.padding(horizontal = look.sideMarginDp.dp)) {
                 Spacer(Modifier.height(look.headerTopDp.dp))

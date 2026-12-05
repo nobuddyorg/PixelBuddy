@@ -58,6 +58,8 @@ public enum class IconShape {
  * @property shape [IconShape.Masked] clips to a pixel-rounded square, inset by 1 px when there is an outline.
  * @property neon neon outline strokes (#29) instead of pixel art. Palette, intensity, dithering, outline and shape
  *   are then not used; [grid] and [alphaThreshold] only when [NeonStyle.pixelated].
+ * @property original the app's own icon as it is, drawn smooth at the size on screen: nothing else is used, and it
+ *   wins over [neon].
  */
 public data class IconStyle(
     val grid: Int = 24,
@@ -69,6 +71,7 @@ public data class IconStyle(
     val alphaThreshold: Int = 128,
     val shape: IconShape = IconShape.Masked,
     val neon: NeonStyle? = null,
+    val original: Boolean = false,
 ) {
     init {
         require(grid in GRIDS) { "grid must be one of $GRIDS, was $grid" }
@@ -79,8 +82,8 @@ public data class IconStyle(
     /** Source size the icon pipeline renders at: 4 × [grid], or the outline tracer's work size for [neon]. */
     val sourceSize: Int get() = if (neon != null) NEON_SOURCE_SIZE else grid * SOURCE_SCALE
 
-    /** Drawn smooth at the display size (neon, not pixelated) rather than at [grid] pixels scaled up. */
-    val smooth: Boolean get() = neon?.pixelated == false
+    /** Drawn smooth at the display size (original, or neon not pixelated) rather than at [grid] pixels scaled up. */
+    val smooth: Boolean get() = original || neon?.pixelated == false
 
     public companion object {
         public val GRIDS: List<Int> = listOf(12, 16, 24, 32, 64)

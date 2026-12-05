@@ -6,6 +6,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 
 @Immutable
 data class PixelBuddyStyle(
@@ -16,6 +17,8 @@ data class PixelBuddyStyle(
     val sky: List<Color> = PixelBuddyColors.Sky,
     /** Dithered bands (pixel look) or a smooth gradient. */
     val dithering: Boolean = true,
+    /** Text in the pixel font, or in the phone's own font (smooth, sizes not snapped to the pixel grid). */
+    val pixelFont: Boolean = true,
     /** Factor for [PixelText] sizes, on top of the system font size. */
     val textScale: Float = 1f,
     /** The colour of [PixelText], and of [PixelText.small]'s quieter lines (#110). */
@@ -28,6 +31,19 @@ data class PixelBuddyStyle(
      * [MovingSky]: [DitheredSky] and the wallpaper stay still.
      */
     val movingSky: SkyScene? = null,
+    /** A picture of the user's own instead of the sky, drawn by [HomeBackground]; null shows the sky. */
+    val background: BackgroundLook? = null,
+)
+
+/**
+ * The user's own background, ready for the screen: [image] in the screen's shape, scaled up without smoothing when
+ * [retro] (then it has few big pixels), drawn [dim] darker (0..1).
+ */
+@Immutable
+class BackgroundLook(
+    val image: ImageBitmap,
+    val retro: Boolean,
+    val dim: Float,
 )
 
 private val LocalPixelBuddyStyle = staticCompositionLocalOf { PixelBuddyStyle() }

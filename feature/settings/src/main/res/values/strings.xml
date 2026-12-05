@@ -399,9 +399,9 @@
     <string name="settings_search_summary">Shortcuts, contacts, web</string>
     <!-- More words the settings search finds a page by, comma-separated; the settings on it are found by their titles. -->
     <string name="keywords_appearance">color, theme, CRT</string>
-    <string name="keywords_wallpaper">background, lock screen, gradient, sunrise, sunset, night, dawn, dusk</string>
+    <string name="keywords_wallpaper">background, lock screen, gradient, sunrise, sunset, night, dawn, dusk, picture, photo, image, retro, pixelate</string>
     <string name="keywords_clock">time, 12 h, 24 h, AM, PM, font, size, alphabet, letters, last used</string>
-    <string name="keywords_icons">pixel, neon, 8-bit, 16-bit, style, editor, picture, photo, palette</string>
+    <string name="keywords_icons">pixel, neon, 8-bit, 16-bit, style, editor, picture, photo, palette, original, own icons</string>
     <string name="keywords_apps">favourites, hide, show, order, sort, rename, name, work</string>
     <string name="keywords_groups">folders, categories, organise, organize, together, games, chats</string>
     <string name="keywords_widget">app widget, height, below, above</string>
@@ -559,6 +559,10 @@
     <string name="usage_access_still_on_world">Usage access is still allowed: the pixel world uses it. You can take it back in Android\'s settings.</string>
 
     <string name="clock_format">Clock format</string>
+    <string name="font">Font</string>
+    <string name="font_pixel">Pixel font</string>
+    <string name="font_phone">Phone\'s font</string>
+    <string name="font_summary">For all text on home and in the settings. The phone\'s font is smooth and less retro, also for the clock.</string>
     <string name="clock_format_system">Like the phone (%1$s)</string>
     <string name="clock_format_12">12 h</string>
     <string name="clock_format_24">24 h</string>
@@ -606,6 +610,7 @@
     <string name="icon_preset_mono">Mono</string>
     <string name="icon_preset_neon_lines">Neon lines</string>
     <string name="icon_preset_neon_single">Neon, one colour</string>
+    <string name="icon_preset_original">Original</string>
 
     <string name="favorites_title">Favorites</string>
     <string name="favorites_empty">No favorites. Long-press an app on home to add one.</string>
@@ -715,6 +720,23 @@
     <string name="lock_service_dialog_text">Android lets an app lock the screen only through an accessibility service. PixelBuddy lock is one that does nothing else: it locks the screen when you use the lock gesture on home.\n\nIt gets no accessibility events and can\'t read the screen, what you type or other apps, so it has no data to store, log, send or share. Fingerprint and face unlock keep working.\n\nIf you agree, Android\'s accessibility settings open: turn on PixelBuddy lock there. It turns itself off when no gesture locks the screen.</string>
 
     <string name="sky_title">Sky colours</string>
+    <!-- A picture of your own as home\'s background, instead of the sky. -->
+    <string name="background_title">Background</string>
+    <string name="background_home">Home\'s background</string>
+    <string name="background_sky">Sky</string>
+    <string name="background_picture">Your picture</string>
+    <string name="background_explain">Shown instead of the sky on home. It stays on this phone: not in a backup or an export.</string>
+    <string name="background_choose_other">Choose another picture</string>
+    <string name="background_dim">Darker</string>
+    <string name="background_retro">Make it retro</string>
+    <string name="background_retro_summary">Big pixels in a few colours, like the rest of PixelBuddy</string>
+    <string name="background_pixels">Pixels across</string>
+    <string name="background_colours">Colours</string>
+    <string name="background_palette_own">From the picture</string>
+    <string name="background_dithering_summary">Mixes the few colours in a pixel pattern for smoother shades</string>
+    <string name="background_too_large">This picture is too large. Choose a smaller one.</string>
+    <string name="background_unreadable">This picture can\'t be read. Choose another one.</string>
+    <string name="background_sky_wallpaper">Home shows your picture; the sky is for the wallpaper.</string>
     <string name="sky_dusk">Dusk</string>
     <string name="sky_night">Night</string>
     <string name="sky_dawn">Dawn</string>
@@ -812,6 +834,8 @@
     <string name="icons_kind">Drawn as</string>
     <string name="icons_kind_pixels">Pixels</string>
     <string name="icons_kind_neon">Neon lines</string>
+    <string name="icons_kind_original">Original</string>
+    <string name="icons_kind_original_summary">The apps\' own icons as they are, in the phone\'s icon shape. Nothing to adjust.</string>
     <string name="icons_neon_colours">Line colours</string>
     <string name="neon_colours_sampled">From the icon</string>
     <string name="neon_colours_sweep">Gradient</string>

@@ -67,10 +67,12 @@ as they are. It only replaces the look of the home screen and the app list, and 
   alphabet has a ■ for them, the search finds them by name, and apps that name their category get groups suggested,
   added only with a tap.
 - **Pixel icons:** every app icon pixelated in one of five presets or drawn as glowing neon lines, or your own style
-  made in the live editor. Single apps can get their own style, a picture of your choice or a name of your own; the
+  made in the live editor, or the apps' original icons for less retro. Single apps can get their own style, a picture of your choice or a name of your own; the
   search still finds them by their old one.
 - **Your look:** accent colours, six sky gradients or a sky that follows the sun (night, dawn, day, dusk), dithering,
-  CRT scanlines, clock, text and icon sizes. The sky can also become your wallpaper (home and lock screen).
+  CRT scanlines, clock, text and icon sizes. The sky can also become your wallpaper (home and lock screen). Less retro
+  if you like: the phone's font instead of the pixel font, and a picture of your own instead of the sky, as it is or
+  made retro in big pixels and few colours.
 - **A calm pixel world (opt-in):** a moving sky lets pixel clouds drift and stars twinkle over home, with the moon in
   its real phase; lively, birds, a rare UFO, the weather (rain, snow, lightning, fog, a rainbow) and the seasons join
   in. A small pixel pet sits next to the search and now and then walks a few steps along the bottom: it sleeps at night,

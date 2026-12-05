@@ -66,6 +66,26 @@ object IconSourceRenderer {
         return PixelImage(size, size, pixels)
     }
 
+    /**
+     * [drawable] as the phone shows it, for the original icons: an adaptive icon in the system's own shape, a layer of
+     * it ([layer]) free-standing.
+     */
+    fun renderShown(
+        drawable: Drawable,
+        size: Int,
+        layer: IconLayer = IconLayer.Full,
+    ): PixelImage {
+        if (layer != IconLayer.Full && drawable is AdaptiveIconDrawable) {
+            return render(drawable, size, layer, IconShape.FreeStanding)
+        }
+        val bitmap = createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        draw(Canvas(bitmap), drawable, 0, size)
+        val pixels = IntArray(size * size)
+        bitmap.getPixels(pixels, 0, size, 0, 0, size, size)
+        bitmap.recycle()
+        return PixelImage(size, size, pixels)
+    }
+
     private fun drawAdaptive(
         canvas: Canvas,
         icon: AdaptiveIconDrawable,

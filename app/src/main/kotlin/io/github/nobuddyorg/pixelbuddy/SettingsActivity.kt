@@ -36,6 +36,7 @@ class SettingsActivity : ComponentActivity() {
                 settings = container.settings,
                 weatherReport = container.weatherRepository.report,
                 earlierReport = container.weatherRepository.earlier,
+                backgrounds = container.backgrounds,
             ) {
                 SettingsRoute(
                     store = container.crashReports,
@@ -56,6 +57,7 @@ class SettingsActivity : ComponentActivity() {
                     locateHere = container::locateHere,
                     icons = container.iconRepository,
                     customIcons = container.customIcons,
+                    backgrounds = container.backgrounds,
                     onIconsChanged = {
                         val stored = lastUpdate
                         lifecycleScope.launch {

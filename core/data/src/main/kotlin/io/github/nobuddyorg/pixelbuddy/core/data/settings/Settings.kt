@@ -240,9 +240,16 @@ data class Appearance(
     val wallpaperSync: WallpaperSync = WallpaperSync.Off,
     /** Pixel clouds, stars, the moon and more moving over the sky on home (#81); off until chosen. Never the wallpaper. */
     val movingSky: MovingSkySettings = MovingSkySettings(),
+    /** The font on home and in the settings: the pixel font, or the phone's own for a less retro look. */
+    val font: AppFont = AppFont.Pixel,
+    /** A picture of your own instead of the sky on home, as it is or made retro; none until chosen. */
+    val background: BackgroundPicture = BackgroundPicture(),
     /** Exact sizes, spacing and colours (#110); none set until chosen, so the steps above decide. */
     val advanced: AdvancedLook = AdvancedLook(),
 ) {
+    /** With the picture [image] as home's background, its other choices kept from the one before. */
+    fun withBackground(image: String): Appearance = copy(background = background.copy(image = image))
+
     /** What home is drawn with: the [advanced] values where set, else the steps and defaults. */
     val look: HomeLook
         get() =
@@ -571,6 +578,65 @@ enum class Sky(
     Forest(0xFF0E1A14.toInt(), 0xFF1F3B2A.toInt(), 0xFF3E6B3F.toInt(), 0xFF6E9A4A.toInt()),
     Ocean(0xFF08142B.toInt(), 0xFF0F3057.toInt(), 0xFF1F6F8B.toInt(), 0xFF3FA0A0.toInt()),
     Mono(0xFF101014.toInt(), 0xFF26262E.toInt(), 0xFF44444F.toInt(), 0xFF6A6A78.toInt()),
+}
+
+/** The font of PixelBuddy's text. */
+@Serializable
+enum class AppFont {
+    /** Departure Mono, crisp on the pixel grid. */
+    Pixel,
+
+    /** The phone's own font, smooth. */
+    Phone,
+}
+
+/**
+ * A picture of the user's own as home's background, instead of the sky. [image] is its name in the background store:
+ * it stays on this phone, never in a backup or an export, so another phone shows its sky. Drawn [dim] percent darker,
+ * so the text on it stays readable, and, made [retro], with [width] big pixels across in [palette]'s few colours.
+ */
+@Serializable
+data class BackgroundPicture(
+    val image: String? = null,
+    val dimPercent: Int = DEFAULT_DIM,
+    val retro: Boolean = false,
+    val retroWidth: Int = DEFAULT_WIDTH,
+    val retroPalette: RetroPalette = RetroPalette.Own,
+    val retroDithering: Boolean = true,
+) {
+    /** [dimPercent] within [DIM]: a file can hold anything. */
+    val dim: Int get() = dimPercent.coerceIn(DIM)
+
+    /** [retroWidth] if it is one of [WIDTHS], else the default. */
+    val width: Int get() = retroWidth.takeIf { it in WIDTHS } ?: DEFAULT_WIDTH
+
+    companion object {
+        val DIM: IntRange = 0..80
+        const val DEFAULT_DIM: Int = 30
+        val WIDTHS: List<Int> = listOf(48, 72, 96, 144, 192)
+        const val DEFAULT_WIDTH: Int = 96
+    }
+}
+
+/** The colours of a retro background picture. */
+@Serializable
+enum class RetroPalette(
+    val palette: Palette,
+) {
+    /** 16 colours picked from the picture itself. */
+    Own(Palette.Adaptive(16)),
+
+    /** PixelBuddy's 16-colour retro palette. */
+    Retro16(Palettes.Retro16),
+
+    /** Four greens, like an old handheld screen. */
+    Pocket(Palettes.Pocket),
+
+    /** Bright neon colours. */
+    Neon(Palettes.Neon),
+
+    /** Five shades of grey. */
+    Mono(Palette.MonochromeTint(0xFFE8E8F0.toInt(), shades = 5)),
 }
 
 /**
@@ -1153,6 +1219,8 @@ data class CustomIconStyle(
     val masked: Boolean = true,
     /** Neon outlines (#29) instead of pixel art; the pixel values above are kept for switching back. */
     val neon: NeonSetting? = null,
+    /** The app's own icon as it is, instead of pixel art or neon; their values are kept for switching back. */
+    val original: Boolean = false,
 ) {
     fun toStyle(): IconStyle =
         IconStyle(
@@ -1164,6 +1232,7 @@ data class CustomIconStyle(
             outlineColor = outlineColor or OPAQUE,
             shape = if (masked) IconShape.Masked else IconShape.FreeStanding,
             neon = neon?.toStyle(),
+            original = original,
         )
 
     companion object {
@@ -1203,6 +1272,7 @@ data class CustomIconStyle(
                 outlineColor = style.outlineColor,
                 masked = style.shape == IconShape.Masked,
                 neon = style.neon?.let(NeonSetting::from),
+                original = style.original,
             )
         }
     }

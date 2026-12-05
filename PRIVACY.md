@@ -24,6 +24,11 @@ PixelBuddy is a launcher. It shows your apps and starts them; it does not collec
 - **Pictures you choose as app icons** come from the system photo picker, which needs no permission and shows
   PixelBuddy only the picture you pick. A small copy (256 × 256) is kept in the app's private storage and
   deleted when you reset that icon or remove the app.
+- **Your own background picture** (Settings → Sky & wallpaper) comes from the same photo picker, without a
+  permission. A copy of at most 2400 pixels on its longer side is kept in the app's private storage, and only the one
+  in use: choosing another or going back to the sky deletes it. It stays on this phone: not in Android's backup, not
+  in exported settings or cartridges, never sent anywhere. Its other choices (darker, retro) are settings like the
+  others.
 - **Exported settings** (Settings → Back up & move) go only where you save them with the system file picker. The
   file holds all settings, including your weather place and your cartridges with the Wi-Fi names and places you gave
   them, and the pictures you chose as app icons; not which of those Wi-Fis or places the phone was last at. Importing a file replaces your settings only after you confirm.

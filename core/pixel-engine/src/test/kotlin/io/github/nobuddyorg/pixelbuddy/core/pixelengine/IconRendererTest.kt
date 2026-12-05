@@ -26,6 +26,15 @@ class IconRendererTest {
     }
 
     @Test
+    fun `original icons stay as they are and smooth`() {
+        val style = IconPreset.Original.style
+        assertTrue(style.original)
+        assertTrue(style.smooth)
+        val source = Fixtures.roundIcon(96)
+        assertEquals(source, IconRenderer.render(source, style, sizePx = 96))
+    }
+
+    @Test
     fun `smooth neon icons are drawn at the size on screen`() {
         assertTrue(neon.smooth)
         assertEquals(IconStyle.NEON_SOURCE_SIZE, neon.sourceSize)

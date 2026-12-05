@@ -235,6 +235,30 @@ class SettingsArchiveTest {
         }
 
     @Test
+    fun `the background picture never goes in a file and an import keeps this phone's`() =
+        runTest {
+            val mine = BackgroundPicture(image = "a".repeat(64), dimPercent = 50, retro = true)
+            val exported = Settings(appearance = Appearance(font = AppFont.Phone, background = mine))
+            val out = ByteArrayOutputStream()
+            SettingsArchive.write(exported, CustomIconStore(folder.newFolder()), out)
+            val archive = assertIs<SettingsArchive.ReadResult.Read>(read(out.toByteArray())).archive
+
+            // The font travels, the picture doesn't: its choices do, without naming the picture.
+            assertEquals(AppFont.Phone, archive.settings.appearance.font)
+            assertEquals(mine.copy(image = null), archive.settings.appearance.background)
+
+            val here = BackgroundPicture(image = "b".repeat(64), dimPercent = 20)
+            val restored =
+                SettingsArchive.restore(
+                    archive,
+                    Settings(appearance = Appearance(background = here)),
+                    CustomIconStore(folder.newFolder()),
+                )
+            assertEquals(here, restored.appearance.background)
+            assertEquals(AppFont.Phone, restored.appearance.font)
+        }
+
+    @Test
     fun `a widget stays on its phone, only its place moves along`() {
         val archive =
             SettingsArchive.Archive(

@@ -18,6 +18,11 @@ import kotlin.math.roundToInt
 /** Departure Mono (SIL OFL 1.1, see assets/licenses/departure_mono_OFL.txt). */
 val PixelFont: FontFamily = FontFamily(Font(R.font.departure_mono))
 
+/** The font of PixelBuddy's text: [PixelFont], or the phone's own while the theme's [PixelBuddyStyle.pixelFont] is off. */
+val ThemeFont: FontFamily
+    @Composable @ReadOnlyComposable
+    get() = if (PixelBuddyTheme.style.pixelFont) PixelFont else FontFamily.Default
+
 /** Departure Mono is pixel-perfect at multiples of this size in physical pixels. */
 const val PIXEL_FONT_GRID_PX = 11
 
@@ -59,7 +64,8 @@ fun pixelTextSize(sp: Float): TextUnit {
 
 /**
  * Text styles in the pixel font, scaled by [PixelBuddyStyle.textScale] unless not [scaled] (text with a size setting
- * of its own), with a one-font-pixel drop shadow. In the theme's text colours (#110) unless another is given.
+ * of its own), with a one-font-pixel drop shadow. In the theme's text colours (#110) unless another is given. In the
+ * phone's own font instead while the theme says so: sizes as they are, and a soft one-dp shadow.
  */
 object PixelText {
     @Composable
@@ -69,8 +75,18 @@ object PixelText {
         color: Color = PixelBuddyTheme.style.text,
         scaled: Boolean = true,
     ): TextStyle {
-        val size = pixelTextSize(if (scaled) sp * PixelBuddyTheme.style.textScale else sp)
+        val wanted = if (scaled) sp * PixelBuddyTheme.style.textScale else sp
         val density = LocalDensity.current
+        if (!PixelBuddyTheme.style.pixelFont) {
+            val offset = density.density
+            return TextStyle(
+                fontFamily = FontFamily.Default,
+                fontSize = wanted.sp,
+                color = color,
+                shadow = Shadow(PixelBuddyColors.Shadow, Offset(offset, offset), blurRadius = 2 * offset),
+            )
+        }
+        val size = pixelTextSize(wanted)
         // One font pixel: the snapped size is a whole number of them, PIXEL_FONT_GRID_PX each.
         val fontPixel = size.value * density.density * density.fontScale / PIXEL_FONT_GRID_PX
         return TextStyle(
