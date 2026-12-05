@@ -206,7 +206,7 @@ class SetupScreenTest {
         settings.value = Settings(setup = SetupStep.Weather)
         show()
 
-        compose.onNodeWithText("Choose a place").performClick()
+        compose.onNodeWithText("Fixed place").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("Berlin")
         compose.waitUntil(
             3_000,
@@ -222,7 +222,7 @@ class SetupScreenTest {
         settings.value = Settings(setup = SetupStep.Weather)
         show()
 
-        compose.onNodeWithText("Choose a place").performClick()
+        compose.onNodeWithText("Fixed place").performClick()
         back()
 
         compose.onNodeWithText("No weather").assertIsDisplayed()
@@ -235,7 +235,7 @@ class SetupScreenTest {
         settings.value = Settings(setup = SetupStep.Weather)
         show()
 
-        compose.onNodeWithText("Use approximate location").performClick()
+        compose.onNodeWithText("Dynamic location").performClick()
 
         assertEquals(SetupStep.Done, step)
         assertTrue(settings.value.weather.enabled && settings.value.weather.approximateLocation)

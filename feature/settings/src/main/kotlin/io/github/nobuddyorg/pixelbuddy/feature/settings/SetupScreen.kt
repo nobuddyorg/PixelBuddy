@@ -56,6 +56,7 @@ fun SetupRoute(
     modifier: Modifier = Modifier,
     apps: Flow<List<LauncherApp>> = flowOf(emptyList()),
     searchPlaces: suspend (String) -> List<WeatherPlace> = { emptyList() },
+    locateHere: suspend () -> WeatherPlace? = { null },
 ) {
     val stored by settings.collectAsStateWithLifecycle(initialValue = null)
     val allApps by apps.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -112,7 +113,9 @@ fun SetupRoute(
                 },
                 onApproximate = useApproximate,
                 onBack = { choosingPlace = false },
-                message = if (locationDenied) stringResource(R.string.weather_location_denied) else null,
+                message = if (locationDenied) stringResource(R.string.weather_location_dynamic_denied) else null,
+                locateHere = locateHere,
+                current = current.weather,
             )
         }
         return
@@ -319,12 +322,12 @@ private fun WeatherStep(
         )
         ListRow(
             title = stringResource(R.string.setup_weather_place),
-            subtitle = stringResource(R.string.weather_search_hint),
+            subtitle = stringResource(R.string.setup_weather_place_text),
             onClick = { onAction(SetupAction.ChoosePlace) },
         )
         ListRow(
-            title = stringResource(R.string.weather_location_use_approximate),
-            subtitle = stringResource(R.string.weather_location_approximate),
+            title = stringResource(R.string.setup_weather_dynamic),
+            subtitle = stringResource(R.string.weather_location_dynamic_summary),
             onClick = { onAction(SetupAction.ApproximateLocation) },
         )
         if (locationDenied) BasicText(stringResource(R.string.weather_location_denied), style = MutedStyle)

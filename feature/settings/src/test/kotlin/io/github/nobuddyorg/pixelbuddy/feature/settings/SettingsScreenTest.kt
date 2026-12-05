@@ -204,6 +204,10 @@ class SettingsScreenTest {
     private val searched = mutableListOf<String>()
     private var searchFailure: IOException? = null
 
+    /** Where the phone is, as Android tells it; null if it can't. */
+    private var here: WeatherPlace? = WeatherPlace.here(52.5, 13.4)
+    private var located = 0
+
     private val berlin = WeatherPlace("Berlin", "Land Berlin", "Deutschland", 52.52, 13.41)
 
     private fun weather(change: (WeatherSettings) -> WeatherSettings) {
@@ -234,6 +238,10 @@ class SettingsScreenTest {
                 searched += name
                 searchFailure?.let { throw it }
                 listOf(berlin, WeatherPlace("Berlin", "New Hampshire", "USA", 44.47, -71.19))
+            },
+            locateHere = {
+                located++
+                here
             },
             ioDispatcher = Dispatchers.Unconfined,
             screenLock = screenLock,
@@ -2674,7 +2682,82 @@ class SettingsScreenTest {
 
         assertEquals(listOf("Ber"), searched)
         assertEquals(WeatherSettings(enabled = true, place = berlin), settings.value.weather)
-        compose.onNodeWithText("Berlin, Land Berlin, Deutschland").assertIsDisplayed()
+        compose.onNodeWithText("Fixed: Berlin, Land Berlin, Deutschland").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a fixed place is saved where the phone is now, once the permission is there`() {
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        showRoute()
+        open("Weather")
+        compose.onNodeWithText("Weather on home").performClick()
+
+        // Fixed comes first: nothing follows the phone unless chosen.
+        compose.onNodeWithText("Fixed").assertIsSelected()
+        compose.onNodeWithText("Use where you are now", substring = true).performClick()
+
+        compose.waitUntil(3_000) { settings.value.weather.place != null }
+        assertEquals(1, located)
+        assertEquals(WeatherSettings(enabled = true, place = WeatherPlace.here(52.5, 13.4)), settings.value.weather)
+        compose.onNodeWithText("Fixed: Saved location (52.5° N, 13.4° E)").assertIsDisplayed()
+    }
+
+    @Test
+    fun `where you are now says so when Android can't tell, and keeps the place`() {
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        here = null
+        weather { WeatherSettings(enabled = true, place = berlin) }
+        showRoute()
+        open("Weather")
+        compose.onNodeWithText("Weather location").performClick()
+
+        compose.onNodeWithText("Use where you are now", substring = true).performClick()
+
+        val failed = "Couldn't find where you are. Try again in a moment, or search for a place."
+        compose.waitUntil(3_000) { compose.onAllNodesWithText(failed).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(WeatherSettings(enabled = true, place = berlin), settings.value.weather)
+    }
+
+    @Test
+    fun `where you are now asks nothing of Android without the permission`() {
+        weather { WeatherSettings(enabled = true, place = berlin) }
+        showRoute()
+        open("Weather")
+        compose.onNodeWithText("Weather location").performClick()
+
+        compose.onNodeWithText("Use where you are now", substring = true).performClick()
+        compose.waitForIdle()
+
+        assertEquals(0, located)
+        assertEquals(WeatherSettings(enabled = true, place = berlin), settings.value.weather)
+    }
+
+    @Test
+    fun `dynamic shows as in use, and fixed offers the place kept from before`() {
+        weather { WeatherSettings(enabled = true, place = berlin, approximateLocation = true) }
+        showRoute()
+        open("Weather")
+        compose.onNodeWithText("Dynamic: follows the phone (rounded to about 10 km)").performClick()
+
+        compose.onNodeWithText("Dynamic").assertIsSelected()
+        compose.onNodeWithText("In use").assertIsDisplayed()
+        compose.onNodeWithText("Fixed").performClick()
+        compose.onNodeWithText("Tap to use it again").assertIsDisplayed()
+        compose.onNodeWithText("Berlin, Land Berlin, Deutschland").performClick()
+
+        assertEquals(WeatherSettings(enabled = true, place = berlin), settings.value.weather)
+        compose.onNodeWithText("Fixed: Berlin, Land Berlin, Deutschland").assertIsDisplayed()
+    }
+
+    @Test
+    fun `screenshot the weather location, fixed and dynamic`() {
+        weather { WeatherSettings(enabled = true, place = WeatherPlace.here(52.5, 13.4)) }
+        showRoute(startPage = SettingsPage.WeatherPlace)
+        compose.onNodeWithText("Saved location (52.5° N, 13.4° E)").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("SettingsScreen_weather_location_fixed.png")
+        compose.onNodeWithText("Dynamic").performClick()
+        compose.onNodeWithText("Use dynamic location", substring = true).assertIsDisplayed()
+        compose.onRoot().captureRoboImage("SettingsScreen_weather_location_dynamic.png")
     }
 
     @Test
@@ -2701,10 +2784,11 @@ class SettingsScreenTest {
         open("Weather")
 
         compose.onNodeWithText("Weather location").performClick()
-        compose.onNodeWithText("Use approximate location", substring = true).performClick()
+        compose.onNodeWithText("Dynamic").performClick()
+        compose.onNodeWithText("Use dynamic location", substring = true).performClick()
 
         assertTrue(settings.value.weather.approximateLocation)
-        compose.onNodeWithText("Approximate location (rounded to about 10 km)").assertIsDisplayed()
+        compose.onNodeWithText("Dynamic: follows the phone (rounded to about 10 km)").assertIsDisplayed()
     }
 
     @Test

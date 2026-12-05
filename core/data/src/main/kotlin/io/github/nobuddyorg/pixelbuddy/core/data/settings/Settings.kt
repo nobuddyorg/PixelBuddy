@@ -1313,9 +1313,12 @@ data class IconLook(
 data class WeatherSettings(
     val enabled: Boolean = false,
     val unit: TemperatureUnit = TemperatureUnit.System,
-    /** A place chosen by name; used unless [approximateLocation] is on. */
+    /** The fixed place, chosen by name or saved where the phone was; used unless [approximateLocation] is on. */
     val place: WeatherPlace? = null,
-    /** Use the phone's approximate location instead of [place] (needs the coarse location permission). */
+    /**
+     * Dynamic: follow the phone's approximate location instead of the fixed [place] (needs the coarse location
+     * permission).
+     */
     val approximateLocation: Boolean = false,
     /** App opened by tapping the weather; null refreshes it. */
     val tapApp: AppKey? = null,
@@ -1324,7 +1327,10 @@ data class WeatherSettings(
     val hasLocation: Boolean get() = approximateLocation || place != null
 }
 
-/** A place picked from the name search. */
+/**
+ * A fixed place for the weather: picked from the name search, or saved where the phone was ([fromLocation]: no name,
+ * as nothing is asked about where that is).
+ */
 @Serializable
 data class WeatherPlace(
     val name: String,
@@ -1332,7 +1338,18 @@ data class WeatherPlace(
     val country: String? = null,
     val latitude: Double,
     val longitude: Double,
-)
+) {
+    /** Saved where the phone was, not found by name. */
+    val fromLocation: Boolean get() = name.isBlank()
+
+    companion object {
+        /** Where the phone was, already rounded as the weather sends it. */
+        fun here(
+            latitude: Double,
+            longitude: Double,
+        ): WeatherPlace = WeatherPlace(name = "", latitude = latitude, longitude = longitude)
+    }
+}
 
 @Serializable
 enum class TemperatureUnit { System, Celsius, Fahrenheit }

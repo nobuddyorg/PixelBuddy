@@ -89,6 +89,7 @@ class MainActivity : ComponentActivity() {
                             homeApp = homeApp,
                             apps = launchableApps,
                             searchPlaces = container::searchPlaces,
+                            locateHere = container::locateHere,
                         )
                     }
                 }
