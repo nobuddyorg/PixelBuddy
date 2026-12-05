@@ -388,11 +388,12 @@ object PetAnimation {
 
     /**
      * What plays for [care] in [mood]; each ends on a heart in a bubble. A treat: it looks at it by its side, takes it
-     * to its mouth and chews. Petted: happy eyes, purring as it leans its head into the hand and back. Ball: it
-     * watches the ball bounce by its side, then dashes a few pixels after it and back, if its lane from [from] up to
-     * [reach] has room. Hops and the dash only while it is awake and lively or snacking, like the hello's hops;
-     * resting or tired it is fed and petted as calmly and only watches the ball. Asleep it never wakes for a care: it
-     * peeks and purrs in its sleep. Without [motion] only the last picture, with its heart, and no dash.
+     * to its mouth and chews. Petted: a brush strokes over its ears, and it leans its head into it with happy eyes,
+     * purring. Ball: it watches the ball bounce by its side, then dashes a few pixels after it and back, if its lane
+     * from [from] up to [reach] has room. Hops and the dash only while it is awake and lively or snacking, like the
+     * hello's hops; resting or tired it is fed and petted as calmly and only watches the ball. Asleep a care wakes it
+     * for a moment: it peeks, opens its eyes, is cared for as calmly and, its heart still showing, grows drowsy
+     * again, then sleeps on. Without [motion] only the last picture, with its heart, and no dash: asleep a peek.
      */
     fun care(
         care: PetCare,
@@ -404,12 +405,7 @@ object PetAnimation {
         val sleepy = mood == PetMood.Sleepy
         val last = PetStep(if (sleepy) PetFrame.Peek else PetFrame.Happy, HELLO_MILLIS, heart = true)
         if (!motion) return listOf(last)
-        if (sleepy) {
-            return steps(PetFrame.Peek to 600) +
-                listOf(PetFrame.SleepBreath, PetFrame.Sleep, PetFrame.SleepBreath).map {
-                    PetStep(it, 1_200, heart = true)
-                }
-        }
+        val waking = if (sleepy) steps(PetFrame.Peek to 600, PetFrame.Rest to 400) else emptyList()
         val lively = mood == PetMood.Happy || mood == PetMood.Charging
         val hops = if (lively) steps(PetFrame.Hop to 180, PetFrame.Rest to 160, PetFrame.Hop to 180) else emptyList()
         val playing =
@@ -427,7 +423,7 @@ object PetAnimation {
 
                 PetCare.Pet -> {
                     List(2 * PURRS) { i ->
-                        PetStep(if (i % 2 == 0) PetFrame.Happy else PetFrame.Purr, PURR_MILLIS, heart = true)
+                        PetStep(if (i % 2 == 0) PetFrame.Brush else PetFrame.Purr, PURR_MILLIS, heart = true)
                     }
                 }
 
@@ -436,10 +432,12 @@ object PetAnimation {
                     if (lively) watch + hops + dash(from, reach) else watch
                 }
             }
-        return playing + last
+        if (!sleepy) return playing + last
+        return waking + playing +
+            listOf(PetStep(PetFrame.Happy, HELLO_MILLIS, heart = true), PetStep(PetFrame.Drowsy, 700, heart = true))
     }
 
-    /** How often it leans into the hand while it is petted, and how long each lean and each look up shows. */
+    /** How often the brush strokes while it is petted, and how long each stroke and each lean into it shows. */
     private const val PURRS = 3
     private const val PURR_MILLIS: Long = 500
 

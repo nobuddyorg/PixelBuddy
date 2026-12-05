@@ -197,8 +197,10 @@ CI green.
   (awake a blink, a look around, a hop or about every third time a walk; asleep a breath, turning over or a peek, never
   walking), so it never stands still for long; nothing behind an app, and it stays still without animations or in
   battery saver; a long press opens its menu (`PetMenu`, also TalkBack actions of their own): a treat, petting or a ball
-  (`PetCare`, `PetAnimation.care`) plays at once like a hello and ends on a heart, calmer while it rests or is tired and
-  never waking it (asleep it peeks and purrs); with the pet, no switch of its own, nothing counted or kept, no hunger;
+  (`PetCare`, `PetAnimation.care`) plays at once like a hello and ends on a heart, calmer while it rests or is tired;
+  asleep it wakes for a moment (peeks, opens its eyes, is cared for calmly, grows drowsy and sleeps on); the treat a
+  drumstick, petting a brush over its ears (`PetFrame.Brush`, `Purr`), the ball round; with the pet, no switch of its
+  own, nothing counted or kept, no hunger;
   opt-in dizzy (`PetSettings.dizzy`, offered with the usage stats, working while the sky reacts, `dizzyIn`): after a
   busy half hour its mood is `Dizzy` (after the night, before the battery), as much as `WorldState.dizziness` says
   (1 from 15 minutes in apps of the last 30, 2 from 20, 3 from 25; none in a focus, a level less after an app let go):

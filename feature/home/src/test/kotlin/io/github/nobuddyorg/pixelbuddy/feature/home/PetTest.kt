@@ -964,7 +964,7 @@ class PetTest {
     }
 
     @Test
-    fun `asleep a care doesn't wake it - it peeks and purrs in its sleep, with a heart`() {
+    fun `asleep a care wakes it for a moment - it watches the ball, shows its heart and sleeps on`() {
         compose.mainClock.autoAdvance = false
         show(PetMood.Sleepy)
         compose.mainClock.advanceTimeBy(15_000)
@@ -974,8 +974,15 @@ class PetTest {
         compose.mainClock.advanceTimeBy(1_500)
 
         assertTrue(PetFrame.Peek in frames.take(2), "$frames")
-        assertTrue(frames.none { it == PetFrame.BallUp || it == PetFrame.Hop || it == PetFrame.Walk }, "$frames")
+        assertTrue(PetFrame.BallUp in frames, "$frames")
+        compose.mainClock.advanceTimeBy(1_500)
         assertTrue(bubbleShows())
+
+        // Drowsy again, then it rests asleep, without a bubble.
+        compose.mainClock.advanceTimeBy(3_000)
+        assertEquals(PetFrame.Drowsy, frames.last(), "$frames")
+        assertTrue(frames.none { it == PetFrame.Hop || it == PetFrame.Walk }, "$frames")
+        assertFalse(bubbleShows())
     }
 
     @Test

@@ -76,16 +76,19 @@ enum class PetFrame {
     Stomp,
     StompOther,
 
-    /** Fed: a treat waits by its side, and it looks at it. */
+    /** Fed: a treat, a drumstick, waits by its side, and it looks at it. */
     Treat,
 
     /** The treat at its mouth, eyes closed happily; then it chews like a bolt ([Chew], [ChewOther]). */
     TreatBite,
 
-    /** Petted: happy eyes, the head leaning a row down into the hand; between it and [Happy] it purrs. */
+    /** Petted: a brush on its left ear, happy eyes; then [Purr]. */
+    Brush,
+
+    /** The brush over its right ear, the head leaning a row down into it, purring. */
     Purr,
 
-    /** Playing: a ball high up by its side, and it looks at it. */
+    /** Playing: a round ball high up by its side, and it looks at it. */
     BallUp,
 
     /** The ball lower, bouncing by its side. */
@@ -189,15 +192,25 @@ object PetSprites {
     private val HAPPY = REST.patch(EYES, 2, "beeb  beeb", "ebbe  ebbe")
 
     /**
-     * A treat (#94), light like the bolt, waits by its side at the height of its eyes, which look at it; then a smaller
-     * one is at its mouth, outlined, so it shows on a light skin too.
+     * A treat (#94), light like the bolt, waits by its side at the height of its eyes, which look at it: a drumstick,
+     * the meat up and the bone sticking out below. Then a smaller bite is at its mouth, outlined, so it shows on a light
+     * skin too.
      */
-    private val TREAT = LOOKING.patch(7, 13, ".z.", "zzz", ".z.")
+    private val TREAT = LOOKING.patch(6, 13, ".zz", "zzz", "zz.", "z..")
     private val TREAT_BITE = SNACKING.patch(9, 5, "oooo", "ozzo", "oooo")
 
-    /** A ball by its side, high up and lower down, and it looks at it. */
-    private val BALL_UP = LOOKING.patch(1, 13, "zz", "zz")
-    private val BALL_DOWN = LOOKING.patch(7, 13, "zz", "zz")
+    /**
+     * Petted: a little brush, light like the "z", its bristles down and its handle to the right. In the free top rows
+     * it strokes over the left ear while the pet looks up happily, then over the right one as it leans its head a row
+     * down into it ([PURR]).
+     */
+    private val BRUSH = listOf("zzzzzzz", "z.z.z..")
+    private val PURR = HAPPY.take(2) + ".".repeat(SIZE) + HAPPY.drop(2).take(7) + HAPPY.drop(10)
+
+    /** A round ball by its side, high up and lower down, and it looks at it. */
+    private val BALL = listOf(".z.", "zzz", ".z.")
+    private val BALL_UP = LOOKING.patch(0, 13, *BALL.toTypedArray())
+    private val BALL_DOWN = LOOKING.patch(8, 13, *BALL.toTypedArray())
 
     /**
      * Dizzy: each eye a little spiral, three by three where the eyes are, a pixel in from the face's outline, both
@@ -267,8 +280,9 @@ object PetSprites {
             PetFrame.StompOther to ANGRY.with(SIZE - 1, 10, "o"),
             PetFrame.Treat to TREAT,
             PetFrame.TreatBite to TREAT_BITE,
-            // The head a row lower, like resting's breath, the body and paws where they were.
-            PetFrame.Purr to HAPPY.take(2) + ".".repeat(SIZE) + HAPPY.drop(2).take(7) + HAPPY.drop(10),
+            PetFrame.Brush to HAPPY.patch(0, 1, *BRUSH.toTypedArray()),
+            // The head a row lower, like resting's breath, the body and paws where they were; the brush follows it.
+            PetFrame.Purr to PURR.patch(1, 9, *BRUSH.toTypedArray()),
             PetFrame.BallUp to BALL_UP,
             PetFrame.BallDown to BALL_DOWN,
             PetFrame.Dizzy to dizzy(0),

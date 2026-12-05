@@ -386,12 +386,15 @@ class PetAnimationTest {
     }
 
     @Test
-    fun `petted it purrs, leaning into the hand, with a heart all along`() {
+    fun `petted a brush strokes it, again and again, as it purrs, with a heart all along`() {
         val script = PetAnimation.care(PetCare.Pet, PetMood.Happy, motion = true)
 
         assertTrue(script.all { it.heart })
-        assertTrue(script.count { it.frame == PetFrame.Purr } >= 2)
-        assertTrue(script.all { it.frame == PetFrame.Purr || it.frame == PetFrame.Happy })
+        val strokes = script.dropLast(1).map { it.frame }
+        assertTrue(strokes.count { it == PetFrame.Purr } >= 2)
+        assertEquals(strokes.size / 2, strokes.count { it == PetFrame.Brush })
+        assertTrue(strokes.zipWithNext().all { (a, b) -> a != b })
+        assertEquals(PetFrame.Happy, script.last().frame)
     }
 
     @Test
@@ -430,14 +433,25 @@ class PetAnimationTest {
     }
 
     @Test
-    fun `asleep it never wakes for a care - it peeks and purrs in its sleep`() {
+    fun `asleep a care wakes it for a moment - cared for calmly, it grows drowsy again`() {
+        val shows =
+            mapOf(
+                PetCare.Feed to PetFrame.Treat,
+                PetCare.Pet to PetFrame.Brush,
+                PetCare.Play to PetFrame.BallUp,
+            )
         PetCare.entries.forEach { care ->
             val script = PetAnimation.care(care, PetMood.Sleepy, motion = true, from = 0, reach = 40)
+            val frames = script.map { it.frame }
 
-            assertEquals(PetFrame.Peek, script.first().frame)
-            val asleep = setOf(PetFrame.Peek, PetFrame.Sleep, PetFrame.SleepBreath)
-            assertTrue(script.all { it.frame in asleep && it.move == 0 }, "$care")
-            assertTrue(script.drop(1).all { it.heart }, "$care")
+            // It peeks, opens its eyes, and the treat, the brush or the ball shows.
+            assertEquals(listOf(PetFrame.Peek, PetFrame.Rest), frames.take(2), "$care")
+            assertTrue(shows.getValue(care) in frames, "$care: $frames")
+            // Calmly: no hops and no dash.
+            assertTrue(script.none { it.frame == PetFrame.Hop || it.move != 0 }, "$care")
+            // A heart, then drowsy again, so it sleeps on.
+            assertTrue(script.any { it.heart && it.frame == PetFrame.Happy }, "$care")
+            assertEquals(PetFrame.Drowsy, frames.last(), "$care")
         }
     }
 
