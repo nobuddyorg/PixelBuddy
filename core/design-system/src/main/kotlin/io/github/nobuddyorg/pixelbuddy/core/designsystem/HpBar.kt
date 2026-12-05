@@ -57,7 +57,7 @@ fun HpBar(
     smooth: Boolean = PixelBuddyTheme.style.smoothSymbols,
 ) {
     if (smooth) {
-        SmoothBattery(battery, modifier, height, color, accent)
+        SmoothBattery(battery, height, color, accent, modifier)
         return
     }
     val density = LocalDensity.current
@@ -102,10 +102,10 @@ fun HpBar(
 @Composable
 private fun SmoothBattery(
     battery: BatteryState,
-    modifier: Modifier,
     height: Dp,
     color: Color,
     accent: Color,
+    modifier: Modifier = Modifier,
 ) {
     val bolt = battery.charging || battery.full
     val width = height * (SMOOTH_WIDTH + if (bolt) SMOOTH_BOLT_WIDTH + SMOOTH_GAP else 0f)
