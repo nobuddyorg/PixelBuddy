@@ -895,9 +895,9 @@ class PetTest {
         compose.mainClock.advanceTimeBy(1_500)
         assertTrue(PetFrame.LookUp in frames && PetFrame.Hop in frames, "$frames")
         assertFalse(bubbleShows())
-        // Then it eats, bite by bite.
+        // Then it eats, bite by bite, chewing with its mouth open and shut.
         compose.mainClock.advanceTimeBy(2_500)
-        assertTrue(frames.count { it == PetFrame.Chew } >= 4 && PetFrame.ChewOther in frames, "$frames")
+        assertTrue(frames.count { it == PetFrame.Munch } >= 4 && frames.count { it == PetFrame.MunchDown } >= 4, "$frames")
         compose.mainClock.advanceTimeBy(3_000)
 
         assertEquals(PetFrame.Happy, frames.last())
@@ -906,7 +906,7 @@ class PetTest {
         compose.mainClock.advanceTimeBy(2_000)
         assertFalse(bubbleShows())
         compose.mainClock.advanceTimeBy(15_000)
-        assertTrue(frames.takeLast(5).none { it == PetFrame.LookUp || it == PetFrame.Chew }, "$frames")
+        assertTrue(frames.takeLast(5).none { it == PetFrame.LookUp || it == PetFrame.Munch }, "$frames")
     }
 
     @Test
@@ -946,8 +946,11 @@ class PetTest {
         // The dash.
         compose.mainClock.advanceTimeBy(2_200)
         assertEquals(5 + PetAnimation.DASH, spot.intValue)
-        // And back, with a heart at the end.
+        // And back; it kicks the ball away from where it stood, and a heart at the end.
         compose.mainClock.advanceTimeBy(3_500)
+        assertEquals(5, spot.intValue)
+        assertFalse(bubbleShows())
+        compose.mainClock.advanceTimeBy(2_000)
         assertEquals(5, spot.intValue)
         assertEquals(PetFrame.Happy, frames.last())
         assertTrue(bubbleShows())
@@ -1005,7 +1008,7 @@ class PetTest {
 
         assertTrue(PetFrame.Peek in frames.take(2), "$frames")
         assertTrue(PetFrame.LookAbove in frames, "$frames")
-        compose.mainClock.advanceTimeBy(3_500)
+        compose.mainClock.advanceTimeBy(4_500)
         assertTrue(bubbleShows())
 
         // Drowsy again, then it rests asleep, without a bubble.
@@ -1080,7 +1083,12 @@ class PetTest {
     }
 
     @Test
-    fun `screenshot fed, chewing with the bitten drumstick by its side`() {
+    fun `screenshot fed, biting into the drumstick at its mouth`() {
+        captureCare("Give a treat", 1_750, "HomePet_fed_bite.png")
+    }
+
+    @Test
+    fun `screenshot fed, chewing with the bitten drumstick by its cheek`() {
         captureCare("Give a treat", 2_300, "HomePet_fed.png")
     }
 
@@ -1092,6 +1100,11 @@ class PetTest {
     @Test
     fun `screenshot playing, carrying the ball back`() {
         captureCare("Play ball", 5_200, "HomePet_ball_carried.png", lane = true)
+    }
+
+    @Test
+    fun `screenshot playing, the ball kicked away at the end`() {
+        captureCare("Play ball", 8_100, "HomePet_ball_kicked.png", lane = true)
     }
 
     @Test

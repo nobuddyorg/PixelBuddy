@@ -382,7 +382,7 @@ class PetAnimationTest {
     private fun PetStep.ball() = props.singleOrNull { it.prop in balls || it.prop == PetProp.BallFlat }
 
     @Test
-    fun `fed a drumstick drops by its side - it hops, eats it bite by bite and tosses the bone away`() {
+    fun `fed a drumstick drops by its side - it takes it to its mouth, bites and chews, twice, down to the bone`() {
         val script = PetAnimation.care(PetCare.Feed, PetMood.Happy, motion = true)
 
         // It falls, and its eyes follow it down.
@@ -390,17 +390,54 @@ class PetAnimationTest {
         assertTrue(falling.size >= 3 && falling.all { it.has(PetProp.Drumstick) })
         assertEquals(falling.map { it.props.single().y }.sorted(), falling.map { it.props.single().y })
         assertEquals(2, script.count { it.frame == PetFrame.Hop && it.has(PetProp.Drumstick) })
-        // Each bite is at its mouth, and less is left by its side: the whole, the bitten one, the bone.
-        val bites = script.filter { it.has(PetProp.Morsel) }
-        assertEquals(2, bites.size)
-        assertTrue(bites.all { it.frame == PetFrame.Chew })
-        val left = script.flatMap { step -> step.props.map { it.prop } }.filter { it != PetProp.Morsel }
-        assertEquals(listOf(PetProp.Drumstick, PetProp.DrumstickBitten, PetProp.Bone), left.distinct())
-        assertTrue(script.count { it.frame == PetFrame.ChewOther } >= 4)
-        // The bone flies up and away, and nothing is left for the heart.
-        val bone = script.filter { it.has(PetProp.Bone) }.map { it.props.single { at -> at.prop == PetProp.Bone }.y }
-        assertTrue(bone.last() < -PetSprites.rows(PetProp.Bone).size, "$bone")
-        assertEquals(PetStep(PetFrame.Happy, PetAnimation.HELLO_MILLIS, heart = true), script.last())
+        // One thing at a time: the drumstick, then less of it, then the bone.
+        assertTrue(script.all { it.props.size <= 1 })
+        val shown = script.mapNotNull { it.props.singleOrNull()?.prop }.filter { it != PetProp.BoneTurned }
+        assertEquals(
+            listOf(PetProp.Drumstick, PetProp.DrumstickHeld, PetProp.DrumstickBitten, PetProp.Bone),
+            shown.distinct(),
+        )
+        // A bite: mouth wide open with the meat in it, then down on it, the drumstick going down with its head.
+        val eating = script.filter { it.frame == PetFrame.Munch || it.frame == PetFrame.MunchDown }
+        val atMouth = eating.minOf { it.props.single().x }
+        val bites =
+            eating.zipWithNext().filter { (a, b) ->
+                a.frame == PetFrame.Munch && b.frame == PetFrame.MunchDown && a.props.single().x <= atMouth + 1 &&
+                    b.props.single() == a.props.single().copy(y = a.props.single().y + 1)
+            }
+        assertEquals(listOf(PetProp.DrumstickHeld, PetProp.DrumstickBitten), bites.map { it.first.props.single().prop })
+        // Then it chews, mouth open and shut, what is left held away from its mouth.
+        val chewing = eating.filter { it.props.single().x > atMouth + 1 }
+        assertEquals(2 * 2 * PetAnimation.CHEWS, chewing.size)
+        assertTrue(chewing.zipWithNext().count { (a, b) -> a.frame != b.frame } >= chewing.size - 2)
+        assertEquals(setOf(PetProp.DrumstickBitten, PetProp.Bone), chewing.map { it.props.single().prop }.toSet())
+        assertEquals(PetStep(PetFrame.Happy, PetAnimation.HELLO_MILLIS, heart = true, face = 1), script.last())
+    }
+
+    @Test
+    fun `what it throws or kicks away flies off the screen, however far its edge is`() {
+        listOf(0, 10, 60, 140, 400).forEach { edge ->
+            val fed = PetAnimation.care(PetCare.Feed, PetMood.Happy, motion = true, beyond = edge)
+            val headed = PetAnimation.care(PetCare.Play, PetMood.Resting, motion = true, beyond = edge)
+            val kicked =
+                PetAnimation.care(PetCare.Play, PetMood.Happy, motion = true, from = 0, reach = 40, beyond = edge)
+            val back =
+                PetAnimation.care(PetCare.Play, PetMood.Happy, motion = true, from = 40, reach = 40, before = edge)
+            listOf(fed, headed, kicked, back).forEach { script ->
+                val flying = script.filter { it.props.isNotEmpty() }.takeLast(6)
+                val places = flying.map { it.props.single() }
+                // Away and up, step by step, the pet looking after it, and gone past the edge at the end.
+                assertTrue(places.zipWithNext().all { (a, b) -> b.x > a.x && b.y <= a.y }, "$edge: $places")
+                assertTrue(places.last().x >= PetSprites.SIZE + edge + PetAnimation.KICK_MARGIN, "$edge: $places")
+                assertTrue(flying.all { it.face != 0 && it.move == 0 }, "$edge")
+                // Nothing is left for the heart.
+                assertTrue(script.last().heart && script.last().props.isEmpty(), "$edge")
+                assertTrue(script.sumOf { it.millis } <= PetAnimation.MAX_SCRIPT_MILLIS, "$edge")
+            }
+            // The bone turns over and over as it flies.
+            val bone = fed.filter { it.has(PetProp.BoneTurned) || it.has(PetProp.Bone) }.takeLast(6)
+            assertTrue(bone.zipWithNext().all { (a, b) -> a.props.single().prop != b.props.single().prop }, "$edge")
+        }
     }
 
     @Test
@@ -435,8 +472,8 @@ class PetAnimationTest {
     fun `playing the ball bounces away, lower each time - it dashes after it and carries it back`() {
         val script = PetAnimation.care(PetCare.Play, PetMood.Happy, motion = true, from = 10, reach = 40)
 
-        // The ball is there all along, one ball, turning as it flies.
-        assertTrue(script.all { it.ball() != null })
+        // The ball is there all along, one ball, turning as it flies, until it is kicked away.
+        assertTrue(script.dropLast(1).all { it.ball() != null })
         val away = script.takeWhile { it.move == 0 && it.frame != PetFrame.Hop }
         assertTrue(away.mapNotNull { step -> step.ball()?.prop }.toSet().containsAll(balls))
         // It lands, flat for a step, a few times, each further on, and the bounces between get lower.
@@ -464,9 +501,13 @@ class PetAnimationTest {
         assertTrue(back.all { it.move == -1 && it.millis == PetAnimation.TROT_MILLIS })
         assertEquals(1, back.map { it.ball() }.toSet().size)
         assertTrue(back.first().ball()!!.x in 0 until PetSprites.SIZE)
-        // It drops it by its side, facing the way it ran, and the ball lies there for the heart.
-        assertTrue(script.takeLastWhile { it.move == 0 }.all { it.face == 1 })
-        assertTrue(script.last().heart && script.last().ball()!!.x >= PetSprites.SIZE - 1)
+        // It drops it by its side, facing the way it ran, hops, and kicks it away with a paw up.
+        val home = script.takeLastWhile { it.move == 0 }
+        assertTrue(home.all { it.face == 1 })
+        assertEquals(2, home.count { it.frame == PetFrame.Hop })
+        assertEquals(1, home.count { it.frame == PetFrame.WalkStep })
+        assertTrue(home.takeWhile { it.frame != PetFrame.WalkStep }.all { it.ball()!!.x in 4..PetSprites.SIZE })
+        assertTrue(script.last().heart && script.last().ball() == null)
     }
 
     @Test
@@ -491,10 +532,8 @@ class PetAnimationTest {
                     // On its head: inside its picture's width, and gone for the heart.
                     assertTrue(script.any { it.frame == PetFrame.LookAbove }, what)
                     val width = PetSprites.rows(PetProp.BallFlat).first().length
-                    assertTrue(
-                        script.mapNotNull { it.ball() }.all { it.x >= 0 && it.x + width <= PetSprites.SIZE },
-                        what,
-                    )
+                    val up = script.takeWhile { it.face == 0 }.mapNotNull { it.ball() }
+                    assertTrue(up.isNotEmpty() && up.all { it.x >= 0 && it.x + width <= PetSprites.SIZE }, what)
                     assertTrue(script.last().props.isEmpty(), what)
                 } else {
                     assertEquals(2 * dash, moves.size, what)
@@ -503,7 +542,8 @@ class PetAnimationTest {
                     val way = moves.first().move
                     val ahead = if (way > 0) reach - from else from
                     var gone = 0
-                    script.forEach { step ->
+                    // Until it kicks it away at the end, a paw up.
+                    script.takeWhile { it.frame != PetFrame.WalkStep || it.move != 0 }.forEach { step ->
                         gone += step.move * way
                         val ball = step.ball()!!
                         val width = PetSprites.rows(ball.prop).first().length
@@ -515,7 +555,7 @@ class PetAnimationTest {
     }
 
     @Test
-    fun `without room it keeps the ball up on its head, bounce after bounce, and nods it away`() {
+    fun `without room it keeps the ball up on its head, bounce after bounce, and heads it away`() {
         val script = PetAnimation.care(PetCare.Play, PetMood.Happy, motion = true)
 
         assertTrue(script.none { it.move != 0 })
@@ -524,14 +564,15 @@ class PetAnimationTest {
         assertTrue(landings.size >= 6, "$landings")
         assertTrue(landings.all { script[it].frame == PetFrame.Purr })
         assertTrue(script.count { it.frame == PetFrame.LookAbove } > landings.size)
-        // Lively, it hops and flicks it up again.
-        assertEquals(2, script.count { it.frame == PetFrame.Hop })
+        // Lively, it hops and flicks it up again, twice, and jumps as it heads it away.
+        assertEquals(3, script.count { it.frame == PetFrame.Hop })
         val calm = PetAnimation.care(PetCare.Play, PetMood.Resting, motion = true, from = 0, reach = 40)
         assertTrue(calm.none { it.frame == PetFrame.Hop || it.move != 0 })
         assertTrue(calm.any { it.frame == PetFrame.LookAbove })
-        // At the end the ball flies up and away.
-        val last = script.last { it.ball() != null }.ball()!!
-        assertTrue(last.y < -PetSprites.SIZE, "$last")
+        // At the end it ducks under the ball and heads it away, looking after it.
+        val away = script.dropLast(1).takeLastWhile { it.face == 1 }
+        assertEquals(listOf(PetFrame.Purr, PetFrame.Hop), away.take(2).map { it.frame })
+        assertTrue(away.drop(2).all { it.frame == PetFrame.LookUp })
     }
 
     @Test
@@ -549,7 +590,7 @@ class PetAnimationTest {
     fun `asleep a care wakes it for a moment - cared for calmly, it grows drowsy again`() {
         val shows =
             mapOf(
-                PetCare.Feed to PetProp.Drumstick,
+                PetCare.Feed to PetProp.DrumstickBitten,
                 PetCare.Pet to PetProp.Brush,
                 PetCare.Play to PetProp.Ball,
             )

@@ -379,12 +379,14 @@ class ComponentsScreenshotTest {
     fun `what a care brings with the pet - the drumstick, the brush and the ball, on a dark and on the orange sky`() {
         val ember = PetColors(Color(0xFFFF8A3D), Color(0xFFFFC27A))
         val snow = PetColors(Color(0xFFF2EEFF), Color(0xFFB4ADCF))
-        // Each as its script places it: by its side, at its mouth, over its ears, in front of it, on its head.
+        // Each as its script places it: by its side, at its mouth, by its cheek, over its ears, in front, on its head.
         val scenes =
             listOf(
                 PetFrame.Look to listOf(PetPropAt(PetProp.Drumstick, 11, 3)),
-                PetFrame.Chew to listOf(PetPropAt(PetProp.DrumstickBitten, 11, 3), PetPropAt(PetProp.Morsel, 5, 9)),
-                PetFrame.Look to listOf(PetPropAt(PetProp.Bone, 11, 3)),
+                PetFrame.Munch to listOf(PetPropAt(PetProp.DrumstickHeld, 4, 9)),
+                PetFrame.MunchDown to listOf(PetPropAt(PetProp.DrumstickBitten, 8, 9)),
+                PetFrame.Munch to listOf(PetPropAt(PetProp.Bone, 8, 9)),
+                PetFrame.LookUp to listOf(PetPropAt(PetProp.BoneTurned, 16, -4)),
                 PetFrame.Purr to listOf(PetPropAt(PetProp.Brush, 3, 0)),
                 PetFrame.Happy to listOf(PetPropAt(PetProp.Sparkle, 1, -1)),
                 PetFrame.Happy to listOf(PetPropAt(PetProp.SparkleOther, 1, -1)),

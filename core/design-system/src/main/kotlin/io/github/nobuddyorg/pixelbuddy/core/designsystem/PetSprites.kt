@@ -69,6 +69,12 @@ enum class PetFrame {
     Chew,
     ChewOther,
 
+    /** Eating its treat: the mouth wide open, eyes closed happily. */
+    Munch,
+
+    /** Biting down on it: the mouth shut and the whole head a row down; with [Munch] it chews, its face working. */
+    MunchDown,
+
     /** Shaken: brows down, mouth open, a spark of anger above its ear. */
     Angry,
 
@@ -108,17 +114,20 @@ enum class PetProp {
     /** The ball as it lands: squashed flat and wide for a moment. */
     BallFlat,
 
-    /** A treat: a drumstick, the meat up and the bone sticking out below. */
+    /** A treat: a drumstick as it drops and lies by its side, the meat up and the bone sticking out below. */
     Drumstick,
 
-    /** After the first bite: a piece of the meat is gone. */
+    /** The drumstick as it holds it to its mouth: lying, the meat first and the bone behind. */
+    DrumstickHeld,
+
+    /** After the first bite: half the meat is gone. */
     DrumstickBitten,
 
-    /** After the second: only the bone. */
+    /** After the second: only the bone, lying. */
     Bone,
 
-    /** A bite of it at its mouth. */
-    Morsel,
+    /** The bone upright: thrown away, it turns over and over. */
+    BoneTurned,
 
     /** A brush: its back and handle, the bristles down. */
     Brush,
@@ -296,6 +305,9 @@ object PetSprites {
             // Chewing is small: the mouth a pixel wider each side, then as it was.
             PetFrame.Chew to SNACKING.with(10, 5, "eeee"),
             PetFrame.ChewOther to SNACKING,
+            // Open two rows high; shut, the head comes down a row onto the mouth, like purring.
+            PetFrame.Munch to SNACKING.patch(10, 5, "eeee", "eeee"),
+            PetFrame.MunchDown to SNACKING.with(10, 5, "eeee").headDown(),
             PetFrame.Angry to ANGRY,
             // A paw up under the outline, like walking, but facing on.
             PetFrame.Stomp to ANGRY.with(SIZE - 1, 3, "o"),
@@ -303,7 +315,7 @@ object PetSprites {
             PetFrame.LookUp to LOOKING_UP,
             PetFrame.LookAbove to LOOKING_ABOVE,
             // The head a row lower, like resting's breath, the body and paws where they were.
-            PetFrame.Purr to HAPPY.take(2) + ".".repeat(SIZE) + HAPPY.drop(2).take(7) + HAPPY.drop(10),
+            PetFrame.Purr to HAPPY.headDown(),
             PetFrame.Dizzy to dizzy(0),
             PetFrame.DizzyQuarter to dizzy(1),
             PetFrame.DizzyHalf to dizzy(2),
@@ -317,7 +329,8 @@ object PetSprites {
      * The props, in [PROP_PIXELS]. The ball, the drumstick and the bone have the pet's dark outline, so they show on
      * every sky and on the pet itself: the ball light with a band that turns with it, the band and the meat in a colour
      * of their own, the same for every pet, the bone light. The brush and the twinkles float on the sky like the "z". The four
-     * balls are as high and wide each, and so are the two drumsticks and the bone, so one takes the other's place.
+     * balls are as high and wide each, and so are the drumstick it holds and what is left of it after a bite, so one
+     * takes the other's place.
      */
     private val PROPS: Map<PetProp, List<String>> =
         mapOf(
@@ -328,11 +341,11 @@ object PetSprites {
             PetProp.BallFlat to listOf(".oooooo.", "ozzmmzzo", "ozzmmzzo", ".oooooo."),
             PetProp.Drumstick to
                 listOf("..oooo.", ".ommmmo", ".ommmmo", ".ommmmo", "..ommmo", ".ozooo.", "ozzo...", ".oo...."),
-            PetProp.DrumstickBitten to
-                listOf("..oo...", ".ommo..", ".ommmo.", ".ommmmo", "..ommmo", ".ozooo.", "ozzo...", ".oo...."),
-            PetProp.Bone to
-                listOf(".......", ".......", "....oo.", "...ozzo", "..ozoo.", ".ozo...", "ozzo...", ".oo...."),
-            PetProp.Morsel to listOf("oooo", "ommo", "oooo"),
+            PetProp.DrumstickHeld to listOf(".oooo....", "ommmmooo.", "ommmmzzzo", "ommmmooo.", ".oooo...."),
+            PetProp.DrumstickBitten to listOf("...oo....", "..ommooo.", "..ommzzzo", "..ommooo.", "...oo...."),
+            PetProp.Bone to listOf(".o....o.", "ozoooozo", ".ozzzzo.", "ozoooozo", ".o....o."),
+            PetProp.BoneTurned to
+                listOf(".o.o.", "ozozo", ".ozo.", ".ozo.", ".ozo.", ".ozo.", "ozozo", ".o.o."),
             PetProp.Brush to listOf("zzzzzzzz", "zzzzz...", "z.z.z..."),
             PetProp.Sparkle to listOf(".z..........", "zzz.......z.", ".z.........."),
             PetProp.SparkleOther to listOf("..........z.", ".z.......zzz", "..........z."),
@@ -354,6 +367,9 @@ object PetSprites {
 
     /** The rows of [frame], top to bottom, each [SIZE] characters of [PIXELS]. */
     fun rows(frame: PetFrame): List<String> = FRAMES.getValue(frame)
+
+    /** [this] with the head a row lower: the row under its eyes gone, the body and paws where they were. */
+    private fun List<String>.headDown(): List<String> = take(2) + ".".repeat(SIZE) + drop(2).take(7) + drop(10)
 
     /** [this] with [text] written into row [y] from column [x]; a space keeps what is there. */
     private fun List<String>.with(

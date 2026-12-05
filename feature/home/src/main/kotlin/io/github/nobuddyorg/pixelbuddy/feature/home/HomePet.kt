@@ -250,7 +250,15 @@ internal fun HomePet(
                             }
 
                             care != null -> {
-                                PetAnimation.care(care, mood, motion = !still, from, reach)
+                                PetAnimation.care(
+                                    care,
+                                    mood,
+                                    motion = !still,
+                                    from = from,
+                                    reach = reach,
+                                    beyond = room.beyond(room.at(from, fromEnd) * pixel, fromEnd) / pixel,
+                                    before = room.before(room.at(from, fromEnd) * pixel, fromEnd) / pixel,
+                                )
                             }
 
                             first -> {
@@ -352,6 +360,7 @@ internal fun HomePet(
                     room.pixels = PetLane.room(span.width, pet.width, pixel)
                     room.walks = PetLane.walks(span.width, pet.width)
                     room.pet = pet.width
+                    room.row = row
                     val stand = pet.width + room.pixels * pixel
                     room.offset =
                         (if (fromEnd) span.end - stand else span.start).coerceAtMost(row - stand).coerceAtLeast(0)
@@ -486,6 +495,7 @@ private class PetRoom {
     var walks = false
     var pet = 0
     var offset = 0
+    var row = 0
     var middle = Int.MAX_VALUE
 
     /** Where standing [spot] pixels from its side is, in its own pixels from the start of where it may stand. */
@@ -493,6 +503,21 @@ private class PetRoom {
         spot: Int,
         fromEnd: Boolean,
     ): Int = if (fromEnd) pixels - spot else spot
+
+    /**
+     * Standing [x] pixels into where it may stand, how much of the row lies past the pet the way its steps go: up to
+     * the row's end, or [fromEnd] up to its start. What it kicks away flies off there. 0 without a row.
+     */
+    fun beyond(
+        x: Int,
+        fromEnd: Boolean,
+    ): Int = (if (fromEnd) offset + x else row - offset - x - pet).coerceAtLeast(0)
+
+    /** Likewise the other way: how much of the row lies behind it. */
+    fun before(
+        x: Int,
+        fromEnd: Boolean,
+    ): Int = (if (fromEnd) row - offset - x - pet else offset + x).coerceAtLeast(0)
 
     /** Standing [x] pixels into where it may stand, the pet's middle is past the row's. */
     fun pastMiddle(x: Int): Boolean = offset + x + pet / 2 > middle

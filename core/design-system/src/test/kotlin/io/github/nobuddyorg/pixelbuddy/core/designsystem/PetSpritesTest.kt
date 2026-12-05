@@ -189,7 +189,8 @@ class PetSpritesTest {
     // What a care brings.
 
     private val balls = listOf(PetProp.Ball, PetProp.BallQuarter, PetProp.BallHalf, PetProp.BallThreeQuarters)
-    private val treats = listOf(PetProp.Drumstick, PetProp.DrumstickBitten, PetProp.Bone)
+    private val treats = listOf(PetProp.Drumstick, PetProp.DrumstickHeld, PetProp.DrumstickBitten)
+    private val bones = listOf(PetProp.Bone, PetProp.BoneTurned)
 
     @Test
     fun `every prop is a picture of its own, in rows as long, of the known characters`() {
@@ -210,7 +211,7 @@ class PetSpritesTest {
 
     @Test
     fun `the ball, the treat and the bone have a dark outline everywhere, so they show on the pet too`() {
-        (balls + PetProp.BallFlat + treats + PetProp.Morsel).forEach { prop ->
+        (balls + PetProp.BallFlat + treats + bones).forEach { prop ->
             val rows = PetSprites.rows(prop)
             rows.forEachIndexed { y, row ->
                 row.forEachIndexed { x, c ->
@@ -238,16 +239,35 @@ class PetSpritesTest {
     }
 
     @Test
-    fun `the treat gets smaller bite by bite, down to the bone, in pictures as large`() {
-        val (whole, bitten, bone) = treats.map(PetSprites::rows)
+    fun `the treat it holds gets smaller with a bite, in a picture as large, down to the bone`() {
+        val (lying, held, bitten) = treats.map(PetSprites::rows)
 
         fun meat(rows: List<String>) = rows.sumOf { row -> row.count { it == 'm' } }
-        assertEquals(1, treats.map { PetSprites.rows(it).size to PetSprites.rows(it).first().length }.toSet().size)
-        assertTrue(meat(whole) > meat(bitten) && meat(bitten) > 0, "${meat(whole)}, ${meat(bitten)}")
+        // Held to its mouth, the meat is first and the bone behind; a bite takes the meat from the front.
+        assertTrue(meat(lying) > 0 && meat(held) > meat(bitten) && meat(bitten) > 0)
+        assertEquals(held.size to held.first().length, bitten.size to bitten.first().length)
+        assertTrue(held.all { row -> row.indexOf('m').let { it < 0 || it < row.indexOf('z').let { z -> if (z < 0) 99 else z } } })
+        assertEquals(held.map { it.substring(5) }, bitten.map { it.substring(5) })
+        // The bone has no meat on it, and thrown it turns: the same bone, upright.
+        val (bone, turned) = bones.map(PetSprites::rows)
         assertEquals(0, meat(bone))
         assertTrue(bone.any { 'z' in it })
-        // The bite at its mouth is of the same meat.
-        assertTrue(PetSprites.rows(PetProp.Morsel).any { 'm' in it })
+        assertEquals(bone.first().indices.map { x -> bone.map { it[x] }.joinToString("") }, turned)
+    }
+
+    @Test
+    fun `eating it opens its mouth wide, and biting down its whole head comes down a row`() {
+        val snack = PetSprites.rows(PetFrame.ChewOther)
+        val open = PetSprites.rows(PetFrame.Munch)
+        val shut = PetSprites.rows(PetFrame.MunchDown)
+
+        // Open: only the mouth differs, two rows of it.
+        assertEquals(listOf(10, 11), snack.indices.filter { snack[it] != open[it] })
+        assertTrue(open.subList(10, 12).all { "eeee" in it })
+        // Shut: the eyes a row lower, right above the mouth, the body and paws where they were.
+        assertEquals(snack.subList(2, 9), shut.subList(3, 10))
+        assertTrue("eeee" in shut[10] && "eeee" !in shut[11])
+        assertEquals(open.drop(11).map { it.replace("eeee", "ssss") }, shut.drop(11))
     }
 
     private val spinning =
