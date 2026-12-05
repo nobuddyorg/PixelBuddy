@@ -28,7 +28,7 @@ reads stays on your phone.
 respective owners; PixelBuddy isn't affiliated with them.</sub>
 
 **[⬇ Download the latest APK](https://github.com/nobuddyorg/PixelBuddy/releases/latest)** · Android 10 or newer ·
-under 3.6 MB · English and German
+under 3.7 MB · English and German
 
 > **Status:** [1.0](https://github.com/nobuddyorg/PixelBuddy/releases/tag/v1.0.0), the first complete version, is
 > out. What comes next is in the [plan](docs/PLAN.md); expect changes between releases.
