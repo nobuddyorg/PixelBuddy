@@ -7,26 +7,37 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.nobuddyorg.pixelbuddy.core.data.background.BackgroundStore
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.AppFont
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.BackgroundPicture
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockStyle
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkyMode
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySpeed
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SkySteps
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.SymbolStyle
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WorldSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.GeoPoint
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.MoonPhase
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.SkyLocation
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.SkyPhase
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackgroundLook
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.ClockFace
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
@@ -37,9 +48,11 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyWeather
 import io.github.nobuddyorg.pixelbuddy.core.weather.Freshness
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherCondition
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherReport
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -51,6 +64,7 @@ import java.time.ZoneId
 internal fun Appearance.toStyle(
     phase: SkyPhase? = null,
     movingSky: SkyScene? = null,
+    picture: ImageBitmap? = null,
 ): PixelBuddyStyle {
     val home = look
     return PixelBuddyStyle(
@@ -58,11 +72,15 @@ internal fun Appearance.toStyle(
         scanlines = scanlines,
         sky = (phase?.stops(darkNights) ?: sky.stops.toList()).map { Color(it) },
         dithering = dithering,
+        pixelFont = font == AppFont.Pixel,
+        clockFace = clockStyle.face,
+        smoothSymbols = symbols == SymbolStyle.Smooth,
         textScale = home.textScale,
         text = Color(home.textArgb),
         textMuted = Color(home.secondaryArgb),
         clock = Color(home.clockArgb),
         movingSky = movingSky,
+        background = picture?.let { BackgroundLook(it, background.retro, background.dim / 100f) },
     )
 }
 
@@ -195,6 +213,7 @@ internal fun StoredAppearanceTheme(
     settings: SettingsRepository,
     weatherReport: StateFlow<WeatherReport?> = MutableStateFlow(null),
     earlierReport: StateFlow<WeatherReport?> = MutableStateFlow(null),
+    backgrounds: BackgroundStore? = null,
     content: @Composable (Appearance) -> Unit,
 ) {
     val appearance by settings.appearance.collectAsStateWithLifecycle(initialValue = null)
@@ -204,6 +223,7 @@ internal fun StoredAppearanceTheme(
         Box(Modifier.fillMaxSize().background(PixelBuddyColors.Navy))
         return
     }
+    val picture = rememberBackground(current.background, backgrounds)
     // Something lies over the sky: the moving sky, or only the day on it (#101).
     val layer = world?.let { it.enabled && (current.movingSky.mode != MovingSkyMode.Off || it.habits) } == true
     val style =
@@ -225,11 +245,32 @@ internal fun StoredAppearanceTheme(
                     world?.let { skyScene(current, it, now.phase, place, now.time, zone, forecast, earlier) }
                 }
             val gradient = if (fourSteps) now.phase.main else now.phase
-            current.toStyle(gradient.takeIf { current.skyFollowsSun }, scene)
+            current.toStyle(gradient.takeIf { current.skyFollowsSun }, scene, picture)
         } else {
-            current.toStyle()
+            current.toStyle(picture = picture)
         }
     PixelBuddyTheme(style) { content(current) }
+}
+
+/**
+ * The user's own [picture] for this window from [backgrounds], rendered off the main thread; null without one. One
+ * rendered before shows at once, so home doesn't flash the sky when it comes back.
+ */
+@Composable
+private fun rememberBackground(
+    picture: BackgroundPicture,
+    backgrounds: BackgroundStore?,
+): ImageBitmap? {
+    if (backgrounds == null || picture.image == null) return null
+    val window = LocalWindowInfo.current.containerSize
+    val ready = remember(picture, window) { backgrounds.rendered(picture, window.width, window.height) }
+    val image by produceState(ready?.asImageBitmap(), picture, window) {
+        // Also when the picture changes: the state keeps the one before until this sets the new one.
+        value =
+            (ready ?: withContext(Dispatchers.Default) { backgrounds.render(picture, window.width, window.height) })
+                ?.asImageBitmap()
+    }
+    return image
 }
 
 /** The weather's place for the sun: the chosen city, or where the last approximate-location weather was for. */
@@ -278,3 +319,12 @@ private fun rememberSkyNow(
 
 private val MIN_WAIT = Duration.ofSeconds(1)
 private val MAX_WAIT = Duration.ofHours(1)
+
+/** How [ClockStyle] draws in the design system. */
+private val ClockStyle.face: ClockFace
+    get() =
+        when (this) {
+            ClockStyle.Pixel -> ClockFace.Pixel
+            ClockStyle.Slim -> ClockFace.Slim
+            ClockStyle.Analog -> ClockFace.Analog
+        }

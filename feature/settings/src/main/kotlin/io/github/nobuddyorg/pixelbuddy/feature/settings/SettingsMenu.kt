@@ -65,6 +65,8 @@ internal val SettingsMenu: List<SettingsEntry> =
             keywords = R.string.keywords_wallpaper,
             settings =
                 listOf(
+                    R.string.background_title,
+                    R.string.background_retro,
                     R.string.sky_title,
                     R.string.sky_follows_sun,
                     R.string.sky_dark_nights,
@@ -74,7 +76,11 @@ internal val SettingsMenu: List<SettingsEntry> =
                 ),
         ) { state ->
             val appearance = state.settings.appearance
-            stringResource(if (appearance.skyFollowsSun) R.string.sky_follows_sun else appearance.sky.label)
+            when {
+                appearance.background.image != null -> stringResource(R.string.background_picture)
+                appearance.skyFollowsSun -> stringResource(R.string.sky_follows_sun)
+                else -> stringResource(appearance.sky.label)
+            }
         },
         SettingsEntry(
             page = SettingsPage.World,
@@ -103,6 +109,8 @@ internal val SettingsMenu: List<SettingsEntry> =
             keywords = R.string.keywords_clock,
             settings =
                 listOf(
+                    R.string.clock_style,
+                    R.string.font,
                     R.string.clock_format,
                     R.string.clock_shadow,
                     R.string.clock_position,

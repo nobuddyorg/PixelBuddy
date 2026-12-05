@@ -35,6 +35,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.home.HomeAppAccess
 import io.github.nobuddyorg.pixelbuddy.core.data.home.nextRequests
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.RetroLevel
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SetupStep
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
@@ -43,7 +44,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
 /**
- * The first-start setup (#20): home app, favorites, weather. Every choice is stored at once, and so is the step,
+ * The first-start setup (#20): home app, favorites, how retro, weather. Every choice is stored at once, and so is the step,
  * so the setup goes on where it was after the process was killed. "Skip setup" or the last step set
  * [SetupStep.Done]; the setup can be run again from the settings. A step for the home app shows only if
  * PixelBuddy isn't the home app yet.
@@ -159,6 +160,10 @@ fun SetupRoute(
                     onUpdate { it.copy(weather = it.weather.copy(enabled = false), setup = SetupStep.Done) }
                 }
 
+                is SetupAction.ChooseLook -> {
+                    onUpdate { action.level.applyTo(it).copy(setup = step.next) }
+                }
+
                 SetupAction.ChoosePlace -> {
                     choosingPlace = true
                 }
@@ -184,6 +189,10 @@ sealed interface SetupAction {
 
     data class ToggleFavorite(
         val app: AppKey,
+    ) : SetupAction
+
+    data class ChooseLook(
+        val level: RetroLevel,
     ) : SetupAction
 
     data object NoWeather : SetupAction
@@ -218,6 +227,7 @@ fun SetupScreen(
         when (step) {
             SetupStep.HomeApp -> HomeAppStep(isDefaultHome, homeNotYet, onAction)
             SetupStep.Favorites -> FavoritesStep(apps, favorites, onAction, Modifier.weight(1f))
+            SetupStep.Look -> LookStep(onAction)
             SetupStep.Weather -> WeatherStep(locationDenied, onAction)
             SetupStep.Done -> Unit
         }
@@ -302,6 +312,24 @@ private fun FavoriteChoice(
             style = BodyStyle,
             maxLines = 1,
         )
+    }
+}
+
+/** "How retro?": a look for the start; each choice goes on to the next step. */
+@Composable
+private fun LookStep(onAction: (SetupAction) -> Unit) {
+    Column {
+        Title(stringResource(R.string.retro_level))
+        Spacer(Modifier.height(16.dp))
+        BasicText(stringResource(R.string.setup_look_text), style = BodyStyle)
+        Spacer(Modifier.height(8.dp))
+        RetroLevel.entries.forEach { level ->
+            ListRow(
+                title = stringResource(level.label),
+                subtitle = stringResource(level.summary),
+                onClick = { onAction(SetupAction.ChooseLook(level)) },
+            )
+        }
     }
 }
 

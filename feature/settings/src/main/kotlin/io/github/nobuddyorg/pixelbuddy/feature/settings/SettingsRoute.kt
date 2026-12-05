@@ -12,6 +12,7 @@ import android.text.format.DateFormat
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -42,6 +43,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSuggestions
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
+import io.github.nobuddyorg.pixelbuddy.core.data.background.BackgroundStore
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarInfo
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarSource
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeSwitch
@@ -132,6 +134,8 @@ fun SettingsRoute(
     icons: IconRepository? = null,
     /** Keeps pictures picked as app icons (#14); none can be picked without it. */
     customIcons: CustomIconStore? = null,
+    /** Keeps the picture chosen as home's background; none can be chosen without it. */
+    backgrounds: BackgroundStore? = null,
     /** Icons changed (style applied, app icon set or reset), e.g. to render the remaining icons ahead. */
     onIconsChanged: () -> Unit = {},
     /** Opens the editor for this app's own icon (key id) right away, e.g. from home's long-press menu. */
@@ -347,6 +351,40 @@ fun SettingsRoute(
         LaunchedEffect(coffeeShop) { coffeeShop.open() }
     }
     var wallpaper by remember { mutableStateOf(WallpaperStatus.Idle) }
+    var backgroundProblem by remember { mutableStateOf<Int?>(null) }
+    // The system photo picker for a background of your own: no permission, only the picked picture, read once.
+    val backgroundPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            if (uri != null && backgrounds != null) {
+                scope.launch {
+                    val result =
+                        withContext(ioDispatcher) {
+                            try {
+                                context.contentResolver.openInputStream(uri)?.use { backgrounds.import(it) }
+                            } catch (_: IOException) {
+                                null
+                            } catch (_: SecurityException) {
+                                null
+                            } ?: BackgroundStore.ImportResult.Unreadable
+                        }
+                    backgroundProblem =
+                        when (result) {
+                            is BackgroundStore.ImportResult.Imported -> {
+                                onUpdate { it.copy(appearance = it.appearance.withBackground(result.name)) }
+                                null
+                            }
+
+                            BackgroundStore.ImportResult.TooLarge -> {
+                                R.string.background_too_large
+                            }
+
+                            BackgroundStore.ImportResult.Unreadable -> {
+                                R.string.background_unreadable
+                            }
+                        }
+                }
+            }
+        }
     var fontLicense by remember { mutableStateOf<String?>(null) }
     val backup = rememberSettingsBackup(stored, customIcons, ioDispatcher)
     val systemIs24Hour = remember(context) { DateFormat.is24HourFormat(context) }
@@ -702,6 +740,7 @@ fun SettingsRoute(
             reports = reports,
             openReport = openReport,
             wallpaper = wallpaper,
+            background = BackgroundUi(available = backgrounds != null, problem = backgroundProblem),
             systemIs24Hour = systemIs24Hour,
             fontLicense = fontLicense,
             canRunSetup = onRunSetup != null,
@@ -793,6 +832,13 @@ fun SettingsRoute(
 
                     is SettingsAction.Update -> {
                         onUpdate(action.change)
+                    }
+
+                    SettingsAction.PickBackground -> {
+                        backgroundProblem = null
+                        backgroundPicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        )
                     }
 
                     is SettingsAction.SetWallpaper -> {

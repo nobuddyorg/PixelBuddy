@@ -176,7 +176,7 @@ class IconRepository(
         cache.get(id, base, styleKey)?.let { return it }
 
         val start = System.nanoTime()
-        val bitmap = Source.of(drawable, style, layer).draw(style, sizePx)
+        val bitmap = Source.of(drawable, style, layer, sizePx).draw(style, sizePx)
         timings.record(style.neon != null, System.nanoTime() - start)
         renderCount++
         cache.put(id, base, styleKey, bitmap)
@@ -195,7 +195,7 @@ class IconRepository(
         val styleKey = styleKey(IconLook(style, image = image), sizePx)
         cache.get(app.key.id, base, styleKey)?.let { return it }
         val start = System.nanoTime()
-        val source = images?.load(image, style.sourceSize) ?: return null
+        val source = images?.load(image, style.sourcePx(sizePx)) ?: return null
         val bitmap = Source(style.shape, source).draw(style, sizePx)
         timings.record(style.neon != null, System.nanoTime() - start)
         renderCount++
@@ -224,16 +224,21 @@ class IconRepository(
     ): Bitmap? =
         withContext(dispatcher) {
             val style = look.style
-            val kind = if (style.neon != null) "neon" else "${style.shape}"
-            val key = "${app.key.id}|$densityDpi|${style.sourceSize}|$kind|${look.layer}|${look.image}"
+            val kind =
+                when {
+                    style.original -> "original|${style.originalShape}|${style.themed}"
+                    style.neon != null -> "neon"
+                    else -> "${style.shape}"
+                }
+            val key = "${app.key.id}|$densityDpi|${style.sourcePx(sizePx)}|$kind|${look.layer}|${look.image}"
             val source =
                 previewSources[key] ?: run {
-                    val image = look.image?.let { images?.load(it, style.sourceSize) }
+                    val image = look.image?.let { images?.load(it, style.sourcePx(sizePx)) }
                     if (image != null) {
                         Source(style.shape, image)
                     } else {
                         val drawable = loader.load(app, densityDpi) ?: return@withContext null
-                        Source.of(drawable, style, look.layer)
+                        Source.of(drawable, style, look.layer, sizePx)
                     }.also { previewSources[key] = it }
                 }
             ensureActive()
@@ -251,7 +256,7 @@ class IconRepository(
             val key = "${shortcut.key}|$style|$densityDpi|$sizePx"
             shortcutIcons[key] ?: run {
                 val drawable = loader.loadShortcut(shortcut, densityDpi) ?: return@withContext null
-                val source = Source.of(drawable, style, IconLayer.Full)
+                val source = Source.of(drawable, style, IconLayer.Full, sizePx)
                 ensureActive()
                 source.draw(style, sizePx).also {
                     renderCount++
@@ -270,6 +275,8 @@ class IconRepository(
         style: IconStyle,
     ): Bitmap =
         withContext(dispatcher) {
+            // The original look keeps the picture as it is, at the size of an imported one.
+            if (style.original) return@withContext CustomIconStore.fitted(picture, CustomIconStore.SIZE)
             val pixel = style.copy(neon = null)
             val size = pixel.sourceSize
             val fitted = CustomIconStore.fitted(picture, size)
@@ -342,11 +349,18 @@ class IconRepository(
         ): Bitmap = IconRenderer.render(image, style.copy(shape = shape), sizePx, colours).toBitmap()
 
         companion object {
+            /** [drawable] for [style]; an original icon is drawn at [sizePx] at once, as the phone shows it. */
             fun of(
                 drawable: Drawable,
                 style: IconStyle,
                 layer: IconLayer,
+                sizePx: Int,
             ): Source {
+                if (style.original) {
+                    val shown =
+                        IconSourceRenderer.renderShown(drawable, sizePx, layer, style.originalShape, style.themed)
+                    return Source(IconShape.FreeStanding, shown)
+                }
                 if (style.neon != null) {
                     val (shapes, colours) = IconSourceRenderer.neonSources(drawable, style.sourceSize, layer)
                     return Source(style.shape, shapes, colours)
@@ -392,5 +406,8 @@ class IconRepository(
         private const val BASELINE_DPI = 160f
     }
 }
+
+/** The size a source is drawn at for this style: original icons at the size on screen, the others for the renderer. */
+private fun IconStyle.sourcePx(sizePx: Int): Int = if (original) sizePx else sourceSize
 
 private fun PixelImage.toBitmap(): Bitmap = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)

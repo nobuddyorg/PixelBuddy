@@ -104,7 +104,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutlineShape
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.LimitState
-import io.github.nobuddyorg.pixelbuddy.core.designsystem.DitheredSky
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.HomeBackground
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSky
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSkyState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
@@ -663,7 +663,7 @@ fun HomeScreen(
                     if (actions.isNotEmpty()) customActions = actions
                 },
     ) {
-        DitheredSky(Modifier.fillMaxSize())
+        HomeBackground(Modifier.fillMaxSize())
         PixelBuddyTheme.style.movingSky?.let { theme ->
             // Changes every few minutes at most, so the sky's input stays the same in between.
             val scene = remember(theme, skyHabit) { if (skyHabit != null) theme.copy(habit = skyHabit) else theme }

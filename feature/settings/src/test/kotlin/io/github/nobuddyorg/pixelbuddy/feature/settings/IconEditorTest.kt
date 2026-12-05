@@ -37,10 +37,12 @@ import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconLoader
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconChoice
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyleSetting
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.OriginalIconShape
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PaletteChoice
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.NeonStyle
+import io.github.nobuddyorg.pixelbuddy.core.pixelengine.OriginalShape
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.outline.OutlineColours
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -431,6 +433,50 @@ class IconEditorTest {
 
     @Test
     fun `screenshot neon, one colour`() = screenshot(IconPreset.NeonSingle, "neon_single")
+
+    @Test
+    fun `screenshot original icons`() = screenshot(IconPreset.Original, "original")
+
+    @Test
+    fun `screenshot themed original icons in circles`() {
+        settings.value =
+            settings.value.copy(
+                iconStyle =
+                    IconStyleSetting.of(IconPreset.Original).edited {
+                        it.copy(originalShape = OriginalIconShape.Circle, originalThemed = true)
+                    },
+            )
+        showEditor()
+        compose.onRoot().captureRoboImage("IconEditor_original_themed.png")
+    }
+
+    @Test
+    fun `original icons have nothing to adjust and leaving them starts from a pixel or neon look`() {
+        showEditor()
+
+        compose.onNodeWithText("App's own").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("The apps' own icons as they are", substring = true).assertExists()
+        compose.onNodeWithText("Palette").assertDoesNotExist()
+        compose.onNodeWithText("Pixels per side").assertDoesNotExist()
+        compose.onNodeWithText("► Apply").performClick()
+        assertEquals(IconStyleSetting.of(IconPreset.Original), stored)
+        assertTrue(stored.style.original)
+
+        compose.onNodeWithText("Circle").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("Themed").performScrollTo().performClick()
+        compose.onNodeWithText("► Apply").performClick()
+        assertEquals(OriginalShape.Circle, stored.style.originalShape)
+        assertTrue(stored.style.themed && stored.style.original)
+
+        compose.onNodeWithText("Neon lines").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("► Apply").performClick()
+        assertEquals(IconStyleSetting.of(IconPreset.NeonLines), stored)
+
+        compose.onNodeWithText("App's own").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("Pixels").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("► Apply").performClick()
+        assertEquals(IconStyleSetting.of(IconPreset.Default), stored)
+    }
 
     @Test
     @Config(qualifiers = "+de")

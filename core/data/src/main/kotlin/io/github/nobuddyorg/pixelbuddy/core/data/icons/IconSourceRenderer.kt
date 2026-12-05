@@ -2,15 +2,27 @@ package io.github.nobuddyorg.pixelbuddy.core.data.icons
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
+import android.graphics.PorterDuffXfermode
+import android.graphics.RectF
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import androidx.core.graphics.createBitmap
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconShape
+import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconStyle
+import io.github.nobuddyorg.pixelbuddy.core.pixelengine.OriginalShape
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.PixelImage
 import kotlinx.serialization.Serializable
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sign
+import kotlin.math.sin
 
 /** Which part of an adaptive icon is the source. Stored in the settings (#14): don't rename. */
 @Serializable
@@ -66,6 +78,101 @@ object IconSourceRenderer {
         return PixelImage(size, size, pixels)
     }
 
+    /**
+     * [drawable] as the phone shows it, for the original icons: an adaptive icon in [shape] (the system's own by
+     * default), a layer of it ([layer]) free-standing. [themed] draws its themed (monochrome) icon in
+     * [IconStyle.THEMED_INK] on an [IconStyle.THEMED_PLATE] plate, if it has one; other icons keep their colours.
+     * Legacy icons have their own outline and are drawn as they are.
+     */
+    fun renderShown(
+        drawable: Drawable,
+        size: Int,
+        layer: IconLayer = IconLayer.Full,
+        shape: OriginalShape = OriginalShape.Phone,
+        themed: Boolean = false,
+    ): PixelImage {
+        val theme = themed && hasMonochrome(drawable)
+        if (layer != IconLayer.Full && drawable is AdaptiveIconDrawable && !theme) {
+            return render(drawable, size, layer, IconShape.FreeStanding)
+        }
+        val bitmap = createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        if (drawable is AdaptiveIconDrawable && (shape != OriginalShape.Phone || theme)) {
+            // The shape first, then the icon only where it is: smooth edges, unlike a clip.
+            canvas.drawPath(shapePath(drawable, shape, size), Paint(Paint.ANTI_ALIAS_FLAG))
+            canvas.saveLayer(null, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN) })
+            val full = (size * ADAPTIVE_SCALE).toInt()
+            val offset = (size - full) / 2
+            if (theme) {
+                canvas.drawColor(IconStyle.THEMED_PLATE)
+                drawMonochrome(canvas, drawable, IconStyle.THEMED_INK, offset, full)
+            } else {
+                drawable.background?.let { draw(canvas, it, offset, full) }
+                drawable.foreground?.let { draw(canvas, it, offset, full) }
+            }
+            canvas.restore()
+        } else {
+            draw(canvas, drawable, 0, size)
+        }
+        val pixels = IntArray(size * size)
+        bitmap.getPixels(pixels, 0, size, 0, 0, size, size)
+        bitmap.recycle()
+        return PixelImage(size, size, pixels)
+    }
+
+    /** [shape] filling [size] × [size]; the phone's own from [icon], or a squircle if it has none. */
+    internal fun shapePath(
+        icon: AdaptiveIconDrawable,
+        shape: OriginalShape,
+        size: Int,
+    ): Path {
+        val s = size.toFloat()
+        return when (shape) {
+            OriginalShape.Phone -> {
+                val old = icon.copyBounds()
+                icon.setBounds(0, 0, size, size)
+                val mask = Path(icon.iconMask)
+                icon.bounds = old
+                val box = RectF().also { mask.computeBounds(it, true) }
+                if (box.width() > 0 && box.height() > 0) mask else shapePath(icon, OriginalShape.Squircle, size)
+            }
+
+            OriginalShape.Circle -> {
+                Path().apply { addCircle(s / 2, s / 2, s / 2, Path.Direction.CW) }
+            }
+
+            OriginalShape.Rounded -> {
+                Path().apply { addRoundRect(0f, 0f, s, s, s * ROUNDED, s * ROUNDED, Path.Direction.CW) }
+            }
+
+            OriginalShape.Square -> {
+                Path().apply { addRect(0f, 0f, s, s, Path.Direction.CW) }
+            }
+
+            OriginalShape.Squircle -> {
+                Path().apply {
+                    val r = s / 2
+                    for (i in 0 until SQUIRCLE_POINTS) {
+                        val t = 2 * PI * i / SQUIRCLE_POINTS
+                        val c = cos(t)
+                        val n = sin(t)
+                        val x = r + r * sign(c) * abs(c).pow(SQUIRCLE_POWER)
+                        val y = r + r * sign(n) * abs(n).pow(SQUIRCLE_POWER)
+                        if (i == 0) moveTo(x.toFloat(), y.toFloat()) else lineTo(x.toFloat(), y.toFloat())
+                    }
+                    close()
+                }
+            }
+        }
+    }
+
+    /** The corner radius of [OriginalShape.Rounded] in its side. */
+    private const val ROUNDED = 0.22f
+
+    /** A superellipse of degree 4: |x|⁴ + |y|⁴ = 1, drawn with this many points. */
+    private const val SQUIRCLE_POINTS = 96
+    private const val SQUIRCLE_POWER = 0.5
+
     private fun drawAdaptive(
         canvas: Canvas,
         icon: AdaptiveIconDrawable,
@@ -78,12 +185,7 @@ object IconSourceRenderer {
         val monochrome = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) icon.monochrome else null
         when {
             layer == IconLayer.Monochrome && monochrome != null -> {
-                val tinted =
-                    monochrome.mutate().apply {
-                        colorFilter =
-                            PorterDuffColorFilter(MONOCHROME_TINT, PorterDuff.Mode.SRC_IN)
-                    }
-                draw(canvas, tinted, offset, full)
+                drawMonochrome(canvas, icon, MONOCHROME_TINT, offset, full)
             }
 
             layer == IconLayer.Full && shape == IconShape.Masked -> {
@@ -95,6 +197,22 @@ object IconSourceRenderer {
                 icon.foreground?.let { draw(canvas, it, offset, full) }
             }
         }
+    }
+
+    /** [icon]'s monochrome layer in [tint]; it must have one ([hasMonochrome]). Leaves the layer as it was. */
+    private fun drawMonochrome(
+        canvas: Canvas,
+        icon: AdaptiveIconDrawable,
+        tint: Int,
+        offset: Int,
+        size: Int,
+    ) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val monochrome = icon.monochrome ?: return
+        val old = monochrome.colorFilter
+        monochrome.colorFilter = PorterDuffColorFilter(tint, PorterDuff.Mode.SRC_IN)
+        draw(canvas, monochrome, offset, size)
+        monochrome.colorFilter = old
     }
 
     private fun draw(

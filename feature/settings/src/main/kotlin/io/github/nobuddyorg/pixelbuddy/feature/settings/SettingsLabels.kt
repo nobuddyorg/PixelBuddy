@@ -220,6 +220,7 @@ internal val IconPreset.label: Int
             IconPreset.Mono -> R.string.icon_preset_mono
             IconPreset.NeonLines -> R.string.icon_preset_neon_lines
             IconPreset.NeonSingle -> R.string.icon_preset_neon_single
+            IconPreset.Original -> R.string.icon_preset_original
         }
 
 internal val WallpaperTarget.label: Int

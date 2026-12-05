@@ -14,7 +14,8 @@ class PresetGoldenTest {
     private val record = System.getProperty("pixelengine.record") == "true"
 
     @ParameterizedTest
-    @EnumSource(IconPreset::class)
+    // Original keeps the app's own icon: it is no pixel art, and IconRendererTest covers it.
+    @EnumSource(IconPreset::class, names = ["Original"], mode = EnumSource.Mode.EXCLUDE)
     fun `preset matches its golden image`(preset: IconPreset) {
         listOf("round" to Fixtures::roundIcon, "quadrants" to Fixtures::quadrants).forEach { (name, fixture) ->
             val output = IconRenderer.render(fixture(preset.style.sourceSize), preset.style, sizePx = 144)

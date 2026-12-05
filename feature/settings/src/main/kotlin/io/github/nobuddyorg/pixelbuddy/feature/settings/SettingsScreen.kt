@@ -145,6 +145,8 @@ data class SettingsState(
     val reports: List<CrashReport> = emptyList(),
     val openReport: OpenCrashReport? = null,
     val wallpaper: WallpaperStatus = WallpaperStatus.Idle,
+    /** The background picture of your own: whether one can be chosen, and why the last one couldn't be used. */
+    val background: BackgroundUi = BackgroundUi(),
     val systemIs24Hour: Boolean = true,
     /** The font licence, read from the app's assets. */
     val fontLicense: String? = null,
@@ -262,6 +264,9 @@ sealed interface SettingsAction {
     data class SetWallpaper(
         val target: WallpaperTarget,
     ) : SettingsAction
+
+    /** Opens the photo picker for a background picture of your own. */
+    data object PickBackground : SettingsAction
 
     data class Weather(
         val action: WeatherAction,
@@ -741,6 +746,7 @@ private fun PageContent(
                 update = update,
                 onAction = onAction,
                 hasWeatherPlace = state.settings.weather.hasLocation,
+                background = state.background,
             )
         }
 

@@ -26,6 +26,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.ClockFace
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.HpBar
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
@@ -80,8 +81,10 @@ fun HomeHeader(
                 shadow = if (clockShadow) PixelBuddyColors.Shadow else null,
                 contentDescription = clockText,
                 modifier = Modifier.weight(1f, fill = false),
+                time = now.toLocalTime(),
             )
-            if (!is24Hour) {
+            // An analog clock needs no AM or PM.
+            if (!is24Hour && PixelBuddyTheme.style.clockFace != ClockFace.Analog) {
                 Spacer(Modifier.width(8.dp))
                 BasicText(HeaderFormat.amPm(now.toLocalTime(), locale), style = small)
             }

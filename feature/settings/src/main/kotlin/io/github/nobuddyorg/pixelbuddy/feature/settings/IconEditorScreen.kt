@@ -64,8 +64,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconChoice
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NeonColours
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NeonSetting
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.OriginalIconShape
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PaletteChoice
-import io.github.nobuddyorg.pixelbuddy.core.designsystem.DitheredSky
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.HomeBackground
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
@@ -299,7 +300,7 @@ internal fun IconEditorScreen(
                             )
                         }.clearAndSetSemantics { contentDescription = previewDescription },
             ) {
-                DitheredSky(Modifier.matchParentSize())
+                HomeBackground(Modifier.matchParentSize())
                 if (forApp == null) {
                     IconGrid(apps.take(PREVIEW_APPS), icons, look, originals || holding, Modifier.padding(16.dp))
                 } else {
@@ -355,15 +356,52 @@ internal fun IconEditorScreen(
             }
 
             SectionHeader(stringResource(R.string.icons_adjust))
+            val kind = IconKind.of(custom)
             ChoiceRow(
                 label = stringResource(R.string.icons_kind),
-                options = listOf(false, true),
-                selected = custom.neon != null,
-                text = { stringResource(if (it) R.string.icons_kind_neon else R.string.icons_kind_pixels) },
-                onSelect = { neon -> edit { it.copy(neon = if (neon) it.neon ?: NeonSetting() else null) } },
+                options = IconKind.entries,
+                selected = kind,
+                text = { stringResource(it.label) },
+                onSelect = { chosen ->
+                    when {
+                        // The original look has nothing to adjust: it is the preset, and leaving it starts from one.
+                        chosen == IconKind.Original -> {
+                            onAction(IconEditorAction.Choose(IconPreset.Original))
+                        }
+
+                        kind == IconKind.Original && chosen == IconKind.Neon -> {
+                            onAction(IconEditorAction.Choose(IconPreset.NeonLines))
+                        }
+
+                        kind == IconKind.Original -> {
+                            onAction(IconEditorAction.Choose(IconPreset.Default))
+                        }
+
+                        else -> {
+                            edit { it.copy(neon = if (chosen == IconKind.Neon) it.neon ?: NeonSetting() else null) }
+                        }
+                    }
+                },
             )
             val neon = custom.neon
-            if (neon == null) {
+            if (kind == IconKind.Original) {
+                BasicText(stringResource(R.string.icons_kind_original_summary), style = MutedStyle)
+                ChoiceRow(
+                    label = stringResource(R.string.icons_original_shape),
+                    options = OriginalIconShape.entries,
+                    selected = custom.originalShape,
+                    text = { stringResource(it.label) },
+                    onSelect = { shape -> edit { it.copy(originalShape = shape) } },
+                )
+                ToggleRow(
+                    title = stringResource(R.string.icons_themed),
+                    subtitle = stringResource(R.string.icons_themed_summary),
+                    checked = custom.originalThemed,
+                    onChange = { on -> edit { it.copy(originalThemed = on) } },
+                    on = stringResource(R.string.toggle_on),
+                    off = stringResource(R.string.toggle_off),
+                )
+            } else if (neon == null) {
                 ChoiceRow(
                     label = stringResource(R.string.icons_grid),
                     options = IconStyle.GRIDS,
@@ -440,6 +478,35 @@ internal fun IconEditorScreen(
         if (forApp?.hasOverride == true) {
             TextButton(stringResource(R.string.icons_reset_global), { onAction(IconEditorAction.ResetToGlobal) })
         }
+    }
+}
+
+private val OriginalIconShape.label: Int
+    get() =
+        when (this) {
+            OriginalIconShape.Phone -> R.string.original_shape_phone
+            OriginalIconShape.Circle -> R.string.original_shape_circle
+            OriginalIconShape.Squircle -> R.string.original_shape_squircle
+            OriginalIconShape.Rounded -> R.string.original_shape_rounded
+            OriginalIconShape.Square -> R.string.original_shape_square
+        }
+
+/** What the icons are: the apps' own, pixel art or neon outlines. */
+private enum class IconKind(
+    val label: Int,
+) {
+    Original(R.string.icons_kind_original),
+    Pixels(R.string.icons_kind_pixels),
+    Neon(R.string.icons_kind_neon),
+    ;
+
+    companion object {
+        fun of(style: CustomIconStyle): IconKind =
+            when {
+                style.original -> Original
+                style.neon != null -> Neon
+                else -> Pixels
+            }
     }
 }
 
@@ -550,7 +617,7 @@ private fun PresetCard(
                 .padding(bottom = 8.dp),
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-            DitheredSky(Modifier.matchParentSize())
+            HomeBackground(Modifier.matchParentSize())
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 apps.forEach { app -> PreviewIcon(app, icons, IconLook(preset.style), original = false, size = 32.dp) }
             }

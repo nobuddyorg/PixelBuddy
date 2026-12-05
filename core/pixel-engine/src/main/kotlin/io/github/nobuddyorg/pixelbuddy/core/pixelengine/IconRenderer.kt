@@ -7,7 +7,8 @@ public object IconRenderer {
     /**
      * Renders [source], drawn at [IconStyle.sourceSize], in [style]. Smooth neon icons are drawn at [sizePx] (the
      * size on screen), everything else at [IconStyle.grid] pixels. For neon, [colours] can be another picture of the
-     * same icon to take the colours from (e.g. the full icon when [source] is its monochrome layer).
+     * same icon to take the colours from (e.g. the full icon when [source] is its monochrome layer). An
+     * [IconStyle.original] icon is [source] itself, drawn at [sizePx] already.
      */
     public fun render(
         source: PixelImage,
@@ -15,6 +16,7 @@ public object IconRenderer {
         sizePx: Int,
         colours: PixelImage? = null,
     ): PixelImage {
+        if (style.original) return source
         val neon = style.neon ?: return PixelEngine.render(source, style)
         val outline = IconOutline.trace(source, colours = colours)
         return if (neon.pixelated) {

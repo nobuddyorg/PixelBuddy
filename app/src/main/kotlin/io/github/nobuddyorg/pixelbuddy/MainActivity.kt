@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
                 settings = container.settings,
                 weatherReport = container.weatherRepository.report,
                 earlierReport = container.weatherRepository.earlier,
+                backgrounds = container.backgrounds,
             ) { appearance ->
                 val setup by container.settings.setupStep.collectAsStateWithLifecycle(initialValue = null)
                 when (setup) {

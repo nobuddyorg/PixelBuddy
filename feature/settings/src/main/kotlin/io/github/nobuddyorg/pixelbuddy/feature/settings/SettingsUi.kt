@@ -30,6 +30,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -56,19 +57,31 @@ import androidx.compose.ui.unit.sp
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
-import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelFont
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.ThemeFont
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-// Settings building blocks in the pixel font. Accent-coloured parts follow the user's accent at once.
+// Settings building blocks in the theme's font: the pixel font, or the phone's own. Accent-coloured parts follow
+// the user's accent at once.
 
 internal val TextColor = PixelBuddyColors.Text
 internal val MutedTextColor = PixelBuddyColors.TextMuted
 
-internal val TitleStyle = TextStyle(color = TextColor, fontSize = 24.sp, fontFamily = PixelFont)
-internal val SectionStyle = TextStyle(color = PixelBuddyColors.Orange, fontSize = 14.sp, fontFamily = PixelFont)
-internal val BodyStyle = TextStyle(color = TextColor, fontSize = 16.sp, fontFamily = PixelFont)
-internal val MutedStyle = TextStyle(color = MutedTextColor, fontSize = 14.sp, fontFamily = PixelFont)
+internal val TitleStyle: TextStyle
+    @Composable @ReadOnlyComposable
+    get() = TextStyle(color = TextColor, fontSize = 24.sp, fontFamily = ThemeFont)
+
+internal val SectionStyle: TextStyle
+    @Composable @ReadOnlyComposable
+    get() = TextStyle(color = PixelBuddyColors.Orange, fontSize = 14.sp, fontFamily = ThemeFont)
+
+internal val BodyStyle: TextStyle
+    @Composable @ReadOnlyComposable
+    get() = TextStyle(color = TextColor, fontSize = 16.sp, fontFamily = ThemeFont)
+
+internal val MutedStyle: TextStyle
+    @Composable @ReadOnlyComposable
+    get() = TextStyle(color = MutedTextColor, fontSize = 14.sp, fontFamily = ThemeFont)
 
 @Composable
 internal fun Title(
