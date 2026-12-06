@@ -536,6 +536,8 @@ fun HomeRoute(
             resetKey = resetKey,
             gestures = gestures,
             onWebSearch = if (gestures.webSearch) context::searchWeb else null,
+            searchIn = remember(gestures, home) { SearchIn.offered(gestures, home.apps + home.hidden) },
+            onSearchIn = context::searchIn,
             rail =
                 RailOptions(
                     letterSp = look.railSp,

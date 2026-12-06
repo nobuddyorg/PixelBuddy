@@ -376,7 +376,7 @@
     <string name="keywords_calendar">Kalender, Termin, Besprechung, Ereignis, Geburtstag</string>
     <string name="keywords_notifications">Musik, Podcast, Player, Wiedergabe, Pause, Punkte, Badges</string>
     <string name="keywords_gestures">wischen, doppelt tippen, lange drücken, Bildschirm sperren, sperren, App öffnen, Vibration, vibrieren, Haptik, Klick</string>
-    <string name="keywords_search">finden, Verknüpfungen, Kontakte, Web, Google, meist genutzt, häufig, oft</string>
+    <string name="keywords_search">finden, Verknüpfungen, Kontakte, Web, Google, Play Store, YouTube, Spotify, Apps, Videos, Musik, meist genutzt, häufig, oft</string>
     <string name="keywords_launch_pause">Verzögerung, atmen, warten, achtsam, Ablenkung</string>
     <string name="keywords_time_limits">Bildschirmzeit, Nutzung, täglich, Digital Wellbeing, Digitales Wohlbefinden, Minuten, Stunden, Limit, zu viel</string>
     <string name="keywords_focus">Fokus, konzentrieren, Ablenkung, sperren, nicht stören, Arbeit, lernen, Zeitplan, Timer, Countdown</string>
@@ -687,6 +687,10 @@
     <string name="search_contacts_summary">Findet Kontakte nach Namen. Fragt nach Zugriff auf deine Kontakte, nur auf dem Telefon gelesen</string>
     <string name="web_search">Websuche</string>
     <string name="web_search_summary">Die Suche bietet an, im Web nach dem Getippten zu suchen. Es geht erst an deine Such-App, wenn du darauf tippst.</string>
+    <string name="search_play_store">Im Play Store suchen</string>
+    <string name="search_youtube">Auf YouTube suchen</string>
+    <string name="search_spotify">Auf Spotify suchen</string>
+    <string name="search_in_app_summary">Die Suche bietet an, in dieser App nach dem Getippten zu suchen, nur solange die App installiert ist. Es geht erst an die App, wenn du darauf tippst.</string>
     <string name="lock_service_title">Sperrdienst</string>
     <string name="lock_service_on">An: die Geste sperrt den Bildschirm.</string>
     <string name="lock_service_off">Aus: einschalten, damit die Geste den Bildschirm sperren kann.</string>

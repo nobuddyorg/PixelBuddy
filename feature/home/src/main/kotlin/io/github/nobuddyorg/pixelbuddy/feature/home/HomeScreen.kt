@@ -235,6 +235,9 @@ fun HomeScreen(
     widgetBelow: Boolean = false,
     /** Searches the web for a query typed in the search; null leaves that out. */
     onWebSearch: ((String) -> Unit)? = null,
+    /** Apps whose own search the search offers below the web search, e.g. YouTube. */
+    searchIn: List<SearchIn> = emptyList(),
+    onSearchIn: (SearchIn, String) -> Unit = { _, _ -> },
     /** Names next to the favorites; without them only the icons show. */
     favoriteLabels: Boolean = true,
     /** The alphabet rail's letter size and when its letters show (#179). */
@@ -718,6 +721,11 @@ fun HomeScreen(
                             view = Rail.FAVORITES
                         }
                     },
+                searchIn = searchIn,
+                onSearchIn = { target, query ->
+                    onSearchIn(target, query)
+                    view = Rail.FAVORITES
+                },
                 active = searching,
             )
         }
