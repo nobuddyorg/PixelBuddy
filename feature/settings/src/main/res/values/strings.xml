@@ -409,7 +409,7 @@
     <string name="keywords_calendar">calendar, appointment, meeting, event, agenda, birthday</string>
     <string name="keywords_notifications">music, podcast, player, play, pause, dots, badges</string>
     <string name="keywords_gestures">swipe, double tap, long press, lock screen, lock, open an app, vibration, haptic, click</string>
-    <string name="keywords_search">find, shortcuts, contacts, web, Google, maps, places, Play Store, YouTube, Spotify, apps, videos, music, most used, frequent, recent</string>
+    <string name="keywords_search">find, shortcuts, contacts, web, Google, maps, places, Play Store, YouTube, Spotify, apps, most used, frequent, recent</string>
     <string name="keywords_launch_pause">delay, breathe, wait, mindful, distraction</string>
     <string name="keywords_time_limits">screen time, usage, daily, Digital Wellbeing, minutes, hours, limit, too much</string>
     <string name="keywords_focus">focus, concentrate, distraction, block, do not disturb, work, study, schedule, timer, countdown</string>
