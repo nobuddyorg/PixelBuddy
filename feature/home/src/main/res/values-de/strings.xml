@@ -47,6 +47,7 @@
     <string name="home_search_hint">Apps suchen</string>
     <string name="home_search_empty">Keine Apps gefunden</string>
     <string name="home_search_web">Im Web nach „%1$s“ suchen</string>
+    <string name="home_search_maps">Auf der Karte nach „%1$s“ suchen</string>
     <string name="home_search_play_store">Im Play Store nach „%1$s“ suchen</string>
     <string name="home_search_youtube">Auf YouTube nach „%1$s“ suchen</string>
     <string name="home_search_spotify">Auf Spotify nach „%1$s“ suchen</string>

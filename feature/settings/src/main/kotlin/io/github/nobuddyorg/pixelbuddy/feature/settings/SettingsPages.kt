@@ -657,6 +657,14 @@ internal fun SearchPage(
         off = stringResource(R.string.toggle_off),
     )
     ToggleRow(
+        title = stringResource(R.string.search_maps),
+        subtitle = stringResource(R.string.search_maps_summary),
+        checked = gestures.searchMaps,
+        onChange = { on -> update.gestures { it.copy(searchMaps = on) } },
+        on = stringResource(R.string.toggle_on),
+        off = stringResource(R.string.toggle_off),
+    )
+    ToggleRow(
         title = stringResource(R.string.search_play_store),
         subtitle = stringResource(R.string.search_in_app_summary),
         checked = gestures.searchPlayStore,

@@ -74,7 +74,7 @@ internal fun SearchPanel(
     entry: SearchEntry,
     modifier: Modifier = Modifier,
     onWebSearch: ((String) -> Unit)? = null,
-    /** Apps whose own search is offered for a query, below the web search: Play Store, YouTube, Spotify. */
+    /** Apps whose own search is offered for a query, below the web search: the map, Play Store, YouTube, Spotify. */
     searchIn: List<SearchIn> = emptyList(),
     onSearchIn: (SearchIn, String) -> Unit = { _, _ -> },
     /** Hidden apps: not listed, but found when typed. */

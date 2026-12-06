@@ -70,10 +70,11 @@ off, and when you choose another place or location mode.
 "Search the web for …" (or press Enter with no matching app) is the text you typed handed to your phone's web
 search app, or else your browser. That app's own privacy policy applies.
 
-**Searching the Play Store, YouTube or Spotify** in the search (Settings → Search on home, each on by default and
-offered only while that app is installed) works the same way: only when you tap "Search YouTube for …" (or the Play
-Store or Spotify line) is the text you typed handed to that app, or else to its website in your browser. Whether one
-is installed is told from the list of apps on home, with no extra permission. That app's own privacy policy applies.
+**Searching the map, the Play Store, YouTube or Spotify** in the search (Settings → Search on home, each on by default
+and offered only while an app for it is installed) works the same way: only when you tap "Search the map for …" (or
+the Play Store, YouTube or Spotify line) is the text you typed handed to that app, or else to its website in your
+browser. Whether one is installed is told from the list of apps on home, and for the map from whether any app opens
+map links (`geo:`), which Android lets PixelBuddy ask without a permission. That app's own privacy policy applies.
 
 ## Permissions
 

@@ -270,6 +270,7 @@ internal val SettingsMenu: List<SettingsEntry> =
                     R.string.search_settings,
                     R.string.search_contacts,
                     R.string.web_search,
+                    R.string.search_maps,
                     R.string.search_play_store,
                     R.string.search_youtube,
                     R.string.search_spotify,

@@ -536,7 +536,11 @@ fun HomeRoute(
             resetKey = resetKey,
             gestures = gestures,
             onWebSearch = if (gestures.webSearch) context::searchWeb else null,
-            searchIn = remember(gestures, home) { SearchIn.offered(gestures, home.apps + home.hidden) },
+            // Read again when the apps change, so a maps app installed or removed shows at once.
+            searchIn =
+                remember(gestures, home) {
+                    SearchIn.offered(gestures, home.apps + home.hidden, mapsApp = context.hasMapsApp())
+                },
             onSearchIn = context::searchIn,
             rail =
                 RailOptions(

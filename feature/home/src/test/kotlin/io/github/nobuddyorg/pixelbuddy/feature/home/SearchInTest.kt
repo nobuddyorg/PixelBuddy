@@ -6,10 +6,11 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.ContextWrapper
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Process
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -25,7 +26,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
 class SearchInTest {
@@ -57,20 +60,50 @@ class SearchInTest {
                 installed("com.google.android.youtube", work = true),
                 installed("pkg.other"),
             )
-        assertEquals(listOf(SearchIn.PlayStore, SearchIn.Spotify), SearchIn.offered(Gestures(), apps))
-        assertEquals(listOf(SearchIn.PlayStore), SearchIn.offered(Gestures(searchSpotify = false), apps))
+        assertEquals(listOf(SearchIn.PlayStore, SearchIn.Spotify), SearchIn.offered(Gestures(), apps, mapsApp = false))
         assertEquals(
-            emptyList(),
-            SearchIn.offered(Gestures(searchPlayStore = false, searchSpotify = false, searchYouTube = false), apps),
+            listOf(SearchIn.Maps, SearchIn.PlayStore, SearchIn.Spotify),
+            SearchIn.offered(Gestures(), apps, mapsApp = true),
         )
         assertEquals(
+            listOf(SearchIn.PlayStore),
+            SearchIn.offered(Gestures(searchSpotify = false, searchMaps = false), apps, mapsApp = true),
+        )
+        val allOff = Gestures(searchMaps = false, searchPlayStore = false, searchSpotify = false, searchYouTube = false)
+        assertEquals(emptyList(), SearchIn.offered(allOff, apps, mapsApp = true))
+        assertEquals(
             listOf(SearchIn.YouTube),
-            SearchIn.offered(Gestures(), listOf(installed("com.google.android.youtube"))),
+            SearchIn.offered(Gestures(), listOf(installed("com.google.android.youtube")), mapsApp = false),
         )
     }
 
     @Test
+    fun `the map is offered once an app opens map searches`() {
+        assertFalse(context.hasMapsApp())
+
+        val maps = ComponentName("org.example.maps", "org.example.maps.Search")
+        val packages = shadowOf(context.packageManager)
+        packages.addActivityIfNotPresent(maps)
+        packages.addIntentFilterForActivity(
+            maps,
+            IntentFilter(Intent.ACTION_VIEW).apply {
+                addCategory(Intent.CATEGORY_DEFAULT)
+                addDataScheme("geo")
+            },
+        )
+
+        assertTrue(context.hasMapsApp())
+    }
+
+    @Test
     fun `each app gets the query in its own search, in a task of its own`() {
+        context.searchIn(SearchIn.Maps, "pizza & pasta")
+        val map = shadowOf(context).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, map.action)
+        // Any maps app: the phone's default one, or a choice.
+        assertNull(map.`package`)
+        assertEquals("geo:0,0?q=pizza%20%26%20pasta", map.dataString)
+
         context.searchIn(SearchIn.PlayStore, "pixel & art")
         val store = shadowOf(context).nextStartedActivity
         assertEquals(Intent.ACTION_VIEW, store.action)
@@ -96,7 +129,7 @@ class SearchInTest {
         val noApps =
             object : ContextWrapper(context) {
                 override fun startActivity(intent: Intent) {
-                    if (intent.`package` != null) throw ActivityNotFoundException()
+                    if (intent.`package` != null || intent.scheme == "geo") throw ActivityNotFoundException()
                     super.startActivity(intent)
                 }
             }
@@ -107,6 +140,7 @@ class SearchInTest {
             }
         assertEquals(
             listOf(
+                "https://www.google.com/maps/search/?api=1&query=a%20b",
                 "https://play.google.com/store/search?q=a%20b&c=apps",
                 "https://www.youtube.com/results?search_query=a%20b",
                 "https://open.spotify.com/search/a%20b",
@@ -125,7 +159,7 @@ class SearchInTest {
                 onLaunch = {},
                 entry = { _, app, _, _ -> BasicText(app.label) },
                 onWebSearch = { searchedWeb += it },
-                searchIn = listOf(SearchIn.YouTube, SearchIn.Spotify),
+                searchIn = listOf(SearchIn.Maps, SearchIn.YouTube, SearchIn.Spotify),
                 onSearchIn = { target, query -> searchedIn += target to query },
             )
         }
@@ -134,9 +168,13 @@ class SearchInTest {
         compose.onNode(hasSetTextAction()).performTextInput("lofi ")
         compose.onNodeWithText("► Search the web for “lofi”").assertExists()
         compose.onNodeWithText("► Search the Play Store", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("► Search the map for “lofi”").performClick()
         compose.onNodeWithText("► Search YouTube for “lofi”").performClick()
         compose.onNodeWithText("► Search Spotify for “lofi”").performClick()
-        assertEquals(listOf(SearchIn.YouTube to "lofi", SearchIn.Spotify to "lofi"), searchedIn)
+        assertEquals(
+            listOf(SearchIn.Maps to "lofi", SearchIn.YouTube to "lofi", SearchIn.Spotify to "lofi"),
+            searchedIn,
+        )
 
         compose.onNode(hasSetTextAction()).performImeAction()
         assertEquals(listOf("lofi"), searchedWeb)

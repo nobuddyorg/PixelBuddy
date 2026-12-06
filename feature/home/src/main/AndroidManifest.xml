@@ -18,5 +18,10 @@
                 android:host="com.android.calendar"
                 android:mimeType="vnd.android.cursor.item/event" />
         </intent>
+        <!-- Maps apps, to offer searching the map in the search only while one is installed. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
+        </intent>
     </queries>
 </manifest>

@@ -1063,9 +1063,11 @@ data class Gestures(
      */
     val webSearch: Boolean = true,
     /**
-     * The search offers searching the Play Store, YouTube and Spotify for what was typed, each only while its app is
-     * installed. Like [webSearch], nothing leaves the phone until that line is tapped, and then from that app.
+     * The search offers searching the map, the Play Store, YouTube and Spotify for what was typed, each only while an
+     * app for it is installed. Like [webSearch], nothing leaves the phone until that line is tapped, and then from that
+     * app.
      */
+    val searchMaps: Boolean = true,
     val searchPlayStore: Boolean = true,
     val searchYouTube: Boolean = true,
     val searchSpotify: Boolean = true,
