@@ -319,3 +319,7 @@ SetupStep.Look
 Appearance.symbols: SymbolStyle
 SymbolStyle.Pixel
 SymbolStyle.Smooth
+Gestures.searchMaps: Boolean
+Gestures.searchPlayStore: Boolean
+Gestures.searchYouTube: Boolean
+Gestures.searchSpotify: Boolean

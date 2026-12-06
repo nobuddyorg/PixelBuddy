@@ -60,7 +60,8 @@ as they are. It only replaces the look of the home screen and the app list, and 
   the letters without apps.
 - **Search:** swipe up and type; before you type it shows your most used apps, counted on the phone. Finds apps,
   their shortcuts, your groups, settings pages and, if you allow it, contacts; it forgives missing accents and matches
-  word starts and initials (`wa` → WhatsApp). Nothing found? It searches the web instead. Prefer scrolling? Any gesture
+  word starts and initials (`wa` → WhatsApp). Nothing found? It searches the web instead, or, with a tap,
+  the map, the Play Store, YouTube or Spotify, whichever of them are installed. Prefer scrolling? Any gesture
   can open the list of all apps, A to Z, instead.
 - **App groups:** put apps together, like games, chats or work, under a pixel symbol. Groups sit at the top, at the
   bottom or A to Z in the list of all apps and open in place; their apps show only there, or in the list too. The

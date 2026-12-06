@@ -409,7 +409,7 @@
     <string name="keywords_calendar">calendar, appointment, meeting, event, agenda, birthday</string>
     <string name="keywords_notifications">music, podcast, player, play, pause, dots, badges</string>
     <string name="keywords_gestures">swipe, double tap, long press, lock screen, lock, open an app, vibration, haptic, click</string>
-    <string name="keywords_search">find, shortcuts, contacts, web, Google, most used, frequent, recent</string>
+    <string name="keywords_search">find, shortcuts, contacts, web, Google, maps, places, Play Store, YouTube, Spotify, apps, most used, frequent, recent</string>
     <string name="keywords_launch_pause">delay, breathe, wait, mindful, distraction</string>
     <string name="keywords_time_limits">screen time, usage, daily, Digital Wellbeing, minutes, hours, limit, too much</string>
     <string name="keywords_focus">focus, concentrate, distraction, block, do not disturb, work, study, schedule, timer, countdown</string>
@@ -727,6 +727,12 @@
     <string name="search_contacts_summary">Finds contacts by name. Asks for access to your contacts, read on the phone only</string>
     <string name="web_search">Web search</string>
     <string name="web_search_summary">The search offers searching the web for what you typed. It goes to your web search app only when you tap that.</string>
+    <string name="search_maps">Search on the map</string>
+    <string name="search_maps_summary">The search offers searching your maps app for what you typed, e.g. a place or a shop, only while you have one. It goes to the app only when you tap that.</string>
+    <string name="search_play_store">Search in the Play Store</string>
+    <string name="search_youtube">Search on YouTube</string>
+    <string name="search_spotify">Search on Spotify</string>
+    <string name="search_in_app_summary">The search offers searching this app for what you typed, only while the app is installed. It goes to the app only when you tap that.</string>
     <string name="lock_service_title">Lock service</string>
     <string name="lock_service_on">On: the gesture locks the screen.</string>
     <string name="lock_service_off">Off: turn it on so the gesture can lock the screen.</string>

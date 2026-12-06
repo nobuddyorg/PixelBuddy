@@ -1180,6 +1180,26 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `the map, the Play Store, YouTube and Spotify in the search can each be switched off`() {
+        showRoute()
+        open("Search on home")
+        val gestures = { settings.value.gestures }
+        assertTrue(gestures().searchPlayStore && gestures().searchYouTube && gestures().searchSpotify)
+
+        compose.onNodeWithText("Search on YouTube").performScrollTo().performClick()
+        assertFalse(gestures().searchYouTube)
+        assertTrue(gestures().searchPlayStore && gestures().searchSpotify)
+
+        compose.onNodeWithText("Search in the Play Store").performScrollTo().performClick()
+        compose.onNodeWithText("Search on Spotify").performScrollTo().performClick()
+        assertFalse(gestures().searchPlayStore || gestures().searchSpotify)
+
+        assertTrue(gestures().searchMaps)
+        compose.onNodeWithText("Search on the map").performScrollTo().performClick()
+        assertFalse(gestures().searchMaps)
+    }
+
+    @Test
     fun `with locking available the gestures can lock, and the page explains the lock service`() {
         val lock = FakeScreenLock(on = false)
         showRoute(lock)

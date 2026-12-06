@@ -63,8 +63,9 @@ internal typealias SearchEntry = @Composable (
  * it); while those are off, every app is listed under its section, as [browse] lists them (with the groups, #91). A
  * query looks through all apps either way, those in groups too. Below the apps come the [moreResults] for the query
  * (groups, shortcuts, contacts, settings pages), each kind under its heading. Enter (Go) opens the top result; with
- * nothing found it searches the web, if [onWebSearch] is given, which also adds a line for that at the end. Without a
- * query there is no top result: Enter does nothing.
+ * nothing found it searches the web, if [onWebSearch] is given, which also adds a line for that at the end. Below it,
+ * a line for each app in [searchIn] hands the query to that app's own search. Without a query there is no top result:
+ * Enter does nothing.
  */
 @Composable
 internal fun SearchPanel(
@@ -73,6 +74,9 @@ internal fun SearchPanel(
     entry: SearchEntry,
     modifier: Modifier = Modifier,
     onWebSearch: ((String) -> Unit)? = null,
+    /** Apps whose own search is offered for a query, below the web search: the map, Play Store, YouTube, Spotify. */
+    searchIn: List<SearchIn> = emptyList(),
+    onSearchIn: (SearchIn, String) -> Unit = { _, _ -> },
     /** Hidden apps: not listed, but found when typed. */
     hidden: List<AppListEntry> = emptyList(),
     /** What else the query finds; may load in the background and fill in later. */
@@ -241,16 +245,23 @@ internal fun SearchPanel(
                 }
             }
             if (results != null && onWebSearch != null) {
-                item(key = "web") { WebSearchRow(query.trim()) { onWebSearch(query.trim()) } }
+                item(key = "web") {
+                    QuerySearchRow(stringResource(R.string.home_search_web, query.trim())) { onWebSearch(query.trim()) }
+                }
+            }
+            if (results != null) {
+                items(searchIn, key = { "search-in/" + it.name }) { target ->
+                    QuerySearchRow(stringResource(target.line, query.trim())) { onSearchIn(target, query.trim()) }
+                }
             }
         }
     }
 }
 
-/** "► Search the web for "x"": hands the query to the phone's web search. */
+/** "► Search the web for "x"", or an app's own search: hands the query on. */
 @Composable
-private fun WebSearchRow(
-    query: String,
+private fun QuerySearchRow(
+    text: String,
     onClick: () -> Unit,
 ) {
     Box(
@@ -263,7 +274,7 @@ private fun WebSearchRow(
                 .padding(horizontal = 8.dp),
     ) {
         BasicText(
-            "► " + stringResource(R.string.home_search_web, query),
+            "► $text",
             style = PixelText.small.copy(color = PixelBuddyTheme.style.accent),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

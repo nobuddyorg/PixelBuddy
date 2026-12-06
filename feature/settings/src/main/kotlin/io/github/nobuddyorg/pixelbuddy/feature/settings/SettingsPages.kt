@@ -656,6 +656,38 @@ internal fun SearchPage(
         on = stringResource(R.string.toggle_on),
         off = stringResource(R.string.toggle_off),
     )
+    ToggleRow(
+        title = stringResource(R.string.search_maps),
+        subtitle = stringResource(R.string.search_maps_summary),
+        checked = gestures.searchMaps,
+        onChange = { on -> update.gestures { it.copy(searchMaps = on) } },
+        on = stringResource(R.string.toggle_on),
+        off = stringResource(R.string.toggle_off),
+    )
+    ToggleRow(
+        title = stringResource(R.string.search_play_store),
+        subtitle = stringResource(R.string.search_in_app_summary),
+        checked = gestures.searchPlayStore,
+        onChange = { on -> update.gestures { it.copy(searchPlayStore = on) } },
+        on = stringResource(R.string.toggle_on),
+        off = stringResource(R.string.toggle_off),
+    )
+    ToggleRow(
+        title = stringResource(R.string.search_youtube),
+        subtitle = stringResource(R.string.search_in_app_summary),
+        checked = gestures.searchYouTube,
+        onChange = { on -> update.gestures { it.copy(searchYouTube = on) } },
+        on = stringResource(R.string.toggle_on),
+        off = stringResource(R.string.toggle_off),
+    )
+    ToggleRow(
+        title = stringResource(R.string.search_spotify),
+        subtitle = stringResource(R.string.search_in_app_summary),
+        checked = gestures.searchSpotify,
+        onChange = { on -> update.gestures { it.copy(searchSpotify = on) } },
+        on = stringResource(R.string.toggle_on),
+        off = stringResource(R.string.toggle_off),
+    )
 }
 
 /** "Off" while no app has a pause before it opens (#98), else how many have one and how long it is. */
