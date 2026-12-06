@@ -14,9 +14,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
  * and its switch is on. A tap hands the text to that app; nothing goes out from PixelBuddy. The map has no one app
  * ([packageName] null): any maps app that opens `geo:` links will do, the phone's default one.
  */
-internal enum class SearchIn(
-    val packageName: String?,
-    @param:StringRes val line: Int,
+enum class SearchIn(
+    internal val packageName: String?,
+    @param:StringRes internal val line: Int,
 ) {
     Maps(null, R.string.home_search_maps),
     PlayStore("com.android.vending", R.string.home_search_play_store),
@@ -25,7 +25,7 @@ internal enum class SearchIn(
     ;
 
     /** Whether its switch in the search settings is on. */
-    fun isOn(gestures: Gestures): Boolean =
+    internal fun isOn(gestures: Gestures): Boolean =
         when (this) {
             Maps -> gestures.searchMaps
             PlayStore -> gestures.searchPlayStore
@@ -37,7 +37,7 @@ internal enum class SearchIn(
      * The intents that search [query] here, the app's own first and then the website, in case the app can't take it
      * (disabled, or an older version).
      */
-    fun intents(query: String): List<Intent> {
+    internal fun intents(query: String): List<Intent> {
         val q = Uri.encode(query)
         return when (this) {
             // The documented map search (Google Maps Intents), with 0,0 for "anywhere"; no package, so the phone's
@@ -77,7 +77,7 @@ internal enum class SearchIn(
          * hidden ones) show; a launcher sees every app that has an icon, so no extra permission is needed to tell. The
          * map needs a [mapsApp], see [hasMapsApp].
          */
-        fun offered(
+        internal fun offered(
             gestures: Gestures,
             apps: List<AppListEntry>,
             mapsApp: Boolean,
