@@ -374,7 +374,7 @@
     <string name="keywords_widget">App-Widget, Höhe, unter, über</string>
     <string name="keywords_weather">Temperatur, Celsius, Fahrenheit, Ort, Stadt, Standort, GPS, fest, dynamisch, Open-Meteo, Vorhersage</string>
     <string name="keywords_calendar">Kalender, Termin, Besprechung, Ereignis, Geburtstag</string>
-    <string name="keywords_notifications">Musik, Podcast, Player, Wiedergabe, Pause, Punkte, Badges</string>
+    <string name="keywords_notifications">Musik, Podcast, Player, Wiedergabe, Pause, Punkte, Badges, Cover, Größe, Abstand</string>
     <string name="keywords_gestures">wischen, doppelt tippen, lange drücken, Bildschirm sperren, sperren, App öffnen, Vibration, vibrieren, Haptik, Klick</string>
     <string name="keywords_search">finden, Verknüpfungen, Kontakte, Web, Google, Karte, Orte, Play Store, YouTube, Spotify, Apps, meist genutzt, häufig, oft</string>
     <string name="keywords_launch_pause">Verzögerung, atmen, warten, achtsam, Ablenkung</string>
@@ -655,6 +655,14 @@
     <string name="media_controls">Mediensteuerung</string>
     <string name="media_controls_summary">Was gerade läuft, mit Abspielen/Pause und Springen, unter dem Datum; zur Seite wischen blendet es aus, bis etwas Neues läuft oder du sie aus- und wieder einschaltest</string>
     <string name="media_controls_note">Funktioniert mit Playern, die Android mitteilen, was sie abspielen, wie die meisten Musik- und Podcast-Apps. Manche Apps, etwa einige Video-Apps, tun das nicht: Dann erscheint für sie nichts.</string>
+    <string name="media_look">Mediensteuerung: Größe und Abstände</string>
+    <string name="media_art_size">Cover</string>
+    <string name="media_button_size">Tasten</string>
+    <string name="media_text_size">Titel und Interpret</string>
+    <string name="media_text_size_auto">Automatisch: wie der Text unter der Uhr</string>
+    <string name="media_gap_top">Abstand oben</string>
+    <string name="media_gap_bottom">Abstand unten</string>
+    <string name="media_look_reset">Größe und Abstände zurücksetzen</string>
     <string name="notification_access_title">Benachrichtigungszugriff</string>
     <string name="notification_access_on">Erteilt</string>
     <string name="notification_access_off">Nicht erteilt: Android fragt, sobald du ihn erlaubst.</string>

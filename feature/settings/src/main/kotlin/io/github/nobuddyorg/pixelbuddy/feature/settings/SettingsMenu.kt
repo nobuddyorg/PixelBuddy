@@ -226,6 +226,7 @@ internal val SettingsMenu: List<SettingsEntry> =
                     R.string.notification_dots,
                     R.string.notification_dots_ignore_silent,
                     R.string.media_controls,
+                    R.string.media_look,
                     R.string.notification_access_title,
                 ),
             offered = { it.notificationAccess != null },

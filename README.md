@@ -90,7 +90,8 @@ as they are. It only replaces the look of the home screen and the app list, and 
   and nothing leaves it unless you share it; one switch turns the whole world off.
 - **For tinkerers:** Settings → Advanced sets the clock, text, icon and alphabet sizes to the exact dp or sp, the
   margins and gaps, and the colours of the text and the clock, from colours that stay readable on every sky. Each
-  value is automatic until you set it, so nothing changes otherwise.
+  value is automatic until you set it, so nothing changes otherwise. The music controls have their own: the size of
+  the cover, the buttons and the text, and the space above and below them (Settings → Notifications & media).
 - **Settings that are easy to find:** grouped into look, home screen, behaviour and more, with a search that finds
   every page and setting by name, in the phone's language. Long-press the clock, the weather, the next event or the
   music controls to go straight to their settings.
@@ -223,7 +224,7 @@ The most important gestures:
 | Clouds gather, stars come out | The sky reacts to your day: more and greyer clouds the more you used apps in the last half hour (fewer during focus mode, and for a while after you let an app go at the pause), stars after a calm evening, a storm cloud while a time limit is near, one light cloud past your daily goal. Also without the moving sky, as a still picture (opt-in with usage access, Settings → Pixel world) |
 | Tap empty sky | *Your day*: what the sky says, today's time in apps, the last hour, the unlocks and your daily goal; the numbers the sky is drawn from, nothing more is read or kept (opt-in, *Details on tap* in Settings → Pixel world) |
 | The alphabet | Its letters' size, only while touched (on home; the list of all apps always shows them), and only the letters with apps (Settings → Clock & typography) |
-| Sizes, gaps and text colours | Exact to the dp: clock, text, icons, alphabet, margins and gaps, and the colours of the text and the clock (opt-in, Settings → Advanced) |
+| Sizes, gaps and text colours | Exact to the dp: clock, text, icons, alphabet, margins and gaps, and the colours of the text and the clock (opt-in, Settings → Advanced); the music controls' cover, buttons, text and the space above and below them (Settings → Notifications & media) |
 
 Each swipe (up, down, left, right), the double tap and the long press can open the search, the list of all apps, the
 notifications, the settings or an app you choose, or lock the screen: Settings → Gestures, which also turns off the

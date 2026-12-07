@@ -655,6 +655,7 @@ private fun PageContent(
                 state.restrictedSettings,
                 update,
                 onAction,
+                state.settings.appearance,
             )
         }
 

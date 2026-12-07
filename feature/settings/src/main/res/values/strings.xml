@@ -407,7 +407,7 @@
     <string name="keywords_widget">app widget, height, below, above</string>
     <string name="keywords_weather">temperature, Celsius, Fahrenheit, place, city, location, GPS, fixed, dynamic, Open-Meteo, forecast</string>
     <string name="keywords_calendar">calendar, appointment, meeting, event, agenda, birthday</string>
-    <string name="keywords_notifications">music, podcast, player, play, pause, dots, badges</string>
+    <string name="keywords_notifications">music, podcast, player, play, pause, dots, badges, album art, cover, size, spacing, gap</string>
     <string name="keywords_gestures">swipe, double tap, long press, lock screen, lock, open an app, vibration, haptic, click</string>
     <string name="keywords_search">find, shortcuts, contacts, web, Google, maps, places, Play Store, YouTube, Spotify, apps, most used, frequent, recent</string>
     <string name="keywords_launch_pause">delay, breathe, wait, mindful, distraction</string>
@@ -690,6 +690,14 @@
     <string name="media_controls_summary">What\'s playing, with play/pause and skip, below the date; swipe it aside to hide it until something new plays or you turn this off and on again</string>
     <!-- Under the media controls switch while it is on: why some players show nothing (#100). -->
     <string name="media_controls_note">Works with players that tell Android what they play, like most music and podcast apps. Some apps, such as some video apps, don\'t: then nothing shows for them.</string>
+    <string name="media_look">Media controls: size and spacing</string>
+    <string name="media_art_size">Album art</string>
+    <string name="media_button_size">Buttons</string>
+    <string name="media_text_size">Title and artist</string>
+    <string name="media_text_size_auto">Automatic: like the text under the clock</string>
+    <string name="media_gap_top">Space above</string>
+    <string name="media_gap_bottom">Space below</string>
+    <string name="media_look_reset">Reset size and spacing</string>
     <string name="notification_access_title">Notification access</string>
     <string name="notification_access_on">Granted</string>
     <string name="notification_access_off">Not granted: Android asks once you allow it.</string>
