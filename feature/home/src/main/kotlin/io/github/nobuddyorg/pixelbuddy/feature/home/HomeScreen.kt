@@ -113,6 +113,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelSymbol
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyHabit
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.endAt
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberMovingSkyState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberReducedMotion
 import io.github.nobuddyorg.pixelbuddy.core.search.AppSearch
@@ -760,12 +761,14 @@ fun HomeScreen(
             ) {
                 // Full width, so the header can sit left, centred or right.
                 Box(
-                    Modifier.fillMaxWidth().padding(
-                        start = layout.sideMargin,
-                        end = layout.sideMargin,
-                        top = layout.headerTop,
-                        bottom = layout.headerBottom,
-                    ),
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = layout.sideMargin,
+                            end = layout.sideMargin,
+                            top = layout.headerTop,
+                            bottom = layout.headerBottom,
+                        ).endAt(HeaderEnd),
                 ) { header() }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     // Up to the letters; the rows' own end padding keeps them off the letters.

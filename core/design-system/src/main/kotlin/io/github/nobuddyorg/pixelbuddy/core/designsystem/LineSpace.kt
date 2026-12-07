@@ -3,6 +3,8 @@ package io.github.nobuddyorg.pixelbuddy.core.designsystem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.HorizontalAlignmentLine
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -44,16 +46,30 @@ fun headerLineSpace(style: TextStyle): LineSpace {
 
 /**
  * [top] above and [bottom] below, like padding; below 0 it takes space instead, so what is around comes closer, even
- * over the edges of what it holds.
+ * over the edges of what it holds. Taking more than all its height, it can't be shorter than nothing: given [end], it
+ * says there where it would have ended, above its top, for a parent that can end there instead ([endAt]).
  */
 fun Modifier.spaced(
     top: Dp,
     bottom: Dp = 0.dp,
+    end: HorizontalAlignmentLine? = null,
 ): Modifier =
     layout { measurable, constraints ->
         val topPx = top.roundToPx()
         val bottomPx = bottom.roundToPx()
         val placeable = measurable.measure(constraints.copy(minHeight = 0))
-        val height = (placeable.height + topPx + bottomPx).coerceAtLeast(0)
-        layout(placeable.width, constraints.constrainHeight(height)) { placeable.place(0, topPx) }
+        val wanted = placeable.height + topPx + bottomPx
+        val lines: Map<AlignmentLine, Int> = if (end != null && wanted < 0) mapOf(end to wanted) else emptyMap()
+        layout(placeable.width, constraints.constrainHeight(wanted.coerceAtLeast(0)), lines) {
+            placeable.place(0, topPx)
+        }
+    }
+
+/** Ends where a child said it would ([spaced] with this [end]), if that is above its own end. */
+fun Modifier.endAt(end: HorizontalAlignmentLine): Modifier =
+    layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val at = placeable[end]
+        val height = if (at == AlignmentLine.Unspecified) placeable.height else at.coerceIn(0, placeable.height)
+        layout(placeable.width, constraints.constrainHeight(height)) { placeable.place(0, 0) }
     }

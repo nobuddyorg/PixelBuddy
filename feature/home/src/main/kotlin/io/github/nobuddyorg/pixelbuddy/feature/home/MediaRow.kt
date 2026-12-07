@@ -34,6 +34,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import androidx.compose.ui.layout.HorizontalAlignmentLine
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -120,6 +121,7 @@ internal fun MediaRow(
                 .spaced(
                     top = look.gapTop.dp - lineSpace.belowLetters,
                     bottom = look.gapBottom.dp - (below ?: lineSpace.aboveLetters),
+                    end = HeaderEnd,
                 )
                 // Outside the layer: the touch area stays put while the row moves with the finger.
                 .swipeAside(offset, scope) { hide() }
@@ -182,6 +184,12 @@ internal fun MediaRow(
         }
     }
 }
+
+/**
+ * Where the header ends, when the media controls' space below takes more than the row's height: the header then ends
+ * there, above its last line's bottom, so the favorites come as close as set (see HomeScreen).
+ */
+internal val HeaderEnd = HorizontalAlignmentLine { a, b -> minOf(a, b) }
 
 /**
  * Takes at most [height] in the row, centred on what it measures: a touch target that reaches past the row's edges,
