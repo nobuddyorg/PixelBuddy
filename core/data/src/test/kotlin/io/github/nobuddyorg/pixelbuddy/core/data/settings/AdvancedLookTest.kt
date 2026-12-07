@@ -85,6 +85,16 @@ class AdvancedLookTest {
     }
 
     @Test
+    fun `the space between the clock and the date is automatic until set, and stays in range`() {
+        assertNull(Appearance().look.clockGapDp)
+        assertEquals(0, Appearance(advanced = AdvancedLook(clockGapDp = 0)).look.clockGapDp)
+        assertEquals(20, Appearance(advanced = AdvancedLook(clockGapDp = 20)).look.clockGapDp)
+        assertEquals(64, Appearance(advanced = AdvancedLook(clockGapDp = 500)).look.clockGapDp)
+        assertEquals(0, Appearance(advanced = AdvancedLook(clockGapDp = -8)).look.clockGapDp)
+        assertEquals(1, AdvancedLook(clockGapDp = 0).count)
+    }
+
+    @Test
     fun `the clock has the text's colour until it gets its own`() {
         assertEquals(TextColour.White.argb, Appearance().look.clockArgb)
         val yellow = Appearance(advanced = AdvancedLook(textColour = TextColour.Yellow)).look

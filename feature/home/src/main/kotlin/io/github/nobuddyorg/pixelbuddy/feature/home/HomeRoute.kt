@@ -876,6 +876,7 @@ private fun LiveHomeHeader(
                 align = align,
                 onBatteryClick = onBatteryClick,
                 onClockLongClick = onClockLongClick,
+                clockGap = look.clockGapDp?.dp,
             ) {
                 weather(time.toInstant())
             }

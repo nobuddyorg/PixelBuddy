@@ -35,7 +35,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -45,11 +44,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
-import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaAction
 import io.github.nobuddyorg.pixelbuddy.core.data.media.NowPlaying
@@ -60,6 +57,8 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.MediaGlyphs
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.headerLineSpace
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.spaced
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -94,7 +93,7 @@ internal fun MediaRow(
     below: Dp? = null,
 ) {
     val artSize = look.art.dp
-    val lineSpace = headerLineSpace()
+    val lineSpace = headerLineSpace(PixelText.small)
     val buttonHeight = look.button.dp
     val description =
         listOf(nowPlaying.title, nowPlaying.artist).filter { it.isNotBlank() }.joinToString(", ")
@@ -119,8 +118,8 @@ internal fun MediaRow(
             modifier
                 .fillMaxWidth()
                 .spaced(
-                    top = look.gapTop.dp - lineSpace.belowText,
-                    bottom = look.gapBottom.dp - (below ?: lineSpace.aboveText),
+                    top = look.gapTop.dp - lineSpace.belowLetters,
+                    bottom = look.gapBottom.dp - (below ?: lineSpace.aboveLetters),
                 )
                 // Outside the layer: the touch area stays put while the row moves with the finger.
                 .swipeAside(offset, scope) { hide() }
@@ -183,43 +182,6 @@ internal fun MediaRow(
         }
     }
 }
-
-/** Where a line of the header shows its text in its 48 dp touch target, centred: the empty space above and below it. */
-private class LineSpace(
-    val aboveText: Dp,
-    val belowText: Dp,
-)
-
-/** For a line of [PixelText.small], like the date's: below the text counts from the letters' baseline. */
-@Composable
-private fun headerLineSpace(): LineSpace {
-    val small = PixelText.small
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    return remember(small, density) {
-        val line = measurer.measure("Ag", small)
-        with(density) {
-            val around = ((48.dp - line.size.height.toDp()) / 2).coerceAtLeast(0.dp)
-            LineSpace(aboveText = around, belowText = around + (line.size.height - line.lastBaseline).toDp())
-        }
-    }
-}
-
-/**
- * [top] above and [bottom] below, like padding; below 0 it takes space instead, so what is around comes closer, even
- * over the row's edges.
- */
-private fun Modifier.spaced(
-    top: Dp,
-    bottom: Dp,
-): Modifier =
-    layout { measurable, constraints ->
-        val topPx = top.roundToPx()
-        val bottomPx = bottom.roundToPx()
-        val placeable = measurable.measure(constraints.copy(minHeight = 0))
-        val height = (placeable.height + topPx + bottomPx).coerceAtLeast(0)
-        layout(placeable.width, constraints.constrainHeight(height)) { placeable.place(0, topPx) }
-    }
 
 /**
  * Takes at most [height] in the row, centred on what it measures: a touch target that reaches past the row's edges,

@@ -101,6 +101,7 @@ class HomeAdvancedTest {
         is24Hour: Boolean = true,
         nowPlaying: NowPlaying? = null,
         mediaLook: MediaLook = MediaLook(),
+        clockGap: Dp? = null,
     ) = compose.setContent {
         PixelBuddyTheme(style) {
             HomeScreen(
@@ -117,6 +118,7 @@ class HomeAdvancedTest {
                             {},
                             {},
                             clockHeight = clockHeight,
+                            clockGap = clockGap,
                         )
                         nowPlaying?.let {
                             MediaRow(it, cover, {}, {}, look = mediaLook, below = layout.aboveFirstIcon(iconSize))
@@ -362,6 +364,43 @@ class HomeAdvancedTest {
         assertDp(16.dp, row("Maps").top + 10 * compose.density.density - cover.bottom, "below the media controls")
     }
 
+    @Test
+    fun `at 0 below the clock the date's letters touch it`() {
+        show(clockGap = 0.dp)
+        assertDp(0.dp, dateCapTop() - clock().bottom, "below the clock")
+    }
+
+    @Test
+    fun `the space below the clock counts from the clock to the top of the date's letters`() {
+        show(clockGap = 20.dp)
+        assertDp(20.dp, dateCapTop() - clock().bottom, "below the clock")
+        // The date's touch target stays whole.
+        assertDp(48.dp, date().height, "date touch target")
+    }
+
+    @Test
+    fun `without a space below the clock the date's touch target is right under it, as before`() {
+        show()
+        assertDp(0.dp, date().top - clock().bottom, "below the clock")
+    }
+
+    /** The top of the date's first letter, px in the root. */
+    private fun dateCapTop(): Float {
+        val date = compose.onNodeWithText(HeaderFormat.date(now.toLocalDate(), locale), useUnmergedTree = true)
+        val results = mutableListOf<TextLayoutResult>()
+        date
+            .fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action
+            ?.invoke(results)
+        return bounds(date).top +
+            results
+                .single()
+                .getPathForRange(0, 1)
+                .getBounds()
+                .top
+    }
+
     /** Where the date's letters stand, px in the root. */
     private fun dateBaseline(): Float {
         val date = compose.onNodeWithText(HeaderFormat.date(now.toLocalDate(), locale), useUnmergedTree = true)
@@ -392,6 +431,12 @@ class HomeAdvancedTest {
         }
 
     // Screenshots
+
+    @Test
+    fun `screenshot home with the date right under the clock`() {
+        show(clockGap = 0.dp, nowPlaying = playing, mediaLook = MediaLook(gapTopDp = 8, gapBottomDp = 8))
+        compose.onRoot().captureRoboImage("HomeScreen_tight_header.png")
+    }
 
     private fun showAdvanced() {
         show(

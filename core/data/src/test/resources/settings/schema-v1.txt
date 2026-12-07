@@ -332,3 +332,4 @@ MediaLook.gapBottomDp: Int?
 Appearance.corners: Corners
 Corners.Square
 Corners.Round
+AdvancedLook.clockGapDp: Int?

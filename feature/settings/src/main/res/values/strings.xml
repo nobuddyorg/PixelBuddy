@@ -954,6 +954,7 @@
     <string name="advanced_row_gap">Space between apps</string>
     <string name="advanced_icon_gap">Space between icon and name</string>
     <string name="advanced_header_top">Space above the clock</string>
+    <string name="advanced_clock_gap">Space below the clock</string>
     <string name="advanced_header_bottom">Space above the favorites</string>
     <string name="advanced_text_colour">Text colour</string>
     <string name="advanced_secondary_colour">Second text colour</string>
