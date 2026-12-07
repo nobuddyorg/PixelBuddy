@@ -726,9 +726,9 @@ class SkyMotionTest {
     }
 
     @Test
-    fun `a storm cloud only with a storm, below the moon's strip, raining and never flashing`() {
+    fun `a storm cloud only with a storm, below the moon's strip, raining in the rain and never flashing`() {
         assertTrue(SkyElement.StormCloud !in SkyMotion.elements(day.copy(habit = SkyHabit(3))))
-        val stormy = day.copy(habit = SkyHabit(1, storm = true))
+        val stormy = day.copy(habit = SkyHabit(1, storm = true), weather = SkyWeather.Rain)
         assertTrue(SkyElement.StormCloud in SkyMotion.elements(stormy))
         // Without the day on the sky there is none.
         assertTrue(SkyElement.StormCloud !in SkyMotion.elements(day))
@@ -753,8 +753,34 @@ class SkyMotionTest {
     }
 
     @Test
+    fun `from the storm cloud falls rain, snow or nothing, as the weather has it`() {
+        val stormy = day.copy(habit = SkyHabit(1, storm = true))
+        assertEquals(StormFall.Nothing, SkyMotion.stormFall(stormy))
+        assertEquals(StormFall.Nothing, SkyMotion.stormFall(stormy.copy(weather = SkyWeather.Cloudy)))
+        assertEquals(StormFall.Rain, SkyMotion.stormFall(stormy.copy(weather = SkyWeather.Showers)))
+        assertEquals(StormFall.Rain, SkyMotion.stormFall(stormy.copy(weather = SkyWeather.Thunder)))
+        val snowy = stormy.copy(weather = SkyWeather.Snow)
+        assertEquals(StormFall.Snow, SkyMotion.stormFall(snowy))
+
+        (0L until 2_000L step 13).forEach { step ->
+            val dry = SkyMotion.frame(stormy, step, area).sprites
+            assertTrue(dry.none { it.sprite == SkySprite.Raindrop || it.sprite == SkySprite.Snowflake })
+            val shown = SkyMotion.frame(snowy, step, area).sprites
+            val cloud = shown.single { it.sprite == SkySprite.StormCloud }
+            assertTrue(shown.none { it.sprite == SkySprite.Raindrop })
+            val bottom = cloud.y + cloud.sprite.height
+            val under =
+                shown.filter {
+                    it.sprite == SkySprite.Snowflake && it.y in bottom + 1..bottom + 10 &&
+                        it.x in cloud.x + 1 until cloud.x + cloud.sprite.width - 1
+                }
+            assertTrue(under.size >= 6, "flakes under $cloud at $step")
+        }
+    }
+
+    @Test
     fun `the storm cloud drifts a pixel every 8 steps and its rain falls a pixel a step`() {
-        val stormy = day.copy(habit = SkyHabit(0, storm = true))
+        val stormy = day.copy(habit = SkyHabit(0, storm = true), weather = SkyWeather.Rain)
 
         fun cloud(step: Long) = frame(stormy, step).single { it.sprite == SkySprite.StormCloud }
         val start = (0L until 1_000L).first { cloud(it).x in 10..area.width - 40 && it % 8 == 0L }
@@ -806,7 +832,8 @@ class SkyMotionTest {
         val still = frame(starry, 0, still = true)
 
         assertEquals(
-            setOf(SkySprite.Star, SkySprite.StormCloud, SkySprite.Raindrop) + clouds,
+            // Without weather nothing falls from the storm cloud.
+            setOf(SkySprite.Star, SkySprite.StormCloud) + clouds,
             still.map { it.sprite }.toSet(),
         )
         assertTrue(still.filter { it.sprite == SkySprite.Star }.all { it.level == 0 })

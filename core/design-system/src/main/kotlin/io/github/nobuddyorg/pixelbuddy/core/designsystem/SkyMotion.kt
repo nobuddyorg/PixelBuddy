@@ -24,7 +24,7 @@ internal enum class SkyElement {
     Snowflakes,
     Fireflies,
 
-    /** A dark cloud with a little rain under it while a time limit is near (#101); never lightning. */
+    /** A dark cloud while a time limit is near (#101), rain or snow under it as the weather has it; never lightning. */
     StormCloud,
 }
 
@@ -385,9 +385,9 @@ internal object SkyMotion {
 
     /**
      * The storm cloud while a time limit is near (#101): one dark cloud below the moon's strip, drifting a pixel every
-     * [STORM_STEPS_PER_PIXEL] steps like the far clouds, with a few short streaks of rain falling from under it. No
-     * lightning, no flash: it is a calm hint, not a warning. In a [still] sky it stands wholly in it, its rain where it
-     * starts.
+     * [STORM_STEPS_PER_PIXEL] steps like the far clouds. Under it falls what the weather on home says ([StormFall]): a
+     * few short streaks of rain, slow snowflakes, or nothing while it is dry or there is no weather. No lightning, no
+     * flash: it is a calm hint, not a warning. In a [still] sky it stands wholly in it, what falls where it starts.
      */
     private fun storm(
         scene: SkyScene,
@@ -408,13 +408,30 @@ internal object SkyMotion {
                 ((start % span + step / STORM_STEPS_PER_PIXEL) % span).toInt() - cloud.width
             }
         out += PlacedSprite(cloud, x, y)
+        val falls = stormFall(scene)
+        if (falls == StormFall.Nothing) return
         for (i in 0 until STORM_DROPS) {
             val column = x + STORM_EDGE + positive(hash(PARTICLE_SEED, 92, i)) % (cloud.width - 2 * STORM_EDGE)
             val phase = positive(hash(PARTICLE_SEED, 93, i)) % STORM_FALL
-            val fall = if (still) phase else ((step + phase) % STORM_FALL).toInt()
-            out += PlacedSprite(SkySprite.Raindrop, column, y + cloud.height + 1 + fall)
+            if (falls == StormFall.Snow) {
+                // A pixel every few steps, swaying a pixel to the side and back like the other snow.
+                val fall = if (still) phase else ((step / STORM_SNOW_STEPS + phase) % STORM_FALL).toInt()
+                val sway = if (still) 0 else ((step / SNOW_SWAY + i) % 2).toInt()
+                out += PlacedSprite(SkySprite.Snowflake, column + sway, y + cloud.height + 1 + fall)
+            } else {
+                val fall = if (still) phase else ((step + phase) % STORM_FALL).toInt()
+                out += PlacedSprite(SkySprite.Raindrop, column, y + cloud.height + 1 + fall)
+            }
         }
     }
+
+    /** What falls from the storm cloud: what the weather on home says falls, else nothing. */
+    internal fun stormFall(scene: SkyScene): StormFall =
+        when (scene.weather) {
+            SkyWeather.Rain, SkyWeather.Showers, SkyWeather.Thunder -> StormFall.Rain
+            SkyWeather.Snow -> StormFall.Snow
+            else -> StormFall.Nothing
+        }
 
     /**
      * Clouds drift a pixel every few steps; the bigger ones are nearer, so they drift faster. Of the passers-by the
@@ -891,12 +908,16 @@ internal object SkyMotion {
     private const val HABIT_GREY = 2
     private const val HABIT_DARK = 3
 
-    /** The storm cloud (#101): in the upper 30 %, a pixel every 8 steps, 6 drops falling 10 pixels and round again. */
+    /**
+     * The storm cloud (#101): in the upper 30 %, a pixel every 8 steps; 6 drops or flakes falling 10 pixels and round
+     * again, the flakes a pixel every 3 steps.
+     */
     private const val STORM_BAND = 0.3f
     private const val STORM_STEPS_PER_PIXEL = 8
     private const val STORM_DROPS = 6
     private const val STORM_FALL = 10
     private const val STORM_EDGE = 2
+    private const val STORM_SNOW_STEPS = 3
 
     /** The clouds by number: one of each size first. */
     private val CLOUDS =
@@ -912,3 +933,6 @@ internal object SkyMotion {
         LIVELY_STARS + MAX_CLOUDS + TAIL + MAX_FLOCK + RAIN_DROPS + WEATHER_FLAKES + MAX_LEAVES + MAX_FIREFLIES + 6 +
             1 + STORM_DROPS
 }
+
+/** What falls from the storm cloud (#101), as the weather on home has it. */
+internal enum class StormFall { Nothing, Rain, Snow }

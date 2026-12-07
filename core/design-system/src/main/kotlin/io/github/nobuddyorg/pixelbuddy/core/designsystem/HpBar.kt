@@ -15,8 +15,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlin.math.ceil
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 /** Battery as a game HP bar. */
 @Immutable
@@ -31,8 +31,11 @@ data class BatteryState(
         require(level in 0..100) { "level must be 0..100, was $level" }
     }
 
-    /** Filled segments out of [SEGMENTS]; any charge above 0 shows at least one. */
-    val segments: Int get() = if (level == 0) 0 else ceil(level * SEGMENTS / 100.0).toInt().coerceIn(1, SEGMENTS)
+    /**
+     * Filled segments out of [SEGMENTS], each a quarter: the nearest number of them, so 51 % shows two and only
+     * nearly full shows all four. Any charge above 0 shows at least one.
+     */
+    val segments: Int get() = if (level == 0) 0 else (level * SEGMENTS / 100.0).roundToInt().coerceIn(1, SEGMENTS)
 
     /** Below 15 % and not charging. */
     val isLow: Boolean get() = level < LOW_LEVEL && !charging

@@ -8,10 +8,11 @@ import kotlin.test.assertTrue
 
 class BatteryStateTest {
     @Test
-    fun `segments round up so any charge shows`() {
-        val segments = listOf(0, 1, 25, 26, 50, 58, 75, 76, 100).map { BatteryState(it, charging = false).segments }
+    fun `segments are the nearest quarter, and any charge shows one`() {
+        val levels = listOf(0, 1, 12, 13, 37, 38, 50, 51, 58, 62, 63, 76, 87, 88, 100)
+        val segments = levels.map { BatteryState(it, charging = false).segments }
 
-        assertEquals(listOf(0, 1, 1, 2, 2, 3, 3, 4, 4), segments)
+        assertEquals(listOf(0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 4, 4), segments)
     }
 
     @Test

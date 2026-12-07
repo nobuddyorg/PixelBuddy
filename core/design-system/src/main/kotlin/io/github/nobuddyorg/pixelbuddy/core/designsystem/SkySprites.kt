@@ -48,7 +48,7 @@ internal object SkySprites {
 
     /**
      * The storm cloud while a time limit is near (#101): slate grey with a darker underside, so it shows over the dark
-     * top of the sky and stands dark against a bright one; its rain is [Raindrop].
+     * top of the sky and stands dark against a bright one; its rain is [Raindrop], its snow [Snow].
      */
     val StormCloud: Color = Color(0xFF4A4C62)
     val StormCloudShade: Color = Color(0xFF2E3044)
