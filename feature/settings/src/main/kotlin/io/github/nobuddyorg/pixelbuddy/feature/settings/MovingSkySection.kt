@@ -15,7 +15,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -31,6 +30,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyTime
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.clipRound
 
 /**
  * The moving sky on home (#81): off until chosen, then calm or lively, with a preview of a night and a day that
@@ -194,7 +194,7 @@ private fun MovingSkyPreview(appearance: Appearance) {
                     Modifier
                         .fillMaxWidth()
                         .height(PreviewHeight)
-                        .clip(PixelShapes.large)
+                        .clipRound(PixelShapes.large)
                         .border(2.dp, MutedTextColor, PixelShapes.large),
                 ) {
                     DitheredSky(

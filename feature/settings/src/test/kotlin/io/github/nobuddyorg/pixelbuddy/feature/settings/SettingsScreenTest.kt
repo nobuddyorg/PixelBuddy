@@ -767,7 +767,8 @@ class SettingsScreenTest {
         compose.onNodeWithText("Alphabet letters on the side").performScrollTo()
         compose.onNodeWithText("Shape of the outline").assertIsDisplayed()
         compose.onNodeWithText("Rounded").assertIsSelected()
-        compose.onNodeWithText("Square").performSemanticsAction(SemanticsActions.OnClick)
+        // The second "Square": the corners further up have one too.
+        compose.onAllNodesWithText("Square")[1].performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(LastAppOutlineShape.Square, settings.value.appearance.lastAppOutlineShape)
         compose.onNodeWithText("Off").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(LastAppOutline.Off, settings.value.appearance.lastAppOutline)
@@ -798,7 +799,8 @@ class SettingsScreenTest {
         compose.onNodeWithText("Buchstaben am Rand").performScrollTo()
         compose.onNodeWithText("Weiß").assertIsDisplayed()
         compose.onNodeWithText("Abgerundet").assertIsDisplayed()
-        compose.onNodeWithText("Eckig").assertIsDisplayed()
+        // The outline's, not the corners' further up.
+        compose.onAllNodesWithText("Eckig")[1].assertIsDisplayed()
         compose.onRoot().captureRoboImage("Settings_de_Clock_last_app.png")
     }
 

@@ -5,6 +5,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -48,3 +49,6 @@ fun Modifier.hardShadow(
         val shift = offset.toPx()
         translate(shift, shift) { drawOutline(shape.createOutline(size, layoutDirection, this), color) }
     }
+
+/** Clips to [shape] when it is round; with square corners nothing is clipped, as before there were round ones. */
+fun Modifier.clipRound(shape: Shape): Modifier = if (shape == RectangleShape) this else clip(shape)

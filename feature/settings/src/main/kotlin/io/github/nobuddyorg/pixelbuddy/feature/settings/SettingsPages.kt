@@ -21,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
@@ -82,6 +81,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelClock
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.clipRound
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import java.time.LocalTime
 import java.time.ZoneId
@@ -1090,7 +1090,7 @@ internal fun WallpaperPage(
             modifier =
                 Modifier
                     .size(width = 96.dp, height = 200.dp)
-                    .clip(PixelShapes.large)
+                    .clipRound(PixelShapes.large)
                     .border(2.dp, PixelBuddyColors.TextMuted, PixelShapes.large),
         )
         Column(Modifier.padding(start = 16.dp).widthIn(max = 240.dp)) {
@@ -1199,7 +1199,7 @@ private fun BackgroundSection(
         HomeBackground(
             Modifier
                 .size(width = 96.dp, height = 200.dp)
-                .clip(PixelShapes.large)
+                .clipRound(PixelShapes.large)
                 .border(2.dp, PixelBuddyColors.TextMuted, PixelShapes.large)
                 .clearAndSetSemantics {},
         )
