@@ -80,14 +80,14 @@ class MediaLookSettingsTest {
         tap("Buttons: more")
         assertEquals(21, media.buttonDp)
         tap("Space above: less")
-        assertEquals(10, media.gapTopDp)
+        assertEquals(22, media.gapTopDp)
         tap("Space below: more")
-        assertEquals(2, media.gapBottomDp)
+        assertEquals(26, media.gapBottomDp)
         compose.onNodeWithText("44 dp").assertIsDisplayed()
 
         tap("Album art: back to automatic")
         assertNull(media.artDp)
-        assertEquals(MediaLook(buttonDp = 21, gapTopDp = 10, gapBottomDp = 2), media)
+        assertEquals(MediaLook(buttonDp = 21, gapTopDp = 22, gapBottomDp = 26), media)
     }
 
     @Test
@@ -107,12 +107,6 @@ class MediaLookSettingsTest {
         assertEquals(0, media.gapTopDp)
         tap("Title and artist: more")
         assertEquals(true, (media.textSp ?: 0) > 14)
-        // Under 0: the favorites come up closer.
-        compose
-            .onNodeWithContentDescription("Space below")
-            .performScrollTo()
-            .performSemanticsAction(SemanticsActions.SetProgress) { it(-500f) }
-        assertEquals(MediaLook.GAP_BOTTOM_DP.first, media.gapBottomDp)
     }
 
     @Test

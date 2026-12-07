@@ -13,8 +13,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,6 +34,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -42,9 +45,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaAction
 import io.github.nobuddyorg.pixelbuddy.core.data.media.NowPlaying
@@ -71,7 +76,11 @@ internal const val MEDIA_ART_TAG = "media-art"
  * touched. It follows the finger and springs back if let go too early or flicked back (see [MediaSwipe]). Only
  * sideways: swipes up and down on it still reach home (search, shade). TalkBack has "Hide" for it. A long press
  * beside the buttons [onLongClick]: its settings (#105), instead of home's long press. Sizes and the space above and
- * below as the [look] has them.
+ * below as the [look] has them, both as they show: from the text of the header line above, to [below]. The buttons'
+ * touch targets reach past the row, above and below, without taking space.
+ *
+ * [below] is what shows as empty under the row but belongs to what follows: null for another line of the header (its
+ * text in a 48 dp touch target), or the space down to the first favorite's icon ([HomeLayout.aboveFirstIcon]).
  */
 @Composable
 internal fun MediaRow(
@@ -82,8 +91,10 @@ internal fun MediaRow(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     look: MediaLook = MediaLook(),
+    below: Dp? = null,
 ) {
     val artSize = look.art.dp
+    val lineSpace = headerLineSpace()
     val buttonHeight = look.button.dp
     val description =
         listOf(nowPlaying.title, nowPlaying.artist).filter { it.isNotBlank() }.joinToString(", ")
@@ -107,8 +118,10 @@ internal fun MediaRow(
         modifier =
             modifier
                 .fillMaxWidth()
-                // A space below 0 is taken from below the header instead (HomeLayout.pulledUp).
-                .padding(top = look.gapTop.dp, bottom = look.gapBottom.coerceAtLeast(0).dp)
+                .spaced(
+                    top = look.gapTop.dp - lineSpace.belowText,
+                    bottom = look.gapBottom.dp - (below ?: lineSpace.aboveText),
+                )
                 // Outside the layer: the touch area stays put while the row moves with the finger.
                 .swipeAside(offset, scope) { hide() }
                 .then(
@@ -127,7 +140,8 @@ internal fun MediaRow(
                     alpha = MediaSwipe.alpha(offset.value, size.width)
                 },
     ) {
-        Box(Modifier.size(artSize)) {
+        // Without a cover its place stays, but takes no height: the row is as tall as what shows.
+        Box(Modifier.width(artSize).then(if (art != null) Modifier.height(artSize) else Modifier)) {
             art?.let {
                 Image(
                     it,
@@ -159,6 +173,51 @@ internal fun MediaRow(
         }
     }
 }
+
+/** Where a line of the header shows its text in its 48 dp touch target, centred: the empty space above and below it. */
+private class LineSpace(
+    val aboveText: Dp,
+    val belowText: Dp,
+)
+
+/** For a line of [PixelText.small], like the date's: below the text counts from the letters' baseline. */
+@Composable
+private fun headerLineSpace(): LineSpace {
+    val small = PixelText.small
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(small, density) {
+        val line = measurer.measure("Ag", small)
+        with(density) {
+            val around = ((48.dp - line.size.height.toDp()) / 2).coerceAtLeast(0.dp)
+            LineSpace(aboveText = around, belowText = around + (line.size.height - line.lastBaseline).toDp())
+        }
+    }
+}
+
+/**
+ * [top] above and [bottom] below, like padding; below 0 it takes space instead, so what is around comes closer, even
+ * over the row's edges.
+ */
+private fun Modifier.spaced(
+    top: Dp,
+    bottom: Dp,
+): Modifier =
+    layout { measurable, constraints ->
+        val topPx = top.roundToPx()
+        val bottomPx = bottom.roundToPx()
+        val placeable = measurable.measure(constraints.copy(minHeight = 0))
+        val height = (placeable.height + topPx + bottomPx).coerceAtLeast(0)
+        layout(placeable.width, constraints.constrainHeight(height)) { placeable.place(0, topPx) }
+    }
+
+/** Takes only [height] in the row, centred on what it measures: a touch target that reaches past the row's edges. */
+private fun Modifier.tallAs(height: Dp): Modifier =
+    layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints.copy(minHeight = 0))
+        val shown = minOf(placeable.height, height.roundToPx())
+        layout(placeable.width, shown) { placeable.place(0, (shown - placeable.height) / 2) }
+    }
 
 /** Title and artist, one node for TalkBack with "Hide" and, given [onLongClick], the settings. */
 @Composable
@@ -301,6 +360,7 @@ private fun ControlButton(
         contentAlignment = Alignment.Center,
         modifier =
             Modifier
+                .tallAs(height)
                 .size(maxOf(48.dp, height + 12.dp))
                 .clickable(role = Role.Button, onClick = onClick)
                 .semantics { contentDescription = label },

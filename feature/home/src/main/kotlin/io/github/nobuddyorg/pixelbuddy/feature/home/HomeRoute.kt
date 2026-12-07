@@ -548,19 +548,7 @@ fun HomeRoute(
                     onlyWhileTouched = appearance.railOnlyWhileTouched,
                     onlyLettersWithApps = appearance.railOnlyLettersWithApps,
                 ),
-            // A space below the media controls under 0 pulls the favorites up to them, while they show.
-            layout =
-                look.layout().pulledUp(
-                    (
-                        if (nowPlaying !=
-                            null
-                        ) {
-                            -notificationSettings.mediaLook.gapBottom
-                        } else {
-                            0
-                        }
-                    ).dp,
-                ),
+            layout = look.layout(),
             favoriteLabels = appearance.favoriteLabels,
             marks =
                 AppMarks(
@@ -647,6 +635,13 @@ fun HomeRoute(
                                 onHide = { mediaPlayback?.hide() },
                                 onLongClick = { onOpenSettingsAt(HomeSettingsPage.Notifications) },
                                 look = notificationSettings.mediaLook,
+                                // A hint below is a line of the header; else the favorites follow.
+                                below =
+                                    if (accessHint != null || limits.accessMissing || homeAppOffer != null) {
+                                        null
+                                    } else {
+                                        look.layout().aboveFirstIcon(iconSize)
+                                    },
                             )
                         }
                         // A feature on without the access says so, where the media controls would be (#100).

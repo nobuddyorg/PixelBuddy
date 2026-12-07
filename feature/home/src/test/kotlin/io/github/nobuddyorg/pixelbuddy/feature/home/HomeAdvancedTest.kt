@@ -7,7 +7,10 @@ import android.os.UserHandle
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -19,6 +22,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -114,7 +118,9 @@ class HomeAdvancedTest {
                             {},
                             clockHeight = clockHeight,
                         )
-                        nowPlaying?.let { MediaRow(it, null, {}, {}, look = mediaLook) }
+                        nowPlaying?.let {
+                            MediaRow(it, cover, {}, {}, look = mediaLook, below = layout.aboveFirstIcon(iconSize))
+                        }
                     }
                 },
                 icon = { app -> AppIcon(app, icons, IconPreset.Default.style, size = iconSize) },
@@ -336,22 +342,36 @@ class HomeAdvancedTest {
         }
 
     @Test
-    fun `a space below the media controls under 0 brings the favorites right up to them`() {
-        val look = MediaLook(gapBottomDp = MediaLook.GAP_BOTTOM_DP.first)
-        show(HomeLayout().pulledUp(-look.gapBottom.dp), nowPlaying = playing, mediaLook = look)
+    fun `at 0 above and below the media controls touch the date's letters and the first favorite's icon`() {
+        show(nowPlaying = playing, mediaLook = MediaLook(gapTopDp = 0, gapBottomDp = 0))
 
-        // Only half the row gap is left, inside the first row's touch target: no space below the header, none in the list.
-        val controls = bounds(compose.onNodeWithContentDescription("Pause"))
-        assertDp(0.dp, row("Maps").top - controls.bottom, "below the media controls")
+        val cover = bounds(compose.onNodeWithTag(MEDIA_ART_TAG))
+        assertDp(0.dp, cover.top - dateBaseline(), "above the media controls")
+        // The first row's touch target starts half the row gap above its icon.
+        assertDp(0.dp, row("Maps").top + 4 * compose.density.density - cover.bottom, "below the media controls")
+        compose.onRoot().captureRoboImage("HomeScreen_media_no_space.png")
     }
 
     @Test
-    fun `a space below the media controls under 0 takes from below the header first, then from the list`() {
-        assertEquals(HomeLayout(), HomeLayout().pulledUp(0.dp))
-        assertEquals(HomeLayout(headerBottom = 6.dp), HomeLayout().pulledUp(10.dp))
-        assertEquals(HomeLayout(headerBottom = 0.dp, listTop = 2.dp), HomeLayout().pulledUp(22.dp))
-        assertEquals(HomeLayout(headerBottom = 0.dp, listTop = 0.dp), HomeLayout().pulledUp(40.dp))
-        assertEquals(HomeLayout(headerBottom = 16.dp), HomeLayout(headerBottom = 40.dp).pulledUp(24.dp))
+    fun `the spaces around the media controls are as set, whatever the space above the favorites`() {
+        show(layout, nowPlaying = playing, mediaLook = MediaLook(gapTopDp = 8, gapBottomDp = 16))
+
+        val cover = bounds(compose.onNodeWithTag(MEDIA_ART_TAG))
+        assertDp(8.dp, cover.top - dateBaseline(), "above the media controls")
+        // This layout's row gap is 20 dp: 10 above the icon.
+        assertDp(16.dp, row("Maps").top + 10 * compose.density.density - cover.bottom, "below the media controls")
+    }
+
+    /** Where the date's letters stand, px in the root. */
+    private fun dateBaseline(): Float {
+        val date = compose.onNodeWithText(HeaderFormat.date(now.toLocalDate(), locale), useUnmergedTree = true)
+        val results = mutableListOf<TextLayoutResult>()
+        date
+            .fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action
+            ?.invoke(results)
+        return bounds(date).top + results.single().lastBaseline
     }
 
     private val playing =
@@ -364,6 +384,12 @@ class HomeAdvancedTest {
             canSkipNext = true,
             art = null,
         )
+
+    /** A plain cover, so the controls have one. */
+    private val cover: ImageBitmap =
+        ImageBitmap(8, 8).also { bitmap ->
+            Canvas(bitmap).drawRect(0f, 0f, 8f, 8f, Paint().apply { color = Color(0xFFB0457A) })
+        }
 
     // Screenshots
 
@@ -402,13 +428,6 @@ class HomeAdvancedTest {
     fun `screenshot home with exact values in German`() {
         showAdvanced()
         compose.onRoot().captureRoboImage("HomeScreen_advanced_de.png")
-    }
-
-    @Test
-    fun `screenshot home with the favorites pulled up to the media controls`() {
-        val look = MediaLook(gapBottomDp = MediaLook.GAP_BOTTOM_DP.first)
-        show(HomeLayout().pulledUp(-look.gapBottom.dp), nowPlaying = playing, mediaLook = look)
-        compose.onRoot().captureRoboImage("HomeScreen_media_pulled_up.png")
     }
 
     @Test

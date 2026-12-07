@@ -888,11 +888,14 @@ data class MediaLook(
     val buttonDp: Int? = null,
     /** Title and artist. Null: the size of the lines under the clock. */
     val textSp: Int? = null,
-    /** Space between the lines above and the media controls. */
+    /**
+     * Space between the line above and the media controls as it shows: from the bottom of its text to the top of the
+     * cover (or the text or symbols, if taller). 0: they touch; the touch targets may then overlap.
+     */
     val gapTopDp: Int? = null,
     /**
-     * Space below the media controls, before what follows (the hints, the favorites). Below 0 it pulls what follows up
-     * into the space under the whole header and above the favorites, only while the controls show.
+     * Space below the media controls as it shows, to what follows: the text of a hint, or the first favorite's icon.
+     * 0: they touch; the touch targets may then overlap.
      */
     val gapBottomDp: Int? = null,
 ) {
@@ -916,14 +919,9 @@ data class MediaLook(
         /** Like the lines under the clock (see [AdvancedLook.INFO_SP]). */
         val TEXT_SP: IntRange = AdvancedLook.INFO_SP
         val GAP_TOP_DP: IntRange = 0..64
-        const val DEFAULT_GAP_TOP_DP: Int = 12
-
-        /**
-         * Down to -24: the space above the favorites (16 dp by default) and the list's own 8 dp at the top, so the first
-         * favorite can come right under the controls without covering them.
-         */
-        val GAP_BOTTOM_DP: IntRange = -24..64
-        const val DEFAULT_GAP_BOTTOM_DP: Int = 0
+        const val DEFAULT_GAP_TOP_DP: Int = 24
+        val GAP_BOTTOM_DP: IntRange = 0..64
+        const val DEFAULT_GAP_BOTTOM_DP: Int = 24
     }
 }
 

@@ -9,12 +9,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -119,7 +122,8 @@ internal fun MediaLookSection(
 
 /**
  * The media controls on the sky with these values: the date line above them, the space above, the controls, the
- * space below and the first favorite. Only a picture: TalkBack reads the values in the rows below.
+ * space below and the first favorite, the spaces as they show on home. Only a picture: TalkBack reads the values in
+ * the rows below.
  */
 @Composable
 private fun MediaPreview(
@@ -145,21 +149,22 @@ private fun MediaPreview(
     ) {
         HomeBackground(Modifier.matchParentSize())
         PixelBuddyTheme(style) {
-            Column(Modifier.padding(horizontal = look.sideMarginDp.dp, vertical = 8.dp)) {
-                Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
-                    BasicText(date, style = PixelText.small.copy(color = style.text))
-                }
-                Spacer(Modifier.height(media.gapTop.dp))
+            Column(Modifier.padding(horizontal = look.sideMarginDp.dp, vertical = 16.dp)) {
+                // The space above counts from the letters' baseline, as on home.
+                var underLetters by remember { mutableStateOf(0.dp) }
+                val density = LocalDensity.current
+                BasicText(
+                    date,
+                    style = PixelText.small.copy(color = style.text),
+                    onTextLayout = { line ->
+                        underLetters = with(density) { (line.size.height - line.lastBaseline).toDp() }
+                    },
+                )
+                Spacer(Modifier.height((media.gapTop.dp - underLetters).coerceAtLeast(0.dp)))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    // Marks the space the controls take, so the gaps above and below show.
-                    modifier =
-                        Modifier.fillMaxWidth().border(
-                            1.dp,
-                            PixelBuddyColors.TextMuted.copy(alpha = 0.4f),
-                            PixelShapes.small,
-                        ),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Box(
                         Modifier
@@ -184,18 +189,19 @@ private fun MediaPreview(
                         }
                     }
                     listOf(MediaGlyphs.PREVIOUS, MediaGlyphs.PAUSE, MediaGlyphs.NEXT).forEach { glyph ->
-                        Box(Modifier.size(maxOf(48.dp, media.button.dp + 12.dp)), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier.width(maxOf(48.dp, media.button.dp + 12.dp)).height(media.button.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
                             MediaGlyph(glyph, media.button.dp)
                         }
                     }
                 }
-                // A space below 0 takes from the space above the favorites (and home's lists' own 8 dp at the top).
-                Spacer(Modifier.height((media.gapBottom.dp + look.headerBottomDp.dp).coerceAtLeast(0.dp)))
+                Spacer(Modifier.height(media.gapBottom.dp))
                 PixelBuddyTheme(style.copy(textScale = look.textScale)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(look.iconGapDp.dp),
-                        modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Box(
                             Modifier

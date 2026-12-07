@@ -16,8 +16,9 @@ class MediaLookTest {
         assertEquals(40, look.art)
         assertEquals(18, look.button)
         assertNull(look.text)
-        assertEquals(12, look.gapTop)
-        assertEquals(0, look.gapBottom)
+        // As they show: from the date's letters to the cover, and from it to the first favorite's icon.
+        assertEquals(24, look.gapTop)
+        assertEquals(24, look.gapBottom)
     }
 
     @Test
@@ -41,13 +42,6 @@ class MediaLookTest {
         assertEquals(MediaLook.TEXT_SP.last, look.text)
         assertEquals(0, look.gapTop)
         assertEquals(MediaLook.GAP_BOTTOM_DP.last, look.gapBottom)
-    }
-
-    @Test
-    fun `the space below can go under 0, as far as the space above the favorites and the list's top`() {
-        assertEquals(-24, MediaLook.GAP_BOTTOM_DP.first)
-        assertEquals(-10, MediaLook(gapBottomDp = -10).gapBottom)
-        assertEquals(MediaLook.GAP_BOTTOM_DP.first, MediaLook(gapBottomDp = -500).gapBottom)
     }
 
     @Test

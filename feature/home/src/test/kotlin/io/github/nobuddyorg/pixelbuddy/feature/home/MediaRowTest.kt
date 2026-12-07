@@ -26,11 +26,13 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -38,6 +40,7 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeWithVelocity
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -55,7 +58,9 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -116,10 +121,11 @@ class MediaRowTest {
         onAction: (MediaAction) -> Unit = {},
         onHide: () -> Unit = {},
         look: MediaLook = MediaLook(),
+        below: Dp? = null,
     ) = compose.setContent {
         Column(Modifier.background(PixelBuddyColors.Navy).padding(32.dp)) {
             HomeHeader(LocalDateTime.of(2026, 11, 6, 21, 45), true, BatteryState(58, charging = false), {}, {})
-            MediaRow(nowPlaying, art, onAction, onHide, Modifier.testTag(ROW), look = look)
+            MediaRow(nowPlaying, art, onAction, onHide, Modifier.testTag(ROW), look = look, below = below)
         }
     }
 
@@ -393,8 +399,8 @@ class MediaRowTest {
     }
 
     @Test
-    fun `the art, the buttons and the space above and below follow the look`() {
-        show(art = art(), look = MediaLook(artDp = 64, buttonDp = 36, gapTopDp = 20, gapBottomDp = 10))
+    fun `the art, the buttons and the space above and below follow the look, the spaces as they show`() {
+        show(art = art(), look = MediaLook(artDp = 64, buttonDp = 36, gapTopDp = 20, gapBottomDp = 10), below = 0.dp)
 
         val cover = compose.onNodeWithTag(MEDIA_ART_TAG).getBoundsInRoot()
         assertAbout(64.dp, cover.right - cover.left)
@@ -402,18 +408,42 @@ class MediaRowTest {
         // A symbol 36 dp high gets a touch target 12 dp larger than itself.
         val pause = compose.onNodeWithContentDescription("Pause").getBoundsInRoot()
         assertAbout(48.dp, pause.right - pause.left)
-        // The row is as tall as the cover plus the space above and below.
-        val row = compose.onNodeWithTag(ROW).getBoundsInRoot()
-        assertAbout(64.dp + 20.dp + 10.dp, row.bottom - row.top)
-        assertAbout(20.dp, cover.top - row.top)
+        assertAbout(48.dp, pause.bottom - pause.top)
+        // From the date's letters to the cover, and from the cover to the row's end: nothing else follows here.
+        assertAbout(20.dp, cover.top - dateBaseline())
+        assertAbout(10.dp, compose.onNodeWithTag(ROW).getBoundsInRoot().bottom - cover.bottom)
     }
 
     @Test
-    fun `a space below under 0 leaves none below the row itself`() {
-        show(art = art(), look = MediaLook(artDp = 64, gapTopDp = 20, gapBottomDp = -16))
+    fun `at 0 the cover touches the date's letters, and the buttons keep their touch targets past the row`() {
+        val actions = mutableListOf<MediaAction>()
+        show(art = art(), onAction = { actions += it }, look = MediaLook(gapTopDp = 0, gapBottomDp = 0), below = 0.dp)
 
+        val cover = compose.onNodeWithTag(MEDIA_ART_TAG).getBoundsInRoot()
+        assertAbout(0.dp, cover.top - dateBaseline())
+        // The row ends where the cover does; the 48 dp button reaches 4 dp past it, and is tapped there.
         val row = compose.onNodeWithTag(ROW).getBoundsInRoot()
-        assertAbout(64.dp + 20.dp, row.bottom - row.top)
+        assertAbout(0.dp, row.bottom - cover.bottom)
+        val pause = compose.onNodeWithContentDescription("Pause")
+        assertAbout(48.dp, pause.getBoundsInRoot().bottom - pause.getBoundsInRoot().top)
+        pause.performTouchInput { click(Offset(centerX, height - 2f)) }
+        assertEquals(listOf(MediaAction.PlayPause), actions)
+    }
+
+    /** Where the date's letters stand, in the root. */
+    private fun dateBaseline(): Dp {
+        val date =
+            compose.onNodeWithText(
+                HeaderFormat.date(LocalDate.of(2026, 11, 6), Locale.US),
+                useUnmergedTree = true,
+            )
+        val results = mutableListOf<TextLayoutResult>()
+        date
+            .fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action
+            ?.invoke(results)
+        return date.getBoundsInRoot().top + with(compose.density) { results.single().lastBaseline.toDp() }
     }
 
     /** Within a screen pixel: bounds are whole pixels. */
