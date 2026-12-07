@@ -154,7 +154,17 @@ internal fun MediaRow(
         val style = PixelBuddyTheme.style
         val textStyle = look.text?.let { sp -> style.copy(textScale = sp / HomeLook.SMALL_SP) } ?: style
         PixelBuddyTheme(textStyle) {
-            MediaText(nowPlaying, description, hideLabel, settingsLabel, hide, onLongClick)
+            // Two lines are taller than a small cover, mostly with the space in their lines: the cover sets the row's
+            // height, so the space above and below counts from it.
+            MediaText(
+                nowPlaying,
+                description,
+                hideLabel,
+                settingsLabel,
+                hide,
+                onLongClick,
+                Modifier.then(if (art != null) Modifier.tallAs(artSize) else Modifier),
+            )
         }
         if (nowPlaying.canSkipPrevious) {
             ControlButton(MediaGlyphs.PREVIOUS, buttonHeight, stringResource(R.string.home_media_previous)) {
@@ -211,7 +221,10 @@ private fun Modifier.spaced(
         layout(placeable.width, constraints.constrainHeight(height)) { placeable.place(0, topPx) }
     }
 
-/** Takes only [height] in the row, centred on what it measures: a touch target that reaches past the row's edges. */
+/**
+ * Takes at most [height] in the row, centred on what it measures: a touch target that reaches past the row's edges,
+ * or text lines whose own space does.
+ */
 private fun Modifier.tallAs(height: Dp): Modifier =
     layout { measurable, constraints ->
         val placeable = measurable.measure(constraints.copy(minHeight = 0))
@@ -228,9 +241,10 @@ private fun RowScope.MediaText(
     settingsLabel: String,
     hide: () -> Unit,
     onLongClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
     Column(
-        Modifier
+        modifier
             .weight(1f)
             .semantics(mergeDescendants = true) {
                 contentDescription = description
