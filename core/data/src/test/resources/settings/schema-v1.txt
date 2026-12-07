@@ -323,3 +323,9 @@ Gestures.searchMaps: Boolean
 Gestures.searchPlayStore: Boolean
 Gestures.searchYouTube: Boolean
 Gestures.searchSpotify: Boolean
+NotificationSettings.mediaLook: MediaLook
+MediaLook.artDp: Int?
+MediaLook.buttonDp: Int?
+MediaLook.textSp: Int?
+MediaLook.gapTopDp: Int?
+MediaLook.gapBottomDp: Int?
