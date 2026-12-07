@@ -44,6 +44,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetFrame
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetMood
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelPet
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -219,7 +220,14 @@ private fun PetNameField(
         decorator = { field ->
             Box(
                 contentAlignment = Alignment.CenterStart,
-                modifier = Modifier.border(3.dp, TextColor).heightIn(min = 48.dp).padding(horizontal = 12.dp),
+                modifier =
+                    Modifier
+                        .border(
+                            3.dp,
+                            TextColor,
+                            PixelShapes.small,
+                        ).heightIn(min = 48.dp)
+                        .padding(horizontal = 12.dp),
             ) {
                 if (state.text.isEmpty()) BasicText(hint, style = MutedStyle)
                 field()

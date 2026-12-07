@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -58,6 +59,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusText
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.RunningFocus
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelClock
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -191,7 +193,7 @@ internal fun FocusPanelContent(
 ) {
     val title = stringResource(R.string.home_focus_title)
     val text = PixelBuddyTheme.style.text
-    Column(modifier.focusPanel(title)) {
+    Column(modifier.focusPanel(title, PixelShapes.large)) {
         BasicText(title, style = PixelText.small, maxLines = 1, modifier = PanelPadding)
         if (left != null) {
             BasicText(
@@ -241,7 +243,7 @@ internal fun FocusAskContent(
     modifier: Modifier = Modifier,
 ) {
     val title = stringResource(R.string.home_focus_title)
-    Column(modifier.focusPanel(title)) {
+    Column(modifier.focusPanel(title, PixelShapes.large)) {
         BasicText(title, style = PixelText.small, maxLines = 1, modifier = PanelPadding)
         BasicText(
             stringResource(R.string.home_focus_ask, question.app.label, question.until),
@@ -258,8 +260,11 @@ internal fun FocusAskContent(
 }
 
 /** The panels' look: an app's menu, a pane for TalkBack named [title]. */
-private fun Modifier.focusPanel(title: String): Modifier =
-    pixelPanel()
+private fun Modifier.focusPanel(
+    title: String,
+    shape: Shape,
+): Modifier =
+    pixelPanel(shape)
         .semantics { paneTitle = title }
         .widthIn(min = 220.dp)
         .width(IntrinsicSize.Max)

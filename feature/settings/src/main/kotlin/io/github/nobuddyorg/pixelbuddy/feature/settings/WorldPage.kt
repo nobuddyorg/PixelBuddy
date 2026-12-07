@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -26,6 +27,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.world.WeekDay
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.DitheredSky
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSky
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyHabit
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyTime
@@ -210,7 +212,13 @@ private fun WorldPreview(appearance: Appearance) {
             val scene =
                 SkyScene(time = time, clouds = false, nightSky = false, seed = 1, habit = habit, still = true)
             Column(Modifier.weight(1f)) {
-                Box(Modifier.fillMaxWidth().height(PreviewHeight).border(2.dp, MutedTextColor)) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(PreviewHeight)
+                        .clip(PixelShapes.large)
+                        .border(2.dp, MutedTextColor, PixelShapes.large),
+                ) {
                     DitheredSky(
                         modifier = Modifier.matchParentSize(),
                         colors = colors,

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -22,6 +23,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.AppFont
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.BackgroundPicture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockStyle
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Corners
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RetroLevel
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RetroPalette
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
@@ -153,6 +155,36 @@ class LessRetroTest {
 
         assertEquals(SymbolStyle.Smooth, appearance.symbols)
         compose.onNodeWithText("Smooth").assertIsSelected()
+    }
+
+    // Corners
+
+    @Test
+    fun `corners are square until round is chosen`() {
+        showRoute()
+        open("Clock & typography")
+        // The first "Square": the last app's outline further down has one too.
+        compose.onAllNodesWithText("Square")[0].performScrollTo().assertIsSelected()
+
+        compose.onNodeWithText("Round").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+
+        assertEquals(Corners.Round, appearance.corners)
+        compose.onNodeWithText("Round").assertIsSelected()
+    }
+
+    @Test
+    fun `screenshot the clock page with round corners`() {
+        val clean = RetroLevel.Clean.applyTo(Settings())
+        val state = SettingsState(appVersion = "1.2.3", settings = clean)
+        compose.setContent {
+            PixelBuddyTheme(
+                PixelBuddyStyle(pixelFont = false, dithering = false, smoothSymbols = true, roundCorners = true),
+            ) {
+                SettingsScreen(SettingsPage.Clock, state, onAction = {}, zone = ZoneOffset.UTC)
+            }
+        }
+        compose.onNodeWithText("Round").performScrollTo()
+        compose.onRoot().captureRoboImage("SettingsScreen_clock_round.png")
     }
 
     // How retro?

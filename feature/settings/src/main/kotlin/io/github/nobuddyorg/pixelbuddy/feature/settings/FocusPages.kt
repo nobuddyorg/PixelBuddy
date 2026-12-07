@@ -37,6 +37,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusSchedule
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import java.time.DayOfWeek
 import java.time.LocalTime
 import java.time.format.TextStyle
@@ -308,7 +309,7 @@ private fun DayChips(
                         .widthIn(min = 48.dp)
                         .toggleable(value = on, role = Role.Checkbox, onValueChange = { onToggle(day.value, it) })
                         .semantics { contentDescription = name }
-                        .border(2.dp, color)
+                        .border(2.dp, color, PixelShapes.small)
                         .padding(horizontal = 6.dp),
             ) {
                 BasicText(

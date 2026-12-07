@@ -43,7 +43,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppListEntry
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.hardShadow
 import io.github.nobuddyorg.pixelbuddy.core.search.AppSearch
 
 /** Row ids of the apps a query found start with this. */
@@ -157,11 +159,9 @@ internal fun SearchPanel(
                     contentAlignment = Alignment.CenterStart,
                     modifier =
                         Modifier
-                            .drawBehind {
-                                val offset = 4.dp.toPx()
-                                drawRect(PixelBuddyColors.Shadow, topLeft = Offset(offset, offset), size = size)
-                            }.background(FieldBackground)
-                            .border(4.dp, PixelBuddyColors.Text)
+                            .hardShadow(PixelShapes.large, PixelBuddyColors.Shadow, 4.dp)
+                            .background(FieldBackground, PixelShapes.large)
+                            .border(4.dp, PixelBuddyColors.Text, PixelShapes.large)
                             .heightIn(min = 56.dp)
                             .padding(horizontal = 16.dp),
                 ) {

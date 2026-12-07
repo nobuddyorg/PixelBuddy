@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -27,6 +28,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.sky.SkyPhase
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.DitheredSky
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSky
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyTime
 
@@ -188,7 +190,13 @@ private fun MovingSkyPreview(appearance: Appearance) {
                     themeSky
                 }
             Column(Modifier.weight(1f)) {
-                Box(Modifier.fillMaxWidth().height(PreviewHeight).border(2.dp, MutedTextColor)) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(PreviewHeight)
+                        .clip(PixelShapes.large)
+                        .border(2.dp, MutedTextColor, PixelShapes.large),
+                ) {
                     DitheredSky(
                         modifier = Modifier.matchParentSize(),
                         colors = colors,

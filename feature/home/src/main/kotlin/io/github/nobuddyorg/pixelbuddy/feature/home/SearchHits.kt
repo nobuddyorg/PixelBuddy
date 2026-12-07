@@ -19,6 +19,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 
 /** What else the search finds besides apps, each under its own heading, in this order. */
@@ -66,7 +67,7 @@ internal fun SearchHitRow(
                 .heightIn(min = 48.dp)
                 .clickable(role = Role.Button, onClick = onOpen)
                 .semantics(mergeDescendants = true) { contentDescription = description }
-                .then(if (top) Modifier.background(accent.copy(alpha = 0.16f)) else Modifier)
+                .then(if (top) Modifier.background(accent.copy(alpha = 0.16f), PixelShapes.small) else Modifier)
                 .padding(vertical = layout.rowGap / 2),
     ) {
         hit.icon()

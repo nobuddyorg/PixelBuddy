@@ -109,6 +109,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSky
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSkyState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelSymbol
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyHabit
@@ -1134,7 +1135,7 @@ internal fun SectionLabel(section: String) {
             style = PixelText.body.copy(color = PixelBuddyTheme.style.accent),
             modifier =
                 Modifier
-                    .background(SectionPlate)
+                    .background(SectionPlate, PixelShapes.small)
                     .padding(horizontal = 8.dp, vertical = 2.dp)
                     .semantics { heading() },
         )
@@ -1338,8 +1339,16 @@ private fun AppRow(
                     if (limitText != null) stateDescription = limitText
                 }
                 // The top search result is what Enter opens.
-                .then(if (top) Modifier.background(PixelBuddyTheme.style.accent.copy(alpha = 0.16f)) else Modifier)
-                .padding(vertical = layout.rowGap / 2),
+                .then(
+                    if (top) {
+                        Modifier.background(
+                            PixelBuddyTheme.style.accent.copy(alpha = 0.16f),
+                            PixelShapes.small,
+                        )
+                    } else {
+                        Modifier
+                    },
+                ).padding(vertical = layout.rowGap / 2),
     ) {
         Box(
             Modifier

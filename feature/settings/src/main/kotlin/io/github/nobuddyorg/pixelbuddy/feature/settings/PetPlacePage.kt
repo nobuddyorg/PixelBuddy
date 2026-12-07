@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -30,6 +31,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetFrame
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelPet
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 
 /**
  * Where the pixel pet stands on home and how big it is (#94), for whoever wants it elsewhere: the side of the bottom
@@ -124,7 +126,8 @@ private fun PetPlacePreview(pet: PetSettings) {
             .fillMaxWidth()
             .padding(vertical = 8.dp)
             .height(PREVIEW_HEIGHT.dp + size)
-            .border(2.dp, MutedTextColor)
+            .clip(PixelShapes.large)
+            .border(2.dp, MutedTextColor, PixelShapes.large)
             .clearAndSetSemantics {},
     ) {
         val margin = PREVIEW_MARGIN.dp

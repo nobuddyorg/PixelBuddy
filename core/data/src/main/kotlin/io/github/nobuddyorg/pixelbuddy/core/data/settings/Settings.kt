@@ -249,6 +249,8 @@ data class Appearance(
     val clockStyle: ClockStyle = ClockStyle.Pixel,
     /** How home's battery and weather symbols look: whole pixels or smooth. */
     val symbols: SymbolStyle = SymbolStyle.Pixel,
+    /** Square corners (pixel look) or round ones, on menus, dialogs, fields, buttons, dots and frames. */
+    val corners: Corners = Corners.Square,
     /** Exact sizes, spacing and colours (#110); none set until chosen, so the steps above decide. */
     val advanced: AdvancedLook = AdvancedLook(),
 ) {
@@ -606,6 +608,16 @@ enum class SymbolStyle {
 
     /** Smooth shapes, like the phone's own. */
     Smooth,
+}
+
+/** The corners of menus, dialogs, fields, buttons, dots and frames. Stored in the settings: don't rename. */
+@Serializable
+enum class Corners {
+    /** Square, as pixel art has them. */
+    Square,
+
+    /** Round, for a less retro look. */
+    Round,
 }
 
 /** The font of PixelBuddy's text. */

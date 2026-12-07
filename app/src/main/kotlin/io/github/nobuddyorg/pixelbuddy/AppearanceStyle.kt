@@ -24,6 +24,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.AppFont
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.BackgroundPicture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockStyle
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Corners
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkyMode
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySpeed
@@ -75,6 +76,7 @@ internal fun Appearance.toStyle(
         pixelFont = font == AppFont.Pixel,
         clockFace = clockStyle.face,
         smoothSymbols = symbols == SymbolStyle.Smooth,
+        roundCorners = corners == Corners.Round,
         textScale = home.textScale,
         text = Color(home.textArgb),
         textMuted = Color(home.secondaryArgb),

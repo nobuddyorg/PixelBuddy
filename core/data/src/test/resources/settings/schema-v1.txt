@@ -329,3 +329,6 @@ MediaLook.buttonDp: Int?
 MediaLook.textSp: Int?
 MediaLook.gapTopDp: Int?
 MediaLook.gapBottomDp: Int?
+Appearance.corners: Corners
+Corners.Square
+Corners.Round

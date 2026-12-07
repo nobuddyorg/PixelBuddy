@@ -69,6 +69,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.PaletteChoice
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.HomeBackground
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconStyle
 import kotlinx.coroutines.launch
@@ -288,7 +289,7 @@ internal fun IconEditorScreen(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .border(2.dp, PixelBuddyColors.TextMuted)
+                        .border(2.dp, PixelBuddyColors.TextMuted, PixelShapes.large)
                         .pointerInput(Unit) {
                             // Touch and hold: the originals, as long as the finger stays down.
                             detectTapGestures(
@@ -613,7 +614,7 @@ private fun PresetCard(
                 .width(132.dp)
                 .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
                 .clearAndSetSemantics { contentDescription = name }
-                .border(2.dp, color)
+                .border(2.dp, color, PixelShapes.small)
                 .padding(bottom = 8.dp),
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().height(56.dp)) {

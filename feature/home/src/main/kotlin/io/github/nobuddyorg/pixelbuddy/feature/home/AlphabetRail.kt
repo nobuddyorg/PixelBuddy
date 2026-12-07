@@ -54,7 +54,9 @@ import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.hardShadow
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberReducedMotion
 import kotlin.math.roundToInt
 
@@ -369,6 +371,7 @@ private fun SpeechBubble(
 ) {
     val density = LocalDensity.current
     val side = with(density) { BubbleSize.roundToPx() }
+    val shape = PixelShapes.large
     Box(
         contentAlignment = Alignment.Center,
         modifier =
@@ -378,17 +381,17 @@ private fun SpeechBubble(
                 .offset {
                     IntOffset(-side - left().roundToInt(), (y() - side / 2f).roundToInt())
                 }.size(BubbleSize)
+                .hardShadow(shape, PixelBuddyColors.Shadow, 4.dp)
                 .drawBehind {
                     val step = 4.dp.toPx()
-                    drawRect(PixelBuddyColors.Shadow, topLeft = Offset(step, step), size = size)
                     // Stepped pointer towards the rail.
                     val midY = size.height / 2f
                     val near = if (rtl) -step else size.width
                     val far = if (rtl) -2 * step else size.width + step
                     drawRect(PixelBuddyColors.Text, Offset(near, midY - 1.5f * step), size.copy(step, 3 * step))
                     drawRect(PixelBuddyColors.Text, Offset(far, midY - step / 2f), size.copy(step, step))
-                }.background(PixelBuddyColors.Navy)
-                .border(4.dp, PixelBuddyColors.Text),
+                }.background(PixelBuddyColors.Navy, shape)
+                .border(4.dp, PixelBuddyColors.Text, shape),
     ) {
         // As big as at the normal font size, whatever text size and font scale (#157): the bubble is a magnifier of
         // a fixed size, and a scaled letter spilled over its border at the largest font.

@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 
 /**
  * The main page's search (#105) over [entries] and [actions]: it finds pages by their title and a few keywords and the
@@ -78,7 +79,7 @@ internal fun SettingsSearch(
                 Modifier
                     .padding(top = 16.dp)
                     .fillMaxWidth()
-                    .border(3.dp, TextColor),
+                    .border(3.dp, TextColor, PixelShapes.small),
         ) {
             BasicTextField(
                 state = field,

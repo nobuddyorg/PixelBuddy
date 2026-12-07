@@ -44,6 +44,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgePart
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -268,7 +269,7 @@ private fun CartridgeNameField(
                 contentAlignment = Alignment.CenterStart,
                 modifier =
                     Modifier
-                        .border(3.dp, TextColor)
+                        .border(3.dp, TextColor, PixelShapes.small)
                         .heightIn(min = 48.dp)
                         .padding(horizontal = 12.dp),
             ) {

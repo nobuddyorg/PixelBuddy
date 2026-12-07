@@ -40,6 +40,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.TemperatureUnit
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.IOException
@@ -300,7 +301,7 @@ private fun FixedPlace(
                 contentAlignment = Alignment.CenterStart,
                 modifier =
                     Modifier
-                        .border(3.dp, TextColor)
+                        .border(3.dp, TextColor, PixelShapes.small)
                         .heightIn(min = 48.dp)
                         .padding(horizontal = 12.dp),
             ) {
