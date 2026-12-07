@@ -4681,19 +4681,30 @@ class HomeScreenTest {
         compose.onRoot().captureRoboImage("HomeScreen_pet_walking.png")
     }
 
+    // One test per mood: a changed picture doesn't hide the ones after it.
     @Test
-    fun `screenshot the pet in each mood on home`() {
+    fun `screenshot the pet happy on home`() = screenshotPet(PetMood.Happy, PetSkin.Ember, "happy")
+
+    @Test
+    fun `screenshot the pet sleepy on home`() = screenshotPet(PetMood.Sleepy, PetSkin.Plum, "sleepy")
+
+    @Test
+    fun `screenshot the pet resting on home`() = screenshotPet(PetMood.Resting, PetSkin.Mint, "resting")
+
+    @Test
+    fun `screenshot the pet tired on home`() = screenshotPet(PetMood.Tired, PetSkin.Snow, "tired")
+
+    @Test
+    fun `screenshot the pet charging on home`() = screenshotPet(PetMood.Charging, PetSkin.Ember, "charging")
+
+    private fun screenshotPet(
+        mood: PetMood,
+        skin: PetSkin,
+        name: String,
+    ) {
         show(favorites = favorites)
-        listOf(
-            Triple(PetMood.Happy, PetSkin.Ember, "happy"),
-            Triple(PetMood.Sleepy, PetSkin.Plum, "sleepy"),
-            Triple(PetMood.Resting, PetSkin.Mint, "resting"),
-            Triple(PetMood.Tired, PetSkin.Snow, "tired"),
-            Triple(PetMood.Charging, PetSkin.Ember, "charging"),
-        ).forEach { (mood, skin, name) ->
-            petSlot = pet(mood, skin)
-            compose.onRoot().captureRoboImage("HomeScreen_pet_$name.png")
-        }
+        petSlot = pet(mood, skin)
+        compose.onRoot().captureRoboImage("HomeScreen_pet_$name.png")
     }
 
     @Test
