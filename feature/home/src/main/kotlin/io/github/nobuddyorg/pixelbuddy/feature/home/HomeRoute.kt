@@ -634,6 +634,7 @@ fun HomeRoute(
                                 onAction = { action -> mediaPlayback?.control(action) },
                                 onHide = { mediaPlayback?.hide() },
                                 onLongClick = { onOpenSettingsAt(HomeSettingsPage.Notifications) },
+                                look = notificationSettings.mediaLook,
                             )
                         }
                         // A feature on without the access says so, where the media controls would be (#100).

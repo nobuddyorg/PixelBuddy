@@ -2,7 +2,6 @@ package io.github.nobuddyorg.pixelbuddy.feature.home
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,8 +25,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -44,18 +42,21 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaAction
 import io.github.nobuddyorg.pixelbuddy.core.data.media.NowPlaying
-import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.HomeLook
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.MediaLook
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.MediaGlyph
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.MediaGlyphs
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /** The album art in the media row, for tests: it has no text of its own. */
 internal const val MEDIA_ART_TAG = "media-art"
@@ -67,7 +68,8 @@ internal const val MEDIA_ART_TAG = "media-art"
  * Swiped aside, either way, it goes at once and [onHide] hides it until something new plays (#103); the music isn't
  * touched. It follows the finger and springs back if let go too early or flicked back (see [MediaSwipe]). Only
  * sideways: swipes up and down on it still reach home (search, shade). TalkBack has "Hide" for it. A long press
- * beside the buttons [onLongClick]: its settings (#105), instead of home's long press.
+ * beside the buttons [onLongClick]: its settings (#105), instead of home's long press. Sizes and the space above and
+ * below as the [look] has them.
  */
 @Composable
 internal fun MediaRow(
@@ -77,7 +79,10 @@ internal fun MediaRow(
     onHide: () -> Unit,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
+    look: MediaLook = MediaLook(),
 ) {
+    val artSize = look.art.dp
+    val buttonHeight = look.button.dp
     val description =
         listOf(nowPlaying.title, nowPlaying.artist).filter { it.isNotBlank() }.joinToString(", ")
     val hideLabel = stringResource(R.string.home_media_hide)
@@ -100,7 +105,7 @@ internal fun MediaRow(
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(top = 12.dp)
+                .padding(top = look.gapTop.dp, bottom = look.gapBottom.dp)
                 // Outside the layer: the touch area stays put while the row moves with the finger.
                 .swipeAside(offset, scope) { hide() }
                 .then(
@@ -119,55 +124,77 @@ internal fun MediaRow(
                     alpha = MediaSwipe.alpha(offset.value, size.width)
                 },
     ) {
-        Box(Modifier.size(ArtSize)) {
+        Box(Modifier.size(artSize)) {
             art?.let {
                 Image(
                     it,
                     contentDescription = null,
                     filterQuality = FilterQuality.None,
-                    modifier = Modifier.size(ArtSize).testTag(MEDIA_ART_TAG),
+                    modifier = Modifier.size(artSize).testTag(MEDIA_ART_TAG),
                 )
             }
         }
-        Column(
-            Modifier
-                .weight(1f)
-                .semantics(mergeDescendants = true) {
-                    contentDescription = description
-                    customActions =
-                        listOf(
-                            CustomAccessibilityAction(hideLabel) {
-                                hide()
-                                true
-                            },
-                        )
-                    if (onLongClick != null) {
-                        onLongClick(label = settingsLabel) {
-                            onLongClick()
-                            true
-                        }
-                    }
-                },
-        ) {
-            BasicText(
-                nowPlaying.title,
-                style = PixelText.small.copy(color = PixelBuddyTheme.style.text),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (nowPlaying.artist.isNotBlank()) {
-                BasicText(nowPlaying.artist, style = PixelText.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+        val style = PixelBuddyTheme.style
+        val textStyle = look.text?.let { sp -> style.copy(textScale = sp / HomeLook.SMALL_SP) } ?: style
+        PixelBuddyTheme(textStyle) {
+            MediaText(nowPlaying, description, hideLabel, settingsLabel, hide, onLongClick)
         }
         if (nowPlaying.canSkipPrevious) {
-            ControlButton(PREVIOUS, stringResource(R.string.home_media_previous)) { onAction(MediaAction.Previous) }
+            ControlButton(MediaGlyphs.PREVIOUS, buttonHeight, stringResource(R.string.home_media_previous)) {
+                onAction(MediaAction.Previous)
+            }
         }
         ControlButton(
-            if (nowPlaying.playing) PAUSE else PLAY,
+            if (nowPlaying.playing) MediaGlyphs.PAUSE else MediaGlyphs.PLAY,
+            buttonHeight,
             stringResource(if (nowPlaying.playing) R.string.home_media_pause else R.string.home_media_play),
         ) { onAction(MediaAction.PlayPause) }
         if (nowPlaying.canSkipNext) {
-            ControlButton(NEXT, stringResource(R.string.home_media_next)) { onAction(MediaAction.Next) }
+            ControlButton(MediaGlyphs.NEXT, buttonHeight, stringResource(R.string.home_media_next)) {
+                onAction(MediaAction.Next)
+            }
+        }
+    }
+}
+
+/** Title and artist, one node for TalkBack with "Hide" and, given [onLongClick], the settings. */
+@Composable
+private fun RowScope.MediaText(
+    nowPlaying: NowPlaying,
+    description: String,
+    hideLabel: String,
+    settingsLabel: String,
+    hide: () -> Unit,
+    onLongClick: (() -> Unit)?,
+) {
+    Column(
+        Modifier
+            .weight(1f)
+            .semantics(mergeDescendants = true) {
+                contentDescription = description
+                customActions =
+                    listOf(
+                        CustomAccessibilityAction(hideLabel) {
+                            hide()
+                            true
+                        },
+                    )
+                if (onLongClick != null) {
+                    onLongClick(label = settingsLabel) {
+                        onLongClick()
+                        true
+                    }
+                }
+            },
+    ) {
+        BasicText(
+            nowPlaying.title,
+            style = PixelText.small.copy(color = PixelBuddyTheme.style.text),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (nowPlaying.artist.isNotBlank()) {
+            BasicText(nowPlaying.artist, style = PixelText.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -256,80 +283,25 @@ internal object MediaSwipe {
     ): Float = if (width <= 0f) 1f else (1f - abs(offset) / (2 * THRESHOLD * width)).coerceIn(0f, 1f)
 }
 
-/** A control drawn as pixel art from [glyph] (rows of '#'), so it matches the font and never becomes an emoji. */
+/**
+ * A control drawn as pixel art from [glyph] (see [MediaGlyphs]), [height] high; the touch target is at least 48 dp
+ * and grows with it.
+ */
 @Composable
 private fun ControlButton(
     glyph: List<String>,
+    height: Dp,
     label: String,
     onClick: () -> Unit,
 ) {
-    val accent = PixelBuddyTheme.style.accent
     Box(
         contentAlignment = Alignment.Center,
         modifier =
             Modifier
-                .size(48.dp)
+                .size(maxOf(48.dp, height + 12.dp))
                 .clickable(role = Role.Button, onClick = onClick)
                 .semantics { contentDescription = label },
     ) {
-        Canvas(Modifier.size(GlyphPixel * glyph.first().length, GlyphPixel * glyph.size)) {
-            // Whole screen pixels, so no seams show between the glyph's pixels.
-            val pixel = GlyphPixel.toPx().roundToInt().toFloat()
-            for (shadow in listOf(true, false)) {
-                val shift = if (shadow) (pixel / 2).roundToInt().toFloat() else 0f
-                glyph.forEachIndexed { y, row ->
-                    row.forEachIndexed { x, c ->
-                        if (c == '#') {
-                            drawRect(
-                                color = if (shadow) PixelBuddyColors.Shadow else accent,
-                                topLeft = Offset(x * pixel + shift, y * pixel + shift),
-                                size = Size(pixel, pixel),
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        MediaGlyph(glyph, height)
     }
 }
-
-private val ArtSize = 40.dp
-private val GlyphPixel = 2.dp
-
-private val PLAY =
-    listOf(
-        "#....",
-        "##...",
-        "###..",
-        "####.",
-        "#####",
-        "####.",
-        "###..",
-        "##...",
-        "#....",
-    )
-private val PAUSE =
-    listOf(
-        "##.##",
-        "##.##",
-        "##.##",
-        "##.##",
-        "##.##",
-        "##.##",
-        "##.##",
-        "##.##",
-        "##.##",
-    )
-private val NEXT =
-    listOf(
-        "#.....#",
-        "##....#",
-        "###...#",
-        "####..#",
-        "#####.#",
-        "####..#",
-        "###...#",
-        "##....#",
-        "#.....#",
-    )
-private val PREVIOUS = NEXT.map { it.reversed() }

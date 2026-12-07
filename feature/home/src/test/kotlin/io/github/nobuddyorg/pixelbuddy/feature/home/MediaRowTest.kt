@@ -23,12 +23,14 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -36,11 +38,13 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeWithVelocity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaAction
 import io.github.nobuddyorg.pixelbuddy.core.data.media.NowPlaying
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.MediaLook
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
@@ -52,6 +56,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDateTime
+import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -110,10 +115,11 @@ class MediaRowTest {
         art: ImageBitmap? = null,
         onAction: (MediaAction) -> Unit = {},
         onHide: () -> Unit = {},
+        look: MediaLook = MediaLook(),
     ) = compose.setContent {
         Column(Modifier.background(PixelBuddyColors.Navy).padding(32.dp)) {
             HomeHeader(LocalDateTime.of(2026, 11, 6, 21, 45), true, BatteryState(58, charging = false), {}, {})
-            MediaRow(nowPlaying, art, onAction, onHide)
+            MediaRow(nowPlaying, art, onAction, onHide, Modifier.testTag(ROW), look = look)
         }
     }
 
@@ -384,5 +390,38 @@ class MediaRowTest {
         show(art = art())
 
         compose.onRoot().captureRoboImage("HomeHeader_media.png")
+    }
+
+    @Test
+    fun `the art, the buttons and the space above and below follow the look`() {
+        show(art = art(), look = MediaLook(artDp = 64, buttonDp = 36, gapTopDp = 20, gapBottomDp = 10))
+
+        val cover = compose.onNodeWithTag(MEDIA_ART_TAG).getBoundsInRoot()
+        assertAbout(64.dp, cover.right - cover.left)
+        assertAbout(64.dp, cover.bottom - cover.top)
+        // A symbol 36 dp high gets a touch target 12 dp larger than itself.
+        val pause = compose.onNodeWithContentDescription("Pause").getBoundsInRoot()
+        assertAbout(48.dp, pause.right - pause.left)
+        // The row is as tall as the cover plus the space above and below.
+        val row = compose.onNodeWithTag(ROW).getBoundsInRoot()
+        assertAbout(64.dp + 20.dp + 10.dp, row.bottom - row.top)
+        assertAbout(20.dp, cover.top - row.top)
+    }
+
+    /** Within a screen pixel: bounds are whole pixels. */
+    private fun assertAbout(
+        expected: Dp,
+        actual: Dp,
+    ) = assertTrue(abs((expected - actual).value) < 1f, "$actual instead of $expected")
+
+    @Test
+    fun `screenshot media row with its own sizes`() {
+        show(art = art(), look = MediaLook(artDp = 56, buttonDp = 27, textSp = 17, gapTopDp = 24))
+
+        compose.onRoot().captureRoboImage("HomeHeader_media_look.png")
+    }
+
+    private companion object {
+        const val ROW = "media-row"
     }
 }

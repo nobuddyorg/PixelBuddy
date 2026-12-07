@@ -748,7 +748,8 @@ internal fun LaunchPausePage(
 
 /**
  * Opt-in features that need the notification access (#24): what they show, what the access means, and while it
- * isn't granted how to grant it, with the steps for [restrictedSettings] (#100). Turning a feature on without the
+ * isn't granted how to grant it, with the steps for [restrictedSettings] (#100). With the media controls on, at the
+ * end their size and spacing ([MediaLookSection]), shown with the [appearance]. Turning a feature on without the
  * access explains it in a dialog first (see [SettingsAction.SetNotificationDots]).
  */
 @Composable
@@ -758,6 +759,7 @@ internal fun NotificationsPage(
     restrictedSettings: Boolean,
     update: Update,
     onAction: (SettingsAction) -> Unit,
+    appearance: Appearance = Appearance(),
 ) {
     Spacer(Modifier.height(16.dp))
     ToggleRow(
@@ -798,6 +800,8 @@ internal fun NotificationsPage(
             }
         NotificationAccessInfo(shown, restrictedSettings, onAction)
     }
+    // Last: the access matters more than the sizes.
+    if (notifications.media) MediaLookSection(notifications.mediaLook, appearance, update)
 }
 
 /**
