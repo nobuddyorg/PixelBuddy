@@ -635,6 +635,13 @@ fun HomeRoute(
                                 onHide = { mediaPlayback?.hide() },
                                 onLongClick = { onOpenSettingsAt(HomeSettingsPage.Notifications) },
                                 look = notificationSettings.mediaLook,
+                                // A hint below is a line of the header; else the favorites follow.
+                                below =
+                                    if (accessHint != null || limits.accessMissing || homeAppOffer != null) {
+                                        null
+                                    } else {
+                                        look.layout().aboveFirstIcon(iconSize)
+                                    },
                             )
                         }
                         // A feature on without the access says so, where the media controls would be (#100).
@@ -869,6 +876,7 @@ private fun LiveHomeHeader(
                 align = align,
                 onBatteryClick = onBatteryClick,
                 onClockLongClick = onClockLongClick,
+                clockGap = look.clockGapDp?.dp,
             ) {
                 weather(time.toInstant())
             }

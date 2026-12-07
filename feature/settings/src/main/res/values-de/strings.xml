@@ -910,6 +910,7 @@
     <string name="advanced_row_gap">Abstand zwischen den Apps</string>
     <string name="advanced_icon_gap">Abstand zwischen Symbol und Name</string>
     <string name="advanced_header_top">Abstand über der Uhr</string>
+    <string name="advanced_clock_gap">Abstand unter der Uhr</string>
     <string name="advanced_header_bottom">Abstand über den Favoriten</string>
     <string name="advanced_text_colour">Textfarbe</string>
     <string name="advanced_secondary_colour">Zweite Textfarbe</string>

@@ -24,10 +24,12 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AdvancedLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockStyle
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.HomeLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TextColour
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.HomeBackground
@@ -38,6 +40,8 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.crispClockHeights
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.crispTextSizes
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.headerLineSpace
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.spaced
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.LocalTime
@@ -169,6 +173,18 @@ internal fun AdvancedPage(
             auto = auto,
             onSet = { dp -> edit { it.copy(headerTopDp = dp) } },
             onClear = { edit { it.copy(headerTopDp = null) } },
+        )
+        // Automatic: the date's touch target right under the clock, so its letters show about this far below it.
+        val automaticClockGap = headerLineSpace(infoLine(look)).aboveLetters.value.roundToInt()
+        ExactValueRow(
+            title = stringResource(R.string.advanced_clock_gap),
+            values = AdvancedLook.CLOCK_GAP_DP.toList(),
+            value = look.clockGapDp ?: automaticClockGap,
+            exact = advanced.clockGapDp != null,
+            unit = DP,
+            auto = auto,
+            onSet = { dp -> edit { it.copy(clockGapDp = dp) } },
+            onClear = { edit { it.copy(clockGapDp = null) } },
         )
         ExactValueRow(
             title = stringResource(R.string.advanced_header_bottom),
@@ -303,10 +319,18 @@ private fun AdvancedPreview(
                     }
                 }
                 PixelBuddyTheme(style.copy(textScale = look.infoScale)) {
+                    val lineSpace = headerLineSpace(PixelText.small)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier =
+                            Modifier
+                                .then(
+                                    look.clockGapDp?.let { gap ->
+                                        Modifier.spaced(top = gap.dp - lineSpace.aboveLetters)
+                                    }
+                                        ?: Modifier,
+                                ).heightIn(min = 48.dp),
                     ) {
                         BasicText(date, style = PixelText.small.copy(color = style.text))
                         BasicText(battery, style = PixelText.small.copy(color = style.text))
@@ -357,3 +381,8 @@ internal val TextColour.label: Int
             TextColour.Cyan -> R.string.text_colour_cyan
             TextColour.Green -> R.string.text_colour_green
         }
+
+/** The lines under the clock in [look]'s size, as home draws them. */
+@Composable
+private fun infoLine(look: HomeLook): TextStyle =
+    PixelText.style(HomeLook.SMALL_SP * look.infoScale, PixelBuddyTheme.style.textMuted, scaled = false)

@@ -32,3 +32,13 @@ fun HomeLook.layout(): HomeLayout =
         headerTop = headerTopDp.dp,
         headerBottom = headerBottomDp.dp,
     )
+
+/** The favorites' and the other lists' own space at their top, inside them. */
+internal val ListTop: Dp = 8.dp
+
+/**
+ * How far below the header the first favorite's icon shows: the space above the favorites, the list's own top, half
+ * the row gap, and what the 48 dp touch target adds around a smaller icon. For the space below the media controls.
+ */
+internal fun HomeLayout.aboveFirstIcon(iconSize: Dp): Dp =
+    headerBottom + ListTop + rowGap / 2 + ((48.dp - iconSize) / 2).coerceAtLeast(0.dp)

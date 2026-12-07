@@ -113,6 +113,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelSymbol
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyHabit
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.endAt
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberMovingSkyState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberReducedMotion
 import io.github.nobuddyorg.pixelbuddy.core.search.AppSearch
@@ -760,12 +761,14 @@ fun HomeScreen(
             ) {
                 // Full width, so the header can sit left, centred or right.
                 Box(
-                    Modifier.fillMaxWidth().padding(
-                        start = layout.sideMargin,
-                        end = layout.sideMargin,
-                        top = layout.headerTop,
-                        bottom = layout.headerBottom,
-                    ),
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = layout.sideMargin,
+                            end = layout.sideMargin,
+                            top = layout.headerTop,
+                            bottom = layout.headerBottom,
+                        ).endAt(HeaderEnd),
                 ) { header() }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     // Up to the letters; the rows' own end padding keeps them off the letters.
@@ -933,7 +936,7 @@ private fun AllApps(
 ) {
     LazyColumn(
         state = state,
-        contentPadding = PaddingValues(start = sideMargin, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        contentPadding = PaddingValues(start = sideMargin, end = 8.dp, top = ListTop, bottom = 8.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
         appList(rows, entry, group)
@@ -956,7 +959,7 @@ private fun Favorites(
 ) {
     val overscroll = rememberOverscrollSwipes(swipes)
     LazyColumn(
-        contentPadding = PaddingValues(start = sideMargin, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        contentPadding = PaddingValues(start = sideMargin, end = 8.dp, top = ListTop, bottom = 8.dp),
         modifier = modifier.fillMaxWidth().nestedScroll(overscroll),
     ) {
         if (widget != null && !widgetBelow) item(key = "widget") { widget() }

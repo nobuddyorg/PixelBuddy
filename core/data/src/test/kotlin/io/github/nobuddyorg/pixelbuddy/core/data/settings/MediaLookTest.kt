@@ -16,8 +16,9 @@ class MediaLookTest {
         assertEquals(40, look.art)
         assertEquals(18, look.button)
         assertNull(look.text)
-        assertEquals(12, look.gapTop)
-        assertEquals(0, look.gapBottom)
+        // As they show: from the date's letters to the cover, and from it to the first favorite's icon.
+        assertEquals(24, look.gapTop)
+        assertEquals(24, look.gapBottom)
     }
 
     @Test

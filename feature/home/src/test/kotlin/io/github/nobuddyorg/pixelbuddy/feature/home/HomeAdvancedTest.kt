@@ -7,7 +7,10 @@ import android.os.UserHandle
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -19,6 +22,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -37,6 +41,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.media.NowPlaying
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AdvancedLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.HomeLook
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.MediaLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TextColour
@@ -95,6 +100,8 @@ class HomeAdvancedTest {
         clockHeight: Dp = 72.dp,
         is24Hour: Boolean = true,
         nowPlaying: NowPlaying? = null,
+        mediaLook: MediaLook = MediaLook(),
+        clockGap: Dp? = null,
     ) = compose.setContent {
         PixelBuddyTheme(style) {
             HomeScreen(
@@ -111,8 +118,11 @@ class HomeAdvancedTest {
                             {},
                             {},
                             clockHeight = clockHeight,
+                            clockGap = clockGap,
                         )
-                        nowPlaying?.let { MediaRow(it, null, {}, {}) }
+                        nowPlaying?.let {
+                            MediaRow(it, cover, {}, {}, look = mediaLook, below = layout.aboveFirstIcon(iconSize))
+                        }
                     }
                 },
                 icon = { app -> AppIcon(app, icons, IconPreset.Default.style, size = iconSize) },
@@ -333,7 +343,100 @@ class HomeAdvancedTest {
             }
         }
 
+    @Test
+    fun `at 0 above and below the media controls touch the date's letters and the first favorite's icon`() {
+        show(nowPlaying = playing, mediaLook = MediaLook(gapTopDp = 0, gapBottomDp = 0))
+
+        val cover = bounds(compose.onNodeWithTag(MEDIA_ART_TAG))
+        assertDp(0.dp, cover.top - dateBaseline(), "above the media controls")
+        // The first row's touch target starts half the row gap above its icon.
+        assertDp(0.dp, row("Maps").top + 4 * compose.density.density - cover.bottom, "below the media controls")
+        compose.onRoot().captureRoboImage("HomeScreen_media_no_space.png")
+    }
+
+    @Test
+    fun `the spaces around the media controls are as set, whatever the space above the favorites`() {
+        show(layout, nowPlaying = playing, mediaLook = MediaLook(gapTopDp = 8, gapBottomDp = 16))
+
+        val cover = bounds(compose.onNodeWithTag(MEDIA_ART_TAG))
+        assertDp(8.dp, cover.top - dateBaseline(), "above the media controls")
+        // This layout's row gap is 20 dp: 10 above the icon.
+        assertDp(16.dp, row("Maps").top + 10 * compose.density.density - cover.bottom, "below the media controls")
+    }
+
+    @Test
+    fun `at 0 below the clock the date's letters touch it`() {
+        show(clockGap = 0.dp)
+        assertDp(0.dp, dateCapTop() - clock().bottom, "below the clock")
+    }
+
+    @Test
+    fun `the space below the clock counts from the clock to the top of the date's letters`() {
+        show(clockGap = 20.dp)
+        assertDp(20.dp, dateCapTop() - clock().bottom, "below the clock")
+        // The date's touch target stays whole.
+        assertDp(48.dp, date().height, "date touch target")
+    }
+
+    @Test
+    fun `without a space below the clock the date's touch target is right under it, as before`() {
+        show()
+        assertDp(0.dp, date().top - clock().bottom, "below the clock")
+    }
+
+    /** The top of the date's first letter, px in the root. */
+    private fun dateCapTop(): Float {
+        val date = compose.onNodeWithText(HeaderFormat.date(now.toLocalDate(), locale), useUnmergedTree = true)
+        val results = mutableListOf<TextLayoutResult>()
+        date
+            .fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action
+            ?.invoke(results)
+        return bounds(date).top +
+            results
+                .single()
+                .getPathForRange(0, 1)
+                .getBounds()
+                .top
+    }
+
+    /** Where the date's letters stand, px in the root. */
+    private fun dateBaseline(): Float {
+        val date = compose.onNodeWithText(HeaderFormat.date(now.toLocalDate(), locale), useUnmergedTree = true)
+        val results = mutableListOf<TextLayoutResult>()
+        date
+            .fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action
+            ?.invoke(results)
+        return bounds(date).top + results.single().lastBaseline
+    }
+
+    private val playing =
+        NowPlaying(
+            packageName = "org.example.music",
+            title = "Chiptune Sunrise",
+            artist = "The Pixels",
+            playing = true,
+            canSkipPrevious = true,
+            canSkipNext = true,
+            art = null,
+        )
+
+    /** A plain cover, so the controls have one. */
+    private val cover: ImageBitmap =
+        ImageBitmap(8, 8).also { bitmap ->
+            Canvas(bitmap).drawRect(0f, 0f, 8f, 8f, Paint().apply { color = Color(0xFFB0457A) })
+        }
+
     // Screenshots
+
+    @Test
+    fun `screenshot home with the date right under the clock`() {
+        show(clockGap = 0.dp, nowPlaying = playing, mediaLook = MediaLook(gapTopDp = 8, gapBottomDp = 8))
+        compose.onRoot().captureRoboImage("HomeScreen_tight_header.png")
+    }
 
     private fun showAdvanced() {
         show(
@@ -355,16 +458,7 @@ class HomeAdvancedTest {
             iconSize = 56.dp,
             clockHeight = 88.dp,
             is24Hour = false,
-            nowPlaying =
-                NowPlaying(
-                    packageName = "org.example.music",
-                    title = "Chiptune Sunrise",
-                    artist = "The Pixels",
-                    playing = true,
-                    canSkipPrevious = true,
-                    canSkipNext = true,
-                    art = null,
-                ),
+            nowPlaying = playing,
         )
     }
 

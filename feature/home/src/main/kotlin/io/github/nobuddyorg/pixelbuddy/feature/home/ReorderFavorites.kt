@@ -87,7 +87,7 @@ internal fun ReorderFavorites(
     val upLabel = stringResource(R.string.home_menu_move_up)
     val downLabel = stringResource(R.string.home_menu_move_down)
     LazyColumn(
-        contentPadding = PaddingValues(start = layout.sideMargin, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        contentPadding = PaddingValues(start = layout.sideMargin, end = 8.dp, top = ListTop, bottom = 8.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
         itemsIndexed(order, key = { _, app -> "reorder/" + app.key.id }) { index, app ->

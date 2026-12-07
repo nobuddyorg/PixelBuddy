@@ -32,6 +32,8 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelClock
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.headerLineSpace
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.spaced
 import java.time.LocalDateTime
 
 /**
@@ -56,6 +58,11 @@ fun HomeHeader(
     onBatteryClick: (() -> Unit)? = null,
     /** A long press on the clock; null leaves it to nothing. */
     onClockLongClick: (() -> Unit)? = null,
+    /**
+     * From the clock's bottom to the top of the date's letters, as it shows; 0: they touch, the date's touch target
+     * then reaching up over the clock's. Null: the date's touch target right under the clock.
+     */
+    clockGap: Dp? = null,
     weather: (@Composable () -> Unit)? = null,
 ) {
     val locale = LocalConfiguration.current.locales[0]
@@ -89,10 +96,12 @@ fun HomeHeader(
                 BasicText(HeaderFormat.amPm(now.toLocalTime(), locale), style = small)
             }
         }
+        val lineSpace = headerLineSpace(small)
         // The date, the battery and the weather are small with 48 dp touch targets, centred in this row.
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = if (clockGap != null) Modifier.spaced(top = clockGap - lineSpace.aboveLetters) else Modifier,
         ) {
             Box(
                 contentAlignment = Alignment.CenterStart,

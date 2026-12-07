@@ -13,8 +13,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,6 +34,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import androidx.compose.ui.layout.HorizontalAlignmentLine
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -55,6 +58,8 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.MediaGlyphs
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.headerLineSpace
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.spaced
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -71,7 +76,11 @@ internal const val MEDIA_ART_TAG = "media-art"
  * touched. It follows the finger and springs back if let go too early or flicked back (see [MediaSwipe]). Only
  * sideways: swipes up and down on it still reach home (search, shade). TalkBack has "Hide" for it. A long press
  * beside the buttons [onLongClick]: its settings (#105), instead of home's long press. Sizes and the space above and
- * below as the [look] has them.
+ * below as the [look] has them, both as they show: from the text of the header line above, to [below]. The buttons'
+ * touch targets reach past the row, above and below, without taking space.
+ *
+ * [below] is what shows as empty under the row but belongs to what follows: null for another line of the header (its
+ * text in a 48 dp touch target), or the space down to the first favorite's icon ([HomeLayout.aboveFirstIcon]).
  */
 @Composable
 internal fun MediaRow(
@@ -82,8 +91,10 @@ internal fun MediaRow(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     look: MediaLook = MediaLook(),
+    below: Dp? = null,
 ) {
     val artSize = look.art.dp
+    val lineSpace = headerLineSpace(PixelText.small)
     val buttonHeight = look.button.dp
     val description =
         listOf(nowPlaying.title, nowPlaying.artist).filter { it.isNotBlank() }.joinToString(", ")
@@ -107,7 +118,11 @@ internal fun MediaRow(
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(top = look.gapTop.dp, bottom = look.gapBottom.dp)
+                .spaced(
+                    top = look.gapTop.dp - lineSpace.belowLetters,
+                    bottom = look.gapBottom.dp - (below ?: lineSpace.aboveLetters),
+                    end = HeaderEnd,
+                )
                 // Outside the layer: the touch area stays put while the row moves with the finger.
                 .swipeAside(offset, scope) { hide() }
                 .then(
@@ -126,7 +141,8 @@ internal fun MediaRow(
                     alpha = MediaSwipe.alpha(offset.value, size.width)
                 },
     ) {
-        Box(Modifier.size(artSize)) {
+        // Without a cover its place stays, but takes no height: the row is as tall as what shows.
+        Box(Modifier.width(artSize).then(if (art != null) Modifier.height(artSize) else Modifier)) {
             art?.let {
                 Image(
                     it,
@@ -139,7 +155,17 @@ internal fun MediaRow(
         val style = PixelBuddyTheme.style
         val textStyle = look.text?.let { sp -> style.copy(textScale = sp / HomeLook.SMALL_SP) } ?: style
         PixelBuddyTheme(textStyle) {
-            MediaText(nowPlaying, description, hideLabel, settingsLabel, hide, onLongClick)
+            // Two lines are taller than a small cover, mostly with the space in their lines: the cover sets the row's
+            // height, so the space above and below counts from it.
+            MediaText(
+                nowPlaying,
+                description,
+                hideLabel,
+                settingsLabel,
+                hide,
+                onLongClick,
+                Modifier.then(if (art != null) Modifier.tallAs(artSize) else Modifier),
+            )
         }
         if (nowPlaying.canSkipPrevious) {
             ControlButton(MediaGlyphs.PREVIOUS, buttonHeight, stringResource(R.string.home_media_previous)) {
@@ -159,6 +185,23 @@ internal fun MediaRow(
     }
 }
 
+/**
+ * Where the header ends, when the media controls' space below takes more than the row's height: the header then ends
+ * there, above its last line's bottom, so the favorites come as close as set (see HomeScreen).
+ */
+internal val HeaderEnd = HorizontalAlignmentLine { a, b -> minOf(a, b) }
+
+/**
+ * Takes at most [height] in the row, centred on what it measures: a touch target that reaches past the row's edges,
+ * or text lines whose own space does.
+ */
+private fun Modifier.tallAs(height: Dp): Modifier =
+    layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints.copy(minHeight = 0))
+        val shown = minOf(placeable.height, height.roundToPx())
+        layout(placeable.width, shown) { placeable.place(0, (shown - placeable.height) / 2) }
+    }
+
 /** Title and artist, one node for TalkBack with "Hide" and, given [onLongClick], the settings. */
 @Composable
 private fun RowScope.MediaText(
@@ -168,9 +211,10 @@ private fun RowScope.MediaText(
     settingsLabel: String,
     hide: () -> Unit,
     onLongClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
     Column(
-        Modifier
+        modifier
             .weight(1f)
             .semantics(mergeDescendants = true) {
                 contentDescription = description
@@ -300,6 +344,7 @@ private fun ControlButton(
         contentAlignment = Alignment.Center,
         modifier =
             Modifier
+                .tallAs(height)
                 .size(maxOf(48.dp, height + 12.dp))
                 .clickable(role = Role.Button, onClick = onClick)
                 .semantics { contentDescription = label },

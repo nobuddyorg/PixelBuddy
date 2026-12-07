@@ -52,6 +52,7 @@ class CartridgeSettingsTest {
             "advanced.iconGapDp",
             "advanced.headerTopDp",
             "advanced.headerBottomDp",
+            "advanced.clockGapDp",
         )
 
     private fun names(descriptor: SerialDescriptor) = (0 until descriptor.elementsCount).map(descriptor::getElementName)

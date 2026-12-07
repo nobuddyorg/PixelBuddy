@@ -277,6 +277,7 @@ data class Appearance(
                 textArgb = (advanced.textColour ?: TextColour.White).argb,
                 secondaryArgb = (advanced.secondaryColour ?: TextColour.Grey).argb,
                 clockArgb = (advanced.clockColour ?: advanced.textColour ?: TextColour.White).argb,
+                clockGapDp = advanced.clockGapDp.within(AdvancedLook.CLOCK_GAP_DP),
             )
 }
 
@@ -312,6 +313,11 @@ data class AdvancedLook(
     val secondaryColour: TextColour? = null,
     /** Null: the clock has the [textColour]. */
     val clockColour: TextColour? = null,
+    /**
+     * Space between the clock and the date as it shows: from the clock's bottom to the top of the date's letters.
+     * Null: the date's touch target right under the clock.
+     */
+    val clockGapDp: Int? = null,
 ) {
     /** How many values are set, for the settings' summary. */
     val count: Int
@@ -330,6 +336,7 @@ data class AdvancedLook(
                 textColour,
                 secondaryColour,
                 clockColour,
+                clockGapDp,
             ).count { it != null }
 
     companion object {
@@ -357,6 +364,7 @@ data class AdvancedLook(
         /** At least the moon's 11 sky pixels (1.5 dp each, rounded up to whole pixels), so it never covers the clock. */
         val HEADER_TOP_DP: IntRange = 24..120
         val HEADER_BOTTOM_DP: IntRange = 0..64
+        val CLOCK_GAP_DP: IntRange = 0..64
     }
 }
 
@@ -401,6 +409,8 @@ data class HomeLook(
     val textArgb: Int = TextColour.White.argb,
     val secondaryArgb: Int = TextColour.Grey.argb,
     val clockArgb: Int = TextColour.White.argb,
+    /** From the clock to the date's letters, as it shows; null: the date's touch target right under the clock. */
+    val clockGapDp: Int? = null,
 ) {
     /** The size of the app names in sp, before the phone's font size; the other text on home is in proportion. */
     val textSp: Int get() = (textScale * BODY_SP).roundToInt()
@@ -888,9 +898,15 @@ data class MediaLook(
     val buttonDp: Int? = null,
     /** Title and artist. Null: the size of the lines under the clock. */
     val textSp: Int? = null,
-    /** Space between the lines above and the media controls. */
+    /**
+     * Space between the line above and the media controls as it shows: from the bottom of its text to the top of the
+     * cover (or the text or symbols, if taller). 0: they touch; the touch targets may then overlap.
+     */
     val gapTopDp: Int? = null,
-    /** Space below the media controls, before what follows (the hints, the favorites). */
+    /**
+     * Space below the media controls as it shows, to what follows: the text of a hint, or the first favorite's icon.
+     * 0: they touch; the touch targets may then overlap.
+     */
     val gapBottomDp: Int? = null,
 ) {
     val art: Int get() = artDp.within(ART_DP) ?: DEFAULT_ART_DP
@@ -913,9 +929,9 @@ data class MediaLook(
         /** Like the lines under the clock (see [AdvancedLook.INFO_SP]). */
         val TEXT_SP: IntRange = AdvancedLook.INFO_SP
         val GAP_TOP_DP: IntRange = 0..64
-        const val DEFAULT_GAP_TOP_DP: Int = 12
+        const val DEFAULT_GAP_TOP_DP: Int = 24
         val GAP_BOTTOM_DP: IntRange = 0..64
-        const val DEFAULT_GAP_BOTTOM_DP: Int = 0
+        const val DEFAULT_GAP_BOTTOM_DP: Int = 24
     }
 }
 

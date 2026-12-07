@@ -141,6 +141,12 @@ class AdvancedSettingsTest {
             .performScrollTo()
             .performSemanticsAction(SemanticsActions.SetProgress) { it(500f) }
         assertEquals(AdvancedLook.HEADER_TOP_DP.last, advanced.headerTopDp)
+        // Automatic until set; 0 brings the date's letters right up to the clock.
+        compose
+            .onNodeWithContentDescription("Space below the clock")
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+        assertEquals(0, advanced.clockGapDp)
         // Below the smallest there is nothing to go to.
         compose
             .onNodeWithContentDescription("Space between apps")
