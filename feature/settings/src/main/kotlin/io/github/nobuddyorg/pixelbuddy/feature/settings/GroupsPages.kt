@@ -53,6 +53,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSuggestions
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelSymbol
 import kotlinx.coroutines.flow.drop
 
@@ -304,7 +305,7 @@ private fun GroupNameField(
                 contentAlignment = Alignment.CenterStart,
                 modifier =
                     Modifier
-                        .border(3.dp, TextColor)
+                        .border(3.dp, TextColor, PixelShapes.small)
                         .heightIn(min = 48.dp)
                         .padding(horizontal = 12.dp),
             ) {

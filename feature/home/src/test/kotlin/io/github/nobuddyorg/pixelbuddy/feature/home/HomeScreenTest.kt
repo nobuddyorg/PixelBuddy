@@ -292,12 +292,13 @@ class HomeScreenTest {
         onSkyTap: (() -> Unit)? = null,
         direction: LayoutDirection? = null,
         petPlace: PetPlace? = null,
+        roundCorners: Boolean = false,
     ) = compose.setContent {
         val view = LocalView.current
         SideEffect { composeView = view }
         // The moving sky (#81) comes with the theme, like on the phone.
         CompositionLocalProvider(LocalLayoutDirection provides (direction ?: LocalLayoutDirection.current)) {
-            PixelBuddyTheme(PixelBuddyStyle(movingSky = movingSky)) {
+            PixelBuddyTheme(PixelBuddyStyle(movingSky = movingSky, roundCorners = roundCorners)) {
                 HomeScreen(
                     home = HomeApps(favorites, apps, hidden),
                     onAppClick = { app, _ -> onAppClick(app) },
@@ -3279,6 +3280,20 @@ class HomeScreenTest {
         openMenu("Firefox, 2 notifications")
         compose.onNodeWithText("New private tab").assertIsDisplayed()
         compose.onNode(hasPaneTitle("Firefox")).captureRoboImage("AppMenu_notification.png")
+    }
+
+    @Test
+    fun `screenshot app menu with round corners`() {
+        show(
+            favorites = favorites,
+            shortcuts = shortcutsOf("New tab", "New private tab"),
+            notifications = listOf(notification("Firefox", "Download complete", "report.pdf · 2.4 MB")),
+            roundCorners = true,
+        )
+
+        openMenu("Firefox, 1 notification")
+        compose.onNodeWithText("New private tab").assertIsDisplayed()
+        compose.onNode(hasPaneTitle("Firefox")).captureRoboImage("AppMenu_round.png")
     }
 
     // App shortcuts (#17)

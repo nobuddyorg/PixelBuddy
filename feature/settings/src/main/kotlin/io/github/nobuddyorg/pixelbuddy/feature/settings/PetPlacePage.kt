@@ -30,6 +30,8 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetFrame
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelPet
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.clipRound
 
 /**
  * Where the pixel pet stands on home and how big it is (#94), for whoever wants it elsewhere: the side of the bottom
@@ -124,7 +126,8 @@ private fun PetPlacePreview(pet: PetSettings) {
             .fillMaxWidth()
             .padding(vertical = 8.dp)
             .height(PREVIEW_HEIGHT.dp + size)
-            .border(2.dp, MutedTextColor)
+            .clipRound(PixelShapes.large)
+            .border(2.dp, MutedTextColor, PixelShapes.large)
             .clearAndSetSemantics {},
     ) {
         val margin = PREVIEW_MARGIN.dp

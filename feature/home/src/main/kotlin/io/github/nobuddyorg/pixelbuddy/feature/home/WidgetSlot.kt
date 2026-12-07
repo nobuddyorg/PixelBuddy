@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.HomeWidgets
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 
 /**
  * The widget in the slot (#26), drawn by its app (not pixelated), in a thin pixel frame like the rest of home.
@@ -29,7 +30,7 @@ fun WidgetSlot(
         modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp)
-            .border(2.dp, PixelBuddyColors.TextMuted.copy(alpha = 0.5f))
+            .border(2.dp, PixelBuddyColors.TextMuted.copy(alpha = 0.5f), PixelShapes.large)
             .padding(4.dp)
             .height(heightDp.dp),
     ) {

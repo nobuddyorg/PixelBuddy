@@ -39,6 +39,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AppLabel
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 
 /**
@@ -69,12 +70,7 @@ internal fun RenameDialog(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 32.dp)
-                    .padding(end = ShadowOffset, bottom = ShadowOffset)
-                    .drawBehind {
-                        val offset = ShadowOffset.toPx()
-                        drawRect(PixelBuddyColors.Shadow, topLeft = Offset(offset, offset), size = size)
-                    }.background(MenuBackground)
-                    .border(3.dp, PixelBuddyColors.Text)
+                    .pixelPanel(PixelShapes.large)
                     .semantics { paneTitle = title }
                     .padding(vertical = 8.dp),
         ) {
@@ -105,8 +101,8 @@ internal fun RenameDialog(
                         contentAlignment = Alignment.CenterStart,
                         modifier =
                             Modifier
-                                .background(PixelBuddyColors.Navy)
-                                .border(3.dp, PixelBuddyColors.Text)
+                                .background(PixelBuddyColors.Navy, PixelShapes.small)
+                                .border(3.dp, PixelBuddyColors.Text, PixelShapes.small)
                                 .heightIn(min = 48.dp)
                                 .padding(horizontal = 12.dp),
                     ) {

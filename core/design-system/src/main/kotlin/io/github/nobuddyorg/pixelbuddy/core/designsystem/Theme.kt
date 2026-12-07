@@ -23,6 +23,8 @@ data class PixelBuddyStyle(
     val clockFace: ClockFace = ClockFace.Pixel,
     /** The battery and weather symbols drawn smooth instead of in whole pixels. */
     val smoothSymbols: Boolean = false,
+    /** Round corners on menus, dialogs, fields, buttons, dots and frames instead of square ones (see [PixelShapes]). */
+    val roundCorners: Boolean = false,
     /** Factor for [PixelText] sizes, on top of the system font size. */
     val textScale: Float = 1f,
     /** The colour of [PixelText], and of [PixelText.small]'s quieter lines (#110). */

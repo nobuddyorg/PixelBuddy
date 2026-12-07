@@ -111,6 +111,7 @@ internal val SettingsMenu: List<SettingsEntry> =
                 listOf(
                     R.string.clock_style,
                     R.string.font,
+                    R.string.corners,
                     R.string.clock_format,
                     R.string.clock_shadow,
                     R.string.clock_position,

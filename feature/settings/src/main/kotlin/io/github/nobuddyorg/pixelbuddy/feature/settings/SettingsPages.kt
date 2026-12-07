@@ -50,6 +50,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.CalendarSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockStyle
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Corners
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
@@ -79,6 +80,8 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.HomeBackground
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelClock
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.clipRound
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import java.time.LocalTime
 import java.time.ZoneId
@@ -244,6 +247,14 @@ internal fun ClockPage(
         text = { stringResource(if (it == SymbolStyle.Pixel) R.string.symbols_pixel else R.string.symbols_smooth) },
         onSelect = { symbols -> update.appearance { it.copy(symbols = symbols) } },
     )
+    ChoiceRow(
+        label = stringResource(R.string.corners),
+        options = Corners.entries,
+        selected = appearance.corners,
+        text = { stringResource(if (it == Corners.Square) R.string.corners_square else R.string.corners_round) },
+        onSelect = { corners -> update.appearance { it.copy(corners = corners) } },
+    )
+    BasicText(stringResource(R.string.corners_summary), style = MutedStyle)
     ListRow(
         title = stringResource(R.string.clock_format),
         subtitle = clockFormatLabel(appearance.clockFormat, systemIs24Hour),
@@ -1079,7 +1090,8 @@ internal fun WallpaperPage(
             modifier =
                 Modifier
                     .size(width = 96.dp, height = 200.dp)
-                    .border(2.dp, PixelBuddyColors.TextMuted),
+                    .clipRound(PixelShapes.large)
+                    .border(2.dp, PixelBuddyColors.TextMuted, PixelShapes.large),
         )
         Column(Modifier.padding(start = 16.dp).widthIn(max = 240.dp)) {
             BasicText(stringResource(R.string.wallpaper_explain), style = MutedStyle)
@@ -1187,7 +1199,8 @@ private fun BackgroundSection(
         HomeBackground(
             Modifier
                 .size(width = 96.dp, height = 200.dp)
-                .border(2.dp, PixelBuddyColors.TextMuted)
+                .clipRound(PixelShapes.large)
+                .border(2.dp, PixelBuddyColors.TextMuted, PixelShapes.large)
                 .clearAndSetSemantics {},
         )
         Column(Modifier.padding(start = 16.dp).widthIn(max = 240.dp)) {

@@ -26,9 +26,11 @@ import io.github.nobuddyorg.pixelbuddy.core.data.world.WeekDay
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.DitheredSky
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSky
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyHabit
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyTime
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.clipRound
 
 /**
  * The pixel world's row on the main page (#101): "Off", or what of it is on, or that nothing is yet; while the sky
@@ -210,7 +212,13 @@ private fun WorldPreview(appearance: Appearance) {
             val scene =
                 SkyScene(time = time, clouds = false, nightSky = false, seed = 1, habit = habit, still = true)
             Column(Modifier.weight(1f)) {
-                Box(Modifier.fillMaxWidth().height(PreviewHeight).border(2.dp, MutedTextColor)) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(PreviewHeight)
+                        .clipRound(PixelShapes.large)
+                        .border(2.dp, MutedTextColor, PixelShapes.large),
+                ) {
                     DitheredSky(
                         modifier = Modifier.matchParentSize(),
                         colors = colors,

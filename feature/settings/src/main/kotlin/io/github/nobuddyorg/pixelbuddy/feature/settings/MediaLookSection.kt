@@ -17,7 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -34,6 +34,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.MediaGlyph
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MediaGlyphs
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.crispTextSizes
 import java.time.LocalDate
@@ -138,8 +139,8 @@ private fun MediaPreview(
     Box(
         Modifier
             .fillMaxWidth()
-            .border(2.dp, PixelBuddyColors.TextMuted)
-            .clipToBounds()
+            .clip(PixelShapes.large)
+            .border(2.dp, PixelBuddyColors.TextMuted, PixelShapes.large)
             .clearAndSetSemantics {},
     ) {
         HomeBackground(Modifier.matchParentSize())
@@ -153,9 +154,19 @@ private fun MediaPreview(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     // Marks the space the controls take, so the gaps above and below show.
-                    modifier = Modifier.fillMaxWidth().border(1.dp, PixelBuddyColors.TextMuted.copy(alpha = 0.4f)),
+                    modifier =
+                        Modifier.fillMaxWidth().border(
+                            1.dp,
+                            PixelBuddyColors.TextMuted.copy(alpha = 0.4f),
+                            PixelShapes.small,
+                        ),
                 ) {
-                    Box(Modifier.size(media.art.dp).background(ArtColour).border(2.dp, PixelBuddyColors.Shadow))
+                    Box(
+                        Modifier
+                            .size(media.art.dp)
+                            .background(ArtColour, PixelShapes.small)
+                            .border(2.dp, PixelBuddyColors.Shadow, PixelShapes.small),
+                    )
                     PixelBuddyTheme(mediaStyle) {
                         Column(Modifier.weight(1f)) {
                             BasicText(
@@ -185,7 +196,12 @@ private fun MediaPreview(
                         horizontalArrangement = Arrangement.spacedBy(look.iconGapDp.dp),
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
-                        Box(Modifier.size(look.iconDp.dp).background(AppColour).border(2.dp, PixelBuddyColors.Shadow))
+                        Box(
+                            Modifier
+                                .size(look.iconDp.dp)
+                                .background(AppColour, PixelShapes.small)
+                                .border(2.dp, PixelBuddyColors.Shadow, PixelShapes.small),
+                        )
                         BasicText(PREVIEW_APP, style = PixelText.body, maxLines = 1)
                     }
                 }

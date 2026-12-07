@@ -212,7 +212,7 @@ class AdvancedSettingsTest {
             )
         showRoute(SettingsPage.Clock)
 
-        compose.onNodeWithText("Exactly 81 dp (Advanced)").assertIsDisplayed()
+        compose.onNodeWithText("Exactly 81 dp (Advanced)").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Exactly 60 dp (Advanced)").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Exactly 14 sp (Advanced)").performScrollTo().assertIsDisplayed()
         // Brought into range, as home draws it.

@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -49,7 +50,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.hardShadow
 
 /** Something the user picked in an app's long-press menu. */
 sealed interface AppAction {
@@ -183,7 +186,7 @@ internal fun AppMenu(
         Column(
             modifier =
                 Modifier
-                    .pixelPanel()
+                    .pixelPanel(PixelShapes.large)
                     .semantics { paneTitle = app.label }
                     .widthIn(min = 220.dp)
                     .width(IntrinsicSize.Max)
@@ -380,14 +383,15 @@ internal fun MenuDivider() {
 internal val ShadowOffset = 4.dp
 internal val MenuBackground = Color(0xFF0D0F24)
 
-/** The menu's look: dark, a light pixel frame and a hard shadow at its bottom right, also for focus mode's (#95). */
-internal fun Modifier.pixelPanel(): Modifier =
+/**
+ * The menu's look: dark, a light frame and a hard shadow at its bottom right, also for focus mode's (#95), all in
+ * [shape] (see [PixelShapes.large]).
+ */
+internal fun Modifier.pixelPanel(shape: Shape): Modifier =
     padding(end = ShadowOffset, bottom = ShadowOffset)
-        .drawBehind {
-            val offset = ShadowOffset.toPx()
-            drawRect(PixelBuddyColors.Shadow, topLeft = Offset(offset, offset), size = size)
-        }.background(MenuBackground)
-        .border(3.dp, PixelBuddyColors.Text)
+        .hardShadow(shape, PixelBuddyColors.Shadow, ShadowOffset)
+        .background(MenuBackground, shape)
+        .border(3.dp, PixelBuddyColors.Text, shape)
 
 /** Below the anchor if it fits, otherwise above it; always inside the window. */
 internal object BelowOrAboveAnchor : PopupPositionProvider {

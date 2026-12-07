@@ -36,6 +36,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.usage.LimitState
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.states
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.todayTicks
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import java.time.Duration
 
@@ -181,12 +182,7 @@ internal fun LimitDialog(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 32.dp)
-                    .padding(end = ShadowOffset, bottom = ShadowOffset)
-                    .drawBehind {
-                        val offset = ShadowOffset.toPx()
-                        drawRect(PixelBuddyColors.Shadow, topLeft = Offset(offset, offset), size = size)
-                    }.background(MenuBackground)
-                    .border(3.dp, PixelBuddyColors.Text)
+                    .pixelPanel(PixelShapes.large)
                     .semantics { paneTitle = title }
                     .padding(vertical = 8.dp),
         ) {

@@ -15,7 +15,10 @@ enum class RetroLevel {
     /** Pixel clock, symbols and icons, the rest smooth: the phone's font, no scanlines, the background picture as it is. */
     Mixed,
 
-    /** Nothing retro: the phone's font, a slim clock, smooth symbols, the original icons, smooth gradients, a still sky, no pet. */
+    /**
+     * Nothing retro: the phone's font, a slim clock, smooth symbols, round corners, the original icons, smooth
+     * gradients, a still sky, no pet.
+     */
     Clean,
     ;
 
@@ -35,6 +38,7 @@ enum class RetroLevel {
                 font = if (this == Retro) AppFont.Pixel else AppFont.Phone,
                 clockStyle = if (keepsPixels) ClockStyle.Pixel else ClockStyle.Slim,
                 symbols = if (keepsPixels) SymbolStyle.Pixel else SymbolStyle.Smooth,
+                corners = if (keepsPixels) Corners.Square else Corners.Round,
                 dithering = keepsPixels,
                 // Retro leaves the scanlines as they are: an extra, off on a new phone.
                 scanlines = if (this == Retro) appearance.scanlines else false,

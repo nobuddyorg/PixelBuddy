@@ -25,6 +25,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -52,6 +53,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.MediaLook
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MediaGlyph
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MediaGlyphs
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -130,7 +132,7 @@ internal fun MediaRow(
                     it,
                     contentDescription = null,
                     filterQuality = FilterQuality.None,
-                    modifier = Modifier.size(artSize).testTag(MEDIA_ART_TAG),
+                    modifier = Modifier.size(artSize).clip(PixelShapes.small).testTag(MEDIA_ART_TAG),
                 )
             }
         }

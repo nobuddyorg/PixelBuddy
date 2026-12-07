@@ -21,6 +21,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.usage.PhoneUse
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.startOfDay
 import io.github.nobuddyorg.pixelbuddy.core.data.world.WorldState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import java.time.Duration
 import java.time.ZoneId
@@ -119,7 +120,7 @@ internal fun YourDayDialog(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 32.dp)
-                    .pixelPanel()
+                    .pixelPanel(PixelShapes.large)
                     .semantics { paneTitle = title }
                     // With the largest font and display size it may not fit: it scrolls, nothing is cut off.
                     .verticalScroll(rememberScrollState())

@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import kotlin.math.max
 
@@ -175,7 +176,7 @@ internal fun CartridgePickerContent(
     val text = PixelBuddyTheme.style.text
     Column(
         modifier
-            .pixelPanel()
+            .pixelPanel(PixelShapes.large)
             .semantics { paneTitle = title }
             .widthIn(min = 220.dp)
             .width(IntrinsicSize.Max)

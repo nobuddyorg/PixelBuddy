@@ -41,6 +41,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 
 /** The list order after moving the entry at [from] one place [by] (−1 up, +1 down), clamped to the list. */
@@ -104,7 +105,10 @@ internal fun ReorderFavorites(
                         .graphicsLayer { translationY = if (lifted) offset.floatValue else 0f }
                         .then(
                             if (lifted) {
-                                Modifier.background(PixelBuddyTheme.style.accent.copy(alpha = LIFTED_ALPHA))
+                                Modifier.background(
+                                    PixelBuddyTheme.style.accent.copy(alpha = LIFTED_ALPHA),
+                                    PixelShapes.small,
+                                )
                             } else {
                                 Modifier
                             },

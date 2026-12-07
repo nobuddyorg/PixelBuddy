@@ -27,8 +27,8 @@ fun PixelSymbol(
     Box(
         modifier
             .size(size)
-            .background(PixelBuddyColors.Navy)
-            .border(2.dp, accent)
+            .background(PixelBuddyColors.Navy, PixelShapes.small)
+            .border(2.dp, accent, PixelShapes.small)
             .drawBehind {
                 val cell = this.size.width / (rows.size + 4)
                 rows.forEachIndexed { y, row ->

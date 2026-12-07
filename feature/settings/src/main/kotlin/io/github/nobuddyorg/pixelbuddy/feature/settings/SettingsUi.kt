@@ -36,6 +36,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.ThemeFont
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -257,7 +259,7 @@ internal fun <T> SwatchRow(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     swatch: @Composable (T) -> Unit = { option ->
-        Box(Modifier.size(32.dp).background(color(option)))
+        Box(Modifier.size(32.dp).background(color(option), PixelShapes.small))
     },
 ) {
     // In more lines when they don't fit in one, like the text colours (#110).
@@ -277,7 +279,7 @@ internal fun <T> SwatchRow(
                         .widthIn(min = 48.dp)
                         .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(option) })
                         .semantics { contentDescription = description }
-                        .border(2.dp, if (isSelected) TextColor else Color.Transparent)
+                        .border(2.dp, if (isSelected) TextColor else Color.Transparent, PixelShapes.small)
                         .padding(6.dp),
             ) { swatch(option) }
         }
@@ -310,7 +312,7 @@ internal fun <T> ChoiceRow(
                             .heightIn(min = 48.dp)
                             .widthIn(min = 48.dp)
                             .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(option) })
-                            .border(2.dp, color)
+                            .border(2.dp, color, PixelShapes.small)
                             .padding(horizontal = 12.dp),
                 ) {
                     BasicText(text(option), style = BodyStyle.copy(color = if (isSelected) color else TextColor))
@@ -355,6 +357,7 @@ internal fun PixelSliderBar(
 ) {
     val change by rememberUpdatedState(onChange)
     val steps = range.last - range.first
+    val round = PixelBuddyTheme.style.roundCorners
     Box(
         modifier =
             modifier
@@ -386,10 +389,24 @@ internal fun PixelSliderBar(
                     val block = 4.dp.toPx()
                     val top = (size.height - block * 2) / 2
                     val share = if (steps == 0) 1f else (value - range.first).toFloat() / steps
-                    drawRect(MutedTextColor.copy(alpha = 0.4f), Offset(0f, top), Size(size.width, block * 2))
-                    drawRect(filled, Offset(0f, top), Size(size.width * share, block * 2))
-                    val thumb = (size.width - block * 3) * share
-                    drawRect(TextColor, Offset(thumb, top - block), Size(block * 3, block * 4))
+                    if (round) {
+                        // A pill of a track and a round thumb, like the phone's own sliders.
+                        val radius = CornerRadius(block)
+                        drawRoundRect(
+                            MutedTextColor.copy(alpha = 0.4f),
+                            Offset(0f, top),
+                            Size(size.width, block * 2),
+                            radius,
+                        )
+                        drawRoundRect(filled, Offset(0f, top), Size(size.width * share, block * 2), radius)
+                        val thumb = (size.width - block * 4) * share
+                        drawCircle(TextColor, block * 2, Offset(thumb + block * 2, top + block))
+                    } else {
+                        drawRect(MutedTextColor.copy(alpha = 0.4f), Offset(0f, top), Size(size.width, block * 2))
+                        drawRect(filled, Offset(0f, top), Size(size.width * share, block * 2))
+                        val thumb = (size.width - block * 3) * share
+                        drawRect(TextColor, Offset(thumb, top - block), Size(block * 3, block * 4))
+                    }
                 },
     )
 }
@@ -480,8 +497,8 @@ internal fun ConfirmDialog(
                     .padding(32.dp)
                     // A tap on the question itself, e.g. while reading it, isn't a tap outside.
                     .pointerInput(Unit) { detectTapGestures {} }
-                    .background(PixelBuddyColors.Navy)
-                    .border(3.dp, TextColor)
+                    .background(PixelBuddyColors.Navy, PixelShapes.large)
+                    .border(3.dp, TextColor, PixelShapes.large)
                     .verticalScroll(rememberScrollState())
                     .padding(24.dp)
                     .semantics { paneTitle = title },

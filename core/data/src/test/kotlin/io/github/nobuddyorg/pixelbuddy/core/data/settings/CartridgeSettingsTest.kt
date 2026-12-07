@@ -22,6 +22,7 @@ class CartridgeSettingsTest {
             "clockFormat",
             "clockStyle",
             "symbols",
+            "corners",
             "font",
             "clockShadow",
             "clockPosition",

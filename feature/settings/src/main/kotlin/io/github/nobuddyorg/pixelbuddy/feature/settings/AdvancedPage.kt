@@ -18,7 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -34,6 +34,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.HomeBackground
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelClock
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.crispClockHeights
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.crispTextSizes
@@ -239,9 +240,9 @@ private fun ColourChoice(
             onSelect = onSelect,
             swatch = { option ->
                 if (option == null) {
-                    Box(Modifier.size(32.dp).border(4.dp, likeText))
+                    Box(Modifier.size(32.dp).border(4.dp, likeText, PixelShapes.small))
                 } else {
-                    Box(Modifier.size(32.dp).background(Color(option.argb)))
+                    Box(Modifier.size(32.dp).background(Color(option.argb), PixelShapes.small))
                 }
             },
         )
@@ -275,8 +276,8 @@ private fun AdvancedPreview(
         Modifier
             .fillMaxWidth()
             .height(PreviewHeight)
-            .border(2.dp, PixelBuddyColors.TextMuted)
-            .clipToBounds()
+            .clip(PixelShapes.large)
+            .border(2.dp, PixelBuddyColors.TextMuted, PixelShapes.large)
             // Only a picture: TalkBack reads the values in the rows below.
             .clearAndSetSemantics {},
     ) {
@@ -321,8 +322,8 @@ private fun AdvancedPreview(
                         Box(
                             Modifier
                                 .size(look.iconDp.dp)
-                                .background(plate)
-                                .border(2.dp, PixelBuddyColors.Shadow),
+                                .background(plate, PixelShapes.small)
+                                .border(2.dp, PixelBuddyColors.Shadow, PixelShapes.small),
                         )
                         BasicText(name, style = PixelText.body, maxLines = 1)
                     }

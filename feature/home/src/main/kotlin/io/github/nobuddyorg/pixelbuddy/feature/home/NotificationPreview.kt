@@ -24,6 +24,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 
 /** What the user does with a notification on home (#24). */
@@ -51,9 +52,9 @@ sealed interface NotificationAction {
 internal fun NotificationDot(modifier: Modifier = Modifier) {
     Box(
         contentAlignment = Alignment.Center,
-        modifier = modifier.size(DotFrame).background(PixelBuddyColors.Shadow),
+        modifier = modifier.size(DotFrame).background(PixelBuddyColors.Shadow, PixelShapes.dot),
     ) {
-        Box(Modifier.size(DotSize).background(PixelBuddyTheme.style.accent))
+        Box(Modifier.size(DotSize).background(PixelBuddyTheme.style.accent, PixelShapes.dot))
     }
 }
 

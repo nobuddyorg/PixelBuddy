@@ -75,7 +75,9 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetSprites
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelPet
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.hardShadow
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.petPixel
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberMotionAllowed
 import kotlinx.coroutines.delay
@@ -459,7 +461,7 @@ internal fun PetMenuContent(
 ) {
     Column(
         modifier
-            .pixelPanel()
+            .pixelPanel(PixelShapes.large)
             .semantics { paneTitle = title }
             .widthIn(min = 220.dp)
             .width(IntrinsicSize.Max)
@@ -556,6 +558,7 @@ private fun PetBubble(
     /** An angry word instead of a hello: in the HP bar's red, like a comic's shout. */
     shout: Boolean = false,
 ) {
+    val shape = PixelShapes.small
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -563,16 +566,16 @@ private fun PetBubble(
             modifier
                 // Only for tests to find; TalkBack reads the pet itself.
                 .clearAndSetSemantics { testTag = PET_BUBBLE }
+                .hardShadow(shape, PixelBuddyColors.Shadow, BubbleStep)
                 .drawBehind {
                     val step = BubbleStep.toPx()
-                    drawRect(PixelBuddyColors.Shadow, topLeft = Offset(step, step), size = size)
                     // A stepped point down towards the pet's head, mirrored with the bubble.
                     val x = if (pointRight) size.width - BubblePoint.toPx() - 2 * step else BubblePoint.toPx()
                     val tip = if (pointRight) x + step else x
                     drawRect(PixelBuddyColors.Text, Offset(x, size.height), Size(2 * step, step))
                     drawRect(PixelBuddyColors.Text, Offset(tip, size.height + step), Size(step, step))
-                }.background(PixelBuddyColors.Navy)
-                .border(BubbleStep, PixelBuddyColors.Text)
+                }.background(PixelBuddyColors.Navy, shape)
+                .border(BubbleStep, PixelBuddyColors.Text, shape)
                 .padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
         if (heart) PixelHeart(PixelBuddyTheme.style.accent)
