@@ -38,6 +38,17 @@ class HeaderFormatTest {
         assertEquals("58 %", HeaderFormat.percent(58, Locale.GERMANY).replace(' ', ' '))
     }
 
+    @Test
+    fun `spaces in the percentage are narrow, the text stays the same`() {
+        val german = HeaderFormat.percent(51, Locale.GERMANY)
+        val narrow = HeaderFormat.narrowSpaces(german)
+
+        assertEquals(german, narrow.text)
+        val space = german.indexOfFirst { it.isWhitespace() }
+        assertEquals(listOf(space), narrow.spanStyles.map { it.start })
+        assertEquals(0, HeaderFormat.narrowSpaces("51%").spanStyles.size)
+    }
+
     private fun battery(
         level: Int,
         scale: Int = 100,

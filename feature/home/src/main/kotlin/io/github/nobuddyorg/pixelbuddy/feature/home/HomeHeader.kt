@@ -163,7 +163,7 @@ private fun BatteryIndicator(
     ) {
         HpBar(battery)
         BasicText(
-            percent,
+            HeaderFormat.narrowSpaces(percent),
             style =
                 if (battery.isLow) {
                     style.copy(

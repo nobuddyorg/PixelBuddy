@@ -2,6 +2,11 @@ package io.github.nobuddyorg.pixelbuddy.feature.home
 
 import android.content.Intent
 import android.os.BatteryManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.em
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
 import java.text.NumberFormat
 import java.time.LocalDate
@@ -34,6 +39,23 @@ object HeaderFormat {
         level: Int,
         locale: Locale,
     ): String = NumberFormat.getPercentInstance(locale).format(level / 100.0)
+
+    /**
+     * [text] with its spaces narrow, a third of a letter: "51 %" in German puts a space before the sign, a whole
+     * letter wide in the pixel font, which looks like a gap.
+     */
+    fun narrowSpaces(text: String): AnnotatedString =
+        buildAnnotatedString {
+            text.forEach { c ->
+                if (c.isWhitespace()) {
+                    withStyle(SpanStyle(fontSize = NARROW_SPACE.em)) { append(c) }
+                } else {
+                    append(c)
+                }
+            }
+        }
+
+    private const val NARROW_SPACE = 0.35f
 
     /** Maps the sticky `ACTION_BATTERY_CHANGED` broadcast; null if it carries no level. */
     fun battery(intent: Intent?): BatteryState? {
