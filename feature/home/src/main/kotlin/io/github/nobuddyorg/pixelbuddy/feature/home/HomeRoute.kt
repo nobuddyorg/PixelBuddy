@@ -548,7 +548,19 @@ fun HomeRoute(
                     onlyWhileTouched = appearance.railOnlyWhileTouched,
                     onlyLettersWithApps = appearance.railOnlyLettersWithApps,
                 ),
-            layout = look.layout(),
+            // A space below the media controls under 0 pulls the favorites up to them, while they show.
+            layout =
+                look.layout().pulledUp(
+                    (
+                        if (nowPlaying !=
+                            null
+                        ) {
+                            -notificationSettings.mediaLook.gapBottom
+                        } else {
+                            0
+                        }
+                    ).dp,
+                ),
             favoriteLabels = appearance.favoriteLabels,
             marks =
                 AppMarks(

@@ -21,7 +21,26 @@ data class HomeLayout(
     val headerTop: Dp = HomeLook.HEADER_TOP_DP.dp,
     /** Below the header, above the favorites. */
     val headerBottom: Dp = HomeLook.HEADER_BOTTOM_DP.dp,
-)
+    /** At the top of the lists, inside them: rows scroll through it. */
+    val listTop: Dp = LIST_TOP,
+) {
+    /**
+     * Up to [by] less space between the header and the lists: from [headerBottom] first, then from [listTop]. For a
+     * negative space below the media controls (MediaLook.GAP_BOTTOM_DP), which pulls the favorites up to them.
+     */
+    fun pulledUp(by: Dp): HomeLayout {
+        if (by <= 0.dp) return this
+        val fromHeader = by.coerceAtMost(headerBottom)
+        return copy(
+            headerBottom = headerBottom - fromHeader,
+            listTop = (listTop - (by - fromHeader)).coerceAtLeast(0.dp),
+        )
+    }
+
+    companion object {
+        val LIST_TOP: Dp = 8.dp
+    }
+}
 
 /** Home's spacing as [this] look has it. */
 fun HomeLook.layout(): HomeLayout =

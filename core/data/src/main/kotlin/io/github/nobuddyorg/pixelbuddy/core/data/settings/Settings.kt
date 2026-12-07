@@ -890,7 +890,10 @@ data class MediaLook(
     val textSp: Int? = null,
     /** Space between the lines above and the media controls. */
     val gapTopDp: Int? = null,
-    /** Space below the media controls, before what follows (the hints, the favorites). */
+    /**
+     * Space below the media controls, before what follows (the hints, the favorites). Below 0 it pulls what follows up
+     * into the space under the whole header and above the favorites, only while the controls show.
+     */
     val gapBottomDp: Int? = null,
 ) {
     val art: Int get() = artDp.within(ART_DP) ?: DEFAULT_ART_DP
@@ -914,7 +917,12 @@ data class MediaLook(
         val TEXT_SP: IntRange = AdvancedLook.INFO_SP
         val GAP_TOP_DP: IntRange = 0..64
         const val DEFAULT_GAP_TOP_DP: Int = 12
-        val GAP_BOTTOM_DP: IntRange = 0..64
+
+        /**
+         * Down to -24: the space above the favorites (16 dp by default) and the list's own 8 dp at the top, so the first
+         * favorite can come right under the controls without covering them.
+         */
+        val GAP_BOTTOM_DP: IntRange = -24..64
         const val DEFAULT_GAP_BOTTOM_DP: Int = 0
     }
 }

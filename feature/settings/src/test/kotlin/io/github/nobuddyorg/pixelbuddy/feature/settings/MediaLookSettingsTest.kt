@@ -107,6 +107,12 @@ class MediaLookSettingsTest {
         assertEquals(0, media.gapTopDp)
         tap("Title and artist: more")
         assertEquals(true, (media.textSp ?: 0) > 14)
+        // Under 0: the favorites come up closer.
+        compose
+            .onNodeWithContentDescription("Space below")
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(-500f) }
+        assertEquals(MediaLook.GAP_BOTTOM_DP.first, media.gapBottomDp)
     }
 
     @Test

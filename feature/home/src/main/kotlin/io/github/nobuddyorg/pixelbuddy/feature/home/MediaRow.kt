@@ -107,7 +107,8 @@ internal fun MediaRow(
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(top = look.gapTop.dp, bottom = look.gapBottom.dp)
+                // A space below 0 is taken from below the header instead (HomeLayout.pulledUp).
+                .padding(top = look.gapTop.dp, bottom = look.gapBottom.coerceAtLeast(0).dp)
                 // Outside the layer: the touch area stays put while the row moves with the finger.
                 .swipeAside(offset, scope) { hide() }
                 .then(

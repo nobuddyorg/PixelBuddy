@@ -37,6 +37,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.media.NowPlaying
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AdvancedLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.HomeLook
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.MediaLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TextColour
@@ -95,6 +96,7 @@ class HomeAdvancedTest {
         clockHeight: Dp = 72.dp,
         is24Hour: Boolean = true,
         nowPlaying: NowPlaying? = null,
+        mediaLook: MediaLook = MediaLook(),
     ) = compose.setContent {
         PixelBuddyTheme(style) {
             HomeScreen(
@@ -112,7 +114,7 @@ class HomeAdvancedTest {
                             {},
                             clockHeight = clockHeight,
                         )
-                        nowPlaying?.let { MediaRow(it, null, {}, {}) }
+                        nowPlaying?.let { MediaRow(it, null, {}, {}, look = mediaLook) }
                     }
                 },
                 icon = { app -> AppIcon(app, icons, IconPreset.Default.style, size = iconSize) },
@@ -333,6 +335,36 @@ class HomeAdvancedTest {
             }
         }
 
+    @Test
+    fun `a space below the media controls under 0 brings the favorites right up to them`() {
+        val look = MediaLook(gapBottomDp = MediaLook.GAP_BOTTOM_DP.first)
+        show(HomeLayout().pulledUp(-look.gapBottom.dp), nowPlaying = playing, mediaLook = look)
+
+        // Only half the row gap is left, inside the first row's touch target: no space below the header, none in the list.
+        val controls = bounds(compose.onNodeWithContentDescription("Pause"))
+        assertDp(0.dp, row("Maps").top - controls.bottom, "below the media controls")
+    }
+
+    @Test
+    fun `a space below the media controls under 0 takes from below the header first, then from the list`() {
+        assertEquals(HomeLayout(), HomeLayout().pulledUp(0.dp))
+        assertEquals(HomeLayout(headerBottom = 6.dp), HomeLayout().pulledUp(10.dp))
+        assertEquals(HomeLayout(headerBottom = 0.dp, listTop = 2.dp), HomeLayout().pulledUp(22.dp))
+        assertEquals(HomeLayout(headerBottom = 0.dp, listTop = 0.dp), HomeLayout().pulledUp(40.dp))
+        assertEquals(HomeLayout(headerBottom = 16.dp), HomeLayout(headerBottom = 40.dp).pulledUp(24.dp))
+    }
+
+    private val playing =
+        NowPlaying(
+            packageName = "org.example.music",
+            title = "Chiptune Sunrise",
+            artist = "The Pixels",
+            playing = true,
+            canSkipPrevious = true,
+            canSkipNext = true,
+            art = null,
+        )
+
     // Screenshots
 
     private fun showAdvanced() {
@@ -355,16 +387,7 @@ class HomeAdvancedTest {
             iconSize = 56.dp,
             clockHeight = 88.dp,
             is24Hour = false,
-            nowPlaying =
-                NowPlaying(
-                    packageName = "org.example.music",
-                    title = "Chiptune Sunrise",
-                    artist = "The Pixels",
-                    playing = true,
-                    canSkipPrevious = true,
-                    canSkipNext = true,
-                    art = null,
-                ),
+            nowPlaying = playing,
         )
     }
 
@@ -379,6 +402,13 @@ class HomeAdvancedTest {
     fun `screenshot home with exact values in German`() {
         showAdvanced()
         compose.onRoot().captureRoboImage("HomeScreen_advanced_de.png")
+    }
+
+    @Test
+    fun `screenshot home with the favorites pulled up to the media controls`() {
+        val look = MediaLook(gapBottomDp = MediaLook.GAP_BOTTOM_DP.first)
+        show(HomeLayout().pulledUp(-look.gapBottom.dp), nowPlaying = playing, mediaLook = look)
+        compose.onRoot().captureRoboImage("HomeScreen_media_pulled_up.png")
     }
 
     @Test

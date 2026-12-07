@@ -775,6 +775,7 @@ fun HomeScreen(
                                 rows = rows,
                                 state = allApps,
                                 sideMargin = layout.sideMargin,
+                                listTop = layout.listTop,
                                 entry = { rowId, app -> entry(rowId, app, emptyList(), false) },
                                 group = groupRow,
                                 modifier = Modifier.weight(1f),
@@ -791,6 +792,7 @@ fun HomeScreen(
                             Favorites(
                                 home = home,
                                 sideMargin = layout.sideMargin,
+                                listTop = layout.listTop,
                                 lastApp = lastApp?.takeIf { last -> home.favorites.none { it.key == last.key } },
                                 lastAppOnTop = lastAppOnTop,
                                 swipes = { swipes },
@@ -930,10 +932,11 @@ private fun AllApps(
     entry: @Composable (rowId: String, app: LauncherApp) -> Unit,
     group: @Composable (ListRow.Group) -> Unit,
     modifier: Modifier = Modifier,
+    listTop: Dp = HomeLayout.LIST_TOP,
 ) {
     LazyColumn(
         state = state,
-        contentPadding = PaddingValues(start = sideMargin, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        contentPadding = PaddingValues(start = sideMargin, end = 8.dp, top = listTop, bottom = 8.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
         appList(rows, entry, group)
@@ -945,6 +948,7 @@ private fun AllApps(
 private fun Favorites(
     home: HomeApps,
     sideMargin: Dp,
+    listTop: Dp,
     swipes: () -> VerticalSwipes,
     entry: @Composable (rowId: String, app: LauncherApp) -> Unit,
     modifier: Modifier = Modifier,
@@ -956,7 +960,7 @@ private fun Favorites(
 ) {
     val overscroll = rememberOverscrollSwipes(swipes)
     LazyColumn(
-        contentPadding = PaddingValues(start = sideMargin, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        contentPadding = PaddingValues(start = sideMargin, end = 8.dp, top = listTop, bottom = 8.dp),
         modifier = modifier.fillMaxWidth().nestedScroll(overscroll),
     ) {
         if (widget != null && !widgetBelow) item(key = "widget") { widget() }

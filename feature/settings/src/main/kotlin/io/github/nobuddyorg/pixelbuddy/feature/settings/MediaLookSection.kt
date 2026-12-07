@@ -189,7 +189,8 @@ private fun MediaPreview(
                         }
                     }
                 }
-                Spacer(Modifier.height(media.gapBottom.dp + look.headerBottomDp.dp))
+                // A space below 0 takes from the space above the favorites (and home's lists' own 8 dp at the top).
+                Spacer(Modifier.height((media.gapBottom.dp + look.headerBottomDp.dp).coerceAtLeast(0.dp)))
                 PixelBuddyTheme(style.copy(textScale = look.textScale)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

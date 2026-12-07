@@ -408,6 +408,14 @@ class MediaRowTest {
         assertAbout(20.dp, cover.top - row.top)
     }
 
+    @Test
+    fun `a space below under 0 leaves none below the row itself`() {
+        show(art = art(), look = MediaLook(artDp = 64, gapTopDp = 20, gapBottomDp = -16))
+
+        val row = compose.onNodeWithTag(ROW).getBoundsInRoot()
+        assertAbout(64.dp + 20.dp, row.bottom - row.top)
+    }
+
     /** Within a screen pixel: bounds are whole pixels. */
     private fun assertAbout(
         expected: Dp,

@@ -44,6 +44,13 @@ class MediaLookTest {
     }
 
     @Test
+    fun `the space below can go under 0, as far as the space above the favorites and the list's top`() {
+        assertEquals(-24, MediaLook.GAP_BOTTOM_DP.first)
+        assertEquals(-10, MediaLook(gapBottomDp = -10).gapBottom)
+        assertEquals(MediaLook.GAP_BOTTOM_DP.first, MediaLook(gapBottomDp = -500).gapBottom)
+    }
+
+    @Test
     fun `stored settings without them read as automatic, and set ones survive a round trip`() {
         val json = Json { ignoreUnknownKeys = true }
         assertEquals(
