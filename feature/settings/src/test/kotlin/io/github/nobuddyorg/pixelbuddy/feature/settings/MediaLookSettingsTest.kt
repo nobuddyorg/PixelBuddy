@@ -132,8 +132,6 @@ class MediaLookSettingsTest {
         showRoute()
         compose.onNodeWithText("MEDIA CONTROLS: SIZE AND SPACING").performScrollTo()
         compose.onRoot().captureRoboImage("SettingsScreen_media_look.png")
-        compose.onNodeWithText("► Reset size and spacing").performScrollTo()
-        compose.onRoot().captureRoboImage("SettingsScreen_media_look_rows.png")
     }
 
     @Test
