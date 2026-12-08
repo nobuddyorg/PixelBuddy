@@ -337,3 +337,6 @@ CartridgeLook.appearance: Appearance?
 CartridgeLook.media: MediaLook?
 AdvancedLook.cartridgeGapTopDp: Int?
 AdvancedLook.cartridgeGapBottomDp: Int?
+Gestures.tripleTap: GestureAction
+Gestures.tripleTapApp: AppKey?
+GestureAction.Cartridges

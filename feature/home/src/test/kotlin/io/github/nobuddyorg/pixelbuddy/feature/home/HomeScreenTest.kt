@@ -271,6 +271,7 @@ class HomeScreenTest {
         onSwipeDown: () -> Boolean = { false },
         gestures: Gestures = Gestures(),
         onLock: () -> Unit = {},
+        onCartridges: () -> Unit = {},
         onMissingApp: (AppKey?) -> Unit = {},
         shortcuts: suspend (LauncherApp) -> AppShortcuts = { AppShortcuts.None },
         notifications: List<AppNotification> = emptyList(),
@@ -308,6 +309,7 @@ class HomeScreenTest {
                     gestures = gestures,
                     onOpenNotifications = onSwipeDown,
                     onLock = onLock,
+                    onCartridges = onCartridges,
                     onMissingApp = onMissingApp,
                     header = {
                         Column {
@@ -489,6 +491,63 @@ class HomeScreenTest {
 
         assertEquals(1, locked)
         assertEquals(0, settingsOpened)
+    }
+
+    /** Three taps, each well within the double-tap timeout of the one before. */
+    private fun tripleTap() =
+        compose.onRoot().performTouchInput {
+            click()
+            advanceEventTime(100)
+            click()
+            advanceEventTime(100)
+            click()
+        }
+
+    @Test
+    fun `a triple tap set to switch cartridges lists them, a double tap still does its own`() {
+        var listed = 0
+        var locked = 0
+        show(
+            apps = emptyList(),
+            onLock = { locked++ },
+            onCartridges = { listed++ },
+            gestures = Gestures(doubleTap = GestureAction.Lock, tripleTap = GestureAction.Cartridges),
+        )
+
+        tripleTap()
+        compose.waitForIdle()
+        assertEquals(1, listed)
+        assertEquals(0, locked)
+
+        // Two taps: once no third comes, the double tap's.
+        compose.onRoot().performTouchInput { doubleClick() }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        assertEquals(1, listed)
+        assertEquals(1, locked)
+    }
+
+    @Test
+    fun `with a triple tap a long press and a tap on the sky still do theirs`() {
+        var settingsOpened = 0
+        var listed = 0
+        show(
+            apps = emptyList(),
+            onOpenSettings = { settingsOpened++ },
+            onCartridges = { listed++ },
+            gestures = Gestures(tripleTap = GestureAction.Cartridges),
+        )
+
+        compose.onRoot().performTouchInput { longClick() }
+        assertEquals(1, settingsOpened)
+        // Without a double tap two taps are just a tap, and nothing is listed.
+        compose.onRoot().performTouchInput { doubleClick() }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        assertEquals(0, listed)
+        tripleTap()
+        compose.waitForIdle()
+        assertEquals(1, listed)
     }
 
     @Test

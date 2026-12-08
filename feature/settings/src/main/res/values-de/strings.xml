@@ -618,6 +618,7 @@
     <string name="gesture_notifications">Benachrichtigungen</string>
     <string name="gesture_settings">Einstellungen</string>
     <string name="gesture_lock">Bildschirm sperren</string>
+    <string name="gesture_cartridges">Kassette wechseln</string>
     <string name="gesture_app">App öffnen</string>
     <string name="gesture_app_named">%1$s öffnen</string>
     <string name="gesture_app_missing">App öffnen · App fehlt</string>
@@ -682,6 +683,7 @@
     <string name="access_dialog_agree">Zustimmen und Einstellungen öffnen</string>
     <string name="access_dialog_decline">Nein, danke</string>
     <string name="gesture_double_tap">Doppelt auf freie Fläche tippen</string>
+    <string name="gesture_triple_tap">Dreimal auf freie Fläche tippen</string>
     <string name="search_vibration">Beim Öffnen der Suche vibrieren</string>
     <string name="search_vibration_summary">Ein kurzes Klicken, sobald das Wischen nach oben weit genug ist</string>
     <string name="search_vibration_unused">Nur, wenn Wischen nach oben die Suche öffnet</string>

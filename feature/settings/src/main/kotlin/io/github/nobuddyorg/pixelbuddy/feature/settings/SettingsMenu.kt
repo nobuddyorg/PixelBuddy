@@ -258,6 +258,7 @@ internal val SettingsMenu: List<SettingsEntry> =
                     R.string.gesture_swipe_left,
                     R.string.gesture_swipe_right,
                     R.string.gesture_double_tap,
+                    R.string.gesture_triple_tap,
                     R.string.gesture_long_press,
                     R.string.search_vibration,
                     R.string.lock_service_title,

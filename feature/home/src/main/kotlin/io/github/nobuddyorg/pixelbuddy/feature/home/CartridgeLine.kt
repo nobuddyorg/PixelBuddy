@@ -38,8 +38,13 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
@@ -147,9 +152,9 @@ internal fun CartridgeLine(
 }
 
 /**
- * The cartridges to put in (#102), in the look of an app's menu, below the slot or above it: each by its name, the
- * one in marked; then "Eject" while one is in and "Edit cartridges". Picking one closes it; so do Back and a tap
- * outside ([onDismiss]).
+ * The cartridges to put in (#102), in the look of an app's menu, below the slot or above it, or where [position]
+ * puts it: each by its name, the one in marked; then "Eject" while one is in and "Edit cartridges". Picking one closes
+ * it; so do Back and a tap outside ([onDismiss]).
  */
 @Composable
 internal fun CartridgePicker(
@@ -159,9 +164,10 @@ internal fun CartridgePicker(
     onEject: () -> Unit,
     onEdit: () -> Unit,
     onDismiss: () -> Unit,
+    position: PopupPositionProvider = BelowOrAboveAnchor,
 ) {
     Popup(
-        popupPositionProvider = BelowOrAboveAnchor,
+        popupPositionProvider = position,
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true),
     ) {
@@ -182,6 +188,20 @@ internal fun CartridgePicker(
             },
         )
     }
+}
+
+/** In the middle of the window: for the list a gesture opens, wherever home is (#102). */
+internal object CentredInWindow : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset =
+        IntOffset(
+            ((windowSize.width - popupContentSize.width) / 2).coerceAtLeast(0),
+            ((windowSize.height - popupContentSize.height) / 2).coerceAtLeast(0),
+        )
 }
 
 /** What [CartridgePicker] shows. Where it is taller than the screen, e.g. with the largest font, it scrolls. */

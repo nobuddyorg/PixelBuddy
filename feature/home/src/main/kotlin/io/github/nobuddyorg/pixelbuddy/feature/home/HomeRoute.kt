@@ -294,6 +294,8 @@ fun HomeRoute(
     val cartridges by settings.cartridges.collectAsStateWithLifecycle(initialValue = CartridgeSettings())
     val cartridgeChoices =
         remember(cartridges.list) { cartridges.cartridges.map { CartridgeChoice(it.id, it.label) } }
+    // The list a gesture opens (#102); Home closes it, like any other view.
+    var cartridgeList by remember(resetKey) { mutableStateOf(false) }
     if (cartridgeSlot != null) {
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         // Each time home shows, and once a focus has ended while it does (#95): what it held back of a cartridge goes
@@ -562,6 +564,16 @@ fun HomeRoute(
                     favoritesPaused = hides && shown.favorites.isEmpty() && home.favorites.isNotEmpty(),
                 ),
             onOpenNotifications = context::expandNotificationShade,
+            onCartridges = {
+                when {
+                    cartridgeSlot == null -> Unit
+
+                    // None yet: where they are made.
+                    cartridges.cartridges.isEmpty() -> onOpenSettingsAt(HomeSettingsPage.Cartridges)
+
+                    else -> cartridgeList = true
+                }
+            },
             onLock = {
                 if (screenLock?.lock() != true) {
                     Toast.makeText(context, R.string.home_lock_needs_service, Toast.LENGTH_LONG).show()
@@ -785,6 +797,17 @@ fun HomeRoute(
             petPlace = PetPlace.of(pet),
             onSkyTap = if (details != null) ({ dayOpen = true }) else null,
         )
+        if (cartridgeList && cartridgeSlot != null) {
+            CartridgePicker(
+                choices = cartridgeChoices,
+                loaded = cartridges.current?.id,
+                onInsert = { id -> scope.launch { cartridgeSlot.insert(id) } },
+                onEject = { scope.launch { cartridgeSlot.eject() } },
+                onEdit = { onOpenSettingsAt(HomeSettingsPage.Cartridges) },
+                onDismiss = { cartridgeList = false },
+                position = CentredInWindow,
+            )
+        }
         pausing?.let { launch ->
             LaunchPause(
                 app = launch.app,

@@ -124,7 +124,7 @@ class GesturesTest {
         assertEquals(key(Gesture.SwipeUp), gestures.app(Gesture.SwipeUp))
         assertEquals(GestureAction.Settings, gestures.action(Gesture.LongPress))
         assertNull(gestures.app(Gesture.LongPress))
-        assertEquals(6, gestures.appKeys.size)
+        assertEquals(Gesture.entries.size, gestures.appKeys.size)
     }
 
     @Test
@@ -148,6 +148,7 @@ class GesturesTest {
                 swipeLeft = GestureAction.Lock,
                 swipeRight = GestureAction.Settings,
                 doubleTap = GestureAction.Search,
+                tripleTap = GestureAction.Cartridges,
                 longPress = GestureAction.Nothing,
             )
 
@@ -158,6 +159,7 @@ class GesturesTest {
                 GestureAction.Lock,
                 GestureAction.Settings,
                 GestureAction.Search,
+                GestureAction.Cartridges,
                 GestureAction.Nothing,
             ),
             Gesture.entries.map(gestures::action),
@@ -172,6 +174,7 @@ class GesturesTest {
                 .with(Gesture.SwipeLeft, GestureAction.App, clock)
                 .with(Gesture.SwipeRight, GestureAction.App, clock)
                 .with(Gesture.DoubleTap, GestureAction.App, clock)
+                .with(Gesture.TripleTap, GestureAction.App, clock)
                 .with(Gesture.LongPress, GestureAction.App, clock)
 
         val after = gestures.without(setOf(clock))

@@ -1145,6 +1145,8 @@ data class Gestures(
     val longPress: GestureAction = GestureAction.Settings,
     /** Double tap on empty space (#16); off by default, so a single tap isn't delayed. */
     val doubleTap: GestureAction = GestureAction.Nothing,
+    /** Triple tap on empty space; off by default, so a double tap isn't delayed while home waits for a third. */
+    val tripleTap: GestureAction = GestureAction.Nothing,
     /** Sideways swipes on the favorites (#96); off by default, so sideways drags stay as they were. */
     val swipeLeft: GestureAction = GestureAction.Nothing,
     val swipeRight: GestureAction = GestureAction.Nothing,
@@ -1191,12 +1193,13 @@ data class Gestures(
     val swipeRightApp: AppKey? = null,
     val doubleTapApp: AppKey? = null,
     val longPressApp: AppKey? = null,
+    val tripleTapApp: AppKey? = null,
 ) {
     /** What the four swipes do. */
     private val swipes: List<GestureAction> get() = listOf(swipeUp, swipeDown, swipeLeft, swipeRight)
 
     /** What every gesture does, as used. */
-    private val used: List<GestureAction> get() = swipes + effectiveLongPress + doubleTap
+    private val used: List<GestureAction> get() = swipes + effectiveLongPress + doubleTap + tripleTap
 
     /** Whether a gesture locks the screen, which needs the lock service. */
     val usesLock: Boolean
@@ -1230,6 +1233,7 @@ data class Gestures(
             Gesture.SwipeLeft -> swipeLeft
             Gesture.SwipeRight -> swipeRight
             Gesture.DoubleTap -> doubleTap
+            Gesture.TripleTap -> tripleTap
             Gesture.LongPress -> effectiveLongPress
         }
 
@@ -1242,6 +1246,7 @@ data class Gestures(
             Gesture.SwipeLeft -> swipeLeftApp
             Gesture.SwipeRight -> swipeRightApp
             Gesture.DoubleTap -> doubleTapApp
+            Gesture.TripleTap -> tripleTapApp
             Gesture.LongPress -> longPressApp
         }
     }
@@ -1259,13 +1264,23 @@ data class Gestures(
             Gesture.SwipeLeft -> copy(swipeLeft = action, swipeLeftApp = key)
             Gesture.SwipeRight -> copy(swipeRight = action, swipeRightApp = key)
             Gesture.DoubleTap -> copy(doubleTap = action, doubleTapApp = key)
+            Gesture.TripleTap -> copy(tripleTap = action, tripleTapApp = key)
             Gesture.LongPress -> copy(longPress = action, longPressApp = key)
         }
     }
 
     /** Every app a gesture opens, e.g. to clean up after uninstalls. */
     val appKeys: Set<AppKey>
-        get() = setOfNotNull(swipeUpApp, swipeDownApp, swipeLeftApp, swipeRightApp, doubleTapApp, longPressApp)
+        get() =
+            setOfNotNull(
+                swipeUpApp,
+                swipeDownApp,
+                swipeLeftApp,
+                swipeRightApp,
+                doubleTapApp,
+                tripleTapApp,
+                longPressApp,
+            )
 
     /** Without [apps] (they were uninstalled): those gestures still open an app, but none, which home says. */
     fun without(apps: Set<AppKey>): Gestures {
@@ -1278,13 +1293,14 @@ data class Gestures(
             swipeLeftApp = swipeLeftApp.kept(),
             swipeRightApp = swipeRightApp.kept(),
             doubleTapApp = doubleTapApp.kept(),
+            tripleTapApp = tripleTapApp.kept(),
             longPressApp = longPressApp.kept(),
         )
     }
 }
 
 /** The gestures on home, to read and change what each does. Not stored: [Gestures] has a property for each. */
-enum class Gesture { SwipeUp, SwipeDown, SwipeLeft, SwipeRight, DoubleTap, LongPress }
+enum class Gesture { SwipeUp, SwipeDown, SwipeLeft, SwipeRight, DoubleTap, TripleTap, LongPress }
 
 /** What a gesture does, in the order Settings → Gestures goes through them. Stored in the settings: don't rename. */
 @Serializable
@@ -1302,6 +1318,9 @@ enum class GestureAction {
 
     /** Locks the screen through the opt-in lock service (#16). */
     Lock,
+
+    /** Lists the cartridges to put one in or eject it, like a tap on the slot (#102); none yet: their settings. */
+    Cartridges,
 
     /** Opens the app chosen for the gesture (#96), see [Gestures.app]. */
     App,
