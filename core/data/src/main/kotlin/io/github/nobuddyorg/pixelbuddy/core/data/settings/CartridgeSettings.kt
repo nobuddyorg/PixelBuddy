@@ -1,6 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.settings
 
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.GeoPoint
 import kotlinx.serialization.Serializable
 import java.security.SecureRandom
@@ -30,6 +31,13 @@ enum class CartridgePart {
 
     /** Time limits (#97) and the pause before opening (#98). */
     Limits,
+
+    /**
+     * Everything the other parts leave: the background picture, the pixel world and the pet, what home shows under the
+     * clock, the widget's place, the groups, the apps' own names and icons; see [CartridgeRest]. With all parts a
+     * cartridge holds the complete state.
+     */
+    Rest,
 }
 
 /**
@@ -94,6 +102,28 @@ data class CartridgeSettings(
 
     /** Every app a cartridge or the usual setup refers to, e.g. to clean up after uninstalls. */
     val appKeys: Set<AppKey> get() = list.flatMapTo(HashSet()) { it.content.appKeys } + usual.appKeys
+
+    private val contents: List<CartridgeContent> get() = list.map { it.content } + usual
+
+    /** The pictures of the apps' own icons a cartridge or the usual setup uses, so they are kept. */
+    val iconImages: Set<String> get() = contents.flatMapTo(HashSet()) { it.rest?.iconImages.orEmpty() }
+
+    /** The background pictures a cartridge or the usual setup uses, so they are kept. */
+    val backgroundImages: Set<String> get() = contents.mapNotNullTo(HashSet()) { it.rest?.background?.image }
+
+    /** With the icon pictures named anew by [rename]; one it gives no name goes back to the app's icon. */
+    fun withIconImages(rename: (String) -> String?): CartridgeSettings =
+        copy(
+            list = list.map { it.copy(content = it.content.withIconImages(rename)) },
+            usual = usual.withIconImages(rename),
+        )
+
+    /** Without background pictures: they stay on this phone, also out of an export (#21). */
+    fun withoutBackgroundPictures(): CartridgeSettings =
+        copy(
+            list = list.map { it.copy(content = it.content.withoutBackgroundPicture()) },
+            usual = usual.withoutBackgroundPicture(),
+        )
 
     /**
      * Whether a gesture of a cartridge or of the usual setup locks the screen: the lock service (#16) stays on for it,
@@ -305,6 +335,8 @@ data class CartridgeContent(
     /** Focus mode's apps, behaviour and schedules (#95), without a focus that is on. */
     val focus: FocusSettings? = null,
     val limits: CartridgeLimits? = null,
+    /** Everything else; null in a cartridge an older version saved. */
+    val rest: CartridgeRest? = null,
 ) {
     /** The parts it has. */
     val parts: Set<CartridgePart>
@@ -317,6 +349,7 @@ data class CartridgeContent(
                     CartridgePart.Gestures -> gestures != null
                     CartridgePart.Focus -> focus != null
                     CartridgePart.Limits -> limits != null
+                    CartridgePart.Rest -> rest != null
                 }
             }
 
@@ -328,6 +361,7 @@ data class CartridgeContent(
                 gestures?.let { addAll(it.appKeys) }
                 focus?.let { addAll(it.apps) }
                 limits?.let { addAll(it.timeLimits.apps + it.launchPause.apps) }
+                rest?.let { addAll(it.appKeys) }
             }
 
     /** Only [parts] of it. */
@@ -339,6 +373,7 @@ data class CartridgeContent(
             gestures = gestures.takeIf { CartridgePart.Gestures in parts },
             focus = focus.takeIf { CartridgePart.Focus in parts },
             limits = limits.takeIf { CartridgePart.Limits in parts },
+            rest = rest.takeIf { CartridgePart.Rest in parts },
         )
 
     /** This content with each part of [other] in place of its own. */
@@ -350,6 +385,7 @@ data class CartridgeContent(
             gestures = other.gestures ?: gestures,
             focus = other.focus ?: focus,
             limits = other.limits ?: limits,
+            rest = other.rest ?: rest,
         )
 
     /**
@@ -372,6 +408,8 @@ data class CartridgeContent(
         if (CartridgePart.Limits in parts && limits != null) {
             s = s.copy(timeLimits = limits.timeLimits, launchPause = limits.launchPause)
         }
+        // After the look: it keeps the background picture, this brings it.
+        if (CartridgePart.Rest in parts && rest != null) s = rest.applyTo(s)
         return s
     }
 
@@ -385,7 +423,16 @@ data class CartridgeContent(
                 limits?.let {
                     CartridgeLimits(it.timeLimits.without(apps), it.launchPause.copy(apps = it.launchPause.apps - apps))
                 },
+            rest = rest?.withoutApps(apps),
         )
+
+    /** With the icon pictures named anew by [rename]. */
+    fun withIconImages(rename: (String) -> String?): CartridgeContent =
+        rest?.let { copy(rest = it.withIconImages(rename)) } ?: this
+
+    /** Without the background picture. */
+    fun withoutBackgroundPicture(): CartridgeContent =
+        rest?.let { copy(rest = it.copy(background = it.background.copy(image = null))) } ?: this
 
     companion object {
         /** What [settings] have now of [parts]: a focus without what is on, which belongs to the moment. */
@@ -404,6 +451,7 @@ data class CartridgeContent(
                         .takeIf { CartridgePart.Focus in parts },
                 limits =
                     CartridgeLimits(settings.timeLimits, settings.launchPause).takeIf { CartridgePart.Limits in parts },
+                rest = CartridgeRest.of(settings).takeIf { CartridgePart.Rest in parts },
             )
     }
 }
@@ -501,3 +549,81 @@ data class CartridgeLimits(
     val timeLimits: TimeLimitSettings = TimeLimitSettings(),
     val launchPause: LaunchPauseSettings = LaunchPauseSettings(),
 )
+
+/**
+ * The rest of a cartridge (#102): every setting the other parts leave, so a cartridge with all parts holds the
+ * complete state. Not the cartridges themselves, the first-start setup, the widget that was added (it exists only on
+ * this phone; its place and height switch) and what the phone saw last. A background picture of the user's stays on
+ * the phone: it is in no export, and kept while a cartridge uses it.
+ */
+@Serializable
+data class CartridgeRest(
+    val groups: GroupSettings = GroupSettings(),
+    val labels: List<AppLabel> = emptyList(),
+    val iconOverrides: List<IconOverride> = emptyList(),
+    val background: BackgroundPicture = BackgroundPicture(),
+    val wallpaperSync: WallpaperSync = WallpaperSync.Off,
+    val weather: WeatherSettings = WeatherSettings(),
+    /** Whether the dots and the media controls show; their look belongs to [CartridgeLook]. */
+    val notifications: NotificationSettings = NotificationSettings(),
+    val calendar: CalendarSettings = CalendarSettings(),
+    val widgetBelow: Boolean = false,
+    val widgetHeightDp: Int? = null,
+    val world: WorldSettings = WorldSettings(),
+    val pet: PetSettings = PetSettings(),
+) {
+    /** Every app it refers to. */
+    val appKeys: Set<AppKey>
+        get() = groups.apps + iconOverrides.map { it.app } + labels.map { it.app } + listOfNotNull(weather.tapApp)
+
+    /** The pictures of the apps' own icons. */
+    val iconImages: Set<String> get() = iconOverrides.mapNotNullTo(HashSet()) { it.image }
+
+    /** [settings] with all of it; the media controls' look and the widget that was added stay. */
+    fun applyTo(settings: Settings): Settings =
+        settings.copy(
+            groups = groups,
+            labels = labels,
+            iconOverrides = iconOverrides,
+            appearance = settings.appearance.copy(background = background, wallpaperSync = wallpaperSync),
+            weather = weather,
+            notifications = notifications.copy(mediaLook = settings.notifications.mediaLook),
+            calendar = calendar,
+            widget = settings.widget.copy(below = widgetBelow, heightDp = widgetHeightDp),
+            world = world,
+            pet = pet,
+        )
+
+    /** Without [apps] (they were uninstalled). */
+    fun withoutApps(apps: Set<AppKey>): CartridgeRest =
+        copy(
+            groups = groups.withoutApps(apps),
+            labels = labels.filterNot { it.app in apps },
+            iconOverrides = iconOverrides.filterNot { it.app in apps },
+            weather = if (weather.tapApp in apps) weather.copy(tapApp = null) else weather,
+        )
+
+    /** With the icon pictures named anew by [rename]. */
+    fun withIconImages(rename: (String) -> String?): CartridgeRest =
+        copy(iconOverrides = iconOverrides.map { it.copy(image = it.image?.let(rename)) })
+
+    companion object {
+        /** What [settings] have now. */
+        fun of(settings: Settings): CartridgeRest =
+            CartridgeRest(
+                groups = settings.groups,
+                labels = settings.labels,
+                iconOverrides = settings.iconOverrides,
+                background = settings.appearance.background,
+                wallpaperSync = settings.appearance.wallpaperSync,
+                weather = settings.weather,
+                // The look of the media controls is the look's.
+                notifications = settings.notifications.copy(mediaLook = MediaLook()),
+                calendar = settings.calendar,
+                widgetBelow = settings.widget.below,
+                widgetHeightDp = settings.widget.heightDp,
+                world = settings.world,
+                pet = settings.pet,
+            )
+    }
+}

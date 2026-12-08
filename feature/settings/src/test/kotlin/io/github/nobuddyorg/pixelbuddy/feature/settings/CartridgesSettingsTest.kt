@@ -150,6 +150,20 @@ class CartridgesSettingsTest {
     }
 
     @Test
+    fun `save complete state makes a cartridge with every part, from home as it is`() {
+        showRoute(SettingsPage.Cartridges)
+
+        compose.onNodeWithText("► Save complete state").performScrollTo().performClick()
+
+        val made = cartridges.current!!
+        assertEquals("Cartridge 1", made.name)
+        assertEquals(CartridgePart.entries.toSet(), made.parts)
+        assertEquals(usual, settings.value.copy(cartridges = CartridgeSettings()))
+        compose.onNodeWithText("It's in the slot.").assertIsDisplayed()
+        compose.onNodeWithText("Everything else").performScrollTo().assertIsOn()
+    }
+
+    @Test
     fun `a new cartridge is a copy of home as it is, goes in at once, and its name can be changed`() {
         showRoute(SettingsPage.Cartridges)
 
@@ -318,6 +332,7 @@ class CartridgesSettingsTest {
         showRoute(SettingsPage.Cartridges)
 
         compose.onNodeWithText("► New cartridge").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("► Save complete state").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("That's the most cartridges PixelBuddy keeps (8).").assertIsDisplayed()
     }
 

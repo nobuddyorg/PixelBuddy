@@ -125,6 +125,11 @@ internal fun CartridgesPage(
             { onAction(SettingsAction.NewCartridge) },
             enabled = !cartridges.isFull,
         )
+        TextButton(
+            stringResource(R.string.cartridges_save_complete),
+            { onAction(SettingsAction.SaveCompleteState) },
+            enabled = !cartridges.isFull,
+        )
         BasicText(
             if (cartridges.isFull) {
                 stringResource(R.string.cartridges_full, CartridgeSettings.MAX_CARTRIDGES)
@@ -296,6 +301,7 @@ private val CartridgePart.title: Int
             CartridgePart.Gestures -> R.string.cartridge_part_gestures
             CartridgePart.Focus -> R.string.cartridge_part_focus
             CartridgePart.Limits -> R.string.cartridge_part_limits
+            CartridgePart.Rest -> R.string.cartridge_part_rest
         }
 
 private val CartridgePart.summary: Int
@@ -307,6 +313,7 @@ private val CartridgePart.summary: Int
             CartridgePart.Gestures -> R.string.cartridge_part_gestures_summary
             CartridgePart.Focus -> R.string.cartridge_part_focus_summary
             CartridgePart.Limits -> R.string.cartridge_part_limits_summary
+            CartridgePart.Rest -> R.string.cartridge_part_rest_summary
         }
 
 private val CartridgePart.short: Int
@@ -318,6 +325,7 @@ private val CartridgePart.short: Int
             CartridgePart.Gestures -> R.string.cartridge_short_gestures
             CartridgePart.Focus -> R.string.cartridge_short_focus
             CartridgePart.Limits -> R.string.cartridge_short_limits
+            CartridgePart.Rest -> R.string.cartridge_short_rest
         }
 
 /** Long enough for a pause in typing, short enough that leaving at once rarely needs the save on the way out. */

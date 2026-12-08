@@ -21,8 +21,8 @@ import kotlin.math.roundToInt
 /**
  * The picture the user chose as home's background. It is decoded once with size limits, scaled to at most [MAX_PX]
  * on its longer side and kept as a JPEG in [directory], named after its SHA-256: nothing refers to the original
- * picture afterwards (no persisted URI grant). Only the one in use is kept ([retain]), and it never leaves the phone:
- * the directory is in no backup and no export.
+ * picture afterwards (no persisted URI grant). Only the ones in use are kept ([retain]), and they never leave the
+ * phone: the directory is in no backup and no export.
  */
 class BackgroundStore(
     private val directory: File,
@@ -134,12 +134,19 @@ class BackgroundStore(
         height: Int,
     ): Bitmap? = last?.takeIf { it.key == key(picture, width, height) }?.bitmap
 
-    /** Deletes every stored picture but [name] (none for null), e.g. after another one was chosen. */
-    fun retain(name: String?) {
+    /**
+     * Deletes every stored picture but home's [name] (none for null) and those cartridges keep ([kept]), e.g. after
+     * another one was chosen.
+     */
+    fun retain(
+        name: String?,
+        kept: Set<String> = emptySet(),
+    ) {
+        val keep = (kept + listOfNotNull(name)).mapTo(HashSet()) { "$it.jpg" }
         directory
             .listFiles()
             .orEmpty()
-            .filter { it.name != name?.let { keep -> "$keep.jpg" } }
+            .filter { it.name !in keep }
             .forEach { it.delete() }
         if (name == null) last = null
     }

@@ -340,3 +340,16 @@ AdvancedLook.cartridgeGapBottomDp: Int?
 Gestures.tripleTap: GestureAction
 Gestures.tripleTapApp: AppKey?
 GestureAction.Cartridges
+CartridgeContent.rest: CartridgeRest?
+CartridgeRest.groups: GroupSettings
+CartridgeRest.labels: List<AppLabel>
+CartridgeRest.iconOverrides: List<IconOverride>
+CartridgeRest.background: BackgroundPicture
+CartridgeRest.wallpaperSync: WallpaperSync
+CartridgeRest.weather: WeatherSettings
+CartridgeRest.notifications: NotificationSettings
+CartridgeRest.calendar: CalendarSettings
+CartridgeRest.widgetBelow: Boolean
+CartridgeRest.widgetHeightDp: Int?
+CartridgeRest.world: WorldSettings
+CartridgeRest.pet: PetSettings

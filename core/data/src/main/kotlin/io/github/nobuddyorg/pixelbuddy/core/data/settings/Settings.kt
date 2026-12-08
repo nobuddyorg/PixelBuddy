@@ -133,8 +133,8 @@ data class Settings(
     /** [app] goes back to the style of all icons. */
     fun withoutIconOverride(app: AppKey): Settings = copy(iconOverrides = iconOverrides.filterNot { it.app == app })
 
-    /** Imported images the overrides use, so others can be deleted. */
-    val iconImages: Set<String> get() = iconOverrides.mapNotNullTo(HashSet()) { it.image }
+    /** Imported images the overrides use, also those of cartridges (#102), so others can be deleted. */
+    val iconImages: Set<String> get() = iconOverrides.mapNotNullTo(HashSet()) { it.image } + cartridges.iconImages
 
     /**
      * Gives [app] its own name (#99), cleaned up by [AppLabel.clean] and replacing an earlier one; null or a blank

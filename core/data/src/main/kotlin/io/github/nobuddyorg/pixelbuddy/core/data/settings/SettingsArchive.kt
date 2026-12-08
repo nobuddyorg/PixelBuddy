@@ -71,7 +71,8 @@ object SettingsArchive {
     /**
      * Writes [settings] and the pictures they use from [images] to [output] (left open). Blocking. Without the Wi-Fi
      * and the place the phone was last at (#162): they belong to this phone, an import keeps its own, and a shared
-     * file mustn't tell where it was. Without the background picture too: a photo of your own stays on this phone.
+     * file mustn't tell where it was. Without the background pictures too, also the cartridges': a photo of your own
+     * stays on this phone.
      */
     fun write(
         settings: Settings,
@@ -81,7 +82,8 @@ object SettingsArchive {
         val exported =
             settings.copy(
                 version = SettingsSchema.CURRENT_VERSION,
-                cartridges = settings.cartridges.copy(seenWifi = null, seenPlace = null),
+                cartridges =
+                    settings.cartridges.copy(seenWifi = null, seenPlace = null).withoutBackgroundPictures(),
                 appearance = settings.appearance.copy(background = settings.appearance.background.copy(image = null)),
             )
         val zip = ZipOutputStream(output)
@@ -191,10 +193,9 @@ object SettingsArchive {
             focus = imported.focus.withRunning(current.focus),
             // So do the Wi-Fi and the place the triggers saw (#102): an import doesn't make one look new.
             cartridges =
-                imported.cartridges.copy(
-                    seenWifi = current.cartridges.seenWifi,
-                    seenPlace = current.cartridges.seenPlace,
-                ),
+                imported.cartridges
+                    .copy(seenWifi = current.cartridges.seenWifi, seenPlace = current.cartridges.seenPlace)
+                    .withIconImages(renamed::get),
         )
     }
 

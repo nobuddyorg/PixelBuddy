@@ -275,7 +275,8 @@
     <!-- The cartridge in the slot, in the list. -->
     <string name="cartridges_title_in">%1$s · in</string>
     <string name="cartridges_new">New cartridge</string>
-    <string name="cartridges_new_hint">A new cartridge starts as a copy of your favorites and look as they are now, and goes in right away. Change what you like; it keeps it.</string>
+    <string name="cartridges_save_complete">Save complete state</string>
+    <string name="cartridges_new_hint">A new cartridge starts as a copy of your favorites and look as they are now, and goes in right away. Change what you like; it keeps it. Save complete state copies everything, from the apps to the pet.</string>
     <string name="cartridges_full">That\'s the most cartridges PixelBuddy keeps (%1$d).</string>
     <!-- The name a new cartridge starts with, until it gets one. -->
     <string name="cartridges_new_name">Cartridge %1$d</string>
@@ -302,6 +303,8 @@
     <string name="cartridge_part_focus_summary">Which apps pause, how and when; a focus that is on stays as it is</string>
     <string name="cartridge_part_limits">Time limits and pauses</string>
     <string name="cartridge_part_limits_summary">Daily time limits and the pause before opening</string>
+    <string name="cartridge_part_rest">Everything else</string>
+    <string name="cartridge_part_rest_summary">Background picture, pixel world and pet, weather, calendar, notification dots, widget place, groups, and the apps\' own names and icons</string>
     <!-- Short names of the parts, for the list of cartridges: "Favorites, Look". -->
     <string name="cartridge_short_apps">Favorites</string>
     <string name="cartridge_short_look">Look</string>
@@ -309,6 +312,7 @@
     <string name="cartridge_short_gestures">Gestures</string>
     <string name="cartridge_short_focus">Focus</string>
     <string name="cartridge_short_limits">Limits</string>
+    <string name="cartridge_short_rest">Everything else</string>
     <string name="cartridge_parts_none">Changes nothing yet</string>
     <string name="cartridge_focus_waits">A focus is on until %1$s: this cartridge\'s focus mode comes in once it ends.</string>
     <string name="cartridge_delete">Delete cartridge</string>
