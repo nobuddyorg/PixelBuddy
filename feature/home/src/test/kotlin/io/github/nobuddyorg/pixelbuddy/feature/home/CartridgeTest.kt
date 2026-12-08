@@ -132,7 +132,7 @@ class CartridgeTest {
         lineBelow: Boolean = false,
     ) = compose.setContent {
         lineSpace = headerLineSpace(PixelText.small)
-        Column(Modifier.background(PixelBuddyColors.Navy).padding(32.dp), horizontalAlignment = align) {
+        HeaderLines(Modifier.background(PixelBuddyColors.Navy).padding(32.dp), horizontalAlignment = align) {
             HomeHeader(
                 LocalDateTime.of(2026, 11, 30, 10, 18),
                 true,

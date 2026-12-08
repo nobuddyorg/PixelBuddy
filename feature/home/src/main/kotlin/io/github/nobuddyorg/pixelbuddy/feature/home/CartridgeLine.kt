@@ -113,7 +113,7 @@ internal fun CartridgeLine(
                         spaceBelow?.let {
                             it - lineSpace.belowLetters - (below ?: lineSpace.aboveLetters)
                         } ?: 0.dp,
-                    end = HeaderEnd,
+                    end = LineEnd,
                 ).heightIn(min = 48.dp)
                 .combinedClickable(onLongClick = onEdit, onClick = { open = true })
                 .clearAndSetSemantics {

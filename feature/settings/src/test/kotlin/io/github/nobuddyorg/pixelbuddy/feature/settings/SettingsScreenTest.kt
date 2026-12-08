@@ -1062,7 +1062,7 @@ class SettingsScreenTest {
 
     @Test
     fun `back from the app picker leaves the gesture as it was`() {
-        settings.value = Settings(gestures = Gestures(swipeRight = GestureAction.Settings))
+        settings.value = Settings(gestures = Gestures(swipeRight = GestureAction.Cartridges))
         showRoute()
         open("Gestures")
 
@@ -1070,12 +1070,12 @@ class SettingsScreenTest {
         compose.onNodeWithText("Teams (work)").assertIsDisplayed()
         compose.onNodeWithText("◄ Back").performClick()
 
-        assertEquals(GestureAction.Settings, settings.value.gestures.swipeRight)
+        assertEquals(GestureAction.Cartridges, settings.value.gestures.swipeRight)
         compose.onNodeWithText("Swipe right").assertIsDisplayed()
         compose.onNodeWithText("Swipe right").performClick()
         compose.onNodeWithText("Teams (work)").assertIsDisplayed()
         Espresso.pressBack()
-        assertEquals(GestureAction.Settings, settings.value.gestures.swipeRight)
+        assertEquals(GestureAction.Cartridges, settings.value.gestures.swipeRight)
         compose.onNodeWithText("Swipe right").assertIsDisplayed()
     }
 
@@ -3470,7 +3470,7 @@ class SettingsScreenTest {
     fun `screenshot a gesture's app picker`() {
         showRoute()
         open("Gestures")
-        repeat(5) { compose.onNodeWithText("Swipe right").performClick() }
+        repeat(6) { compose.onNodeWithText("Swipe right").performClick() }
 
         compose.onRoot().captureRoboImage("SettingsScreen_gesture_app.png")
     }
@@ -3480,7 +3480,7 @@ class SettingsScreenTest {
     fun `screenshot a gesture's app picker in German`() {
         showRoute()
         open("Gesten")
-        repeat(5) { compose.onNodeWithText("Nach rechts wischen").performClick() }
+        repeat(6) { compose.onNodeWithText("Nach rechts wischen").performClick() }
 
         compose.onNodeWithText("App öffnen".uppercase()).assertIsDisplayed()
         compose.onRoot().captureRoboImage("Settings_de_GestureApp.png")
@@ -3490,7 +3490,7 @@ class SettingsScreenTest {
     fun `the app picker of a gesture is accessible`() {
         showRoute()
         open("Gestures")
-        repeat(5) { compose.onNodeWithText("Swipe right").performClick() }
+        repeat(6) { compose.onNodeWithText("Swipe right").performClick() }
 
         compose.assertAccessible(48 * compose.density.density)
     }

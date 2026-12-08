@@ -889,7 +889,7 @@ private fun LiveHomeHeader(
     val look = appearance.look
     // The lines under the clock have a size of their own.
     PixelBuddyTheme(PixelBuddyTheme.style.copy(textScale = look.infoScale)) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = align) {
+        HeaderLines(Modifier.fillMaxWidth(), horizontalAlignment = align) {
             HomeHeader(
                 now = time.toLocalDateTime(),
                 is24Hour = is24Hour,

@@ -121,7 +121,7 @@ internal fun MediaRow(
                 .spaced(
                     top = look.gapTop.dp - lineSpace.belowLetters,
                     bottom = look.gapBottom.dp - (below ?: lineSpace.aboveLetters),
-                    end = HeaderEnd,
+                    end = LineEnd,
                 )
                 // Outside the layer: the touch area stays put while the row moves with the finger.
                 .swipeAside(offset, scope) { hide() }
@@ -186,8 +186,9 @@ internal fun MediaRow(
 }
 
 /**
- * Where the header ends, when the media controls' space below takes more than the row's height: the header then ends
- * there, above its last line's bottom, so the favorites come as close as set (see HomeScreen).
+ * Where the header ends, when its lines end above their top ([HeaderLines]), e.g. as the media controls' space below
+ * takes more than the row's height: the header then ends there, above its last line's bottom, so the favorites come as
+ * close as set (see HomeScreen).
  */
 internal val HeaderEnd = HorizontalAlignmentLine { a, b -> minOf(a, b) }
 
