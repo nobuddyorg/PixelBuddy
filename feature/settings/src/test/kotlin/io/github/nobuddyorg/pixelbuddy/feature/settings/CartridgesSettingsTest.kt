@@ -333,7 +333,7 @@ class CartridgesSettingsTest {
 
         compose.onNodeWithText("► New cartridge").performScrollTo().assertIsNotEnabled()
         compose.onNodeWithText("► Save complete state").performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithText("That's the most cartridges PixelBuddy keeps (8).").assertIsDisplayed()
+        compose.onNodeWithText("That's the most cartridges PixelBuddy keeps (8).").performScrollTo().assertIsDisplayed()
     }
 
     @Test
