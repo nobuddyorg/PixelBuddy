@@ -165,6 +165,17 @@ class BackgroundStoreTest {
     }
 
     @Test
+    fun `pictures cartridges use are kept too`() {
+        val home = imported(picture(300, 200))
+        val cartridge = imported(picture(200, 300))
+
+        store.retain(null, kept = setOf(cartridge))
+
+        assertFalse(store.has(home))
+        assertTrue(store.has(cartridge))
+    }
+
+    @Test
     fun `the choices of a file stay in their ranges`() {
         assertEquals(80, BackgroundPicture(dimPercent = 300).dim)
         assertEquals(0, BackgroundPicture(dimPercent = -5).dim)

@@ -202,12 +202,13 @@ class AppContainer(
         }
         // Pictures of overrides that are gone (reset, app uninstalled, older import) are deleted on start.
         appScope.launch { customIcons.retain(settings.settings.first().iconImages) }
-        // Only the background picture in use is kept: another one chosen, or the sky again, deletes the one before.
+        // Only the background pictures in use are kept, home's and the cartridges' (#102): another one chosen, or the
+        // sky again, deletes the one before.
         appScope.launch(Dispatchers.IO) {
-            settings.appearance
-                .map { it.background.image }
+            settings.settings
+                .map { it.appearance.background.image to it.cartridges.backgroundImages }
                 .distinctUntilChanged()
-                .collect { backgrounds.retain(it) }
+                .collect { (image, kept) -> backgrounds.retain(image, kept) }
         }
         // Turning the most used apps off deletes their counts at once, in the settings or by an import; it only reacts
         // to settings changes too.

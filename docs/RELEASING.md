@@ -137,5 +137,7 @@ brought it to 3,591,665; the less-retro choices (#214: the phone's font, origina
 your own background picture made retro, "How retro?", the clock styles, smooth battery and weather) took it to
 3,647,469, again almost all code, so the budget became 3,700,000 bytes. The fixes and the media look up to #219 brought
 it to 3,683,833; cartridges with the complete look, the space around the cartridge and the triple tap (#221) took it to
-3,700,749, so the budget is now 3,800,000 bytes ("under 3.8 MB" in the README). Raise the budget only on purpose, in
-its own commit with the reason.
+3,700,749, so the budget is now 3,800,000 bytes ("under 3.8 MB" in the README). Release builds then left out
+DataStore's unused native library and the AndroidX `META-INF/*.version` files, and let R8 remove Kotlin's parameter
+null checks (`-processkotlinnullchecks remove` in `app/proguard-rules.pro`): 3,595,283 bytes (#222). Raise the budget
+only on purpose, in its own commit with the reason.

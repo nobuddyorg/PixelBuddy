@@ -78,6 +78,16 @@ androidComponents {
         // images.
         variant.packaging.jniLibs.excludes
             .add("lib/x86/**")
+        // DataStore's native library backs only its shared counter, which only MultiProcessDataStoreFactory uses.
+        // PixelBuddy's stores are single-process (DataStoreFactory with FileStorage), so R8 drops the counter's classes
+        // and nothing ever loads the library: leaving out its three copies saves about 24 KB.
+        variant.packaging.jniLibs.excludes
+            .add("**/libdatastore_shared_counter.so")
+        // Each AndroidX library brings a META-INF/*.version file with its version number. Only the tools that connect
+        // to a debuggable app read them, such as Android Studio's Layout Inspector, and no code in the APK does;
+        // release APKs leave out the 51 files (about 10 KB). Debug builds keep them for the tools.
+        variant.packaging.resources.excludes
+            .add("META-INF/*.version")
     }
 }
 

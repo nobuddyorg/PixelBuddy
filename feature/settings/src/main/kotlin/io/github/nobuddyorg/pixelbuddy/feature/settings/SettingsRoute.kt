@@ -69,6 +69,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.notifications.NotificationAcces
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.connectAgain
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AdvancedLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Cartridge
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgePart
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgePlace
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
@@ -991,7 +992,7 @@ fun SettingsRoute(
                         confirmingReset = true
                     }
 
-                    SettingsAction.NewCartridge -> {
+                    SettingsAction.NewCartridge, SettingsAction.SaveCompleteState -> {
                         // "Cartridge 1", or the first number no cartridge is called by yet.
                         val names = current.cartridges.cartridges.mapTo(HashSet()) { it.label }
                         val name =
@@ -999,9 +1000,13 @@ fun SettingsRoute(
                                 .map { resources.getString(R.string.cartridges_new_name, it) }
                                 .first { it !in names }
                         val id = Cartridge.newId()
-                        switchCartridge { s, now, zone ->
-                            CartridgeSwitch.create(s, id, name, CartridgeSwitch.NEW_PARTS, now, zone)
-                        }
+                        val parts =
+                            if (action == SettingsAction.SaveCompleteState) {
+                                CartridgePart.entries.toSet()
+                            } else {
+                                CartridgeSwitch.NEW_PARTS
+                            }
+                        switchCartridge { s, now, zone -> CartridgeSwitch.create(s, id, name, parts, now, zone) }
                         madeCartridge = id
                         cartridgeId = id
                         focusCartridgeName = true

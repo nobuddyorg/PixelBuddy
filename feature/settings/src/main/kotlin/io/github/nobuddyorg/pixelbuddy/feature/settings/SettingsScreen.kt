@@ -301,6 +301,9 @@ sealed interface SettingsAction {
     /** Makes a new cartridge from how home is now, puts it in and opens its editor, for its name (#102). */
     data object NewCartridge : SettingsAction
 
+    /** Like [NewCartridge], with every part: the complete state as it is now (#102). */
+    data object SaveCompleteState : SettingsAction
+
     /** Opens the editor of the cartridge [id] (#102). */
     data class OpenCartridge(
         val id: String,
