@@ -249,7 +249,7 @@
         <item quantity="one">Keine drin · %1$d Kassette</item>
         <item quantity="other">Keine drin · %1$d Kassetten</item>
     </plurals>
-    <string name="cartridges_text">Eine Kassette ist eine gespeicherte Einrichtung, wie ein Spielstand: Favoriten, Aussehen, Symbole, Gesten, Fokusmodus oder Zeitlimits. Leg eine ein, und der Startbildschirm ändert sich auf einmal; wirf sie aus, und deine gewohnte Einrichtung ist zurück.</string>
+    <string name="cartridges_text">Eine Kassette ist eine gespeicherte Einrichtung, wie ein Spielstand: Favoriten, Aussehen, Symbole, Gesten, Fokusmodus, Zeitlimits oder alles zusammen. Leg eine ein, und der Startbildschirm ändert sich auf einmal; wirf sie aus, und deine gewohnte Einrichtung ist zurück.</string>
     <string name="cartridges_slot">Im Slot</string>
     <string name="cartridges_slot_empty">Keine Kassette: deine gewohnte Einrichtung</string>
     <string name="cartridges_eject">Auswerfen</string>

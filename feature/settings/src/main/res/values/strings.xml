@@ -266,7 +266,7 @@
         <item quantity="one">None in · %1$d cartridge</item>
         <item quantity="other">None in · %1$d cartridges</item>
     </plurals>
-    <string name="cartridges_text">A cartridge is a saved setup, like a game save: favorites, look, icons, gestures, focus mode or time limits. Put one in and home changes at once; eject it and your usual setup comes back.</string>
+    <string name="cartridges_text">A cartridge is a saved setup, like a game save: favorites, look, icons, gestures, focus mode, time limits, or everything at once. Put one in and home changes at once; eject it and your usual setup comes back.</string>
     <string name="cartridges_slot">In the slot</string>
     <string name="cartridges_slot_empty">No cartridge: your usual setup</string>
     <string name="cartridges_eject">Eject</string>
