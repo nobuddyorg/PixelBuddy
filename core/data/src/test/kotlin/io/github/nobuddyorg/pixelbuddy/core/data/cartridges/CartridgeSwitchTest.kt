@@ -15,6 +15,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusBehavior
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyleSetting
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.SizeStep
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Sky
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import org.junit.Test
@@ -42,6 +43,9 @@ class CartridgeSwitchTest {
     private val workId = "00000000000000a1"
     private val nightId = "00000000000000b2"
 
+    /** The complete look of [appearance], as a cartridge saves it. */
+    private fun lookOf(appearance: Appearance) = CartridgeLook.of(Settings(appearance = appearance))
+
     /** Work: other favorites and a cyan look. */
     private val work =
         Cartridge(
@@ -49,13 +53,17 @@ class CartridgeSwitchTest {
             "Work",
             CartridgeContent(
                 apps = CartridgeApps(favorites = listOf(chat, mail)),
-                look = CartridgeLook(accent = Accent.Cyan, sky = Sky.Ocean),
+                look = lookOf(Appearance(accent = Accent.Cyan, sky = Sky.Ocean)),
             ),
         )
 
     /** Night: only a dark look. */
     private val night =
-        Cartridge(nightId, "Night", CartridgeContent(look = CartridgeLook(accent = Accent.Lavender, sky = Sky.Night)))
+        Cartridge(
+            nightId,
+            "Night",
+            CartridgeContent(look = lookOf(Appearance(accent = Accent.Lavender, sky = Sky.Night))),
+        )
 
     /** The usual setup, with both cartridges out. */
     private val usual =
@@ -111,6 +119,26 @@ class CartridgeSwitchTest {
         assertEquals(usual.cartridges.list, out.cartridges.list)
         // Nothing in: nothing changes.
         assertEquals(usual, usual.eject())
+    }
+
+    @Test
+    fun `a look an older version saved brings its colours, and is the complete look once it comes out`() {
+        val old = CartridgeLook(accent = Accent.Green, sky = Sky.Forest)
+        val settings =
+            usual
+                .copy(appearance = usual.appearance.copy(clockSize = SizeStep.Large))
+                .withCartridges { it.withCartridge(night.copy(content = CartridgeContent(look = old))) }
+
+        val inSlot = settings.insert(nightId)
+        assertEquals(Accent.Green, inSlot.appearance.accent)
+        assertEquals(SizeStep.Large, inSlot.appearance.clockSize)
+
+        val out = inSlot.let { it.copy(appearance = it.appearance.copy(clockSize = SizeStep.Small)) }.eject()
+        assertEquals(SizeStep.Large, out.appearance.clockSize)
+        val saved = out.saved(nightId).look?.appearance
+        assertEquals(Accent.Green, saved?.accent)
+        assertEquals(SizeStep.Small, saved?.clockSize)
+        assertEquals(SizeStep.Small, out.insert(nightId).appearance.clockSize)
     }
 
     @Test

@@ -293,7 +293,7 @@
     <string name="cartridge_part_apps">Favorites and hidden apps</string>
     <string name="cartridge_part_apps_summary">Which apps home shows, in which order</string>
     <string name="cartridge_part_look">Look</string>
-    <string name="cartridge_part_look_summary">Sky, moving sky, accent and text colours, dithering and scanlines</string>
+    <string name="cartridge_part_look_summary">The complete look: sky, colours, clock, font, sizes, spacing and the media controls</string>
     <string name="cartridge_part_icons">Icon style</string>
     <string name="cartridge_part_icons_summary">The style of all icons; apps with their own icon keep it</string>
     <string name="cartridge_part_gestures">Gestures and search</string>
@@ -651,6 +651,7 @@
     <string name="gesture_notifications">Notifications</string>
     <string name="gesture_settings">Settings</string>
     <string name="gesture_lock">Lock screen</string>
+    <string name="gesture_cartridges">Switch cartridge</string>
     <string name="gesture_app">Open an app</string>
     <string name="gesture_app_named">Open %1$s</string>
     <string name="gesture_app_missing">Open an app · app missing</string>
@@ -720,6 +721,7 @@
     <string name="access_dialog_agree">Agree and open settings</string>
     <string name="access_dialog_decline">No, thanks</string>
     <string name="gesture_double_tap">Double tap on empty space</string>
+    <string name="gesture_triple_tap">Triple tap on empty space</string>
     <!-- On the gestures page: a short click, like a key press, once a swipe up is far enough to open the search. -->
     <string name="search_vibration">Vibrate when the search opens</string>
     <string name="search_vibration_summary">One short click once a swipe up is far enough</string>
@@ -955,6 +957,8 @@
     <string name="advanced_icon_gap">Space between icon and name</string>
     <string name="advanced_header_top">Space above the clock</string>
     <string name="advanced_clock_gap">Space below the clock</string>
+    <string name="advanced_cartridge_gap_top">Space above the cartridge</string>
+    <string name="advanced_cartridge_gap_bottom">Space below the cartridge</string>
     <string name="advanced_header_bottom">Space above the favorites</string>
     <string name="advanced_text_colour">Text colour</string>
     <string name="advanced_secondary_colour">Second text colour</string>

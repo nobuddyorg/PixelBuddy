@@ -187,6 +187,7 @@ internal val GestureAction.label: Int
             GestureAction.Notifications -> R.string.gesture_notifications
             GestureAction.Settings -> R.string.gesture_settings
             GestureAction.Lock -> R.string.gesture_lock
+            GestureAction.Cartridges -> R.string.gesture_cartridges
             GestureAction.App -> R.string.gesture_app
         }
 
@@ -198,6 +199,7 @@ internal val Gesture.title: Int
             Gesture.SwipeLeft -> R.string.gesture_swipe_left
             Gesture.SwipeRight -> R.string.gesture_swipe_right
             Gesture.DoubleTap -> R.string.gesture_double_tap
+            Gesture.TripleTap -> R.string.gesture_triple_tap
             Gesture.LongPress -> R.string.gesture_long_press
         }
 

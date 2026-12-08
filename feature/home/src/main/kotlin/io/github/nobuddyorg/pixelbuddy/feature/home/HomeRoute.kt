@@ -294,6 +294,8 @@ fun HomeRoute(
     val cartridges by settings.cartridges.collectAsStateWithLifecycle(initialValue = CartridgeSettings())
     val cartridgeChoices =
         remember(cartridges.list) { cartridges.cartridges.map { CartridgeChoice(it.id, it.label) } }
+    // The list a gesture opens (#102); Home closes it, like any other view.
+    var cartridgeList by remember(resetKey) { mutableStateOf(false) }
     if (cartridgeSlot != null) {
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         // Each time home shows, and once a focus has ended while it does (#95): what it held back of a cartridge goes
@@ -562,6 +564,16 @@ fun HomeRoute(
                     favoritesPaused = hides && shown.favorites.isEmpty() && home.favorites.isNotEmpty(),
                 ),
             onOpenNotifications = context::expandNotificationShade,
+            onCartridges = {
+                when {
+                    cartridgeSlot == null -> Unit
+
+                    // None yet: where they are made.
+                    cartridges.cartridges.isEmpty() -> onOpenSettingsAt(HomeSettingsPage.Cartridges)
+
+                    else -> cartridgeList = true
+                }
+            },
             onLock = {
                 if (screenLock?.lock() != true) {
                     Toast.makeText(context, R.string.home_lock_needs_service, Toast.LENGTH_LONG).show()
@@ -587,8 +599,15 @@ fun HomeRoute(
                     onBatteryClick = context::openBatteryUsage,
                     below = { time ->
                         val instant = time.toInstant()
+                        val event = if (calendarSource != null) nextEvent(events, instant, calendarSettings) else null
+                        // A hint below is a line of the header; else the favorites follow.
+                        val hintBelow = accessHint != null || limits.accessMissing || homeAppOffer != null
+                        val belowHeader = if (hintBelow) null else look.layout().aboveFirstIcon(iconSize)
                         // First, so the lines that come and go below it don't move it.
                         if (cartridgeSlot != null && cartridges.showsSlot) {
+                            val lineBelow = focus != null || event != null
+                            // The media controls right below keep their own space above.
+                            val mediaBelow = !lineBelow && nowPlaying != null
                             CartridgeLine(
                                 choices = cartridgeChoices,
                                 loaded = cartridges.current?.id,
@@ -597,6 +616,9 @@ fun HomeRoute(
                                 onEdit = { onOpenSettingsAt(HomeSettingsPage.Cartridges) },
                                 align = appearance.clockPosition.alignment,
                                 resetKey = resetKey,
+                                spaceAbove = look.cartridgeGapTopDp?.dp,
+                                spaceBelow = look.cartridgeGapBottomDp?.dp.takeUnless { mediaBelow },
+                                below = if (lineBelow) null else belowHeader,
                             )
                         }
                         focus?.let { running ->
@@ -616,16 +638,14 @@ fun HomeRoute(
                                 resetKey = resetKey,
                             )
                         }
-                        if (calendarSource != null) {
-                            nextEvent(events, instant, calendarSettings)?.let { event ->
-                                EventLine(
-                                    event = event,
-                                    time = EventTime.of(event, instant, zone(), is24Hour),
-                                    onClick = { context.openInCalendar(calendarSource.openIntent(event)) },
-                                    align = appearance.clockPosition.alignment,
-                                    onLongClick = { onOpenSettingsAt(HomeSettingsPage.NextEvent) },
-                                )
-                            }
+                        if (calendarSource != null && event != null) {
+                            EventLine(
+                                event = event,
+                                time = EventTime.of(event, instant, zone(), is24Hour),
+                                onClick = { context.openInCalendar(calendarSource.openIntent(event)) },
+                                align = appearance.clockPosition.alignment,
+                                onLongClick = { onOpenSettingsAt(HomeSettingsPage.NextEvent) },
+                            )
                         }
                         nowPlaying?.let { playing ->
                             MediaRow(
@@ -635,13 +655,7 @@ fun HomeRoute(
                                 onHide = { mediaPlayback?.hide() },
                                 onLongClick = { onOpenSettingsAt(HomeSettingsPage.Notifications) },
                                 look = notificationSettings.mediaLook,
-                                // A hint below is a line of the header; else the favorites follow.
-                                below =
-                                    if (accessHint != null || limits.accessMissing || homeAppOffer != null) {
-                                        null
-                                    } else {
-                                        look.layout().aboveFirstIcon(iconSize)
-                                    },
+                                below = belowHeader,
                             )
                         }
                         // A feature on without the access says so, where the media controls would be (#100).
@@ -783,6 +797,17 @@ fun HomeRoute(
             petPlace = PetPlace.of(pet),
             onSkyTap = if (details != null) ({ dayOpen = true }) else null,
         )
+        if (cartridgeList && cartridgeSlot != null) {
+            CartridgePicker(
+                choices = cartridgeChoices,
+                loaded = cartridges.current?.id,
+                onInsert = { id -> scope.launch { cartridgeSlot.insert(id) } },
+                onEject = { scope.launch { cartridgeSlot.eject() } },
+                onEdit = { onOpenSettingsAt(HomeSettingsPage.Cartridges) },
+                onDismiss = { cartridgeList = false },
+                position = CentredInWindow,
+            )
+        }
         pausing?.let { launch ->
             LaunchPause(
                 app = launch.app,
@@ -864,7 +889,7 @@ private fun LiveHomeHeader(
     val look = appearance.look
     // The lines under the clock have a size of their own.
     PixelBuddyTheme(PixelBuddyTheme.style.copy(textScale = look.infoScale)) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = align) {
+        HeaderLines(Modifier.fillMaxWidth(), horizontalAlignment = align) {
             HomeHeader(
                 now = time.toLocalDateTime(),
                 is24Hour = is24Hour,

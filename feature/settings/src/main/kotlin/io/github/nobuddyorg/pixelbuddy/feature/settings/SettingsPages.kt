@@ -552,6 +552,7 @@ internal fun GesturesPage(
     GestureRow(Gesture.SwipeLeft)
     GestureRow(Gesture.SwipeRight)
     GestureRow(Gesture.DoubleTap)
+    GestureRow(Gesture.TripleTap)
     if (gestures.effectiveLongPress == gestures.longPress) {
         GestureRow(Gesture.LongPress)
     } else {

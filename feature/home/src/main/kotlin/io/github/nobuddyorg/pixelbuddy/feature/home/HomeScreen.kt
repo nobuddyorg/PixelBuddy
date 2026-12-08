@@ -218,6 +218,8 @@ fun HomeScreen(
     gestures: Gestures = Gestures(),
     onOpenNotifications: () -> Boolean = { false },
     onLock: () -> Unit = {},
+    /** A gesture that lists the cartridges (#102). */
+    onCartridges: () -> Unit = {},
     /**
      * The app a gesture opens (#96) isn't there: uninstalled, disabled, not installed yet after an import, or hidden
      * by a focus (#95). Its key, if the gesture has one.
@@ -428,6 +430,7 @@ fun HomeScreen(
             GestureAction.Notifications -> if (!onOpenNotifications()) view = SEARCH
             GestureAction.Settings -> openSettings()
             GestureAction.Lock -> onLock()
+            GestureAction.Cartridges -> onCartridges()
             GestureAction.App -> openApp(gestures.app(gesture))
         }
     }
@@ -466,6 +469,8 @@ fun HomeScreen(
     val longPress by rememberUpdatedState { perform(Gesture.LongPress) }
     val doubleTap by rememberUpdatedState { perform(Gesture.DoubleTap) }
     val hasDoubleTap = gestures.doubleTap != GestureAction.Nothing
+    val tripleTap by rememberUpdatedState { perform(Gesture.TripleTap) }
+    val hasTripleTap = gestures.tripleTap != GestureAction.Nothing
     // Sideways swipes (#96) only once one has an action: until then sideways drags on home stay as they were. Only on
     // the favorites, like up and down; not while reordering them.
     val sideways =
@@ -621,13 +626,23 @@ fun HomeScreen(
             modifier
                 .fillMaxSize()
                 .background(PixelBuddyColors.Navy)
-                .pointerInput(hasDoubleTap, movingSkyState) {
-                    detectTapGestures(
-                        // The moving sky's saucer is the one thing in the sky a tap can catch (#81).
-                        onTap = { if (!movingSkyState.tap(it)) skyTap() },
-                        onDoubleTap = if (hasDoubleTap) ({ doubleTap() }) else null,
-                        onLongPress = { longPress() },
-                    )
+                .pointerInput(hasDoubleTap, hasTripleTap, movingSkyState) {
+                    // The moving sky's saucer is the one thing in the sky a tap can catch (#81).
+                    val tap: (Offset) -> Unit = { if (!movingSkyState.tap(it)) skyTap() }
+                    if (hasTripleTap) {
+                        detectTaps(
+                            onTap = tap,
+                            onDoubleTap = if (hasDoubleTap) ({ doubleTap() }) else null,
+                            onTripleTap = { tripleTap() },
+                            onLongPress = { longPress() },
+                        )
+                    } else {
+                        detectTapGestures(
+                            onTap = tap,
+                            onDoubleTap = if (hasDoubleTap) ({ doubleTap() }) else null,
+                            onLongPress = { longPress() },
+                        )
+                    }
                 }.verticalSwipes { swipes }
                 .then(if (sideways) Modifier.sidewaysSwipes({ backStrips }) { sideSwipe(it) } else Modifier)
                 .semantics {

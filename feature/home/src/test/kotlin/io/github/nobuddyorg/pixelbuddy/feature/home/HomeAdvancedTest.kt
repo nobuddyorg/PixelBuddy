@@ -110,7 +110,7 @@ class HomeAdvancedTest {
                 onAppAction = {},
                 onOpenSettings = {},
                 header = {
-                    Column {
+                    HeaderLines {
                         HomeHeader(
                             now,
                             is24Hour,

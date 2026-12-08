@@ -147,6 +147,17 @@ class AdvancedSettingsTest {
             .performScrollTo()
             .performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
         assertEquals(0, advanced.clockGapDp)
+        // So do the cartridge's spaces, from its letters.
+        compose
+            .onNodeWithContentDescription("Space above the cartridge")
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(6f) }
+        assertEquals(6, advanced.cartridgeGapTopDp)
+        compose
+            .onNodeWithContentDescription("Space below the cartridge")
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(500f) }
+        assertEquals(AdvancedLook.CARTRIDGE_GAP_DP.last, advanced.cartridgeGapBottomDp)
         // Below the smallest there is nothing to go to.
         compose
             .onNodeWithContentDescription("Space between apps")
@@ -295,14 +306,33 @@ class AdvancedSettingsTest {
         showRoute(SettingsPage.Advanced)
     }
 
+    // One capture a test: a check stops at the first picture that differs.
     @Test
     fun `screenshot the advanced page`() {
         showExact()
         compose.onRoot().captureRoboImage("SettingsScreen_advanced.png")
+    }
+
+    @Test
+    fun `screenshot the advanced page's spacing`() {
+        showExact()
         compose.onNodeWithText("Space above the favorites").performScrollTo()
         compose.onRoot().captureRoboImage("SettingsScreen_advanced_spacing.png")
+    }
+
+    @Test
+    fun `screenshot the advanced page's colours`() {
+        showExact()
         compose.onNodeWithText("► Reset all advanced values").performScrollTo()
         compose.onRoot().captureRoboImage("SettingsScreen_advanced_colours.png")
+    }
+
+    @Test
+    fun `screenshot the preview with the cartridge's spaces`() {
+        settings.value =
+            Settings(appearance = Appearance(advanced = exact.copy(cartridgeGapTopDp = 4, cartridgeGapBottomDp = 8)))
+        showRoute(SettingsPage.Advanced)
+        compose.onRoot().captureRoboImage("SettingsScreen_advanced_cartridge.png")
     }
 
     @Test
@@ -310,11 +340,29 @@ class AdvancedSettingsTest {
     fun `screenshot the advanced page in German`() {
         showExact()
         compose.onRoot().captureRoboImage("Settings_de_Advanced_exact.png")
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `screenshot the advanced page's spacing in German`() {
+        showExact()
         compose.onNodeWithText("Abstand über den Favoriten").performScrollTo()
         compose.onRoot().captureRoboImage("Settings_de_Advanced_spacing.png")
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `screenshot the advanced page's colours in German`() {
+        showExact()
         compose.onNodeWithText("► Alle erweiterten Werte zurücksetzen").performScrollTo()
         compose.onRoot().captureRoboImage("Settings_de_Advanced_colours.png")
-        compose.onNodeWithText("► Alle erweiterten Werte zurücksetzen").performClick()
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `screenshot the advanced page reset in German`() {
+        showExact()
+        compose.onNodeWithText("► Alle erweiterten Werte zurücksetzen").performScrollTo().performClick()
         compose.onRoot().captureRoboImage("Settings_de_Advanced_reset.png")
     }
 
