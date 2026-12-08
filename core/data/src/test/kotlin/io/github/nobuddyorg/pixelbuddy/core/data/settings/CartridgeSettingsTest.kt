@@ -2,7 +2,6 @@ package io.github.nobuddyorg.pixelbuddy.core.data.settings
 
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
-import kotlinx.serialization.descriptors.SerialDescriptor
 import org.junit.Test
 import java.util.Random
 import kotlin.test.assertEquals
@@ -12,70 +11,131 @@ import kotlin.test.assertTrue
 
 /** Cartridges (#102): what they hold and how they are kept. */
 class CartridgeSettingsTest {
-    /**
-     * Every part of the look a cartridge could bring (#177): each of [Appearance]'s settings, and those of its
-     * [AdvancedLook], is part of [CartridgeLook] or named here as not part of a look, so a new one needs a decision.
-     */
-    private val notALookPart =
-        setOf(
-            // The clock, the sizes and the rows fit the hand and the phone, not a time of day.
-            "clockFormat",
-            "clockStyle",
-            "symbols",
-            "corners",
-            "font",
-            "clockShadow",
-            "clockPosition",
-            "clockSize",
-            "textSize",
-            "iconSize",
-            "infoSize",
-            "favoriteLabels",
-            "lastApp",
-            "lastAppOutline",
-            "lastAppOutlineShape",
-            "railSize",
-            "railOnlyWhileTouched",
-            "railOnlyLettersWithApps",
-            // The wallpaper is the phone's, and so is an own background picture: it never leaves the phone.
-            "wallpaperSync",
-            "background",
-            // Holds the advanced look's parts, checked one by one.
-            "advanced",
-            "advanced.clockHeightDp",
-            "advanced.textSp",
-            "advanced.infoSp",
-            "advanced.iconDp",
-            "advanced.railSp",
-            "advanced.sideMarginDp",
-            "advanced.rowGapDp",
-            "advanced.iconGapDp",
-            "advanced.headerTopDp",
-            "advanced.headerBottomDp",
-            "advanced.clockGapDp",
+    /** A look with every value of [Appearance] and [MediaLook] away from its default. */
+    private val ownLook =
+        Appearance(
+            clockFormat = ClockFormat.TwentyFourHour,
+            clockShadow = false,
+            clockPosition = ClockPosition.Center,
+            clockSize = SizeStep.Large,
+            textSize = SizeStep.Small,
+            iconSize = IconSize.Large,
+            infoSize = SizeStep.Large,
+            favoriteLabels = false,
+            lastApp = LastAppPlacement.Top,
+            lastAppOutline = LastAppOutline.Cyan,
+            lastAppOutlineShape = LastAppOutlineShape.Square,
+            railSize = RailSize.Large,
+            railOnlyWhileTouched = true,
+            railOnlyLettersWithApps = true,
+            accent = Accent.Cyan,
+            scanlines = true,
+            sky = Sky.Forest,
+            skyFollowsSun = true,
+            skySteps = SkySteps.Four,
+            darkNights = true,
+            dithering = false,
+            movingSky = MovingSkySettings(mode = MovingSkyMode.Lively),
+            font = AppFont.Phone,
+            clockStyle = ClockStyle.Analog,
+            symbols = SymbolStyle.Smooth,
+            corners = Corners.Round,
+            advanced =
+                AdvancedLook(
+                    clockHeightDp = 100,
+                    textSp = 24,
+                    infoSp = 16,
+                    iconDp = 64,
+                    railSp = 20,
+                    sideMarginDp = 12,
+                    rowGapDp = 4,
+                    iconGapDp = 8,
+                    headerTopDp = 40,
+                    headerBottomDp = 0,
+                    textColour = TextColour.Cream,
+                    secondaryColour = TextColour.Lavender,
+                    clockColour = TextColour.Peach,
+                    clockGapDp = 0,
+                    cartridgeGapTopDp = 2,
+                    cartridgeGapBottomDp = 6,
+                ),
         )
 
-    private fun names(descriptor: SerialDescriptor) = (0 until descriptor.elementsCount).map(descriptor::getElementName)
+    private fun valueOf(
+        appearance: Appearance,
+        name: String,
+    ): Any? =
+        Appearance::class.java
+            .getDeclaredField(name)
+            .apply { isAccessible = true }
+            .get(appearance)
+
+    private val ownMedia = MediaLook(artDp = 64, buttonDp = 24, textSp = 12, gapTopDp = 0, gapBottomDp = 8)
 
     @Test
-    fun `every setting of the look is a part of a cartridge's look or said not to be one (#177)`() {
-        val appearance = names(Appearance.serializer().descriptor)
-        val advanced = names(AdvancedLook.serializer().descriptor)
-        val look = names(CartridgeLook.serializer().descriptor).toSet()
+    fun `a cartridge's look is the complete look, only the phone's wallpaper and picture stay`() {
+        val phone =
+            Appearance(
+                wallpaperSync = WallpaperSync.Both,
+                background = BackgroundPicture(image = "mine.png", dimPercent = 50),
+            )
+        // Everything really is away from its default: a setting added later is part of the look by itself.
+        val descriptor = Appearance.serializer().descriptor
+        val unset =
+            (0 until descriptor.elementsCount)
+                .map(descriptor::getElementName)
+                .filter { it !in setOf("wallpaperSync", "background", "advanced") }
+                .filter { name -> valueOf(ownLook, name) == valueOf(Appearance(), name) }
+        assertEquals(emptyList(), unset, "give them a value in ownLook")
+        assertEquals(AdvancedLook.serializer().descriptor.elementsCount, ownLook.advanced.count)
 
-        val undecided =
-            (appearance + advanced.map { "advanced.$it" })
-                .filter { it !in notALookPart && it.removePrefix("advanced.") !in look }
-        assertEquals(emptyList(), undecided, "add them to CartridgeLook, or to notALookPart")
-        // And the look has nothing else, nor anything named as not part of it.
-        assertEquals(look, look.filter { it in appearance || it in advanced }.toSet())
-        assertTrue(notALookPart.none { it.removePrefix("advanced.") in look })
+        val look = CartridgeLook.of(Settings(appearance = ownLook.copy(wallpaperSync = WallpaperSync.Lock)))
+        val applied = look.applyTo(Settings(appearance = phone))
+
+        assertEquals(
+            ownLook.copy(wallpaperSync = phone.wallpaperSync, background = phone.background),
+            applied.appearance,
+        )
+        // Without the media controls' look: the settings had the default one.
+        assertEquals(MediaLook(), applied.notifications.mediaLook)
+        val media =
+            CartridgeLook
+                .of(Settings(notifications = NotificationSettings(mediaLook = ownMedia)))
+                .applyTo(Settings(notifications = NotificationSettings(media = true)))
+                .notifications
+        assertEquals(NotificationSettings(media = true, mediaLook = ownMedia), media)
     }
 
     @Test
-    fun `a cartridge's look starts with the defaults of the appearance (#177)`() {
-        assertEquals(CartridgeLook.of(Appearance()), CartridgeLook())
-        assertEquals(Appearance(), CartridgeLook().applyTo(Appearance()))
+    fun `a look an older version saved brings only the sky, its effects and the colours`() {
+        val old = CartridgeLook(accent = Accent.Green, sky = Sky.Night, textColour = TextColour.Cream)
+
+        val applied =
+            old.applyTo(
+                Settings(appearance = ownLook, notifications = NotificationSettings(mediaLook = ownMedia)),
+            )
+
+        assertEquals(
+            ownLook.copy(
+                accent = Accent.Green,
+                sky = Sky.Night,
+                scanlines = false,
+                skyFollowsSun = false,
+                skySteps = SkySteps.Eight,
+                darkNights = false,
+                dithering = true,
+                movingSky = MovingSkySettings(),
+                advanced =
+                    ownLook.advanced.copy(
+                        textColour = TextColour.Cream,
+                        secondaryColour = null,
+                        clockColour = null,
+                    ),
+            ),
+            applied.appearance,
+        )
+        assertEquals(ownMedia, applied.notifications.mediaLook)
+        assertEquals(Settings(), CartridgeLook.of(Settings()).applyTo(Settings()))
     }
 
     private fun key(name: String) = AppKey("pkg.$name", "pkg.$name.Main", 0)
@@ -256,9 +316,9 @@ class CartridgeSettingsTest {
         assertEquals(busy.hidden, applied.hidden)
         assertEquals(Accent.Cyan, applied.appearance.accent)
         assertEquals(TextColour.Cream, applied.appearance.advanced.textColour)
-        // Sizes and other exact values are no look of a cartridge.
-        assertEquals(SizeStep.Medium, applied.appearance.clockSize)
-        assertEquals(null, applied.appearance.advanced.iconDp)
+        // The complete look: the sizes and exact values too.
+        assertEquals(SizeStep.Large, applied.appearance.clockSize)
+        assertEquals(60, applied.appearance.advanced.iconDp)
         assertEquals(busy.iconStyle, applied.iconStyle)
         assertEquals(GestureAction.Lock, applied.gestures.doubleTap)
         assertTrue(applied.gestures.searchMostUsed)

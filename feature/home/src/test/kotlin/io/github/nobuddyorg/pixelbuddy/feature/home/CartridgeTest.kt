@@ -8,7 +8,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -17,18 +19,25 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -61,7 +70,10 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.GeoPoint
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.LineSpace
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.headerLineSpace
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -78,8 +90,12 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.util.Locale
+import kotlin.math.abs
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** The cartridge slot under the date (#102): what is in, and the list to put another one in or eject it. */
 @RunWith(AndroidJUnit4::class)
@@ -106,27 +122,43 @@ class CartridgeTest {
     /** The cartridge in the slot; changed by a test, as a switch would. */
     private var loaded by mutableStateOf<String?>("a")
 
-    private fun showLine(align: Alignment.Horizontal = Alignment.Start) =
-        compose.setContent {
-            Column(Modifier.background(PixelBuddyColors.Navy).padding(32.dp), horizontalAlignment = align) {
-                HomeHeader(
-                    LocalDateTime.of(2026, 11, 30, 10, 18),
-                    true,
-                    BatteryState(58, charging = false),
-                    {},
-                    {},
-                    align = align,
-                )
-                CartridgeLine(
-                    choices = choices,
-                    loaded = loaded,
-                    onInsert = { inserted += it },
-                    onEject = { ejected++ },
-                    onEdit = { edited++ },
-                    align = align,
-                )
+    /** Where the letters stand in a line of the header's touch target, as the slot measured it. */
+    private lateinit var lineSpace: LineSpace
+
+    private fun showLine(
+        align: Alignment.Horizontal = Alignment.Start,
+        spaceAbove: Dp? = null,
+        spaceBelow: Dp? = null,
+        lineBelow: Boolean = false,
+    ) = compose.setContent {
+        lineSpace = headerLineSpace(PixelText.small)
+        Column(Modifier.background(PixelBuddyColors.Navy).padding(32.dp), horizontalAlignment = align) {
+            HomeHeader(
+                LocalDateTime.of(2026, 11, 30, 10, 18),
+                true,
+                BatteryState(58, charging = false),
+                {},
+                {},
+                align = align,
+            )
+            CartridgeLine(
+                choices = choices,
+                loaded = loaded,
+                onInsert = { inserted += it },
+                onEject = { ejected++ },
+                onEdit = { edited++ },
+                align = align,
+                spaceAbove = spaceAbove,
+                spaceBelow = spaceBelow,
+            )
+            // A line like the next event's.
+            if (lineBelow) {
+                Box(Modifier.heightIn(min = 48.dp).testTag(NEXT), contentAlignment = Alignment.CenterStart) {
+                    BasicText("Dentist", style = PixelText.small.copy(color = PixelBuddyColors.Text))
+                }
             }
         }
+    }
 
     private fun pickerShows() = compose.onAllNodes(hasPaneTitle("Cartridges")).fetchSemanticsNodes().isNotEmpty()
 
@@ -195,6 +227,56 @@ class CartridgeTest {
         compose.onNodeWithContentDescription("Cartridge: Work").performClick()
         compose.assertAccessible(48 * compose.density.density)
     }
+
+    @Test
+    fun `the space above and below the slot counts from the letters, as it shows`() {
+        showLine(spaceAbove = 12.dp, spaceBelow = 20.dp, lineBelow = true)
+
+        val slot = compose.onNodeWithContentDescription("Cartridge: Work").getBoundsInRoot()
+        // Its touch target stays 48 dp, its letters centred in it like the date's.
+        assertAbout(48.dp, slot.bottom - slot.top)
+        assertAbout(12.dp, slot.top + lineSpace.aboveLetters - dateBaseline())
+        val next = compose.onNodeWithTag(NEXT).getBoundsInRoot()
+        assertAbout(20.dp, (next.top + lineSpace.aboveLetters) - (slot.bottom - lineSpace.belowLetters))
+    }
+
+    @Test
+    fun `at 0 the slot touches the lines around it, and its touch target still takes a tap at its edge`() {
+        showLine(spaceAbove = 0.dp, spaceBelow = 0.dp, lineBelow = true)
+
+        val slot = compose.onNodeWithContentDescription("Cartridge: Work")
+        val bounds = slot.getBoundsInRoot()
+        assertAbout(0.dp, bounds.top + lineSpace.aboveLetters - dateBaseline())
+        val next = compose.onNodeWithTag(NEXT).getBoundsInRoot()
+        assertAbout(0.dp, (next.top + lineSpace.aboveLetters) - (bounds.bottom - lineSpace.belowLetters))
+        slot.performTouchInput { click(Offset(centerX, height - 2f)) }
+        compose.onNode(hasPaneTitle("Cartridges")).assertIsDisplayed()
+    }
+
+    @Test
+    fun `screenshot the slot close to the date and the line below`() {
+        showLine(spaceAbove = 4.dp, spaceBelow = 4.dp, lineBelow = true)
+        compose.onRoot().captureRoboImage("HomeHeader_cartridge_spaced.png")
+    }
+
+    /** Where the date's letters stand, in the root. */
+    private fun dateBaseline(): Dp {
+        val date =
+            compose.onNodeWithText(HeaderFormat.date(LocalDate.of(2026, 11, 30), Locale.US), useUnmergedTree = true)
+        val results = mutableListOf<TextLayoutResult>()
+        date
+            .fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action
+            ?.invoke(results)
+        return date.getBoundsInRoot().top + with(compose.density) { results.single().lastBaseline.toDp() }
+    }
+
+    /** Within a screen pixel: bounds are whole pixels. */
+    private fun assertAbout(
+        expected: Dp,
+        actual: Dp,
+    ) = assertTrue(abs((expected - actual).value) < 1f, "$actual instead of $expected")
 
     @Test
     fun `screenshot the slot`() {
@@ -471,5 +553,9 @@ class CartridgeTest {
             shortcut: AppShortcut,
             sourceBounds: Rect?,
         ) = Unit
+    }
+
+    private companion object {
+        const val NEXT = "next-line"
     }
 }

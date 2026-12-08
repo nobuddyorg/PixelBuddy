@@ -150,6 +150,8 @@ internal val SettingsMenu: List<SettingsEntry> =
                     R.string.advanced_icon_gap,
                     R.string.advanced_header_top,
                     R.string.advanced_clock_gap,
+                    R.string.advanced_cartridge_gap_top,
+                    R.string.advanced_cartridge_gap_bottom,
                     R.string.advanced_header_bottom,
                     R.string.advanced_text_colour,
                     R.string.advanced_secondary_colour,

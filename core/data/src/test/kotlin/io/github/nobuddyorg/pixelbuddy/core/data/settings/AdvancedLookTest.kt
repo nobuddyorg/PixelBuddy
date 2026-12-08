@@ -95,6 +95,19 @@ class AdvancedLookTest {
     }
 
     @Test
+    fun `the space above and below the cartridge is automatic until set, then within 0 to 64 dp`() {
+        assertNull(Appearance().look.cartridgeGapTopDp)
+        assertNull(Appearance().look.cartridgeGapBottomDp)
+        val set = Appearance(advanced = AdvancedLook(cartridgeGapTopDp = 0, cartridgeGapBottomDp = 20)).look
+        assertEquals(0, set.cartridgeGapTopDp)
+        assertEquals(20, set.cartridgeGapBottomDp)
+        val wild = Appearance(advanced = AdvancedLook(cartridgeGapTopDp = -4, cartridgeGapBottomDp = 500)).look
+        assertEquals(0, wild.cartridgeGapTopDp)
+        assertEquals(64, wild.cartridgeGapBottomDp)
+        assertEquals(2, AdvancedLook(cartridgeGapTopDp = 0, cartridgeGapBottomDp = 0).count)
+    }
+
+    @Test
     fun `the clock has the text's colour until it gets its own`() {
         assertEquals(TextColour.White.argb, Appearance().look.clockArgb)
         val yellow = Appearance(advanced = AdvancedLook(textColour = TextColour.Yellow)).look

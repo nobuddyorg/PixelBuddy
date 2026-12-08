@@ -37,12 +37,15 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.headerLineSpace
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.spaced
 import kotlin.math.max
 
 /** A cartridge the slot can put in (#102): its id and the name it shows. */
@@ -55,6 +58,11 @@ internal data class CartridgeChoice(
  * The cartridge slot under the date (#102): a small pixel cartridge and the name of the one in, or a quiet "No
  * cartridge". A tap lists the cartridges to put another one in or eject it ([CartridgePicker]), a long press
  * [onEdit]: their settings. Calm: no animation, the line just says what is in. TalkBack reads it as one button.
+ *
+ * [spaceAbove] and [spaceBelow] are the space around it as it shows, from the date's letters to its letters, and from
+ * its letters to what follows; its touch target then reaches past it without taking space. [below] is what shows as
+ * empty under it but belongs to what follows: null for another line of the header, else the space down to the first
+ * icon.
  */
 @Composable
 internal fun CartridgeLine(
@@ -69,6 +77,11 @@ internal fun CartridgeLine(
     align: Alignment.Horizontal = Alignment.Start,
     /** Changes whenever Home is pressed: that closes the list, like any other view. */
     resetKey: Int = 0,
+    /** Null: its touch target right under the date. */
+    spaceAbove: Dp? = null,
+    /** Null: its touch target right above what follows. */
+    spaceBelow: Dp? = null,
+    below: Dp? = null,
 ) {
     var open by remember(resetKey) { mutableStateOf(false) }
     val name = choices.firstOrNull { it.id == loaded }?.name
@@ -77,6 +90,8 @@ internal fun CartridgeLine(
     val switchLabel = stringResource(R.string.home_cartridge_switch)
     val settingsLabel = stringResource(R.string.home_open_its_settings)
     val colour = if (name != null) PixelBuddyTheme.style.text else PixelBuddyTheme.style.textMuted
+    // Its letters sit in its touch target like those of the header's other lines.
+    val lineSpace = headerLineSpace(PixelText.small)
     Box(
         contentAlignment =
             when (align) {
@@ -87,7 +102,14 @@ internal fun CartridgeLine(
         modifier =
             modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp)
+                .spaced(
+                    top = spaceAbove?.let { it - lineSpace.belowLetters - lineSpace.aboveLetters } ?: 0.dp,
+                    bottom =
+                        spaceBelow?.let {
+                            it - lineSpace.belowLetters - (below ?: lineSpace.aboveLetters)
+                        } ?: 0.dp,
+                    end = HeaderEnd,
+                ).heightIn(min = 48.dp)
                 .combinedClickable(onLongClick = onEdit, onClick = { open = true })
                 .clearAndSetSemantics {
                     contentDescription = description

@@ -274,7 +274,7 @@
     <string name="cartridge_part_apps">Favoriten und ausgeblendete Apps</string>
     <string name="cartridge_part_apps_summary">Welche Apps der Startbildschirm zeigt, in welcher Reihenfolge</string>
     <string name="cartridge_part_look">Aussehen</string>
-    <string name="cartridge_part_look_summary">Himmel, bewegter Himmel, Akzent- und Textfarben, Dithering und Scanlines</string>
+    <string name="cartridge_part_look_summary">Das ganze Aussehen: Himmel, Farben, Uhr, Schrift, Größen, Abstände und die Mediensteuerung</string>
     <string name="cartridge_part_icons">Symbolstil</string>
     <string name="cartridge_part_icons_summary">Der Stil aller Symbole; Apps mit eigenem Symbol behalten es</string>
     <string name="cartridge_part_gestures">Gesten und Suche</string>
@@ -911,6 +911,8 @@
     <string name="advanced_icon_gap">Abstand zwischen Symbol und Name</string>
     <string name="advanced_header_top">Abstand über der Uhr</string>
     <string name="advanced_clock_gap">Abstand unter der Uhr</string>
+    <string name="advanced_cartridge_gap_top">Abstand über der Kassette</string>
+    <string name="advanced_cartridge_gap_bottom">Abstand unter der Kassette</string>
     <string name="advanced_header_bottom">Abstand über den Favoriten</string>
     <string name="advanced_text_colour">Textfarbe</string>
     <string name="advanced_secondary_colour">Zweite Textfarbe</string>

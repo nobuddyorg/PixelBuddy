@@ -333,3 +333,7 @@ Appearance.corners: Corners
 Corners.Square
 Corners.Round
 AdvancedLook.clockGapDp: Int?
+CartridgeLook.appearance: Appearance?
+CartridgeLook.media: MediaLook?
+AdvancedLook.cartridgeGapTopDp: Int?
+AdvancedLook.cartridgeGapBottomDp: Int?

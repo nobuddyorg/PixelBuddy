@@ -293,7 +293,7 @@
     <string name="cartridge_part_apps">Favorites and hidden apps</string>
     <string name="cartridge_part_apps_summary">Which apps home shows, in which order</string>
     <string name="cartridge_part_look">Look</string>
-    <string name="cartridge_part_look_summary">Sky, moving sky, accent and text colours, dithering and scanlines</string>
+    <string name="cartridge_part_look_summary">The complete look: sky, colours, clock, font, sizes, spacing and the media controls</string>
     <string name="cartridge_part_icons">Icon style</string>
     <string name="cartridge_part_icons_summary">The style of all icons; apps with their own icon keep it</string>
     <string name="cartridge_part_gestures">Gestures and search</string>
@@ -955,6 +955,8 @@
     <string name="advanced_icon_gap">Space between icon and name</string>
     <string name="advanced_header_top">Space above the clock</string>
     <string name="advanced_clock_gap">Space below the clock</string>
+    <string name="advanced_cartridge_gap_top">Space above the cartridge</string>
+    <string name="advanced_cartridge_gap_bottom">Space below the cartridge</string>
     <string name="advanced_header_bottom">Space above the favorites</string>
     <string name="advanced_text_colour">Text colour</string>
     <string name="advanced_secondary_colour">Second text colour</string>

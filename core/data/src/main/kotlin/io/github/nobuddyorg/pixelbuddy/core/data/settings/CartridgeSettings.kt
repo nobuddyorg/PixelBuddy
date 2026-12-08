@@ -16,7 +16,7 @@ enum class CartridgePart {
     /** The favorites, in their order, and the hidden apps. */
     Apps,
 
-    /** The sky, the colours and the effects: [CartridgeLook]. */
+    /** The complete look: sky, colours, clock, font, sizes and spaces, see [CartridgeLook]. */
     Look,
 
     /** The style of all icons; apps with their own icon (#14) keep it. */
@@ -363,7 +363,7 @@ data class CartridgeContent(
     ): Settings {
         var s = settings
         if (CartridgePart.Apps in parts && apps != null) s = s.copy(favorites = apps.favorites, hidden = apps.hidden)
-        if (CartridgePart.Look in parts && look != null) s = s.copy(appearance = look.applyTo(s.appearance))
+        if (CartridgePart.Look in parts && look != null) s = look.applyTo(s)
         if (CartridgePart.Icons in parts && iconStyle != null) s = s.copy(iconStyle = iconStyle)
         if (CartridgePart.Gestures in parts && gestures != null) {
             s = s.copy(gestures = gestures.copy(searchMostUsed = s.gestures.searchMostUsed))
@@ -395,7 +395,7 @@ data class CartridgeContent(
         ): CartridgeContent =
             CartridgeContent(
                 apps = CartridgeApps(settings.favorites, settings.hidden).takeIf { CartridgePart.Apps in parts },
-                look = CartridgeLook.of(settings.appearance).takeIf { CartridgePart.Look in parts },
+                look = CartridgeLook.of(settings).takeIf { CartridgePart.Look in parts },
                 iconStyle = settings.iconStyle.takeIf { CartridgePart.Icons in parts },
                 gestures = settings.gestures.takeIf { CartridgePart.Gestures in parts },
                 focus =
@@ -416,9 +416,14 @@ data class CartridgeApps(
 )
 
 /**
- * The look a cartridge brings (#102): the sky and its effects, the accent and the text colours (#110). Not the sizes,
- * the clock's place or the wallpaper: those fit the hand and the phone, not a time of day. Defaults like
- * [Appearance]'s.
+ * The look a cartridge brings (#102): the complete look, so switching cartridges switches between whole looks.
+ * [appearance] is all of it: the sky and its effects, the colours, the clock, the font, the sizes and the exact values
+ * and spaces (#110); [media] the media controls' sizes and spaces (#25). Only the phone's own stay: the wallpaper it
+ * sets and a background picture of the user's, which is kept only while it is in use.
+ *
+ * The other properties are the look of older versions, which kept only the sky, its effects and the colours: a
+ * cartridge saved by one has no [appearance] and brings just those, until it is saved again. They are still written,
+ * so an older version can read the file.
  */
 @Serializable
 data class CartridgeLook(
@@ -433,27 +438,44 @@ data class CartridgeLook(
     val textColour: TextColour? = null,
     val secondaryColour: TextColour? = null,
     val clockColour: TextColour? = null,
+    /** The whole look; null in a cartridge an older version saved. */
+    val appearance: Appearance? = null,
+    /** The media controls' look; null in a cartridge an older version saved. */
+    val media: MediaLook? = null,
 ) {
-    /** [appearance] with this look; everything else stays. */
-    fun applyTo(appearance: Appearance): Appearance =
-        appearance.copy(
-            accent = accent,
-            scanlines = scanlines,
-            sky = sky,
-            skyFollowsSun = skyFollowsSun,
-            skySteps = skySteps,
-            darkNights = darkNights,
-            dithering = dithering,
-            movingSky = movingSky,
-            advanced =
-                appearance.advanced.copy(
-                    textColour = textColour,
-                    secondaryColour = secondaryColour,
-                    clockColour = clockColour,
-                ),
+    /** [settings] with this look; everything else stays, also the phone's wallpaper and background picture. */
+    fun applyTo(settings: Settings): Settings =
+        settings.copy(
+            appearance = applyTo(settings.appearance),
+            notifications = media?.let { settings.notifications.copy(mediaLook = it) } ?: settings.notifications,
         )
 
+    /** [appearance] with this look; everything else stays. */
+    fun applyTo(appearance: Appearance): Appearance =
+        this.appearance?.copy(wallpaperSync = appearance.wallpaperSync, background = appearance.background)
+            ?: appearance.copy(
+                accent = accent,
+                scanlines = scanlines,
+                sky = sky,
+                skyFollowsSun = skyFollowsSun,
+                skySteps = skySteps,
+                darkNights = darkNights,
+                dithering = dithering,
+                movingSky = movingSky,
+                advanced =
+                    appearance.advanced.copy(
+                        textColour = textColour,
+                        secondaryColour = secondaryColour,
+                        clockColour = clockColour,
+                    ),
+            )
+
     companion object {
+        /** The look [settings] have now. */
+        fun of(settings: Settings): CartridgeLook =
+            of(settings.appearance).copy(media = settings.notifications.mediaLook)
+
+        /** The look of [appearance], without the media controls'. */
         fun of(appearance: Appearance): CartridgeLook =
             CartridgeLook(
                 accent = appearance.accent,
@@ -467,6 +489,8 @@ data class CartridgeLook(
                 textColour = appearance.advanced.textColour,
                 secondaryColour = appearance.advanced.secondaryColour,
                 clockColour = appearance.advanced.clockColour,
+                // The phone's own are no part of it.
+                appearance = appearance.copy(wallpaperSync = WallpaperSync.Off, background = BackgroundPicture()),
             )
     }
 }

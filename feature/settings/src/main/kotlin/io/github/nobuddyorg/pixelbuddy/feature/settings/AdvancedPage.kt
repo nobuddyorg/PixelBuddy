@@ -186,6 +186,29 @@ internal fun AdvancedPage(
             onSet = { dp -> edit { it.copy(clockGapDp = dp) } },
             onClear = { edit { it.copy(clockGapDp = null) } },
         )
+        // Automatic: the cartridge's touch target right under the date and above the line below it, both lines' letters
+        // centred in theirs.
+        val automaticCartridgeGap = automaticLineGap(infoLine(look))
+        ExactValueRow(
+            title = stringResource(R.string.advanced_cartridge_gap_top),
+            values = AdvancedLook.CARTRIDGE_GAP_DP.toList(),
+            value = look.cartridgeGapTopDp ?: automaticCartridgeGap,
+            exact = advanced.cartridgeGapTopDp != null,
+            unit = DP,
+            auto = auto,
+            onSet = { dp -> edit { it.copy(cartridgeGapTopDp = dp) } },
+            onClear = { edit { it.copy(cartridgeGapTopDp = null) } },
+        )
+        ExactValueRow(
+            title = stringResource(R.string.advanced_cartridge_gap_bottom),
+            values = AdvancedLook.CARTRIDGE_GAP_DP.toList(),
+            value = look.cartridgeGapBottomDp ?: automaticCartridgeGap,
+            exact = advanced.cartridgeGapBottomDp != null,
+            unit = DP,
+            auto = auto,
+            onSet = { dp -> edit { it.copy(cartridgeGapBottomDp = dp) } },
+            onClear = { edit { it.copy(cartridgeGapBottomDp = null) } },
+        )
         ExactValueRow(
             title = stringResource(R.string.advanced_header_bottom),
             values = AdvancedLook.HEADER_BOTTOM_DP.toList(),
@@ -335,6 +358,27 @@ private fun AdvancedPreview(
                         BasicText(date, style = PixelText.small.copy(color = style.text))
                         BasicText(battery, style = PixelText.small.copy(color = style.text))
                     }
+                    // The cartridge slot, once its space is set: from the date's letters, to the first app's icon.
+                    if (look.cartridgeGapTopDp != null || look.cartridgeGapBottomDp != null) {
+                        val lines = lineSpace.belowLetters + lineSpace.aboveLetters
+                        val firstIcon = look.headerBottomDp.dp + look.rowGapDp.dp / 2 + ((48 - look.iconDp).dp / 2)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier =
+                                Modifier
+                                    .spaced(
+                                        top = look.cartridgeGapTopDp?.let { it.dp - lines } ?: 0.dp,
+                                        bottom =
+                                            look.cartridgeGapBottomDp?.let {
+                                                it.dp - lineSpace.belowLetters - firstIcon.coerceAtLeast(0.dp)
+                                            } ?: 0.dp,
+                                    ).heightIn(min = 48.dp),
+                        ) {
+                            Box(Modifier.size(12.dp).border(2.dp, style.text))
+                            BasicText(PREVIEW_CARTRIDGE, style = PixelText.small.copy(color = style.text))
+                        }
+                    }
                 }
                 Spacer(Modifier.height(look.headerBottomDp.dp))
                 PreviewApps.forEach { (name, plate) ->
@@ -365,6 +409,9 @@ private val PreviewDay: LocalDate = LocalDate.of(2026, 11, 6)
 private val PreviewTime: LocalTime = LocalTime.of(21, 9)
 private const val PREVIEW_BATTERY = 0.58
 
+/** The preview's cartridge: a name the same in every language. */
+private const val PREVIEW_CARTRIDGE = "Pixel"
+
 /** Apps of the preview, with their icons' colour: names that are the same in every language. */
 private val PreviewApps = listOf("Maps" to Color(0xFF3E6B3F), "Signal" to Color(0xFF3D5AA8))
 
@@ -381,6 +428,11 @@ internal val TextColour.label: Int
             TextColour.Cyan -> R.string.text_colour_cyan
             TextColour.Green -> R.string.text_colour_green
         }
+
+/** From one line of the header's letters to the next one's, their touch targets one under the other. */
+@Composable
+private fun automaticLineGap(style: TextStyle): Int =
+    headerLineSpace(style).let { (it.belowLetters + it.aboveLetters).value.roundToInt() }
 
 /** The lines under the clock in [look]'s size, as home draws them. */
 @Composable

@@ -587,8 +587,15 @@ fun HomeRoute(
                     onBatteryClick = context::openBatteryUsage,
                     below = { time ->
                         val instant = time.toInstant()
+                        val event = if (calendarSource != null) nextEvent(events, instant, calendarSettings) else null
+                        // A hint below is a line of the header; else the favorites follow.
+                        val hintBelow = accessHint != null || limits.accessMissing || homeAppOffer != null
+                        val belowHeader = if (hintBelow) null else look.layout().aboveFirstIcon(iconSize)
                         // First, so the lines that come and go below it don't move it.
                         if (cartridgeSlot != null && cartridges.showsSlot) {
+                            val lineBelow = focus != null || event != null
+                            // The media controls right below keep their own space above.
+                            val mediaBelow = !lineBelow && nowPlaying != null
                             CartridgeLine(
                                 choices = cartridgeChoices,
                                 loaded = cartridges.current?.id,
@@ -597,6 +604,9 @@ fun HomeRoute(
                                 onEdit = { onOpenSettingsAt(HomeSettingsPage.Cartridges) },
                                 align = appearance.clockPosition.alignment,
                                 resetKey = resetKey,
+                                spaceAbove = look.cartridgeGapTopDp?.dp,
+                                spaceBelow = look.cartridgeGapBottomDp?.dp.takeUnless { mediaBelow },
+                                below = if (lineBelow) null else belowHeader,
                             )
                         }
                         focus?.let { running ->
@@ -616,16 +626,14 @@ fun HomeRoute(
                                 resetKey = resetKey,
                             )
                         }
-                        if (calendarSource != null) {
-                            nextEvent(events, instant, calendarSettings)?.let { event ->
-                                EventLine(
-                                    event = event,
-                                    time = EventTime.of(event, instant, zone(), is24Hour),
-                                    onClick = { context.openInCalendar(calendarSource.openIntent(event)) },
-                                    align = appearance.clockPosition.alignment,
-                                    onLongClick = { onOpenSettingsAt(HomeSettingsPage.NextEvent) },
-                                )
-                            }
+                        if (calendarSource != null && event != null) {
+                            EventLine(
+                                event = event,
+                                time = EventTime.of(event, instant, zone(), is24Hour),
+                                onClick = { context.openInCalendar(calendarSource.openIntent(event)) },
+                                align = appearance.clockPosition.alignment,
+                                onLongClick = { onOpenSettingsAt(HomeSettingsPage.NextEvent) },
+                            )
                         }
                         nowPlaying?.let { playing ->
                             MediaRow(
@@ -635,13 +643,7 @@ fun HomeRoute(
                                 onHide = { mediaPlayback?.hide() },
                                 onLongClick = { onOpenSettingsAt(HomeSettingsPage.Notifications) },
                                 look = notificationSettings.mediaLook,
-                                // A hint below is a line of the header; else the favorites follow.
-                                below =
-                                    if (accessHint != null || limits.accessMissing || homeAppOffer != null) {
-                                        null
-                                    } else {
-                                        look.layout().aboveFirstIcon(iconSize)
-                                    },
+                                below = belowHeader,
                             )
                         }
                         // A feature on without the access says so, where the media controls would be (#100).

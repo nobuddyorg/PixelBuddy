@@ -278,6 +278,8 @@ data class Appearance(
                 secondaryArgb = (advanced.secondaryColour ?: TextColour.Grey).argb,
                 clockArgb = (advanced.clockColour ?: advanced.textColour ?: TextColour.White).argb,
                 clockGapDp = advanced.clockGapDp.within(AdvancedLook.CLOCK_GAP_DP),
+                cartridgeGapTopDp = advanced.cartridgeGapTopDp.within(AdvancedLook.CARTRIDGE_GAP_DP),
+                cartridgeGapBottomDp = advanced.cartridgeGapBottomDp.within(AdvancedLook.CARTRIDGE_GAP_DP),
             )
 }
 
@@ -318,6 +320,16 @@ data class AdvancedLook(
      * Null: the date's touch target right under the clock.
      */
     val clockGapDp: Int? = null,
+    /**
+     * Space above the cartridge slot (#102) as it shows: from the date's letters to the cartridge. Null: its touch
+     * target right under the date.
+     */
+    val cartridgeGapTopDp: Int? = null,
+    /**
+     * Space below the cartridge slot as it shows: from the cartridge to the letters of the line below it, or to the
+     * favorites. The media controls keep their own space above. Null: its touch target right above them.
+     */
+    val cartridgeGapBottomDp: Int? = null,
 ) {
     /** How many values are set, for the settings' summary. */
     val count: Int
@@ -337,6 +349,8 @@ data class AdvancedLook(
                 secondaryColour,
                 clockColour,
                 clockGapDp,
+                cartridgeGapTopDp,
+                cartridgeGapBottomDp,
             ).count { it != null }
 
     companion object {
@@ -365,6 +379,7 @@ data class AdvancedLook(
         val HEADER_TOP_DP: IntRange = 24..120
         val HEADER_BOTTOM_DP: IntRange = 0..64
         val CLOCK_GAP_DP: IntRange = 0..64
+        val CARTRIDGE_GAP_DP: IntRange = 0..64
     }
 }
 
@@ -411,6 +426,10 @@ data class HomeLook(
     val clockArgb: Int = TextColour.White.argb,
     /** From the clock to the date's letters, as it shows; null: the date's touch target right under the clock. */
     val clockGapDp: Int? = null,
+    /** From the date's letters to the cartridge slot, as it shows; null: its touch target right under the date. */
+    val cartridgeGapTopDp: Int? = null,
+    /** From the cartridge slot to what follows, as it shows; null: its touch target right above it. */
+    val cartridgeGapBottomDp: Int? = null,
 ) {
     /** The size of the app names in sp, before the phone's font size; the other text on home is in proportion. */
     val textSp: Int get() = (textScale * BODY_SP).roundToInt()
