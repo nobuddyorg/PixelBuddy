@@ -135,5 +135,7 @@ that AndroidX libraries bring took it back to 3,494,745. The week in skies (#199
 (#200) took it to 3,550,713, almost all of it code again, so the budget became 3,600,000 bytes. The fixes up to #213
 brought it to 3,591,665; the less-retro choices (#214: the phone's font, original icons in their shapes and themed,
 your own background picture made retro, "How retro?", the clock styles, smooth battery and weather) took it to
-3,647,469, again almost all code, so the budget is now 3,700,000 bytes ("under 3.7 MB" in the README). Raise the
-budget only on purpose, in its own commit with the reason.
+3,647,469, again almost all code, so the budget became 3,700,000 bytes. The fixes and the media look up to #219 brought
+it to 3,683,833; cartridges with the complete look, the space around the cartridge and the triple tap (#221) took it to
+3,700,749, so the budget is now 3,800,000 bytes ("under 3.8 MB" in the README). Raise the budget only on purpose, in
+its own commit with the reason.
