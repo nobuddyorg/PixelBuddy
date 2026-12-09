@@ -143,8 +143,13 @@ Turn it off for the install and back on afterwards, or install over USB as shown
 
 ### Updating
 
-Install the new release's APK the same way, over the old one; your settings stay. To get notified about new versions,
-sign in to GitHub and use *Watch → Custom → Releases* on this repository.
+Install the new release's APK the same way, over the old one; your settings stay. PixelBuddy has no updater of its
+own and never asks the internet for new versions.
+
+To hear about new versions without a GitHub account, use [Obtainium](https://github.com/ImranR98/Obtainium), an
+open-source app: add `https://github.com/nobuddyorg/PixelBuddy` as an app there. It checks this repository's releases,
+tells you about a new one and installs its APK over the old one; the signing key is the same, so your settings stay.
+With a GitHub account, *Watch → Custom → Releases* on this repository notifies you too.
 
 <details>
 <summary><b>Advanced: verify the download, install over USB, developer verification</b></summary>
