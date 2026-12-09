@@ -6,6 +6,8 @@ import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.ProviderInfo
 import android.database.Cursor
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
@@ -21,6 +23,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.core.content.IntentCompat
+import androidx.core.graphics.createBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
@@ -36,9 +39,12 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusSession
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconChoice
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsArchive
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SetupStep
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -47,6 +53,7 @@ import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.LocalDate
 import kotlin.test.assertEquals
@@ -81,6 +88,9 @@ class BackupTest {
     private val phones = listOf(MutableStateFlow(oldPhone), MutableStateFlow(Settings(setup = SetupStep.Done)))
     private var iconChanges = 0
 
+    /** Where the route reads and writes files; read as the phone is shown. */
+    private var io: CoroutineDispatcher = Dispatchers.Unconfined
+
     private fun show() {
         compose.setContent {
             key(phone) {
@@ -92,7 +102,7 @@ class BackupTest {
                     onUpdate = { change -> settings.value = change(settings.value) },
                     customIcons = CustomIconStore(folder.newFolder()),
                     onIconsChanged = { iconChanges++ },
-                    ioDispatcher = Dispatchers.Unconfined,
+                    ioDispatcher = io,
                 )
             }
         }
@@ -148,6 +158,39 @@ class BackupTest {
 
         compose.onNodeWithText("Settings imported").assertIsDisplayed()
         assertEquals(oldPhone.copy(waitingApps = oldPhone.appKeys), phones[1].value)
+        assertEquals(1, iconChanges)
+    }
+
+    @Test
+    fun `an import with icon pictures that takes longer than a frame still replaces the settings (#223)`() {
+        val pictures = CustomIconStore(folder.newFolder())
+        val png =
+            ByteArrayOutputStream().also {
+                createBitmap(80, 80).apply { eraseColor(Color.MAGENTA) }.compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+        val picture = (pictures.import(png.toByteArray().inputStream()) as CustomIconStore.ImportResult.Imported).name
+        val file = File(folder.root, "with-pictures.zip")
+        val withPicture = oldPhone.withIconOverride(maps, IconChoice(image = picture))
+        file.outputStream().use { SettingsArchive.write(withPicture, pictures, it) }
+        val slowIo = StandardTestDispatcher()
+        io = slowIo
+        phone = 1
+        show()
+
+        compose.onNodeWithText("► Import settings").performClick()
+        answerPicker(file)
+        slowIo.scheduler.advanceUntilIdle()
+        compose.waitForIdle()
+        compose.onNodeWithText("► Replace").performClick()
+        // The question is gone before the pictures are read.
+        compose.waitForIdle()
+        compose.onNodeWithText("Replace your settings?").assertDoesNotExist()
+        slowIo.scheduler.advanceUntilIdle()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Settings imported").assertIsDisplayed()
+        assertEquals(oldPhone.favorites, phones[1].value.favorites)
+        assertTrue(phones[1].value.iconOverrideFor(maps)?.image != null)
         assertEquals(1, iconChanges)
     }
 

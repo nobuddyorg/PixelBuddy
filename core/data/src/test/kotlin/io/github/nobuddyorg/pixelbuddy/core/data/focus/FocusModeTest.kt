@@ -66,6 +66,14 @@ class FocusModeTest {
     }
 
     @Test
+    fun `a stored focus longer than the longest one ends after the longest one, whatever the file says (#226)`() {
+        val settings = withApps.copy(session = session("2026-11-30T08:00", "2026-12-02T08:00"))
+
+        assertEquals(focus("2026-11-30T08:00", "2026-11-30T20:00"), settings.on("2026-11-30T19:59"))
+        assertNull(settings.on("2026-11-30T20:00"))
+    }
+
+    @Test
     fun `a focus that is over or starts later, the clock set back, is off`() {
         val settings = withApps.copy(session = session("2026-11-30T09:00", "2026-11-30T10:00"))
 

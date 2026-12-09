@@ -23,6 +23,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconCache
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.LauncherIconLoader
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.PictureCleanup
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.RestoredBackup
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.UsageStatsSource
@@ -41,6 +43,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
@@ -48,12 +51,10 @@ import java.util.Locale
 /** Manual dependency wiring (no DI framework, see docs/PLAN.md). One instance per process. */
 class AppContainer(
     context: Context,
+    /** Excluded from backups, see res/xml/backup_rules.xml and data_extraction_rules.xml. Made before the container. */
+    val crashReports: CrashReportStore,
+    val deviceInfo: DeviceInfo,
 ) {
-    val deviceInfo: DeviceInfo = DeviceInfo.from(context)
-
-    /** Excluded from backups, see res/xml/backup_rules.xml and data_extraction_rules.xml. */
-    val crashReports: CrashReportStore = CrashReportStore(File(context.filesDir, CRASH_REPORTS_DIR))
-
     /** Favorites, hidden apps and all other settings in one file; included in backups (#8). */
     val settings: SettingsRepository =
         SettingsRepository.create(
@@ -61,11 +62,24 @@ class AppContainer(
             Dispatchers.IO + SupervisorJob(),
         )
 
+    /**
+     * Settings Android restored from a backup or another phone are adopted before anything reads the app list, which
+     * would forget the apps that aren't installed yet (#224). Once after a restore, so it may wait.
+     */
+    val restoredBackup: RestoredBackup = RestoredBackup(File(context.noBackupFilesDir, RestoredBackup.FILE_NAME))
+
+    init {
+        if (restoredBackup.isMarked) runBlocking { restoredBackup.adopt(settings) }
+    }
+
     /** Pictures imported as app icons (#14); included in backups with the settings that use them. */
     val customIcons: CustomIconStore = CustomIconStore(File(context.filesDir, CUSTOM_ICONS_DIR))
 
     /** The picture chosen as home's background; it stays on this phone (not in backup_rules.xml, not exported). */
     val backgrounds: BackgroundStore = BackgroundStore(File(context.filesDir, BACKGROUND_DIR))
+
+    /** Deletes the pictures no setting names any more. */
+    private val pictures = PictureCleanup(settings, customIcons, backgrounds)
 
     /** Pixelated icons, cached in memory and in the cache directory (#7). */
     val iconRepository: IconRepository =
@@ -127,8 +141,8 @@ class AppContainer(
             location = weatherLocation,
         )
 
-    /** The widget slot on home (#26). */
-    val widgets: HomeWidgets = HomeWidgets(context)
+    /** The widget slot on home (#26); null on a phone without the widget service (#230), like [wifi] without Wi-Fi. */
+    val widgets: HomeWidgets? = HomeWidgets.of(context)
 
     /** The phone's calendar for the next event (#27); only with the calendar permission. */
     val calendar: CalendarProviderSource = CalendarProviderSource(context)
@@ -177,7 +191,7 @@ class AppContainer(
      */
     fun refreshIcons(densityDpi: Int) {
         appScope.launch {
-            customIcons.retain(settings.settings.first().iconImages)
+            pictures.icons()
             val apps =
                 appRepository.home
                     .first()
@@ -200,16 +214,10 @@ class AppContainer(
                 .distinctUntilChanged()
                 .collect { needed -> if (needed) withContext(Dispatchers.Main) { NotificationService.reconnect() } }
         }
-        // Pictures of overrides that are gone (reset, app uninstalled, older import) are deleted on start.
-        appScope.launch { customIcons.retain(settings.settings.first().iconImages) }
-        // Only the background pictures in use are kept, home's and the cartridges' (#102): another one chosen, or the
-        // sky again, deletes the one before.
-        appScope.launch(Dispatchers.IO) {
-            settings.settings
-                .map { it.appearance.background.image to it.cartridges.backgroundImages }
-                .distinctUntilChanged()
-                .collect { (image, kept) -> backgrounds.retain(image, kept) }
-        }
+        // Pictures of overrides that are gone (reset, app uninstalled, older import) are deleted on start, and only the
+        // background pictures in use are kept; neither after an unreadable settings file (#228).
+        appScope.launch { pictures.icons() }
+        appScope.launch(Dispatchers.IO) { pictures.backgroundsWhileRunning() }
         // Turning the most used apps off deletes their counts at once, in the settings or by an import; it only reacts
         // to settings changes too.
         appScope.launch { mostUsed.clearWhileOff(settings.gestures.map { it.searchMostUsed }) }

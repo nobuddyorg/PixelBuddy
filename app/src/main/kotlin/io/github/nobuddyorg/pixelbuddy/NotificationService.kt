@@ -9,7 +9,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.session.MediaSession
+import android.os.BadParcelableException
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -189,12 +191,7 @@ class NotificationService : NotificationListenerService() {
     }
 
     /** The session a media notification shows (MediaStyle's), as Android's own media controls take it. */
-    private fun StatusBarNotification.mediaSession(): MediaSession.Token? =
-        BundleCompat.getParcelable(
-            notification.extras,
-            Notification.EXTRA_MEDIA_SESSION,
-            MediaSession.Token::class.java,
-        )
+    private fun StatusBarNotification.mediaSession(): MediaSession.Token? = mediaSessionIn(notification.extras)
 
     /** Every active notification, read once: when the dots come on. */
     private fun readAll() {
@@ -424,3 +421,15 @@ class NotificationService : NotificationListenerService() {
 /** Android shows notifications of low or min importance as silent: no sound, in the shade's "Silent" part (#92). */
 internal fun isSilentImportance(importance: Int): Boolean =
     importance == NotificationManager.IMPORTANCE_LOW || importance == NotificationManager.IMPORTANCE_MIN
+
+/**
+ * The media session in a notification's [extras], or null. A value under that key that can't be read (a class only
+ * its app has, put there on purpose) means none: since Android 13 a bundle reads each value only when asked, and that
+ * read throws here, in the launcher's process (#229).
+ */
+internal fun mediaSessionIn(extras: Bundle?): MediaSession.Token? =
+    try {
+        extras?.let { BundleCompat.getParcelable(it, Notification.EXTRA_MEDIA_SESSION, MediaSession.Token::class.java) }
+    } catch (_: BadParcelableException) {
+        null
+    }

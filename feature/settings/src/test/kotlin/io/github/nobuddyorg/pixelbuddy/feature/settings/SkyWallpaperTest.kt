@@ -11,6 +11,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -44,6 +45,15 @@ class SkyWallpaperTest {
         assertFalse(SkyWallpaper.syncIfChanged(app, dusk, WallpaperTarget.Home))
 
         shadowOf(WallpaperManager.getInstance(app)).setIsSetWallpaperAllowed(true)
+        assertTrue(SkyWallpaper.syncIfChanged(app, dusk, WallpaperTarget.Home))
+    }
+
+    @Test
+    fun `a marker that can't be written doesn't end home, the sky is set again next time (#227)`() {
+        // A directory in the marker's place: writing it fails like on full storage.
+        File(app.noBackupFilesDir, "wallpaper-synced").mkdirs()
+
+        assertTrue(SkyWallpaper.syncIfChanged(app, dusk, WallpaperTarget.Home))
         assertTrue(SkyWallpaper.syncIfChanged(app, dusk, WallpaperTarget.Home))
     }
 

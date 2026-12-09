@@ -4,6 +4,9 @@ import android.app.Application
 import android.content.Context
 import android.content.res.Configuration
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashHandler
+import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReportStore
+import io.github.nobuddyorg.pixelbuddy.core.data.crash.DeviceInfo
+import java.io.File
 
 class PixelBuddyApp : Application() {
     lateinit var container: AppContainer
@@ -11,10 +14,8 @@ class PixelBuddyApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        container = AppContainer(this)
+        container = withCrashLog(this) { reports, device -> AppContainer(this, reports, device) }
         NotificationService.attach(this)
-        // Local crash log only; nothing is ever sent (#22).
-        CrashHandler.install(container.crashReports, container.deviceInfo)
     }
 
     /** Home is in the background and Android needs memory: give most decoded icons back (#56). */
@@ -28,6 +29,21 @@ class PixelBuddyApp : Application() {
         super.onConfigurationChanged(newConfig)
         container.iconRepository.onConfigurationChanged()
     }
+}
+
+/**
+ * Installs the crash handler (#22: a local crash log only, nothing is ever sent), then runs [build] with its store: a
+ * crash while the container is built, at every start of the process, is logged too (#225). One store per directory,
+ * so the settings list what the handler writes and both share its lock.
+ */
+internal inline fun <T> withCrashLog(
+    context: Context,
+    build: (CrashReportStore, DeviceInfo) -> T,
+): T {
+    val reports = CrashReportStore(File(context.filesDir, AppContainer.CRASH_REPORTS_DIR))
+    val device = DeviceInfo.from(context)
+    CrashHandler.install(reports, device)
+    return build(reports, device)
 }
 
 val Context.appContainer: AppContainer

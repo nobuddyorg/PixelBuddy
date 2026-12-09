@@ -5,12 +5,17 @@ import app.cash.turbine.test
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.background.BackgroundStore
+import io.github.nobuddyorg.pixelbuddy.core.data.icons.CustomIconStore
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconLayer
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -18,9 +23,11 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import java.io.File
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
+@OptIn(ExperimentalCoroutinesApi::class) // Virtual time (advanceUntilIdle) is still experimental.
 class SettingsRepositoryTest {
     @get:Rule
     val folder = TemporaryFolder()
@@ -574,6 +581,57 @@ class SettingsRepositoryTest {
             assertEquals(listOf(maps), settings.favorites.first())
             assertEquals("{\"favorites\": [garbage", File(file.path + ".corrupt").readText())
             assertTrue(file.readText().contains("pkg.maps"))
+            job.cancel()
+        }
+
+    @Test
+    fun `after an unreadable file the pictures it named are kept, with the copy, until the next start (#228)`() =
+        runTest {
+            file.parentFile!!.mkdirs()
+            file.writeText("{\"favorites\": [garbage")
+            val icon = folder.newFolder("icons").resolve("a1.png").apply { writeText("icon") }
+            val background = folder.newFolder("backgrounds").resolve("b2.jpg").apply { writeText("sky") }
+            val job = Job()
+            val settings = open(job)
+            val cleanup =
+                PictureCleanup(
+                    settings,
+                    CustomIconStore(icon.parentFile!!),
+                    BackgroundStore(background.parentFile!!),
+                )
+            val backgrounds = launch { cleanup.backgroundsWhileRunning() }
+
+            cleanup.icons()
+            advanceUntilIdle()
+
+            assertTrue(settings.replacedUnreadable)
+            assertTrue(icon.isFile && background.isFile)
+            assertTrue(File(file.path + ".corrupt").isFile)
+            backgrounds.cancel()
+            job.cancel()
+        }
+
+    @Test
+    fun `with a readable file, pictures nothing names are deleted`() =
+        runTest {
+            val icon = folder.newFolder("icons").resolve("a1.png").apply { writeText("icon") }
+            val background = folder.newFolder("backgrounds").resolve("b2.jpg").apply { writeText("sky") }
+            val job = Job()
+            val settings = open(job)
+            val cleanup =
+                PictureCleanup(
+                    settings,
+                    CustomIconStore(icon.parentFile!!),
+                    BackgroundStore(background.parentFile!!),
+                )
+            val backgrounds = launch { cleanup.backgroundsWhileRunning() }
+
+            cleanup.icons()
+            advanceUntilIdle()
+
+            assertFalse(settings.replacedUnreadable)
+            assertFalse(icon.exists() || background.exists())
+            backgrounds.cancel()
             job.cancel()
         }
 }

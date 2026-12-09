@@ -5,16 +5,22 @@ import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
+import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
+import android.os.DeadObjectException
 import android.os.Process
+import android.os.TransactionTooLargeException
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowContextImpl
 import org.robolectric.util.ReflectionHelpers
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -181,5 +187,59 @@ class HomeWidgetsTest {
         widgets.startListening()
 
         assertTrue(listening)
+    }
+
+    /** A host whose calls fail with [failure] while it is set, like a binder call that failed. */
+    private class FailingHost(
+        context: Context,
+    ) : AppWidgetHost(context, HomeWidgets.HOST_ID) {
+        var failure: RuntimeException? = null
+        val calls = mutableListOf<String>()
+
+        override fun startListening() {
+            calls += "start"
+            failure?.let { throw it }
+        }
+
+        override fun stopListening() {
+            calls += "stop"
+        }
+    }
+
+    @Test
+    fun `a widget update too large for one call or a dead service doesn't end home, other failures do (#230)`() {
+        val host = FailingHost(app)
+        val failing =
+            HomeWidgets(app, manager, { host }) { context, id, info ->
+                host.failure?.let { throw it }
+                createView(context, id, info)
+            }
+        shadowOf(manager).addBoundWidget(1, provider("clock", "Clock"))
+
+        host.failure = RuntimeException("system server dead?", TransactionTooLargeException())
+        failing.startListening()
+        assertNull(failing.createView(app, 1))
+        failing.stopListening()
+        host.failure = RuntimeException("system server dead?", DeadObjectException())
+        failing.startListening()
+        failing.stopListening()
+        host.failure = null
+        failing.startListening()
+        assertNotNull(failing.createView(app, 1))
+        failing.stopListening()
+        assertEquals(listOf("start", "stop", "start", "stop", "start", "stop"), host.calls)
+
+        host.failure = IllegalStateException("a bug")
+        assertFailsWith<IllegalStateException> { failing.startListening() }
+        assertFailsWith<IllegalStateException> { failing.createView(app, 1) }
+    }
+
+    @Test
+    fun `without the widget service there is no widget slot (#230)`() {
+        assertNotNull(HomeWidgets.of(app))
+
+        Shadow.extract<ShadowContextImpl>(app.baseContext).removeSystemService(Context.APPWIDGET_SERVICE)
+
+        assertNull(HomeWidgets.of(app))
     }
 }
