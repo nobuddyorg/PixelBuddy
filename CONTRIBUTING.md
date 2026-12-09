@@ -33,7 +33,6 @@ change is one focused pull request with green CI, following [docs/PLAN.md](docs/
 | Coverage report | `./gradlew :koverHtmlReportUnit` → `build/reports/kover/htmlUnit/index.html` |
 | Screenshot tests | `./gradlew verifyRoborazziDebug`; after an intended UI change `./gradlew recordRoborazziDebug`. `ScreenSizesTest` shows home on the most common screen sizes, a foldable and a tablet (#184) |
 | Pixel engine golden images | `./gradlew :core:pixel-engine:test`; after an intended change add `-Dpixelengine.record=true` and review `core/pixel-engine/src/test/resources/golden` |
-| Outline icon prototype (#29) | `cd tools/icon-outline && python3 -m unittest -v`, see its README |
 | Emulator smoke and layout tests (CI: API 29 at 360 × 800 dp, 33 at 411 × 914 dp, 37 at 384 × 832 dp, the most common screens, #184) | `./gradlew :app:connectedGithubDebugAndroidTest` with an emulator or phone connected; to try a screen size first `adb shell wm size 720x1600` and `adb shell wm density 320` (undo with `reset`). Home's screenshots land in `app/build/outputs/connected_android_test_additional_output` |
 | Baseline profile | Committed in `app/src/main/generated/baselineProfiles` and shipped by both flavours (#167). Regenerate with `./gradlew :app:generateBaselineProfile` (API 33+ emulator or phone; add `-Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR` on an emulator), or take it from CI's `startup` artifact; see [docs/RELEASING.md](docs/RELEASING.md) |
 | Startup benchmark (CI budget: `.github/startup-budget-ratio`, PixelBuddy's cold start relative to the system Settings app's on the same emulator, the highest ratio of the first CI runs (0.42, 0.51) plus 25 %) | `./gradlew :baseline-profile:connectedBenchmarkReleaseAndroidTest`, `scripts/reference-startup.sh build/reference-startup.txt`, then `scripts/check-startup.py baseline-profile/build/outputs/connected_android_test_additional_output build/reference-startup.txt` |
@@ -68,6 +67,9 @@ Reference screenshots are recorded on Linux, like CI. Rendering on macOS or Wind
   visual changes, Roborazzi screenshots.
 - Merged line coverage must stay at 80 % or more (`:koverVerifyUnit`); the pixel engine and search at 90 % or
   more (`:core:pixel-engine:koverVerify`, `:core:search:koverVerify`).
+- **Never commit brand icon files** (trademarks). Try the neon outlines on real app icons locally and share
+  comparisons only in the issue or pull request; tests and fixtures use synthetic icons (`Synth.kt`). Screenshots of
+  PixelBuddy showing installed apps, like the README's (`docs/screenshots/`), are fine.
 
 ## Dependencies
 

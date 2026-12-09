@@ -11,7 +11,26 @@ import kotlin.math.sqrt
 /**
  * Automatic neon outline icons (#29): an app icon becomes smooth, consistently thick strokes with a soft tinted
  * glow. Geometry ([trace]) and rendering ([render]) are separate, so one traced outline can be rendered in every
- * colour mode and size. Deterministic; ported from the prototype in `tools/icon-outline`.
+ * colour mode and size. Deterministic; ported from the Python prototype of #29 (removed in #263, in git history).
+ *
+ * The pipeline:
+ * 1. **Source:** alpha mask; opaque icons get their background estimated from the border. "White glyph on a uniform
+ *    plate" icons outline the glyph and take the colour from the plate.
+ * 2. **Segmentation:** fine colour clusters in Lab. Specks (anti-aliased edge pixels) join their most similar
+ *    neighbour first; then neighbouring regions are merged agglomeratively while less than 30 % of their shared
+ *    border is a strong edge (judged away from junctions). Thin slivers fold into a neighbour, so two nearby parallel
+ *    edges become one stroke.
+ * 3. **Contours:** every region border is traced once along the crack edges between pixels; one border, one stroke.
+ * 4. **Smoothing and cleanup:** Gaussian smoothing along the arc length with pinned chain ends, so T-junctions stay
+ *    joined; short internal contours and near-parallel duplicates are dropped.
+ * 5. **Colour** (separate from geometry): `sampled` takes colours from the icon along the contour, a border between
+ *    two regions the smaller region's (the detail); `sweep` is a hue sweep through the icon's main colours along the
+ *    direction in which they sit, its stops spread evenly over the icon; `single` is the dominant brand colour.
+ * 6. **Rendering** (separate again): analytic anti-aliased capsules at the target size, outer strokes thicker than
+ *    inner ones, a bright core and the wide tinted glow as three box blurs (never white).
+ *
+ * Known limits: photographic, 3D or gradient-heavy icons give weak internal contours (the fallback is the outer
+ * silhouette); wordmarks lose legibility at launcher size.
  */
 public object IconOutline {
     /**

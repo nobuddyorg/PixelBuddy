@@ -8,7 +8,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** Synthetic test icons, the same as `tools/icon-outline/synth.py` (no brand icons in the repository). */
+/** Synthetic test icons, from the Python prototype of #29 (removed in #263); no brand icons in the repository. */
 internal object Synth {
     private fun argb(
         r: Double,
