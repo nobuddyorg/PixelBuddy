@@ -106,7 +106,8 @@ class AppRepository(
 
     /**
      * Every installed app, hidden ones included, under the name the user gave it; reloads on every package or
-     * profile change. A new name only sorts the list again: no reload, no cleanup.
+     * profile change and when the phone's language changes, which changes the apps' own names (#238). A new name
+     * given here only sorts the list again: no reload, no cleanup.
      */
     private val installed: Flow<List<AppListEntry>> =
         if (watch != null) {

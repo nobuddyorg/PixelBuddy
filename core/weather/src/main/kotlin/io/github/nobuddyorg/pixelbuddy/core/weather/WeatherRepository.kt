@@ -66,7 +66,9 @@ sealed interface RefreshResult {
  * Weather for the home header. Nothing happens in the background: home calls [refreshIfStale] when it becomes
  * visible, and only then, if weather is on and the last report is older than 30 minutes (or for another place), is
  * a request sent. The last report is kept across restarts and while offline, but only while weather is on and for
- * the place it is for: turned off, or for another place, its file is deleted (#159).
+ * the place it is for: turned off, or for another place, its file is deleted (#159), and it leaves the screen too
+ * unless the new place gets a report (#239). After a failed request home waits [FAILURE_PAUSE] before it asks for
+ * the same place again by itself.
  */
 class WeatherRepository(
     private val settings: Flow<WeatherSettings>,
@@ -83,6 +85,18 @@ class WeatherRepository(
 
     /** Whether the [report] was fetched for the approximate location, in this process; only touched under [mutex]. */
     private var lastForApproximate = false
+
+    /**
+     * The last automatic request that failed, in memory only (#239): the same place isn't asked again for
+     * [FAILURE_PAUSE] on each return to home. A tap on the weather and another place ask at once.
+     */
+    private var lastFailure: Failure? = null
+
+    private class Failure(
+        val target: Coordinates,
+        val at: Instant,
+        val error: WeatherError,
+    )
 
     /** The last report, or null before the first one. */
     val report: StateFlow<WeatherReport?> = current.asStateFlow()
@@ -108,15 +122,30 @@ class WeatherRepository(
             }
             val last = current.value
             val now = clock.instant()
-            val fresh = !force && last != null && Duration.between(last.fetchedAt, now) < REFRESH_AFTER
+            // A report from the future (the clock was put back) is stale, not fresh for good (#239).
+            val fresh = !force && last != null && Duration.between(last.fetchedAt, now).within(REFRESH_AFTER)
             // A fresh report for the approximate location needs no new fix (#165): where the phone is known to be,
             // or else where the report is for, will do.
             val known = fresh && (!weather.approximateLocation || lastForApproximate)
             val target = coordinates(weather, mayAskForFix = !known, fallback = last?.takeIf { known })?.rounded()
-            // For another place, or none: the stored location goes before anything is asked for (#159).
-            if (last != null && last.coordinates != target) withContext(io) { cache.clear() }
-            target ?: return RefreshResult.NoLocation
+            // For another place, or none: the stored location goes before anything is asked for (#159). It stays on
+            // screen only until a report for the new place comes (#239).
+            val forAnotherPlace = last != null && last.coordinates != target
+            if (forAnotherPlace) withContext(io) { cache.clear() }
+            if (target == null) {
+                if (forAnotherPlace) forget()
+                return RefreshResult.NoLocation
+            }
             if (fresh && last.coordinates == target) return RefreshResult.UpToDate
+            val failed =
+                lastFailure?.takeIf {
+                    !force && it.target == target &&
+                        Duration.between(it.at, now).within(FAILURE_PAUSE)
+                }
+            if (failed != null) {
+                if (forAnotherPlace) forget()
+                return RefreshResult.Failed(failed.error)
+            }
             // A request that went out is finished and kept even if home closes meanwhile (bounded by timeouts).
             withContext(NonCancellable + io) {
                 try {
@@ -132,8 +161,12 @@ class WeatherRepository(
                     cache.write(report)
                     show(report)
                     lastForApproximate = weather.approximateLocation
+                    lastFailure = null
                     RefreshResult.Updated(report)
                 } catch (e: WeatherError) {
+                    lastFailure = Failure(target, now, e)
+                    // The last report is for another place: it isn't today's weather here (#239).
+                    if (forAnotherPlace) forget()
                     RefreshResult.Failed(e)
                 }
             }
@@ -179,5 +212,11 @@ class WeatherRepository(
 
     companion object {
         val REFRESH_AFTER: Duration = Duration.ofMinutes(30)
+
+        /** How long an automatic refresh waits after a failed one for the same place (#239). */
+        val FAILURE_PAUSE: Duration = Duration.ofMinutes(5)
+
+        /** At least zero and less than [limit]. */
+        private fun Duration.within(limit: Duration) = !isNegative && this < limit
     }
 }

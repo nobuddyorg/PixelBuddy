@@ -214,6 +214,16 @@ class LauncherAppsSourceTest {
             }
         }
 
+    @Test
+    fun `a new language triggers a reload, for the apps' names in it (#238)`() =
+        runTest {
+            source.changes().test {
+                context.sendBroadcast(Intent(Intent.ACTION_LOCALE_CHANGED))
+                ShadowLooper.idleMainLooper()
+                assertEquals(Unit, awaitItem())
+            }
+        }
+
     // Shortcuts (#17)
 
     private val firefox = app("Firefox", packageName = "org.mozilla.firefox")

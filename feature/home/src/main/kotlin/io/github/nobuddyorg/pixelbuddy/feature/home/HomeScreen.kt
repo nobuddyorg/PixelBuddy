@@ -299,7 +299,8 @@ fun HomeScreen(
     var view by rememberSaveable(resetKey) { mutableStateOf(Rail.FAVORITES) }
     // Reordering the favorites by dragging (#69); Home ends it like any other view.
     var reordering by rememberSaveable(resetKey) { mutableStateOf(false) }
-    val allApps = remember(resetKey) { LazyListState() }
+    // Saved, so a rotation keeps where the list was scrolled to, like the view and the rail's letter (#233).
+    val allApps = rememberSaveable(resetKey, saver = LazyListState.Saver) { LazyListState() }
     val scope = rememberCoroutineScope()
     val reducedMotion = rememberReducedMotion()
     // How far an upward swipe has pulled the search in, in pixels; it opens on release past the threshold. Up to the
@@ -356,10 +357,11 @@ fun HomeScreen(
     val cover = { maxOf(SearchTransition.pullProgress(pull.value, threshold), if (searching) reveal.value else 0f) }
     // Home stays until it has faded out under the search.
     val homeShown by remember(searching) { derivedStateOf { !searching || reveal.value < 1f } }
-    // The row whose menu is open; an app can have two rows (favorite and in the list).
-    var menuRow by rememberSaveable(resetKey) { mutableStateOf<String?>(null) }
-    // The app (key id) the rename dialog is open for (#99).
-    var renaming by rememberSaveable(resetKey) { mutableStateOf<String?>(null) }
+    // The row whose menu is open; an app can have two rows (favorite and in the list). Not saved: a menu is drawn
+    // inside its row, which a rotation may leave uncomposed, and an open menu nobody sees holds the sky still (#233).
+    var menuRow by remember(resetKey) { mutableStateOf<String?>(null) }
+    // The app (key id) the rename dialog is open for (#99); closes on a rotation like the menu it came from (#233).
+    var renaming by remember(resetKey) { mutableStateOf<String?>(null) }
     // The list's sections, also the groups' (#91): ■ on the rail while they sit above or below the letters.
     val sections = remember(home.sections) { home.sections.mapTo(LinkedHashSet()) { it.key } }
     val groupsOnRail = remember(home.sections) { GroupsOnRail.of(home.sections.map { it.key }) }
@@ -387,7 +389,11 @@ fun HomeScreen(
             }
         }
     }
-    BackHandler(enabled = view != Rail.FAVORITES) { view = Rail.FAVORITES }
+    // Back goes to the favorites, and there ends reordering (#233). Reordering survives a visit to the list (a rail
+    // letter tapped while reordering shows it), so Back there first returns to the favorites, still reordering.
+    BackHandler(enabled = view != Rail.FAVORITES || reordering) {
+        if (view != Rail.FAVORITES) view = Rail.FAVORITES else reordering = false
+    }
     // A paused app opened anyway ends the search (#95). Only a new value does: the first one, also after a rotation,
     // leaves the search as it is.
     var searchClosed by remember { mutableIntStateOf(closeSearch) }
@@ -741,7 +747,12 @@ fun HomeScreen(
                 searchIn = searchIn,
                 onSearchIn = { target, query ->
                     onSearchIn(target, query)
-                    view = Rail.FAVORITES
+                    // Its app paused by a focus asks or says so first: the search stays, as for app rows (#231).
+                    val targetPaused =
+                        (home.apps + home.hidden).any {
+                            it.app.isMainProfile && it.app.key.packageName == target.packageName && it.app.key in paused
+                        }
+                    if (!targetPaused) view = Rail.FAVORITES
                 },
                 active = searching,
             )

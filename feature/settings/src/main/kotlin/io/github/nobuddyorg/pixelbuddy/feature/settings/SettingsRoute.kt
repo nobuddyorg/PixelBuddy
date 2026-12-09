@@ -2,7 +2,6 @@ package io.github.nobuddyorg.pixelbuddy.feature.settings
 
 import android.Manifest
 import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -11,7 +10,6 @@ import android.net.Uri
 import android.text.format.DateFormat
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -86,6 +84,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetBinding
 import io.github.nobuddyorg.pixelbuddy.core.data.world.PetFinds
 import io.github.nobuddyorg.pixelbuddy.core.data.world.SkyWeek
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.launchFirst
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.startFirstAvailable
 import io.github.nobuddyorg.pixelbuddy.core.weather.isFahrenheit
 import kotlinx.coroutines.CoroutineDispatcher
@@ -224,6 +223,22 @@ fun SettingsRoute(
     // An access Android gives in its own settings is explained and asked for first (#75): when a feature that needs it
     // is turned on without it (#100, #97), and from the button that allows it. Android's settings open only on "Agree".
     var disclosure by rememberSaveable { mutableStateOf<Disclosure?>(null) }
+    // The switch whose question it is, off again on a no (#240); null when a button asked.
+    var askedBy by rememberSaveable { mutableStateOf<AccessSwitch?>(null) }
+
+    fun ask(
+        question: Disclosure,
+        by: AccessSwitch? = null,
+    ) {
+        disclosure = question
+        askedBy = by
+    }
+
+    fun answered(agreed: Boolean) {
+        if (!agreed) askedBy?.let { switch -> onUpdate(switch.off) }
+        disclosure = null
+        askedBy = null
+    }
     // A cartridge's place (#102): where the phone is, saved once found.
     val cartridgePlace =
         rememberCartridgePlace(placeSource) { id, point ->
@@ -250,7 +265,7 @@ fun SettingsRoute(
                 if (new) onUpdate { it.withCartridges { cartridges -> cartridges.withWifi(id, ssid) } }
                 new
             },
-            onAskFirst = { disclosure = Disclosure.CartridgeWifi },
+            onAskFirst = { ask(Disclosure.CartridgeWifi) },
             onPlaceAllowed = { id -> cartridgePlace?.find(id) },
         )
     // "Reset all advanced values" asks first (#110): they may have taken a while to get right.
@@ -264,16 +279,19 @@ fun SettingsRoute(
     var usageAccess by remember { mutableStateOf(appUsage?.hasAccess() == true) }
     // And whether PixelBuddy is the home app: e.g. back from Android's settings, where that can change too.
     var isDefaultHome by remember { mutableStateOf(homeApp?.isDefault()) }
+    // And the contacts for the search (#235): taken back in Android's settings, home finds none.
+    var contactsAccess by remember { mutableStateOf(context.hasContactsAccess()) }
     LaunchedEffect(calendarSource, appUsage, homeApp, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             calendarAccess = calendarSource?.hasAccess() != false
+            contactsAccess = context.hasContactsAccess()
             locationAccess = context.hasCoarseLocation()
             usageAccess = appUsage?.hasAccess() == true
             isDefaultHome = homeApp?.isDefault()
         }
     }
     // Android's dialog came back without PixelBuddy as the home app: the next request opens its settings instead.
-    var homeRefused by remember { mutableStateOf(false) }
+    var homeRefused by rememberSaveable { mutableStateOf(false) }
     val homeRequest =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             isDefaultHome = homeApp?.isDefault()
@@ -292,8 +310,8 @@ fun SettingsRoute(
             Disclosure.CartridgeWifi -> cartridgeWifi.ui.precise
             null -> false
         }
-    if (allowed) LaunchedEffect(Unit) { disclosure = null }
-    var calendarDenied by remember { mutableStateOf(false) }
+    if (allowed) LaunchedEffect(Unit) { answered(agreed = true) }
+    var calendarDenied by rememberSaveable { mutableStateOf(false) }
     var calendarReload by remember { mutableIntStateOf(0) }
     val enableCalendar =
         rememberCalendarAccess(
@@ -305,11 +323,16 @@ fun SettingsRoute(
             },
             onDenied = { calendarDenied = true },
         )
+    var contactsDenied by rememberSaveable { mutableStateOf(false) }
     val enableContactSearch =
         rememberPermissionAccess(
             Manifest.permission.READ_CONTACTS,
-            onGranted = { onUpdate { it.copy(gestures = it.gestures.copy(searchContacts = true)) } },
-            onDenied = {},
+            onGranted = {
+                contactsAccess = true
+                contactsDenied = false
+                onUpdate { it.copy(gestures = it.gestures.copy(searchContacts = true)) }
+            },
+            onDenied = { contactsDenied = true },
         )
     // A group's editor opened from home (#91) goes back there, like the icon editor.
     val groupFromHome = editGroupOf != null || newGroupWith != null
@@ -335,7 +358,7 @@ fun SettingsRoute(
     var query by rememberSaveable { mutableStateOf("") }
     // The gesture whose app is being picked (#96), by name.
     var gestureApp by rememberSaveable { mutableStateOf<String?>(null) }
-    var locationDenied by remember { mutableStateOf(false) }
+    var locationDenied by rememberSaveable { mutableStateOf(false) }
     // The cartridge whose editor is open (#102), whether its name takes the keyboard (a new one), and the one to delete,
     // asking.
     var cartridgeId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -352,7 +375,7 @@ fun SettingsRoute(
         LaunchedEffect(coffeeShop) { coffeeShop.open() }
     }
     var wallpaper by remember { mutableStateOf(WallpaperStatus.Idle) }
-    var backgroundProblem by remember { mutableStateOf<Int?>(null) }
+    var backgroundProblem by rememberSaveable { mutableStateOf<Int?>(null) }
     // The system photo picker for a background of your own: no permission, only the picked picture, read once.
     val backgroundPicker =
         rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -361,10 +384,8 @@ fun SettingsRoute(
                     val result =
                         withContext(ioDispatcher) {
                             try {
-                                context.contentResolver.openInputStream(uri)?.use { backgrounds.import(it) }
+                                context.contentResolver.openForeignInput(uri)?.use { backgrounds.import(it) }
                             } catch (_: IOException) {
-                                null
-                            } catch (_: SecurityException) {
                                 null
                             } ?: BackgroundStore.ImportResult.Unreadable
                         }
@@ -387,7 +408,7 @@ fun SettingsRoute(
             }
         }
     var fontLicense by remember { mutableStateOf<String?>(null) }
-    val backup = rememberSettingsBackup(stored, customIcons, ioDispatcher)
+    val backup = rememberSettingsBackup(settings, customIcons, ioDispatcher)
     val systemIs24Hour = remember(context) { DateFormat.is24HourFormat(context) }
 
     val updateWeather: ((WeatherSettings) -> WeatherSettings) -> Unit = { change ->
@@ -758,6 +779,8 @@ fun SettingsRoute(
             calendars = if (calendarSource != null) calendars else null,
             calendarDenied = calendarDenied,
             calendarAccess = calendarAccess,
+            contactsDenied = contactsDenied,
+            contactsAccess = contactsAccess,
             widget = widgetSlot?.ui,
             coffee =
                 when (donations) {
@@ -790,7 +813,7 @@ fun SettingsRoute(
                         if (disclosure != null) {
                             // Back while an access is explained is "No, thanks": the page under it stays and
                             // nothing opens (#100, #75).
-                            disclosure = null
+                            answered(agreed = false)
                         } else if (deletingCartridge != null) {
                             // And "Keep" while deleting a cartridge asks (#102).
                             deletingCartridge = null
@@ -917,7 +940,7 @@ fun SettingsRoute(
                     SettingsAction.AllowNotificationAccess -> {
                         // Granted but not connected: allowed already, so Android's page opens without asking.
                         if (notificationAccess == NotificationAccess.NotGranted) {
-                            disclosure = Disclosure.NotificationAccess
+                            ask(Disclosure.NotificationAccess)
                         } else {
                             appNotifications?.let { context.openNotificationAccess(it) }
                         }
@@ -935,7 +958,7 @@ fun SettingsRoute(
                     is SettingsAction.SetNotificationDots -> {
                         onUpdate { it.copy(notifications = it.notifications.copy(dots = action.on)) }
                         if (action.on && notificationAccess == NotificationAccess.NotGranted) {
-                            disclosure = Disclosure.NotificationAccess
+                            ask(Disclosure.NotificationAccess, by = AccessSwitch.NotificationDots)
                         }
                     }
 
@@ -944,13 +967,15 @@ fun SettingsRoute(
                         // Off and on again is the way back for controls swiped aside by accident (#103).
                         if (action.on) mediaPlayback?.show()
                         if (action.on && notificationAccess == NotificationAccess.NotGranted) {
-                            disclosure = Disclosure.NotificationAccess
+                            ask(Disclosure.NotificationAccess, by = AccessSwitch.MediaControls)
                         }
                     }
 
                     is SettingsAction.SetTimeLimits -> {
                         onUpdate { it.copy(timeLimits = it.timeLimits.copy(enabled = action.on)) }
-                        if (action.on && appUsage != null && !usageAccess) disclosure = Disclosure.UsageAccess
+                        if (action.on && appUsage != null && !usageAccess) {
+                            ask(Disclosure.UsageAccess, by = AccessSwitch.TimeLimits)
+                        }
                     }
 
                     SettingsAction.OpenUsageAccess -> {
@@ -958,26 +983,28 @@ fun SettingsRoute(
                         if (usageAccess) {
                             appUsage?.let { context.openUsageAccess(it) }
                         } else if (appUsage != null) {
-                            disclosure = Disclosure.UsageAccess
+                            ask(Disclosure.UsageAccess)
                         }
                     }
 
                     // The pixel world (#101) asks with what it reads itself, the rest is the time limits' way.
                     is SettingsAction.SetWorldHabits -> {
                         onUpdate { it.copy(world = it.world.copy(habits = action.on)) }
-                        if (action.on && appUsage != null && !usageAccess) disclosure = Disclosure.WorldUsageAccess
+                        if (action.on && appUsage != null && !usageAccess) {
+                            ask(Disclosure.WorldUsageAccess, by = AccessSwitch.WorldHabits)
+                        }
                     }
 
                     SettingsAction.OpenWorldUsageAccess -> {
                         if (usageAccess) {
                             appUsage?.let { context.openUsageAccess(it) }
                         } else if (appUsage != null) {
-                            disclosure = Disclosure.WorldUsageAccess
+                            ask(Disclosure.WorldUsageAccess)
                         }
                     }
 
                     SettingsAction.TurnOnLockService -> {
-                        if (screenLock != null) disclosure = Disclosure.LockService
+                        if (screenLock != null) ask(Disclosure.LockService)
                     }
 
                     SettingsAction.RunSetup -> {
@@ -1137,12 +1164,12 @@ fun SettingsRoute(
             },
         )
         disclosure?.let { shown ->
-            // A feature switched on stays on either way: with "No, thanks", home and its page show how to allow the
-            // access later, and its button asks again.
+            // "Agree" keeps a feature switched on: if Android then refuses (a restricted setting), home and its page
+            // show how to allow the access later. "No, thanks" turns it off again (#240).
             DisclosureDialog(
                 disclosure = shown,
                 onAgree = {
-                    disclosure = null
+                    answered(agreed = true)
                     when (shown) {
                         Disclosure.LockService -> screenLock?.let { context.startFirstAvailable(it.settingsIntent()) }
                         Disclosure.NotificationAccess -> appNotifications?.let { context.openNotificationAccess(it) }
@@ -1150,7 +1177,7 @@ fun SettingsRoute(
                         Disclosure.CartridgeWifi -> cartridgeWifi.agreed()
                     }
                 },
-                onDecline = { disclosure = null },
+                onDecline = { answered(agreed = false) },
             )
         }
         deletingCartridge?.let(current.cartridges::cartridge)?.let { cartridge ->
@@ -1210,17 +1237,6 @@ private const val PRIVACY_URL = "$SOURCE_URL/blob/main/PRIVACY.md"
 /** Bundled by the design system together with the font. */
 private const val FONT_LICENSE_ASSET = "licenses/departure_mono_OFL.txt"
 
-/** Starts the first of [intents] that something can open; false if none can. */
-internal fun ActivityResultLauncher<Intent>.launchFirst(intents: List<Intent>): Boolean =
-    intents.any { intent ->
-        try {
-            launch(intent)
-            true
-        } catch (_: ActivityNotFoundException) {
-            false
-        }
-    }
-
 /** Imports the picture at [uri] into [store], reading it once; anything that goes wrong means unreadable. */
 private fun Context.importIcon(
     store: CustomIconStore?,
@@ -1228,10 +1244,8 @@ private fun Context.importIcon(
 ): CustomIconStore.ImportResult {
     if (store == null) return CustomIconStore.ImportResult.Unreadable
     return try {
-        contentResolver.openInputStream(uri)?.use(store::import) ?: CustomIconStore.ImportResult.Unreadable
+        contentResolver.openForeignInput(uri)?.use(store::import) ?: CustomIconStore.ImportResult.Unreadable
     } catch (_: IOException) {
-        CustomIconStore.ImportResult.Unreadable
-    } catch (_: SecurityException) {
         CustomIconStore.ImportResult.Unreadable
     }
 }
@@ -1266,7 +1280,7 @@ private fun Context.shareCrashReport(text: String) {
             .setType("text/plain")
             .putExtra(Intent.EXTRA_SUBJECT, getString(R.string.crash_report_title))
             .putExtra(Intent.EXTRA_TEXT, text)
-    startActivity(Intent.createChooser(send, getString(R.string.crash_report_share_title)))
+    startFirstAvailable(Intent.createChooser(send, getString(R.string.crash_report_share_title)))
 }
 
 /**
@@ -1283,10 +1297,15 @@ private suspend fun Context.shareWeek(
             // A picture drawn by the GPU can't be read pixel by pixel: a copy in memory can.
             val readable =
                 if (bitmap.config == Bitmap.Config.HARDWARE) bitmap.copy(Bitmap.Config.ARGB_8888, false) else bitmap
-            File(cacheDir, SHARED_DIR).apply { mkdirs() }.resolve(WEEK_PICTURE).also { file ->
-                file.outputStream().use { readable.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, it) }
+            try {
+                File(cacheDir, SHARED_DIR).apply { mkdirs() }.resolve(WEEK_PICTURE).also { file ->
+                    file.outputStream().use { readable.compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, it) }
+                }
+            } catch (_: IOException) {
+                // E.g. the storage is full: nothing to share (#242).
+                null
             }
-        }
+        } ?: return
     val uri = FileProvider.getUriForFile(this, "$packageName$SHARE_AUTHORITY", file)
     val send =
         Intent(Intent.ACTION_SEND)
@@ -1295,7 +1314,7 @@ private suspend fun Context.shareWeek(
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     // So the share sheet's preview may read it too.
     send.clipData = ClipData.newRawUri(null, uri)
-    startActivity(Intent.createChooser(send, getString(R.string.world_week_share_title)))
+    startFirstAvailable(Intent.createChooser(send, getString(R.string.world_week_share_title)))
 }
 
 /** The cache folder the app's FileProvider shares from (res/xml/share_paths.xml, with the provider in this module's manifest), and its authority. */

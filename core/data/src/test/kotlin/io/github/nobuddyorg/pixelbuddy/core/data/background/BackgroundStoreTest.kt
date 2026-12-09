@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.media.ExifInterface
 import androidx.core.graphics.createBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.BackgroundPicture
@@ -58,6 +59,18 @@ class BackgroundStoreTest {
         assertTrue(store.has(name))
         assertEquals(name, imported(picture(4800, 1200)))
         assertEquals(1, folder.root.listFiles()!!.size)
+    }
+
+    @Test
+    fun `a photo taken in portrait is kept upright (#237)`() {
+        // Landscape pixels that say they are to be turned a quarter clockwise.
+        val photo = jpegWithOrientation(halfRedHalfBlue(80, 40), ExifInterface.ORIENTATION_ROTATE_90)
+
+        val stored = BitmapFactory.decodeFile(store.file(imported(ByteArrayInputStream(photo))).path)
+
+        assertEquals(40 to 80, stored.width to stored.height)
+        assertTrue(isAbout(Color.RED, stored.getPixel(20, 10)))
+        assertTrue(isAbout(Color.BLUE, stored.getPixel(20, 70)))
     }
 
     @Test

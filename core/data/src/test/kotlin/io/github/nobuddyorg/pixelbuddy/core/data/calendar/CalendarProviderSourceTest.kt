@@ -7,12 +7,14 @@ import android.content.ContentValues
 import android.content.Intent
 import android.database.Cursor
 import android.database.MatrixCursor
+import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.provider.CalendarContract
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
@@ -150,5 +152,45 @@ class CalendarProviderSourceTest {
         assertEquals("content://com.android.calendar/events/7", intent.dataString)
         assertEquals(1000L, intent.getLongExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, 0))
         assertEquals(2000L, intent.getLongExtra(CalendarContract.EXTRA_EVENT_END_TIME, 0))
+    }
+
+    @Test
+    fun `an all-day event opens at its own UTC-midnight times, east and west of UTC (#236)`() {
+        val begin = Instant.parse("2026-11-27T00:00:00Z").toEpochMilli()
+        val end = Instant.parse("2026-11-28T00:00:00Z").toEpochMilli()
+        grant()
+        listOf(berlin, ZoneId.of("America/New_York")).forEach { zone ->
+            FakeCalendar.instances = listOf(arrayOf(7L, 1L, "Holiday", begin, end, 1))
+            val here = CalendarProviderSource(app, zone = { zone }, dispatcher = Dispatchers.Unconfined)
+            val event = runBlocking { here.events(Instant.parse("2026-11-26T12:00:00Z")) }.single()
+
+            val intent = here.openIntent(event)
+
+            assertEquals(begin, intent.getLongExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, 0), zone.id)
+            assertEquals(end, intent.getLongExtra(CalendarContract.EXTRA_EVENT_END_TIME, 0), zone.id)
+        }
+    }
+
+    @Test
+    fun `events without a status are read, only cancelled and declined ones are left out (#236)`() {
+        val db = SQLiteDatabase.create(null)
+        try {
+            db.execSQL(
+                "CREATE TABLE instances (id INTEGER, visible INTEGER, eventStatus INTEGER, " +
+                    "selfAttendeeStatus INTEGER NOT NULL DEFAULT 0)",
+            )
+            db.execSQL("INSERT INTO instances (id, visible, eventStatus) VALUES (1, 1, NULL), (2, 1, 0), (3, 1, 1)")
+            db.execSQL("INSERT INTO instances (id, visible, eventStatus) VALUES (4, 1, 2), (5, 0, 1)")
+            db.execSQL("INSERT INTO instances (id, visible, eventStatus, selfAttendeeStatus) VALUES (6, 1, NULL, 2)")
+
+            val ids =
+                db.query("instances", arrayOf("id"), CalendarProviderSource.SELECTION, null, null, null, "id").use {
+                    buildList { while (it.moveToNext()) add(it.getInt(0)) }
+                }
+
+            assertEquals(listOf(1, 2, 3), ids)
+        } finally {
+            db.close()
+        }
     }
 }

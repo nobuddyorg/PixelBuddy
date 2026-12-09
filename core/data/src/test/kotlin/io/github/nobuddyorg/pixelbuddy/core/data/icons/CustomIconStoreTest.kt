@@ -3,8 +3,12 @@ package io.github.nobuddyorg.pixelbuddy.core.data.icons
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.media.ExifInterface
 import androidx.core.graphics.createBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.nobuddyorg.pixelbuddy.core.data.background.halfRedHalfBlue
+import io.github.nobuddyorg.pixelbuddy.core.data.background.isAbout
+import io.github.nobuddyorg.pixelbuddy.core.data.background.jpegWithOrientation
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -49,6 +53,18 @@ class CustomIconStoreTest {
         assertEquals(0, stored.getPixel(128, 10))
         assertEquals(Color.RED, stored.getPixel(128, 128))
         assertTrue(CustomIconStore.isValidName(name))
+    }
+
+    @Test
+    fun `a photo taken in portrait stays a portrait in the square (#237)`() {
+        val photo = jpegWithOrientation(halfRedHalfBlue(80, 40), ExifInterface.ORIENTATION_ROTATE_90)
+
+        val stored = BitmapFactory.decodeFile(store.file(imported(ByteArrayInputStream(photo))).path)
+
+        // 1:2 fits as 128 × 256 in the middle, red above blue.
+        assertEquals(0, stored.getPixel(20, 128))
+        assertTrue(isAbout(Color.RED, stored.getPixel(128, 64)))
+        assertTrue(isAbout(Color.BLUE, stored.getPixel(128, 192)))
     }
 
     @Test

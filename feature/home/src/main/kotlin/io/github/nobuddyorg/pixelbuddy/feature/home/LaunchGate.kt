@@ -33,8 +33,8 @@ internal sealed interface GateStep {
 }
 
 /**
- * The one way home opens an app, also one a gesture opens (#96), its shortcuts (#17) and its notification from its
- * menu (#92), as a pure decision (#178): an app a [focus] pauses ([focusApps], #95) stays shut, or asks first with
+ * The one way home opens an app, also one a gesture opens (#96), its shortcuts (#17), its notification from its
+ * menu (#92) and a search handed to it (#231), as a pure decision (#178): an app a [focus] pauses ([focusApps], #95) stays shut, or asks first with
  * [FocusBehavior.Ask]; then an app whose daily time is up asks first, if [atLimit] says so (#97); then it opens, after
  * its pause if it has one ([pauseApps], #98). One question is enough: once one was [answered] ("Open anyway"), only the
  * pause is left. Work apps have no limit: Android keeps their use apart.

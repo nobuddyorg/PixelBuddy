@@ -51,6 +51,7 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -188,6 +189,14 @@ internal fun app(
     )
 }
 
+/** Enough apps for the list of all apps to scroll: four per letter. */
+private val manyApps: List<AppListEntry> =
+    AppSorter(Locale.GERMANY).sort(
+        ('A'..'Z').flatMap { letter ->
+            listOf("a", "b", "c", "d").map { app("$letter app $it") }
+        },
+    )
+
 private val sampleApps: List<AppListEntry> =
     AppSorter(Locale.GERMANY).sort(
         listOf(
@@ -294,7 +303,9 @@ class HomeScreenTest {
         direction: LayoutDirection? = null,
         petPlace: PetPlace? = null,
         roundCorners: Boolean = false,
-    ) = compose.setContent {
+        /** Where home goes: the rule, or a [StateRestorationTester] to recreate it (#233). */
+        setContent: (@Composable () -> Unit) -> Unit = compose::setContent,
+    ) = setContent {
         val view = LocalView.current
         SideEffect { composeView = view }
         // The moving sky (#81) comes with the theme, like on the phone.
@@ -2676,6 +2687,69 @@ class HomeScreenTest {
         compose.onNodeWithText("► DONE").performClick()
         searchButton().assertIsDisplayed()
         compose.onNodeWithContentDescription("Move Signal").assertDoesNotExist()
+    }
+
+    @Test
+    fun `Back ends reordering and shows the favorites as before (#233)`() {
+        show(favorites = favorites)
+        openMenu("Signal")
+        compose.onNodeWithText("Reorder favorites", substring = true).performClick()
+        // The menu's window has gone, so Back goes to home's.
+        compose.onNodeWithText("Reorder favorites", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Move Signal").assertIsDisplayed()
+
+        Espresso.pressBack()
+
+        searchButton().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Move Signal").assertDoesNotExist()
+    }
+
+    @Test
+    fun `Back from the list while reordering returns to reordering, a second Back ends it (#233)`() {
+        show(favorites = favorites)
+        openMenu("Signal")
+        compose.onNodeWithText("Reorder favorites", substring = true).performClick()
+        tapRail("M")
+        compose.onNodeWithContentDescription("Proton Mail").assertIsDisplayed()
+
+        Espresso.pressBack()
+        compose.onNodeWithContentDescription("Move Signal").assertIsDisplayed()
+        Espresso.pressBack()
+
+        searchButton().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Move Signal").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the list of all apps stays where it was scrolled to across a rotation (#233)`() {
+        val restoration = StateRestorationTester(compose)
+        show(apps = manyApps, setContent = restoration::setContent)
+        tapRail("W")
+        compose.onNodeWithContentDescription("W app a").assertIsDisplayed()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithContentDescription("W app a").assertIsDisplayed()
+        compose.onNodeWithContentDescription("A app a").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a menu open in the list closes on a rotation, and the sky answers taps again (#233)`() {
+        var days = 0
+        val restoration = StateRestorationTester(compose)
+        show(apps = manyApps, onSkyTap = { days++ }, setContent = restoration::setContent)
+        tapRail("W")
+        openMenu("W app c")
+        compose.onNodeWithText("App info", substring = true).assertIsDisplayed()
+
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("App info", substring = true).assertDoesNotExist()
+        Espresso.pressBack()
+        searchButton().assertIsDisplayed()
+        val size = compose.onRoot().fetchSemanticsNode().size
+        compose.onRoot().performTouchInput { click(Offset(size.width * 0.77f, size.height * 0.12f)) }
+
+        assertEquals(1, days)
     }
 
     @Test

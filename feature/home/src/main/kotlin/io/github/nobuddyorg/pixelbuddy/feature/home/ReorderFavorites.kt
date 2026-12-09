@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -68,9 +69,14 @@ internal fun ReorderFavorites(
     /** The favorites' margins and gaps (#110), so they stay where they were. */
     layout: HomeLayout = HomeLayout(),
 ) {
-    // The order shown while dragging; stored when the finger lifts.
-    var order by remember(favorites) { mutableStateOf(favorites) }
+    // The order shown while dragging; stored when the finger lifts. One state for the whole session: a grip's gesture
+    // keeps the state it started with, so a new one per stored order left a second drag of a row writing into the
+    // old one (#232).
+    var order by remember { mutableStateOf(favorites) }
     var dragged by remember { mutableStateOf<AppKey?>(null) }
+    // A new stored order (after a drop, or from elsewhere) shows unless a row is lifted; after a drop it is the one
+    // already shown.
+    LaunchedEffect(favorites) { if (dragged == null) order = favorites }
     var start by remember { mutableIntStateOf(0) }
     val offset = remember { mutableFloatStateOf(0f) }
     val move by rememberUpdatedState(onMove)

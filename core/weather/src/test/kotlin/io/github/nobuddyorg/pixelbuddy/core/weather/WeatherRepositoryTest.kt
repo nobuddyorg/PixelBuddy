@@ -217,6 +217,68 @@ class WeatherRepositoryTest {
             assertEquals(first, repository.report.value)
         }
 
+    private val paris = WeatherPlace("Paris", latitude = 48.85, longitude = 2.35)
+
+    @Test
+    fun `another place whose request fails shows no weather, not the last place's (#239)`() =
+        runTest {
+            val repository = repository()
+            assertIs<RefreshResult.Updated>(repository.refreshIfStale())
+
+            settings.value = settings.value.copy(place = paris)
+            http.failure = WeatherError.Timeout(SocketTimeoutException())
+
+            assertIs<RefreshResult.Failed>(repository.refreshIfStale())
+            assertNull(repository.report.value)
+        }
+
+    @Test
+    fun `the approximate location without a fix shows no weather for the last place (#239)`() =
+        runTest {
+            val repository = repository()
+            assertIs<RefreshResult.Updated>(repository.refreshIfStale())
+
+            settings.value = settings.value.copy(approximateLocation = true)
+
+            assertEquals(RefreshResult.NoLocation, repository.refreshIfStale())
+            assertNull(repository.report.value)
+        }
+
+    @Test
+    fun `a report from after now, the clock having been put back, is refreshed (#239)`() =
+        runTest {
+            val repository = repository()
+            repository.refreshIfStale()
+
+            clock.now -= Duration.ofHours(2)
+
+            assertIs<RefreshResult.Updated>(repository.refreshIfStale())
+            assertEquals(2, http.urls.size)
+        }
+
+    @Test
+    fun `after a failure home asks again only after a pause, a tap or another place at once (#239)`() =
+        runTest {
+            val repository = repository()
+            http.failure = WeatherError.Timeout(SocketTimeoutException())
+            assertIs<RefreshResult.Failed>(repository.refreshIfStale())
+
+            clock.now += Duration.ofMinutes(4)
+            assertIs<RefreshResult.Failed>(repository.refreshIfStale())
+            assertEquals(1, http.urls.size)
+
+            assertIs<RefreshResult.Failed>(repository.refreshIfStale(force = true))
+            assertEquals(2, http.urls.size)
+            settings.value = settings.value.copy(place = paris)
+            assertIs<RefreshResult.Failed>(repository.refreshIfStale())
+            assertEquals(3, http.urls.size)
+
+            clock.now += Duration.ofMinutes(5)
+            http.failure = null
+            assertIs<RefreshResult.Updated>(repository.refreshIfStale())
+            assertEquals(4, http.urls.size)
+        }
+
     @Test
     fun `the report before the last one is kept, for the moving sky's rainbow`() =
         runTest {

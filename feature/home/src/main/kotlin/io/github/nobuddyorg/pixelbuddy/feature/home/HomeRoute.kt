@@ -109,8 +109,10 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.startFirstAvailable as 
  * Home with state. Apps, settings, time and battery are only observed while home is visible (no background
  * work). Menu actions change the [settings] or open system screens. Every app home opens goes through one gate:
  * focus mode (#95) keeps the apps it pauses shut or asks first, then an app whose daily time is up asks first, if so
- * chosen (#97), then the pause shows before apps that have one (#98); also its shortcuts and its notification opened
- * from its menu. Notifications opened in Android's notification shade don't pass through home, so they open at once.
+ * chosen (#97), then the pause shows before apps that have one (#98); also its shortcuts, its notification opened
+ * from its menu, and a search handed to it from the search (its "Search … for" line, the web search: #231). Taps on the
+ * clock, the date, the next event and the battery, the map search and contact hits open whatever app takes them, which
+ * need not be one of home's, so they aren't gated. Notifications opened in Android's notification shade don't pass through home, so they open at once.
  * Whether a focus is on is worked out from its settings at every minute tick while home shows, nothing runs in
  * between. An app that really opened at the end of the gate counts for the most used apps in the search, if they are
  * on; one kept shut or called off at a question or the pause doesn't. While the pixel world reacts to the day (#101),
@@ -411,6 +413,18 @@ fun HomeRoute(
         }
     }
 
+    /**
+     * The app of home's list in the main profile with [packageName], to gate a search handed to it (#231); of several
+     * (an app with more than one icon), one the gate would hold, a paused one first. Null for none, or no package.
+     */
+    fun gatedApp(packageName: String?): LauncherApp? {
+        if (packageName == null) return null
+        val candidates =
+            (shown.apps + shown.hidden).map { it.app }.filter { it.isMainProfile && it.key.packageName == packageName }
+        return candidates.firstOrNull { it.key in focusApps || it.key in launchPause.apps || it.key in limits.states }
+            ?: candidates.firstOrNull()
+    }
+
     fun toast(
         message: Int,
         app: LauncherApp,
@@ -538,13 +552,41 @@ fun HomeRoute(
             modifier = if (pausing != null) Modifier.clearAndSetSemantics {} else Modifier,
             resetKey = resetKey,
             gestures = gestures,
-            onWebSearch = if (gestures.webSearch) context::searchWeb else null,
-            // Read again when the apps change, so a maps app installed or removed shows at once.
-            searchIn =
-                remember(gestures, home) {
-                    SearchIn.offered(gestures, home.apps + home.hidden, mapsApp = context.hasMapsApp())
+            // Through the gate as the app that takes it, if home lists it (#231): a focus, a time limit and the pause
+            // before opening hold the search like the app itself, and it counts for the most used apps.
+            onWebSearch =
+                if (gestures.webSearch) {
+                    { query ->
+                        val app = gatedApp(context.webSearchPackage())
+                        if (app == null) {
+                            context.searchWeb(query)
+                        } else {
+                            guarded(app) {
+                                context.searchWeb(query)
+                                true
+                            }
+                        }
+                    }
+                } else {
+                    null
                 },
-            onSearchIn = context::searchIn,
+            // Read again when the apps change, so a maps app installed or removed shows at once. From the apps home
+            // shows: a focus that hides an app hides its line too (#231).
+            searchIn =
+                remember(gestures, shown) {
+                    SearchIn.offered(gestures, shown.apps + shown.hidden, mapsApp = context.hasMapsApp())
+                },
+            onSearchIn = { target, query ->
+                val app = gatedApp(target.packageName)
+                if (app == null) {
+                    context.searchIn(target, query)
+                } else {
+                    guarded(app) {
+                        context.searchIn(target, query)
+                        true
+                    }
+                }
+            },
             rail =
                 RailOptions(
                     letterSp = look.railSp,
@@ -995,6 +1037,10 @@ private val CALENDAR_LINK_APPS =
         "ws.xsoh.etar",
         "org.fossify.calendar",
     )
+
+/** The app that takes a web search ([searchWeb]), if one does; e.g. to gate it like that app (#231). */
+internal fun Context.webSearchPackage(): String? =
+    Intent(Intent.ACTION_WEB_SEARCH).resolveActivity(packageManager)?.packageName
 
 /** The phone's storage (#227), or else its settings. */
 internal fun Context.openStorageSettings() =

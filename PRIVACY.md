@@ -129,7 +129,7 @@ then grant the access in Android's settings.
 
 - Before Android's notification access opens, PixelBuddy says what the access can read and what it is used for, and
   asks you to agree: when you turn the dots or the media controls on without it, and from "Allow notification access".
-  If you don't, nothing is opened; the feature stays on, and its page shows how to allow the access later.
+  If you don't, nothing is opened: a feature you were turning on is off again, and from the button nothing changes.
 - PixelBuddy uses it to show a dot on the icons of apps with notifications and, in an app's long-press menu, the
   newest one's title and text, which you can open or dismiss. It also notes whether Android shows a notification as
   silent, to leave those out if you choose.
@@ -232,7 +232,7 @@ on and then allow the access in Android's settings.
 
 - Before Android's usage access opens, PixelBuddy says what the access can read and what it is used for, and asks you
   to agree: when you turn time limits or *Reacts to your day* on without it, and from "Allow usage access". If you
-  don't, nothing is opened; the feature stays on, and its page shows how to allow the access later.
+  don't, nothing is opened: a feature you were turning on is off again, and from the button nothing changes.
 - Home reads today's time (since midnight, in the phone's time zone) of the apps you gave a limit, only while home is
   visible. The Time limits page reads today's time of all your apps while it is open, so you can choose limits.
 - With *Reacts to your day*, home reads when apps other than PixelBuddy were open and when the phone was unlocked,
@@ -260,7 +260,8 @@ days as seven small pixel skies, one per day, with no numbers.
 
 - **What is kept:** for each day, how many of home's reads (see above) found a clear sky, a few clouds, a cloudy or an
   overcast one, and whether the evening's last read (from 18:00) was starry. No times in apps, no unlocks, no app
-  names. At most seven days; older ones are dropped. A day you didn't look at home has nothing and shows an empty frame.
+  names. Only the last seven days are kept; older ones are deleted the next time PixelBuddy runs. A day you didn't
+  look at home has nothing and shows an empty frame.
 - **Where:** in its own small file in the app's private storage, on this phone only: not in Android's backup, not in
   exported settings or cartridges, never sent anywhere.
 - **Sharing:** "Share as picture" hands Android's share sheet a PNG of the seven skies, with only the weekdays' first
@@ -360,11 +361,15 @@ Settings → About → *Buy me a coffee* is a small donation to the developer. I
 - **GitHub version:** opens the developer's Buy Me a Coffee page in your browser. The app sends nothing; Buy Me a
   Coffee's own privacy policy applies to what you do there.
 - **Google Play version:** sells the coffee through Google Play. It contains Google's Play Billing Library, which is
-  set up only when you open the coffee page and then talks to the Google Play Store app on your phone. Google Play
+  set up only when you open the coffee page, or after a purchase that is not settled yet (see below), and then talks
+  to the Google Play Store app on your phone. Google Play
   handles the payment under Google's privacy policy (<https://policies.google.com/privacy>). The library comes with
   Google's own logging component, so it may also send Google diagnostics about the purchase flow, under the same
   policy; PixelBuddy adds nothing to them. PixelBuddy only learns which coffees are on sale and whether a purchase went
-  through, to say thank you, and keeps none of it.
+  through, to say thank you, and keeps none of it. Only while a coffee is not settled yet (its payment still pending,
+  or Google Play hasn't confirmed it), the app keeps a marker that one is open, nothing about the purchase itself: then
+  each time home comes to the front it asks Google Play to settle it, so it isn't refunded, and deletes the marker
+  once that is done.
 
 ## Keeping and deleting data
 

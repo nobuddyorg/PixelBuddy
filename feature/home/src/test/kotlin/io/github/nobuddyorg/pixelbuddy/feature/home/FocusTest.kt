@@ -1,10 +1,12 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
+import android.app.Application
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
 import android.os.Bundle
+import android.os.Process
 import android.os.UserHandle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -84,6 +86,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowToast
@@ -555,6 +558,89 @@ class FocusTest {
         compose.onNodeWithText("▲ SEARCH").assertIsDisplayed()
     }
 
+    /** YouTube as Google ships it, so the search offers "Search YouTube for …" (#231). */
+    private val youTube =
+        LauncherApp(
+            key = AppKey(YOUTUBE, "$YOUTUBE.Main", 0),
+            label = "YouTube",
+            component = ComponentName(YOUTUBE, "$YOUTUBE.Main"),
+            user = Process.myUserHandle(),
+            isMainProfile = true,
+        )
+
+    private fun pausingYouTube(behavior: FocusBehavior) =
+        FocusMode.start(FocusSettings(apps = setOf(youTube.key), behavior = behavior), clock.instant(), 60)
+
+    private fun searchYouTubeFor(query: String) {
+        openSearch()
+        compose.onNode(hasSetTextAction()).performTextInput(query)
+        compose.onNodeWithText("► Search YouTube for “$query”").performClick()
+    }
+
+    /** The search handed to an app since the last call, by package: null for none. */
+    private fun handedTo(): String? = shadowOf(context as Application).nextStartedActivity?.`package`
+
+    @Test
+    fun `asking first, YouTube's search line asks too, the search stays, and opens anyway once confirmed (#231)`() {
+        showRoute(pausingYouTube(FocusBehavior.Ask), RecordingSource(listOf(youTube)))
+        val question = { compose.onAllNodes(hasPaneTitle("Focus mode")).fetchSemanticsNodes().isNotEmpty() }
+        val searching = { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+
+        searchYouTubeFor("lofi")
+        compose.waitUntil { question() }
+        compose.onNodeWithText("YouTube is paused until 11:00. Open it anyway?").assertIsDisplayed()
+        assertNull(handedTo())
+        compose.onNodeWithText("► Keep focusing").performClick()
+        compose.waitUntil { !question() }
+        assertTrue(searching())
+        assertNull(handedTo())
+
+        compose.onNodeWithText("► Search YouTube for “lofi”").performClick()
+        compose.waitUntil { question() }
+        compose.onNodeWithText("► Open anyway").performClick()
+
+        compose.waitUntil { !searching() }
+        assertEquals(YOUTUBE, handedTo())
+    }
+
+    @Test
+    fun `greyed out, YouTube's search line stays shut and the search stays (#231)`() {
+        showRoute(pausingYouTube(FocusBehavior.GreyOut), RecordingSource(listOf(youTube)))
+
+        searchYouTubeFor("lofi")
+        compose.waitUntil { ShadowToast.getTextOfLatestToast() == "YouTube is paused until 11:00" }
+
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
+        assertNull(handedTo())
+    }
+
+    @Test
+    fun `hidden by a focus, YouTube's search line isn't offered, hidden by hand it still is (#231)`() {
+        val settings = showRoute(pausingYouTube(FocusBehavior.Hide), RecordingSource(listOf(youTube)))
+        openSearch()
+        compose.onNode(hasSetTextAction()).performTextInput("lofi")
+        compose.onAllNodesWithText("► Search YouTube for “lofi”").assertCountEquals(0)
+
+        runBlocking {
+            settings.updateFocus { FocusSettings() }
+            settings.hide(youTube.key)
+        }
+
+        compose.waitUntil {
+            compose.onAllNodesWithText("► Search YouTube for “lofi”").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun `without a focus YouTube's search line opens at once and ends the search (#231)`() {
+        showRoute(FocusSettings(), RecordingSource(listOf(youTube)))
+
+        searchYouTubeFor("lofi")
+
+        assertEquals(YOUTUBE, handedTo())
+        compose.waitUntil { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty() }
+    }
+
     @Test
     fun `a paused app's shortcuts and gesture are held back too`() {
         val source = RecordingSource()
@@ -658,11 +744,13 @@ class FocusTest {
     }
 
     /** Records which apps and shortcuts were started; Signal has a shortcut. */
-    private class RecordingSource : AppSource {
+    private class RecordingSource(
+        private val more: List<LauncherApp> = emptyList(),
+    ) : AppSource {
         val started = mutableListOf<String>()
         val shortcuts = mutableListOf<String>()
 
-        override fun loadApps() = listOf(app("Maps"), app("Signal"), app("Spotify"))
+        override fun loadApps() = listOf(app("Maps"), app("Signal"), app("Spotify")) + more
 
         override fun changes() = emptyFlow<Unit>()
 
@@ -703,3 +791,5 @@ class FocusTest {
         }
     }
 }
+
+private const val YOUTUBE = "com.google.android.youtube"

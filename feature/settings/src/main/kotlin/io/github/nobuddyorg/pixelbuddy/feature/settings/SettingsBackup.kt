@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -19,6 +20,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.icons.CustomIconStore
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsArchive
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -52,24 +55,30 @@ internal class SettingsBackup(
     }
 }
 
-/** The backup of [settings] and the pictures in [customIcons]; files are read and written on [ioDispatcher]. */
+/**
+ * The backup of [settings] and the pictures in [customIcons]; files are read and written on [ioDispatcher]. The
+ * settings are read when the picked file is written, not when the picker opened: after a recreation the first
+ * composition gets the file before it has the settings (#234).
+ */
 @Composable
 internal fun rememberSettingsBackup(
-    settings: Settings?,
+    settings: Flow<Settings>,
     customIcons: CustomIconStore?,
     ioDispatcher: CoroutineDispatcher,
 ): SettingsBackup {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val message = remember { mutableStateOf<Int?>(null) }
+    val message = rememberSaveable { mutableStateOf<Int?>(null) }
     val pending = remember { mutableStateOf<SettingsArchive.Archive?>(null) }
     val hasGoogleDrive = remember(context) { GoogleDrive.isInstalled(context) }
     val driveLocation = remember(context) { DriveLocation(context) }
     val exporter =
         rememberLauncherForActivityResult(SaveSettingsFile()) { uri ->
-            if (uri != null && settings != null && customIcons != null) {
+            if (uri != null) {
                 scope.launch {
-                    val written = withContext(ioDispatcher) { context.exportTo(uri, settings, customIcons) }
+                    val now = settings.first()
+                    val written =
+                        customIcons != null && withContext(ioDispatcher) { context.exportTo(uri, now, customIcons) }
                     if (written) driveLocation.remember(uri)
                     message.value = if (written) R.string.backup_exported else R.string.backup_export_failed
                 }
@@ -180,20 +189,16 @@ private fun Context.exportTo(
     images: CustomIconStore,
 ): Boolean =
     try {
-        contentResolver.openOutputStream(uri, "wt")?.use { SettingsArchive.write(settings, images, it) } != null
+        contentResolver.openForeignOutput(uri, "wt")?.use { SettingsArchive.write(settings, images, it) } != null
     } catch (_: IOException) {
-        false
-    } catch (_: SecurityException) {
         false
     }
 
 /** Reads the archive at [uri]; a file that can't be opened counts as no archive. */
 private suspend fun Context.readArchive(uri: Uri): SettingsArchive.ReadResult =
     try {
-        contentResolver.openInputStream(uri)?.use { SettingsArchive.read(it) }
+        contentResolver.openForeignInput(uri)?.use { SettingsArchive.read(it) }
             ?: SettingsArchive.ReadResult.Refused(SettingsArchive.Problem.NotAnArchive)
     } catch (_: IOException) {
-        SettingsArchive.ReadResult.Refused(SettingsArchive.Problem.NotAnArchive)
-    } catch (_: SecurityException) {
         SettingsArchive.ReadResult.Refused(SettingsArchive.Problem.NotAnArchive)
     }

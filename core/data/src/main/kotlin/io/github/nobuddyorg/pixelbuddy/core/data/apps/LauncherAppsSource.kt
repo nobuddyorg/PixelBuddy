@@ -30,7 +30,7 @@ interface AppSource {
     /** Launchable activities of all visible profiles. */
     fun loadApps(): List<LauncherApp>
 
-    /** Emits whenever apps or profiles may have changed. */
+    /** Emits whenever apps or profiles may have changed, or the language their names are in (#238). */
     fun changes(): Flow<Unit>
 
     /** [sourceBounds] are the tapped icon's on screen; [options] e.g. the opening animation from there. */
@@ -193,7 +193,8 @@ class LauncherAppsSource(
                         trySend(Unit)
                     }
                 }
-            // Work profile added, removed, paused or resumed.
+            // Work profile added, removed, paused or resumed; or the phone's language changed, and with it the apps'
+            // names (#238).
             val profileReceiver =
                 object : BroadcastReceiver() {
                     override fun onReceive(
@@ -209,6 +210,7 @@ class LauncherAppsSource(
                     addAction(Intent.ACTION_MANAGED_PROFILE_REMOVED)
                     addAction(Intent.ACTION_MANAGED_PROFILE_AVAILABLE)
                     addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE)
+                    addAction(Intent.ACTION_LOCALE_CHANGED)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                         addAction(Intent.ACTION_PROFILE_AVAILABLE)
                         addAction(Intent.ACTION_PROFILE_UNAVAILABLE)

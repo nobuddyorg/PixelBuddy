@@ -101,8 +101,28 @@ class SkyWeekTest {
     }
 
     @Test
+    fun `a read after more than a week away keeps only today (#243)`() {
+        val before = (6 downTo 0).fold(SkyDays()) { all, back -> all.reads(today.minusDays(10 + back.toLong()), 1) }
+
+        val days = before.reads(today, 2)
+
+        assertEquals(listOf(today.toString()), days.days.map { it.date })
+    }
+
+    @Test
+    fun `days read while the clock was ahead don't push out today's (#243)`() {
+        val ahead = (1..7).fold(SkyDays()) { all, forward -> all.reads(today.plusDays(forward.toLong()), 3) }
+
+        val days = ahead.reads(today.minusDays(1), 1).reads(today, 2)
+
+        assertEquals(listOf(today.minusDays(1).toString(), today.toString()), days.days.map { it.date })
+        assertEquals(2, days.week(today)[6].sky?.clouds)
+    }
+
+    @Test
     fun `a level out of range counts as the nearest one`() {
-        val days = SkyDays().reads(today, 7).reads(today.minusDays(1), -2)
+        // Read in the order of the days: a read of an earlier day drops the later ones as read ahead of time (#243).
+        val days = SkyDays().reads(today.minusDays(1), -2).reads(today, 7)
 
         assertEquals(3, days.week(today)[6].sky?.clouds)
         assertEquals(0, days.week(today)[5].sky?.clouds)
@@ -158,16 +178,37 @@ class SkyWeekTest {
             val store = open(job)
             store.record(WorldState(clouds = 1), at(today, 9), zone)
 
-            store.clearWhileOff(flowOf(true))
+            store.clearWhileOff(flowOf(true)) { today }
             assertEquals(
                 1,
                 store.days
                     .first()
                     .days.size,
             )
-            store.clearWhileOff(flowOf(true, false))
+            store.clearWhileOff(flowOf(true, false)) { today }
             assertEquals(SkyDays(), store.days.first())
             assertFalse(today.toString() in file.readText())
+            job.cancel()
+        }
+
+    @Test
+    fun `on, the days older than a week go when PixelBuddy starts, without a read (#243)`() =
+        runTest {
+            val job = Job()
+            val store = open(job)
+            store.record(WorldState(clouds = 1), at(today.minusDays(9), 9), zone)
+            store.record(WorldState(clouds = 2), at(today.minusDays(2), 9), zone)
+
+            store.clearWhileOff(flowOf(true)) { today }
+
+            assertEquals(
+                listOf(today.minusDays(2).toString()),
+                store.days
+                    .first()
+                    .days
+                    .map { it.date },
+            )
+            assertFalse(today.minusDays(9).toString() in file.readText())
             job.cancel()
         }
 

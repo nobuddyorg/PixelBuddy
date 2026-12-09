@@ -70,6 +70,12 @@ enum class CoffeeStatus {
     /** A coffee was bought: thank you. */
     Thanks,
 
+    /**
+     * Paid, but Google Play hasn't confirmed it yet: consuming it failed, e.g. without network (#241). Tried again
+     * when home comes to the front and when the page opens.
+     */
+    Unconfirmed,
+
     /** The purchase didn't go through. */
     Failed,
 }

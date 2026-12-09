@@ -70,7 +70,7 @@ data class SkyDays(
 ) {
     /**
      * One more read of the world: [state] at [at] in [zone] counts for its day. A read from [EVENING] on also says
-     * whether that day's evening ended calm, so the last one counts. Only the [DAYS] latest days are kept.
+     * whether that day's evening ended calm, so the last one counts. Only the week up to that day is kept ([within]).
      */
     fun read(
         state: WorldState,
@@ -84,8 +84,23 @@ data class SkyDays(
         val reads = List(SkyDayReads.LEVELS) { before.reads.getOrElse(it) { 0 } + if (it == level) 1 else 0 }
         val evening = !local.toLocalTime().isBefore(EVENING)
         val day = before.copy(reads = reads, starry = if (evening) state.starry else before.starry)
-        val kept = (days.filterNot { it.date == date } + day).sortedBy { it.date }.takeLast(DAYS)
-        return SkyDays(kept)
+        val kept = SkyDays(days.filterNot { it.date == date } + day).within(local.toLocalDate())
+        return SkyDays(kept.days.sortedBy { it.date })
+    }
+
+    /**
+     * Only the [DAYS] days up to [today] (#243): a day after it, read while the clock was ahead, would push out the
+     * real ones, and one more than a week old is past what the week keeps. A west-bound time-zone hop across midnight
+     * loses at most that one day.
+     */
+    fun within(today: LocalDate): SkyDays {
+        val first = today.minusDays(DAYS - 1L)
+        return SkyDays(
+            days.filter { day ->
+                val date = runCatching { LocalDate.parse(day.date) }.getOrNull()
+                date != null && !date.isBefore(first) && !date.isAfter(today)
+            },
+        )
     }
 
     /** The seven days up to [today], the oldest first; a day without reads has no sky. */
@@ -134,13 +149,25 @@ class SkyWeek(
     /**
      * Deletes every day whenever [enabled] says the week in skies is off, so turning it off, the sky's reaction or the
      * pixel world deletes it at once, however that happens (the settings, an import). Runs as long as [enabled] does.
+     * While it is on, the days older than a week, or after [today], go when PixelBuddy starts (#243), so they aren't
+     * kept while home isn't looked at; nothing runs in the background for it.
      *
      * A cartridge (#102) never changes the week's own switch (its Rest part keeps it, #228), so putting one in or
      * taking it out keeps the days. One that turns the pixel world or the sky's reaction off still deletes them, like
      * doing so in the settings: the days are what the sky read, and while it reads nothing none are kept.
      */
-    suspend fun clearWhileOff(enabled: Flow<Boolean>) {
-        enabled.distinctUntilChanged().collect { on -> if (!on) clear() }
+    suspend fun clearWhileOff(
+        enabled: Flow<Boolean>,
+        today: () -> LocalDate = LocalDate::now,
+    ) {
+        enabled.distinctUntilChanged().collect { on -> if (on) prune(today()) else clear() }
+    }
+
+    /** Deletes the days not [SkyDays.within] the week up to [today]. */
+    private suspend fun prune(today: LocalDate) {
+        val stored = days.first()
+        if (stored.within(today) == stored) return
+        store.updateOrSkip { it.within(today) }
     }
 
     companion object {
