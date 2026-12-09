@@ -61,6 +61,15 @@ Reference screenshots are recorded on Linux, like CI. Rendering on macOS or Wind
 - No DI framework, no navigation library, no Room (see the plan).
 - Keep the permission list in [PRIVACY.md](PRIVACY.md) in sync with the manifest.
 
+## Words
+
+The same thing has one name in each language (#279), in the app, the README and the store listing:
+
+- German: "Telefon", never "Handy" or "Gerät"; "Startbildschirm", not "Home"; "Aussehen", not "Look"; durations as
+  "25 Min." and "2 Std.", everywhere, and "du" with imperatives ("Erlaube …", not "Erlauben").
+- English: US spelling is the goal ("favorites", "color"); some older strings are still UK ("Colours", "Centre").
+  New strings use US spelling; the settings search keeps both spellings among its keywords.
+
 ## Tests
 
 - New logic comes with unit tests; Android behaviour with Robolectric tests; UI with Compose UI tests and, for

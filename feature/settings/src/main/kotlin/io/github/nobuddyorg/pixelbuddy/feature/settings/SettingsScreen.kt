@@ -303,6 +303,9 @@ sealed interface SettingsAction {
     /** Asks Android to make PixelBuddy the home app, with its dialog or its settings. */
     data object MakeHomeApp : SettingsAction
 
+    /** Opens Android's choice of the home app while PixelBuddy is it, to go back to another one (#276). */
+    data object UseAnotherHomeApp : SettingsAction
+
     /** Asks first, then sets every exact value back to automatic (#110). */
     data object ResetAdvanced : SettingsAction
 

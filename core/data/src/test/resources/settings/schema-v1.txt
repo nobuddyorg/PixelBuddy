@@ -355,3 +355,4 @@ CartridgeRest.world: WorldSettings
 CartridgeRest.pet: PetSettings
 Gestures.searchHidden: Boolean
 Appearance.nextAlarm: Boolean
+SetupStep.HowItWorks

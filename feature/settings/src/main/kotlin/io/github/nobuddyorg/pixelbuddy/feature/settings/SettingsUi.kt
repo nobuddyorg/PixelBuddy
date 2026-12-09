@@ -142,13 +142,17 @@ internal fun TextButton(
     }
 }
 
-/** A full-width clickable row with a title and a muted second line. */
+/**
+ * A full-width button row with a title and a muted second line. [onClickLabel] says what a tap does (#277): [openLabel]
+ * for a row that opens a page, [changeLabel] for one that changes its value in place.
+ */
 @Composable
 internal fun ListRow(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onClickLabel: String? = null,
 ) {
     Box(
         modifier =
@@ -156,7 +160,7 @@ internal fun ListRow(
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
                 .semantics { settingTitle = title }
-                .clickable(onClick = onClick)
+                .clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
                 .padding(vertical = 8.dp),
     ) {
         Column {
@@ -165,6 +169,14 @@ internal fun ListRow(
         }
     }
 }
+
+/** TalkBack's word for a row that opens a page (#277). */
+@Composable
+internal fun openLabel(): String = stringResource(R.string.settings_row_open)
+
+/** TalkBack's word for a row that changes its value in place, e.g. the next size (#277). */
+@Composable
+internal fun changeLabel(): String = stringResource(R.string.settings_row_change)
 
 /**
  * Choosing one of [apps] on a page of its own, below the rows [first] adds (e.g. one for no app): the app a tap on the

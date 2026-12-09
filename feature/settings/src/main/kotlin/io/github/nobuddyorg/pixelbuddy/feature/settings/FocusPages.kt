@@ -86,6 +86,7 @@ internal fun FocusPage(
         }
         SectionHeader(stringResource(R.string.focus_apps_title))
         ListRow(
+            onClickLabel = openLabel(),
             title = stringResource(R.string.focus_apps_choose),
             subtitle =
                 if (focus.apps.isEmpty()) {
@@ -123,6 +124,7 @@ internal fun FocusPage(
         if (focus.apps.isEmpty()) BasicText(stringResource(R.string.focus_start_needs_apps), style = MutedStyle)
         SectionHeader(stringResource(R.string.focus_schedules))
         ListRow(
+            onClickLabel = openLabel(),
             title = stringResource(R.string.focus_schedules),
             subtitle = schedulesSummary(focus.schedules, is24Hour),
             onClick = { onAction(SettingsAction.Navigate(SettingsPage.FocusSchedules)) },

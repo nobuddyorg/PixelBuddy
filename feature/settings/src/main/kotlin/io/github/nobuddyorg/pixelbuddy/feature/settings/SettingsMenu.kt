@@ -375,6 +375,12 @@ internal fun mainPageActions(state: SettingsState): List<MainPageAction> =
             keywords = R.string.keywords_home_app,
             action = SettingsAction.MakeHomeApp,
         ).takeIf { state.isDefaultHome == false },
+        MainPageAction(
+            title = R.string.settings_other_home_app,
+            summary = R.string.settings_other_home_app_summary,
+            keywords = R.string.keywords_home_app,
+            action = SettingsAction.UseAnotherHomeApp,
+        ).takeIf { state.isDefaultHome == true },
     )
 
 /**

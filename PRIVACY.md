@@ -53,8 +53,9 @@ When weather is on, PixelBuddy talks only to [Open-Meteo](https://open-meteo.com
 | Dynamic location | Your coarse location, rounded to about 10 km, read as the weather refreshes while home is on screen |
 
 Nothing else is sent: no device identifiers, no app list, no account. The requests name the app only
-(`User-Agent: PixelBuddy`), without its version or your phone's model. Open-Meteo's own privacy policy applies to
-those requests: <https://open-meteo.com/en/terms>.
+(`User-Agent: PixelBuddy`), without its version or your phone's model. Like any server, Open-Meteo sees your phone's IP
+address with each request; its terms say its server logs, which may contain the coordinates asked for, are deleted
+after 90 days. Open-Meteo's own privacy policy applies to those requests: <https://open-meteo.com/en/terms>.
 
 The **moving sky** (Settings → Pixel world, off by default) makes no requests of its own: its rain, snow,
 lightning, fog and rainbow come from the weather report already on the phone while the weather is on, and it works out

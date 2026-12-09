@@ -26,6 +26,8 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.home.HomeAppAccess
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RetroLevel
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SetupStep
@@ -97,7 +99,7 @@ class SetupScreenTest {
     fun `a new install starts with the home app`() {
         show()
 
-        compose.onNodeWithText("SETUP · 1 OF 4").assertIsDisplayed()
+        compose.onNodeWithText("SETUP · 1 OF 5").assertIsDisplayed()
         compose.onNodeWithText("► Make PixelBuddy the home app").assertIsDisplayed()
     }
 
@@ -105,7 +107,7 @@ class SetupScreenTest {
     fun `the home app step is skipped when PixelBuddy already is the home app`() {
         show(FakeHomeApp(isHome = true))
 
-        compose.onNodeWithText("SETUP · 1 OF 3").assertIsDisplayed()
+        compose.onNodeWithText("SETUP · 1 OF 4").assertIsDisplayed()
         compose.onNodeWithText("Favorites").assertIsDisplayed()
         assertEquals(SetupStep.Favorites, step)
         // There is no step to go back to.
@@ -201,18 +203,18 @@ class SetupScreenTest {
     }
 
     @Test
-    fun `no weather finishes the setup with weather off`() {
+    fun `no weather goes on to how home works, with weather off (#276)`() {
         settings.value = Settings(setup = SetupStep.Weather)
         show()
 
         compose.onNodeWithText("No weather").performClick()
 
-        assertEquals(SetupStep.Done, step)
+        assertEquals(SetupStep.HowItWorks, step)
         assertFalse(settings.value.weather.enabled)
     }
 
     @Test
-    fun `a place finishes the setup with weather on`() {
+    fun `a place goes on to how home works, with weather on (#276)`() {
         settings.value = Settings(setup = SetupStep.Weather)
         show()
 
@@ -223,7 +225,7 @@ class SetupScreenTest {
         ) { compose.onAllNodesWithText("Land Berlin, Deutschland").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Land Berlin, Deutschland").performClick()
 
-        assertEquals(SetupStep.Done, step)
+        assertEquals(SetupStep.HowItWorks, step)
         assertEquals(WeatherSettings(enabled = true, place = berlin), settings.value.weather)
     }
 
@@ -240,15 +242,53 @@ class SetupScreenTest {
     }
 
     @Test
-    fun `approximate location finishes the setup once allowed`() {
+    fun `approximate location goes on to how home works once allowed (#276)`() {
         shadowOf(compose.activity.application).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
         settings.value = Settings(setup = SetupStep.Weather)
         show()
 
         compose.onNodeWithText("Dynamic location").performClick()
 
-        assertEquals(SetupStep.Done, step)
+        assertEquals(SetupStep.HowItWorks, step)
         assertTrue(settings.value.weather.enabled && settings.value.weather.approximateLocation)
+    }
+
+    @Test
+    fun `the last step says how home works, as the gestures are set, and Done ends the setup (#276)`() {
+        settings.value = Settings(setup = SetupStep.HowItWorks)
+        show()
+
+        compose.onNodeWithText("How home works").assertIsDisplayed()
+        compose.onNodeWithText("• Swipe up: search apps, shortcuts and settings").assertIsDisplayed()
+        compose.onNodeWithText("• Long press on empty space: these settings").assertIsDisplayed()
+        settings.value = settings.value.copy(gestures = Gestures(swipeUp = GestureAction.Nothing))
+        compose.onNodeWithText("• ▲ Search at the bottom: search apps, shortcuts and settings").assertIsDisplayed()
+        compose.onNodeWithText("► Done").performClick()
+
+        assertEquals(SetupStep.Done, step)
+    }
+
+    @Test
+    fun `Keep as it is leaves an own look and goes on to the weather (#276)`() {
+        val own =
+            RetroLevel.Clean
+                .applyTo(
+                    Settings(),
+                ).let { it.copy(appearance = it.appearance.copy(scanlines = true)) }
+        settings.value = own.copy(setup = SetupStep.Look)
+        show()
+
+        compose.onNodeWithText("Keep as it is").performClick()
+
+        assertEquals(SetupStep.Weather, step)
+        assertEquals(own.copy(setup = SetupStep.Weather), settings.value)
+    }
+
+    @Test
+    fun `screenshot how home works`() {
+        settings.value = Settings(setup = SetupStep.HowItWorks)
+        show()
+        compose.onRoot().captureRoboImage("Setup_how.png")
     }
 
     @Test
@@ -270,7 +310,7 @@ class SetupScreenTest {
 
         process++
 
-        compose.onNodeWithText("SETUP · 3 OF 4").assertIsDisplayed()
+        compose.onNodeWithText("SETUP · 3 OF 5").assertIsDisplayed()
         compose.onNodeWithText("How retro?").assertIsDisplayed()
         back()
         compose.onNodeWithText("Bahn").assertIsOn()
@@ -331,7 +371,7 @@ class SetupScreenTest {
     fun `screenshot German`() {
         settings.value = Settings(setup = SetupStep.Favorites, favorites = listOf(apps[2].key))
         show()
-        compose.onNodeWithText("EINRICHTUNG · 2 VON 4").assertIsDisplayed()
+        compose.onNodeWithText("EINRICHTUNG · 2 VON 5").assertIsDisplayed()
         compose.onRoot().captureRoboImage("Setup_de.png")
     }
 }

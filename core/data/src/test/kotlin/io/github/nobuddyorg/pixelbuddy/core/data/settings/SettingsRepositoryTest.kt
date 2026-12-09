@@ -569,19 +569,26 @@ class SettingsRepositoryTest {
         }
 
     @Test
-    fun `a corrupt file is replaced with defaults and kept for inspection`() =
+    fun `a corrupt file is replaced with defaults, its copy kept until the next start (#278)`() =
         runTest {
             file.parentFile!!.mkdirs()
             file.writeText("{\"favorites\": [garbage")
+            val copy = File(file.path + ".corrupt")
             val job = Job()
             val settings = open(job)
 
             assertEquals(Settings(), settings.settings.first())
             settings.addFavorite(maps)
             assertEquals(listOf(maps), settings.favorites.first())
-            assertEquals("{\"favorites\": [garbage", File(file.path + ".corrupt").readText())
+            assertEquals("{\"favorites\": [garbage", copy.readText())
             assertTrue(file.readText().contains("pkg.maps"))
             job.cancel()
+            job.join()
+
+            val next = Job()
+            assertEquals(listOf(maps), open(next).favorites.first())
+            assertFalse(copy.exists())
+            next.cancel()
         }
 
     @Test

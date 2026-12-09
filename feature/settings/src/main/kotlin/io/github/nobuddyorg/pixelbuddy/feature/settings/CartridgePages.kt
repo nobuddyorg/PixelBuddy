@@ -117,6 +117,7 @@ internal fun CartridgesPage(
                             cartridgePlaceSummary(cartridge),
                         ).joinToString(" · "),
                     onClick = { onAction(SettingsAction.OpenCartridge(cartridge.id)) },
+                    onClickLabel = openLabel(),
                 )
             }
         }

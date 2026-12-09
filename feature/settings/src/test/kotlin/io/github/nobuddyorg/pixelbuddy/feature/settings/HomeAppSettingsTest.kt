@@ -62,6 +62,8 @@ class HomeAppSettingsTest {
         override fun isDefault() = isHome
 
         override fun requestIntents() = listOf(dialog, settings)
+
+        override fun changeIntents() = listOf(settings)
     }
 
     private val settings = MutableStateFlow(Settings())
@@ -142,6 +144,21 @@ class HomeAppSettingsTest {
     }
 
     @Test
+    fun `as the home app the main page offers another one, through Android's choice (#276)`() {
+        val homeApp = FakeHomeApp(isHome = true)
+        showRoute(homeApp)
+
+        compose.onNodeWithText("Use another home app").performScrollTo().performClick()
+
+        val started = activity.nextStartedActivityForResult.intent
+        assertEquals(homeApp.settings, started)
+        homeApp.isHome = false
+        activity.receiveResult(started, Activity.RESULT_OK, null)
+        compose.waitUntil { offered() }
+        assertTrue(compose.onAllNodesWithText("Use another home app").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
     fun `where that isn't asked there is no such row`() {
         showRoute(homeApp = null)
 
@@ -192,6 +209,7 @@ class HomeAppSettingsTest {
         assertEquals(SettingsAction.MakeHomeApp, find("home app", isDefaultHome = false).first().action)
         assertTrue(find("default launcher", isDefaultHome = true).none { it.action == SettingsAction.MakeHomeApp })
         assertTrue(find("default launcher", isDefaultHome = null).none { it.action == SettingsAction.MakeHomeApp })
+        assertEquals(SettingsAction.UseAnotherHomeApp, find("default launcher", isDefaultHome = true).first().action)
     }
 
     @Test

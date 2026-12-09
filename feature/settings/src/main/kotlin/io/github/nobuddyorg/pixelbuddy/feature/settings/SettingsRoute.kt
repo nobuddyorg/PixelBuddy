@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
@@ -797,6 +798,9 @@ fun SettingsRoute(
             shelf = finds?.shelf,
         )
 
+    val asking =
+        disclosure != null || deletingCartridge != null || confirmingReset || deletingGroup != null ||
+            backup.pending != null
     Box(modifier) {
         SettingsScreen(
             page = page,
@@ -1014,6 +1018,11 @@ fun SettingsRoute(
                         homeApp?.let { homeRequest.launchFirst(it.nextRequests(homeRefused)) }
                     }
 
+                    // Back here, the page shows which home app it is now.
+                    SettingsAction.UseAnotherHomeApp -> {
+                        homeApp?.let { homeRequest.launchFirst(it.changeIntents()) }
+                    }
+
                     SettingsAction.ResetAdvanced -> {
                         confirmingReset = true
                     }
@@ -1154,6 +1163,8 @@ fun SettingsRoute(
                     }
                 }
             },
+            // While a question shows, it is all TalkBack and Switch Access find: the page is only its backdrop (#277).
+            modifier = if (asking) Modifier.clearAndSetSemantics {} else Modifier,
         )
         disclosure?.let { shown ->
             // "Agree" keeps a feature switched on: if Android then refuses (a restricted setting), home and its page

@@ -35,7 +35,7 @@
     <string name="weather_on">An</string>
     <string name="weather_off">Aus: überhaupt kein Netzwerkzugriff</string>
     <string name="weather_location">Wetter-Ort</string>
-    <string name="weather_location_approximate">Dynamisch: folgt dem Handy (auf etwa 10 km gerundet)</string>
+    <string name="weather_location_approximate">Dynamisch: folgt dem Telefon (auf etwa 10 km gerundet)</string>
     <string name="weather_location_none">Nicht festgelegt</string>
     <string name="weather_location_use_approximate">Dynamischen Standort verwenden</string>
     <string name="weather_location_denied">Standort nicht erlaubt. Suche stattdessen einen Ort.</string>
@@ -46,8 +46,8 @@
     <string name="weather_location_dynamic_option">Dynamisch</string>
     <string name="weather_location_fixed">Fest: %1$s</string>
     <string name="weather_location_fixed_text">Immer derselbe Ort: suche ihn nach Namen oder speichere, wo du gerade bist. Das wird einmal gelesen, auf etwa 10 km gerundet, und folgt dir nicht.</string>
-    <string name="weather_location_dynamic_text">Folgt dem Handy: Bei jeder Aktualisierung des Wetters sagt Android PixelBuddy ungefähr, wo das Handy ist, auf etwa 10 km gerundet. Braucht Standortzugriff; nie im Hintergrund.</string>
-    <string name="weather_location_dynamic_summary">Folgt dem Handy, auf etwa 10 km gerundet</string>
+    <string name="weather_location_dynamic_text">Folgt dem Telefon: Bei jeder Aktualisierung des Wetters sagt Android PixelBuddy ungefähr, wo das Telefon ist, auf etwa 10 km gerundet. Braucht Standortzugriff; nie im Hintergrund.</string>
+    <string name="weather_location_dynamic_summary">Folgt dem Telefon, auf etwa 10 km gerundet</string>
     <string name="weather_location_dynamic_denied">Standort nicht erlaubt. Wähle stattdessen einen festen Ort.</string>
     <string name="weather_location_in_use">In Verwendung</string>
     <string name="weather_location_use_again">Tippen, um ihn wieder zu verwenden</string>
@@ -222,8 +222,8 @@
     <string name="focus_behavior_ask_summary">Grau an ihrem Platz; sie öffnen sich, wenn du es bestätigst</string>
     <string name="focus_start_title">Jetzt starten</string>
     <string name="focus_duration">Dauer</string>
-    <string name="focus_minutes">%1$d min</string>
-    <string name="focus_hours">%1$d h</string>
+    <string name="focus_minutes">%1$d Min.</string>
+    <string name="focus_hours">%1$d Std.</string>
     <string name="focus_start">Fokus starten</string>
     <string name="focus_start_needs_apps">Wähle zuerst die Apps zum Pausieren.</string>
     <string name="focus_on">Der Fokus läuft bis %1$s.</string>
@@ -446,7 +446,7 @@
     <string name="world_enabled_summary">Alles, was auf dem Startbildschirm lebt: der bewegte Himmel, das Haustier und wie sie auf deinen Tag reagieren. Aus blendet alles auf einmal aus und behält deine Auswahl.</string>
     <string name="world_off_text">Die Pixelwelt ist aus: Der Himmel auf dem Startbildschirm bleibt still, das Haustier ist ausgeblendet, und PixelBuddy liest nichts von deinem Tag. Fokusmodus, Zeitlimits und die Pause vor dem Öffnen sind eigene Werkzeuge und funktionieren weiter.</string>
     <string name="world_day_title">Dein Tag am Himmel</string>
-    <string name="world_day_text">Wolken ziehen auf, während du dein Telefon nutzt, und verziehen sich, wenn du es weglegst. Nach einem ruhigen Abend kommen die Sterne heraus, und ein Gewitter zeigt, dass ein Zeitlimit nah ist. Zahlen nur auf Wunsch, keine Serien, nichts zu verlieren.</string>
+    <string name="world_day_text">Wolken ziehen auf, während du dein Telefon nutzt, und verziehen sich, wenn du es weglegst. Nach einem ruhigen Abend kommen die Sterne heraus, und ein Gewitter zeigt, dass ein Zeitlimit nah ist. Zahlen nur auf Wunsch, keine Tageszähler, nichts zu verlieren.</string>
     <string name="world_preview_calm">Ruhiger Tag</string>
     <string name="world_preview_busy">Viel los</string>
     <string name="world_preview_limit">Limit nah</string>
@@ -493,9 +493,9 @@
     <string name="pet_name_hint">Ohne Namen</string>
     <string name="pet_name_summary">Er steht in einer Sprechblase, wenn du das Haustier antippst, und TalkBack liest ihn vor.</string>
     <string name="pet_shake">Wütend beim Schütteln</string>
-    <string name="pet_shake_summary">Schüttelst du das Telefon, stampft das Haustier herum und schimpft. Den Bewegungssensor liest PixelBuddy nur, solange Home es zeigt, und behält nichts.</string>
+    <string name="pet_shake_summary">Schüttelst du das Telefon, stampft das Haustier herum und schimpft. Den Bewegungssensor liest PixelBuddy nur, solange der Startbildschirm es zeigt, und behält nichts.</string>
     <string name="pet_finds">Kleine Fundstücke</string>
-    <string name="pet_finds_summary">Ab und zu hat das Haustier nach einer ruhigen Nacht bis zum Morgen etwas Kleines gefunden. Tippe es auf Home an, dann kommt es in sein Regal.</string>
+    <string name="pet_finds_summary">Ab und zu hat das Haustier nach einer ruhigen Nacht bis zum Morgen etwas Kleines gefunden. Tippe es auf dem Startbildschirm an, dann kommt es in sein Regal.</string>
     <string name="pet_finds_needs">Für Fundstücke muss der Himmel auf deinen Tag reagieren: Daran erkennt es eine ruhige Nacht.</string>
     <string name="pet_dizzy">Schwindelig vom vielen Telefon</string>
     <string name="pet_place">Position und Größe</string>
@@ -528,32 +528,32 @@
     <string name="pet_finds_kept">Bleibt nur auf diesem Telefon: keine Sicherung, kein Export, nicht in Kassetten. Fundstücke auszuschalten blendet sie nur aus. Eine unruhige Nacht findet nichts, mehr nicht.</string>
     <string name="pet_world">Reagiert der Himmel auf deinen Tag, tut das Haustier es auch: Nach einer ruhigen halben Stunde schläft es, bei ein paar Wolken ruht es, und war viel los, ist es munter.</string>
     <string name="pet_still">Solange der Startbildschirm zu sehen ist, tut es alle paar Sekunden eine Kleinigkeit; ohne Animationen oder im Energiesparmodus hält es still.</string>
-    <string name="pet_calm">Keine Punkte, keine Serien, keine Erinnerungen: Das Haustier will nie etwas von dir. Es selbst liest nur die Uhrzeit und den Akku, solange der Startbildschirm zu sehen ist, und behält nichts außer den kleinen Fundstücken in seinem Regal, wenn du sie wählst.</string>
+    <string name="pet_calm">Keine Punkte, keine Tageszähler, keine Erinnerungen: Das Haustier will nie etwas von dir. Es selbst liest nur die Uhrzeit und den Akku, solange der Startbildschirm zu sehen ist, und behält nichts außer den kleinen Fundstücken in seinem Regal, wenn du sie wählst.</string>
     <string name="usage_access_explanation_world">Mit dem Zugriff auf Nutzungsdaten von Android sieht eine App, wann und wie lange du jede App nutzt. Für die Zeitlimits liest PixelBuddy nur die heutige Zeit deiner Apps, nur solange der Startbildschirm oder diese Seite zu sehen ist. Reagiert die Pixelwelt auf deinen Tag, liest es außerdem, wann Apps offen waren und wann das Telefon entsperrt wurde, seit Mitternacht oder in den letzten drei Stunden, solange der Startbildschirm zu sehen ist. Nichts davon wird gespeichert, protokolliert oder gesendet.</string>
     <string name="usage_access_still_on_world">Der Zugriff auf Nutzungsdaten ist noch erlaubt: Die Pixelwelt nutzt ihn. Du kannst ihn in den Android-Einstellungen zurücknehmen.</string>
 
     <string name="clock_format">Uhrzeitformat</string>
     <string name="font">Schrift</string>
     <string name="font_pixel">Pixelschrift</string>
-    <string name="font_phone">Schrift des Handys</string>
-    <string name="font_summary">Für alle Texte auf dem Startbildschirm und in den Einstellungen. Die Schrift des Handys ist glatt und weniger retro.</string>
+    <string name="font_phone">Schrift des Telefons</string>
+    <string name="font_summary">Für alle Texte auf dem Startbildschirm und in den Einstellungen. Die Schrift des Telefons ist glatt und weniger retro.</string>
     <string name="symbols">Akku und Wetter</string>
     <string name="symbols_pixel">Pixelart</string>
     <string name="symbols_smooth">Glatt</string>
     <string name="corners">Ecken</string>
     <string name="corners_square">Eckig</string>
     <string name="corners_round">Rund</string>
-    <string name="corners_summary">Von Menüs, Dialogen, Feldern, Tasten, Punkten und Vorschauen</string>
+    <string name="corners_summary">Von Menüs, Dialogen, Feldern, Schaltflächen, Punkten und Vorschauen</string>
     <string name="retro_level">Wie retro?</string>
     <string name="retro_level_retro">Retro</string>
     <string name="retro_level_mixed">Gemischt</string>
     <string name="retro_level_clean">Schlicht</string>
     <string name="retro_level_retro_summary">Pixelschrift, Pixeluhr und Pixelsymbole</string>
-    <string name="retro_level_mixed_summary">Pixeluhr und Pixelsymbole mit der Schrift des Handys</string>
-    <string name="retro_level_clean_summary">Die Schrift des Handys, eine schlanke Uhr, glatter Akku und Wetter, runde Ecken, die Originalsymbole, glatte Farben</string>
+    <string name="retro_level_mixed_summary">Pixeluhr und Pixelsymbole mit der Schrift des Telefons</string>
+    <string name="retro_level_clean_summary">Die Schrift des Telefons, eine schlanke Uhr, glatter Akku und Wetter, runde Ecken, die Originalsymbole, glatte Farben</string>
     <string name="retro_level_summary">Stellt Schrift, Uhr, Symbole und Effekte auf einmal ein. Alles lässt sich danach einzeln ändern.</string>
     <string name="retro_level_own">Gerade deine eigene Mischung.</string>
-    <string name="setup_look_text">Wähle einen Look. Er und jedes Detail lassen sich später in den Einstellungen ändern.</string>
+    <string name="setup_look_text">Wähle ein Aussehen. Es und jedes Detail lassen sich später in den Einstellungen ändern.</string>
     <string name="clock_style">Uhr</string>
     <string name="clock_style_pixel">Pixel</string>
     <string name="clock_style_slim">Schlank</string>
@@ -671,7 +671,7 @@
     <string name="media_controls_note">Funktioniert mit Playern, die Android mitteilen, was sie abspielen, wie die meisten Musik- und Podcast-Apps. Manche Apps, etwa einige Video-Apps, tun das nicht: Dann erscheint für sie nichts.</string>
     <string name="media_look">Mediensteuerung: Größe und Abstände</string>
     <string name="media_art_size">Cover</string>
-    <string name="media_button_size">Tasten</string>
+    <string name="media_button_size">Schaltflächen</string>
     <string name="media_text_size">Titel und Interpret</string>
     <string name="media_text_size_auto">Automatisch: wie der Text unter der Uhr</string>
     <string name="media_gap_top">Abstand oben</string>
@@ -684,7 +684,7 @@
     <string name="notification_access_disconnected_help">Bleibt das so: im Benachrichtigungszugriff von Android PixelBuddy aus- und wieder einschalten oder das Telefon neu starten.</string>
     <string name="notification_access_explanation">Mit dem Benachrichtigungszugriff von Android kann eine App alle Benachrichtigungen lesen. PixelBuddy hält sie nur im Speicher, solange sie angezeigt werden: Sie werden nie gespeichert, protokolliert oder gesendet. Ist hier alles aus, gibt PixelBuddy den Zugriff wieder ab.</string>
     <string name="notification_access_allow">Benachrichtigungszugriff erlauben</string>
-    <string name="notification_access_restricted">Android nennt das vielleicht eine eingeschränkte Einstellung, weil PixelBuddy nicht aus einem Store kommt. Dann:\n1. App-Info öffnen.\n2. Menü ⋮ (oben rechts) → Eingeschränkte Einstellungen zulassen antippen und bestätigen.\n3. Zurückkommen und den Zugriff erneut erlauben.</string>
+    <string name="notification_access_restricted">Android nennt das vielleicht eine eingeschränkte Einstellung, weil PixelBuddy nicht aus einem Store kommt. Dann:\n1. Öffne die App-Info.\n2. Tippe auf Menü ⋮ (oben rechts) → Eingeschränkte Einstellungen zulassen und bestätige.\n3. Komm zurück und erlaube den Zugriff erneut.</string>
     <string name="notification_access_app_info">App-Info öffnen</string>
     <string name="notification_access_open">Benachrichtigungszugriff öffnen</string>
     <string name="notification_access_dialog_title">Zugriff auf Benachrichtigungen erlauben?</string>
@@ -728,7 +728,7 @@
     <string name="lock_service_off">Aus: einschalten, damit die Geste den Bildschirm sperren kann.</string>
     <string name="lock_service_explanation">Android lässt Apps den Bildschirm nur über einen Bedienungshilfen-Dienst sperren. Der Sperrdienst von PixelBuddy macht nichts anderes: Er bekommt keine Bedienungshilfen-Ereignisse und sieht weder den Bildschirm noch deine Eingaben oder andere Apps. Entsperren per Fingerabdruck und Gesicht funktioniert weiter. Er schaltet sich selbst aus, sobald keine Geste mehr sperrt.</string>
     <string name="lock_service_turn_on">In den Bedienungshilfen einschalten</string>
-    <string name="lock_service_restricted">Dort Installierte Apps (oder Heruntergeladene Apps) → PixelBuddy-Sperre öffnen. Meldet Android eine eingeschränkte Einstellung: Einstellungen → Apps → PixelBuddy → ⋮ → Eingeschränkte Einstellungen zulassen, dann erneut versuchen.</string>
+    <string name="lock_service_restricted">Öffne dort Installierte Apps (oder Heruntergeladene Apps) → PixelBuddy-Sperre. Meldet Android eine eingeschränkte Einstellung: Einstellungen → Apps → PixelBuddy → ⋮ → Eingeschränkte Einstellungen zulassen, dann versuch es erneut.</string>
     <string name="lock_service_dialog_title">PixelBuddy-Sperre einschalten?</string>
     <string name="lock_service_dialog_text">Android lässt eine App den Bildschirm nur über einen Bedienungshilfen-Dienst sperren. Die PixelBuddy-Sperre ist so ein Dienst und macht nichts anderes: Sie sperrt den Bildschirm, wenn du auf dem Startbildschirm die Sperrgeste nutzt.\n\nSie bekommt keine Bedienungshilfen-Ereignisse und kann weder den Bildschirm noch deine Eingaben oder andere Apps lesen. Sie hat also keine Daten, die sie speichern, protokollieren, senden oder teilen könnte. Entsperren per Fingerabdruck und Gesicht funktioniert weiter.\n\nWenn du zustimmst, öffnen sich die Bedienungshilfen von Android: Schalte dort die PixelBuddy-Sperre ein. Sie schaltet sich selbst aus, sobald keine Geste mehr sperrt.</string>
 
@@ -737,7 +737,7 @@
     <string name="background_home">Hintergrund des Startbildschirms</string>
     <string name="background_sky">Himmel</string>
     <string name="background_picture">Dein Bild</string>
-    <string name="background_explain">Wird auf dem Startbildschirm statt des Himmels gezeigt. Es bleibt auf diesem Handy: nicht in einer Sicherung oder einem Export.</string>
+    <string name="background_explain">Wird auf dem Startbildschirm statt des Himmels gezeigt. Es bleibt auf diesem Telefon: nicht in einer Sicherung oder einem Export.</string>
     <string name="background_choose_other">Anderes Bild wählen</string>
     <string name="background_dim">Dunkler</string>
     <string name="background_retro">Retro machen</string>
@@ -756,7 +756,7 @@
     <string name="sky_ocean">Ozean</string>
     <string name="sky_follows_sun">Folgt der Sonne</string>
     <string name="sky_follows_sun_place">Sonnenauf- und -untergang am Wetterort</string>
-    <string name="sky_follows_sun_zone">Nach deiner Zeitzone. Für genaue Zeiten einen Wetterort wählen.</string>
+    <string name="sky_follows_sun_zone">Nach deiner Zeitzone. Für genaue Zeiten wähle einen Wetterort.</string>
     <string name="sky_phases">Nacht → Morgen → Tag → Abend. Der Himmel wechselt ein paar Mal am Tag, während der Startbildschirm offen ist.</string>
     <string name="sky_steps">Wechsel pro Tag</string>
     <string name="sky_steps_four">4</string>
@@ -847,7 +847,7 @@
     <string name="icons_kind_original">Wie die App</string>
     <string name="icons_kind_original_summary">Die eigenen Symbole der Apps, wie sie sind, in der Form deiner Wahl.</string>
     <string name="icons_original_shape">Form</string>
-    <string name="original_shape_phone">Wie das Handy</string>
+    <string name="original_shape_phone">Wie das Telefon</string>
     <string name="original_shape_circle">Kreis</string>
     <string name="original_shape_squircle">Squircle</string>
     <string name="original_shape_rounded">Abgerundet</string>
@@ -958,4 +958,18 @@
     <string name="text_colour_lavender">Lavendel</string>
     <string name="text_colour_cyan">Cyan</string>
     <string name="text_colour_green">Grün</string>
+    <string name="settings_row_open">Öffnen</string>
+    <string name="settings_row_change">Ändern</string>
+    <string name="settings_other_home_app">Andere Startbildschirm-App verwenden</string>
+    <string name="settings_other_home_app_summary">Öffnet Androids Auswahl der Startbildschirm-App; PixelBuddy behält deine Einstellungen</string>
+    <string name="setup_look_keep">So lassen</string>
+    <string name="setup_look_keep_text">Schriften, Farben und Effekte bleiben, wie sie sind</string>
+    <string name="setup_how_title">So funktioniert der Startbildschirm</string>
+    <string name="setup_how_search">%1$s: Apps, Verknüpfungen und Einstellungen suchen</string>
+    <string name="setup_how_search_button">▲ Suche unten: Apps, Verknüpfungen und Einstellungen suchen</string>
+    <string name="setup_how_letters">Die Buchstaben am Rand: alle Apps von A bis Z</string>
+    <string name="setup_how_menu">Lange auf eine App drücken: ihr Menü, etwa um sie zu den Favoriten zu legen</string>
+    <string name="setup_how_settings">%1$s: diese Einstellungen</string>
+    <string name="setup_how_settings_search">PixelBuddy in der Suche: diese Einstellungen</string>
+    <string name="setup_done">Fertig</string>
 </resources>

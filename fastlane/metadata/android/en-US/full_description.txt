@@ -5,7 +5,7 @@ PixelBuddy is a launcher: after installing, choose it as your home app. Your app
 HOME
 • Big pixel clock, date, battery as an HP bar and optional weather
 • Your favorite apps, and an alphabet rail by the screen edge to jump to any app
-• App groups: put apps together under a pixel symbol, like games or chats; suggestions come from the apps' categories
+• App groups under a pixel symbol, like games or chats, suggested from the apps' categories
 • Long-press an app for its shortcuts, to hide, move or rename it, or to give it its own icon
 
 SEARCH
@@ -21,37 +21,35 @@ YOUR LOOK
 • Accent colours, six sky gradients or a sky that follows the sun
 • Dithering, CRT scanlines, clock, text and icon sizes
 • The sky as your wallpaper, also on the lock screen
-• For tinkerers: exact sizes, margins and gaps, and text and clock colours that stay readable on every sky
+• For tinkerers: exact sizes and gaps, and text colours that stay readable on every sky
 
 A CALM PIXEL WORLD, OFF UNTIL YOU TURN IT ON
-• A moving sky: drifting clouds, twinkling stars, the moon in its real phase, and birds, a rare UFO, the weather and the seasons
-• Your day in the sky: clouds gather while you use your phone and clear when you put it down. After a calm evening the stars come out, and a storm cloud hints that a time limit is near.
-• A small pixel pet next to the search that naps when it's calm, snacks while the phone charges says hello when you tap it and loves a treat, a pet or a game of ball
-• No numbers unless you ask for them, with a tap on the sky. One switch turns the whole world off.
+• A moving sky: clouds, stars, the real moon, birds, a rare UFO, the weather and the seasons
+• Your day in the sky: clouds gather while you use your phone and clear when you put it down. After a calm evening the stars come out; a storm cloud warns of a near time limit.
+• A small pixel pet by the search: it naps when it's calm, snacks while the phone charges, says hello when tapped and loves a treat or a game of ball
+• No numbers unless you tap the sky for them. One switch turns the whole world off.
 
 EXTRAS, ALL OFF UNTIL YOU TURN THEM ON
-• Notification dots on the icons, with the newest notification in the app's menu
-• Music controls on home
-• Your next calendar event under the date
-• One widget next to your favorites
+• Notification dots on the icons, the newest notification in the app's menu
+• Music controls, your next calendar event and a widget on home
 • Gestures: double tap to lock the screen, swipe sideways to open an app you choose
 • A short breathing pause before chosen apps open
 • Daily time limits for the apps you choose
 • Focus mode: pause distracting apps for a while or on a schedule, with a pixel countdown
+• Cartridges: saved setups, put in from a slot on home, with an NFC tag, or at a Wi-Fi or place. PixelBuddy asks for precise location only when you add a Wi-Fi or place, and reads it only while home shows.
 
 PRIVATE AND LIGHT ON THE BATTERY
 • No ads, no tracking, no accounts
-• PixelBuddy itself sends no telemetry and goes online only for the optional weather
-• PixelBuddy itself runs no background work
-• Notifications, app usage, calendar events and contacts are read on the phone only and never stored or sent
+• PixelBuddy itself sends no telemetry, runs nothing in the background and goes online only for the optional weather
+• PixelBuddy reads notifications, app usage, calendar events and contacts on the phone only, never stores or sends them
 
 ACCESS YOU ALLOW IN ANDROID'S SETTINGS
-Some extras need an access that Android gives only in its own settings. PixelBuddy explains each one and asks for your consent first; if you say no, nothing changes.
-• Locking the screen: Android allows this only through an accessibility service. "PixelBuddy lock" does nothing else: it receives no accessibility events, can't see the screen or what you type, and collects no data.
-• Notification dots and music controls: notification access, used only to show them.
-• Time limits and the sky that reacts to your day: usage access, used only to read when and how long apps were used and, for the sky, when the phone was unlocked.
+Some extras need an access that Android gives only in its own settings. PixelBuddy explains each one and asks first; if you say no, nothing opens and nothing is read.
+• Locking the screen: Android allows this only through an accessibility service. "PixelBuddy lock" does nothing else: no accessibility events, no look at the screen or what you type, no data.
+• Notification dots and music controls: notification access, only to show them.
+• Time limits and the sky that reacts to your day: usage access, only to read when and how long apps were used and when it was unlocked.
 
 FREE AND OPEN SOURCE
-PixelBuddy is free and open source under the MIT License: github.com/nobuddyorg/PixelBuddy. There is nothing to unlock. If you like it, you can buy the developer a coffee in Settings → About. Google Play handles the payment, and a coffee unlocks nothing.
+PixelBuddy is free and open source (MIT License): github.com/nobuddyorg/PixelBuddy. There is nothing to unlock. If you like it, you can buy the developer a coffee in Settings → About, through Google Play; it unlocks nothing.
 
 In English and German. Needs Android 10 or newer.

@@ -95,6 +95,7 @@ internal fun PetSection(
             modifier = Modifier.padding(top = 4.dp),
         )
         ListRow(
+            onClickLabel = openLabel(),
             title = stringResource(R.string.pet_place),
             subtitle = petPlaceSummary(pet),
             onClick = onOpenPlace,

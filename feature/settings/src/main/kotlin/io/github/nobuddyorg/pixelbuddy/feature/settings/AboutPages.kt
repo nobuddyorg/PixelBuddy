@@ -108,12 +108,14 @@ internal fun AboutPage(
             )
         }
         ListRow(
+            onClickLabel = openLabel(),
             title = stringResource(R.string.licenses),
             subtitle = stringResource(R.string.licenses_summary),
             onClick = { onAction(SettingsAction.Navigate(SettingsPage.Licenses)) },
         )
         WeatherAttribution(onClick = { onAction(SettingsAction.Weather(WeatherAction.OpenAttribution)) })
         ListRow(
+            onClickLabel = openLabel(),
             title = stringResource(R.string.crash_reports_title),
             subtitle =
                 if (state.reports.isEmpty()) {
