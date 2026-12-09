@@ -307,7 +307,15 @@
     <string name="home_day_settings">Settings</string>
     <string name="home_day_close">Close</string>
     <string name="home_pin_title">Add to home?</string>
-    <string name="home_pin_text">It shows in its app\'s menu and in the search. Remove it there with ✕.</string>
+    <string name="home_pin_text">It joins your favorites and shows in its app\'s menu and in the search. Remove it there with ✕.</string>
     <string name="home_pin_add">Add</string>
     <string name="home_pin_cancel">Cancel</string>
+    <!-- A shortcut among the favorites (#265): its name, then its app's, for TalkBack. -->
+    <string name="home_shortcut_description">%1$s, shortcut of %2$s</string>
+    <string name="home_menu_shortcut_favorite">Add %1$s to favorites</string>
+    <string name="home_menu_remove_from_home">Remove from home</string>
+    <!-- Android's switch for all work apps at once (#268), in a work app's menu. -->
+    <string name="home_menu_work_off">Turn off work apps</string>
+    <string name="home_menu_work_on">Turn on work apps</string>
+    <string name="home_work_apps_need_home">Work apps can be turned on and off here while PixelBuddy is the home app.</string>
 </resources>

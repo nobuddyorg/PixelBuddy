@@ -15,10 +15,16 @@ interface PerAppData {
     suspend fun forget(apps: Set<AppKey>)
 }
 
-/** The stored choices [AppRepository] needs: favorites, hidden apps, names, groups and the cleanup after uninstalls. */
+/**
+ * The stored choices [AppRepository] needs: favorites (also shortcuts, #265), hidden apps, names, groups and the
+ * cleanup after uninstalls.
+ */
 interface AppPreferences : PerAppData {
     /** Favorites in the user's order. */
     val favorites: Flow<List<AppKey>>
+
+    /** Shortcuts pinned to home among the favorites (#265), each with its place among them. */
+    val favoriteShortcuts: Flow<List<FavoriteShortcut>> get() = flowOf(emptyList())
 
     val hidden: Flow<Set<AppKey>>
 
@@ -33,4 +39,7 @@ interface AppPreferences : PerAppData {
 
     /** [apps] are installed now; apps waiting for their install (see [storedApps]) stop waiting. */
     suspend fun installed(apps: Set<AppKey>) = Unit
+
+    /** [shortcuts] among the favorites are no longer pinned to home (#265): they go, also from the cartridges. */
+    suspend fun forgetShortcuts(shortcuts: Set<FavoriteRef.Shortcut>) = Unit
 }

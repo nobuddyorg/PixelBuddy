@@ -10,6 +10,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteShortcut
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -36,6 +40,8 @@ class PinShortcutActivityTest {
     private class FakeRequest(
         override val label: String = "Chat with Anna",
         private val stillAsked: Boolean = true,
+        override val favorite: FavoriteShortcut? =
+            FavoriteShortcut(AppKey("org.chat", "org.chat.Main", 0), "anna", label),
     ) : PinShortcutRequest {
         override val icon: ImageBitmap? = null
         var accepted = 0
@@ -89,7 +95,37 @@ class PinShortcutActivityTest {
 
         assertEquals(0, request.accepted)
         assertTrue(activity.isFinishing)
+        assertEquals(emptyList(), favoriteShortcuts())
     }
+
+    @Test
+    fun `a pinned shortcut joins the favorites at their end (#265)`() {
+        val request = FakeRequest()
+        ask(request)
+
+        compose.onNodeWithText("► Add").performClick()
+
+        // The first place: there are no favorites yet.
+        assertEquals(listOfNotNull(request.favorite?.copy(position = 0)), favoriteShortcuts())
+    }
+
+    @Test
+    fun `a request the app took back doesn't become a favorite (#265)`() {
+        ask(FakeRequest(stillAsked = false))
+
+        compose.onNodeWithText("► Add").performClick()
+
+        assertEquals(emptyList(), favoriteShortcuts())
+    }
+
+    /** The favorite shortcuts stored, once the changes made on the screen are. */
+    private fun favoriteShortcuts(): List<FavoriteShortcut> =
+        runBlocking {
+            app.appContainer.lastSettingsUpdate?.join()
+            app.appContainer.settings.settings
+                .first()
+                .favoriteShortcuts
+        }
 
     @Test
     fun `a request the app took back meanwhile just closes`() {

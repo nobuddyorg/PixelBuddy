@@ -38,8 +38,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeFavorite
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
@@ -56,15 +55,15 @@ internal fun <T> List<T>.moved(
 }
 
 /**
- * The favorites while they are being reordered (#69): each row has a grip; dragging it moves the app, the others
- * make room. [onMove] gets the app and how many places it moved when the finger lifts. TalkBack moves an app with
- * the grip's actions instead.
+ * The favorites while they are being reordered (#69): each row has a grip; dragging it moves the app, or the shortcut
+ * (#265), the others make room. [onMove] gets the favorite and how many places it moved when the finger lifts. TalkBack
+ * moves one with the grip's actions instead.
  */
 @Composable
 internal fun ReorderFavorites(
-    favorites: List<LauncherApp>,
-    icon: @Composable (LauncherApp) -> Unit,
-    onMove: (LauncherApp, Int) -> Unit,
+    favorites: List<HomeFavorite>,
+    icon: @Composable (HomeFavorite) -> Unit,
+    onMove: (HomeFavorite, Int) -> Unit,
     modifier: Modifier = Modifier,
     /** The favorites' margins and gaps (#110), so they stay where they were. */
     layout: HomeLayout = HomeLayout(),
@@ -73,7 +72,7 @@ internal fun ReorderFavorites(
     // keeps the state it started with, so a new one per stored order left a second drag of a row writing into the
     // old one (#232).
     var order by remember { mutableStateOf(favorites) }
-    var dragged by remember { mutableStateOf<AppKey?>(null) }
+    var dragged by remember { mutableStateOf<String?>(null) }
     // A new stored order (after a drop, or from elsewhere) shows unless a row is lifted; after a drop it is the one
     // already shown.
     LaunchedEffect(favorites) { if (dragged == null) order = favorites }
@@ -83,7 +82,7 @@ internal fun ReorderFavorites(
 
     fun finish() {
         val key = dragged ?: return
-        val end = order.indexOfFirst { it.key == key }
+        val end = order.indexOfFirst { it.id == key }
         val app = order.getOrNull(end)
         if (app != null && end != start) move(app, end - start)
         dragged = null
@@ -96,9 +95,9 @@ internal fun ReorderFavorites(
         contentPadding = PaddingValues(start = layout.sideMargin, end = 8.dp, top = ListTop, bottom = 8.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
-        itemsIndexed(order, key = { _, app -> "reorder/" + app.key.id }) { index, app ->
+        itemsIndexed(order, key = { _, app -> "reorder/" + app.id }) { index, app ->
             var rowHeight by remember { mutableIntStateOf(1) }
-            val lifted = app.key == dragged
+            val lifted = app.id == dragged
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(layout.iconGap),
@@ -146,11 +145,11 @@ internal fun ReorderFavorites(
                                         true
                                     }.takeIf { index < order.lastIndex },
                                 )
-                        }.pointerInput(app.key) {
+                        }.pointerInput(app.id) {
                             detectVerticalDragGestures(
                                 onDragStart = {
-                                    dragged = app.key
-                                    start = order.indexOfFirst { it.key == app.key }
+                                    dragged = app.id
+                                    start = order.indexOfFirst { it.id == app.id }
                                     offset.floatValue = 0f
                                 },
                                 onDragEnd = { finish() },
@@ -158,7 +157,7 @@ internal fun ReorderFavorites(
                                 onVerticalDrag = { change, dy ->
                                     change.consume()
                                     offset.floatValue += dy
-                                    val at = order.indexOfFirst { it.key == app.key }
+                                    val at = order.indexOfFirst { it.id == app.id }
                                     val half = rowHeight / 2f
                                     // Past half a row the app swaps places with its neighbour.
                                     if (offset.floatValue > half && at < order.lastIndex) {

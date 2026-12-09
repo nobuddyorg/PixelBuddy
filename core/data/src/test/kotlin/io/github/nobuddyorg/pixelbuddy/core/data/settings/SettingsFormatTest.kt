@@ -1,6 +1,10 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.settings
 
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteRef
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.PolymorphicKind
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.SerialKind
@@ -54,7 +58,10 @@ class SettingsFormatTest {
         }
 
         fun walk(descriptor: SerialDescriptor) {
-            if (!seen.add(descriptor.serialName.removeSuffix("?"))) return
+            // A list or a map by what it holds: all of them have one serial name (e.g. kotlin.collections.ArrayList),
+            // so only the first one's elements were walked before #265.
+            val collection = descriptor.kind == StructureKind.LIST || descriptor.kind == StructureKind.MAP
+            if (!seen.add(if (collection) type(descriptor) else descriptor.serialName.removeSuffix("?"))) return
             val name = type(descriptor).removeSuffix("?")
             when (descriptor.kind) {
                 SerialKind.ENUM -> {
@@ -113,6 +120,36 @@ class SettingsFormatTest {
         assertTrue(files.isNotEmpty(), "no file in settings/released")
         files.forEach { assertReadsBack(it.readText(), it.name) }
     }
+
+    @Test
+    fun `a file with a shortcut among the favorites reads today, and as the apps alone where it is unknown (#265)`() {
+        val file =
+            """
+            {"version": 1,
+             "favorites": [{"packageName": "org.maps", "activityName": "org.maps.Main", "userSerial": 0}],
+             "favoriteShortcuts": [
+               {"app": {"packageName": "org.chat", "activityName": "org.chat.Main", "userSerial": 0},
+                "id": "anna", "label": "Anna", "position": 0}
+             ]}
+            """.trimIndent()
+        val maps = AppKey("org.maps", "org.maps.Main", 0)
+        val chat = AppKey("org.chat", "org.chat.Main", 0)
+
+        val settings = runBlocking { SettingsSerializer().readFrom(file.byteInputStream()) }
+
+        assertEquals(listOf(FavoriteRef.Shortcut(chat, "anna"), FavoriteRef.App(maps)), settings.favoriteOrder)
+        assertEquals("Anna", settings.favoriteShortcuts.single().label)
+        // A version without shortcuts reads the same file like this: an unknown key, the apps as they were.
+        val older = SettingsSerializer.json.decodeFromString(WithoutShortcuts.serializer(), file)
+        assertEquals(listOf(maps), older.favorites)
+    }
+
+    /** The favorites as versions before #265 stored them. */
+    @Serializable
+    private data class WithoutShortcuts(
+        val version: Int = 1,
+        val favorites: List<AppKey> = emptyList(),
+    )
 
     private fun assertReadsBack(
         file: String,

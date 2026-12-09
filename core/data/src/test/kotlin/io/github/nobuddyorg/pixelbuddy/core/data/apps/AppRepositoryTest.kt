@@ -63,6 +63,11 @@ class AppRepositoryTest {
 
         override fun shortcuts(app: LauncherApp) = shortcuts
 
+        /** The shortcuts pinned to home, by package; a package missing can't be read (#265). */
+        val pinned = mutableMapOf<String, Set<String>>()
+
+        override fun pinnedShortcutIds(app: LauncherApp) = pinned[app.key.packageName]
+
         override fun startShortcut(
             shortcut: AppShortcut,
             sourceBounds: Rect?,
@@ -245,6 +250,64 @@ class AppRepositoryTest {
                 preferences.favorites.value = listOf(bahn.key, maps.key, zug.key)
                 assertEquals(listOf("Bahn", "Maps", "Zug"), awaitItem().favorites.map { it.label })
             }
+        }
+
+    @Test
+    fun `shortcuts pinned to home show among the favorites at their place, only for apps home shows (#265)`() =
+        runTest {
+            val (bahn, maps, chat) = listOf(app("Bahn"), app("Maps"), app("Chat"))
+            source.apps = listOf(bahn, maps, chat)
+            preferences.favorites.value = listOf(bahn.key, maps.key)
+            preferences.favoriteShortcuts.value =
+                listOf(
+                    FavoriteShortcut(chat.key, "anna", "Anna", position = 1),
+                    FavoriteShortcut(maps.key, "home", "", position = 5),
+                )
+
+            repository(StandardTestDispatcher(testScheduler)).home.test {
+                val home = awaitItem()
+                // A blank name is the app's.
+                assertEquals(listOf("Bahn", "Anna", "Maps", "Maps"), home.favoriteItems.map { it.label })
+                assertEquals(listOf("Bahn", "Maps"), home.favorites.map { it.label })
+                val anna = home.favoriteItems[1] as HomeFavorite.Shortcut
+                assertEquals(AppShortcut(chat, "anna", "Anna", pinned = true), anna.shortcut)
+                assertEquals(FavoriteRef.Shortcut(chat.key, "anna"), anna.ref)
+
+                // Like the app itself, a hidden app's shortcut leaves home.
+                preferences.hidden.value = setOf(chat.key)
+                assertEquals(listOf("Bahn", "Maps", "Maps"), awaitItem().favoriteItems.map { it.label })
+            }
+        }
+
+    @Test
+    fun `without some apps their shortcuts leave the favorites too (#95, #265)`() {
+        val (maps, chat) = listOf(app("Maps"), app("Chat"))
+        val anna = HomeFavorite.Shortcut(AppShortcut(chat, "anna", "Anna", pinned = true))
+        val home = HomeApps(favorites = listOf(maps), favoriteItems = listOf(HomeFavorite.App(maps), anna))
+
+        assertEquals(listOf<HomeFavorite>(HomeFavorite.App(maps)), home.without(setOf(chat.key)).favoriteItems)
+        assertEquals(listOf<HomeFavorite>(anna), home.without(setOf(maps.key)).favoriteItems)
+    }
+
+    @Test
+    fun `favorite shortcuts no longer pinned go at the next load, unless that can't be known (#265)`() =
+        runTest {
+            val (chat, paused, unknown) = listOf(app("Chat"), app("Mail", userSerial = 10), app("Notes"))
+            source.apps = listOf(chat, paused.copy(state = AppState.ProfilePaused), unknown)
+            source.pinned["pkg.chat"] = setOf("anna")
+            source.pinned["pkg.mail"] = emptySet()
+            val kept = FavoriteShortcut(chat.key, "anna", "Anna", position = 0)
+            val inPausedProfile = FavoriteShortcut(paused.key, "inbox", "Inbox", position = 1)
+            val unreadable = FavoriteShortcut(unknown.key, "list", "List", position = 2)
+            preferences.favoriteShortcuts.value =
+                listOf(kept, FavoriteShortcut(chat.key, "deleted", "Bob", position = 3), inPausedProfile, unreadable)
+
+            repository(StandardTestDispatcher(testScheduler)).home.test {
+                awaitItem()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            assertEquals(listOf(kept, inPausedProfile, unreadable), preferences.favoriteShortcuts.value)
         }
 
     @Test

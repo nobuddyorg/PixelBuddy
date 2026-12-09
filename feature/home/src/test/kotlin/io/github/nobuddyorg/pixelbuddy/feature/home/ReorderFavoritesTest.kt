@@ -16,6 +16,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcut
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeFavorite
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import org.junit.Rule
@@ -30,7 +32,9 @@ class ReorderFavoritesTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private var favorites by mutableStateOf(listOf("Signal", "Firefox", "Maps", "Telefon").map { launcherApp(it) })
+    private var favorites by mutableStateOf<List<HomeFavorite>>(
+        listOf("Signal", "Firefox", "Maps", "Telefon").map { HomeFavorite.App(launcherApp(it)) },
+    )
     private val moves = mutableListOf<Pair<String, Int>>()
 
     private fun show() =
@@ -94,5 +98,23 @@ class ReorderFavoritesTest {
         assertEquals(listOf("Signal" to 1, "Signal" to 1), moves)
         assertEquals(listOf("Firefox", "Maps", "Signal", "Telefon"), order())
         assertEquals(firefoxAt - rowHeight, top("Firefox"))
+    }
+
+    @Test
+    fun `a shortcut among the favorites moves like an app (#265)`() {
+        val chat = HomeFavorite.Shortcut(AppShortcut(launcherApp("Signal"), "anna", "Chat with Anna", pinned = true))
+        favorites = favorites.take(2) + chat + favorites.drop(2)
+        show()
+        val rowHeight = top("Firefox") - top("Signal")
+
+        compose.onNodeWithContentDescription("Move Chat with Anna").performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, -rowHeight / 8)) }
+            up()
+        }
+        compose.waitForIdle()
+
+        assertEquals(listOf("Chat with Anna" to -1), moves)
+        assertEquals(listOf("Signal", "Chat with Anna", "Firefox", "Maps", "Telefon"), order())
     }
 }

@@ -22,7 +22,12 @@ internal class FakeAppPreferences : AppPreferences {
     override val hidden = MutableStateFlow(emptySet<AppKey>())
     override val labels = MutableStateFlow(emptyMap<AppKey, String>())
     override val groups = MutableStateFlow(GroupSettings())
+    override val favoriteShortcuts = MutableStateFlow(emptyList<FavoriteShortcut>())
     val forgotten = mutableListOf<Set<AppKey>>()
+
+    override suspend fun forgetShortcuts(shortcuts: Set<FavoriteRef.Shortcut>) {
+        favoriteShortcuts.value = favoriteShortcuts.value.filterNot { it.ref in shortcuts }
+    }
 
     override suspend fun storedApps(): Set<AppKey> = favorites.value.toSet() + hidden.value + groups.value.apps
 

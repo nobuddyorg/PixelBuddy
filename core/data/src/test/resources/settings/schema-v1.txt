@@ -356,3 +356,58 @@ CartridgeRest.pet: PetSettings
 Gestures.searchHidden: Boolean
 Appearance.nextAlarm: Boolean
 SetupStep.HowItWorks
+Settings.favoriteShortcuts: List<FavoriteShortcut>
+CartridgeApps.shortcuts: List<FavoriteShortcut>
+AppGroup.apps: List<AppKey>
+AppGroup.icon: GroupIcon
+AppGroup.id: String
+AppGroup.name: String
+AppLabel.app: AppKey
+AppLabel.label: String
+AppLimit.app: AppKey
+AppLimit.minutes: Int
+Cartridge.content: CartridgeContent
+Cartridge.id: String
+Cartridge.name: String
+Cartridge.nfcTag: Boolean
+Cartridge.place: CartridgePlace?
+Cartridge.wifi: List<String>
+CartridgePlace.latitude: Double
+CartridgePlace.longitude: Double
+CartridgePlace.radiusMeters: Int
+FocusSchedule.days: List<Int>
+FocusSchedule.enabled: Boolean
+FocusSchedule.end: Int
+FocusSchedule.start: Int
+GroupIcon.Books
+GroupIcon.Chat
+GroupIcon.Finance
+GroupIcon.Folder
+GroupIcon.Food
+GroupIcon.Games
+GroupIcon.Health
+GroupIcon.Home
+GroupIcon.Learning
+GroupIcon.Media
+GroupIcon.Music
+GroupIcon.News
+GroupIcon.Photos
+GroupIcon.Shopping
+GroupIcon.Social
+GroupIcon.Sport
+GroupIcon.Star
+GroupIcon.System
+GroupIcon.Tools
+GroupIcon.Travel
+GroupIcon.Work
+IconLayer.Foreground
+IconLayer.Full
+IconLayer.Monochrome
+IconOverride.app: AppKey
+IconOverride.image: String?
+IconOverride.layer: IconLayer
+IconOverride.style: IconStyleSetting
+FavoriteShortcut.app: AppKey
+FavoriteShortcut.id: String
+FavoriteShortcut.label: String
+FavoriteShortcut.position: Int

@@ -279,7 +279,13 @@
     <string name="home_day_settings">Einstellungen</string>
     <string name="home_day_close">Schließen</string>
     <string name="home_pin_title">Zum Startbildschirm hinzufügen?</string>
-    <string name="home_pin_text">Sie erscheint im Menü ihrer App und in der Suche. Dort entfernst du sie mit ✕.</string>
+    <string name="home_pin_text">Sie kommt zu deinen Favoriten und erscheint im Menü ihrer App und in der Suche. Dort entfernst du sie mit ✕.</string>
     <string name="home_pin_add">Hinzufügen</string>
     <string name="home_pin_cancel">Abbrechen</string>
+    <string name="home_shortcut_description">%1$s, Verknüpfung von %2$s</string>
+    <string name="home_menu_shortcut_favorite">%1$s zu Favoriten hinzufügen</string>
+    <string name="home_menu_remove_from_home">Vom Startbildschirm entfernen</string>
+    <string name="home_menu_work_off">Arbeits-Apps ausschalten</string>
+    <string name="home_menu_work_on">Arbeits-Apps einschalten</string>
+    <string name="home_work_apps_need_home">Arbeits-Apps lassen sich hier ein- und ausschalten, wenn PixelBuddy die Startbildschirm-App ist.</string>
 </resources>

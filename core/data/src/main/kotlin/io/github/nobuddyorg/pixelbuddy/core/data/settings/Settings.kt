@@ -1,7 +1,10 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.settings
 
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteRef
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.StoredFavorites
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.cleanName
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.CustomIconStore
@@ -70,13 +73,18 @@ data class Settings(
      * being cleaned up like uninstalled apps.
      */
     val waitingApps: Set<AppKey> = emptySet(),
+    /**
+     * Shortcuts pinned to home that are favorites too (#265), each with its place among [favorites]; see
+     * [FavoriteShortcut]. Valid only on this phone, like the widget's id.
+     */
+    val favoriteShortcuts: List<FavoriteShortcut> = emptyList(),
 ) {
     /** Every app this file refers to, e.g. to clean up after uninstalls. */
     val appKeys: Set<AppKey>
         get() =
-            favorites.toSet() + hidden + groups.apps + iconOverrides.map { it.app } + labels.map { it.app } +
-                listOfNotNull(weather.tapApp) + gestures.appKeys + launchPause.apps + timeLimits.apps + focus.apps +
-                cartridges.appKeys
+            favorites.toSet() + favoriteShortcuts.map { it.app } + hidden + groups.apps + iconOverrides.map { it.app } +
+                labels.map { it.app } + listOfNotNull(weather.tapApp) + gestures.appKeys + launchPause.apps +
+                timeLimits.apps + focus.apps + cartridges.appKeys
 
     /**
      * Whether a gesture locks the screen now, or will once a cartridge goes in or out (#102): the lock service (#16)
@@ -88,10 +96,59 @@ data class Settings(
     fun withCartridges(change: (CartridgeSettings) -> CartridgeSettings): Settings =
         copy(cartridges = change(cartridges))
 
-    /** Adds [app] at the end of the favorites; unchanged if it is one already. */
-    fun withFavorite(app: AppKey): Settings = if (app in favorites) this else copy(favorites = favorites + app)
+    /** The favorites with the shortcuts among them (#265), as stored. */
+    val storedFavorites: StoredFavorites get() = StoredFavorites(favorites, favoriteShortcuts)
 
-    fun withoutFavorite(app: AppKey): Settings = copy(favorites = favorites - app)
+    /** All favorites, apps and shortcuts (#265), in the user's order. */
+    val favoriteOrder: List<FavoriteRef> get() = storedFavorites.order
+
+    /** The favorites in [order] (#265); [added] are shortcuts it names that aren't favorites yet. */
+    private fun withFavoriteOrder(
+        order: List<FavoriteRef>,
+        added: List<FavoriteShortcut> = emptyList(),
+    ): Settings {
+        val stored = storedFavorites.withOrder(order, added)
+        return copy(favorites = stored.apps, favoriteShortcuts = stored.shortcuts)
+    }
+
+    /** Adds [app] at the end of the favorites; unchanged if it is one already. */
+    fun withFavorite(app: AppKey): Settings =
+        if (app in favorites) this else withFavoriteOrder(favoriteOrder + FavoriteRef.App(app))
+
+    fun withoutFavorite(app: AppKey): Settings = without(FavoriteRef.App(app))
+
+    /**
+     * Adds [shortcut], pinned to home, at the end of the favorites (#265); one that is a favorite already keeps its
+     * place and gets [shortcut]'s name.
+     */
+    fun withFavoriteShortcut(shortcut: FavoriteShortcut): Settings {
+        val ref = shortcut.ref
+        val order = favoriteOrder
+        if (ref in order) {
+            val renamed = favoriteShortcuts.map { if (it.ref == ref) it.copy(label = shortcut.label) else it }
+            return copy(favoriteShortcuts = renamed)
+        }
+        return withFavoriteOrder(order + ref, listOf(shortcut))
+    }
+
+    /** Without the favorite [ref] (#265); unchanged if it is none. */
+    fun without(ref: FavoriteRef): Settings {
+        val order = favoriteOrder
+        return if (ref in order) withFavoriteOrder(order - ref) else this
+    }
+
+    /**
+     * Without the shortcuts [refs] among the favorites (#265), null for all, also in the cartridges: they are no
+     * longer pinned to home, or the settings came from another phone, where they were pinned.
+     */
+    fun withoutFavoriteShortcuts(refs: Set<FavoriteRef.Shortcut>? = null): Settings {
+        val left = storedFavorites.withoutShortcuts(refs)
+        return copy(
+            favorites = left.apps,
+            favoriteShortcuts = left.shortcuts,
+            cartridges = cartridges.withoutFavoriteShortcuts(refs),
+        )
+    }
 
     /**
      * Moves favorite [app] by [offset] places (negative: up), clamped to the list, counted in the favorites [shown]
@@ -102,20 +159,28 @@ data class Settings(
         app: AppKey,
         offset: Int,
         shown: List<AppKey> = favorites,
+    ): Settings = withFavoriteMoved(FavoriteRef.App(app), offset, shown.map(FavoriteRef::App))
+
+    /** Moves favorite [ref], an app or a shortcut (#265), like an app above, counted in the favorites [shown]. */
+    fun withFavoriteMoved(
+        ref: FavoriteRef,
+        offset: Int,
+        shown: List<FavoriteRef>,
     ): Settings {
-        if (app !in favorites) return this
-        val from = shown.indexOf(app)
+        val order = favoriteOrder
+        if (ref !in order) return this
+        val from = shown.indexOf(ref)
         if (from < 0) return this
         val to = (from + offset).coerceIn(0, shown.lastIndex)
         val neighbour = shown[to]
-        if (to == from || neighbour !in favorites) return this
-        val moved = favorites - app
+        if (to == from || neighbour !in order) return this
+        val moved = order - ref
         val at = moved.indexOf(neighbour) + if (to > from) 1 else 0
-        return copy(favorites = moved.toMutableList().apply { add(at, app) })
+        return withFavoriteOrder(moved.toMutableList().apply { add(at, ref) })
     }
 
     /** Hides [app] from home; a hidden app is no favorite, but keeps its group (#91), for when it shows again. */
-    fun withHidden(app: AppKey): Settings = copy(hidden = hidden + app, favorites = favorites - app)
+    fun withHidden(app: AppKey): Settings = withoutFavorite(app).copy(hidden = hidden + app)
 
     fun withShown(app: AppKey): Settings = copy(hidden = hidden - app)
 
