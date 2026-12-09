@@ -45,10 +45,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcut
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteRef
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LaunchResult
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.MostUsedApps
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.WorkApps
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.WorkAppsSwitch
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarEvent
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarSource
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.nextEvent
@@ -188,6 +192,8 @@ fun HomeRoute(
      * looked at, and a find waits next to it until it is tapped. Null leaves them out.
      */
     petFinds: PetFinds? = null,
+    /** Turns work apps off and on from a work app's menu (#268); null leaves that out. */
+    workApps: WorkApps? = null,
     /** The time and its zone, for tests; null for the phone's, read anew at every minute tick. */
     clock: Clock? = null,
 ) {
@@ -486,9 +492,32 @@ fun HomeRoute(
                     }
 
                     is AppAction.MoveFavorite -> {
-                        // Counted in the favorites home shows (#148).
-                        val keys = shown.favorites.map { it.key }
-                        scope.launch { settings.moveFavorite(app.key, action.offset, keys) }
+                        // Counted in the favorites home shows (#148), shortcuts too (#265).
+                        val refs = shown.favoriteItems.map { it.ref }
+                        scope.launch { settings.moveFavorite(FavoriteRef.App(app.key), action.offset, refs) }
+                    }
+
+                    is AppAction.MoveFavoriteShortcut -> {
+                        val refs = shown.favoriteItems.map { it.ref }
+                        val ref = FavoriteRef.Shortcut(app.key, action.shortcut.id)
+                        scope.launch { settings.moveFavorite(ref, action.offset, refs) }
+                    }
+
+                    is AppAction.AddFavoriteShortcut -> {
+                        val shortcut = action.shortcut
+                        val favorite = FavoriteShortcut(app.key, shortcut.id, shortcut.label)
+                        scope.launch { settings.addFavoriteShortcut(favorite) }
+                    }
+
+                    is AppAction.RemoveFavoriteShortcut -> {
+                        scope.launch { settings.removeFavorite(FavoriteRef.Shortcut(app.key, action.shortcut.id)) }
+                    }
+
+                    is AppAction.SetWorkAppsPaused -> {
+                        // Home follows once Android says the profile changed; it may ask to unlock the profile first.
+                        if (workApps?.setPaused(app.user, action.paused) == WorkAppsSwitch.Refused) {
+                            Toast.makeText(context, R.string.home_work_apps_need_home, Toast.LENGTH_LONG).show()
+                        }
                     }
 
                     is AppAction.EditIcon -> {
@@ -547,6 +576,9 @@ fun HomeRoute(
                         scope.launch {
                             if (repository.unpin(action.shortcut) is LaunchResult.Failed) {
                                 toast(R.string.home_action_failed, app)
+                            } else {
+                                // Off home means off the favorites too (#265).
+                                settings.removeFavorite(FavoriteRef.Shortcut(app.key, action.shortcut.id))
                             }
                         }
                     }
@@ -615,7 +647,7 @@ fun HomeRoute(
                     launchPauses = launchPause.apps,
                     limits = limits.states,
                     paused = paused,
-                    favoritesPaused = hides && shown.favorites.isEmpty() && home.favorites.isNotEmpty(),
+                    favoritesPaused = hides && shown.favoriteItems.isEmpty() && home.favoriteItems.isNotEmpty(),
                 ),
             onOpenNotifications = context::expandNotificationShade,
             onCartridges = {
@@ -827,6 +859,9 @@ fun HomeRoute(
             },
             shortcuts = repository::shortcuts,
             shortcutIcon = { shortcut -> ShortcutIcon(shortcut, icons, iconStyles.lookFor(shortcut.app.key).style) },
+            favoriteShortcutIcon = { shortcut ->
+                ShortcutIcon(shortcut, icons, iconStyles.lookFor(shortcut.app.key).style, size = iconSize)
+            },
             moreResults = { query ->
                 val sources =
                     SearchSources(

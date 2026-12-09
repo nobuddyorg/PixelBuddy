@@ -83,6 +83,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -95,6 +96,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcuts
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppState
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeFavorite
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.ListItem
@@ -239,6 +241,8 @@ fun HomeScreen(
     /** An app's shortcuts for its menu (#17), read when the menu opens. */
     shortcuts: suspend (LauncherApp) -> AppShortcuts = { AppShortcuts.None },
     shortcutIcon: @Composable (AppShortcut) -> Unit = {},
+    /** A shortcut's icon among the favorites (#265), as large as the app icons so the names line up. */
+    favoriteShortcutIcon: @Composable (AppShortcut) -> Unit = shortcutIcon,
     /** Notifications for the dots on the icons and the menus (#24, #92); empty without the opt-in access. */
     notifications: List<AppNotification> = emptyList(),
     /** Opening one names the app whose menu it is in, for its pause (#98), which is the caller's like the app's. */
@@ -523,6 +527,12 @@ fun HomeScreen(
     val hiddenKeys = remember(home.hidden) { home.hidden.mapTo(HashSet()) { it.app.key } }
     // The group of each app (#91), for its menu.
     val groupOf = remember(home.groups) { home.groups.flatMap { g -> g.apps.map { it.key to g } }.toMap() }
+    // Which shortcuts pinned to home are favorites (#265): their app's menu offers the others.
+    val favoriteShortcuts =
+        remember(home.favoriteItems) {
+            home.favoriteItems.mapNotNullTo(HashSet()) { (it as? HomeFavorite.Shortcut)?.shortcut?.key }
+        }
+    val isFavorite: (AppShortcut) -> Boolean = { it.key in favoriteShortcuts }
     val entry: SearchEntry = { rowId, app, highlight, top ->
         val lastRow = rowId.startsWith(LAST_ROW)
         val isPaused = app.key in paused
@@ -586,7 +596,37 @@ fun HomeScreen(
             paused = isPaused,
             groups = home.groups,
             group = groupOf[app.key],
+            isFavorite = isFavorite,
         )
+    }
+    // A shortcut among the favorites (#265): opens like one from its app's menu, through its app's gate.
+    val shortcutEntry: @Composable (String, AppShortcut) -> Unit = { rowId, shortcut ->
+        val app = shortcut.app
+        val index = home.favoriteItems.indexOfFirst { it.id == shortcut.key }
+        FavoriteShortcutRow(
+            shortcut = shortcut,
+            layout = layout,
+            icon = { favoriteShortcutIcon(shortcut) },
+            showLabel = favoriteLabels,
+            paused = app.key in paused,
+            onClick = { onAppAction(AppAction.OpenShortcut(shortcut)) },
+            onLongClick = { menuRow = rowId },
+        )
+        if (rowId == menuRow && index >= 0) {
+            FavoriteShortcutMenu(
+                shortcut = shortcut,
+                favorite = FavoritePosition(index, home.favoriteItems.size),
+                onAction = { action ->
+                    if (action is AppAction.ReorderFavorites) {
+                        view = HomeView.Favorites
+                        reordering = true
+                    } else {
+                        onAppAction(action)
+                    }
+                },
+                onDismiss = { menuRow = null },
+            )
+        }
     }
     // A group's header in the list of all apps and in the search's list of every app (#91). Closed, its dot counts
     // its apps' notifications, not those of apps a focus pauses (#95): open, the apps show their own.
@@ -820,10 +860,29 @@ fun HomeScreen(
                             )
                         } else if (reordering) {
                             ReorderFavorites(
-                                favorites = home.favorites,
-                                icon = icon,
+                                favorites = home.favoriteItems,
+                                icon = { favorite ->
+                                    Box(Modifier.profileMark(favorite.app.profile, PixelBuddyTheme.style.accent)) {
+                                        when (favorite) {
+                                            is HomeFavorite.App -> icon(favorite.app)
+                                            is HomeFavorite.Shortcut -> favoriteShortcutIcon(favorite.shortcut)
+                                        }
+                                    }
+                                },
                                 layout = layout,
-                                onMove = { app, offset -> onAppAction(AppAction.MoveFavorite(app, offset)) },
+                                onMove = { favorite, offset ->
+                                    val move =
+                                        when (favorite) {
+                                            is HomeFavorite.App -> {
+                                                AppAction.MoveFavorite(favorite.app, offset)
+                                            }
+
+                                            is HomeFavorite.Shortcut -> {
+                                                AppAction.MoveFavoriteShortcut(favorite.shortcut, offset)
+                                            }
+                                        }
+                                    onAppAction(move)
+                                },
                                 modifier = Modifier.weight(1f),
                             )
                         } else {
@@ -834,6 +893,7 @@ fun HomeScreen(
                                 lastAppOnTop = lastAppOnTop,
                                 swipes = { swipes },
                                 entry = { rowId, app -> entry(rowId, app, emptyList(), false) },
+                                shortcutEntry = shortcutEntry,
                                 modifier = Modifier.weight(1f),
                                 widget = widget,
                                 widgetBelow = widgetBelow,
@@ -991,6 +1051,7 @@ private fun Favorites(
     sideMargin: Dp,
     swipes: () -> VerticalSwipes,
     entry: @Composable (rowId: String, app: LauncherApp) -> Unit,
+    shortcutEntry: @Composable (rowId: String, shortcut: AppShortcut) -> Unit,
     modifier: Modifier = Modifier,
     widget: (@Composable () -> Unit)? = null,
     widgetBelow: Boolean = false,
@@ -1005,10 +1066,16 @@ private fun Favorites(
     ) {
         if (widget != null && !widgetBelow) item(key = "widget") { widget() }
         if (lastApp != null && lastAppOnTop) item(key = LAST_ROW) { entry(LAST_ROW + lastApp.key.id, lastApp) }
-        items(home.favorites, key = { FAVORITE_ROW + it.key.id }) { app -> entry(FAVORITE_ROW + app.key.id, app) }
+        // Apps and shortcuts pinned to home (#265), in the user's order.
+        items(home.favoriteItems, key = { FAVORITE_ROW + it.id }) { favorite ->
+            when (favorite) {
+                is HomeFavorite.App -> entry(FAVORITE_ROW + favorite.id, favorite.app)
+                is HomeFavorite.Shortcut -> shortcutEntry(FAVORITE_ROW + favorite.id, favorite.shortcut)
+            }
+        }
         if (lastApp != null && !lastAppOnTop) item(key = LAST_ROW) { entry(LAST_ROW + lastApp.key.id, lastApp) }
         // No apps yet means they are still loading; the hint would only flash.
-        if (home.favorites.isEmpty() && home.apps.isNotEmpty()) {
+        if (home.favoriteItems.isEmpty() && home.apps.isNotEmpty()) {
             item(key = "favorites-hint") {
                 BasicText(
                     stringResource(
@@ -1265,6 +1332,7 @@ private fun AppEntry(
     paused: Boolean = false,
     groups: List<HomeGroup> = emptyList(),
     group: HomeGroup? = null,
+    isFavorite: (AppShortcut) -> Boolean = { false },
 ) {
     AppRow(
         app = app,
@@ -1299,13 +1367,72 @@ private fun AppEntry(
             onNotification = onNotification,
             groups = groups,
             group = group,
+            isFavorite = isFavorite,
         )
     }
 }
 
+/** Where [app] stands among the favorites, shortcuts (#265) counted too; null for none. */
 private fun HomeApps.favoritePosition(app: LauncherApp): FavoritePosition? {
-    val index = favorites.indexOfFirst { it.key == app.key }
-    return if (index < 0) null else FavoritePosition(index, favorites.size)
+    val index = favoriteItems.indexOfFirst { it is HomeFavorite.App && it.app.key == app.key }
+    return if (index < 0) null else FavoritePosition(index, favoriteItems.size)
+}
+
+/**
+ * A shortcut pinned to home among the favorites (#265): its icon and name like an app's row, the name left out with
+ * the favorites' names off. TalkBack says whose shortcut it is. Greyed while a focus pauses its app (#95), or its work
+ * profile is off (#268).
+ */
+@Composable
+private fun FavoriteShortcutRow(
+    shortcut: AppShortcut,
+    layout: HomeLayout,
+    icon: @Composable () -> Unit,
+    showLabel: Boolean,
+    paused: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val app = shortcut.app
+    val greyed = paused || app.state != AppState.Normal
+    val description = stringResource(R.string.home_shortcut_description, shortcut.label, app.label)
+    val pausedLabel = stringResource(R.string.home_focus_paused)
+    val optionsLabel = stringResource(R.string.home_app_options)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(layout.iconGap),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .combinedClickable(
+                    role = Role.Button,
+                    onLongClickLabel = optionsLabel,
+                    onLongClick = onLongClick,
+                    onClick = onClick,
+                ).semantics(mergeDescendants = true) {
+                    contentDescription = listOfNotNull(description, pausedLabel.takeIf { paused }).joinToString(", ")
+                }.padding(vertical = layout.rowGap / 2),
+    ) {
+        Box(
+            Modifier
+                .then(if (greyed) Modifier.pausedLook() else Modifier)
+                .profileMark(app.profile, PixelBuddyTheme.style.accent),
+        ) { icon() }
+        if (showLabel) {
+            BasicText(
+                shortcut.label,
+                style =
+                    PixelText.body.copy(
+                        color = if (greyed) PixelBuddyTheme.style.textMuted else PixelBuddyTheme.style.text,
+                    ),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+    }
 }
 
 @Composable
@@ -1414,7 +1541,9 @@ private fun AppRow(
                 .onGloballyPositioned { iconBounds = it.boundsInWindow().roundToIntRect() }
                 .then(if (outline != null) Modifier.pixelOutline(outline, roundOutline) else Modifier)
                 // Inside the outline: that still marks the last app (#93).
-                .then(if (greyed) Modifier.pausedLook() else Modifier),
+                .then(if (greyed) Modifier.pausedLook() else Modifier)
+                // A work or clone app's mark (#268), also without its name; it doesn't fade with a limit.
+                .profileMark(app.profile, PixelBuddyTheme.style.accent),
         ) {
             // Only the icon fades as its time goes (#97); the outline and the dot keep their colours. A paused one is
             // grey already (#95): once is enough.

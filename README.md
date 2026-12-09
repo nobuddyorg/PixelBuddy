@@ -195,7 +195,7 @@ The most important gestures:
 | On home | Does |
 |---|---|
 | Tap an app | Opens it |
-| Long-press an app | Its newest notification and shortcuts (e.g. "New message"), favorite, move, add to a group, edit icon, rename, pause before opening, hide, app info, uninstall |
+| Long-press an app | Its newest notification and shortcuts (e.g. "New message"), favorite, move, add to a group, edit icon, rename, pause before opening, hide, turn work apps off or on (a work app), app info, uninstall |
 | Tap or drag the alphabet rail (low on the right) | All apps, at that letter, or ■ at your groups (◄ Back returns) |
 | Swipe up / ▲ Search | Search, rising with your finger once it has moved a little; a short click, like a key press, tells you that letting go opens it. It starts with your most used apps; Enter opens the top match, or searches the web when no app matches |
 | Swipe down | Notifications |
@@ -296,14 +296,19 @@ agree, opens Android's page for it; home says so below the date while it's missi
 or newer may call it a restricted setting too (see above). Apps in a work profile can't get a limit: Android keeps
 their use apart.
 
-**Work profile, clones, private space?** Apps from a work profile show with "Work" after their name, and app clones
-(Android 15 or newer) with "Clone". Android's private space isn't supported: PixelBuddy doesn't ask Android for it, so
+**Work profile, clones, private space?** Apps from a work profile show with "Work" after their name and a small
+briefcase on their icon, and app clones (Android 15 or newer) with "Clone" and two small squares, so a favorite without
+its name is told apart from its personal twin. Long-press a work app → Turn off work apps (or on) pauses the whole work
+profile, as Android's own switch does; Android may ask for the work profile's lock first. Android's private space isn't
+supported: PixelBuddy doesn't ask Android for it, so
 its apps don't show on home or in the search. Open them from the private space itself, through its notifications or
 Recents, or with a home app that supports it.
 
 **Can apps add shortcuts to home?** Yes, e.g. a browser's "Add to home screen" or a chat. PixelBuddy asks first; an
-added shortcut then shows in its app's long-press menu and in the search, and ✕ there removes it again. Shortcuts can't
-be favorites yet.
+added shortcut then joins your favorites and shows in its app's long-press menu and in the search. Long-press it among
+the favorites to move it or remove it from the favorites (+ in its app's menu brings it back), or ✕ in its app's menu
+to remove it from home. It stays on this phone: exported settings and cartridges carry it, but another phone gets them
+without it, as Android lets only the phone it was added on open it.
 
 **Will it drain my battery?** No. It runs nothing in the background; weather is only refreshed when the home screen
 opens. The optional moving sky only moves while you look at home, a few steps a second, and stands still in battery

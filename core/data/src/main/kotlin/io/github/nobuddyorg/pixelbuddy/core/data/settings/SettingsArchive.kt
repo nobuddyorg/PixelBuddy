@@ -186,6 +186,8 @@ object SettingsArchive {
             setup = current.setup,
             // A widget only exists on the phone it was added on: this phone keeps its own, in the imported place.
             widget = current.widget.copy(below = imported.widget.below),
+            // So do shortcuts pinned to home (#265): this phone keeps its own among the favorites.
+            favoriteShortcuts = current.favoriteShortcuts,
             // So does the background picture: it is never in a file, so this phone keeps its own.
             appearance = imported.appearance.copy(background = current.appearance.background),
             // A focus that is on belongs to this phone (#95): an import neither starts nor ends it.
@@ -194,24 +196,28 @@ object SettingsArchive {
             cartridges =
                 imported.cartridges
                     .copy(seenWifi = current.cartridges.seenWifi, seenPlace = current.cartridges.seenPlace)
-                    .withIconImages(renamed::get),
+                    .withIconImages(renamed::get)
+                    .withoutFavoriteShortcuts(),
         )
     }
 
     /**
      * [settings] written on another phone, as this phone takes them: an import ([restore]) and a restore by Android's
      * backup or phone transfer ([RestoredBackup], #224). Every app they refer to waits for its install instead of
-     * being forgotten as uninstalled, the widget's id (valid only where it was added) and the background pictures
-     * (never backed up or exported) stay behind.
+     * being forgotten as uninstalled, the widget's id (valid only where it was added), the shortcuts among the
+     * favorites (valid only where they were pinned, #265) and the background pictures (never backed up or exported)
+     * stay behind.
      */
-    fun fromAnotherPhone(settings: Settings): Settings =
-        settings.copy(
-            waitingApps = settings.appKeys,
-            widget = settings.widget.copy(id = null),
-            appearance =
-                settings.appearance.copy(background = settings.appearance.background.copy(image = null)),
-            cartridges = settings.cartridges.withoutBackgroundPictures(),
-        )
+    fun fromAnotherPhone(settings: Settings): Settings {
+        val local =
+            settings.withoutFavoriteShortcuts().copy(
+                widget = settings.widget.copy(id = null),
+                appearance =
+                    settings.appearance.copy(background = settings.appearance.background.copy(image = null)),
+            )
+        val withoutPictures = local.copy(cartridges = local.cartridges.withoutBackgroundPictures())
+        return withoutPictures.copy(waitingApps = withoutPictures.appKeys)
+    }
 
     private fun refused(problem: Problem) = ReadResult.Refused(problem)
 

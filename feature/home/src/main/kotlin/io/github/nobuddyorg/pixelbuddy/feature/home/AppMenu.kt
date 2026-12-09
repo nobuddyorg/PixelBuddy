@@ -46,8 +46,10 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcuts
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppState
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.Profile
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
@@ -136,12 +138,43 @@ sealed interface AppAction {
         override val app: LauncherApp get() = shortcut.app
     }
 
-    /** Removes a shortcut the app pinned to home (#265); the app's other pins stay. */
+    /**
+     * Removes a shortcut the app pinned to home (#265), also from the favorites if it is one; the app's other pins
+     * stay.
+     */
     data class RemoveShortcut(
         val shortcut: AppShortcut,
     ) : AppAction {
         override val app: LauncherApp get() = shortcut.app
     }
+
+    /** Puts a shortcut pinned to home among the favorites, at their end (#265). */
+    data class AddFavoriteShortcut(
+        val shortcut: AppShortcut,
+    ) : AppAction {
+        override val app: LauncherApp get() = shortcut.app
+    }
+
+    /** Takes a shortcut off the favorites (#265); it stays pinned, in its app's menu and in the search. */
+    data class RemoveFavoriteShortcut(
+        val shortcut: AppShortcut,
+    ) : AppAction {
+        override val app: LauncherApp get() = shortcut.app
+    }
+
+    /** Moves a favorite shortcut by [offset] places among the favorites (#265); negative is up. */
+    data class MoveFavoriteShortcut(
+        val shortcut: AppShortcut,
+        val offset: Int,
+    ) : AppAction {
+        override val app: LauncherApp get() = shortcut.app
+    }
+
+    /** Turns the apps of [app]'s work profile off ([paused]) or on again (#268). */
+    data class SetWorkAppsPaused(
+        override val app: LauncherApp,
+        val paused: Boolean,
+    ) : AppAction
 }
 
 /** Where [app] stands in the favorites, for the menu entries. */
@@ -180,6 +213,8 @@ internal fun AppMenu(
     /** Every group (#91), by name, also empty ones, and the one the app is in, if any. */
     groups: List<HomeGroup> = emptyList(),
     group: HomeGroup? = null,
+    /** Whether a shortcut pinned to home is among the favorites (#265); one that isn't can be added. */
+    isFavorite: (AppShortcut) -> Boolean = { false },
 ) {
     // Choosing the app's group (#91), in place of the menu's entries.
     var choosingGroup by remember { mutableStateOf(false) }
@@ -233,6 +268,12 @@ internal fun AppMenu(
                                 shortcut,
                                 shortcutIcon,
                                 onRemove = { pick(AppAction.RemoveShortcut(shortcut)) },
+                                onAddFavorite =
+                                    if (shortcut.pinned && !isFavorite(shortcut)) {
+                                        { pick(AppAction.AddFavoriteShortcut(shortcut)) }
+                                    } else {
+                                        null
+                                    },
                             ) { pick(AppAction.OpenShortcut(shortcut)) }
                         }
                         MenuDivider()
@@ -279,6 +320,13 @@ internal fun AppMenu(
                 pick(AppAction.SetLaunchPause(app, on = !pause))
             }
             if (!hidden) MenuItem(stringResource(R.string.home_menu_hide)) { pick(AppAction.Hide(app)) }
+            // Android's own switch for all work apps at once (#268); paused, they show greyed until it is on again.
+            if (app.profile == Profile.Work) {
+                val paused = app.state == AppState.ProfilePaused
+                MenuItem(stringResource(if (paused) R.string.home_menu_work_on else R.string.home_menu_work_off)) {
+                    pick(AppAction.SetWorkAppsPaused(app, paused = !paused))
+                }
+            }
             MenuItem(stringResource(R.string.home_menu_app_info)) { pick(AppAction.AppInfo(app)) }
             if (app.canUninstall) {
                 MenuItem(stringResource(R.string.home_menu_uninstall)) { pick(AppAction.Uninstall(app)) }
@@ -352,12 +400,16 @@ internal fun MenuItem(
     }
 }
 
-/** A shortcut; one pinned to home (#265) has a "✕" at its end that removes it. */
+/**
+ * A shortcut; one pinned to home (#265) has a "✕" at its end that removes it, and a "+" before it that puts it among
+ * the favorites while it isn't ([onAddFavorite]).
+ */
 @Composable
 private fun ShortcutItem(
     shortcut: AppShortcut,
     icon: @Composable (AppShortcut) -> Unit,
     onRemove: () -> Unit,
+    onAddFavorite: (() -> Unit)?,
     onClick: () -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -375,18 +427,88 @@ private fun ShortcutItem(
             icon(shortcut)
             BasicText(shortcut.label, style = PixelText.body.copy(color = PixelBuddyTheme.style.text), maxLines = 1)
         }
+        if (onAddFavorite != null) {
+            ShortcutButton("+", stringResource(R.string.home_menu_shortcut_favorite, shortcut.label), onAddFavorite)
+        }
         if (shortcut.pinned) {
-            val remove = stringResource(R.string.home_menu_remove_shortcut, shortcut.label)
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier =
-                    Modifier
-                        .size(48.dp)
-                        .clickable(role = Role.Button, onClick = onRemove)
-                        .semantics { contentDescription = remove },
-            ) {
-                BasicText("✕", style = PixelText.body.copy(color = PixelBuddyTheme.style.text))
+            ShortcutButton("✕", stringResource(R.string.home_menu_remove_shortcut, shortcut.label), onRemove)
+        }
+    }
+}
+
+/** A [glyph] in a 48 dp touch target at a shortcut's end, read as [label]. */
+@Composable
+private fun ShortcutButton(
+    glyph: String,
+    label: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier
+                .size(48.dp)
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = label },
+    ) {
+        BasicText(glyph, style = PixelText.body.copy(color = PixelBuddyTheme.style.text))
+    }
+}
+
+/**
+ * The long-press menu of a [shortcut] among the favorites (#265), like an app's: it moves among them ([favorite] is its
+ * place), leaves them but stays pinned (in its app's menu and in the search, where "+" brings it back), or leaves home
+ * altogether.
+ */
+@Composable
+internal fun FavoriteShortcutMenu(
+    shortcut: AppShortcut,
+    favorite: FavoritePosition,
+    onAction: (AppAction) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Popup(
+        popupPositionProvider = BelowOrAboveAnchor,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true),
+    ) {
+        val pick: (AppAction) -> Unit = { action ->
+            onDismiss()
+            onAction(action)
+        }
+        Column(
+            modifier =
+                Modifier
+                    .pixelPanel(PixelShapes.large)
+                    .semantics { paneTitle = shortcut.label }
+                    .widthIn(min = 220.dp)
+                    .width(IntrinsicSize.Max)
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 8.dp),
+        ) {
+            BasicText(
+                text = shortcut.label,
+                style = PixelText.small,
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+            if (!favorite.isFirst) {
+                MenuItem(stringResource(R.string.home_menu_move_up)) {
+                    pick(AppAction.MoveFavoriteShortcut(shortcut, -1))
+                }
             }
+            if (!favorite.isLast) {
+                MenuItem(stringResource(R.string.home_menu_move_down)) {
+                    pick(AppAction.MoveFavoriteShortcut(shortcut, 1))
+                }
+            }
+            if (!(favorite.isFirst && favorite.isLast)) {
+                MenuItem(stringResource(R.string.home_menu_reorder)) { pick(AppAction.ReorderFavorites(shortcut.app)) }
+            }
+            MenuItem(stringResource(R.string.home_menu_remove_favorite)) {
+                pick(AppAction.RemoveFavoriteShortcut(shortcut))
+            }
+            MenuItem(stringResource(R.string.home_menu_remove_from_home)) { pick(AppAction.RemoveShortcut(shortcut)) }
         }
     }
 }

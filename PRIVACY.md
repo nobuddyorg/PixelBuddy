@@ -10,7 +10,8 @@ PixelBuddy is a launcher. It shows your apps and starts them; it does not collec
 - **No telemetry.** PixelBuddy sends nothing automatically, including crash reports. Crash reports stay on the phone
   until you choose to share them yourself from the settings. In the Google Play version, Google's Play Billing Library
   may send Google diagnostics once you open the coffee page (see [Buy me a coffee](#buy-me-a-coffee-optional)).
-- **Data stays on the device.** Settings, favorites, hidden apps, your app groups, the names you give apps, the apps you
+- **Data stays on the device.** Settings, favorites (with the names of shortcuts apps added to home, e.g. a chat's),
+  hidden apps, your app groups, the names you give apps, the apps you
   chose a pause for, your time limits, focus mode's apps and schedules, the pixel world's choices (with the pixel pet's
   colour and name) and icon styles are
   stored in the app's private storage. Android's backup may include the settings and the pictures you chose as app icons

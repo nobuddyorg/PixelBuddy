@@ -5,7 +5,9 @@ import android.content.pm.PackageManager
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherAppsSource
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.MostUsedApps
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.PlatformWorkApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.StoredLaunchHistory
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.WorkApps
 import io.github.nobuddyorg.pixelbuddy.core.data.background.BackgroundStore
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarProviderSource
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeSlot
@@ -112,6 +114,9 @@ class AppContainer(
      */
     val petFinds: PetFinds =
         PetFinds.create(File(context.noBackupFilesDir, PetFinds.FILE_NAME), Dispatchers.IO + SupervisorJob())
+
+    /** Turns work apps off and on from home (#268). */
+    val workApps: WorkApps = PlatformWorkApps(context)
 
     /** Work that should finish even if the screen that started it closes; lives as long as the process. */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

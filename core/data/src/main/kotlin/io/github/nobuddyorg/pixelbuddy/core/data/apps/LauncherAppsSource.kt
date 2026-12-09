@@ -83,6 +83,12 @@ interface AppSource {
      */
     fun unpinShortcut(shortcut: AppShortcut): Unit = throw IllegalStateException(shortcut.id)
 
+    /**
+     * The ids of [app]'s package's shortcuts pinned to home that can be started (#265), to drop favorites that are
+     * gone; null while that can't be known (not the home app, the profile locked or paused): then nothing is dropped.
+     */
+    fun pinnedShortcutIds(app: LauncherApp): Set<String>? = null
+
     /** Starts [shortcut]; throws like [start] if it is gone or disabled. */
     fun startShortcut(
         shortcut: AppShortcut,
@@ -429,6 +435,28 @@ class LauncherAppsSource(
                 .filter { it.isPinned && it.id != shortcut.id }
                 .map { it.id }
         (pinShortcuts ?: launcherApps::pinShortcuts).invoke(pkg, remaining, user)
+    }
+
+    override fun pinnedShortcutIds(app: LauncherApp): Set<String>? {
+        val query =
+            LauncherApps
+                .ShortcutQuery()
+                .setPackage(app.component.packageName)
+                .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED)
+        return try {
+            if (!launcherApps.hasShortcutHostPermission()) return null
+            // A locked or paused profile may list none: that says nothing about its pins.
+            if (!userManager.isUserUnlocked(app.user) || userManager.isQuietModeEnabled(app.user)) return null
+            (queryShortcuts ?: launcherApps::getShortcuts)
+                .invoke(query, app.user)
+                ?.filter { it.isPinned && it.isEnabled }
+                ?.mapTo(HashSet()) { it.id }
+        } catch (_: SecurityException) {
+            null
+        } catch (_: IllegalStateException) {
+            // The profile is locked or paused.
+            null
+        }
     }
 
     override fun startShortcut(

@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity() {
                             cartridgeSlot = container.cartridgeSlot,
                             skyWeek = container.skyWeek,
                             petFinds = container.petFinds,
+                            workApps = container.workApps,
                         )
                     }
 

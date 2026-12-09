@@ -116,6 +116,14 @@ the architecture and the constraints.
   restricted settings in App info first; the settings explain how (#100).
 - Time limits (#97) are soft: a launcher can only ask before an app opens from home, not stop one opened elsewhere.
   Usage access covers the main profile only, so work apps get no limit.
+- Work profile (#268): work and clone apps get a pixel mark on their icon besides the text badge; "Turn work apps
+  off/on" calls `UserManager.requestQuietModeEnabled` (only the default home app may), behind the `WorkApps` seam, and
+  its state comes from `isQuietModeEnabled` at each app load. Private space isn't supported (no
+  `ACCESS_HIDDEN_PROFILES`).
+- Shortcuts among favorites (#265): a second, additive list `Settings.favoriteShortcuts` (app, shortcut id, label,
+  position among all favorites) next to `favorites`, so older versions still read the apps; no sealed type is stored.
+  A pinned shortcut is valid only on the phone it was pinned on (like the widget id): an import or backup restore
+  drops them and keeps this phone's own, and they are dropped once Android no longer has them pinned.
 - Google Play (#75): an access Android gives only in its own settings (lock service, notification access, usage
   access) is explained in the app and agreed to before those settings open, one question each (`Disclosure`), and so
   is precise location for a cartridge's Wi-Fi or place before Android's question; the lock service also needs Play's

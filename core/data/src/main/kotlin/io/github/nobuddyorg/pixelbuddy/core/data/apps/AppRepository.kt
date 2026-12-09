@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -36,6 +37,11 @@ data class HomeApps(
     val groups: List<HomeGroup> = emptyList(),
     /** The list of all apps (#91): its sections in order, with their apps and groups. */
     val sections: List<ListSection> = ListSection.of(apps),
+    /**
+     * What home shows as favorites, in the user's order: the [favorites] and the shortcuts pinned to home among them
+     * (#265). Only shortcuts of apps home shows.
+     */
+    val favoriteItems: List<HomeFavorite> = favorites.map(HomeFavorite::App),
 ) {
     /**
      * Home without [apps]: not among the favorites, the list, the hidden ones, in a group or as the last app (#95). A
@@ -50,7 +56,39 @@ data class HomeApps(
             last = last?.takeUnless { it.key in apps },
             groups = groups.map { it.without(apps) },
             sections = sections.mapNotNull { it.without(apps) },
+            favoriteItems = favoriteItems.filterNot { it.app.key in apps },
         )
+    }
+}
+
+/** One of home's favorites (#265): an app, or a shortcut pinned to home, which belongs to its [app]. */
+sealed interface HomeFavorite {
+    val app: LauncherApp
+
+    /** What the settings know it by. */
+    val ref: FavoriteRef
+
+    /** Unique among the favorites, e.g. for list keys. */
+    val id: String
+
+    /** The name home shows. */
+    val label: String
+
+    data class App(
+        override val app: LauncherApp,
+    ) : HomeFavorite {
+        override val ref: FavoriteRef get() = FavoriteRef.App(app.key)
+        override val id: String get() = app.key.id
+        override val label: String get() = app.label
+    }
+
+    data class Shortcut(
+        val shortcut: AppShortcut,
+    ) : HomeFavorite {
+        override val app: LauncherApp get() = shortcut.app
+        override val ref: FavoriteRef get() = FavoriteRef.Shortcut(app.key, shortcut.id)
+        override val id: String get() = shortcut.key
+        override val label: String get() = shortcut.label
     }
 }
 
@@ -100,8 +138,32 @@ class AppRepository(
         onReload()
         return source.loadApps().also { apps ->
             forgetRemoved(apps)
+            forgetUnpinned(apps)
             onLoaded(apps)
         }
+    }
+
+    /**
+     * Drops favorite shortcuts (#265) that are no longer pinned to home or can't be started any more, e.g. a chat that
+     * was deleted. Only where that can be known: not in a paused profile, and only while PixelBuddy is the home app.
+     */
+    private suspend fun forgetUnpinned(apps: List<LauncherApp>) {
+        val stored = preferences.favoriteShortcuts.first()
+        if (stored.isEmpty()) return
+        val byKey = apps.associateBy { it.key }
+        // One question per package and profile: pins belong to a package.
+        val pinned = HashMap<Pair<String, Long>, Set<String>?>()
+        val gone =
+            stored
+                .filter { favorite ->
+                    val app = byKey[favorite.app]?.takeIf { it.state != AppState.ProfilePaused } ?: return@filter false
+                    val ids =
+                        pinned.getOrPut(app.key.packageName to app.key.userSerial) {
+                            source.pinnedShortcutIds(app)
+                        }
+                    ids != null && favorite.id !in ids
+                }.mapTo(HashSet()) { it.ref }
+        preferences.forgetShortcuts(gone)
     }
 
     /**
@@ -126,24 +188,41 @@ class AppRepository(
     val home: Flow<HomeApps> =
         combine(
             installed,
-            preferences.favorites,
+            preferences.favorites.combine(preferences.favoriteShortcuts, ::StoredFavorites),
             preferences.hidden,
             history.last,
             preferences.groups,
-        ) { apps, favorites, hidden, last, groupSettings ->
+        ) { apps, stored, hidden, last, groupSettings ->
             val (hiddenApps, visible) = apps.partition { it.app.key in hidden }
             val byKey = visible.associateBy { it.app.key }
             // A hidden app keeps its group but isn't shown in it, like everywhere else on home.
             val sorter = AppSorter(locale())
             val groups = HomeList.groups(visible, groupSettings, sorter)
+            // Each once, whatever the preferences hold: home keys its rows by app (#226), and by shortcut (#265).
+            val favoriteItems =
+                stored.order.mapNotNull { ref ->
+                    val app = byKey[ref.app]?.app ?: return@mapNotNull null
+                    when (ref) {
+                        is FavoriteRef.App -> {
+                            HomeFavorite.App(app)
+                        }
+
+                        is FavoriteRef.Shortcut -> {
+                            stored.shortcut(ref)?.let { shortcut ->
+                                val label = shortcut.label.ifBlank { app.label }
+                                HomeFavorite.Shortcut(AppShortcut(app, shortcut.id, label, pinned = true))
+                            }
+                        }
+                    }
+                }
             HomeApps(
-                // Each once, whatever the preferences hold: home keys its rows by app (#226).
-                favorites = favorites.distinct().mapNotNull { byKey[it]?.app },
+                favorites = favoriteItems.filterIsInstance<HomeFavorite.App>().map { it.app },
                 apps = visible,
                 hidden = hiddenApps,
                 last = last?.let { byKey[it]?.app },
                 groups = groups,
                 sections = HomeList.arrange(visible, groups, groupSettings, sorter),
+                favoriteItems = favoriteItems,
             )
         }.distinctUntilChanged()
 

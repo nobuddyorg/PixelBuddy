@@ -4,6 +4,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteRef
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.background.BackgroundStore
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.CustomIconStore
@@ -125,6 +127,98 @@ class SettingsRepositoryTest {
             // An app home doesn't show stays where it is.
             settings.moveFavorite(hidden1, 1, listOf(maps, bahn, zug))
             assertEquals(listOf(maps, hidden1, bahn, zug, hidden2), settings.favorites.first())
+            job.cancel()
+        }
+
+    @Test
+    fun `a shortcut pinned to home is a favorite that is moved and removed like an app (#265)`() =
+        runTest {
+            val job = Job()
+            val settings = open(job)
+            val chat = FavoriteShortcut(key("chat"), "anna", "Anna")
+            val anna = chat.ref
+            listOf(maps, bahn).forEach { settings.addFavorite(it) }
+
+            settings.addFavoriteShortcut(chat)
+            settings.addFavorite(zug)
+            assertEquals(
+                listOf(FavoriteRef.App(maps), FavoriteRef.App(bahn), anna, FavoriteRef.App(zug)),
+                settings.settings.first().favoriteOrder,
+            )
+            // The apps alone are as an older version reads them.
+            assertEquals(listOf(maps, bahn, zug), settings.favorites.first())
+            assertEquals(listOf(chat.copy(position = 2)), settings.favoriteShortcuts.first())
+
+            val shown = settings.settings.first().favoriteOrder
+            settings.moveFavorite(anna, -2, shown)
+            assertEquals(
+                anna,
+                settings.settings
+                    .first()
+                    .favoriteOrder
+                    .first(),
+            )
+            settings.moveFavorite(FavoriteRef.App(zug), -1, settings.settings.first().favoriteOrder)
+            assertEquals(
+                listOf(anna, FavoriteRef.App(maps), FavoriteRef.App(zug), FavoriteRef.App(bahn)),
+                settings.settings.first().favoriteOrder,
+            )
+            // Added again, it keeps its place and gets the new name.
+            settings.addFavoriteShortcut(chat.copy(label = "Anna B."))
+            assertEquals(listOf(chat.copy(label = "Anna B.", position = 0)), settings.favoriteShortcuts.first())
+
+            // An app taken off the favorites leaves the shortcut where it was.
+            settings.removeFavorite(maps)
+            assertEquals(
+                anna,
+                settings.settings
+                    .first()
+                    .favoriteOrder
+                    .first(),
+            )
+            settings.removeFavorite(anna)
+            assertEquals(listOf(zug, bahn), settings.favorites.first())
+            assertEquals(emptyList(), settings.favoriteShortcuts.first())
+            job.cancel()
+        }
+
+    @Test
+    fun `favorite shortcuts go with their app, or once they are no longer pinned, in cartridges too (#265)`() =
+        runTest {
+            val job = Job()
+            val settings = open(job)
+            val chat = FavoriteShortcut(key("chat"), "anna", "Anna")
+            val inbox = FavoriteShortcut(maps, "inbox", "Inbox")
+            settings.addFavorite(bahn)
+            settings.addFavoriteShortcut(chat)
+            settings.addFavoriteShortcut(inbox)
+            settings.update { s ->
+                s.withCartridges {
+                    it.copy(usual = CartridgeContent.of(s, setOf(CartridgePart.Apps)))
+                }
+            }
+            assertTrue(key("chat") in settings.storedApps())
+
+            settings.forget(setOf(maps))
+            assertEquals(listOf(chat.copy(position = 1)), settings.favoriteShortcuts.first())
+            assertEquals(
+                listOf(chat.copy(position = 1)),
+                settings.settings
+                    .first()
+                    .cartridges.usual.apps
+                    ?.shortcuts,
+            )
+
+            settings.forgetShortcuts(setOf(chat.ref))
+            assertEquals(emptyList(), settings.favoriteShortcuts.first())
+            assertEquals(
+                emptyList(),
+                settings.settings
+                    .first()
+                    .cartridges.usual.apps
+                    ?.shortcuts,
+            )
+            assertEquals(listOf(bahn), settings.favorites.first())
             job.cancel()
         }
 

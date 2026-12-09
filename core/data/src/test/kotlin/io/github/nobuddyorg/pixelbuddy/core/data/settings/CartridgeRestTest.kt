@@ -78,6 +78,8 @@ class CartridgeRestTest {
         val byParts =
             setOf(
                 "favorites",
+                // With the favorites, in the apps part (#265).
+                "favoriteShortcuts",
                 "hidden",
                 "groups",
                 "appearance",

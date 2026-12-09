@@ -469,7 +469,36 @@ class LauncherAppsSourceTest {
 
         assertEquals(listOf(Triple("org.mozilla.firefox", listOf("ben"), firefox.user)), pinnedSets)
     }
+
+    @Test
+    fun `the favorites learn which pinned shortcuts are still there, where that can be known (#265)`() {
+        shadowOf(launcherApps).setHasShortcutHostPermission(true)
+        val deleted =
+            shortcut("ben", "Chat with Ben", 1).pinned().apply {
+                ReflectionHelpers.callInstanceMethod<Unit>(
+                    this,
+                    "addFlags",
+                    ReflectionHelpers.ClassParameter.from(Int::class.javaPrimitiveType, FLAG_DISABLED),
+                )
+            }
+        published = listOf(shortcut("anna", "Chat with Anna", 0).pinned(), deleted, shortcut("tab", "New tab", 0))
+
+        assertEquals(setOf("anna"), shortcutSource.pinnedShortcutIds(firefox))
+
+        // A locked profile, a paused one or not being the home app say nothing.
+        queryFailure = IllegalStateException("user locked")
+        assertEquals(null, shortcutSource.pinnedShortcutIds(firefox))
+        queryFailure = null
+        shadowOf(userManager).addProfile(0, 10, "Work", 0x20 or 0x80)
+        val work = firefox.copy(user = UserHandle.getUserHandleForUid(10 * 100_000))
+        assertEquals(null, shortcutSource.pinnedShortcutIds(work))
+        shadowOf(launcherApps).setHasShortcutHostPermission(false)
+        assertEquals(null, shortcutSource.pinnedShortcutIds(firefox))
+    }
 }
 
 /** ShortcutInfo.FLAG_PINNED, hidden in the SDK. */
 private const val FLAG_PINNED = 1 shl 1
+
+/** ShortcutInfo.FLAG_DISABLED, hidden in the SDK: a pin the app took back, e.g. of a deleted chat. */
+private const val FLAG_DISABLED = 1 shl 6

@@ -5,7 +5,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
 /**
  * These settings with what a hand-edited or damaged file could break made whole (#226): each favorite once, one own
  * icon, name and time limit per app (the first one, as [Settings.iconOverrideFor] and [Settings.timeLimitFor] read
- * them), and a focus started by hand no longer than [FocusMode.MAX_MINUTES]. The cartridges' contents get the same.
+ * them), each shortcut among the favorites once (#265), and a focus started by hand no longer than
+ * [FocusMode.MAX_MINUTES]. The cartridges' contents get the same.
  *
  * [SettingsSerializer.readFrom] runs it, so the stored file, an import and every cartridge pass through it. PixelBuddy
  * itself never writes such a file: a file it wrote comes out unchanged, and the written format stays as it is.
@@ -13,6 +14,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
 fun Settings.normalized(): Settings =
     copy(
         favorites = favorites.distinct(),
+        favoriteShortcuts = favoriteShortcuts.distinctBy { it.ref },
         iconOverrides = iconOverrides.distinctBy { it.app },
         labels = labels.distinctBy { it.app },
         timeLimits = timeLimits.normalized(),
@@ -35,7 +37,10 @@ private fun FocusSettings.normalized(): FocusSettings {
 
 private fun CartridgeContent.normalized(): CartridgeContent =
     copy(
-        apps = apps?.let { it.copy(favorites = it.favorites.distinct()) },
+        apps =
+            apps?.let { apps ->
+                apps.copy(favorites = apps.favorites.distinct(), shortcuts = apps.shortcuts.distinctBy { it.ref })
+            },
         focus = focus?.normalized(),
         limits = limits?.let { it.copy(timeLimits = it.timeLimits.normalized()) },
         rest =

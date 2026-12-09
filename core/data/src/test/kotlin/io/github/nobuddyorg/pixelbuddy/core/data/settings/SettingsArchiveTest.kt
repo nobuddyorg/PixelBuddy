@@ -6,6 +6,7 @@ import androidx.core.graphics.createBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeSwitch
@@ -297,6 +298,39 @@ class SettingsArchiveTest {
         val restored = SettingsArchive.restore(archive, current, CustomIconStore(folder.newFolder()))
 
         assertEquals(WidgetSettings(id = 3, below = true, heightDp = 120), restored.widget)
+    }
+
+    @Test
+    fun `shortcuts pinned on another phone stay there, this phone keeps its own (#265)`() {
+        val theirs = FavoriteShortcut(maps, "theirs", "Theirs", position = 0)
+        val ours = FavoriteShortcut(bahn, "ours", "Ours", position = 1)
+        val imported =
+            Settings(
+                favorites = listOf(bahn),
+                favoriteShortcuts = listOf(theirs),
+                cartridges =
+                    CartridgeSettings(
+                        usual = CartridgeContent(apps = CartridgeApps(listOf(bahn), shortcuts = listOf(theirs))),
+                    ),
+            )
+        val archive = SettingsArchive.Archive(imported, emptyMap())
+        val here = Settings(favoriteShortcuts = listOf(ours))
+
+        val restored = SettingsArchive.restore(archive, here, CustomIconStore(folder.newFolder()))
+
+        assertEquals(listOf(ours), restored.favoriteShortcuts)
+        assertEquals(
+            emptyList(),
+            restored.cartridges.usual.apps
+                ?.shortcuts,
+        )
+        assertEquals(
+            listOf(bahn),
+            restored.cartridges.usual.apps
+                ?.favorites,
+        )
+        // Nothing waits for an app only a shortcut that stayed behind named.
+        assertEquals(setOf(bahn), restored.waitingApps)
     }
 
     @Test
