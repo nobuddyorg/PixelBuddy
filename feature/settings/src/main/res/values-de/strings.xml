@@ -26,6 +26,8 @@
     <string name="settings_hidden_apps_empty">Keine ausgeblendeten Apps. Halte eine App auf dem Startbildschirm gedrückt, um sie auszublenden.</string>
     <string name="settings_hidden_app_show">Tippen, um sie wieder anzuzeigen</string>
     <string name="settings_work_app">%1$s (Arbeit)</string>
+    <string name="settings_clone_app">%1$s (Klon)</string>
+    <string name="settings_other_profile_app">%1$s (anderes Profil)</string>
     <string name="settings_renamed_apps">Umbenannte Apps</string>
     <string name="settings_renamed_app_reset">Tippen, um sie wieder %1$s zu nennen</string>
     <string name="weather_title">Wetter</string>
@@ -644,11 +646,13 @@
     <string name="widget_not_allowed">Android hat das Widget nicht erlaubt, daher wurde es nicht hinzugefügt.</string>
     <string name="widget_setup_cancelled">Die Einrichtung des Widgets wurde abgebrochen, daher wurde es nicht hinzugefügt.</string>
     <string name="widget_setup_unavailable">Die Einrichtung dieses Widgets lässt sich nicht aus PixelBuddy öffnen, daher wurde es nicht hinzugefügt.</string>
+    <string name="widget_setup_again">Neu einrichten</string>
+    <string name="widget_setup_again_unavailable">Die Einrichtung dieses Widgets lässt sich nicht aus PixelBuddy öffnen.</string>
     <string name="calendar_summary_on">Aus deinem Kalender</string>
     <string name="calendar_summary_off">Aus</string>
     <string name="calendar_summary_no_access">An, aber kein Zugriff auf den Kalender</string>
     <string name="calendar_next_event">Nächster Termin unter dem Datum</string>
-    <string name="calendar_next_event_summary">In den nächsten 24 Stunden; antippen öffnet ihn. Der Kalender bleibt auf dem Telefon.</string>
+    <string name="calendar_next_event_summary">Heute oder morgen; antippen öffnet ihn. Der Kalender bleibt auf dem Telefon.</string>
     <string name="calendar_denied">Ohne Zugriff auf den Kalender gibt es keinen Termin anzuzeigen. Du kannst ihn in den Android-Einstellungen → Apps → PixelBuddy → Berechtigungen erlauben.</string>
     <string name="calendar_no_access">Kein Zugriff auf den Kalender, daher zeigt der Startbildschirm keinen Termin.</string>
     <string name="calendar_allow">Kalenderzugriff erlauben</string>
@@ -696,6 +700,10 @@
     <string name="search_button">„▲ Suchen“ unten anzeigen</string>
     <string name="search_button_summary">Aus: Auch „◄ Zurück“ in der Liste aller Apps verschwindet; die Geste öffnet die Suche weiterhin</string>
     <string name="search_button_forced">Trotzdem sichtbar: Keine Geste öffnet die Suche</string>
+    <string name="clock_next_alarm">Nächster Wecker</string>
+    <string name="clock_next_alarm_summary">Unter dem Datum, ab 12 Stunden vorher. Von jeder App gestellt, etwa der Uhr</string>
+    <string name="search_hidden">Ausgeblendete Apps</string>
+    <string name="search_hidden_summary">Gefunden und als ausgeblendet markiert. Aus, stehen sie nur unter Favoriten &amp; ausgeblendete Apps</string>
     <string name="search_most_used">Meist genutzte Apps</string>
     <string name="search_most_used_summary">Statt aller Apps, wenn sich die Suche öffnet. Nur auf diesem Telefon gezählt</string>
     <string name="search_shortcuts">Verknüpfungen in der Suche</string>

@@ -52,4 +52,41 @@ class SelectShortcutsTest {
 
         assertEquals(listOf("d0"), ids(candidates))
     }
+
+    @Test
+    fun `shortcuts pinned to home come after the four, by label (#265)`() {
+        val all = (0..3).map { static("s$it", it) } + (0..3).map { dynamic("d$it", it) }
+        val pinned =
+            listOf(
+                ShortcutCandidate(
+                    "p1",
+                    "Zoe",
+                    fromManifest = false,
+                    rank = 0,
+                    enabled = true,
+                    pinned = true,
+                    listed = false,
+                ),
+                ShortcutCandidate(
+                    "p0",
+                    "anna",
+                    fromManifest = false,
+                    rank = 0,
+                    enabled = true,
+                    pinned = true,
+                    listed = false,
+                ),
+            )
+
+        assertEquals(listOf("s0", "s1", "d0", "d1", "p0", "p1"), ids(all + pinned))
+    }
+
+    @Test
+    fun `a pinned dynamic shortcut the four leave out still shows, once (#265)`() {
+        val all = (0..3).map { static("s$it", it) } + (0..3).map { dynamic("d$it", it) }
+        val pinnedDynamic = all.map { if (it.id == "d3") it.copy(pinned = true) else it }
+
+        assertEquals(listOf("s0", "s1", "d0", "d1", "d3"), ids(pinnedDynamic))
+        assertEquals(listOf("s0", "s1", "d0", "d1"), ids(all.map { if (it.id == "d0") it.copy(pinned = true) else it }))
+    }
 }

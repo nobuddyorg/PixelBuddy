@@ -353,3 +353,5 @@ CartridgeRest.widgetBelow: Boolean
 CartridgeRest.widgetHeightDp: Int?
 CartridgeRest.world: WorldSettings
 CartridgeRest.pet: PetSettings
+Gestures.searchHidden: Boolean
+Appearance.nextAlarm: Boolean

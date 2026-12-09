@@ -67,8 +67,8 @@ which place it was fetched (that place's coordinates, rounded to about 10 km). I
 off, and when you choose another place or location mode.
 
 **Web search** in the search (Settings → Search on home, on by default) makes no request either: only when you tap
-"Search the web for …" (or press Enter with no matching app) is the text you typed handed to your phone's web
-search app, or else your browser. That app's own privacy policy applies.
+"Search the web for …" (or press Enter with no matching app; an app found only by forgiving a typo doesn't count) is
+the text you typed handed to your phone's web search app, or else your browser. That app's own privacy policy applies.
 
 **Searching the map, the Play Store, YouTube or Spotify** in the search (Settings → Search on home, each on by default
 and offered only while an app for it is installed) works the same way: only when you tap "Search the map for …" (or
@@ -159,7 +159,7 @@ its content. Android asks you before PixelBuddy may show a widget, unless you al
 The next event under the date (Settings → Next event) reads your phone's calendar. It is off until you turn it on,
 and Android asks you for the calendar permission at that moment.
 
-- PixelBuddy reads the events of the next 24 hours from the calendars you choose, only while home is visible.
+- PixelBuddy reads the events of today and tomorrow from the calendars you choose, only while home is visible.
 - Nothing is stored, logged or sent; the event's title and time are only on screen.
 - Tapping the event opens it in your calendar app.
 

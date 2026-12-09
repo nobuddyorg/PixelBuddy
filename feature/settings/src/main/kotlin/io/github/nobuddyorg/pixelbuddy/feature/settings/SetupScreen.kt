@@ -309,7 +309,7 @@ private fun FavoriteChoice(
         )
         Spacer(Modifier.width(12.dp))
         BasicText(
-            if (app.isMainProfile) app.label else stringResource(R.string.settings_work_app, app.label),
+            app.displayLabel(),
             style = BodyStyle,
             maxLines = 1,
         )

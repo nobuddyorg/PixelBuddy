@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -134,6 +135,13 @@ sealed interface AppAction {
     ) : AppAction {
         override val app: LauncherApp get() = shortcut.app
     }
+
+    /** Removes a shortcut the app pinned to home (#265); the app's other pins stay. */
+    data class RemoveShortcut(
+        val shortcut: AppShortcut,
+    ) : AppAction {
+        override val app: LauncherApp get() = shortcut.app
+    }
 }
 
 /** Where [app] stands in the favorites, for the menu entries. */
@@ -221,7 +229,11 @@ internal fun AppMenu(
                 is AppShortcuts.Available -> {
                     if (shortcuts.shortcuts.isNotEmpty()) {
                         shortcuts.shortcuts.forEach { shortcut ->
-                            ShortcutItem(shortcut, shortcutIcon) { pick(AppAction.OpenShortcut(shortcut)) }
+                            ShortcutItem(
+                                shortcut,
+                                shortcutIcon,
+                                onRemove = { pick(AppAction.RemoveShortcut(shortcut)) },
+                            ) { pick(AppAction.OpenShortcut(shortcut)) }
                         }
                         MenuDivider()
                     }
@@ -340,25 +352,42 @@ internal fun MenuItem(
     }
 }
 
+/** A shortcut; one pinned to home (#265) has a "✕" at its end that removes it. */
 @Composable
 private fun ShortcutItem(
     shortcut: AppShortcut,
     icon: @Composable (AppShortcut) -> Unit,
+    onRemove: () -> Unit,
     onClick: () -> Unit,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clickable(role = Role.Button, onClick = onClick)
-                .semantics(mergeDescendants = true) {}
-                .padding(horizontal = 16.dp),
-    ) {
-        icon(shortcut)
-        BasicText(shortcut.label, style = PixelText.body.copy(color = PixelBuddyTheme.style.text), maxLines = 1)
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier =
+                Modifier
+                    .weight(1f, fill = false)
+                    .heightIn(min = 48.dp)
+                    .clickable(role = Role.Button, onClick = onClick)
+                    .semantics(mergeDescendants = true) {}
+                    .padding(horizontal = 16.dp),
+        ) {
+            icon(shortcut)
+            BasicText(shortcut.label, style = PixelText.body.copy(color = PixelBuddyTheme.style.text), maxLines = 1)
+        }
+        if (shortcut.pinned) {
+            val remove = stringResource(R.string.home_menu_remove_shortcut, shortcut.label)
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier =
+                    Modifier
+                        .size(48.dp)
+                        .clickable(role = Role.Button, onClick = onRemove)
+                        .semantics { contentDescription = remove },
+            ) {
+                BasicText("✕", style = PixelText.body.copy(color = PixelBuddyTheme.style.text))
+            }
+        }
     }
 }
 

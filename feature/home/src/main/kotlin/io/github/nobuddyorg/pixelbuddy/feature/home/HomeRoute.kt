@@ -504,7 +504,10 @@ fun HomeRoute(
 
                     is AppAction.Hide -> {
                         scope.launch { settings.hide(app.key) }
-                        toast(R.string.home_app_hidden, app)
+                        // Names the way back that is left (#274).
+                        val hiddenText =
+                            if (gestures.searchHidden) R.string.home_app_hidden else R.string.home_app_hidden_unsearched
+                        toast(hiddenText, app)
                     }
 
                     is AppAction.Unhide -> {
@@ -538,6 +541,14 @@ fun HomeRoute(
                     is AppAction.Uninstall -> {
                         val result = repository.uninstall(app)
                         if (result is LaunchResult.Failed) toast(R.string.home_action_failed, app)
+                    }
+
+                    is AppAction.RemoveShortcut -> {
+                        scope.launch {
+                            if (repository.unpin(action.shortcut) is LaunchResult.Failed) {
+                                toast(R.string.home_action_failed, app)
+                            }
+                        }
                     }
 
                     // It counts for its app among the most used.
@@ -642,14 +653,29 @@ fun HomeRoute(
                     onBatteryClick = context::openBatteryUsage,
                     below = { time ->
                         val instant = time.toInstant()
-                        val event = if (calendarSource != null) nextEvent(events, instant, calendarSettings) else null
+                        val event =
+                            if (calendarSource !=
+                                null
+                            ) {
+                                nextEvent(events, instant, calendarSettings, zone())
+                            } else {
+                                null
+                            }
+                        // Read again with each minute and whenever home shows (#272).
+                        val alarm =
+                            if (appearance.nextAlarm) {
+                                val next = remember(time) { context.nextAlarm() }
+                                AlarmTime.of(next, instant, zone(), is24Hour)
+                            } else {
+                                null
+                            }
                         // A hint below is a line of the header; else the favorites follow.
                         val hintBelow =
                             accessHint != null || limits.accessMissing || homeAppOffer != null || writeFailed
                         val belowHeader = if (hintBelow) null else look.layout().aboveFirstIcon(iconSize)
                         // First, so the lines that come and go below it don't move it.
                         if (cartridgeSlot != null && cartridges.showsSlot) {
-                            val lineBelow = focus != null || event != null
+                            val lineBelow = focus != null || alarm != null || event != null
                             // The media controls right below keep their own space above.
                             val mediaBelow = !lineBelow && nowPlaying != null
                             CartridgeLine(
@@ -680,6 +706,14 @@ fun HomeRoute(
                                 align = appearance.clockPosition.alignment,
                                 onLongClick = { onOpenSettingsAt(HomeSettingsPage.Focus) },
                                 resetKey = resetKey,
+                            )
+                        }
+                        alarm?.let { at ->
+                            AlarmLine(
+                                time = at,
+                                onClick = context::openAlarms,
+                                onLongClick = { onOpenSettingsAt(HomeSettingsPage.Clock) },
+                                align = appearance.clockPosition.alignment,
                             )
                         }
                         if (calendarSource != null && event != null) {

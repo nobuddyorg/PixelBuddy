@@ -122,6 +122,24 @@
         </activity>
 
         <!--
+            Another app asks home to add one of its shortcuts (#265), e.g. a browser's "Add to home screen". Android
+            sends this only to the default home app, and only for the user to confirm: PixelBuddy pins the shortcut on
+            "Add". Without it, apps see that home can't take shortcuts. No CONFIRM_PIN_APPWIDGET: the widget slot can't
+            take a pinned widget yet. See PinShortcutActivity.
+        -->
+        <activity
+            android:name=".PinShortcutActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.PixelBuddy.Pin">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+            </intent-filter>
+        </activity>
+
+        <!--
             Opt-in lock service for the lock gesture (#16): runs only while the user turns it on in the
             accessibility settings, gets no events, can't read the screen. See LockService and PRIVACY.md.
         -->

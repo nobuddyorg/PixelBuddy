@@ -122,6 +122,7 @@ internal val SettingsMenu: List<SettingsEntry> =
                     R.string.corners,
                     R.string.clock_format,
                     R.string.clock_shadow,
+                    R.string.clock_next_alarm,
                     R.string.clock_position,
                     R.string.clock_size,
                     R.string.text_size,
@@ -285,6 +286,7 @@ internal val SettingsMenu: List<SettingsEntry> =
                 listOf(
                     R.string.search_button,
                     R.string.search_most_used,
+                    R.string.search_hidden,
                     R.string.search_shortcuts,
                     R.string.search_settings,
                     R.string.search_contacts,

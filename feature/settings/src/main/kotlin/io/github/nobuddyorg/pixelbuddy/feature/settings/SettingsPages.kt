@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.Profile
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarInfo
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReport
 import io.github.nobuddyorg.pixelbuddy.core.data.donations.CoffeeShop
@@ -263,6 +264,12 @@ internal fun ClockPage(
         checked = appearance.clockShadow,
         onChange = { on -> update.appearance { it.copy(clockShadow = on) } },
     )
+    ToggleRow(
+        title = stringResource(R.string.clock_next_alarm),
+        subtitle = stringResource(R.string.clock_next_alarm_summary),
+        checked = appearance.nextAlarm,
+        onChange = { on -> update.appearance { it.copy(nextAlarm = on) } },
+    )
     ChoiceRow(
         label = stringResource(R.string.clock_position),
         options = ClockPosition.entries,
@@ -481,7 +488,12 @@ internal fun AppsPage(
 
 @Composable
 internal fun LauncherApp.displayLabel(): String =
-    if (isMainProfile) label else stringResource(R.string.settings_work_app, label)
+    when (profile) {
+        Profile.Main -> label
+        Profile.Work -> stringResource(R.string.settings_work_app, label)
+        Profile.Clone -> stringResource(R.string.settings_clone_app, label)
+        Profile.Other -> stringResource(R.string.settings_other_profile_app, label)
+    }
 
 /** A 48 dp button showing a single [symbol]; [description] is what TalkBack reads. */
 @Composable
@@ -615,6 +627,12 @@ internal fun SearchPage(
         subtitle = stringResource(R.string.search_most_used_summary),
         checked = gestures.searchMostUsed,
         onChange = { on -> update.gestures { it.copy(searchMostUsed = on) } },
+    )
+    ToggleRow(
+        title = stringResource(R.string.search_hidden),
+        subtitle = stringResource(R.string.search_hidden_summary),
+        checked = gestures.searchHidden,
+        onChange = { on -> update.gestures { it.copy(searchHidden = on) } },
     )
     ToggleRow(
         title = stringResource(R.string.search_shortcuts),

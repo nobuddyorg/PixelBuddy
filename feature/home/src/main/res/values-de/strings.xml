@@ -23,6 +23,12 @@
     <string name="home_event_all_day">Heute: %1$s</string>
     <string name="home_event_all_day_tomorrow">Morgen: %1$s</string>
     <string name="home_event_untitled">(Ohne Titel)</string>
+    <string name="home_app_archived">Archiviert</string>
+    <string name="home_app_suspended">Vom Telefon pausiert</string>
+    <string name="home_app_profile_paused">Arbeits-Apps aus</string>
+    <string name="home_app_new">Neu</string>
+    <string name="home_alarm">Wecker %1$s</string>
+    <string name="home_alarm_open">Wecker öffnen</string>
     <string name="home_event_open">Im Kalender öffnen</string>
     <string name="home_media_play">Abspielen</string>
     <string name="home_media_pause">Pausieren</string>
@@ -34,6 +40,10 @@
     <string name="home_launch_failed">%1$s konnte nicht geöffnet werden</string>
     <string name="home_work_app">Arbeit</string>
     <string name="home_work_app_description">%1$s, Arbeitsprofil</string>
+    <string name="home_clone_app">Klon</string>
+    <string name="home_clone_app_description">%1$s, Klon</string>
+    <string name="home_other_profile_app">Profil</string>
+    <string name="home_other_profile_app_description">%1$s, anderes Profil</string>
     <string name="home_open_alarms">Wecker öffnen</string>
     <string name="home_open_calendar">Kalender öffnen</string>
     <string name="home_open_battery">Akkuverbrauch öffnen</string>
@@ -59,6 +69,7 @@
     <string name="home_favorites_hint">Halte eine App gedrückt, um sie zu den Favoriten hinzuzufügen.</string>
     <string name="home_app_options">App-Optionen</string>
     <string name="home_menu_add_favorite">Zu Favoriten hinzufügen</string>
+    <string name="home_menu_remove_shortcut">%1$s vom Startbildschirm entfernen</string>
     <string name="home_menu_remove_favorite">Aus Favoriten entfernen</string>
     <string name="home_menu_reorder">Favoriten anordnen</string>
     <string name="home_reorder_done">Fertig</string>
@@ -149,6 +160,7 @@
     <string name="home_menu_app_info">App-Info</string>
     <string name="home_menu_uninstall">Deinstallieren</string>
     <string name="home_menu_shortcuts_need_home">App-Verknüpfungen erscheinen hier, wenn PixelBuddy die Startbildschirm-App ist.</string>
+    <string name="home_app_hidden_unsearched">%1$s ausgeblendet. In den Einstellungen wieder einblenden.</string>
     <string name="home_app_hidden">%1$s ausgeblendet. Die Suche findet es weiterhin; dort oder in den Einstellungen wieder einblenden.</string>
     <string name="home_action_failed">Für %1$s nicht möglich</string>
     <string name="home_rail">Alphabet</string>
@@ -266,4 +278,8 @@
     <string name="home_day_no_access">Der Zugriff auf Nutzungsdaten fehlt, daher sieht der Himmel deinen Tag nicht.</string>
     <string name="home_day_settings">Einstellungen</string>
     <string name="home_day_close">Schließen</string>
+    <string name="home_pin_title">Zum Startbildschirm hinzufügen?</string>
+    <string name="home_pin_text">Sie erscheint im Menü ihrer App und in der Suche. Dort entfernst du sie mit ✕.</string>
+    <string name="home_pin_add">Hinzufügen</string>
+    <string name="home_pin_cancel">Abbrechen</string>
 </resources>

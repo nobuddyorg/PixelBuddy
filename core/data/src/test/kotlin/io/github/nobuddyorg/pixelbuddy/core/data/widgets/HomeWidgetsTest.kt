@@ -109,26 +109,38 @@ class HomeWidgetsTest {
     }
 
     @Test
-    fun `a widget with a setup screen is set up first, unless setup is optional`() {
+    fun `a widget with a setup screen is set up first, unless it is optional and can be done later (#269)`() {
         val setup = ComponentName("org.example.notes", "org.example.notes.Setup")
+        val optional = AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL
+        val later = AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE
         shadowOf(manager).addBoundWidget(1, provider("notes", "Notes", configure = setup))
-        shadowOf(manager).addBoundWidget(
-            2,
-            provider(
-                "notes",
-                "Notes",
-                configure = setup,
-                features = AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL,
-            ),
-        )
+        shadowOf(manager).addBoundWidget(2, provider("notes", "Notes", configure = setup, features = optional))
         shadowOf(manager).addBoundWidget(3, provider("clock", "Clock"))
+        shadowOf(manager).addBoundWidget(4, provider("notes", "Notes", configure = setup, features = optional or later))
 
         val intent = assertNotNull(widgets.configureIntent(1))
         assertEquals(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE, intent.action)
         assertEquals(setup, intent.component)
         assertEquals(1, intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1))
-        assertNull(widgets.configureIntent(2))
+        // Optional alone: there would be no other way to its setup.
+        assertNotNull(widgets.configureIntent(2))
         assertNull(widgets.configureIntent(3))
+        assertNull(widgets.configureIntent(4))
+    }
+
+    @Test
+    fun `only a widget that says so can be set up again (#269)`() {
+        val setup = ComponentName("org.example.notes", "org.example.notes.Setup")
+        val later = AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE
+        shadowOf(manager).addBoundWidget(1, provider("notes", "Notes", configure = setup, features = later))
+        shadowOf(manager).addBoundWidget(2, provider("notes", "Notes", configure = setup))
+        shadowOf(manager).addBoundWidget(3, provider("clock", "Clock", features = later))
+
+        assertTrue(widgets.canSetUpAgain(1))
+        assertEquals(setup, widgets.setupAgainIntent(1)?.component)
+        assertFalse(widgets.canSetUpAgain(2))
+        assertFalse(widgets.canSetUpAgain(3))
+        assertFalse(widgets.canSetUpAgain(99))
     }
 
     @Test

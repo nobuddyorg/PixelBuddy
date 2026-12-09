@@ -10,6 +10,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.donations.Donations
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SetupStep
 import io.github.nobuddyorg.pixelbuddy.feature.settings.SettingsPage
 import io.github.nobuddyorg.pixelbuddy.feature.settings.SettingsRoute
+import io.github.nobuddyorg.pixelbuddy.feature.settings.WidgetSetupResults
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
@@ -19,6 +20,21 @@ import kotlinx.coroutines.withContext
 class SettingsActivity : ComponentActivity() {
     /** "Buy me a coffee" (#77): the browser page (GitHub build) or Google Play (Play build). */
     private var donations: Donations? = null
+
+    // A widget's setup started through the widget host answers here, not through the result registry (#269).
+    @Deprecated("Only for the widget host's setup, which has no result registry way.")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?,
+    ) {
+        if (requestCode == WidgetSetupResults.REQUEST_CODE) {
+            WidgetSetupResults.deliver(resultCode)
+        } else {
+            super.onActivityResult(requestCode, resultCode, data)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdgeOnDark()

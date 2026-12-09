@@ -206,6 +206,10 @@ class AppRepository(
     /** [app]'s shortcuts for its long-press menu (#17), read off the main thread. */
     suspend fun shortcuts(app: LauncherApp): AppShortcuts = withContext(dispatcher) { source.shortcuts(app) }
 
+    /** Removes [shortcut] from home (#265), off the main thread. Never throws: it gives [LaunchResult.Failed]. */
+    suspend fun unpin(shortcut: AppShortcut): LaunchResult =
+        withContext(dispatcher) { attempt { source.unpinShortcut(shortcut) } }
+
     /** Starts [shortcut]. Never throws: a removed or disabled shortcut gives [LaunchResult.Failed]. */
     fun launch(
         shortcut: AppShortcut,

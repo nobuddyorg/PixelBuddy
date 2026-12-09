@@ -3,6 +3,8 @@ package io.github.nobuddyorg.pixelbuddy.core.data.calendar
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CalendarSettings
 import org.junit.Test
 import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
@@ -24,7 +26,7 @@ class NextEventTest {
     private fun next(
         vararg events: CalendarEvent,
         settings: CalendarSettings = CalendarSettings(enabled = true),
-    ) = nextEvent(events.toList(), now, settings)
+    ) = nextEvent(events.toList(), now, settings, ZoneOffset.UTC)
 
     @Test
     fun `the soonest upcoming event wins`() {
@@ -40,10 +42,17 @@ class NextEventTest {
     }
 
     @Test
-    fun `only the next 24 hours`() {
-        val later = event("Flight", "2026-11-28T11:00:00Z", "2026-11-28T13:00:00Z")
+    fun `today and tomorrow, until the end of tomorrow in the phone's zone (#272)`() {
+        // Seen at 10:00, tomorrow at 15:00 is 29 hours away.
+        val tomorrow = event("Flight", "2026-11-28T15:00:00Z", "2026-11-28T17:00:00Z")
+        val lastMinute = event("Late", "2026-11-28T23:59:00Z", "2026-11-29T00:30:00Z")
+        val dayAfter = event("Train", "2026-11-29T00:00:00Z", "2026-11-29T01:00:00Z")
 
-        assertNull(next(later))
+        assertEquals(tomorrow, next(tomorrow))
+        assertEquals(lastMinute, next(lastMinute))
+        assertNull(next(dayAfter))
+        // In Berlin tomorrow ends an hour earlier.
+        assertNull(nextEvent(listOf(lastMinute), now, CalendarSettings(enabled = true), ZoneId.of("Europe/Berlin")))
     }
 
     @Test

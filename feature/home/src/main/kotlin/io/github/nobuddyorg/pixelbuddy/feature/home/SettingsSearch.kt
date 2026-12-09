@@ -84,5 +84,5 @@ internal fun <T> searchWithAliases(
     aliases: (T) -> List<String>,
 ): List<Pair<T, List<IntRange>>> =
     AppSearch
-        .search(items, query, aliases, label)
+        .search(items, query, aliases, label = label)
         .map { result -> result.item to if (result.alias == null) result.match.ranges else emptyList() }

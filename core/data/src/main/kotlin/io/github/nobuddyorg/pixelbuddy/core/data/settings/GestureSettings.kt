@@ -66,6 +66,12 @@ data class Gestures(
      */
     val searchVibration: Boolean = true,
     /**
+     * The search also finds hidden apps, marked as such (#274). Off, a hidden app shows only on the settings' page of
+     * favorites and hidden apps, for a phone someone else types into too. Not a lock: Android's own settings still list
+     * it. A gesture set to a hidden app still opens it.
+     */
+    val searchHidden: Boolean = true,
+    /**
      * The app each gesture opens with [GestureAction.App] (#96). One property per gesture, not a map: a gesture a
      * newer version adds would make a map unreadable here, an unknown property is just ignored. Null for none, also
      * once the app was uninstalled; home then says so.
