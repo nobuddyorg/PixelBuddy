@@ -9,7 +9,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.DeadObjectException
 import android.os.Process
+import android.os.TransactionTooLargeException
 import android.os.UserHandle
 import android.os.UserManager
 import android.util.SizeF
@@ -53,20 +55,27 @@ data class WidgetHeights(
  * The one widget slot on home (#26) through Android's app widget host. Widget ids are kept by Android across
  * restarts as long as [HOST_ID] stays the same; the slot's id is stored in the settings.
  */
-class HomeWidgets(
+class HomeWidgets internal constructor(
     private val context: Context,
+    private val manager: AppWidgetManager,
+    /** The host, told to call its argument when widget apps change; replaceable in tests. */
+    newHost: (onProvidersChanged: () -> Unit) -> AppWidgetHost,
+    /** [AppWidgetHost.createView], which tests can't replace otherwise: it is final. */
+    private val viewOf: AppWidgetHost.(Context, Int, AppWidgetProviderInfo) -> AppWidgetHostView =
+        AppWidgetHost::createView,
 ) {
-    private val manager = AppWidgetManager.getInstance(context)
+    /** On a phone with the widget service; [of] for one that may have none. */
+    constructor(context: Context) : this(
+        context,
+        checkNotNull(context.getSystemService(AppWidgetManager::class.java)) { "No widget service" },
+        { changed -> Host(context, changed) },
+    )
+
     private val users = context.getSystemService(UserManager::class.java)
     private val changeCount = MutableStateFlow(0)
 
-    private val host =
-        object : AppWidgetHost(context, HOST_ID) {
-            // Widget apps installed, updated or removed: the slot checks its widget again.
-            override fun onProvidersChanged() {
-                changeCount.value++
-            }
-        }
+    // Widget apps installed, updated or removed: the slot checks its widget again.
+    private val host = newHost { changeCount.value++ }
 
     /** Increases when widget apps change, so the slot re-checks whether its widget is still there. */
     val changes: StateFlow<Int> = changeCount.asStateFlow()
@@ -80,7 +89,8 @@ class HomeWidgets(
      * last, so one stopping mustn't stop the other's widgets.
      */
     fun startListening() {
-        if (visibleHomes++ == 0) host.startListening()
+        // A failed call still counts as listening, as Launcher3 does: the next stop and start try again (#230).
+        if (visibleHomes++ == 0) survivingBinder(Unit) { host.startListening() }
     }
 
     fun stopListening() {
@@ -178,7 +188,8 @@ class HomeWidgets(
         id: Int,
     ): AppWidgetHostView? {
         val info = manager.getAppWidgetInfo(id) ?: return null
-        return host.createView(context, id, info)
+        // Its views too large for one call, or its app died: an empty slot until home is composed again (#230).
+        return survivingBinder(null) { host.viewOf(context, id, info) }
     }
 
     /** Tells the widget the size it gets, so it can choose its layout. */
@@ -197,7 +208,38 @@ class HomeWidgets(
         }
     }
 
+    private class Host(
+        context: Context,
+        private val onChanged: () -> Unit,
+    ) : AppWidgetHost(context, HOST_ID) {
+        override fun onProvidersChanged() = onChanged()
+    }
+
     companion object {
+        /**
+         * The widget slot, or null on a phone without Android's widget service (#230): it runs only with the feature
+         * `android.software.app_widgets`, which e.g. Android Go leaves out. Without it neither home nor the settings
+         * offer a widget.
+         */
+        fun of(context: Context): HomeWidgets? =
+            context.getSystemService(AppWidgetManager::class.java)?.let { manager ->
+                HomeWidgets(context, manager, { changed -> Host(context, changed) })
+            }
+
+        /**
+         * [call], or [fallback] when the widget service failed it because the data was too large for one binder call
+         * or the other side died: Android rethrows those as a RuntimeException. Everything else still gets out.
+         */
+        private inline fun <T> survivingBinder(
+            fallback: T,
+            call: () -> T,
+        ): T =
+            try {
+                call()
+            } catch (e: RuntimeException) {
+                if (e.cause is TransactionTooLargeException || e.cause is DeadObjectException) fallback else throw e
+            }
+
         /** Stable forever: Android keeps the widget ids per host id. */
         const val HOST_ID = 4242
         const val MIN_HEIGHT_DP = 48

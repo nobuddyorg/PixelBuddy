@@ -6,6 +6,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconLayer
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconShape
@@ -75,6 +76,45 @@ class SettingsSerializerTest {
             val serializer = SettingsSerializer()
 
             assertEquals(settings, serializer.read(serializer.write(settings)))
+        }
+
+    @Test
+    fun `a hand-edited file is read with each app once and a focus no longer than the longest (#226)`() =
+        runTest {
+            val focusMillis = FocusMode.MAX_MINUTES * 60_000L
+            val file =
+                Settings(
+                    favorites = listOf(maps, teams, maps),
+                    iconOverrides =
+                        listOf(
+                            IconOverride(maps, IconStyleSetting.of(IconPreset.Mono)),
+                            IconOverride(maps, IconStyleSetting.of(IconPreset.Pocket)),
+                        ),
+                    labels = listOf(AppLabel(teams, "Chat"), AppLabel(teams, "Other")),
+                    timeLimits = TimeLimitSettings(limits = listOf(AppLimit(maps, 10), AppLimit(maps, 20))),
+                    focus = FocusSettings(apps = setOf(teams), session = FocusSession(1_000, 1_000 + 3 * focusMillis)),
+                    cartridges =
+                        CartridgeSettings(
+                            usual = CartridgeContent(apps = CartridgeApps(favorites = listOf(teams, teams))),
+                        ),
+                )
+            val serializer = SettingsSerializer()
+
+            val read = serializer.read(serializer.write(file))
+
+            assertEquals(listOf(maps, teams), read.favorites)
+            assertEquals(listOf(IconOverride(maps, IconStyleSetting.of(IconPreset.Mono))), read.iconOverrides)
+            assertEquals(listOf(AppLabel(teams, "Chat")), read.labels)
+            assertEquals(listOf(AppLimit(maps, 10)), read.timeLimits.limits)
+            assertEquals(FocusSession(1_000, 1_000 + focusMillis), read.focus.session)
+            assertEquals(
+                listOf(teams),
+                read.cartridges.usual.apps
+                    ?.favorites,
+            )
+            // A file PixelBuddy wrote is read as it is.
+            val clean = read.copy(version = SettingsSchema.CURRENT_VERSION)
+            assertEquals(clean, serializer.read(serializer.write(clean)))
         }
 
     @Test

@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.core.FileStorage
 import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import io.github.nobuddyorg.pixelbuddy.core.data.store.updateOrSkip
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -99,20 +100,20 @@ class MostUsedApps(
         app: AppKey,
         at: Instant,
     ) {
-        store.updateData { it.opened(app, at) }
+        store.updateOrSkip { it.opened(app, at) }
     }
 
     override suspend fun storedApps(): Set<AppKey> = counts.first().apps.mapTo(HashSet()) { it.app }
 
     override suspend fun forget(apps: Set<AppKey>) {
         if (apps.isEmpty()) return
-        store.updateData { it.without(apps) }
+        store.updateOrSkip { it.without(apps) }
     }
 
     /** Deletes every count. */
     suspend fun clear() {
         if (counts.first().apps.isEmpty()) return
-        store.updateData { LaunchCounts() }
+        store.updateOrSkip { LaunchCounts() }
     }
 
     /**

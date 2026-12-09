@@ -19,6 +19,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import kotlin.test.assertContains
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -51,6 +53,33 @@ class CrashReportingTest {
                 .resolve(report.id)
                 .isFile,
         )
+    }
+
+    @Test
+    fun `a crash while the container is built is written to the crash log`() {
+        val original = Thread.getDefaultUncaughtExceptionHandler()
+        val handedOn = mutableListOf<Throwable>()
+        // Stands in for Android's handler, which would end the process.
+        Thread.setDefaultUncaughtExceptionHandler { _, e -> handedOn += e }
+        try {
+            val crash =
+                assertFailsWith<IllegalStateException> {
+                    withCrashLog(app) { _, _ -> error("container failed") }
+                }
+            // What the main thread does with an exception out of Application.onCreate.
+            Thread.getDefaultUncaughtExceptionHandler()!!.uncaughtException(Thread.currentThread(), crash)
+
+            assertContains(
+                app.container.crashReports
+                    .list()
+                    .single()
+                    .summary,
+                "container failed",
+            )
+            assertEquals(listOf<Throwable>(crash), handedOn)
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(original)
+        }
     }
 
     @Test

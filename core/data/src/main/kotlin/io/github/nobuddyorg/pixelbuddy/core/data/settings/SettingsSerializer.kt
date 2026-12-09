@@ -45,7 +45,10 @@ object SettingsSchema {
     }
 }
 
-/** Reads and writes [Settings] as JSON. Unreadable files raise [CorruptionException], see [SettingsRepository]. */
+/**
+ * Reads and writes [Settings] as JSON. Unreadable files raise [CorruptionException], see [SettingsRepository]. What is
+ * read is [normalized], so a hand-edited file can't break home (#226).
+ */
 class SettingsSerializer(
     private val steps: Map<Int, SchemaStep> = SettingsSchema.steps,
     private val currentVersion: Int = SettingsSchema.CURRENT_VERSION,
@@ -56,7 +59,7 @@ class SettingsSerializer(
         try {
             val raw = json.parseToJsonElement(input.readBytes().decodeToString()).jsonObject
             val upgraded = SettingsSchema.upgrade(raw, steps, currentVersion)
-            json.decodeFromJsonElement(Settings.serializer(), upgraded).copy(version = currentVersion)
+            json.decodeFromJsonElement(Settings.serializer(), upgraded).copy(version = currentVersion).normalized()
         } catch (e: IllegalArgumentException) {
             // SerializationException is an IllegalArgumentException; so is a JSON value that isn't an object.
             throw CorruptionException("Unreadable settings", e)

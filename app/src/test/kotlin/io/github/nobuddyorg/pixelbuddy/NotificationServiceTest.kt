@@ -8,10 +8,15 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.session.MediaSession
+import android.os.BadParcelableException
+import android.os.Bundle
 import android.os.Looper
+import android.os.Parcel
+import android.os.Parcelable
 import android.provider.Settings
 import android.service.notification.NotificationListenerService.Ranking
 import android.service.notification.NotificationListenerService.RankingMap
+import androidx.core.os.BundleCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
@@ -31,6 +36,7 @@ import org.robolectric.shadows.ShadowNotificationListenerService
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -171,6 +177,39 @@ class NotificationServiceTest {
         } finally {
             session.release()
             other.release()
+        }
+    }
+
+    @Test
+    fun `a media session extra that can't be read is no session, and the others are still found (#229)`() {
+        // Reading it throws, as the bundle reads the value only when asked.
+        assertFailsWith<BadParcelableException> {
+            BundleCompat.getParcelable(unreadable(), Notification.EXTRA_MEDIA_SESSION, MediaSession.Token::class.java)
+        }
+        assertNull(mediaSessionIn(unreadable()))
+        assertNull(mediaSessionIn(null))
+
+        useNotifications(NotificationSettings(media = true))
+        val session = MediaSession(app, "music")
+        try {
+            val service = controller.create().get()
+            val shadow = shadowOf(service)
+            shadow.addActiveNotification(
+                "org.example.music",
+                1,
+                notification("Chiptune") { setStyle(Notification.MediaStyle().setMediaSession(session.sessionToken)) },
+            )
+            service.onListenerConnected()
+            idleUntil { NotificationService.mediaSessions.value != null }
+
+            val key = shadow.addActiveNotification("org.example.odd", 2, notification("Odd"))
+            val odd = service.activeNotifications.first { it.key == key }
+            odd.notification.extras = unreadable()
+            service.onNotificationPosted(odd, null)
+
+            assertEquals(setOf(session.sessionToken), NotificationService.mediaSessions.value)
+        } finally {
+            session.release()
         }
     }
 
@@ -456,4 +495,50 @@ class RecordingPackageManager : ShadowApplicationPackageManager() {
         changes += Triple(componentName, newState, flags)
         super.setComponentEnabledSetting(componentName, newState, flags)
     }
+}
+
+/** A notification's extras as another app sent them: [Unloadable] under the media session's key. */
+private fun unreadable(): Bundle {
+    val parcel = Parcel.obtain()
+    try {
+        parcel.writeBundle(
+            Bundle().apply {
+                putParcelable(Notification.EXTRA_MEDIA_SESSION, Unloadable())
+                putCharSequence(Notification.EXTRA_TITLE, "Odd")
+            },
+        )
+        parcel.setDataPosition(0)
+        return parcel.readBundle(WithoutUnloadable)!!
+    } finally {
+        parcel.recycle()
+    }
+}
+
+/** Written by another app: the launcher's class loader can't find its class. */
+private class Unloadable : Parcelable {
+    override fun describeContents(): Int = 0
+
+    override fun writeToParcel(
+        dest: Parcel,
+        flags: Int,
+    ) = Unit
+
+    companion object {
+        @JvmField
+        val CREATOR =
+            object : Parcelable.Creator<Unloadable> {
+                override fun createFromParcel(source: Parcel): Unloadable = Unloadable()
+
+                override fun newArray(size: Int): Array<Unloadable?> = arrayOfNulls(size)
+            }
+    }
+}
+
+/** Loads everything the test loads, except [Unloadable]. */
+private object WithoutUnloadable : ClassLoader(Unloadable::class.java.classLoader) {
+    override fun loadClass(
+        name: String,
+        resolve: Boolean,
+    ): Class<*> =
+        if (name == Unloadable::class.java.name) throw ClassNotFoundException(name) else super.loadClass(name, resolve)
 }

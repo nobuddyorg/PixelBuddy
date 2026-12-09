@@ -8,6 +8,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupPlacement
+import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeSwitch
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.CustomIconStore
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconLayer
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
@@ -22,6 +23,8 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -148,6 +151,30 @@ class SettingsArchiveTest {
                 ).archive
 
             assertEquals(listOf(maps), archive.settings.favorites)
+        }
+
+    @Test
+    fun `a favorite twice in a file and in its cartridge is once on home, also with the cartridge in (#226)`() =
+        runTest {
+            val (images, _) = pictureStore()
+            val app = { key: AppKey ->
+                """{"packageName":"${key.packageName}","activityName":"${key.activityName}","userSerial":0}"""
+            }
+            val twice = "[${app(maps)},${app(bahn)},${app(maps)}]"
+            val file =
+                """{"favorites":$twice,"cartridges":{"list":[{"id":"00000000000000a1","name":"Work",""" +
+                    """"content":{"apps":{"favorites":[${app(clock)},${app(clock)}]}}}]}}"""
+
+            val archive =
+                assertIs<SettingsArchive.ReadResult.Read>(
+                    read(zip(SettingsArchive.SETTINGS_ENTRY to file.encodeToByteArray())),
+                ).archive
+            val restored = SettingsArchive.restore(archive, Settings(), images)
+
+            assertEquals(listOf(maps, bahn), restored.favorites)
+            val withCartridge = CartridgeSwitch.insert(restored, "00000000000000a1", Instant.EPOCH, ZoneOffset.UTC)
+            assertEquals("00000000000000a1", withCartridge.cartridges.loaded)
+            assertEquals(listOf(clock), withCartridge.favorites)
         }
 
     @Test

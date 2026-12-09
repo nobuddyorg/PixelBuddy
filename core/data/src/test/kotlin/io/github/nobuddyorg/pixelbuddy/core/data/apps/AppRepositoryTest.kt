@@ -248,6 +248,18 @@ class AppRepositoryTest {
         }
 
     @Test
+    fun `a favorite stored twice shows once (#226)`() =
+        runTest {
+            val (bahn, maps) = listOf(app("Bahn"), app("Maps"))
+            source.apps = listOf(bahn, maps)
+            preferences.favorites.value = listOf(maps.key, bahn.key, maps.key)
+
+            repository(StandardTestDispatcher(testScheduler)).home.test {
+                assertEquals(listOf("Maps", "Bahn"), awaitItem().favorites.map { it.label })
+            }
+        }
+
+    @Test
     fun `favorites that aren't launchable right now are skipped but kept`() =
         runTest {
             val maps = app("Maps")

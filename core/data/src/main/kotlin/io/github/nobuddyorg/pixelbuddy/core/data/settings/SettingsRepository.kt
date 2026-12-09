@@ -6,20 +6,33 @@ import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppPreferences
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.store.updateOrSkip
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.CoroutineContext
 
 /** The single settings store. All changes are atomic read-modify-write updates of the whole file. */
 class SettingsRepository(
     private val store: DataStore<Settings>,
+    private val replaced: AtomicBoolean = AtomicBoolean(false),
 ) : AppPreferences {
+    /**
+     * True once this process replaced an unreadable settings file with defaults (#228). Defaults name no pictures: the
+     * cleanups of unused pictures skip this process, so the `.corrupt` copy still finds the pictures it names.
+     */
+    val replacedUnreadable: Boolean get() = replaced.get()
+
     val settings: Flow<Settings> = store.data
 
-    override val favorites: Flow<List<AppKey>> = settings.map { it.favorites }.distinctUntilChanged()
+    /** Each once: home keys its rows by app (#226). */
+    override val favorites: Flow<List<AppKey>> = settings.map { it.favorites.distinct() }.distinctUntilChanged()
 
     override val hidden: Flow<Set<AppKey>> = settings.map { it.hidden }.distinctUntilChanged()
 
@@ -63,7 +76,23 @@ class SettingsRepository(
 
     val setupStep: Flow<SetupStep> = settings.map { it.setup }.distinctUntilChanged()
 
-    suspend fun update(transform: (Settings) -> Settings): Settings = store.updateData { transform(it) }
+    private val failedWrite = MutableStateFlow(false)
+
+    /**
+     * True once a change couldn't be stored, above all on full storage (#227), until one could again: home says so in
+     * one line. The change is lost then, nothing else.
+     */
+    val writeFailed: StateFlow<Boolean> = failedWrite.asStateFlow()
+
+    /**
+     * Stores [transform] of the settings and returns them; if that fails ([writeFailed]), the settings as they are, so a
+     * full storage never ends the launcher's process.
+     */
+    suspend fun update(transform: (Settings) -> Settings): Settings {
+        val stored = store.updateOrSkip { transform(it) }
+        failedWrite.value = stored == null
+        return stored ?: settings.first()
+    }
 
     suspend fun updateWeather(transform: (WeatherSettings) -> WeatherSettings) {
         update { it.copy(weather = transform(it.weather)) }
@@ -166,16 +195,18 @@ class SettingsRepository(
             context: CoroutineContext,
             serializer: SettingsSerializer = SettingsSerializer(),
         ): SettingsRepository {
+            val replaced = AtomicBoolean(false)
             val store =
                 DataStore
                     .Builder(FileStorage(serializer) { file }, context)
                     .setCorruptionHandler(
                         ReplaceFileCorruptionHandler {
                             runCatching { file.copyTo(File(file.path + ".corrupt"), overwrite = true) }
+                            replaced.set(true)
                             serializer.defaultValue
                         },
                     ).build()
-            return SettingsRepository(store)
+            return SettingsRepository(store, replaced)
         }
     }
 }

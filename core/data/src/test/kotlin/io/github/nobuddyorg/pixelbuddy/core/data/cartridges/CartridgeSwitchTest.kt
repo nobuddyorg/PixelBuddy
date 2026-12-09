@@ -10,6 +10,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeCause
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeContent
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgePart
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeRest
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusBehavior
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusSettings
@@ -17,6 +18,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyleSetting
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SizeStep
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Sky
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.WorldSettings
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import org.junit.Test
 import java.time.Duration
@@ -106,6 +108,26 @@ class CartridgeSwitchTest {
         assertEquals(work, inSlot.cartridges.current)
         assertEquals(setOf(CartridgePart.Apps, CartridgePart.Look), inSlot.cartridges.appliedParts)
         assertEquals(CartridgeContent.of(usual, work.parts), inSlot.cartridges.usual)
+    }
+
+    @Test
+    fun `a cartridge saved without the week in skies leaves it on, so its days stay, in and out (#228)`() {
+        val weekOn = usual.copy(world = WorldSettings(habits = true, week = true))
+        val calm =
+            Cartridge(
+                "00000000000000c3",
+                "Calm",
+                CartridgeContent(
+                    rest = CartridgeRest.of(Settings(world = WorldSettings(habits = true, details = true))),
+                ),
+            )
+        val settings = weekOn.withCartridges { it.copy(list = it.list + calm) }
+
+        val inSlot = settings.insert(calm.id)
+
+        assertTrue(inSlot.world.details)
+        assertTrue(inSlot.world.keepsWeek)
+        assertTrue(inSlot.eject().world.keepsWeek)
     }
 
     @Test

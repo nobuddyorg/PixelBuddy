@@ -184,12 +184,12 @@ class FocusSettingsTest {
             FocusSettings(
                 apps = setOf(signal.key),
                 schedules = listOf(FocusSchedule()),
-                session = FocusSession(clock.millis(), Instant.parse("2026-12-01T07:00:00Z").toEpochMilli()),
+                session = FocusSession(clock.millis(), Instant.parse("2026-11-30T21:00:00Z").toEpochMilli()),
             )
         }
         showRoute(startPage = SettingsPage.Focus)
 
-        compose.onNodeWithText("Focus is on until Tue 07:00.").assertIsDisplayed()
+        compose.onNodeWithText("Focus is on until 21:00.").assertIsDisplayed()
         compose.onNodeWithText("tap the countdown under the date on home", substring = true).assertIsDisplayed()
         listOf("► Start focus", "Choose apps", "Hide").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
         compose.onNodeWithText("GOOD TO KNOW").performScrollTo().assertIsDisplayed()

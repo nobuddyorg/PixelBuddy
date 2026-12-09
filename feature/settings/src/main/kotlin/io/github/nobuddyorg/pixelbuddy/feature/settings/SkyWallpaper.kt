@@ -95,9 +95,23 @@ internal object SkyWallpaper {
                 "${size.width}x${size.height}",
             ).joinToString("|")
         val last = File(context.noBackupFilesDir, LAST_SYNCED)
-        if (last.isFile && last.readText() == key) return false
+        // A marker that can't be read counts as not synced, one that can't be written is tried again next time: full
+        // storage must not end home (#227).
+        val synced =
+            try {
+                last.isFile && last.readText() == key
+            } catch (_: IOException) {
+                false
+            }
+        if (synced) return false
         val status = set(context, style, target)
-        if (status == WallpaperStatus.Done) last.writeText(key)
+        if (status == WallpaperStatus.Done) {
+            try {
+                last.writeText(key)
+            } catch (_: IOException) {
+                // Set again at the next start, when the marker may fit.
+            }
+        }
         return status == WallpaperStatus.Done
     }
 

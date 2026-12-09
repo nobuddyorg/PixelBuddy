@@ -159,7 +159,12 @@ object FocusMode {
     fun duration(minutes: Int): Int = minutes.takeIf { it in DURATIONS } ?: DEFAULT_MINUTES
 }
 
+/** Never longer than [FocusMode.MAX_MINUTES], whatever a file says (#226). */
 private val FocusSession.time: RunningFocus
-    get() = RunningFocus(Instant.ofEpochMilli(startedAt), Instant.ofEpochMilli(endsAt))
+    get() =
+        RunningFocus(
+            Instant.ofEpochMilli(startedAt),
+            Instant.ofEpochMilli(minOf(endsAt, startedAt + FocusMode.MAX_MINUTES * MINUTE_MILLIS)),
+        )
 
 private const val MINUTE_MILLIS = 60_000L

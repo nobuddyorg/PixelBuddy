@@ -590,7 +590,9 @@ data class CartridgeRest(
             notifications = notifications.copy(mediaLook = settings.notifications.mediaLook),
             calendar = calendar,
             widget = settings.widget.copy(below = widgetBelow, heightDp = widgetHeightDp),
-            world = world,
+            // The week in skies stays as it is (#228): a cartridge saved without it would delete its days, and taking
+            // the cartridge out brings back the switch, not the days. Like the most used apps' counts in Gestures.
+            world = world.copy(week = settings.world.week),
             pet = pet,
         )
 

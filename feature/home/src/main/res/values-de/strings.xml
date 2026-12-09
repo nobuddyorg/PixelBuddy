@@ -111,6 +111,8 @@
     <string name="home_duration_hours_minutes">%1$d Std. %2$d Min.</string>
     <string name="home_usage_access_missing">Zugriff auf Nutzungsdaten fehlt: Tippen, um ihn zu erlauben</string>
     <string name="home_usage_access_open">Einstellungen für Zeitlimits öffnen</string>
+    <string name="home_storage_full">Speicher voll: Änderungen werden nicht gespeichert</string>
+    <string name="home_storage_open">Speichereinstellungen öffnen</string>
     <string name="home_make_home_app">Zum Startbildschirm machen</string>
     <string name="home_make_home_app_not_now">Nicht jetzt</string>
     <string name="home_focus_title">Fokusmodus</string>

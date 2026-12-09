@@ -39,6 +39,9 @@ internal enum class AccessHint {
 
     /** Time limits are on without the usage access (#97). */
     UsageMissing,
+
+    /** A change couldn't be stored, above all on full storage (#227); a tap opens the phone's storage settings. */
+    StorageFull,
 }
 
 /**
@@ -112,11 +115,16 @@ internal fun AccessHintLine(
                 AccessHint.Missing -> R.string.home_access_missing
                 AccessHint.Disconnected -> R.string.home_access_disconnected
                 AccessHint.UsageMissing -> R.string.home_usage_access_missing
+                AccessHint.StorageFull -> R.string.home_storage_full
             },
         )
     val label =
         stringResource(
-            if (hint == AccessHint.UsageMissing) R.string.home_usage_access_open else R.string.home_access_open,
+            when (hint) {
+                AccessHint.Missing, AccessHint.Disconnected -> R.string.home_access_open
+                AccessHint.UsageMissing -> R.string.home_usage_access_open
+                AccessHint.StorageFull -> R.string.home_storage_open
+            },
         )
     val (boxAlign, textAlign) =
         when (align) {

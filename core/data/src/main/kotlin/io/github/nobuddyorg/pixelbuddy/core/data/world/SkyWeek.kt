@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.core.FileStorage
 import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import io.github.nobuddyorg.pixelbuddy.core.data.store.updateOrSkip
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -121,18 +122,22 @@ class SkyWeek(
         at: Instant,
         zone: ZoneId,
     ) {
-        store.updateData { it.read(state, at, zone) }
+        store.updateOrSkip { it.read(state, at, zone) }
     }
 
     /** Deletes every day. */
     suspend fun clear() {
         if (days.first().days.isEmpty()) return
-        store.updateData { SkyDays() }
+        store.updateOrSkip { SkyDays() }
     }
 
     /**
      * Deletes every day whenever [enabled] says the week in skies is off, so turning it off, the sky's reaction or the
      * pixel world deletes it at once, however that happens (the settings, an import). Runs as long as [enabled] does.
+     *
+     * A cartridge (#102) never changes the week's own switch (its Rest part keeps it, #228), so putting one in or
+     * taking it out keeps the days. One that turns the pixel world or the sky's reaction off still deletes them, like
+     * doing so in the settings: the days are what the sky read, and while it reads nothing none are kept.
      */
     suspend fun clearWhileOff(enabled: Flow<Boolean>) {
         enabled.distinctUntilChanged().collect { on -> if (!on) clear() }

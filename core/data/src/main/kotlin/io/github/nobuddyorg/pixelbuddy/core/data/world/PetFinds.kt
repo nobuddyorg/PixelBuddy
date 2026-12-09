@@ -6,6 +6,7 @@ import androidx.datastore.core.FileStorage
 import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.MoonPhase
+import io.github.nobuddyorg.pixelbuddy.core.data.store.updateOrSkip
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.PhoneUse
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -178,12 +179,12 @@ class PetFinds(
         val today = now.toLocalDate()
         val (start, end) = Finds.nightBefore(today, now.zone)
         val night = readNight(start, end)
-        store.updateData { if (it.due(now)) it.morning(today, now.zone, night, snows) else it }
+        store.updateOrSkip { if (it.due(now)) it.morning(today, now.zone, night, snows) else it }
     }
 
     /** The waiting find goes on the shelf. */
     suspend fun pickUp() {
-        store.updateData { it.pickedUp() }
+        store.updateOrSkip { it.pickedUp() }
     }
 
     companion object {

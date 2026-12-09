@@ -181,10 +181,9 @@ object SettingsArchive {
                     }.toMap()
             }
         val imported = archive.settings
-        return imported.copy(
+        return fromAnotherPhone(imported).copy(
             iconOverrides = imported.iconOverrides.map { it.copy(image = it.image?.let(renamed::get)) },
             setup = current.setup,
-            waitingApps = imported.appKeys,
             // A widget only exists on the phone it was added on: this phone keeps its own, in the imported place.
             widget = current.widget.copy(below = imported.widget.below),
             // So does the background picture: it is never in a file, so this phone keeps its own.
@@ -198,6 +197,21 @@ object SettingsArchive {
                     .withIconImages(renamed::get),
         )
     }
+
+    /**
+     * [settings] written on another phone, as this phone takes them: an import ([restore]) and a restore by Android's
+     * backup or phone transfer ([RestoredBackup], #224). Every app they refer to waits for its install instead of
+     * being forgotten as uninstalled, the widget's id (valid only where it was added) and the background pictures
+     * (never backed up or exported) stay behind.
+     */
+    fun fromAnotherPhone(settings: Settings): Settings =
+        settings.copy(
+            waitingApps = settings.appKeys,
+            widget = settings.widget.copy(id = null),
+            appearance =
+                settings.appearance.copy(background = settings.appearance.background.copy(image = null)),
+            cartridges = settings.cartridges.withoutBackgroundPictures(),
+        )
 
     private fun refused(problem: Problem) = ReadResult.Refused(problem)
 

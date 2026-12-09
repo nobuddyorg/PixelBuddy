@@ -101,11 +101,11 @@ class MainActivity : ComponentActivity() {
     // The widget updates only while home is visible.
     override fun onStart() {
         super.onStart()
-        appContainer.widgets.startListening()
+        appContainer.widgets?.startListening()
     }
 
     override fun onStop() {
-        appContainer.widgets.stopListening()
+        appContainer.widgets?.stopListening()
         super.onStop()
         // Opened from the phone's app list, this is a second home next to the one the Home button opens: Android keeps
         // the two apart. Once PixelBuddy is the home app, nothing leads back here (the app list opens the settings

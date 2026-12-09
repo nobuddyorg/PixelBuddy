@@ -205,6 +205,7 @@ fun HomeRoute(
     val notifications =
         remember(activeNotifications, notificationSettings) { activeNotifications.forDots(notificationSettings) }
     val accessHint by rememberAccessHint(appNotifications, notificationSettings)
+    val writeFailed by settings.writeFailed.collectAsStateWithLifecycle()
     val mediaSource =
         remember(mediaPlayback, notificationSettings.media) {
             mediaPlayback?.takeIf { notificationSettings.media }?.nowPlaying() ?: flowOf(null)
@@ -601,7 +602,8 @@ fun HomeRoute(
                         val instant = time.toInstant()
                         val event = if (calendarSource != null) nextEvent(events, instant, calendarSettings) else null
                         // A hint below is a line of the header; else the favorites follow.
-                        val hintBelow = accessHint != null || limits.accessMissing || homeAppOffer != null
+                        val hintBelow =
+                            accessHint != null || limits.accessMissing || homeAppOffer != null || writeFailed
                         val belowHeader = if (hintBelow) null else look.layout().aboveFirstIcon(iconSize)
                         // First, so the lines that come and go below it don't move it.
                         if (cartridgeSlot != null && cartridges.showsSlot) {
@@ -671,6 +673,14 @@ fun HomeRoute(
                             AccessHintLine(
                                 AccessHint.UsageMissing,
                                 { onOpenSettingsAt(HomeSettingsPage.TimeLimits) },
+                                align = appearance.clockPosition.alignment,
+                            )
+                        }
+                        // A change that couldn't be stored, on full storage (#227): said once, not at every tap.
+                        if (writeFailed) {
+                            AccessHintLine(
+                                AccessHint.StorageFull,
+                                context::openStorageSettings,
                                 align = appearance.clockPosition.alignment,
                             )
                         }
@@ -985,6 +995,10 @@ private val CALENDAR_LINK_APPS =
         "ws.xsoh.etar",
         "org.fossify.calendar",
     )
+
+/** The phone's storage (#227), or else its settings. */
+internal fun Context.openStorageSettings() =
+    startFirstAvailable(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS), Intent(Settings.ACTION_SETTINGS))
 
 /** The phone's battery usage (#89), or else its settings. */
 internal fun Context.openBatteryUsage() =

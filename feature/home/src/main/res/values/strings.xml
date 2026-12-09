@@ -129,6 +129,8 @@
     <!-- Under the date while time limits are on without the usage access (#97). -->
     <string name="home_usage_access_missing">Usage access missing: tap to allow</string>
     <string name="home_usage_access_open">Open time limit settings</string>
+    <string name="home_storage_full">Storage full: changes aren\'t saved</string>
+    <string name="home_storage_open">Open storage settings</string>
     <!-- Under the date while PixelBuddy isn't the home app, e.g. opened from the phone's app list. -->
     <string name="home_make_home_app">Make PixelBuddy your home app</string>
     <string name="home_make_home_app_not_now">Not now</string>

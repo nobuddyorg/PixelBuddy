@@ -136,7 +136,8 @@ class AppRepository(
             val sorter = AppSorter(locale())
             val groups = HomeList.groups(visible, groupSettings, sorter)
             HomeApps(
-                favorites = favorites.mapNotNull { byKey[it]?.app },
+                // Each once, whatever the preferences hold: home keys its rows by app (#226).
+                favorites = favorites.distinct().mapNotNull { byKey[it]?.app },
                 apps = visible,
                 hidden = hiddenApps,
                 last = last?.let { byKey[it]?.app },

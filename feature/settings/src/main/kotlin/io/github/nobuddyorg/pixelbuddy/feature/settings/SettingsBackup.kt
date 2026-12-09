@@ -118,8 +118,10 @@ internal fun ImportConfirmDialog(
     onUpdate: ((Settings) -> Settings) -> Unit,
     onIconsChanged: () -> Unit,
 ) {
-    val archive = backup.pending ?: return
+    // Before the early return: the restore below runs on after the question is gone, and a scope remembered after it
+    // would be cancelled with the next frame, the restore with it (#223).
     val scope = rememberCoroutineScope()
+    val archive = backup.pending ?: return
     val imported = archive.settings
     ConfirmDialog(
         title = stringResource(R.string.backup_confirm_title),
