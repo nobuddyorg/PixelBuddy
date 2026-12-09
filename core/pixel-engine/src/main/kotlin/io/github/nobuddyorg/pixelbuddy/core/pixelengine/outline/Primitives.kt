@@ -11,7 +11,7 @@ import kotlin.random.Random
 
 /**
  * Image primitives on square planes (`size * size` values, row by row): Lab conversion, Gaussian blur, Sobel,
- * connected components, distance transform and k-means. Ported from `tools/icon-outline/primitives.py`.
+ * connected components, distance transform and k-means. Ported from the Python prototype of #29 (removed in #263).
  */
 internal object Primitives {
     /** sRGB 0..1 to CIE Lab (D65), written to [out]. */

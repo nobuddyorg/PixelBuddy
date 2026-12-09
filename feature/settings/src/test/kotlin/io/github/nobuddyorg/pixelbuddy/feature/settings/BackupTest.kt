@@ -27,6 +27,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.core.content.IntentCompat
 import androidx.core.graphics.createBitmap
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
@@ -236,6 +237,22 @@ class BackupTest {
 
         assertEquals(Settings(setup = SetupStep.Done), phones[0].value)
         compose.onNodeWithText("Replace your settings?").assertDoesNotExist()
+    }
+
+    @Test
+    fun `Back closes the import question, the Backup page and the settings stay (#256)`() {
+        show()
+        val file = export()
+        phones[0].value = Settings(setup = SetupStep.Done)
+
+        compose.onNodeWithText("► Import settings").performClick()
+        answerPicker(file)
+        compose.onNodeWithText("Replace your settings?").assertIsDisplayed()
+        Espresso.pressBack()
+
+        compose.onNodeWithText("Replace your settings?").assertDoesNotExist()
+        compose.onNodeWithText("► Import settings").assertIsDisplayed()
+        assertEquals(Settings(setup = SetupStep.Done), phones[0].value)
     }
 
     @Test

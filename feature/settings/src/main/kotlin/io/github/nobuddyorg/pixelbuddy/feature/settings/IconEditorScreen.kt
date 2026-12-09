@@ -313,8 +313,6 @@ internal fun IconEditorScreen(
                 subtitle = stringResource(R.string.icons_show_originals_summary),
                 checked = originals,
                 onChange = { originals = it },
-                on = stringResource(R.string.toggle_on),
-                off = stringResource(R.string.toggle_off),
             )
 
             SectionHeader(stringResource(R.string.icons_presets))
@@ -399,8 +397,6 @@ internal fun IconEditorScreen(
                     subtitle = stringResource(R.string.icons_themed_summary),
                     checked = custom.originalThemed,
                     onChange = { on -> edit { it.copy(originalThemed = on) } },
-                    on = stringResource(R.string.toggle_on),
-                    off = stringResource(R.string.toggle_off),
                 )
             } else if (neon == null) {
                 ChoiceRow(
@@ -440,24 +436,18 @@ internal fun IconEditorScreen(
                     subtitle = stringResource(R.string.icons_dithering_summary),
                     checked = style.dithering,
                     onChange = { on -> edit { it.copy(dithering = on) } },
-                    on = stringResource(R.string.toggle_on),
-                    off = stringResource(R.string.toggle_off),
                 )
                 ToggleRow(
                     title = stringResource(R.string.icons_outline),
                     subtitle = stringResource(R.string.icons_outline_summary),
                     checked = style.outline,
                     onChange = { on -> edit { it.copy(outline = on) } },
-                    on = stringResource(R.string.toggle_on),
-                    off = stringResource(R.string.toggle_off),
                 )
                 ToggleRow(
                     title = stringResource(R.string.icons_masked),
                     subtitle = stringResource(R.string.icons_masked_summary),
                     checked = custom.masked,
                     onChange = { on -> edit { it.copy(masked = on) } },
-                    on = stringResource(R.string.toggle_on),
-                    off = stringResource(R.string.toggle_off),
                 )
             } else {
                 NeonControls(neon, style.grid, edit)
@@ -533,8 +523,6 @@ private fun NeonControls(
         subtitle = stringResource(R.string.icons_neon_pixelated_summary),
         checked = neon.pixelated,
         onChange = { on -> edit { it.copy(pixelated = on) } },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
     if (neon.pixelated) {
         ChoiceRow(
@@ -550,8 +538,6 @@ private fun NeonControls(
             subtitle = stringResource(R.string.icons_neon_glow_summary),
             checked = neon.glow,
             onChange = { on -> edit { it.copy(glow = on) } },
-            on = stringResource(R.string.toggle_on),
-            off = stringResource(R.string.toggle_off),
         )
     }
 }

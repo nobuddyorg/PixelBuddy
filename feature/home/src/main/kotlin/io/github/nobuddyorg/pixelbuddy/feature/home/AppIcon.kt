@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -99,7 +100,9 @@ fun AppIcon(
     val densityDpi = LocalConfiguration.current.densityDpi
     val generation by repository.generation.collectAsStateWithLifecycle()
     val sidePx = iconSidePx(with(density) { size.toPx() }, style)
-    val bitmap by produceState<ImageBitmap?>(null, app.key, look, densityDpi, generation, sidePx) {
+    // An icon already in memory is there in the first frame (#260), so lists and pages don't flash empty icons.
+    val first = remember { repository.peek(app, look, densityDpi, sidePx)?.asImageBitmap() }
+    val bitmap by produceState(first, app.key, look, densityDpi, generation, sidePx) {
         value = repository.icon(app, look, densityDpi, sidePx)?.asImageBitmap()
     }
     PixelBitmap(bitmap, with(density) { sidePx.toDp() }, style.smooth, modifier)

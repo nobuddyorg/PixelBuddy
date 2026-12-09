@@ -44,6 +44,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -84,6 +86,13 @@ internal val BodyStyle: TextStyle
 internal val MutedStyle: TextStyle
     @Composable @ReadOnlyComposable
     get() = TextStyle(color = MutedTextColor, fontSize = 14.sp, fontFamily = ThemeFont)
+
+/**
+ * The title of a setting's row (#258): only for tests, which check that the settings search finds every row the pages
+ * draw. TalkBack doesn't read it.
+ */
+internal val SettingTitle = SemanticsPropertyKey<String>("SettingTitle")
+internal var SemanticsPropertyReceiver.settingTitle by SettingTitle
 
 @Composable
 internal fun Title(
@@ -146,6 +155,7 @@ internal fun ListRow(
             modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
+                .semantics { settingTitle = title }
                 .clickable(onClick = onClick)
                 .padding(vertical = 8.dp),
     ) {
@@ -186,7 +196,7 @@ internal fun AppPickerContent(
     }
 }
 
-/** A switch as a row: [title], the state as "ON"/"OFF" and an optional [subtitle]. */
+/** A switch as a row: [title], the state as "ON"/"OFF" in the phone's language and an optional [subtitle]. */
 @Composable
 internal fun ToggleRow(
     title: String,
@@ -194,15 +204,16 @@ internal fun ToggleRow(
     onChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String = "",
-    on: String = "ON",
-    off: String = "OFF",
 ) {
+    val on = stringResource(R.string.toggle_on)
+    val off = stringResource(R.string.toggle_off)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
             modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
+                .semantics { settingTitle = title }
                 .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
                 .padding(vertical = 8.dp),
     ) {
@@ -296,7 +307,7 @@ internal fun <T> ChoiceRow(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.padding(vertical = 8.dp)) {
+    Column(modifier.semantics { settingTitle = label }.padding(vertical = 8.dp)) {
         BasicText(label, style = BodyStyle)
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -335,7 +346,7 @@ internal fun PixelSlider(
     onChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.padding(vertical = 8.dp)) {
+    Column(modifier.semantics { settingTitle = label }.padding(vertical = 8.dp)) {
         Row {
             BasicText(label, style = BodyStyle, modifier = Modifier.weight(1f))
             BasicText(valueText, style = BodyStyle.copy(color = PixelBuddyTheme.style.accent))
@@ -435,7 +446,7 @@ internal fun ExactValueRow(
     val index = values.indices.minBy { abs(values[it] - value) }
     val state = if (exact) valueText else "$valueText, $auto"
     val set: (Int) -> Unit = { step -> onSet(values[step.coerceIn(values.indices)]) }
-    Column(modifier.padding(vertical = 4.dp)) {
+    Column(modifier.semantics { settingTitle = title }.padding(vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp)) {
             Column(Modifier.weight(1f)) {
                 BasicText(title, style = BodyStyle)
@@ -483,6 +494,8 @@ internal fun ConfirmDialog(
     modifier: Modifier = Modifier,
     text: String? = null,
 ) {
+    // Back is "cancel" for every question, before it reaches the page under it (#256).
+    BackHandler(onBack = onCancel)
     Box(
         contentAlignment = Alignment.Center,
         modifier =

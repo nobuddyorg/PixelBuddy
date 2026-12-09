@@ -121,8 +121,6 @@ internal fun WidgetPage(
             subtitle = stringResource(R.string.widget_below_summary),
             checked = widget.below,
             onChange = { on -> update { it.copy(widget = it.widget.copy(below = on)) } },
-            on = stringResource(R.string.toggle_on),
-            off = stringResource(R.string.toggle_off),
         )
         val heights = ui.heights
         if (heights != null && heights.resizable) {

@@ -2,7 +2,7 @@ package io.github.nobuddyorg.pixelbuddy.core.pixelengine.outline
 
 /**
  * Tuning of the outline icons (#29). Sizes are relative to the icon size, so results look the same at any
- * resolution. The defaults come from the prototype in `tools/icon-outline`.
+ * resolution. The defaults come from the Python prototype of #29 (removed in #263).
  */
 public data class OutlineParams(
     /** Side of the square the source is analysed at, in pixels. */

@@ -1,0 +1,536 @@
+package io.github.nobuddyorg.pixelbuddy.core.data.settings
+
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.cleanName
+import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
+import io.github.nobuddyorg.pixelbuddy.core.data.icons.CustomIconStore
+import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconLayer
+import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconShape
+import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconStyle
+import io.github.nobuddyorg.pixelbuddy.core.pixelengine.NeonStyle
+import io.github.nobuddyorg.pixelbuddy.core.pixelengine.OriginalShape
+import io.github.nobuddyorg.pixelbuddy.core.pixelengine.Palette
+import io.github.nobuddyorg.pixelbuddy.core.pixelengine.Palettes
+import io.github.nobuddyorg.pixelbuddy.core.pixelengine.outline.OutlineColours
+import kotlinx.serialization.Serializable
+import java.time.Duration
+import kotlin.math.roundToInt
+
+// How home looks: the appearance, its advanced sizes, the sky, the clock and the background picture (#257).
+
+/** Home look (#12). Colours are ARGB values, so this module needs no UI library. */
+@Serializable
+data class Appearance(
+    val clockFormat: ClockFormat = ClockFormat.System,
+    /** 1-pixel drop shadow under the clock. */
+    val clockShadow: Boolean = true,
+    /** Where the clock and the lines under it sit: left, centred or right. */
+    val clockPosition: ClockPosition = ClockPosition.Start,
+    val clockSize: SizeStep = SizeStep.Medium,
+    /** Size of the text on home (app names, info line), on top of the system font size. */
+    val textSize: SizeStep = SizeStep.Medium,
+    /** Size of the app icons on home. */
+    val iconSize: IconSize = IconSize.Medium,
+    /** Size of the lines under the clock (date, battery, weather, next event, media), apart from the text size. */
+    val infoSize: SizeStep = SizeStep.Medium,
+    /** Names next to the favorites on home; without them only the icons show. */
+    val favoriteLabels: Boolean = true,
+    /** Where the last started app shows with the favorites (#69), unless it is one; off until chosen. */
+    val lastApp: LastAppPlacement = LastAppPlacement.Off,
+    /**
+     * The outline around the last started app's icon on home, also when it is a favorite, and the colour of its
+     * "Last used" mark (#93); only while [lastApp] isn't off. Red by default, as it is easy to spot.
+     */
+    val lastAppOutline: LastAppOutline = LastAppOutline.Red,
+    /** The outline's corners: rounded like the pixel icons' plate, or square (#112). */
+    val lastAppOutlineShape: LastAppOutlineShape = LastAppOutlineShape.Rounded,
+    /** Size of the letters on the alphabet rail, apart from the text size. */
+    val railSize: RailSize = RailSize.Medium,
+    /** The alphabet rail's letters show only while it is touched. */
+    val railOnlyWhileTouched: Boolean = false,
+    /** The alphabet rail leaves out letters without apps, like Niagara's; off: they show faded, as before. */
+    val railOnlyLettersWithApps: Boolean = false,
+    val accent: Accent = Accent.Orange,
+    /** Faint CRT scanlines over the sky. */
+    val scanlines: Boolean = false,
+    val sky: Sky = Sky.Dusk,
+    /** The sky follows the sun instead (#28): night, dawn, day and dusk from local sunrise and sunset. */
+    val skyFollowsSun: Boolean = false,
+    /** While it follows the sun: four changes a day (night, dawn, day, dusk) or eight, with blends between. */
+    val skySteps: SkySteps = SkySteps.Eight,
+    /** While it follows the sun: an almost black night. */
+    val darkNights: Boolean = false,
+    /** Dithered bands (pixel look) or a smooth gradient. */
+    val dithering: Boolean = true,
+    /** Sets the sky as wallpaper again whenever it changes; off until chosen. */
+    val wallpaperSync: WallpaperSync = WallpaperSync.Off,
+    /** Pixel clouds, stars, the moon and more moving over the sky on home (#81); off until chosen. Never the wallpaper. */
+    val movingSky: MovingSkySettings = MovingSkySettings(),
+    /** The font on home and in the settings: the pixel font, or the phone's own for a less retro look. */
+    val font: AppFont = AppFont.Pixel,
+    /** A picture of your own instead of the sky on home, as it is or made retro; none until chosen. */
+    val background: BackgroundPicture = BackgroundPicture(),
+    /** How home's big clock looks: pixel digits, slim digits in the phone's font, or analog. */
+    val clockStyle: ClockStyle = ClockStyle.Pixel,
+    /** How home's battery and weather symbols look: whole pixels or smooth. */
+    val symbols: SymbolStyle = SymbolStyle.Pixel,
+    /** Square corners (pixel look) or round ones, on menus, dialogs, fields, buttons, dots and frames. */
+    val corners: Corners = Corners.Square,
+    /** Exact sizes, spacing and colours (#110); none set until chosen, so the steps above decide. */
+    val advanced: AdvancedLook = AdvancedLook(),
+) {
+    /** With the picture [image] as home's background, its other choices kept from the one before. */
+    fun withBackground(image: String): Appearance = copy(background = background.copy(image = image))
+
+    /** What home is drawn with: the [advanced] values where set, else the steps and defaults. */
+    val look: HomeLook
+        get() =
+            HomeLook(
+                clockHeightDp = advanced.clockHeightDp.within(AdvancedLook.CLOCK_HEIGHT_DP) ?: clockSize.clockHeightDp,
+                textScale =
+                    advanced.textSp.within(AdvancedLook.TEXT_SP)?.let { it / HomeLook.BODY_SP } ?: textSize.scale,
+                infoScale =
+                    advanced.infoSp.within(AdvancedLook.INFO_SP)?.let { it / HomeLook.SMALL_SP } ?: infoSize.scale,
+                iconDp = advanced.iconDp.within(AdvancedLook.ICON_DP) ?: iconSize.dp,
+                railSp = advanced.railSp.within(AdvancedLook.RAIL_SP)?.toFloat() ?: railSize.sp,
+                sideMarginDp = advanced.sideMarginDp.within(AdvancedLook.SIDE_MARGIN_DP) ?: HomeLook.SIDE_MARGIN_DP,
+                rowGapDp = advanced.rowGapDp.within(AdvancedLook.ROW_GAP_DP) ?: HomeLook.ROW_GAP_DP,
+                iconGapDp = advanced.iconGapDp.within(AdvancedLook.ICON_GAP_DP) ?: HomeLook.ICON_GAP_DP,
+                headerTopDp = advanced.headerTopDp.within(AdvancedLook.HEADER_TOP_DP) ?: HomeLook.HEADER_TOP_DP,
+                headerBottomDp =
+                    advanced.headerBottomDp.within(AdvancedLook.HEADER_BOTTOM_DP) ?: HomeLook.HEADER_BOTTOM_DP,
+                textArgb = (advanced.textColour ?: TextColour.White).argb,
+                secondaryArgb = (advanced.secondaryColour ?: TextColour.Grey).argb,
+                clockArgb = (advanced.clockColour ?: advanced.textColour ?: TextColour.White).argb,
+                clockGapDp = advanced.clockGapDp.within(AdvancedLook.CLOCK_GAP_DP),
+                cartridgeGapTopDp = advanced.cartridgeGapTopDp.within(AdvancedLook.CARTRIDGE_GAP_DP),
+                cartridgeGapBottomDp = advanced.cartridgeGapBottomDp.within(AdvancedLook.CARTRIDGE_GAP_DP),
+            )
+}
+
+/** A value from the file, brought into [range]: a damaged or hand-edited file can't make home unusable. */
+internal fun Int?.within(range: IntRange): Int? = this?.coerceIn(range)
+
+/**
+ * Exact values for whoever wants more than the steps (#110), on Settings → Advanced. Each one replaces its size step
+ * or default; null follows them, so nothing changes until a value is set. Sizes are what they say: [textSp] is the
+ * size of the app names (other text on home in proportion), [infoSp] that of the lines under the clock. Only read
+ * through [Appearance.look], which keeps every value in its range: touch targets stay 48 dp, nothing goes off
+ * screen. One property per value, not a map: a value a newer version adds is just ignored here.
+ */
+@Serializable
+data class AdvancedLook(
+    val clockHeightDp: Int? = null,
+    val textSp: Int? = null,
+    val infoSp: Int? = null,
+    val iconDp: Int? = null,
+    val railSp: Int? = null,
+    /** Space at the left and right of home, the search and the list of all apps. */
+    val sideMarginDp: Int? = null,
+    /** Space between two app rows. */
+    val rowGapDp: Int? = null,
+    /** Space between an icon and its name. */
+    val iconGapDp: Int? = null,
+    /** Space above the clock, below the status bar; the moving sky's moon lives there (#81). */
+    val headerTopDp: Int? = null,
+    /** Space between the lines under the clock and the favorites. */
+    val headerBottomDp: Int? = null,
+    val textColour: TextColour? = null,
+    /** The colour of the quieter text: artists, hints, AM/PM. */
+    val secondaryColour: TextColour? = null,
+    /** Null: the clock has the [textColour]. */
+    val clockColour: TextColour? = null,
+    /**
+     * Space between the clock and the date as it shows: from the clock's bottom to the top of the date's letters.
+     * Null: the date's touch target right under the clock.
+     */
+    val clockGapDp: Int? = null,
+    /**
+     * Space above the cartridge slot (#102) as it shows: from the date's letters to the cartridge. Null: its touch
+     * target right under the date.
+     */
+    val cartridgeGapTopDp: Int? = null,
+    /**
+     * Space below the cartridge slot as it shows: from the cartridge to the letters of the line below it, or to the
+     * favorites. The media controls keep their own space above. Null: its touch target right above them.
+     */
+    val cartridgeGapBottomDp: Int? = null,
+) {
+    /** How many values are set, for the settings' summary. */
+    val count: Int
+        get() =
+            listOf(
+                clockHeightDp,
+                textSp,
+                infoSp,
+                iconDp,
+                railSp,
+                sideMarginDp,
+                rowGapDp,
+                iconGapDp,
+                headerTopDp,
+                headerBottomDp,
+                textColour,
+                secondaryColour,
+                clockColour,
+                clockGapDp,
+                cartridgeGapTopDp,
+                cartridgeGapBottomDp,
+            ).count { it != null }
+
+    companion object {
+        /** Up to where the clock still fits a phone's width; wider, its pixels shrink to fit. */
+        val CLOCK_HEIGHT_DP: IntRange = 32..128
+
+        /** Names stay on one line next to their icon, and the badges after them still fit. */
+        val TEXT_SP: IntRange = 12..32
+        val INFO_SP: IntRange = 8..24
+
+        /** Sizes the icon pipeline draws crisply; rows stay 48 dp touch targets with the smallest. */
+        val ICON_DP: IntRange = 24..80
+
+        /**
+         * Up to letters larger than the largest step. The rail always fits: where its letters don't, they move lower,
+         * closer together and then shrink.
+         */
+        val RAIL_SP: IntRange = 8..32
+
+        /** Never at the very edge (where gesture navigation's Back starts), never squeezing the names. */
+        val SIDE_MARGIN_DP: IntRange = 8..64
+        val ROW_GAP_DP: IntRange = 0..32
+        val ICON_GAP_DP: IntRange = 4..40
+
+        /** At least the moon's 11 sky pixels (1.5 dp each, rounded up to whole pixels), so it never covers the clock. */
+        val HEADER_TOP_DP: IntRange = 24..120
+        val HEADER_BOTTOM_DP: IntRange = 0..64
+        val CLOCK_GAP_DP: IntRange = 0..64
+        val CARTRIDGE_GAP_DP: IntRange = 0..64
+    }
+}
+
+/**
+ * Colours for the text on home (#110). Light enough to be readable on the dark sky and on the text's drop shadow
+ * (4.5:1), like the defaults [White] (text) and [Grey] (the quieter text). Paler than the [Accent] of the same name:
+ * the rail's letter under the finger, the armed search and the matched letters show only in the accent, so they would
+ * vanish in text of the same colour. Stored in the settings by name: don't rename, the values may change.
+ */
+@Serializable
+enum class TextColour(
+    val argb: Int,
+) {
+    White(0xFFF2EEFF.toInt()),
+    Grey(0xFFB4ADCF.toInt()),
+    Cream(0xFFFFF1C9.toInt()),
+    Yellow(0xFFFFE680.toInt()),
+    Peach(0xFFFFB38A.toInt()),
+    Pink(0xFFFF9FCB.toInt()),
+    Lavender(0xFFCFC0FF.toInt()),
+    Cyan(0xFFA5F0E6.toInt()),
+    Green(0xFFB4F4BC.toInt()),
+}
+
+/**
+ * What home is drawn with (#110): the exact values where set, else the size steps and the defaults. Not stored; see
+ * [Appearance.look].
+ */
+data class HomeLook(
+    val clockHeightDp: Int = SizeStep.Medium.clockHeightDp,
+    /** Factor for the text on home, on top of the phone's font size. */
+    val textScale: Float = SizeStep.Medium.scale,
+    /** Factor for the lines under the clock, apart from [textScale]. */
+    val infoScale: Float = SizeStep.Medium.scale,
+    val iconDp: Int = IconSize.Medium.dp,
+    val railSp: Float = RailSize.Medium.sp,
+    val sideMarginDp: Int = SIDE_MARGIN_DP,
+    val rowGapDp: Int = ROW_GAP_DP,
+    val iconGapDp: Int = ICON_GAP_DP,
+    val headerTopDp: Int = HEADER_TOP_DP,
+    val headerBottomDp: Int = HEADER_BOTTOM_DP,
+    val textArgb: Int = TextColour.White.argb,
+    val secondaryArgb: Int = TextColour.Grey.argb,
+    val clockArgb: Int = TextColour.White.argb,
+    /** From the clock to the date's letters, as it shows; null: the date's touch target right under the clock. */
+    val clockGapDp: Int? = null,
+    /** From the date's letters to the cartridge slot, as it shows; null: its touch target right under the date. */
+    val cartridgeGapTopDp: Int? = null,
+    /** From the cartridge slot to what follows, as it shows; null: its touch target right above it. */
+    val cartridgeGapBottomDp: Int? = null,
+) {
+    /** The size of the app names in sp, before the phone's font size; the other text on home is in proportion. */
+    val textSp: Int get() = (textScale * BODY_SP).roundToInt()
+
+    /** The size of the lines under the clock in sp, before the phone's font size. */
+    val infoSp: Int get() = (infoScale * SMALL_SP).roundToInt()
+
+    companion object {
+        /** The size of the app names and of the lines under the clock at 100 %, as in the design system's PixelText. */
+        const val BODY_SP: Float = 20f
+        const val SMALL_SP: Float = 14f
+
+        /** Home's spacing without exact values, in dp. */
+        const val SIDE_MARGIN_DP: Int = 32
+        const val ROW_GAP_DP: Int = 8
+        const val ICON_GAP_DP: Int = 16
+        const val HEADER_TOP_DP: Int = 32
+        const val HEADER_BOTTOM_DP: Int = 16
+    }
+}
+
+/** How often a sky that follows the sun changes a day. Stored in the settings: don't rename. */
+@Serializable
+enum class SkySteps { Four, Eight }
+
+/**
+ * The moving sky on home (#81). One switch per group of elements, not a set: a group a newer version adds would make
+ * a set unreadable here, an unknown property is just ignored. The groups are on, so the [mode] alone decides what
+ * shows until some are turned off.
+ */
+@Serializable
+data class MovingSkySettings(
+    val mode: MovingSkyMode = MovingSkyMode.Off,
+    val speed: MovingSkySpeed = MovingSkySpeed.Normal,
+    /** Drifting clouds; more and greyer when the weather is cloudy. */
+    val clouds: Boolean = true,
+    /**
+     * The moon in its phase and twinkling stars; while [MovingSkyMode.Lively], also shooting stars, a satellite and
+     * now and then an aurora.
+     */
+    val nightSky: Boolean = true,
+    /** While [MovingSkyMode.Lively]: a flock of birds by day, and now and then a balloon, a blimp or a paper plane. */
+    val birds: Boolean = true,
+    /** While [MovingSkyMode.Lively]: a rare saucer at night. */
+    val ufo: Boolean = true,
+    /** While [MovingSkyMode.Lively]: rain, snow, lightning, fog and a rainbow, from the weather on home if it is on. */
+    val weatherEffects: Boolean = true,
+    /** While [MovingSkyMode.Lively]: leaves in autumn, snowflakes in winter, fireflies on summer evenings. */
+    val seasons: Boolean = true,
+)
+
+/** How much moves in the sky on home (#81). Stored in the settings: don't rename. */
+@Serializable
+enum class MovingSkyMode {
+    Off,
+
+    /** Clouds, stars and the moon only. */
+    Calm,
+
+    /** More clouds, livelier stars, shooting stars and a satellite, and only here birds, a UFO, weather and seasons. */
+    Lively,
+}
+
+/** How fast the moving sky moves (#81): a step takes twice as long when [Slow]. Stored in the settings: don't rename. */
+@Serializable
+enum class MovingSkySpeed { Slow, Normal }
+
+/** Where the sky is kept as wallpaper. Stored in the settings: don't rename. */
+@Serializable
+enum class WallpaperSync { Off, Home, Lock, Both }
+
+@Serializable
+enum class ClockFormat {
+    System,
+    TwelveHour,
+    TwentyFourHour,
+    ;
+
+    /** Whether the clock shows 24 hours with this format, [system] being the phone's choice. */
+    fun is24Hour(system: Boolean): Boolean =
+        when (this) {
+            System -> system
+            TwelveHour -> false
+            TwentyFourHour -> true
+        }
+}
+
+/** Where the clock sits on home. Stored in the settings: don't rename. */
+@Serializable
+enum class ClockPosition { Start, Center, End }
+
+@Serializable
+enum class SizeStep(
+    /** Factor for text sizes. */
+    val scale: Float,
+    /** Height of the big clock in dp. */
+    val clockHeightDp: Int,
+) {
+    ExtraSmall(0.7f, 48),
+    Small(0.85f, 56),
+    Medium(1f, 72),
+    Large(1.2f, 96),
+}
+
+/** Size of the app icons on home. Stored in the settings: don't rename. */
+@Serializable
+enum class IconSize(
+    val dp: Int,
+) {
+    Small(36),
+    Medium(48),
+    Large(56),
+}
+
+/** Where the last started app shows on home. Stored in the settings: don't rename. */
+@Serializable
+enum class LastAppPlacement { Off, Top, Bottom }
+
+/**
+ * Colours of the outline that marks the last started app (#93); with [Off] only the words "Last used" mark it, in the
+ * accent colour. All are readable on the dark sky and on the text shadow. Stored in the settings: don't rename.
+ */
+@Serializable
+enum class LastAppOutline(
+    /** ARGB, or null for no outline. */
+    val argb: Int?,
+) {
+    Off(null),
+    Red(0xFFFF4D5E.toInt()),
+    Yellow(0xFFFFD23F.toInt()),
+    Cyan(0xFF4FD6E8.toInt()),
+    White(0xFFF2EEFF.toInt()),
+}
+
+/**
+ * The corners of the last started app's outline (#112): [Rounded] runs parallel to the pixel-rounded plate of the
+ * icons, [Square] is the plain frame of #93. Stored in the settings: don't rename.
+ */
+@Serializable
+enum class LastAppOutlineShape { Rounded, Square }
+
+/**
+ * Size of the alphabet rail's letters, in sp. [Medium] is about as big as Niagara's letters: capitals of about 15 dp in
+ * the pixel font (8 of its 11 pixels); [Small] is what [Medium] was before. From 400 to 640 dpi the steps are at
+ * least a font pixel apart, so each looks different once snapped to the font's grid, and [ExtraLarge] still fits the
+ * 28 letters below the clock on a Galaxy S24. Stored in the settings by name: don't rename, the values may change.
+ */
+@Serializable
+enum class RailSize(
+    val sp: Float,
+) {
+    Small(12f),
+    Medium(20f),
+    Large(25f),
+    ExtraLarge(30f),
+}
+
+/** Accent colours: section letters, highlights, buttons. All readable on the dark sky. */
+@Serializable
+enum class Accent(
+    val argb: Int,
+) {
+    Orange(0xFFFF8A3D.toInt()),
+    Pink(0xFFFF6FAE.toInt()),
+    Yellow(0xFFFFD23F.toInt()),
+    Green(0xFF7CE38B.toInt()),
+    Cyan(0xFF4FD6E8.toInt()),
+    Lavender(0xFFB69CFF.toInt()),
+}
+
+/**
+ * Sky gradients, top to bottom. The top stays dark for the clock; the bottom is no brighter than the default's
+ * orange, so the light text stays readable.
+ */
+@Serializable
+enum class Sky(
+    vararg val stops: Int,
+) {
+    Dusk(0xFF141833.toInt(), 0xFF3D2A6B.toInt(), 0xFFB4506A.toInt(), 0xFFFF8A3D.toInt()),
+    Night(0xFF0B0E24.toInt(), 0xFF1B2150.toInt(), 0xFF2E3A7A.toInt(), 0xFF4A5BA8.toInt()),
+    Dawn(0xFF1E2A5A.toInt(), 0xFF5B4B8A.toInt(), 0xFFC46A8A.toInt(), 0xFFE8865A.toInt()),
+    Forest(0xFF0E1A14.toInt(), 0xFF1F3B2A.toInt(), 0xFF3E6B3F.toInt(), 0xFF6E9A4A.toInt()),
+    Ocean(0xFF08142B.toInt(), 0xFF0F3057.toInt(), 0xFF1F6F8B.toInt(), 0xFF3FA0A0.toInt()),
+    Mono(0xFF101014.toInt(), 0xFF26262E.toInt(), 0xFF44444F.toInt(), 0xFF6A6A78.toInt()),
+}
+
+/** How home's big clock looks. Stored in the settings: don't rename. */
+@Serializable
+enum class ClockStyle {
+    /** Digits of whole pixels. */
+    Pixel,
+
+    /** Slim digits in the phone's own font. */
+    Slim,
+
+    /** A minimal analog clock. */
+    Analog,
+}
+
+/** How home's battery and weather symbols look. Stored in the settings: don't rename. */
+@Serializable
+enum class SymbolStyle {
+    /** Pixel art: an HP bar and pixel weather. */
+    Pixel,
+
+    /** Smooth shapes, like the phone's own. */
+    Smooth,
+}
+
+/** The corners of menus, dialogs, fields, buttons, dots and frames. Stored in the settings: don't rename. */
+@Serializable
+enum class Corners {
+    /** Square, as pixel art has them. */
+    Square,
+
+    /** Round, for a less retro look. */
+    Round,
+}
+
+/** The font of PixelBuddy's text. */
+@Serializable
+enum class AppFont {
+    /** Departure Mono, crisp on the pixel grid. */
+    Pixel,
+
+    /** The phone's own font, smooth. */
+    Phone,
+}
+
+/**
+ * A picture of the user's own as home's background, instead of the sky. [image] is its name in the background store:
+ * it stays on this phone, never in a backup or an export, so another phone shows its sky. Drawn [dim] percent darker,
+ * so the text on it stays readable, and, made [retro], with [width] big pixels across in [palette]'s few colours.
+ */
+@Serializable
+data class BackgroundPicture(
+    val image: String? = null,
+    val dimPercent: Int = DEFAULT_DIM,
+    val retro: Boolean = false,
+    val retroWidth: Int = DEFAULT_WIDTH,
+    val retroPalette: RetroPalette = RetroPalette.Own,
+    val retroDithering: Boolean = true,
+) {
+    /** [dimPercent] within [DIM]: a file can hold anything. */
+    val dim: Int get() = dimPercent.coerceIn(DIM)
+
+    /** [retroWidth] if it is one of [WIDTHS], else the default. */
+    val width: Int get() = retroWidth.takeIf { it in WIDTHS } ?: DEFAULT_WIDTH
+
+    companion object {
+        val DIM: IntRange = 0..80
+        const val DEFAULT_DIM: Int = 30
+        val WIDTHS: List<Int> = listOf(48, 72, 96, 144, 192)
+        const val DEFAULT_WIDTH: Int = 96
+    }
+}
+
+/** The colours of a retro background picture. */
+@Serializable
+enum class RetroPalette(
+    val palette: Palette,
+) {
+    /** 16 colours picked from the picture itself. */
+    Own(Palette.Adaptive(16)),
+
+    /** PixelBuddy's 16-colour retro palette. */
+    Retro16(Palettes.Retro16),
+
+    /** Four greens, like an old handheld screen. */
+    Pocket(Palettes.Pocket),
+
+    /** Bright neon colours. */
+    Neon(Palettes.Neon),
+
+    /** Five shades of grey. */
+    Mono(Palette.MonochromeTint(0xFFE8E8F0.toInt(), shades = 5)),
+}

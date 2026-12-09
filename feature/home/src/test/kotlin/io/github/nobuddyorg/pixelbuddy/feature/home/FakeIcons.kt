@@ -43,5 +43,6 @@ internal object FakeIcons : IconLoader {
         return AdaptiveIconDrawable(ColorDrawable(Color.WHITE), InsetDrawable(ColorDrawable(color), 0.3f))
     }
 
-    fun repository(cacheDir: File) = IconRepository(this, IconCache(cacheDir), Dispatchers.Unconfined)
+    fun repository(cacheDir: File) =
+        IconRepository(this, IconCache(cacheDir), Dispatchers.Unconfined, Dispatchers.Unconfined)
 }

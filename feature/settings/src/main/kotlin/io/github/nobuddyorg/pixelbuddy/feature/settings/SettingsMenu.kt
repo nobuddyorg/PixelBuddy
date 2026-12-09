@@ -70,6 +70,7 @@ internal val SettingsMenu: List<SettingsEntry> =
                     R.string.sky_title,
                     R.string.sky_follows_sun,
                     R.string.sky_dark_nights,
+                    R.string.sky_steps,
                     R.string.dithering,
                     R.string.wallpaper_set,
                     R.string.wallpaper_sync,
@@ -89,6 +90,8 @@ internal val SettingsMenu: List<SettingsEntry> =
             settings =
                 listOf(
                     R.string.moving_sky_title,
+                    R.string.world_enabled,
+                    R.string.moving_sky_mode,
                     R.string.moving_sky_clouds,
                     R.string.moving_sky_night,
                     R.string.pet_show,
@@ -100,6 +103,11 @@ internal val SettingsMenu: List<SettingsEntry> =
                     R.string.pet_dizzy,
                     R.string.pet_dizzy_after,
                     R.string.pet_place,
+                    R.string.pet_side,
+                    R.string.pet_size,
+                    R.string.pet_lift,
+                    R.string.pet_edge_left,
+                    R.string.pet_edge_right,
                     R.string.world_notifications,
                 ),
         ) { state -> worldSummary(state.settings, state.usageAccess) },
@@ -122,6 +130,8 @@ internal val SettingsMenu: List<SettingsEntry> =
                     R.string.favorite_labels,
                     R.string.last_app,
                     R.string.last_app_outline,
+                    R.string.last_app_outline_shape,
+                    R.string.symbols,
                     R.string.rail_size,
                     R.string.rail_only_while_touched,
                     R.string.rail_only_letters_with_apps,
@@ -295,7 +305,13 @@ internal val SettingsMenu: List<SettingsEntry> =
             page = SettingsPage.Focus,
             section = SettingsSection.Behaviour,
             keywords = R.string.keywords_focus,
-            settings = listOf(R.string.focus_behavior, R.string.focus_start),
+            settings =
+                listOf(
+                    R.string.focus_apps_choose,
+                    R.string.focus_duration,
+                    R.string.focus_behavior,
+                    R.string.focus_start,
+                ),
             subPages = listOf(SettingsPage.FocusApps, SettingsPage.FocusSchedules),
         ) { state -> focusSummary(state.settings.focus, state.focusUntil) },
         SettingsEntry(
@@ -345,6 +361,9 @@ internal data class MainPageAction(
     val action: SettingsAction,
 )
 
+/** The titles of the settings on the main page itself, beside its rows (#258): the search finds them there. */
+internal val mainPageSettings: List<Int> = listOf(R.string.retro_level)
+
 /** The [MainPageAction]s for [state]: the offer to become the home app while PixelBuddy isn't it. */
 internal fun mainPageActions(state: SettingsState): List<MainPageAction> =
     listOfNotNull(
@@ -371,23 +390,26 @@ internal class SettingsSearchItem(
 /**
  * What the settings search can find in [entries] and [actions], in the language of [resources]: each page by its
  * title and keywords (its path is its section), the settings and sub-pages on it by their titles (their path is
- * section and page), and each action on the main page by its title and keywords (its path is the main page).
+ * section and page), each action on the main page by its title and keywords and each of [mainSettings] by its title
+ * (their path is the main page).
  */
 internal fun searchItems(
     entries: List<SettingsEntry>,
     resources: Resources,
     actions: List<MainPageAction> = emptyList(),
+    mainSettings: List<Int> = emptyList(),
 ): List<SettingsSearchItem> {
     val main = resources.getString(SettingsPage.Main.title)
-    return actions.map { row ->
-        SettingsSearchItem(
-            resources.getString(row.title),
-            resources.keywords(row.keywords),
-            main,
-            SettingsPage.Main,
-            row.action,
-        )
-    } +
+    return mainSettings.map { SettingsSearchItem(resources.getString(it), emptyList(), main, SettingsPage.Main) } +
+        actions.map { row ->
+            SettingsSearchItem(
+                resources.getString(row.title),
+                resources.keywords(row.keywords),
+                main,
+                SettingsPage.Main,
+                row.action,
+            )
+        } +
         entries.flatMap { entry ->
             val section = resources.getString(entry.section.title)
             val title = resources.getString(entry.page.title)

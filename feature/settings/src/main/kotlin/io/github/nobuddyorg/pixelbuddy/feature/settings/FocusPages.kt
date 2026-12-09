@@ -165,8 +165,6 @@ internal fun FocusAppsPage(
                     title = app.displayLabel(),
                     checked = app.key in focus.apps,
                     onChange = { on -> update { it.withApp(app.key, on) } },
-                    on = stringResource(R.string.toggle_on),
-                    off = stringResource(R.string.toggle_off),
                 )
             }
         }
@@ -211,8 +209,6 @@ internal fun FocusSchedulesPage(
                 subtitle = scheduleSummary(schedule, is24Hour, locale),
                 checked = schedule.enabled,
                 onChange = { on -> change(index) { it.copy(enabled = on) } },
-                on = stringResource(R.string.toggle_on),
-                off = stringResource(R.string.toggle_off),
             )
             BasicText(
                 stringResource(R.string.focus_schedule_days),

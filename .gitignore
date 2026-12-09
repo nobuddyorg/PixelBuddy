@@ -19,7 +19,7 @@ keystore.properties
 # OS
 .DS_Store
 
-# Python bytecode (scripts/, tools/)
+# Python bytecode (scripts/)
 __pycache__/
 *.pyc
 

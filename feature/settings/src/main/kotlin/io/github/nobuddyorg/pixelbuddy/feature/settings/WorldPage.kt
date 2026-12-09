@@ -86,8 +86,6 @@ internal fun WorldPage(
             subtitle = stringResource(R.string.world_enabled_summary),
             checked = world.enabled,
             onChange = { on -> update { it.copy(world = it.world.copy(enabled = on)) } },
-            on = stringResource(R.string.toggle_on),
-            off = stringResource(R.string.toggle_off),
         )
         if (!world.enabled) {
             Spacer(Modifier.height(8.dp))
@@ -115,8 +113,6 @@ internal fun WorldPage(
             subtitle = stringResource(R.string.world_habits_summary),
             checked = world.habits,
             onChange = { on -> onAction(SettingsAction.SetWorldHabits(on)) },
-            on = stringResource(R.string.toggle_on),
-            off = stringResource(R.string.toggle_off),
         )
         if (!world.habits) return@Column
         // In half hours, from the goal as home uses it: a value out of range from a file shows where it counts.
@@ -136,8 +132,6 @@ internal fun WorldPage(
             subtitle = stringResource(R.string.world_details_summary),
             checked = world.details,
             onChange = { on -> update { it.copy(world = it.world.copy(details = on)) } },
-            on = stringResource(R.string.toggle_on),
-            off = stringResource(R.string.toggle_off),
         )
         // A look back without numbers (#199): kept on the phone for a week only while it is on.
         ToggleRow(
@@ -145,8 +139,6 @@ internal fun WorldPage(
             subtitle = stringResource(R.string.world_week_summary),
             checked = world.week,
             onChange = { on -> update { it.copy(world = it.world.copy(week = on)) } },
-            on = stringResource(R.string.toggle_on),
-            off = stringResource(R.string.toggle_off),
         )
         if (world.week && week != null) {
             WeekInSkies(week, settings.appearance, onShare = { onAction(SettingsAction.ShareWeek(it)) })
@@ -166,8 +158,6 @@ internal fun WorldPage(
                 ),
             checked = world.notifications,
             onChange = { on -> update { it.copy(world = it.world.copy(notifications = on)) } },
-            on = stringResource(R.string.toggle_on),
-            off = stringResource(R.string.toggle_off),
         )
         Spacer(Modifier.height(8.dp))
         BasicText(stringResource(R.string.world_feeds), style = MutedStyle)

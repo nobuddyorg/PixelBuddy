@@ -43,6 +43,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetFrame
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetMood
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelFieldFrame
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelPet
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import kotlinx.coroutines.delay
@@ -72,8 +73,6 @@ internal fun PetSection(
             subtitle = stringResource(R.string.pet_show_summary),
             checked = pet.enabled,
             onChange = { on -> change { it.copy(enabled = on) } },
-            on = stringResource(R.string.toggle_on),
-            off = stringResource(R.string.toggle_off),
         )
         if (!pet.enabled) return@Column
         PetMoodPreview(PetColors(pet.skin.body, pet.skin.shade))
@@ -106,8 +105,6 @@ internal fun PetSection(
             subtitle = stringResource(R.string.pet_shake_summary),
             checked = pet.angryWhenShaken,
             onChange = { on -> change { it.copy(angryWhenShaken = on) } },
-            on = stringResource(R.string.toggle_on),
-            off = stringResource(R.string.toggle_off),
         )
         // Small finds after a calm night (#200): only where the day can be told, kept on the phone only.
         if (dayOffered) {
@@ -116,8 +113,6 @@ internal fun PetSection(
                 subtitle = stringResource(R.string.pet_finds_summary),
                 checked = pet.finds,
                 onChange = { on -> change { it.copy(finds = on) } },
-                on = stringResource(R.string.toggle_on),
-                off = stringResource(R.string.toggle_off),
             )
             if (pet.finds && !reacts) BasicText(stringResource(R.string.pet_finds_needs), style = MutedStyle)
             if (pet.finds && shelf != null) {
@@ -130,8 +125,6 @@ internal fun PetSection(
                 subtitle = stringResource(R.string.pet_dizzy_summary),
                 checked = pet.dizzy,
                 onChange = { on -> change { it.copy(dizzy = on) } },
-                on = stringResource(R.string.toggle_on),
-                off = stringResource(R.string.toggle_off),
             )
             if (pet.dizzy && !reacts) BasicText(stringResource(R.string.pet_dizzy_needs), style = MutedStyle)
             // How soon: in five minutes' steps, from the time as home uses it, also one out of range from a file.
@@ -218,20 +211,7 @@ private fun PetNameField(
         },
         modifier = modifier.fillMaxWidth().semantics { contentDescription = hint },
         decorator = { field ->
-            Box(
-                contentAlignment = Alignment.CenterStart,
-                modifier =
-                    Modifier
-                        .border(
-                            3.dp,
-                            TextColor,
-                            PixelShapes.small,
-                        ).heightIn(min = 48.dp)
-                        .padding(horizontal = 12.dp),
-            ) {
-                if (state.text.isEmpty()) BasicText(hint, style = MutedStyle)
-                field()
-            }
+            PixelFieldFrame(field) { if (state.text.isEmpty()) BasicText(hint, style = MutedStyle) }
         },
     )
 }

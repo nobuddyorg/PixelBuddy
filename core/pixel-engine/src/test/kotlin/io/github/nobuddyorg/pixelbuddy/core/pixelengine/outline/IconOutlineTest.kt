@@ -12,7 +12,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
-/** The prototype's tests (`tools/icon-outline/test_outline.py`) on the same synthetic icons. */
+/** The outline on synthetic icons, first written as the tests of the Python prototype of #29 (removed in #263). */
 class IconOutlineTest {
     private fun Outline.outer() = contours.filter { it.outer }
 

@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppListEntry
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PanelBackground
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
@@ -160,7 +161,7 @@ internal fun SearchPanel(
                     modifier =
                         Modifier
                             .hardShadow(PixelShapes.large, PixelBuddyColors.Shadow, 4.dp)
-                            .background(FieldBackground, PixelShapes.large)
+                            .background(PanelBackground, PixelShapes.large)
                             .border(4.dp, PixelBuddyColors.Text, PixelShapes.large)
                             .heightIn(min = 56.dp)
                             .padding(horizontal = 16.dp),
@@ -281,8 +282,6 @@ private fun QuerySearchRow(
         )
     }
 }
-
-private val FieldBackground = Color(0xFF0D0F24)
 
 /** The app's own name while the user calls it something else (#99). */
 private val LauncherApp.aliases: List<String>

@@ -80,8 +80,6 @@ internal fun MovingSkySection(
                 subtitle = stringResource(R.string.moving_sky_clouds_summary),
                 checked = sky.clouds,
                 onChange = { on -> change { it.copy(clouds = on) } },
-                on = stringResource(R.string.toggle_on),
-                off = stringResource(R.string.toggle_off),
             )
             ToggleRow(
                 title = stringResource(R.string.moving_sky_night),
@@ -95,8 +93,6 @@ internal fun MovingSkySection(
                     ),
                 checked = sky.nightSky,
                 onChange = { on -> change { it.copy(nightSky = on) } },
-                on = stringResource(R.string.toggle_on),
-                off = stringResource(R.string.toggle_off),
             )
             // Only lively shows these: calm stays clouds, stars and the moon.
             if (sky.mode == MovingSkyMode.Lively) LivelyElements(sky, weatherOn, change)
@@ -146,8 +142,6 @@ private fun ElementToggle(
         subtitle = stringResource(summary),
         checked = checked,
         onChange = onChange,
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
 }
 

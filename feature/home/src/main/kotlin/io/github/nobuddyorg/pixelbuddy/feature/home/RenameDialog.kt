@@ -39,6 +39,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AppLabel
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelDialog
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelFieldFrame
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 
@@ -62,72 +64,46 @@ internal fun RenameDialog(
     val title = stringResource(R.string.home_rename_title, app.label)
     val fieldLabel = stringResource(R.string.home_rename_field)
     val save = { onSave(labelToStore(app, state.text.toString())) }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    PixelDialog(title, onDismiss, titleStyle = PixelText.small, titleMaxLines = 1) {
         // Once the dialog's window is there, so the keyboard comes up with it.
         LaunchedEffect(Unit) { focus.requestFocus() }
-        Column(
+        BasicTextField(
+            state = state,
+            inputTransformation = InputTransformation.maxLengthTrim(AppLabel.MAX_LENGTH),
+            textStyle = PixelText.body,
+            cursorBrush = SolidColor(PixelBuddyTheme.style.accent),
+            lineLimits = TextFieldLineLimits.SingleLine,
+            keyboardOptions =
+                KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+            onKeyboardAction = { save() },
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 32.dp)
-                    .pixelPanel(PixelShapes.large)
-                    .semantics { paneTitle = title }
-                    .padding(vertical = 8.dp),
-        ) {
-            BasicText(
-                text = title,
-                style = PixelText.small,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-            BasicTextField(
-                state = state,
-                inputTransformation = InputTransformation.maxLengthTrim(AppLabel.MAX_LENGTH),
-                textStyle = PixelText.body,
-                cursorBrush = SolidColor(PixelBuddyTheme.style.accent),
-                lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions =
-                    KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                onKeyboardAction = { save() },
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .focusRequester(focus)
-                        .semantics { contentDescription = fieldLabel },
-                decorator = { field ->
-                    Box(
-                        contentAlignment = Alignment.CenterStart,
-                        modifier =
-                            Modifier
-                                .background(PixelBuddyColors.Navy, PixelShapes.small)
-                                .border(3.dp, PixelBuddyColors.Text, PixelShapes.small)
-                                .heightIn(min = 48.dp)
-                                .padding(horizontal = 12.dp),
-                    ) {
-                        if (state.text.isEmpty()) {
-                            BasicText(
-                                app.originalLabel,
-                                style = PixelText.body.copy(color = PixelBuddyTheme.style.textMuted),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        field()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .focusRequester(focus)
+                    .semantics { contentDescription = fieldLabel },
+            decorator = { field ->
+                PixelFieldFrame(field, background = PixelBuddyColors.Navy) {
+                    if (state.text.isEmpty()) {
+                        BasicText(
+                            app.originalLabel,
+                            style = PixelText.body.copy(color = PixelBuddyTheme.style.textMuted),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                },
-            )
-            MenuItem(stringResource(R.string.home_rename_save), onClick = save)
-            if (app.isRenamed) {
-                MenuItem(stringResource(R.string.home_rename_original), detail = app.originalLabel) { onSave(null) }
-            }
-            MenuItem(
-                stringResource(R.string.home_rename_cancel),
-                color = PixelBuddyTheme.style.text,
-                onClick = onDismiss,
-            )
+                }
+            },
+        )
+        MenuItem(stringResource(R.string.home_rename_save), onClick = save)
+        if (app.isRenamed) {
+            MenuItem(stringResource(R.string.home_rename_original), detail = app.originalLabel) { onSave(null) }
         }
+        MenuItem(
+            stringResource(R.string.home_rename_cancel),
+            color = PixelBuddyTheme.style.text,
+            onClick = onDismiss,
+        )
     }
 }
 

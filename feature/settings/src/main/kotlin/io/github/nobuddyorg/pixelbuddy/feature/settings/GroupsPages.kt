@@ -53,6 +53,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSuggestions
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelFieldFrame
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelSymbol
 import kotlinx.coroutines.flow.drop
@@ -145,8 +146,6 @@ internal fun GroupsPage(
             checked = groups.appsInList,
             onChange = { on -> update { it.copy(appsInList = on) } },
             subtitle = stringResource(R.string.groups_apps_in_list_summary),
-            on = stringResource(R.string.toggle_on),
-            off = stringResource(R.string.toggle_off),
         )
     }
 }
@@ -301,17 +300,7 @@ private fun GroupNameField(
                 .focusRequester(focusRequester)
                 .semantics { contentDescription = hint },
         decorator = { field ->
-            Box(
-                contentAlignment = Alignment.CenterStart,
-                modifier =
-                    Modifier
-                        .border(3.dp, TextColor, PixelShapes.small)
-                        .heightIn(min = 48.dp)
-                        .padding(horizontal = 12.dp),
-            ) {
-                if (state.text.isEmpty()) BasicText(hint, style = MutedStyle)
-                field()
-            }
+            PixelFieldFrame(field) { if (state.text.isEmpty()) BasicText(hint, style = MutedStyle) }
         },
     )
 }
@@ -350,8 +339,6 @@ internal fun GroupAppsPage(
                     checked = groupOf[app.key]?.id == group.id,
                     onChange = { on -> update { it.withApp(app.key, if (on) group.id else null) } },
                     subtitle = other?.let { stringResource(R.string.group_app_in_other, it.shownName) }.orEmpty(),
-                    on = stringResource(R.string.toggle_on),
-                    off = stringResource(R.string.toggle_off),
                 )
             }
         }

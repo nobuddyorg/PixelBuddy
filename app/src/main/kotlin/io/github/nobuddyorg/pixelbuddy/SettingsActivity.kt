@@ -10,14 +10,13 @@ import io.github.nobuddyorg.pixelbuddy.core.data.donations.Donations
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SetupStep
 import io.github.nobuddyorg.pixelbuddy.feature.settings.SettingsPage
 import io.github.nobuddyorg.pixelbuddy.feature.settings.SettingsRoute
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class SettingsActivity : ComponentActivity() {
-    /** The last settings change, so work that reads the settings can wait for it. */
-    private var lastUpdate: Job? = null
-
     /** "Buy me a coffee" (#77): the browser page (GitHub build) or Google Play (Play build). */
     private var donations: Donations? = null
 
@@ -42,14 +41,8 @@ class SettingsActivity : ComponentActivity() {
                     store = container.crashReports,
                     appVersion = container.deviceInfo.appVersionName,
                     settings = container.settings.settings,
-                    onUpdate = { change ->
-                        val previous = lastUpdate
-                        lastUpdate =
-                            lifecycleScope.launch {
-                                previous?.join()
-                                container.settings.update(change)
-                            }
-                    },
+                    // Kept if this screen goes right after (#259).
+                    onUpdate = { change -> container.updateSettings(change) },
                     favoriteApps = favoriteApps,
                     hiddenApps = container.appRepository.hiddenApps,
                     apps = launchableApps,
@@ -59,7 +52,7 @@ class SettingsActivity : ComponentActivity() {
                     customIcons = container.customIcons,
                     backgrounds = container.backgrounds,
                     onIconsChanged = {
-                        val stored = lastUpdate
+                        val stored = container.lastSettingsUpdate
                         lifecycleScope.launch {
                             // Once stored, so the background renders use the new icons.
                             stored?.join()
@@ -86,10 +79,10 @@ class SettingsActivity : ComponentActivity() {
                     skyWeek = container.skyWeek,
                     petFinds = container.petFinds,
                     onRunSetup = {
-                        lifecycleScope.launch {
-                            // Stored first, then home shows the setup.
+                        container.appScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                            // Stored first, then home shows the setup (#259: also if this screen goes meanwhile).
                             container.settings.update { it.copy(setup = SetupStep.HomeApp) }
-                            finish()
+                            withContext(Dispatchers.Main) { finish() }
                         }
                     },
                 )

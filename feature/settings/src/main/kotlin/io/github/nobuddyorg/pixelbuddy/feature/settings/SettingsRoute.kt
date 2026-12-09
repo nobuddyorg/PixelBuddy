@@ -23,6 +23,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -345,6 +346,8 @@ fun SettingsRoute(
             },
         )
     }
+    // The state of the pages on the way back (#256), here because the pages drawn below leave SettingsScreen.
+    val pages = rememberSaveableStateHolder()
     var iconApp by rememberSaveable { mutableStateOf(editIconOf) }
     // The group whose editor or apps are open (#91), and the one made here: until it is stored it shows as made.
     var groupId by rememberSaveable { mutableStateOf(editGroupOf) }
@@ -424,18 +427,9 @@ fun SettingsRoute(
             onDenied = { locationDenied = true },
         )
 
-    var reports by remember { mutableStateOf(emptyList<CrashReport>()) }
-    var openId by rememberSaveable { mutableStateOf<String?>(null) }
-    var openReport by remember { mutableStateOf<OpenCrashReport?>(null) }
-    var reload by remember { mutableIntStateOf(0) }
-    LaunchedEffect(reload) {
-        reports = withContext(ioDispatcher) { store.list() }
-    }
-    LaunchedEffect(openId) {
-        val id = openId
-        openReport = id?.let { withContext(ioDispatcher) { store.read(it) } }?.let { OpenCrashReport(id, it) }
-        if (openReport == null) openId = null
-    }
+    val crashReports =
+        rememberSaveable(saver = CrashReports.saver(store, ioDispatcher)) { CrashReports(store, ioDispatcher) }
+    LaunchedEffect(crashReports) { crashReports.reload() }
     if (page == SettingsPage.Licenses) {
         LaunchedEffect(Unit) {
             fontLicense = withContext(ioDispatcher) { context.readAsset(FONT_LICENSE_ASSET) }
@@ -759,8 +753,8 @@ fun SettingsRoute(
                     locationAccess = locationAccess,
                     locationDenied = locationDenied,
                 ),
-            reports = reports,
-            openReport = openReport,
+            reports = crashReports.reports,
+            openReport = crashReports.open,
             wallpaper = wallpaper,
             background = BackgroundUi(available = backgrounds != null, problem = backgroundProblem),
             systemIs24Hour = systemIs24Hour,
@@ -807,6 +801,7 @@ fun SettingsRoute(
         SettingsScreen(
             page = page,
             state = state,
+            pages = pages,
             onAction = { action ->
                 when (action) {
                     is SettingsAction.Navigate -> {
@@ -1131,11 +1126,11 @@ fun SettingsRoute(
                     }
 
                     is SettingsAction.OpenReport -> {
-                        openId = action.id
+                        scope.launch { crashReports.open(action.id) }
                     }
 
                     SettingsAction.CloseReport -> {
-                        openId = null
+                        crashReports.close()
                     }
 
                     is SettingsAction.ShareWeek -> {
@@ -1147,18 +1142,11 @@ fun SettingsRoute(
                     }
 
                     is SettingsAction.DeleteReport -> {
-                        scope.launch {
-                            withContext(ioDispatcher) { store.delete(action.id) }
-                            openId = null
-                            reload++
-                        }
+                        scope.launch { crashReports.delete(action.id) }
                     }
 
                     SettingsAction.DeleteAllReports -> {
-                        scope.launch {
-                            withContext(ioDispatcher) { store.deleteAll() }
-                            reload++
-                        }
+                        scope.launch { crashReports.deleteAll() }
                     }
                 }
             },

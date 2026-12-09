@@ -13,10 +13,13 @@ import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconShape
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconStyle
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.PixelImage
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
@@ -109,7 +112,7 @@ class IconRepository(
     private val loader: IconLoader,
     private val cache: IconCache,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(2),
-    /** For [prewarm]: one at a time, so icons on screen keep [dispatcher] to themselves. */
+    /** For [prewarm] and checking cached icons again: one at a time, so icons on screen keep [dispatcher]. */
     private val background: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
     /** Pictures imported as app icons (#14). */
     private val images: CustomIconStore? = null,
@@ -122,6 +125,12 @@ class IconRepository(
 
     /** App id and density → verified base (version, icon fingerprint, density) for this session. */
     private val verified = ConcurrentHashMap<String, String>()
+
+    /** Where cached icons are checked again (#260): on [background], so icons on screen keep [dispatcher]. */
+    private val checks = CoroutineScope(SupervisorJob() + background)
+
+    /** The icons being checked again, so one shown many times is checked once. */
+    private val checking: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     private val _generation = MutableStateFlow(0)
 
@@ -169,18 +178,78 @@ class IconRepository(
         val session = "$id|$densityDpi"
         val styleKey = styleKey(IconLook(style, layer), sizePx)
         verified[session]?.let { base -> cache.get(id, base, styleKey)?.let { return it } }
+        // Not checked in this process yet (a restart, a re-check): the icon cached last time shows at once, and the
+        // app's icon is loaded and compared in the background; only a changed one is drawn again (#260).
+        cache.getAny(id, styleKey)?.let { cached ->
+            if (checking.add("$session|$styleKey")) {
+                checks.launch {
+                    try {
+                        checkAgain(app, look, densityDpi, sizePx, styleKey)
+                    } finally {
+                        checking.remove("$session|$styleKey")
+                    }
+                }
+            }
+            return cached
+        }
+        return verifiedIcon(app, look, densityDpi, sizePx, styleKey)
+    }
 
+    /** Loads [app]'s icon, notes its base as checked and returns the icon cached for it, drawn first if needed. */
+    private fun verifiedIcon(
+        app: LauncherApp,
+        look: IconLook,
+        densityDpi: Int,
+        sizePx: Int,
+        styleKey: String,
+    ): Bitmap? {
+        val id = app.key.id
         val drawable = loader.load(app, densityDpi) ?: return null
         val base = "${loader.version(app)}|${IconSourceRenderer.fingerprint(drawable)}|$densityDpi"
-        verified[session] = base
+        verified["$id|$densityDpi"] = base
         cache.get(id, base, styleKey)?.let { return it }
 
         val start = System.nanoTime()
-        val bitmap = Source.of(drawable, style, layer, sizePx).draw(style, sizePx)
-        timings.record(style.neon != null, System.nanoTime() - start)
+        val bitmap = Source.of(drawable, look.style, look.layer, sizePx).draw(look.style, sizePx)
+        timings.record(look.style.neon != null, System.nanoTime() - start)
         renderCount++
         cache.put(id, base, styleKey, bitmap)
         return bitmap
+    }
+
+    /** The background half of [cachedIcon]: a changed icon (or one that is gone) makes the icons on screen reload. */
+    private fun checkAgain(
+        app: LauncherApp,
+        look: IconLook,
+        densityDpi: Int,
+        sizePx: Int,
+        styleKey: String,
+    ) {
+        val before = renderCount
+        val bitmap = verifiedIcon(app, look, densityDpi, sizePx, styleKey)
+        if (bitmap == null) cache.invalidate(app.key.id)
+        if (bitmap == null || renderCount != before) _generation.value++
+    }
+
+    /**
+     * The icon of [app] as [look] says, if it is in memory and checked in this process: for the first frame of an icon
+     * on screen, without waiting for [icon] (#260). Null otherwise; [icon] then brings it.
+     */
+    fun peek(
+        app: LauncherApp,
+        look: IconLook,
+        densityDpi: Int,
+        sizePx: Int = iconPx(densityDpi),
+    ): Bitmap? {
+        val id = app.key.id
+        val image = look.image
+        if (image != null) {
+            cache.peek(id, "image|$image|$densityDpi", styleKey(IconLook(look.style, image = image), sizePx))?.let {
+                return it
+            }
+        }
+        val base = verified["$id|$densityDpi"] ?: return null
+        return cache.peek(id, base, styleKey(IconLook(look.style, look.layer), sizePx))
     }
 
     /** [app] drawn from the imported picture [image], or null if the picture is gone. */
