@@ -88,13 +88,16 @@ internal fun WeatherSection(
     onAction: (WeatherAction) -> Unit,
 ) {
     val settings = weather.settings
-    ListRow(
+    // A switch with its state for TalkBack (#277); off, it says that nothing goes online.
+    ToggleRow(
         title = stringResource(R.string.weather_show),
-        subtitle = stringResource(if (settings.enabled) R.string.weather_on else R.string.weather_off),
-        onClick = { onAction(WeatherAction.Toggle) },
+        checked = settings.enabled,
+        onChange = { onAction(WeatherAction.Toggle) },
+        subtitle = if (settings.enabled) "" else stringResource(R.string.weather_off),
     )
     if (!settings.enabled) return
     ListRow(
+        onClickLabel = openLabel(),
         title = stringResource(R.string.weather_location),
         subtitle =
             when {
@@ -119,6 +122,7 @@ internal fun WeatherSection(
     }
     val systemUnit = if (weather.systemFahrenheit) "°F" else "°C"
     ListRow(
+        onClickLabel = changeLabel(),
         title = stringResource(R.string.weather_unit),
         subtitle =
             when (settings.unit) {
@@ -129,6 +133,7 @@ internal fun WeatherSection(
         onClick = { onAction(WeatherAction.CycleUnit) },
     )
     ListRow(
+        onClickLabel = openLabel(),
         title = stringResource(R.string.weather_tap),
         subtitle = weather.tapAppLabel ?: stringResource(R.string.weather_tap_refresh),
         onClick = { onAction(WeatherAction.ChooseTapApp) },

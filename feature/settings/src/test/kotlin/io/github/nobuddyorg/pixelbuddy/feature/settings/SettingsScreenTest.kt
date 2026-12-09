@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -2779,7 +2780,7 @@ class SettingsScreenTest {
     @Test
     @Config(qualifiers = "+de")
     fun `screenshot the pixel pet's settings in German`() {
-        showPet("Keine Punkte, keine Serien")
+        showPet("Keine Punkte, keine Tageszähler")
         compose.onRoot().captureRoboImage("Settings_de_world_pet.png")
     }
 
@@ -2904,6 +2905,55 @@ class SettingsScreenTest {
         assertTrue(settings.value.weather.enabled)
         compose.onNodeWithText("City or postcode").assertIsDisplayed()
         compose.onNodeWithText("Only what you type is sent, to Open-Meteo.").assertIsDisplayed()
+    }
+
+    @Test
+    fun `weather on home is a switch with its state (#277)`() {
+        settings.value = Settings(weather = WeatherSettings(enabled = true, place = berlin))
+        showRoute()
+        open("Weather")
+
+        compose.onNodeWithText("Weather on home").assertIsOn()
+        compose.onNodeWithText("Weather on home").performClick()
+
+        assertFalse(settings.value.weather.enabled)
+        compose.onNodeWithText("Weather on home").assertIsOff()
+        compose.onNodeWithText("Off: no network access at all").assertIsDisplayed()
+    }
+
+    @Test
+    fun `settings rows are buttons that say what a tap does (#277)`() {
+        showRoute()
+
+        fun clickLabel(text: String) =
+            compose
+                .onNode(hasText(text) and hasClickAction())
+                .performScrollTo()
+                .fetchSemanticsNode()
+                .config[SemanticsActions.OnClick]
+                .label
+
+        fun role(text: String) =
+            compose.onNode(hasText(text) and hasClickAction()).fetchSemanticsNode().config[SemanticsProperties.Role]
+
+        assertEquals("Open", clickLabel("Weather"))
+        assertEquals(Role.Button, role("Weather"))
+        open("Clock & typography")
+        assertEquals("Change", clickLabel("Clock format"))
+        assertEquals(Role.Button, role("Clock format"))
+    }
+
+    @Test
+    fun `behind a question the page is out of TalkBack's reach, and back after it (#277)`() {
+        showRoute(appUsage = FakeUsage(granted = false), startPage = SettingsPage.TimeLimits)
+
+        compose.onNodeWithText("Daily time limits").performClick()
+        compose.onNodeWithText("Allow usage access?").assertIsDisplayed()
+        // The merged tree is the one TalkBack reads.
+        compose.onAllNodesWithText("Daily time limits").assertCountEquals(0)
+        compose.onNodeWithText("► No, thanks").performScrollTo().performClick()
+
+        compose.onNodeWithText("Daily time limits").assertIsDisplayed()
     }
 
     @Test

@@ -58,4 +58,7 @@ class RoleHomeAppAccess(
             is HomeRoleAction.RequestRole -> listOf(action.intent, HomeRole.defaultAppsSettingsIntent())
             is HomeRoleAction.OpenDefaultAppsSettings -> listOf(action.intent, HomeRole.homeSettingsIntent())
         }
+
+    override fun changeIntents(): List<Intent> =
+        listOf(HomeRole.defaultAppsSettingsIntent(), HomeRole.homeSettingsIntent())
 }

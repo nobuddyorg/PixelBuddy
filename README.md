@@ -260,8 +260,8 @@ other. Export your settings (e.g. to Google Drive), uninstall PixelBuddy, instal
 
 ## Going back to your old home screen
 
-- **Switch:** Settings → Apps → Choose default apps → Home app, and pick your old launcher (on Samsung: *One UI
-  Home*). PixelBuddy stays installed and keeps your settings; to switch back, open it from your app list and tap
+- **Switch:** PixelBuddy's settings → *Use another home app* (or Android's Settings → Apps → Choose default apps →
+  Home app), and pick your old launcher (on Samsung: *One UI Home*). PixelBuddy stays installed and keeps your settings; to switch back, open it from your app list and tap
   *Make PixelBuddy your home app*.
 - **Remove:** Settings → Apps → PixelBuddy → Uninstall. Android falls back to the phone's own launcher.
 

@@ -136,6 +136,7 @@ internal fun MainPage(
             SectionHeader(stringResource(section.title))
             rows.forEach { entry ->
                 ListRow(
+                    onClickLabel = openLabel(),
                     title = stringResource(entry.page.title),
                     subtitle = entry.summary(state),
                     onClick = { onAction(SettingsAction.Navigate(entry.page)) },
@@ -255,6 +256,7 @@ internal fun ClockPage(
     )
     BasicText(stringResource(R.string.corners_summary), style = MutedStyle)
     ListRow(
+        onClickLabel = changeLabel(),
         title = stringResource(R.string.clock_format),
         subtitle = clockFormatLabel(appearance.clockFormat, systemIs24Hour),
         onClick = { update.appearance { it.copy(clockFormat = it.clockFormat.next()) } },
@@ -289,6 +291,7 @@ internal fun ClockPage(
     // would do nothing on home, and come back unseen once the value is automatic again.
     val openAdvanced = { onAction(SettingsAction.Navigate(SettingsPage.Advanced)) }
     ListRow(
+        onClickLabel = changeLabel(),
         title = stringResource(R.string.clock_size),
         subtitle = exactOr(advanced.clockHeightDp?.let { "${look.clockHeightDp} dp" }, appearance.clockSize.label),
         onClick =
@@ -297,6 +300,7 @@ internal fun ClockPage(
             },
     )
     ListRow(
+        onClickLabel = changeLabel(),
         title = stringResource(R.string.text_size),
         subtitle =
             exactOr(advanced.textSp?.let { "${look.textSp} sp" }, appearance.textSize.label) + " · " +
@@ -307,6 +311,7 @@ internal fun ClockPage(
             },
     )
     ListRow(
+        onClickLabel = changeLabel(),
         title = stringResource(R.string.icon_size),
         subtitle = exactOr(advanced.iconDp?.let { "${look.iconDp} dp" }, appearance.iconSize.label),
         onClick =
@@ -315,6 +320,7 @@ internal fun ClockPage(
             },
     )
     ListRow(
+        onClickLabel = changeLabel(),
         title = stringResource(R.string.info_size),
         subtitle = exactOr(advanced.infoSp?.let { "${look.infoSp} sp" }, appearance.infoSize.label),
         onClick =
@@ -329,6 +335,7 @@ internal fun ClockPage(
         onChange = { on -> update.appearance { it.copy(favoriteLabels = on) } },
     )
     ListRow(
+        onClickLabel = changeLabel(),
         title = stringResource(R.string.last_app),
         subtitle = stringResource(appearance.lastApp.label),
         onClick = { update.appearance { it.copy(lastApp = it.lastApp.next()) } },
@@ -354,6 +361,7 @@ internal fun ClockPage(
         }
     }
     ListRow(
+        onClickLabel = changeLabel(),
         title = stringResource(R.string.rail_size),
         subtitle = exactOr(advanced.railSp?.let { "${look.railSp.roundToInt()} sp" }, appearance.railSize.label),
         onClick =
@@ -403,6 +411,7 @@ internal fun IconsPage(
     Column {
         Spacer(Modifier.height(16.dp))
         ListRow(
+            onClickLabel = openLabel(),
             title = stringResource(R.string.icons_style_all),
             subtitle = iconStyleName(settings.iconStyle),
             onClick = { onAction(SettingsAction.Navigate(SettingsPage.IconStyle)) },
@@ -533,6 +542,7 @@ internal fun GesturesPage(
     @Composable
     fun GestureRow(gesture: Gesture) =
         ListRow(
+            onClickLabel = changeLabel(),
             title = stringResource(gesture.title),
             subtitle = gestures.label(gesture, apps),
             onClick = {

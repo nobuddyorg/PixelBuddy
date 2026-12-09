@@ -1003,4 +1003,18 @@
     <string name="text_colour_lavender">Lavender</string>
     <string name="text_colour_cyan">Cyan</string>
     <string name="text_colour_green">Green</string>
+    <string name="settings_row_open">Open</string>
+    <string name="settings_row_change">Change</string>
+    <string name="settings_other_home_app">Use another home app</string>
+    <string name="settings_other_home_app_summary">Opens Android\'s choice of the home app; PixelBuddy keeps your settings</string>
+    <string name="setup_look_keep">Keep as it is</string>
+    <string name="setup_look_keep_text">Fonts, colors and effects stay as they are now</string>
+    <string name="setup_how_title">How home works</string>
+    <string name="setup_how_search">%1$s: search apps, shortcuts and settings</string>
+    <string name="setup_how_search_button">▲ Search at the bottom: search apps, shortcuts and settings</string>
+    <string name="setup_how_letters">The letters at the edge: all apps, A to Z</string>
+    <string name="setup_how_menu">Long press on an app: its menu, e.g. to add it to the favorites</string>
+    <string name="setup_how_settings">%1$s: these settings</string>
+    <string name="setup_how_settings_search">PixelBuddy in the search: these settings</string>
+    <string name="setup_done">Done</string>
 </resources>

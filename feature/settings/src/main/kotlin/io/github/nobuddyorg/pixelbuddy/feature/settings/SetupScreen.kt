@@ -35,6 +35,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.home.HomeAppAccess
 import io.github.nobuddyorg.pixelbuddy.core.data.home.nextRequests
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RetroLevel
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SetupStep
@@ -63,8 +66,8 @@ fun SetupRoute(
     val stored by settings.collectAsStateWithLifecycle(initialValue = null)
     val allApps by apps.collectAsStateWithLifecycle(initialValue = emptyList())
     var isDefault by remember { mutableStateOf(homeApp.isDefault()) }
-    // Decided once: whoever starts as the home app never sees that step.
-    val withHomeStep = remember { !isDefault }
+    // Decided once: whoever starts as the home app never sees that step, also after a rotation (#276).
+    val withHomeStep = rememberSaveable { !isDefault }
     var homeNotYet by rememberSaveable { mutableStateOf(false) }
     var choosingPlace by rememberSaveable { mutableStateOf(false) }
     var locationDenied by rememberSaveable { mutableStateOf(false) }
@@ -85,7 +88,7 @@ fun SetupRoute(
                 onUpdate {
                     it.copy(
                         weather = it.weather.copy(enabled = true, approximateLocation = true),
-                        setup = SetupStep.Done,
+                        setup = SetupStep.HowItWorks,
                     )
                 }
             },
@@ -109,7 +112,7 @@ fun SetupRoute(
                     onUpdate {
                         it.copy(
                             weather = it.weather.copy(enabled = true, place = place, approximateLocation = false),
-                            setup = SetupStep.Done,
+                            setup = SetupStep.HowItWorks,
                         )
                     }
                 },
@@ -132,6 +135,7 @@ fun SetupRoute(
         apps = allApps,
         favorites = current.favorites,
         locationDenied = locationDenied,
+        gestures = current.gestures,
         onAction = { action ->
             when (action) {
                 SetupAction.Skip -> {
@@ -158,7 +162,7 @@ fun SetupRoute(
                 }
 
                 SetupAction.NoWeather -> {
-                    onUpdate { it.copy(weather = it.weather.copy(enabled = false), setup = SetupStep.Done) }
+                    onUpdate { it.copy(weather = it.weather.copy(enabled = false), setup = SetupStep.HowItWorks) }
                 }
 
                 is SetupAction.ChooseLook -> {
@@ -215,6 +219,7 @@ fun SetupScreen(
     locationDenied: Boolean,
     onAction: (SetupAction) -> Unit,
     modifier: Modifier = Modifier,
+    gestures: Gestures = Gestures(),
 ) {
     BackHandler(enabled = step != steps.first()) { onAction(SetupAction.Back) }
     SettingsFrame(modifier) {
@@ -230,6 +235,7 @@ fun SetupScreen(
             SetupStep.Favorites -> FavoritesStep(apps, favorites, onAction, Modifier.weight(1f))
             SetupStep.Look -> LookStep(onAction)
             SetupStep.Weather -> WeatherStep(locationDenied, onAction)
+            SetupStep.HowItWorks -> HowItWorksStep(gestures, onAction)
             SetupStep.Done -> Unit
         }
     }
@@ -316,7 +322,10 @@ private fun FavoriteChoice(
     }
 }
 
-/** "How retro?": a look for the start; each choice goes on to the next step. */
+/**
+ * "How retro?": a look for the start; each choice goes on to the next step. "Keep as it is" changes nothing, e.g. for
+ * an own mix of fonts and effects when the setup runs again (#276).
+ */
 @Composable
 private fun LookStep(onAction: (SetupAction) -> Unit) {
     Column {
@@ -331,6 +340,11 @@ private fun LookStep(onAction: (SetupAction) -> Unit) {
                 onClick = { onAction(SetupAction.ChooseLook(level)) },
             )
         }
+        ListRow(
+            title = stringResource(R.string.setup_look_keep),
+            subtitle = stringResource(R.string.setup_look_keep_text),
+            onClick = { onAction(SetupAction.Next) },
+        )
     }
 }
 
@@ -360,6 +374,38 @@ private fun WeatherStep(
             onClick = { onAction(SetupAction.ApproximateLocation) },
         )
         if (locationDenied) BasicText(stringResource(R.string.weather_location_denied), style = MutedStyle)
+    }
+}
+
+/**
+ * The last step (#276): what finds everything on home, as the [gestures] are set now: the search, all apps, an app's
+ * menu and these settings. "Done" ends the setup.
+ */
+@Composable
+private fun HowItWorksStep(
+    gestures: Gestures,
+    onAction: (SetupAction) -> Unit,
+) {
+    fun gestureFor(action: GestureAction) = Gesture.entries.firstOrNull { gestures.action(it) == action }
+    val search = gestureFor(GestureAction.Search)
+    val settings = gestureFor(GestureAction.Settings)
+    val lines =
+        listOf(
+            search?.let { stringResource(R.string.setup_how_search, stringResource(it.title)) }
+                ?: stringResource(R.string.setup_how_search_button),
+            stringResource(R.string.setup_how_letters),
+            stringResource(R.string.setup_how_menu),
+            settings?.let { stringResource(R.string.setup_how_settings, stringResource(it.title)) }
+                ?: stringResource(R.string.setup_how_settings_search),
+        )
+    Column {
+        Title(stringResource(R.string.setup_how_title))
+        Spacer(Modifier.height(16.dp))
+        lines.forEach { line ->
+            BasicText("• $line", style = BodyStyle, modifier = Modifier.padding(vertical = 4.dp))
+        }
+        Spacer(Modifier.height(16.dp))
+        TextButton(stringResource(R.string.setup_done), { onAction(SetupAction.Next) })
     }
 }
 

@@ -180,6 +180,9 @@ class SettingsRepository(
     }
 
     companion object {
+        /** Next to the settings file, the copy of one that couldn't be read. */
+        private const val CORRUPT_SUFFIX = ".corrupt"
+
         /** File name inside the files directory; the backup rules include it. */
         const val FILE_PATH: String = "datastore/settings.json"
 
@@ -188,20 +191,22 @@ class SettingsRepository(
          * `Dispatchers.IO + SupervisorJob()`); only one store per file may exist in a process.
          *
          * A file that can't be read is replaced with defaults, after keeping a copy next to it (`.corrupt`), so a
-         * broken file never stops home from starting.
+         * broken file never stops home from starting. The copy lasts only until the next start (#278): nothing reads
+         * it, and settings shouldn't stay on the phone after being replaced.
          */
         fun create(
             file: File,
             context: CoroutineContext,
             serializer: SettingsSerializer = SettingsSerializer(),
         ): SettingsRepository {
+            runCatching { File(file.path + CORRUPT_SUFFIX).delete() }
             val replaced = AtomicBoolean(false)
             val store =
                 DataStore
                     .Builder(FileStorage(serializer) { file }, context)
                     .setCorruptionHandler(
                         ReplaceFileCorruptionHandler {
-                            runCatching { file.copyTo(File(file.path + ".corrupt"), overwrite = true) }
+                            runCatching { file.copyTo(File(file.path + CORRUPT_SUFFIX), overwrite = true) }
                             replaced.set(true)
                             serializer.defaultValue
                         },

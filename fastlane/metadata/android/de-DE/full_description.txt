@@ -1,53 +1,55 @@
-PixelBuddy macht deinen Startbildschirm zu einem ruhigen Retro-Spielbildschirm in Pixel-Art: eine große Pixeluhr, dein Akku als Lebensbalken wie im Spiel, ein gerasterter Abendhimmel und jedes App-Icon neu gezeichnet, in Pixeln oder als Neonlinien. Auf Wunsch wird er zur ruhigen Pixelwelt, die stiller wird, je weniger du dein Telefon nutzt.
+PixelBuddy macht deinen Startbildschirm zum Retro-Spielbildschirm in Pixel-Art: große Pixeluhr, Akku als Lebensbalken, gerasterter Abendhimmel, jedes App-Icon neu, in Pixeln oder als Neonlinien. Auf Wunsch wird er eine Pixelwelt, die stiller wird, je weniger du das Telefon nutzt.
 
-PixelBuddy ist ein Launcher: Wähle ihn nach der Installation als Startbildschirm-App. Deine Apps, Benachrichtigungen und dein Sperrbildschirm bleiben, wie sie sind, und du kannst jederzeit zurückwechseln.
+PixelBuddy ist ein Launcher: Wähle ihn nach der Installation als Startbildschirm-App. Apps, Benachrichtigungen und Sperrbildschirm bleiben; du kannst jederzeit zurück.
 
 STARTBILDSCHIRM
 • Große Pixeluhr, Datum, Akku als Lebensbalken und auf Wunsch das Wetter
 • Deine Lieblings-Apps und eine Buchstabenleiste am Rand, um zu jeder App zu springen
-• App-Gruppen unter einem Pixelsymbol, etwa Spiele oder Chats, mit Vorschlägen aus den Kategorien der Apps
-• Lange auf eine App drücken: Verknüpfungen, ausblenden, verschieben, umbenennen, eigenes Icon
+• App-Gruppen unter einem Pixelsymbol, etwa Spiele oder Chats, vorgeschlagen nach Kategorie
+• App lange drücken: Verknüpfungen, ausblenden, verschieben, umbenennen, eigenes Icon
 
 SUCHE
-• Nach oben wischen und tippen: findet Apps, ihre Verknüpfungen, deine Gruppen, Einstellungsseiten und, wenn du es erlaubst, Kontakte
-• Verzeiht fehlende Akzente und findet Wortanfänge und Initialen
+• Nach oben wischen und tippen: findet Apps, Verknüpfungen, Gruppen, Einstellungen und, wenn erlaubt, Kontakte
+• Verzeiht fehlende Akzente, findet Wortanfänge und Initialen
 • Nichts gefunden? Dann im Web suchen
 
 PIXEL-ICONS
 • Jedes Icon verpixelt in einer von fünf Vorlagen oder als leuchtende Neonlinien
-• Dein eigener Stil aus dem Live-Editor; einzelne Apps bekommen einen eigenen Stil, ein Bild oder einen Namen
+• Dein Stil aus dem Live-Editor; einzelne Apps bekommen eigenen Stil, Bild oder Namen
 
 DEIN LOOK
 • Akzentfarben, sechs Himmelsverläufe oder ein Himmel, der der Sonne folgt
-• Dithering, CRT-Scanlines, Größe von Uhr, Text und Icons, für Bastler auch ganz genau
+• Dithering, CRT-Scanlines, Größe von Uhr, Text und Icons
 • Der Himmel als Hintergrund, auch auf dem Sperrbildschirm
+• Für Bastler: genaue Größen und Abstände, Textfarben, lesbar auf jedem Himmel
 
 EINE RUHIGE PIXELWELT, AUF WUNSCH
-• Ein bewegter Himmel: Wolken, Sterne, der Mond in seiner echten Phase, Vögel, ein seltenes UFO, Wetter und Jahreszeiten
-• Dein Tag am Himmel: Wolken ziehen auf, während du dein Telefon nutzt, und verziehen sich, wenn du es weglegst. Nach einem ruhigen Abend kommen die Sterne.
-• Ein kleines Pixel-Haustier neben der Suche, das schläft, wenn es ruhig ist
-• Zahlen nur auf Wunsch, mit einem Tippen auf den Himmel. Ein Schalter macht alles aus.
+• Ein bewegter Himmel: Wolken, Sterne, der echte Mond, Vögel, ein seltenes UFO, Wetter und Jahreszeiten
+• Dein Tag am Himmel: Wolken ziehen auf, wenn du das Telefon nutzt, und verziehen sich, wenn du es weglegst. Nach ruhigem Abend kommen Sterne; eine Gewitterwolke warnt vor einem nahen Zeitlimit.
+• Ein Pixel-Haustier an der Suche: schläft, wenn es ruhig ist, nascht beim Laden, grüßt beim Antippen, liebt Leckerlis und Ballspiele
+• Zahlen nur, wenn du auf den Himmel tippst. Ein Schalter macht die ganze Welt aus.
 
 EXTRAS, ALLE AUS, BIS DU SIE EINSCHALTEST
 • Benachrichtigungspunkte auf den Icons, die neueste im Menü der App
 • Musiksteuerung, dein nächster Termin und ein Widget auf dem Startbildschirm
-• Gesten: Doppeltippen sperrt den Bildschirm, seitliches Wischen öffnet eine App deiner Wahl
-• Eine kurze Atempause, bevor ausgewählte Apps starten
+• Gesten: Doppeltippen sperrt, seitliches Wischen öffnet eine App nach Wahl
+• Eine kurze Atempause, bevor gewählte Apps starten
 • Tägliche Zeitlimits für die Apps, die du wählst
-• Fokusmodus: pausiert ablenkende Apps für eine Weile oder zu festen Zeiten, mit Pixel-Countdown
+• Fokusmodus: pausiert ablenkende Apps eine Weile oder nach Zeitplan, mit Pixel-Countdown
+• Cartridges: gespeicherte Setups, eingelegt am Slot, per NFC-Tag, im WLAN oder an einem Ort. Den genauen Standort erfragt PixelBuddy erst für ein WLAN oder einen Ort und liest ihn nur bei sichtbarem Startbildschirm.
 
 PRIVAT UND SPARSAM BEIM AKKU
 • Keine Werbung, kein Tracking, keine Konten
-• PixelBuddy selbst sendet keine Telemetrie, arbeitet nie im Hintergrund und geht nur für das optionale Wetter ins Internet
-• Benachrichtigungen, App-Nutzung, Termine und Kontakte werden nur auf dem Telefon gelesen und nie gespeichert oder gesendet
+• PixelBuddy selbst sendet keine Telemetrie, arbeitet nie im Hintergrund, geht nur fürs optionale Wetter online
+• Benachrichtigungen, App-Nutzung, Termine und Kontakte liest PixelBuddy nur lokal, speichert und sendet sie nie
 
 ZUGRIFFE, DIE DU IN DEN ANDROID-EINSTELLUNGEN ERLAUBST
-Manche Extras brauchen einen Zugriff, den Android nur in seinen eigenen Einstellungen gibt. PixelBuddy erklärt jeden und fragt vorher nach deiner Zustimmung; sagst du nein, ändert sich nichts.
-• Bildschirm sperren: Das erlaubt Android nur über einen Bedienungshilfen-Dienst. Die „PixelBuddy-Sperre“ macht nichts anderes: Sie bekommt keine Bedienungshilfen-Ereignisse, sieht weder den Bildschirm noch deine Eingaben und erfasst keine Daten.
+Manche Extras brauchen einen Zugriff, den nur Androids Einstellungen geben. PixelBuddy erklärt jeden und fragt vorher; sagst du nein, öffnet sich nichts und nichts wird gelesen.
+• Bildschirm sperren: geht nur über einen Bedienungshilfen-Dienst. Die „PixelBuddy-Sperre“ tut nichts anderes: keine Ereignisse, kein Blick auf Bildschirm oder Eingaben, keine Daten.
 • Benachrichtigungspunkte und Musiksteuerung: der Benachrichtigungszugriff, nur um sie anzuzeigen.
-• Zeitlimits und die Pixelwelt: der Zugriff auf Nutzungsdaten, nur um zu lesen, wann und wie lange Apps offen waren und wann das Telefon entsperrt wurde.
+• Zeitlimits und der Himmel zu deinem Tag: der Zugriff auf Nutzungsdaten, nur um zu lesen, wann und wie lange Apps offen waren und wann entsperrt wurde.
 
 KOSTENLOS UND OPEN SOURCE
-PixelBuddy ist kostenlos und Open Source unter der MIT-Lizenz: github.com/nobuddyorg/PixelBuddy. Gefällt dir PixelBuddy, kannst du dem Entwickler unter Einstellungen → Über einen Kaffee spendieren. Google Play wickelt die Zahlung ab, und ein Kaffee schaltet nichts frei.
+PixelBuddy ist kostenlos und Open Source (MIT-Lizenz): github.com/nobuddyorg/PixelBuddy. Es gibt nichts freizuschalten. Gefällt es dir, spendier unter Einstellungen → Über einen Kaffee über Google Play; er schaltet nichts frei.
 
 Auf Deutsch und Englisch. Braucht Android 10 oder neuer.

@@ -190,6 +190,8 @@ internal fun IconEditorRoute(
                     }
                 }
             },
+            // Behind the question, only its backdrop for TalkBack (#277).
+            modifier = if (confirmDiscard) Modifier.clearAndSetSemantics {} else Modifier,
         )
         if (confirmDiscard) {
             DiscardDialog(

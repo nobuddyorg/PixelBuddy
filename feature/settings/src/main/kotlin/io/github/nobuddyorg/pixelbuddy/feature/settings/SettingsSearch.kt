@@ -123,6 +123,6 @@ internal fun SettingsSearch(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
-        found.forEach { item -> ListRow(item.label, item.path, { open(item) }) }
+        found.forEach { item -> ListRow(item.label, item.path, { open(item) }, onClickLabel = openLabel()) }
     }
 }

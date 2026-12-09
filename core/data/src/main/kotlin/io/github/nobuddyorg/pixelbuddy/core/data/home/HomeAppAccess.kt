@@ -11,6 +11,9 @@ interface HomeAppAccess {
 
     /** Screens that let the user pick the home app, best first: the system's role dialog, then settings. */
     fun requestIntents(): List<Intent>
+
+    /** Screens to choose another home app while PixelBuddy is it (#276), best first; none where Android has none. */
+    fun changeIntents(): List<Intent> = emptyList()
 }
 
 /**

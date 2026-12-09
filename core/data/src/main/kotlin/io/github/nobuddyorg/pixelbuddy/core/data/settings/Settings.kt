@@ -205,6 +205,9 @@ enum class SetupStep {
     /** "How retro?" ([RetroLevel]). */
     Look,
     Weather,
+
+    /** The gestures that find everything on home, after the weather (#276). */
+    HowItWorks,
     Done,
     ;
 
