@@ -8,9 +8,12 @@ import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.ApplicationInfo.CATEGORY_GAME
 import android.content.pm.ApplicationInfo.CATEGORY_SOCIAL
+import android.content.pm.ApplicationInfo.FLAG_SUSPENDED
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
+import android.content.pm.PackageInfo
 import android.content.pm.ShortcutInfo
+import android.os.Build
 import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
@@ -23,11 +26,14 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowUserManager.UserState
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter.from
+import java.time.Duration
+import java.time.Instant
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -58,6 +64,7 @@ class LauncherAppsSourceTest {
         user: UserHandle = Process.myUserHandle(),
         flags: Int = 0,
         category: Int = ApplicationInfo.CATEGORY_UNDEFINED,
+        archived: Boolean = false,
     ): LauncherActivityInfo {
         val activityInfo =
             ActivityInfo().apply {
@@ -69,16 +76,25 @@ class LauncherAppsSourceTest {
                         this.packageName = packageName
                         this.flags = flags
                         this.category = category
+                        if (archived) isArchived = true
                     }
             }
         val internalClass = Class.forName("android.content.pm.LauncherActivityInfoInternal")
+        // Its constructor differs between Android versions: the activity, its user, false and null for the rest.
+        val constructor =
+            internalClass.declaredConstructors.first { it.parameterTypes.firstOrNull() == ActivityInfo::class.java }
+        constructor.isAccessible = true
         val internal =
-            ReflectionHelpers.callConstructor(
-                internalClass,
-                from(ActivityInfo::class.java, activityInfo),
-                from(Class.forName("android.content.pm.IncrementalStatesInfo"), null),
-                from(UserHandle::class.java, user),
-                from(Boolean::class.javaPrimitiveType, false),
+            constructor.newInstance(
+                *constructor.parameterTypes
+                    .map { type ->
+                        when (type) {
+                            ActivityInfo::class.java -> activityInfo
+                            UserHandle::class.java -> user
+                            Boolean::class.javaPrimitiveType -> false
+                            else -> null
+                        }
+                    }.toTypedArray(),
             )
         return ReflectionHelpers.callConstructor(
             LauncherActivityInfo::class.java,
@@ -103,6 +119,104 @@ class LauncherAppsSourceTest {
         assertEquals(user, app.user)
         assertTrue(app.isMainProfile)
         assertTrue(app.canUninstall)
+    }
+
+    @Test
+    fun `a suspended app is marked as such, others as normal (#270)`() {
+        val user = Process.myUserHandle()
+        shadowOf(launcherApps).addActivity(user, launcherActivity("a.timer", "a.App", "Timed", flags = FLAG_SUSPENDED))
+        shadowOf(launcherApps).addActivity(user, launcherActivity("b.fine", "b.App", "Fine"))
+
+        assertEquals(listOf(AppState.Suspended, AppState.Normal), source.loadApps().map { it.state })
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.VANILLA_ICE_CREAM])
+    fun `an archived app is marked as such on Android 15 (#270)`() {
+        val user = Process.myUserHandle()
+        shadowOf(launcherApps).addActivity(user, launcherActivity("a.cloud", "a.App", "Cloudy", archived = true))
+
+        assertEquals(AppState.Archived, source.loadApps().single().state)
+    }
+
+    @Test
+    fun `apps of a paused work profile are marked as such (#270)`() {
+        // A managed profile in quiet mode: UserInfo.FLAG_MANAGED_PROFILE | UserInfo.FLAG_QUIET_MODE.
+        shadowOf(userManager).addProfile(0, 10, "Work", 0x20 or 0x80)
+        // User 10: UserHandle.of is hidden, the uid form is public.
+        val work = UserHandle.getUserHandleForUid(10 * 100_000)
+        shadowOf(launcherApps).addActivity(work, launcherActivity("a.mail", "a.App", "Mail", user = work))
+
+        val app = source.loadApps().single { it.user == work }
+
+        assertEquals(AppState.ProfilePaused, app.state)
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.VANILLA_ICE_CREAM])
+    fun `from Android 15 a profile is named by its type, so a clone isn't work (#268)`() {
+        shadowOf(userManager).addProfile(0, 10, "Clone", 0)
+        val clone = UserHandle.getUserHandleForUid(10 * 100_000)
+        shadowOf(launcherApps).addActivity(clone, launcherActivity("a.chat", "a.App", "Chat", user = clone))
+        shadowOf(launcherApps).addActivity(
+            Process.myUserHandle(),
+            launcherActivity("a.chat", "a.App", "Chat"),
+        )
+        val types = mutableMapOf<UserHandle, String?>(clone to "android.os.usertype.profile.CLONE")
+        val typed = LauncherAppsSource(context, pendingInstalls = { installing }, userType = { types[it] })
+
+        fun profileOfClone() = typed.loadApps().single { it.user == clone }.profile
+
+        assertEquals(Profile.Clone, profileOfClone())
+        assertEquals(Profile.Main, typed.loadApps().single { it.user == Process.myUserHandle() }.profile)
+        types[clone] = "android.os.usertype.profile.MANAGED"
+        assertEquals(Profile.Work, profileOfClone())
+        types[clone] = "com.example.usertype.SOMETHING"
+        assertEquals(Profile.Other, profileOfClone())
+        types[clone] = null
+        assertEquals(Profile.Work, profileOfClone())
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.UPSIDE_DOWN_CAKE])
+    fun `before Android 15 any other profile is work (#268)`() {
+        shadowOf(userManager).addProfile(0, 10, "Clone", 0)
+        val clone = UserHandle.getUserHandleForUid(10 * 100_000)
+        shadowOf(launcherApps).addActivity(clone, launcherActivity("a.chat", "a.App", "Chat", user = clone))
+        val typed =
+            LauncherAppsSource(
+                context,
+                pendingInstalls = { installing },
+                userType = { "android.os.usertype.profile.CLONE" },
+            )
+
+        val app = typed.loadApps().single { it.user == clone }
+
+        assertEquals(Profile.Work, app.profile)
+        assertEquals(false, app.isMainProfile)
+    }
+
+    @Test
+    fun `an app installed after PixelBuddy is new for a few days, one that came with it not (#270)`() {
+        val packages = shadowOf(context.packageManager)
+        val own = Instant.parse("2026-11-01T10:00:00Z")
+        packages.getInternalMutablePackageInfo(context.packageName).firstInstallTime = own.toEpochMilli()
+        val later = own.plus(Duration.ofDays(20))
+        listOf("a.restored" to own.plus(Duration.ofHours(5)), "b.fresh" to later).forEach { (name, at) ->
+            packages.installPackage(
+                PackageInfo().apply {
+                    packageName = name
+                    firstInstallTime = at.toEpochMilli()
+                    applicationInfo = ApplicationInfo().apply { packageName = name }
+                },
+            )
+            shadowOf(launcherApps).addActivity(Process.myUserHandle(), launcherActivity(name, "$name.App", name))
+        }
+
+        val apps = source.loadApps().associate { it.key.packageName to it.newUntil }
+
+        assertEquals(null, apps["a.restored"])
+        assertEquals(later.plus(LauncherAppsSource.NEW_FOR), apps["b.fresh"])
     }
 
     @Test
@@ -229,11 +343,27 @@ class LauncherAppsSourceTest {
     private val firefox = app("Firefox", packageName = "org.mozilla.firefox")
     private var published = listOf<ShortcutInfo>()
     private var queryFailure: RuntimeException? = null
+    private val pinnedSets = mutableListOf<Triple<String, List<String>, UserHandle>>()
     private val shortcutSource =
-        LauncherAppsSource(context, pendingInstalls = { installing }, queryShortcuts = { _, _ ->
-            queryFailure?.let { throw it }
-            published
-        })
+        LauncherAppsSource(
+            context,
+            pendingInstalls = { installing },
+            queryShortcuts = { _, _ ->
+                queryFailure?.let { throw it }
+                published
+            },
+            pinShortcuts = { pkg, ids, user -> pinnedSets += Triple(pkg, ids, user) },
+        )
+
+    /** Like Android's own: only home's pins carry the flag; the builder can't set it. */
+    private fun ShortcutInfo.pinned(): ShortcutInfo =
+        apply {
+            ReflectionHelpers.callInstanceMethod<Unit>(
+                this,
+                "addFlags",
+                ReflectionHelpers.ClassParameter.from(Int::class.javaPrimitiveType, FLAG_PINNED),
+            )
+        }
 
     private fun shortcut(
         id: String,
@@ -311,4 +441,35 @@ class LauncherAppsSourceTest {
         queryFailure = SecurityException("not the launcher")
         assertEquals(AppShortcuts.NeedsHomeApp, shortcutSource.allShortcuts(listOf(firefox)))
     }
+
+    @Test
+    fun `shortcuts pinned to home show past the four and are marked (#265)`() {
+        shadowOf(launcherApps).setHasShortcutHostPermission(true)
+        published = (0..4).map { shortcut("s$it", "Shortcut $it", it) } + shortcut("chat", "Chat with Anna", 0).pinned()
+
+        val shown = (shortcutSource.shortcuts(firefox) as AppShortcuts.Available).shortcuts
+        val searched = (shortcutSource.allShortcuts(listOf(firefox)) as AppShortcuts.Available).shortcuts
+
+        assertEquals(listOf("s0", "s1", "s2", "s3", "chat"), shown.map { it.id })
+        assertEquals(AppShortcut(firefox, "chat", "Chat with Anna", pinned = true), shown.last())
+        assertEquals(shown, searched)
+    }
+
+    @Test
+    fun `removing a pinned shortcut keeps the app's other pins (#265)`() {
+        shadowOf(launcherApps).setHasShortcutHostPermission(true)
+        published =
+            listOf(
+                shortcut("anna", "Chat with Anna", 0).pinned(),
+                shortcut("ben", "Chat with Ben", 1).pinned(),
+                shortcut("tab", "New tab", 0),
+            )
+
+        shortcutSource.unpinShortcut(AppShortcut(firefox, "anna", "Chat with Anna", pinned = true))
+
+        assertEquals(listOf(Triple("org.mozilla.firefox", listOf("ben"), firefox.user)), pinnedSets)
+    }
 }
+
+/** ShortcutInfo.FLAG_PINNED, hidden in the SDK. */
+private const val FLAG_PINNED = 1 shl 1

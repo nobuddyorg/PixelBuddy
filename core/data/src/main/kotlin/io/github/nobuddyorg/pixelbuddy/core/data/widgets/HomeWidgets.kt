@@ -1,5 +1,6 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.widgets
 
+import android.app.Activity
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
@@ -138,8 +139,9 @@ class HomeWidgets internal constructor(
     }
 
     /**
-     * The widget's own setup screen, if it has one that must run before it shows; null if none or optional (it
-     * stays reachable through the widget itself).
+     * The widget's own setup screen, if it has one that runs when the widget is added (#269); null if none. A widget
+     * that says its setup is optional is set up all the same unless it can also be set up again later: otherwise its
+     * setup would be out of reach. Started as a plain intent: [startSetup] is the way that also works across profiles.
      */
     fun configureIntent(id: Int): Intent? {
         val info = manager.getAppWidgetInfo(id) ?: return null
@@ -147,11 +149,42 @@ class HomeWidgets internal constructor(
         val optional =
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL != 0
-        if (optional) return null
-        return Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
-            .setComponent(configure)
-            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+        if (optional && reconfigurable(info)) return null
+        return setupIntent(id, configure)
     }
+
+    /** Whether the widget can be set up again once it is in the slot (#269): it has a setup and says it may. */
+    fun canSetUpAgain(id: Int): Boolean {
+        val info = manager.getAppWidgetInfo(id) ?: return false
+        return info.configure != null && reconfigurable(info)
+    }
+
+    /** The widget's setup screen as a plain intent, e.g. to set it up again; null if it has none. */
+    fun setupAgainIntent(id: Int): Intent? {
+        val configure = manager.getAppWidgetInfo(id)?.configure ?: return null
+        return setupIntent(id, configure)
+    }
+
+    /**
+     * Starts the widget's setup through the widget host (#269), on behalf of PixelBuddy, so a setup in the work profile
+     * or one its app doesn't export opens too. The answer comes to [activity]'s `onActivityResult` with [requestCode].
+     * Throws [android.content.ActivityNotFoundException] if Android has no setup to start.
+     */
+    fun startSetup(
+        activity: Activity,
+        id: Int,
+        requestCode: Int,
+    ) = host.startAppWidgetConfigureActivityForResult(activity, id, 0, requestCode, null)
+
+    private fun reconfigurable(info: AppWidgetProviderInfo) =
+        info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE != 0
+
+    private fun setupIntent(
+        id: Int,
+        configure: ComponentName,
+    ) = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
+        .setComponent(configure)
+        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
 
     /** Gives the id back, e.g. when adding was cancelled or the widget is removed from the slot. */
     fun remove(id: Int) = host.deleteAppWidgetId(id)

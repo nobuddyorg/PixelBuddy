@@ -48,6 +48,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.hardShadow
 import io.github.nobuddyorg.pixelbuddy.core.search.AppSearch
+import io.github.nobuddyorg.pixelbuddy.core.search.MatchKind
 
 /** Row ids of the apps a query found start with this. */
 internal const val RESULT_ROW = "result/"
@@ -110,7 +111,8 @@ internal fun SearchPanel(
             if (query.isBlank()) {
                 null
             } else {
-                AppSearch.search(apps + hidden, query, aliases = { it.app.aliases }) { it.app.label }
+                // One typo is forgiven when nothing else matched (#273).
+                AppSearch.search(apps + hidden, query, aliases = { it.app.aliases }, typos = true) { it.app.label }
             }
         }
     // Always called while open, so what it loads (e.g. the shortcuts) stays while the query is cleared and retyped;
@@ -143,7 +145,8 @@ internal fun SearchPanel(
                     imeAction = ImeAction.Go,
                 ),
             onKeyboardAction = {
-                val top = results?.firstOrNull()
+                // A guess at a typo isn't opened blindly: Enter then searches the web, as without it (#273).
+                val top = results?.firstOrNull { it.match.kind != MatchKind.Typo }
                 when {
                     top != null -> onLaunch(top.item.app)
                     hits.isNotEmpty() -> openHit(hits.first())

@@ -760,30 +760,47 @@ class SettingsScreenTest {
         compose.onNodeWithText("Clock shadow").performClick()
         assertFalse(settings.value.appearance.clockShadow)
 
-        compose.onNodeWithText("Centre").performScrollTo().performClick()
+        // Scrolled to, a row may sit under the clock's preview, which a tap would hit instead: these click the row.
+        compose.onNodeWithText("Centre").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(ClockPosition.Center, settings.value.appearance.clockPosition)
 
-        compose.onNodeWithText("Clock size").performClick()
+        compose.onNodeWithText("Clock size").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(SizeStep.Large, settings.value.appearance.clockSize)
-        compose.onNodeWithText("Text size on home").performScrollTo().performClick()
-        compose.onNodeWithText("Text size on home").performClick()
+        compose.onNodeWithText("Text size on home").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("Text size on home").performSemanticsAction(SemanticsActions.OnClick)
         // Medium → Large → Extra small: the steps go round.
         assertEquals(SizeStep.ExtraSmall, settings.value.appearance.textSize)
 
-        compose.onNodeWithText("Icon size on home").performScrollTo().performClick()
-        compose.onNodeWithText("Icon size on home").performClick()
+        compose.onNodeWithText("Icon size on home").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("Icon size on home").performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(IconSize.Small, settings.value.appearance.iconSize)
 
-        compose.onNodeWithText("Alphabet letters on the side").performScrollTo().performClick()
+        compose
+            .onNodeWithText(
+                "Alphabet letters on the side",
+            ).performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(RailSize.Large, settings.value.appearance.railSize)
 
-        compose.onNodeWithText("Text size under the clock").performScrollTo().performClick()
+        compose
+            .onNodeWithText(
+                "Text size under the clock",
+            ).performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(SizeStep.Large, settings.value.appearance.infoSize)
-        compose.onNodeWithText("Names of favorites").performScrollTo().performClick()
+        compose.onNodeWithText("Names of favorites").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         assertFalse(settings.value.appearance.favoriteLabels)
-        compose.onNodeWithText("Alphabet only while touched").performScrollTo().performClick()
+        compose
+            .onNodeWithText(
+                "Alphabet only while touched",
+            ).performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick)
         assertTrue(settings.value.appearance.railOnlyWhileTouched)
-        compose.onNodeWithText("Last started app on home").performScrollTo().performClick()
+        compose
+            .onNodeWithText(
+                "Last started app on home",
+            ).performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(LastAppPlacement.Top, settings.value.appearance.lastApp)
     }
 

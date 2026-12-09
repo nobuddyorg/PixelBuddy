@@ -187,7 +187,7 @@ internal fun AppPickerContent(
             first()
             items(apps, key = { it.key.id }) { app ->
                 ListRow(
-                    title = if (app.isMainProfile) app.label else stringResource(R.string.settings_work_app, app.label),
+                    title = app.displayLabel(),
                     subtitle = "",
                     onClick = { onPick(app) },
                 )

@@ -1,7 +1,10 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Rect
@@ -10,6 +13,7 @@ import android.os.Looper
 import android.os.Process
 import android.os.UserHandle
 import android.provider.Settings
+import android.text.format.DateFormat.is24HourFormat
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
@@ -37,6 +41,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -85,6 +90,7 @@ import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -95,8 +101,10 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcuts
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSource
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppState
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.Profile
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarEvent
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarInfo
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarSource
@@ -161,6 +169,8 @@ import java.io.File
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
@@ -423,6 +433,18 @@ class HomeScreenTest {
         showAll()
 
         compose.onNodeWithContentDescription("Teams, work profile").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a clone is marked as one, not as work (#268)`() {
+        val clone = launcherApp("Chat", work = true).copy(profile = Profile.Clone)
+        val other = launcherApp("Notes", work = true).copy(profile = Profile.Other)
+        show(apps = listOf(AppListEntry(clone, "C"), AppListEntry(other, "N")))
+        openSearch()
+
+        compose.onNodeWithContentDescription("Chat, clone").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Notes, other profile").assertIsDisplayed()
+        compose.onNodeWithText("Work", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -1164,6 +1186,47 @@ class HomeScreenTest {
         assertEquals(listOf("Spotify"), launched)
         searchField().assertDoesNotExist()
         assertEquals(favorites.map { it.label }, appRowLabels())
+    }
+
+    @Test
+    fun `a typo still finds the app, but Enter then searches the web (#273)`() {
+        val searched = mutableListOf<String>()
+        val launched = mutableListOf<String>()
+        show(onAppClick = { launched += it.label }, onWebSearch = { searched += it })
+        openSearch()
+
+        searchField().performTextInput("spotfy")
+        assertEquals(listOf("Spotify"), appRowLabels())
+        searchField().performImeAction()
+
+        assertEquals(emptyList(), launched)
+        assertEquals(listOf("spotfy"), searched)
+    }
+
+    @Test
+    fun `archived, suspended, paused-profile and new apps say so after the name, also to TalkBack (#270)`() {
+        val apps =
+            AppSorter(Locale.GERMANY).sort(
+                listOf(
+                    launcherApp("Cloudy").copy(state = AppState.Archived),
+                    launcherApp("Timed").copy(state = AppState.Suspended),
+                    launcherApp("Mail", work = true).copy(state = AppState.ProfilePaused),
+                    launcherApp("Fresh").copy(newUntil = Instant.now().plus(Duration.ofDays(1))),
+                    launcherApp("Old").copy(newUntil = Instant.now().minus(Duration.ofDays(1))),
+                ),
+            )
+        show(apps = apps)
+        openSearch()
+
+        compose.onNodeWithContentDescription("Cloudy, Archived").assertExists()
+        compose.onNodeWithContentDescription("Timed, Paused by the phone").assertExists()
+        compose
+            .onNodeWithContentDescription(
+                "Mail",
+                substring = true,
+            ).assertContentDescriptionContains("Work apps off", substring = true)
+        compose.onNodeWithContentDescription("Fresh, New").assertExists()
+        compose.onNodeWithContentDescription("Old").assertExists()
     }
 
     @Test
@@ -3138,6 +3201,49 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `with hidden apps kept out of the search, a hidden app isn't found and the toast names the settings (#274)`() {
+        val settings = showRoute(source = WorkingSource)
+        runBlocking { settings.update { it.copy(gestures = it.gestures.copy(searchHidden = false)) } }
+
+        openMenu("Signal")
+        compose.onNodeWithText("Hide", substring = true).performClick()
+        compose.waitUntil { !hasApp("Signal") }
+        assertEquals("Signal hidden. Show it again in the settings.", ShadowToast.getTextOfLatestToast())
+
+        searchField().performTextInput("sig")
+        compose.waitForIdle()
+        assertFalse(hasApp("Signal"))
+        compose.onNodeWithText("Hidden", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `with the alarm line on, home shows the next alarm under the date, and off it doesn't (#272)`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val at = Instant.now().plus(Duration.ofHours(3)).truncatedTo(ChronoUnit.MINUTES)
+        val show = PendingIntent.getBroadcast(context, 0, Intent("show"), PendingIntent.FLAG_IMMUTABLE)
+        context
+            .getSystemService(AlarmManager::class.java)
+            .setAlarmClock(AlarmManager.AlarmClockInfo(at.toEpochMilli(), show), show)
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
+        var appearance by mutableStateOf(Appearance(nextAlarm = true))
+        compose.setContent {
+            HomeRoute(
+                AppRepository(WorkingSource, settings),
+                settings,
+                icons,
+                onOpenSettings = {},
+                appearance = appearance,
+            )
+        }
+
+        val time = HeaderFormat.clock(at.atZone(ZoneId.systemDefault()).toLocalTime(), is24HourFormat(context))
+        compose.waitUntil { compose.onAllNodesWithText("► Alarm $time").fetchSemanticsNodes().isNotEmpty() }
+        appearance = Appearance()
+        compose.waitForIdle()
+        compose.onNodeWithText("► Alarm", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun `the shade is pulled through the status bar service when it exists`() {
         assertTrue(expandNotificationShade(FakeStatusBar()))
         assertFalse(expandNotificationShade(Any()))
@@ -3473,6 +3579,23 @@ class HomeScreenTest {
         )
         assertEquals(launcherApp("Firefox"), actions.single().app)
         compose.onNodeWithText("New private tab").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a shortcut pinned to home has a remove button, the others don't (#265)`() {
+        val firefox = launcherApp("Firefox")
+        val chat = AppShortcut(firefox, "chat", "Chat with Anna", pinned = true)
+        show(
+            favorites = favorites,
+            shortcuts = { AppShortcuts.Available(listOf(AppShortcut(firefox, "tab", "New tab"), chat)) },
+        )
+
+        openMenu("Firefox")
+        compose.onNodeWithContentDescription("Remove New tab from home").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Remove Chat with Anna from home").assertHasClickAction().performClick()
+
+        assertEquals(listOf<AppAction>(AppAction.RemoveShortcut(chat)), actions)
+        compose.onNodeWithText("New tab").assertDoesNotExist()
     }
 
     @Test

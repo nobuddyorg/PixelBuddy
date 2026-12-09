@@ -16,6 +16,7 @@ class CartridgeSettingsTest {
         Appearance(
             clockFormat = ClockFormat.TwentyFourHour,
             clockShadow = false,
+            nextAlarm = true,
             clockPosition = ClockPosition.Center,
             clockSize = SizeStep.Large,
             textSize = SizeStep.Small,

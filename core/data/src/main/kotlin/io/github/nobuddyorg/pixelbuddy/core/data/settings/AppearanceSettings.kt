@@ -26,6 +26,8 @@ data class Appearance(
     val clockFormat: ClockFormat = ClockFormat.System,
     /** 1-pixel drop shadow under the clock. */
     val clockShadow: Boolean = true,
+    /** The next alarm under the date, from 12 hours before it rings (#272); off until chosen. */
+    val nextAlarm: Boolean = false,
     /** Where the clock and the lines under it sit: left, centred or right. */
     val clockPosition: ClockPosition = ClockPosition.Start,
     val clockSize: SizeStep = SizeStep.Medium,

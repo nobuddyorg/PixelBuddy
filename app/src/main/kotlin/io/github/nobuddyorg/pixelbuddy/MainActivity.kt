@@ -1,6 +1,8 @@
 package io.github.nobuddyorg.pixelbuddy
 
+import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -23,9 +25,15 @@ class MainActivity : ComponentActivity() {
 
     private val homeApp = RoleHomeAppAccess(this)
 
+    // Home is laid out for a phone held upright: in landscape its header would leave the favorites a strip (#271). On
+    // large screens Android ignores the request anyway, so it is only made on phones; apps opened from home still turn.
+    @SuppressLint("SourceLockedOrientationActivity")
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdgeOnDark()
         super.onCreate(savedInstanceState)
+        if (resources.configuration.smallestScreenWidthDp < LARGE_SCREEN_DP) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
 
         // Back on home does nothing, like on any launcher. Opened like an app from the phone's app list while another
         // app is the home app, Back leaves like in any app (the Home button goes to that other one anyway).
@@ -156,6 +164,9 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        /** From this smallest width on, Android ignores orientation requests: tablets and unfolded foldables. */
+        private const val LARGE_SCREEN_DP = 600
+
         internal fun isHomeIntent(intent: Intent): Boolean =
             intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)
 

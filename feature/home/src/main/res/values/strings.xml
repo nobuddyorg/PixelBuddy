@@ -26,6 +26,12 @@
     <string name="home_event_all_day">Today: %1$s</string>
     <string name="home_event_all_day_tomorrow">Tomorrow: %1$s</string>
     <string name="home_event_untitled">(No title)</string>
+    <string name="home_app_archived">Archived</string>
+    <string name="home_app_suspended">Paused by the phone</string>
+    <string name="home_app_profile_paused">Work apps off</string>
+    <string name="home_app_new">New</string>
+    <string name="home_alarm">Alarm %1$s</string>
+    <string name="home_alarm_open">Open the alarms</string>
     <string name="home_event_open">Open in calendar</string>
     <string name="home_media_play">Play</string>
     <string name="home_media_pause">Pause</string>
@@ -38,6 +44,10 @@
     <!-- Marker after apps from the work profile. -->
     <string name="home_work_app">Work</string>
     <string name="home_work_app_description">%1$s, work profile</string>
+    <string name="home_clone_app">Clone</string>
+    <string name="home_clone_app_description">%1$s, clone</string>
+    <string name="home_other_profile_app">Profile</string>
+    <string name="home_other_profile_app_description">%1$s, other profile</string>
     <string name="home_open_alarms">Open alarms</string>
     <string name="home_open_calendar">Open calendar</string>
     <string name="home_open_battery">Open battery usage</string>
@@ -66,6 +76,7 @@
     <!-- Label of the long-press action on an app, announced by TalkBack. -->
     <string name="home_app_options">App options</string>
     <string name="home_menu_add_favorite">Add to favorites</string>
+    <string name="home_menu_remove_shortcut">Remove %1$s from home</string>
     <string name="home_menu_remove_favorite">Remove from favorites</string>
     <string name="home_menu_reorder">Reorder favorites</string>
     <string name="home_reorder_done">Done</string>
@@ -174,6 +185,7 @@
     <string name="home_menu_app_info">App info</string>
     <string name="home_menu_uninstall">Uninstall</string>
     <string name="home_menu_shortcuts_need_home">App shortcuts show here while PixelBuddy is the home app.</string>
+    <string name="home_app_hidden_unsearched">%1$s hidden. Show it again in the settings.</string>
     <string name="home_app_hidden">%1$s hidden. The search still finds it; show it again from there or in the settings.</string>
     <string name="home_action_failed">Not possible for %1$s</string>
     <!-- Alphabet rail, for TalkBack. -->
@@ -294,4 +306,8 @@
     <string name="home_day_no_access">Usage access is missing, so the sky can\'t see your day.</string>
     <string name="home_day_settings">Settings</string>
     <string name="home_day_close">Close</string>
+    <string name="home_pin_title">Add to home?</string>
+    <string name="home_pin_text">It shows in its app\'s menu and in the search. Remove it there with ✕.</string>
+    <string name="home_pin_add">Add</string>
+    <string name="home_pin_cancel">Cancel</string>
 </resources>

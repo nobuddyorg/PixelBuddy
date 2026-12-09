@@ -143,8 +143,13 @@ Turn it off for the install and back on afterwards, or install over USB as shown
 
 ### Updating
 
-Install the new release's APK the same way, over the old one; your settings stay. To get notified about new versions,
-sign in to GitHub and use *Watch → Custom → Releases* on this repository.
+Install the new release's APK the same way, over the old one; your settings stay. PixelBuddy has no updater of its
+own and never asks the internet for new versions.
+
+To hear about new versions without a GitHub account, use [Obtainium](https://github.com/ImranR98/Obtainium), an
+open-source app: add `https://github.com/nobuddyorg/PixelBuddy` as an app there. It checks this repository's releases,
+tells you about a new one and installs its APK over the old one; the signing key is the same, so your settings stay.
+With a GitHub account, *Watch → Custom → Releases* on this repository notifies you too.
 
 <details>
 <summary><b>Advanced: verify the download, install over USB, developer verification</b></summary>
@@ -208,10 +213,11 @@ The most important gestures:
 | "Notification access missing" below the date | Dots or music controls are on without Android's notification access: tap to allow it |
 | Play/pause, skip below the date | Controls the playing music or podcast (opt-in); paused, they go after 5 minutes |
 | Swipe the music controls aside | Hides them, the music plays on; they come back when something new plays (or switch them off and on) |
-| Tap the next event below the date | Opens it in the calendar (opt-in) |
+| Tap the next event below the date | Opens it in the calendar (opt-in); today's and tomorrow's events |
+| Tap the next alarm below the date | Opens the alarms; shown from 12 hours before it rings, set by any app (opt-in, Settings → Clock & typography) |
 | A widget with the favorites | Any app's widget, above or below them (Settings → Widget) |
 | Tap the clock / the date / the battery / the weather | Alarms / calendar / battery usage / refresh (or an app you choose) |
-| Long-press the clock / the weather / the next event / the music controls | Their settings page |
+| Long-press the clock / the weather / the next alarm / the next event / the music controls | Their settings page |
 | The last started app | Shown above or below the favorites with a coloured outline, rounded like the icons or square (opt-in, Settings → Clock & typography) |
 | Open an app with a pause | A few seconds to breathe, then ► Open or ◄ Cancel. Only when opened from PixelBuddy (also by a gesture, a shortcut or the notification in the app's menu), not from Android's notification shade (opt-in per app, Settings → Pause before opening) |
 | An app's icon losing its colour | Its daily time limit is being used: the colour drains a little with every minute, no bar, no numbers. Once the time is up the icon is grey and opening it from PixelBuddy asks "Open anyway?" first, or only greys it if you choose. A launcher can't stop an app opened elsewhere (opt-in, Settings → Time limits) |
@@ -289,6 +295,15 @@ what they play, so no controls show for them.
 agree, opens Android's page for it; home says so below the date while it's missing. On an APK from GitHub, Android 13
 or newer may call it a restricted setting too (see above). Apps in a work profile can't get a limit: Android keeps
 their use apart.
+
+**Work profile, clones, private space?** Apps from a work profile show with "Work" after their name, and app clones
+(Android 15 or newer) with "Clone". Android's private space isn't supported: PixelBuddy doesn't ask Android for it, so
+its apps don't show on home or in the search. Open them from the private space itself, through its notifications or
+Recents, or with a home app that supports it.
+
+**Can apps add shortcuts to home?** Yes, e.g. a browser's "Add to home screen" or a chat. PixelBuddy asks first; an
+added shortcut then shows in its app's long-press menu and in the search, and ✕ there removes it again. Shortcuts can't
+be favorites yet.
 
 **Will it drain my battery?** No. It runs nothing in the background; weather is only refreshed when the home screen
 opens. The optional moving sky only moves while you look at home, a few steps a second, and stands still in battery

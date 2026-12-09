@@ -114,6 +114,9 @@ internal fun WidgetPage(
             { onAction(SettingsAction.Navigate(SettingsPage.WidgetPicker)) },
         )
         if (widget.id == null) return@Column
+        if (label != null && ui.canSetUpAgain) {
+            TextButton(stringResource(R.string.widget_setup_again), { onAction(SettingsAction.SetUpWidgetAgain) })
+        }
         TextButton(stringResource(R.string.widget_remove), { onAction(SettingsAction.RemoveWidget) })
         if (label == null) return@Column
         ToggleRow(

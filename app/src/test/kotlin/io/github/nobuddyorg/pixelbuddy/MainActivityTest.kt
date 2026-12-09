@@ -3,6 +3,7 @@ package io.github.nobuddyorg.pixelbuddy
 import android.app.Application
 import android.app.role.RoleManager
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.FeatureInfo
 import android.content.pm.PackageManager
 import android.os.Process
@@ -13,6 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowRoleManager
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -36,6 +38,22 @@ class MainActivityTest {
 
         assertEquals(listOf(MainActivity::class.java.name), resolved.map { it.activityInfo.name })
         assertTrue(resolved.single().activityInfo.exported)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `home stays upright on a phone (#271)`() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, activity.requestedOrientation)
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h1280dp")
+    fun `home asks for no orientation on a large screen, where Android would ignore it (#271)`() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, activity.requestedOrientation)
     }
 
     @Test

@@ -45,26 +45,29 @@ class WidgetSlotTest {
     private val settings = MutableStateFlow(Settings())
     private val manager get() = AppWidgetManager.getInstance(compose.activity)
 
-    private fun info(configure: ComponentName? = null) =
-        AppWidgetProviderInfo().apply {
-            provider = ComponentName("org.example.notes", "org.example.notes.Widget")
-            this.configure = configure
-            minHeight = 200
-            ReflectionHelpers.setField(
-                this,
-                "providerInfo",
-                ActivityInfo().apply {
-                    packageName = "org.example.notes"
-                    name = "org.example.notes.Widget"
-                    nonLocalizedLabel = "Note"
-                    applicationInfo =
-                        ApplicationInfo().apply {
-                            packageName = "org.example.notes"
-                            uid = Process.myUid()
-                        }
-                },
-            )
-        }
+    private fun info(
+        configure: ComponentName? = null,
+        features: Int = 0,
+    ) = AppWidgetProviderInfo().apply {
+        provider = ComponentName("org.example.notes", "org.example.notes.Widget")
+        this.configure = configure
+        widgetFeatures = features
+        minHeight = 200
+        ReflectionHelpers.setField(
+            this,
+            "providerInfo",
+            ActivityInfo().apply {
+                packageName = "org.example.notes"
+                name = "org.example.notes.Widget"
+                nonLocalizedLabel = "Note"
+                applicationInfo =
+                    ApplicationInfo().apply {
+                        packageName = "org.example.notes"
+                        uid = Process.myUid()
+                    }
+            },
+        )
+    }
 
     private fun addFrom(
         provider: AppWidgetProviderInfo,
@@ -85,6 +88,12 @@ class WidgetSlotTest {
         compose.onNodeWithText("Widget").performScrollTo().performClick()
         compose.onNodeWithText("► Add a widget").performClick()
         compose.onNodeWithText("Note").performClick()
+    }
+
+    /** What the settings activity hands on from a setup started through the widget host (#269). */
+    private fun answerSetup(result: Int) {
+        WidgetSetupResults.deliver(result)
+        compose.waitForIdle()
     }
 
     private fun answer(result: Int): String? {
@@ -115,23 +124,48 @@ class WidgetSlotTest {
         compose.onNodeWithText("Note").assertIsDisplayed()
     }
 
+    private val setup = ComponentName("org.example.notes", "org.example.notes.Setup")
+
     @Test
     fun `a widget with a setup screen goes into the slot once it is set up`() {
-        addFrom(info(configure = ComponentName("org.example.notes", "org.example.notes.Setup")), allowed = true)
+        addFrom(info(configure = setup), allowed = true)
         assertNull(settings.value.widget.id)
 
-        assertEquals(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE, answer(Activity.RESULT_OK))
+        // Started through the widget host (#269): its answer comes from the activity.
+        answerSetup(Activity.RESULT_OK)
 
         assertNotNull(settings.value.widget.id)
     }
 
     @Test
     fun `a cancelled setup leaves the slot empty`() {
-        addFrom(info(configure = ComponentName("org.example.notes", "org.example.notes.Setup")), allowed = true)
+        addFrom(info(configure = setup), allowed = true)
 
-        assertEquals(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE, answer(Activity.RESULT_CANCELED))
+        answerSetup(Activity.RESULT_CANCELED)
 
         assertNull(settings.value.widget.id)
         compose.onNodeWithText("The widget's setup was cancelled, so it wasn't added.").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a widget that can be set up again offers it, and cancelling keeps the widget (#269)`() {
+        addFrom(info(configure = setup, features = AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE), allowed = true)
+        answerSetup(Activity.RESULT_OK)
+        val id = assertNotNull(settings.value.widget.id)
+
+        compose.onNodeWithText("► Set up again").performScrollTo().performClick()
+        answerSetup(Activity.RESULT_CANCELED)
+
+        assertEquals(id, settings.value.widget.id)
+        compose.onNodeWithText("Note").assertIsDisplayed()
+        compose.onNodeWithText("The widget's setup was cancelled, so it wasn't added.").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a widget that can't be set up again doesn't offer it (#269)`() {
+        addFrom(info(), allowed = true)
+
+        assertNotNull(settings.value.widget.id)
+        compose.onNodeWithText("► Set up again").assertDoesNotExist()
     }
 }

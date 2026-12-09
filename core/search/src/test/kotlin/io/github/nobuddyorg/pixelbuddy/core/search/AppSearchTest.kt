@@ -215,6 +215,53 @@ class AppSearchTest {
     }
 
     @Test
+    fun `letters outside the BMP are kept, and a highlight covers both of their units (#273)`() {
+        // Two CJK Extension B ideographs, two UTF-16 units each.
+        val label = "\uD840\uDC00\uD840\uDC01"
+        val match = AppSearch.match(label, label)
+        assertEquals(MatchKind.Exact, match?.kind)
+        assertEquals(listOf(0..3), match?.ranges)
+        val second = AppSearch.match("App $label", "\uD840\uDC01")
+        assertEquals(MatchKind.Contains, second?.kind)
+        assertEquals(listOf(6..7), second?.ranges)
+        // Mathematical script letters are letters too: "𝒜pp" folds to them, not to nothing.
+        assertEquals(MatchKind.Prefix, AppSearch.match("\uD835\uDC9C\uD835\uDC9Cpp", "\uD835\uDC9C")?.kind)
+        assertEquals(listOf(0..1), AppSearch.match("\uD835\uDC9C Bank", "\uD835\uDC9Cb")?.ranges?.take(1))
+    }
+
+    @Test
+    fun `with typos on, a query one typo away finds the app, after nothing matched otherwise (#273)`() {
+        fun typos(query: String) = AppSearch.search(apps, query, typos = true) { it }
+
+        val spotify = typos("spotfy").single()
+        assertEquals("Spotify", spotify.item)
+        assertEquals(MatchKind.Typo, spotify.match.kind)
+        assertEquals(listOf(0..6), spotify.match.ranges)
+        assertEquals(listOf("WhatsApp"), typos("whatsaap").map { it.item })
+        // Swapped letters, an extra letter, and a later word.
+        assertEquals(listOf("Calendar"), typos("claendar").map { it.item })
+        assertEquals(listOf("Firefox"), typos("firrefox").map { it.item })
+        assertEquals(listOf("Proton Mail"), typos("protn").map { it.item })
+        // A normal match leaves the typos out, three letters get none, and off by default.
+        assertEquals(listOf(MatchKind.Prefix), typos("spot").map { it.match.kind })
+        assertEquals(listOf("Maps"), typos("mapz").map { it.item })
+        assertEquals(emptyList(), typos("mqp").map { it.item })
+        assertEquals(emptyList(), search("spotfy"))
+    }
+
+    @Test
+    fun `one typo apart counts one wrong, missing, extra or swapped letter`() {
+        assertEquals(true, oneTypoApart("spotify", "spotfy"))
+        assertEquals(true, oneTypoApart("spotfy", "spotify"))
+        assertEquals(true, oneTypoApart("maps", "mpas"))
+        assertEquals(true, oneTypoApart("maps", "mops"))
+        assertEquals(true, oneTypoApart("maps", "maps"))
+        assertEquals(false, oneTypoApart("maps", "mpsa"))
+        assertEquals(false, oneTypoApart("maps", "ma"))
+        assertEquals(false, oneTypoApart("maps", "mxpz"))
+    }
+
+    @Test
     fun `labels without letters or digits match nothing`() {
         assertNull(AppSearch.match("✈️", "a"))
         assertEquals(MatchKind.Exact, AppSearch.match("✈️ Flights", "flights")?.kind)

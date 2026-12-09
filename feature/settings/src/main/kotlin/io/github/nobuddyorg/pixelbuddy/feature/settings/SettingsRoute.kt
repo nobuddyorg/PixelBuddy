@@ -920,6 +920,10 @@ fun SettingsRoute(
                         widgetSlot?.add(action.provider)
                     }
 
+                    SettingsAction.SetUpWidgetAgain -> {
+                        widgetSlot?.setUpAgain()
+                    }
+
                     SettingsAction.RemoveWidget -> {
                         widgetSlot?.remove()
                     }

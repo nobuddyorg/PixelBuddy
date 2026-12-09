@@ -93,10 +93,12 @@ import androidx.compose.ui.unit.roundToIntRect
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcuts
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppState
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.ListItem
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.Profile
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.of
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
@@ -120,6 +122,7 @@ import io.github.nobuddyorg.pixelbuddy.core.search.AppSearch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
+import java.time.Instant
 
 /** Which of home's views shows (#254); Home (a new resetKey) and Back go to [Favorites]. */
 internal enum class HomeView {
@@ -718,7 +721,8 @@ fun HomeScreen(
         if (searching || pulling) {
             SearchPanel(
                 apps = home.apps,
-                hidden = home.hidden,
+                // Kept out while the switch is off (#274); a gesture still opens a hidden app, see above.
+                hidden = if (gestures.searchHidden) home.hidden else emptyList(),
                 mostUsed = mostUsed,
                 moreResults = { query -> groupHits(query) + moreResults(query) },
                 // A group opens in the list of all apps instead (#91).
@@ -1334,18 +1338,32 @@ private fun AppRow(
 ) {
     // Where the icon is, so the app can open out of it.
     var iconBounds by remember { mutableStateOf<IntRect?>(null) }
-    val workLabel = stringResource(R.string.home_work_app)
+    val profileLabel =
+        when (app.profile) {
+            Profile.Main -> null
+            Profile.Work -> stringResource(R.string.home_work_app)
+            Profile.Clone -> stringResource(R.string.home_clone_app)
+            Profile.Other -> stringResource(R.string.home_other_profile_app)
+        }
     val hiddenLabel = stringResource(R.string.home_hidden_app)
     val pausedLabel = stringResource(R.string.home_focus_paused)
     val optionsLabel = stringResource(R.string.home_app_options)
+    // Not usable right now (#270): greyed like a paused one, with its own word, which TalkBack reads too.
+    val stateLabel =
+        when (app.state) {
+            AppState.Normal -> null
+            AppState.Archived -> stringResource(R.string.home_app_archived)
+            AppState.Suspended -> stringResource(R.string.home_app_suspended)
+            AppState.ProfilePaused -> stringResource(R.string.home_app_profile_paused)
+        }
+    val newLabel = stringResource(R.string.home_app_new).takeIf { app.newUntil?.let { Instant.now() < it } == true }
+    val greyed = paused || stateLabel != null
     val profileName =
-        if (app.isMainProfile) {
-            app.label
-        } else {
-            stringResource(
-                R.string.home_work_app_description,
-                app.label,
-            )
+        when (app.profile) {
+            Profile.Main -> app.label
+            Profile.Work -> stringResource(R.string.home_work_app_description, app.label)
+            Profile.Clone -> stringResource(R.string.home_clone_app_description, app.label)
+            Profile.Other -> stringResource(R.string.home_other_profile_app_description, app.label)
         }
     val name = if (paused) stringResource(R.string.home_focus_paused_app, profileName) else profileName
     // The dot is only drawn; TalkBack says it with the name, e.g. "Firefox, 2 notifications".
@@ -1357,7 +1375,8 @@ private fun AppRow(
         }
     // The description replaces the row's text for TalkBack, so it says the badges too (#154): "Hidden", "Last used"
     // or the group of a search result.
-    val description = listOfNotNull(withDots, hiddenLabel.takeIf { hidden }, note).joinToString(", ")
+    val description =
+        listOfNotNull(withDots, stateLabel, newLabel, hiddenLabel.takeIf { hidden }, note).joinToString(", ")
     // So is the fading icon: TalkBack says how much time is left, e.g. "8 min of 30 min left today" (#97).
     val limitText = limit?.let { limitDescription(it) }
     Row(
@@ -1395,11 +1414,11 @@ private fun AppRow(
                 .onGloballyPositioned { iconBounds = it.boundsInWindow().roundToIntRect() }
                 .then(if (outline != null) Modifier.pixelOutline(outline, roundOutline) else Modifier)
                 // Inside the outline: that still marks the last app (#93).
-                .then(if (paused) Modifier.pausedLook() else Modifier),
+                .then(if (greyed) Modifier.pausedLook() else Modifier),
         ) {
             // Only the icon fades as its time goes (#97); the outline and the dot keep their colours. A paused one is
             // grey already (#95): once is enough.
-            Box(if (limit != null && !paused && IconFade.fades(limit)) Modifier.fadedBy(limit) else Modifier) { icon() }
+            Box(if (limit != null && !greyed && IconFade.fades(limit)) Modifier.fadedBy(limit) else Modifier) { icon() }
             // On the icon's top-right corner (#92), inside the last app's outline if it has one (#93): that frame
             // is 2 dp further out, so the dot sits in its corner. A rounded one curves away there: the dot sits on
             // the curve instead, 2 dp further out (#112). Still within the row's padding.
@@ -1413,20 +1432,20 @@ private fun AppRow(
                 name =
                     buildAnnotatedString {
                         append(app.label)
-                        if (paused) addStyle(SpanStyle(color = PixelBuddyTheme.style.textMuted), 0, length)
+                        if (greyed) addStyle(SpanStyle(color = PixelBuddyTheme.style.textMuted), 0, length)
                         highlight.forEach { addStyle(matched, it.first, it.last + 1) }
                     },
                 badges =
                     buildAnnotatedString {
-                        if (!app.isMainProfile) {
-                            withStyle(badge) { append("  $workLabel") }
-                        }
+                        profileLabel?.let { withStyle(badge) { append("  $it") } }
                         if (hidden) {
                             withStyle(badge) { append("  $hiddenLabel") }
                         }
                         if (paused) {
                             withStyle(badge) { append("  $pausedLabel") }
                         }
+                        stateLabel?.let { withStyle(badge) { append("  $it") } }
+                        newLabel?.let { withStyle(badge) { append("  $it") } }
                         note?.let { withStyle(badge.copy(color = outline ?: badge.color)) { append("  $it") } }
                     },
                 modifier = Modifier.weight(1f, fill = false),

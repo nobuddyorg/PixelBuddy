@@ -254,6 +254,8 @@ data class WidgetUi(
     val providers: List<WidgetProvider> = emptyList(),
     /** Why the last widget couldn't be added, if it couldn't. */
     val message: Int? = null,
+    /** The placed widget has a setup that can run again (#269). */
+    val canSetUpAgain: Boolean = false,
 )
 
 /** Something the user did in the settings. */
@@ -470,6 +472,9 @@ sealed interface SettingsAction {
     ) : SettingsAction
 
     data object RemoveWidget : SettingsAction
+
+    /** The placed widget's own setup, again (#269). */
+    data object SetUpWidgetAgain : SettingsAction
 
     /** Opens the editor for one app's own icon. */
     data class EditAppIcon(
