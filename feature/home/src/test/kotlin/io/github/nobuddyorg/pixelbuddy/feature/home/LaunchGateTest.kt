@@ -7,6 +7,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.focus.RunningFocus
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusBehavior
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LimitAction
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.LimitState
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Duration
@@ -16,8 +17,8 @@ import kotlin.test.assertEquals
 /** The launch gate (#178): focus first, then the time limit, then the pause; one question is enough. */
 @RunWith(AndroidJUnit4::class)
 class LaunchGateTest {
-    private val signal = app("Signal")
-    private val teams = app("Teams", work = true)
+    private val signal = launcherApp("Signal")
+    private val teams = launcherApp("Teams", work = true)
     private val end = Instant.parse("2026-11-30T11:00:00Z")
     private val focus = RunningFocus(Instant.parse("2026-11-30T10:00:00Z"), end)
     private val upToday = LimitState(used = Duration.ofMinutes(31), limit = Duration.ofMinutes(30))

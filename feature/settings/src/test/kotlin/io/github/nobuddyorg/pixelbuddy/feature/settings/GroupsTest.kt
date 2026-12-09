@@ -3,6 +3,7 @@ package io.github.nobuddyorg.pixelbuddy.feature.settings
 import android.content.ComponentName
 import android.os.Process
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -38,6 +40,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReportStore
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
+import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -48,20 +52,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
-
-private fun launcherApp(
-    label: String,
-    work: Boolean = false,
-): LauncherApp {
-    val pkg = "pkg." + label.lowercase()
-    return LauncherApp(
-        key = AppKey(pkg, "$pkg.Main", if (work) 10 else 0),
-        label = label,
-        component = ComponentName(pkg, "$pkg.Main"),
-        user = Process.myUserHandle(),
-        isMainProfile = !work,
-    )
-}
+import kotlin.test.assertTrue
 
 /** Settings → App groups (#91). */
 @RunWith(AndroidJUnit4::class)
@@ -95,7 +86,8 @@ class GroupsTest {
         editGroupOf: String? = null,
         newGroupWith: String? = null,
         apps: List<LauncherApp> = listOf(chess, maps, signal, teams),
-    ) = compose.setContent {
+        setContent: (@Composable () -> Unit) -> Unit = compose::setContent,
+    ) = setContent {
         SettingsRoute(
             store = CrashReportStore(folder.root),
             appVersion = "1.2.3",
@@ -261,6 +253,53 @@ class GroupsTest {
         assertEquals(listOf("games"), groups.groups.map { it.id })
         compose.onNodeWithText("Your groups".uppercase()).assertIsDisplayed()
         compose.onNodeWithText("Chats").assertDoesNotExist()
+    }
+
+    // Across a configuration change (#250).
+
+    @Test
+    fun `a group's editor, the name typed in it and its delete question survive a rotation (#250)`() {
+        groups(chats, games)
+        val restoration = StateRestorationTester(compose)
+        showRoute(setContent = restoration::setContent)
+        open("App groups")
+        open("Spiele")
+        nameField().performTextReplacement("Games")
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithText("Edit group").assertIsDisplayed()
+        assertName("Games")
+        open("► Delete group")
+        restoration.emulateSavedInstanceStateRestore()
+        // The question names the group as stored: the typed name is stored when the editor is left.
+        compose.onNodeWithText("Delete Spiele?").assertIsDisplayed()
+        compose.onNodeWithText("► Keep").performClick()
+        assertEquals(2, groups.groups.size)
+    }
+
+    @Test
+    fun `the order of a group's apps stays as it was when the page opened, also across a rotation (#250)`() {
+        groups(games)
+        val restoration = StateRestorationTester(compose)
+        showRoute(setContent = restoration::setContent)
+        open("App groups")
+        open("Spiele")
+        open("► Add or remove apps")
+
+        fun top(label: String) =
+            compose
+                .onNodeWithText(label)
+                .fetchSemanticsNode()
+                .boundsInRoot.top
+
+        // Chess is in the group, so first; then the others A to Z. Signal switched on keeps its place.
+        compose.onNodeWithText("Signal").performClick()
+        restoration.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithText("Signal").assertIsOn()
+        assertTrue(top("Chess") < top("Maps"))
+        assertTrue(top("Maps") < top("Signal"))
     }
 
     @Test
@@ -458,9 +497,23 @@ class GroupsTest {
         showRoute()
         open("App groups")
         compose.onRoot().captureRoboImage("SettingsScreen_groups.png")
+    }
 
+    @Test
+    fun `screenshot a group's editor`() {
+        groups(chats, games, AppGroup("empty", "Arbeit", GroupIcon.Work))
+        showRoute()
+        open("App groups")
         open("Chats")
         compose.onRoot().captureRoboImage("SettingsScreen_group_editor.png")
+    }
+
+    @Test
+    fun `screenshot deleting a group`() {
+        groups(chats, games, AppGroup("empty", "Arbeit", GroupIcon.Work))
+        showRoute()
+        open("App groups")
+        open("Chats")
         open("► Delete group")
         compose.onRoot().captureRoboImage("SettingsScreen_group_delete.png")
     }

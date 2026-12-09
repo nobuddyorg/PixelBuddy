@@ -135,11 +135,13 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyTime
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyWeather
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.petPixel
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import io.github.nobuddyorg.pixelbuddy.core.testing.S24
+import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import io.github.nobuddyorg.pixelbuddy.core.weather.HttpGet
 import io.github.nobuddyorg.pixelbuddy.core.weather.OpenMeteoClient
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherCache
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherRepository
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -169,46 +171,29 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Galaxy S24: 1080 × 2340 px at 2.625 density. */
-private const val S24 = "w411dp-h891dp-420dpi"
-
 /** The default outline of the last started app (#93), as in the settings. */
 private val OutlineRed = Color(0xFFFF4D5E)
-
-internal fun app(
-    label: String,
-    work: Boolean = false,
-): LauncherApp {
-    val pkg = "pkg." + label.filter(Char::isLetter).lowercase()
-    return LauncherApp(
-        key = AppKey(pkg, "$pkg.Main", if (work) 10 else 0),
-        label = label,
-        component = ComponentName(pkg, "$pkg.Main"),
-        user = Process.myUserHandle(),
-        isMainProfile = !work,
-    )
-}
 
 /** Enough apps for the list of all apps to scroll: four per letter. */
 private val manyApps: List<AppListEntry> =
     AppSorter(Locale.GERMANY).sort(
         ('A'..'Z').flatMap { letter ->
-            listOf("a", "b", "c", "d").map { app("$letter app $it") }
+            listOf("a", "b", "c", "d").map { launcherApp("$letter app $it") }
         },
     )
 
 private val sampleApps: List<AppListEntry> =
     AppSorter(Locale.GERMANY).sort(
         listOf(
-            app("Firefox"),
-            app("Signal"),
-            app("Spotify"),
-            app("Proton Mail"),
-            app("Maps"),
-            app("Ärzte"),
-            app("Telefon"),
-            app("Teams", work = true),
-            app("1Password"),
+            launcherApp("Firefox"),
+            launcherApp("Signal"),
+            launcherApp("Spotify"),
+            launcherApp("Proton Mail"),
+            launcherApp("Maps"),
+            launcherApp("Ärzte"),
+            launcherApp("Telefon"),
+            launcherApp("Teams", work = true),
+            launcherApp("1Password"),
         ),
     )
 
@@ -305,6 +290,8 @@ class HomeScreenTest {
         roundCorners: Boolean = false,
         /** Where home goes: the rule, or a [StateRestorationTester] to recreate it (#233). */
         setContent: (@Composable () -> Unit) -> Unit = compose::setContent,
+        /** The real clock, date and battery above the favorites; most pictures leave them out (#247). */
+        withHeader: Boolean = false,
     ) = setContent {
         val view = LocalView.current
         SideEffect { composeView = view }
@@ -324,13 +311,17 @@ class HomeScreenTest {
                     onMissingApp = onMissingApp,
                     header = {
                         Column {
-                            HomeHeader(
-                                LocalDateTime.of(2026, 11, 6, 21, 45),
-                                true,
-                                BatteryState(58, charging = false),
-                                {},
-                                {},
-                            )
+                            // Only where a test is about the header in home's layout (#247): HomeHeaderTest has its
+                            // own pictures, and a change to it shouldn't change every picture of home.
+                            if (withHeader) {
+                                HomeHeader(
+                                    LocalDateTime.of(2026, 11, 6, 21, 45),
+                                    true,
+                                    BatteryState(58, charging = false),
+                                    {},
+                                    {},
+                                )
+                            }
                             nowPlaying?.let { MediaRow(it, null, onMedia, onHideMedia) }
                         }
                     },
@@ -391,8 +382,8 @@ class HomeScreenTest {
         key: String = "$app/$title",
     ) = AppNotification(
         key = key,
-        packageName = app(app).component.packageName,
-        user = app(app).user,
+        packageName = launcherApp(app).component.packageName,
+        user = launcherApp(app).user,
         title = title,
         text = text,
         postedAt = 0,
@@ -804,7 +795,8 @@ class HomeScreenTest {
     @Test
     fun `sideways swipes count only on the favorites`() {
         val opened = mutableListOf<String>()
-        show(favorites = favorites, onAppClick = { opened += it.label }, gestures = sidewaysToMaps)
+        // The swipe below runs over the header, so it has to be there.
+        show(withHeader = true, favorites = favorites, onAppClick = { opened += it.label }, gestures = sidewaysToMaps)
         tapRail("M")
         backButton().assertIsDisplayed()
 
@@ -818,19 +810,21 @@ class HomeScreenTest {
 
     @Test
     fun `the route opens a gesture's app, or says it is gone`() {
-        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
         runBlocking {
             settings.update {
                 it.copy(
-                    favorites = listOf(app("Maps").key),
+                    favorites = listOf(launcherApp("Maps").key),
                     gestures =
                         Gestures(searchButton = false)
-                            .with(Gesture.DoubleTap, GestureAction.App, app("Maps").key)
-                            .with(Gesture.SwipeLeft, GestureAction.App, app("Gone").key),
+                            .with(Gesture.DoubleTap, GestureAction.App, launcherApp("Maps").key)
+                            .with(Gesture.SwipeLeft, GestureAction.App, launcherApp("Gone").key),
                 )
             }
         }
-        compose.setContent { HomeRoute(AppRepository(FailingSource, settings), settings, icons, onOpenSettings = {}) }
+        compose.setContent {
+            HomeRoute(AppRepository(FailingSource, settings, dispatcher = TestIo), settings, icons, onOpenSettings = {})
+        }
         // Maps is there and the gestures are read: the swipe up opens the search, so "▲ Search" goes.
         compose.waitUntil { compose.onAllNodesWithContentDescription("Maps").fetchSemanticsNodes().isNotEmpty() }
         compose.waitUntil { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isEmpty() }
@@ -859,12 +853,21 @@ class HomeScreenTest {
         compose.onNodeWithContentDescription("Maps").assertIsDisplayed()
         backButton().assertDoesNotExist()
         searchButton().assertDoesNotExist()
-        compose.onRoot().captureRoboImage("HomeScreen_no_search_button_list.png")
         Espresso.pressBack()
         assertEquals(favorites.map { it.label }, appRowLabels())
 
         compose.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.4f) }
         searchField().assertIsFocused()
+    }
+
+    // One picture per test (#247): the list of all apps without the search button.
+    @Test
+    fun `screenshot the list of all apps without the search button`() {
+        show(favorites = favorites, gestures = Gestures(searchButton = false))
+
+        tapRail("M")
+        compose.onNodeWithContentDescription("Maps").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("HomeScreen_no_search_button_list.png")
     }
 
     @Test
@@ -898,8 +901,8 @@ class HomeScreenTest {
     fun closeSettings() = storeJob.cancel()
 
     private fun showRoute(source: AppSource = FailingSource): SettingsRepository {
-        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
-        val repository = AppRepository(source, settings)
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
+        val repository = AppRepository(source, settings, dispatcher = TestIo)
         compose.setContent { HomeRoute(repository, settings, icons, onOpenSettings = {}) }
         compose.waitUntil { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
         openSearch()
@@ -913,7 +916,7 @@ class HomeScreenTest {
                 calls.incrementAndGet()
                 """{"current":{"temperature_2m":4.4,"weather_code":3,"is_day":1}}"""
             }
-        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
         val berlin = WeatherPlace("Berlin", latitude = 52.52, longitude = 13.41)
         runBlocking {
             settings.updateWeather { it.copy(enabled = enabled, place = berlin, unit = TemperatureUnit.Celsius) }
@@ -924,9 +927,11 @@ class HomeScreenTest {
                 OpenMeteoClient(http),
                 WeatherCache(File(folder.root, "w.json")),
                 { null },
+                io = TestIo,
             )
         compose.setContent {
-            HomeRoute(AppRepository(WorkingSource, settings), settings, icons, onOpenSettings = {}, weather = weather)
+            HomeRoute(AppRepository(WorkingSource, settings, dispatcher = TestIo), settings, icons, onOpenSettings = {
+            }, weather = weather)
         }
         compose.waitUntil {
             hasApp(
@@ -952,8 +957,7 @@ class HomeScreenTest {
     fun `weather off shows nothing and sends nothing`() {
         val calls = showWeather(enabled = false)
 
-        compose.waitForIdle()
-        Thread.sleep(200)
+        // The weather and its store run on the test's thread (#248): once idle, a fetch would have happened.
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Cloudy, 4 °C").assertDoesNotExist()
         assertEquals(0, calls.get())
@@ -1006,8 +1010,10 @@ class HomeScreenTest {
     @Test
     fun `a tapped app opens out of its icon, Enter in the search without one`() {
         val source = RecordingSource()
-        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
-        compose.setContent { HomeRoute(AppRepository(source, settings), settings, icons, onOpenSettings = {}) }
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
+        compose.setContent {
+            HomeRoute(AppRepository(source, settings, dispatcher = TestIo), settings, icons, onOpenSettings = {})
+        }
         compose.waitUntil { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
         openSearch()
 
@@ -1224,7 +1230,7 @@ class HomeScreenTest {
         contacts: FakeContacts = FakeContacts(),
         opened: MutableList<String> = mutableListOf(),
     ) {
-        val tab = AppShortcut(app("Firefox"), "tab", "New tab")
+        val tab = AppShortcut(launcherApp("Firefox"), "tab", "New tab")
         compose.setContent {
             HomeScreen(
                 home = HomeApps(favorites, sampleApps),
@@ -1254,6 +1260,16 @@ class HomeScreenTest {
         openSearch()
     }
 
+    // One picture per test (#247): settings pages in the search.
+    @Test
+    fun `screenshot settings pages in the search`() {
+        showWithSources(opened = mutableListOf())
+
+        searchField().performTextInput("wlan")
+        compose.onNodeWithText("SETTINGS").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("HomeScreen_search_settings.png")
+    }
+
     @Test
     fun `the search finds shortcuts, contacts and settings pages under their headings`() {
         val opened = mutableListOf<String>()
@@ -1275,7 +1291,6 @@ class HomeScreenTest {
         openSearch()
         searchField().performTextInput("wlan")
         compose.onNodeWithText("SETTINGS").assertIsDisplayed()
-        compose.onRoot().captureRoboImage("HomeScreen_search_settings.png")
         // No app matches: Enter opens the first other result.
         searchField().performImeAction()
         assertEquals(listOf("open.Anna Berg", Settings.ACTION_WIFI_SETTINGS), opened)
@@ -1357,7 +1372,8 @@ class HomeScreenTest {
 
     // The most used apps while nothing is typed.
 
-    private val mostUsed = listOf(app("Spotify"), app("Signal"), app("Teams", work = true), app("Maps"))
+    private val mostUsed =
+        listOf(launcherApp("Spotify"), launcherApp("Signal"), launcherApp("Teams", work = true), launcherApp("Maps"))
 
     @Test
     fun `without a query the search shows the most used apps under their heading, not every app`() {
@@ -1557,7 +1573,7 @@ class HomeScreenTest {
 
     @Test
     fun `after Home the rail's letter still follows the list of all apps (#149)`() {
-        show(favorites = favorites)
+        show(withHeader = true, favorites = favorites)
         tapRail("S")
         railState("S")
         resetKey++
@@ -1887,7 +1903,7 @@ class HomeScreenTest {
 
     @Test
     fun `below the clock each rail size shows letters of a size of its own`() {
-        show(favorites = favorites)
+        show(withHeader = true, favorites = favorites)
         val density = compose.density.density
 
         val caps =
@@ -1910,7 +1926,7 @@ class HomeScreenTest {
     @Test
     @Config(qualifiers = "w891dp-h411dp-420dpi")
     fun `held sideways the letters keep a readable size and move closer together`() {
-        show(favorites = favorites)
+        show(withHeader = true, favorites = favorites)
         val density = compose.density.density
         val rail = railBounds()
         val clock = compose.onNodeWithContentDescription("21:45").fetchSemanticsNode().boundsInRoot
@@ -1926,7 +1942,7 @@ class HomeScreenTest {
     @Test
     @Config(qualifiers = "w320dp-h693dp-560dpi")
     fun `the largest letters fit a small screen with the largest display size, lower, closer together and smaller`() {
-        show(favorites = favorites, railLetterSp = RailSize.ExtraLarge.sp)
+        show(withHeader = true, favorites = favorites, railLetterSp = RailSize.ExtraLarge.sp)
         val density = compose.density.density
         val rail = railBounds()
         val clock = compose.onNodeWithContentDescription("21:45").fetchSemanticsNode().boundsInRoot
@@ -1984,7 +2000,9 @@ class HomeScreenTest {
 
         // An app with B comes, 1Password goes: B shows, # doesn't; S stays selected.
         apps =
-            AppSorter(Locale.GERMANY).sort(sampleApps.map { it.app }.filter { it.label != "1Password" } + app("Bahn"))
+            AppSorter(
+                Locale.GERMANY,
+            ).sort(sampleApps.map { it.app }.filter { it.label != "1Password" } + launcherApp("Bahn"))
         compose.waitForIdle()
 
         assertEquals(listOf("Favorites") + "ABFMPST".map { "Apps with $it" }, railActions())
@@ -2206,7 +2224,7 @@ class HomeScreenTest {
     @Test
     fun `the last started app shows above or below the favorites, unless it is one`() {
         var onTop by mutableStateOf(true)
-        var last by mutableStateOf(app("Spotify"))
+        var last by mutableStateOf(launcherApp("Spotify"))
         compose.setContent {
             HomeScreen(
                 home = HomeApps(favorites, sampleApps),
@@ -2231,9 +2249,9 @@ class HomeScreenTest {
         // It can become a favorite from its menu.
         openMenu("Spotify, Last used")
         compose.onNodeWithText("Add to favorites", substring = true).performClick()
-        assertEquals(listOf<AppAction>(AppAction.AddFavorite(app("Spotify"))), actions)
+        assertEquals(listOf<AppAction>(AppAction.AddFavorite(launcherApp("Spotify"))), actions)
 
-        last = app("Maps")
+        last = launcherApp("Maps")
         compose.waitForIdle()
         assertEquals(listOf("Signal", "Firefox", "Maps"), appRowLabels())
     }
@@ -2290,7 +2308,7 @@ class HomeScreenTest {
 
     @Test
     fun `screenshot last used outline off`() {
-        showLastApp(app("Spotify"), outline = null)
+        showLastApp(launcherApp("Spotify"), outline = null)
 
         compose.onNode(hasText("Spotify") and hasText("Last used", substring = true)).assertIsDisplayed()
         assertNotEquals(OutlineRed, colourLeftOfIcon("Spotify, Last used"))
@@ -2299,7 +2317,7 @@ class HomeScreenTest {
 
     @Test
     fun `a favorite started last gets the outline, without a row of its own`() {
-        showLastApp(app("Firefox"), outline = OutlineRed)
+        showLastApp(launcherApp("Firefox"), outline = OutlineRed)
 
         assertEquals(favorites.map { it.label }, appRowLabels())
         compose.onNodeWithText("Last used", substring = true).assertDoesNotExist()
@@ -2312,7 +2330,7 @@ class HomeScreenTest {
     fun `the outline's corners are rounded like the icon, or square`() {
         // Its top left corner, a line in from the frame's outer corner (2 dp line, 2 dp gap).
         val corner = with(compose.density) { -3.dp.toPx() }
-        showLastApp(app("Firefox"), outline = OutlineRed)
+        showLastApp(launcherApp("Firefox"), outline = OutlineRed)
 
         // Rounded by default, around the plate's corners (#112): nothing in the outer corner, the frame further in.
         assertNotEquals(OutlineRed, colourAtIcon("Firefox", corner, corner))
@@ -2326,7 +2344,7 @@ class HomeScreenTest {
 
     @Test
     fun `the outline also marks a favorite shown as an icon only`() {
-        showLastApp(app("Firefox"), outline = OutlineRed, favoriteLabels = false)
+        showLastApp(launcherApp("Firefox"), outline = OutlineRed, favoriteLabels = false)
 
         compose.onNodeWithText("Firefox").assertDoesNotExist()
         assertEquals(OutlineRed, colourLeftOfIcon("Firefox"))
@@ -2334,7 +2352,7 @@ class HomeScreenTest {
 
     @Test
     fun `only the favorites and the last app's own row are outlined, not the search or the list of all apps`() {
-        showLastApp(app("Firefox"), outline = OutlineRed)
+        showLastApp(launcherApp("Firefox"), outline = OutlineRed)
 
         tapRail("F")
         assertNotEquals(OutlineRed, colourLeftOfIcon("Firefox"))
@@ -2348,11 +2366,11 @@ class HomeScreenTest {
     private val longApps =
         AppSorter(Locale.GERMANY).sort(
             listOf(
-                app("Proton Authenticator"),
-                app("Microsoft Authenticator"),
-                app("Bundesagentur für Arbeit Jobsuche"),
-                app("Unternehmensportal Verwaltung", work = true),
-                app("Signal"),
+                launcherApp("Proton Authenticator"),
+                launcherApp("Microsoft Authenticator"),
+                launcherApp("Bundesagentur für Arbeit Jobsuche"),
+                launcherApp("Unternehmensportal Verwaltung", work = true),
+                launcherApp("Signal"),
             ),
         )
 
@@ -2390,14 +2408,21 @@ class HomeScreenTest {
             HomeScreen(
                 home =
                     HomeApps(
-                        listOf(app("Proton Authenticator"), app("Unternehmensportal Verwaltung", work = true)),
+                        listOf(
+                            launcherApp("Proton Authenticator"),
+                            launcherApp("Unternehmensportal Verwaltung", work = true),
+                        ),
                         longApps,
                     ),
                 onAppClick = { _, _ -> },
                 onAppAction = {},
                 onOpenSettings = {},
                 icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
-                marks = AppMarks(lastApp = app("Bundesagentur für Arbeit Jobsuche"), lastAppOutline = OutlineRed),
+                marks =
+                    AppMarks(
+                        lastApp = launcherApp("Bundesagentur für Arbeit Jobsuche"),
+                        lastAppOutline = OutlineRed,
+                    ),
             )
         }
 
@@ -2415,8 +2440,8 @@ class HomeScreenTest {
 
     @Test
     fun `while reordering the favorites a long name ends in an ellipsis too`() {
-        val long = app("Bundesagentur für Arbeit Jobsuche")
-        show(apps = longApps, favorites = listOf(long, app("Signal")))
+        val long = launcherApp("Bundesagentur für Arbeit Jobsuche")
+        show(apps = longApps, favorites = listOf(long, launcherApp("Signal")))
 
         openMenu(long.label)
         compose.onNodeWithText("Reorder favorites", substring = true).performClick()
@@ -2682,7 +2707,7 @@ class HomeScreenTest {
             repeat(10) { moveBy(Offset(0f, 22f)) }
             up()
         }
-        assertEquals(listOf<AppAction>(AppAction.MoveFavorite(app("Signal"), 1)), actions)
+        assertEquals(listOf<AppAction>(AppAction.MoveFavorite(launcherApp("Signal"), 1)), actions)
 
         compose.onNodeWithText("► DONE").performClick()
         searchButton().assertIsDisplayed()
@@ -2772,7 +2797,10 @@ class HomeScreenTest {
         perform("Move down")
 
         assertEquals(
-            listOf<AppAction>(AppAction.MoveFavorite(app("Firefox"), -1), AppAction.MoveFavorite(app("Firefox"), 1)),
+            listOf<AppAction>(
+                AppAction.MoveFavorite(launcherApp("Firefox"), -1),
+                AppAction.MoveFavorite(launcherApp("Firefox"), 1),
+            ),
             actions,
         )
         // The first one can't move up.
@@ -2797,7 +2825,7 @@ class HomeScreenTest {
 
     @Test
     fun `scrolling down a long list of favorites doesn't open the search on the way`() {
-        val many = (0 until 40).map { app("App " + ('A' + it / 26) + ('A' + it % 26)) }
+        val many = (0 until 40).map { launcherApp("App " + ('A' + it / 26) + ('A' + it % 26)) }
         show(apps = many.map { AppListEntry(it, "A") }, favorites = many)
 
         // One long swipe up: it scrolls to the end of the list and keeps going, and flicks off.
@@ -3014,7 +3042,7 @@ class HomeScreenTest {
         compose.onNodeWithText("Uninstall", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Add to favorites", substring = true).performClick()
 
-        assertEquals(listOf<AppAction>(AppAction.AddFavorite(app("Signal"))), actions)
+        assertEquals(listOf<AppAction>(AppAction.AddFavorite(launcherApp("Signal"))), actions)
         compose.onNodeWithText("Add to favorites", substring = true).assertDoesNotExist()
     }
 
@@ -3025,7 +3053,7 @@ class HomeScreenTest {
         compose.onNodeWithContentDescription("Signal").performTouchInput { longClick() }
         compose.onNodeWithText("Edit icon", substring = true).performClick()
 
-        assertEquals(listOf<AppAction>(AppAction.EditIcon(app("Signal"))), actions)
+        assertEquals(listOf<AppAction>(AppAction.EditIcon(launcherApp("Signal"))), actions)
     }
 
     @Test
@@ -3037,7 +3065,7 @@ class HomeScreenTest {
         compose.onNodeWithContentDescription("Maps").performSemanticsAction(SemanticsActions.OnLongClick)
         compose.onNodeWithText("Hide", substring = true).performClick()
 
-        assertEquals(listOf(AppAction.AppInfo(app("Maps")), AppAction.Hide(app("Maps"))), actions)
+        assertEquals(listOf(AppAction.AppInfo(launcherApp("Maps")), AppAction.Hide(launcherApp("Maps"))), actions)
     }
 
     @Test
@@ -3055,9 +3083,9 @@ class HomeScreenTest {
 
         assertEquals(
             listOf(
-                AppAction.MoveFavorite(app("Signal"), 1),
-                AppAction.MoveFavorite(app("Maps"), -1),
-                AppAction.RemoveFavorite(app("Firefox")),
+                AppAction.MoveFavorite(launcherApp("Signal"), 1),
+                AppAction.MoveFavorite(launcherApp("Maps"), -1),
+                AppAction.RemoveFavorite(launcherApp("Firefox")),
             ),
             actions,
         )
@@ -3065,7 +3093,7 @@ class HomeScreenTest {
 
     @Test
     fun `system apps have no uninstall entry`() {
-        val system = app("Telefon").copy(canUninstall = false)
+        val system = launcherApp("Telefon").copy(canUninstall = false)
         show(apps = listOf(AppListEntry(system, "T")))
         openSearch()
 
@@ -3092,8 +3120,8 @@ class HomeScreenTest {
             ShadowToast.getTextOfLatestToast(),
         )
         val stored = runBlocking { settings.settings.first() }
-        assertEquals(listOf(app("Maps").key), stored.favorites)
-        assertEquals(setOf(app("Signal").key), stored.hidden)
+        assertEquals(listOf(launcherApp("Maps").key), stored.favorites)
+        assertEquals(setOf(launcherApp("Signal").key), stored.hidden)
 
         // Hidden, but the search finds it, marked, and shows it again.
         openSearch()
@@ -3289,7 +3317,7 @@ class HomeScreenTest {
         compose.onNodeWithText("Download complete").performClick()
 
         assertEquals(
-            listOf<NotificationAction>(NotificationAction.Open("Firefox/Download complete", app("Firefox"))),
+            listOf<NotificationAction>(NotificationAction.Open("Firefox/Download complete", launcherApp("Firefox"))),
             actions,
         )
         // Opening closes the menu.
@@ -3388,7 +3416,7 @@ class HomeScreenTest {
     fun `screenshot notification dot on the last app's outline`() {
         // The last app with its outline (#93), and a favorite without.
         showLastApp(
-            app("Spotify"),
+            launcherApp("Spotify"),
             outline = OutlineRed,
             notifications = listOf(notification("Spotify", "New episode"), notification("Signal", "Ada", "Hi!")),
         )
@@ -3439,8 +3467,11 @@ class HomeScreenTest {
         compose.onNodeWithText("New private tab").assertIsDisplayed()
         compose.onNodeWithText("New tab").performClick()
 
-        assertEquals(listOf<AppAction>(AppAction.OpenShortcut(AppShortcut(app("Firefox"), "s0", "New tab"))), actions)
-        assertEquals(app("Firefox"), actions.single().app)
+        assertEquals(
+            listOf<AppAction>(AppAction.OpenShortcut(AppShortcut(launcherApp("Firefox"), "s0", "New tab"))),
+            actions,
+        )
+        assertEquals(launcherApp("Firefox"), actions.single().app)
         compose.onNodeWithText("New private tab").assertDoesNotExist()
     }
 
@@ -3789,10 +3820,10 @@ class HomeScreenTest {
 
     @Test
     fun `the route uses the clock format from the settings`() {
-        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
         compose.setContent {
             HomeRoute(
-                AppRepository(FailingSource, settings),
+                AppRepository(FailingSource, settings, dispatcher = TestIo),
                 settings,
                 icons,
                 onOpenSettings = {},
@@ -3837,12 +3868,12 @@ class HomeScreenTest {
 
     @Test
     fun `with media controls on, the route shows the music and passes on taps and the swipe aside`() {
-        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
         runBlocking { settings.update { it.copy(notifications = NotificationSettings(media = true)) } }
         val media = FakeMedia(song)
         compose.setContent {
             HomeRoute(
-                AppRepository(FailingSource, settings),
+                AppRepository(FailingSource, settings, dispatcher = TestIo),
                 settings,
                 icons,
                 onOpenSettings = {},
@@ -3863,12 +3894,12 @@ class HomeScreenTest {
 
     @Test
     fun `album art that arrives after the title shows, a pause doesn't pixelate it again (#150)`() {
-        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
         runBlocking { settings.update { it.copy(notifications = NotificationSettings(media = true)) } }
         val media = FakeMedia(song)
         compose.setContent {
             HomeRoute(
-                AppRepository(FailingSource, settings),
+                AppRepository(FailingSource, settings, dispatcher = TestIo),
                 settings,
                 icons,
                 onOpenSettings = {},
@@ -3931,18 +3962,18 @@ class HomeScreenTest {
         onOpenSettingsAt: (HomeSettingsPage) -> Unit = {},
         onOpenSettings: () -> Unit = {},
     ) {
-        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
         runBlocking {
             settings.update {
                 it.copy(
-                    favorites = listOf(app("Maps").key, app("Signal").key),
+                    favorites = listOf(launcherApp("Maps").key, launcherApp("Signal").key),
                     notifications = notificationSettings,
                 )
             }
         }
         compose.setContent {
             HomeRoute(
-                AppRepository(WorkingSource, settings),
+                AppRepository(WorkingSource, settings, dispatcher = TestIo),
                 settings,
                 icons,
                 onOpenSettings = onOpenSettings,
@@ -4011,11 +4042,11 @@ class HomeScreenTest {
 
     @Test
     fun `a long press on the clock, weather, event or music opens its page, on empty space the settings (#105)`() {
-        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
         runBlocking {
             settings.update {
                 it.copy(
-                    favorites = listOf(app("Maps").key, app("Signal").key),
+                    favorites = listOf(launcherApp("Maps").key, launcherApp("Signal").key),
                     notifications = NotificationSettings(media = true),
                     calendar = CalendarSettings(enabled = true),
                 )
@@ -4030,6 +4061,7 @@ class HomeScreenTest {
                 OpenMeteoClient(HttpGet { """{"current":{"temperature_2m":4.4,"weather_code":3,"is_day":1}}""" }),
                 WeatherCache(File(folder.root, "w.json")),
                 { null },
+                io = TestIo,
             )
         val soon = Instant.now().plus(Duration.ofHours(1))
         val dentist = CalendarEvent(7, 1, "Dentist", soon, soon.plus(Duration.ofHours(1)), allDay = false)
@@ -4037,7 +4069,7 @@ class HomeScreenTest {
         var settingsOpened = 0
         compose.setContent {
             HomeRoute(
-                AppRepository(WorkingSource, settings),
+                AppRepository(WorkingSource, settings, dispatcher = TestIo),
                 settings,
                 icons,
                 onOpenSettings = { settingsOpened++ },
@@ -4340,7 +4372,9 @@ class HomeScreenTest {
     ): Pair<MovingSkyState, androidx.compose.ui.geometry.Rect> {
         compose.mainClock.autoAdvance = false
         val probe = MovingSkyState()
+        // Where the saucer flies depends on the room the header takes.
         show(
+            withHeader = true,
             favorites = favorites,
             onAppClick = onAppClick,
             onOpenSettings = onOpenSettings,
@@ -4899,7 +4933,7 @@ class HomeScreenTest {
         override fun isRemoved(key: AppKey) = false
     }
 
-    private object FailingSource : FakeSource(listOf(app("Maps"))) {
+    private object FailingSource : FakeSource(listOf(launcherApp("Maps"))) {
         override fun start(
             component: ComponentName,
             user: UserHandle,
@@ -4908,10 +4942,10 @@ class HomeScreenTest {
         ): Unit = throw ActivityNotFoundException("removed")
     }
 
-    private object WorkingSource : FakeSource(listOf(app("Maps"), app("Signal")))
+    private object WorkingSource : FakeSource(listOf(launcherApp("Maps"), launcherApp("Signal")))
 
     /** Records how apps were started. */
-    private class RecordingSource : FakeSource(listOf(app("Maps"), app("Signal"))) {
+    private class RecordingSource : FakeSource(listOf(launcherApp("Maps"), launcherApp("Signal"))) {
         val starts = mutableListOf<Pair<Rect?, Bundle?>>()
 
         override fun start(

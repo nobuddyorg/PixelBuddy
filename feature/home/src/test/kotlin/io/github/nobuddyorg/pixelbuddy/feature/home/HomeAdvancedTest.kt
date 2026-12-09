@@ -49,7 +49,8 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
-import kotlinx.coroutines.Dispatchers
+import io.github.nobuddyorg.pixelbuddy.core.testing.S24
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
@@ -82,7 +83,17 @@ class HomeAdvancedTest {
     private val icons by lazy { FakeIcons.repository(folder.root) }
 
     private val apps =
-        AppSorter(Locale.GERMANY).sort(listOf(app("Maps"), app("Signal"), app("Firefox"), app("Bahn"), app("Mail")))
+        AppSorter(
+            Locale.GERMANY,
+        ).sort(
+            listOf(
+                launcherApp("Maps"),
+                launcherApp("Signal"),
+                launcherApp("Firefox"),
+                launcherApp("Bahn"),
+                launcherApp("Mail"),
+            ),
+        )
     private val favorites =
         listOf("Maps", "Signal", "Firefox").map { label ->
             apps.first { it.app.label == label }.app
@@ -261,7 +272,7 @@ class HomeAdvancedTest {
     fun closeSettings() = storeJob.cancel()
 
     private object Apps : AppSource {
-        override fun loadApps() = listOf(app("Maps"), app("Signal"))
+        override fun loadApps() = listOf(launcherApp("Maps"), launcherApp("Signal"))
 
         override fun changes() = emptyFlow<Unit>()
 
@@ -288,8 +299,14 @@ class HomeAdvancedTest {
 
     @Test
     fun `the route draws home with the exact values`() {
-        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
-        runBlocking { settings.update { it.copy(favorites = listOf(app("Maps").key, app("Signal").key)) } }
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
+        runBlocking {
+            settings.update {
+                it.copy(
+                    favorites = listOf(launcherApp("Maps").key, launcherApp("Signal").key),
+                )
+            }
+        }
         val appearance =
             Appearance(
                 advanced =
@@ -302,7 +319,8 @@ class HomeAdvancedTest {
                     ),
             )
         compose.setContent {
-            HomeRoute(AppRepository(Apps, settings), settings, icons, onOpenSettings = {}, appearance = appearance)
+            HomeRoute(AppRepository(Apps, settings, dispatcher = TestIo), settings, icons, onOpenSettings = {
+            }, appearance = appearance)
         }
         compose.waitUntil { compose.onAllNodesWithContentDescription("Signal").fetchSemanticsNodes().isNotEmpty() }
 
@@ -317,10 +335,11 @@ class HomeAdvancedTest {
 
     @Test
     fun `the route sizes the alphabet and leaves out letters without apps as set`() {
-        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
         val appearance = Appearance(railSize = RailSize.Small, railOnlyLettersWithApps = true)
         compose.setContent {
-            HomeRoute(AppRepository(Apps, settings), settings, icons, onOpenSettings = {}, appearance = appearance)
+            HomeRoute(AppRepository(Apps, settings, dispatcher = TestIo), settings, icons, onOpenSettings = {
+            }, appearance = appearance)
         }
 
         fun rail() = compose.onNodeWithContentDescription("Alphabet").fetchSemanticsNode()

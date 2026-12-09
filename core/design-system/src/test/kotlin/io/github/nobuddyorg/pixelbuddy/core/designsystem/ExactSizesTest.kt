@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.nobuddyorg.pixelbuddy.core.testing.S24
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

@@ -18,6 +18,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarEvent
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
+import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

@@ -1,5 +1,6 @@
 package io.github.nobuddyorg.pixelbuddy.core.designsystem
 
+import io.github.nobuddyorg.pixelbuddy.core.testing.S24
 import org.junit.Test
 import kotlin.math.roundToInt
 import kotlin.test.assertEquals

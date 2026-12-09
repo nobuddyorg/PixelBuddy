@@ -35,6 +35,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusSchedule
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusSession
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
+import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -50,20 +52,6 @@ import java.time.ZoneOffset
 import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-
-private fun launcherApp(
-    label: String,
-    work: Boolean = false,
-): LauncherApp {
-    val pkg = "pkg." + label.lowercase()
-    return LauncherApp(
-        key = AppKey(pkg, "$pkg.Main", if (work) 10 else 0),
-        label = label,
-        component = ComponentName(pkg, "$pkg.Main"),
-        user = Process.myUserHandle(),
-        isMainProfile = !work,
-    )
-}
 
 /** Settings → Focus mode (#95). */
 @RunWith(AndroidJUnit4::class)

@@ -4,13 +4,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.contacts.Contact
 import io.github.nobuddyorg.pixelbuddy.core.search.AppSearch
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
 
 @RunWith(AndroidJUnit4::class)
 class SearchRankingTest {
-    private val firefox = app("Firefox")
+    private val firefox = launcherApp("Firefox")
 
     @Test
     fun `shortcuts match by their label, best first, at most five`() {

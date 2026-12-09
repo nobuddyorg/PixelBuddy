@@ -33,6 +33,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.nobuddyorg.pixelbuddy.core.testing.TestLifecycle
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -473,10 +474,5 @@ class MovingSkyTest {
     private fun image(): android.graphics.Bitmap {
         compose.mainClock.advanceTimeByFrame()
         return compose.onRoot().captureToImage().asAndroidBitmap()
-    }
-
-    private class TestLifecycle : LifecycleOwner {
-        val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
-        override val lifecycle: Lifecycle get() = registry
     }
 }

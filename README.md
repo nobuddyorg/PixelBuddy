@@ -151,7 +151,8 @@ sign in to GitHub and use *Watch → Custom → Releases* on this repository.
 
 Download `SHA256SUMS` from the same release next to the APK, then:
 
-- checksum: `sha256sum --check SHA256SUMS` (macOS: `shasum -a 256 -c SHA256SUMS`)
+- checksum: `sha256sum --check --ignore-missing SHA256SUMS` (macOS: `shasum -a 256 -c --ignore-missing SHA256SUMS`);
+  it also lists the release's R8 mapping, which you don't need to download
 - provenance (built by this repository's release workflow):
   `gh attestation verify PixelBuddy-vX.Y.Z.apk --repo nobuddyorg/PixelBuddy`
 - signing certificate: `apksigner verify --print-certs PixelBuddy-vX.Y.Z.apk` must show the SHA-256 digest

@@ -37,7 +37,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AppLabel
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
-import kotlinx.coroutines.Dispatchers
+import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -69,7 +70,7 @@ class RenameTest {
 
     private val actions = mutableListOf<AppAction>()
 
-    private val firefox = app("Firefox")
+    private val firefox = launcherApp("Firefox")
     private val browser = firefox.copy(label = "Browser")
 
     private fun show(vararg apps: LauncherApp) {
@@ -94,7 +95,7 @@ class RenameTest {
 
     @Test
     fun `the menu renames an app`() {
-        show(firefox, app("Maps"))
+        show(firefox, launcherApp("Maps"))
 
         rename("Firefox")
 
@@ -186,7 +187,7 @@ class RenameTest {
 
     @Test
     fun `a long name saved as it is stays the app's own`() {
-        val long = app("Sparkasse Banking-App für Privat- und Firmenkunden")
+        val long = launcherApp("Sparkasse Banking-App für Privat- und Firmenkunden")
         show(long)
 
         rename(long.label)
@@ -206,9 +207,9 @@ class RenameTest {
         assertNull(labelToStore(browser, "Firefox"))
         assertEquals("Fox", labelToStore(browser, "Fox"))
         // Its own name as it is cut: still its own, not a new one.
-        val long = app("x".repeat(AppLabel.MAX_LENGTH + 10))
+        val long = launcherApp("x".repeat(AppLabel.MAX_LENGTH + 10))
         assertNull(labelToStore(long, long.label))
-        assertNull(labelToStore(app("Two\nlines"), "Two lines"))
+        assertNull(labelToStore(launcherApp("Two\nlines"), "Two lines"))
     }
 
     @Test
@@ -248,8 +249,13 @@ class RenameTest {
     fun closeSettings() = storeJob.cancel()
 
     private fun showRoute(): SettingsRepository {
-        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
-        val repository = AppRepository(Source(listOf(app("Maps"), app("Signal"), app("Zug"))), settings)
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
+        val repository =
+            AppRepository(
+                Source(listOf(launcherApp("Maps"), launcherApp("Signal"), launcherApp("Zug"))),
+                settings,
+                dispatcher = TestIo,
+            )
         compose.setContent { HomeRoute(repository, settings, icons, onOpenSettings = {}) }
         compose.waitUntil { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
         return settings
@@ -275,7 +281,7 @@ class RenameTest {
         compose.onNodeWithText("► Save").performClick()
         compose.waitUntil { hasApp("Karten") }
 
-        assertEquals(mapOf(app("Maps").key to "Karten"), runBlocking { settings.labels.first() })
+        assertEquals(mapOf(launcherApp("Maps").key to "Karten"), runBlocking { settings.labels.first() })
         // Filed under K now; TalkBack reads the new name.
         assertEquals(listOf("K", "S", "Z"), sectionLabels())
         assertEquals(false, hasApp("Maps"))

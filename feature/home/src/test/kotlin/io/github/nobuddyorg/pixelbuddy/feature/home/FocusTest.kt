@@ -76,7 +76,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
-import kotlinx.coroutines.Dispatchers
+import io.github.nobuddyorg.pixelbuddy.core.testing.TestLifecycle
+import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -114,8 +116,8 @@ class FocusTest {
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
-    private val maps = app("Maps")
-    private val signal = app("Signal")
+    private val maps = launcherApp("Maps")
+    private val signal = launcherApp("Signal")
 
     private fun hasPaneTitle(title: String) = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, title)
 
@@ -298,7 +300,7 @@ class FocusTest {
 
     // Paused apps on home.
 
-    private val sorted = AppSorter(Locale.GERMANY).sort(listOf(maps, signal, app("Spotify")))
+    private val sorted = AppSorter(Locale.GERMANY).sort(listOf(maps, signal, launcherApp("Spotify")))
 
     private fun notification(
         app: LauncherApp,
@@ -394,12 +396,12 @@ class FocusTest {
         onSettingsAt: (HomeSettingsPage) -> Unit = {},
         clock: MutableClock = this.clock,
     ): SettingsRepository {
-        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
         runBlocking {
             settings.update { it.copy(favorites = favorites.map(LauncherApp::key), gestures = gestures, focus = focus) }
             if (pauseBefore) settings.setLaunchPause(signal.key, on = true)
         }
-        val repository = AppRepository(source, settings)
+        val repository = AppRepository(source, settings, dispatcher = TestIo)
         compose.setContent {
             HomeRoute(
                 repository,
@@ -738,11 +740,6 @@ class FocusTest {
         compose.waitUntil { compose.onAllNodes(hasPaneTitle("Focus mode")).fetchSemanticsNodes().isEmpty() }
     }
 
-    private class TestLifecycle : LifecycleOwner {
-        val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
-        override val lifecycle: Lifecycle get() = registry
-    }
-
     /** Records which apps and shortcuts were started; Signal has a shortcut. */
     private class RecordingSource(
         private val more: List<LauncherApp> = emptyList(),
@@ -750,7 +747,7 @@ class FocusTest {
         val started = mutableListOf<String>()
         val shortcuts = mutableListOf<String>()
 
-        override fun loadApps() = listOf(app("Maps"), app("Signal"), app("Spotify")) + more
+        override fun loadApps() = listOf(launcherApp("Maps"), launcherApp("Signal"), launcherApp("Spotify")) + more
 
         override fun changes() = emptyFlow<Unit>()
 

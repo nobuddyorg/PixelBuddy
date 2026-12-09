@@ -31,6 +31,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.SymbolStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackgroundLook
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf

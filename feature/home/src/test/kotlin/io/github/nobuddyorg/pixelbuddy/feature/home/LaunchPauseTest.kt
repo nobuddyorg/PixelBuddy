@@ -64,11 +64,13 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TemperatureUnit
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import io.github.nobuddyorg.pixelbuddy.core.testing.TestLifecycle
+import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import io.github.nobuddyorg.pixelbuddy.core.weather.HttpGet
 import io.github.nobuddyorg.pixelbuddy.core.weather.OpenMeteoClient
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherCache
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherRepository
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -105,8 +107,8 @@ class LaunchPauseTest {
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
-    private val signal = app("Signal")
-    private val maps = app("Maps")
+    private val signal = launcherApp("Signal")
+    private val maps = launcherApp("Maps")
 
     // The breathing disc, in whole cells.
 
@@ -353,7 +355,7 @@ class LaunchPauseTest {
     @Test
     @Config(qualifiers = "+de")
     fun `screenshot pause over in German, with a long name`() {
-        val long = app("Sparkasse Banking-App für Privat- und Firmenkunden")
+        val long = launcherApp("Sparkasse Banking-App für Privat- und Firmenkunden")
         showPause(long, seconds = 3)
         compose.mainClock.advanceTimeBy(3_500)
         compose.onNodeWithText("Wenn du so weit bist.").assertIsDisplayed()
@@ -450,7 +452,7 @@ class LaunchPauseTest {
         notifications: AppNotifications? = null,
         weather: (SettingsRepository) -> WeatherRepository? = { null },
     ): SettingsRepository {
-        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
         runBlocking {
             settings.setLaunchPause(signal.key, on = true)
             settings.update { it.copy(launchPause = it.launchPause.copy(length = length), gestures = gestures) }
@@ -460,7 +462,7 @@ class LaunchPauseTest {
                 }
             }
         }
-        val repository = AppRepository(source, settings)
+        val repository = AppRepository(source, settings, dispatcher = TestIo)
         val forecast = weather(settings)
         compose.setContent {
             HomeRoute(
@@ -579,7 +581,7 @@ class LaunchPauseTest {
         override val connected = MutableStateFlow(true)
         override val active =
             MutableStateFlow(
-                listOf(app("Maps") to "Route ready", app("Signal") to "Ada").map { (app, title) ->
+                listOf(launcherApp("Maps") to "Route ready", launcherApp("Signal") to "Ada").map { (app, title) ->
                     AppNotification(
                         key = "${app.label}/$title",
                         packageName = app.component.packageName,
@@ -651,6 +653,7 @@ class LaunchPauseTest {
                 OpenMeteoClient(HttpGet { """{"current":{"temperature_2m":4.4,"weather_code":3,"is_day":1}}""" }),
                 WeatherCache(File(folder.root, "w.json")),
                 { null },
+                io = TestIo,
             )
         }
 
@@ -756,18 +759,13 @@ class LaunchPauseTest {
         compose.waitUntil { runBlocking { settings.launchPause.first() }.apps == setOf(maps.key) }
     }
 
-    private class TestLifecycle : LifecycleOwner {
-        val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
-        override val lifecycle: Lifecycle get() = registry
-    }
-
     /** Records which apps and shortcuts were started; Signal has a shortcut. */
     private class RecordingSource : AppSource {
         val started = mutableListOf<String>()
         val bounds = mutableListOf<Rect?>()
         val shortcuts = mutableListOf<String>()
 
-        override fun loadApps() = listOf(app("Maps"), app("Signal"))
+        override fun loadApps() = listOf(launcherApp("Maps"), launcherApp("Signal"))
 
         override fun changes() = emptyFlow<Unit>()
 

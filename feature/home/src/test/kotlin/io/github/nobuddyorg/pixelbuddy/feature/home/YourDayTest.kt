@@ -21,6 +21,8 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyHabit
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyTime
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -122,7 +124,7 @@ class YourDayTest {
         val sky = SkyScene(time = SkyTime.Day, clouds = false, nightSky = false, still = true, seed = 3)
         PixelBuddyTheme(PixelBuddyStyle(movingSky = sky)) {
             Box {
-                val maps = app("Maps")
+                val maps = launcherApp("Maps")
                 HomeScreenHost(
                     HomeApps(listOf(maps), AppSorter(Locale.GERMANY).sort(listOf(maps))),
                     icons,

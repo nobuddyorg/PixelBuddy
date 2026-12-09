@@ -6,6 +6,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeList
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.ListSection
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.Locale
@@ -15,9 +16,9 @@ import kotlin.test.assertEquals
 @RunWith(AndroidJUnit4::class)
 class AppListRowsTest {
     private val sorter = AppSorter(Locale.GERMANY)
-    private val signal = app("Signal")
-    private val threema = app("Threema")
-    private val maps = app("Maps")
+    private val signal = launcherApp("Signal")
+    private val threema = launcherApp("Threema")
+    private val maps = launcherApp("Maps")
     private val visible = sorter.sort(listOf(signal, threema, maps))
     private val chats = AppGroup("chats", "Chats", apps = listOf(signal.key, threema.key))
 

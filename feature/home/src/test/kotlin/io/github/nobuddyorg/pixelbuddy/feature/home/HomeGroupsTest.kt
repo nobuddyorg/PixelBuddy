@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.UserHandle
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -58,7 +60,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.LimitState
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
-import kotlinx.coroutines.Dispatchers
+import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -94,12 +97,12 @@ class HomeGroupsTest {
     private val icons by lazy { FakeIcons.repository(folder.root) }
     private val sorter = AppSorter(Locale.GERMANY)
 
-    private val firefox = app("Firefox")
-    private val signal = app("Signal")
-    private val threema = app("Threema")
-    private val chess = app("Chess")
-    private val maps = app("Maps")
-    private val zug = app("Zug")
+    private val firefox = launcherApp("Firefox")
+    private val signal = launcherApp("Signal")
+    private val threema = launcherApp("Threema")
+    private val chess = launcherApp("Chess")
+    private val maps = launcherApp("Maps")
+    private val zug = launcherApp("Zug")
     private val apps = listOf(firefox, signal, threema, chess, maps, zug)
 
     private val chats = AppGroup("chats", "Chats", GroupIcon.Chat, listOf(threema.key, signal.key))
@@ -138,9 +141,10 @@ class HomeGroupsTest {
         paused: Set<AppKey> = emptySet(),
         limits: Map<AppKey, LimitState> = emptyMap(),
         notifications: List<AppNotification> = emptyList(),
+        setContent: (@Composable () -> Unit) -> Unit = compose::setContent,
     ) {
         shown = home
-        compose.setContent {
+        setContent {
             HomeScreen(
                 home = shown,
                 onAppClick = { app, _ -> launched += app },
@@ -262,6 +266,19 @@ class HomeGroupsTest {
         resetKey++
         compose.waitForIdle()
         openList()
+
+        group("Spiele").assert(hasState("Open"))
+        assertEquals(1, rows("Chess"))
+    }
+
+    @Test
+    fun `open groups stay open across a rotation (#250)`() {
+        val restoration = StateRestorationTester(compose)
+        show(setContent = restoration::setContent)
+        openList()
+        group("Spiele").performClick()
+
+        restoration.emulateSavedInstanceStateRestore()
 
         group("Spiele").assert(hasState("Open"))
         assertEquals(1, rows("Chess"))
@@ -435,7 +452,14 @@ class HomeGroupsTest {
         compose.onNode(hasText("GRUPPEN") and isHeading()).assertIsDisplayed()
         compose.onNodeWithContentDescription("Alphabet").assert(hasState("Gruppen"))
         compose.onRoot().captureRoboImage("HomeScreen_groups_de.png")
+    }
 
+    @Test
+    @Config(qualifiers = "+de")
+    fun `screenshot a grouped app's menu in German`() {
+        show()
+        openList()
+        group("Chats").performClick()
         compose.onNodeWithContentDescription("Signal").performTouchInput { longClick() }
         compose.onNodeWithText("► Gruppe ändern").assertIsDisplayed()
         compose.onNode(hasPaneTitle("Signal")).captureRoboImage("AppMenu_group_de.png")
@@ -495,7 +519,7 @@ class HomeGroupsTest {
     @Test
     fun `at the bottom the square comes after #, sorted A–Z there is none, nor without groups to show`() {
         // Enough apps that the groups at the bottom are off screen at first.
-        val many = apps + ('A'..'Y').map { app("$it App") }
+        val many = apps + ('A'..'Y').map { launcherApp("$it App") }
         show(home(GroupSettings(listOf(chats, games), GroupPlacement.Bottom), all = many))
         val keys = Rail.keys(GroupsOnRail.Bottom)
         assertEquals("Groups", railActions().last())
@@ -543,7 +567,7 @@ class HomeGroupsTest {
     @Test
     fun `the search finds a group by its name and opens it in the list of all apps, at its place`() {
         // Enough apps that the groups at the bottom are off screen at first.
-        val many = apps + ('A'..'Y').map { app("$it App") }
+        val many = apps + ('A'..'Y').map { launcherApp("$it App") }
         show(home(GroupSettings(listOf(chats, games, work), GroupPlacement.Bottom), all = many))
         search("spi")
 
@@ -609,7 +633,7 @@ class HomeGroupsTest {
 
     @Test
     fun `a long group's name after a result leaves the app's name half the row`() {
-        val jobs = app("Bundesagentur für Arbeit Jobsuche")
+        val jobs = launcherApp("Bundesagentur für Arbeit Jobsuche")
         val forms = AppGroup("forms", "Government, forms and services", GroupIcon.Work, listOf(jobs.key))
         assertEquals(AppGroup.MAX_NAME, forms.name.length)
         show(home(GroupSettings(listOf(forms)), all = apps + jobs))
@@ -665,7 +689,7 @@ class HomeGroupsTest {
     @Test
     fun `a closed group counts a notification once, also with two of its package's activities in it`() {
         // One package, two entry points, like an office app's documents and its sheets.
-        val docs = app("Office")
+        val docs = launcherApp("Office")
         val sheets =
             docs.copy(
                 key = docs.key.copy(activityName = "pkg.office.Sheets"),
@@ -701,11 +725,11 @@ class HomeGroupsTest {
 
     @Test
     fun `the route puts an app into a group and says where, and opens the editors`() {
-        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
         runBlocking { settings.update { it.withGroups { g -> g.withGroup(chats) } } }
         val editors = mutableListOf<String>()
         val newWith = mutableListOf<LauncherApp>()
-        val repository = AppRepository(Source(apps), settings)
+        val repository = AppRepository(Source(apps), settings, dispatcher = TestIo)
         compose.setContent {
             HomeRoute(
                 repository,

@@ -19,6 +19,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import io.github.nobuddyorg.pixelbuddy.core.testing.S24
+import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -70,7 +73,7 @@ class ScreenSizesTest {
                 "Rechner",
                 "Einstellungen",
                 "Nachrichten",
-            ).map { app(it) },
+            ).map { launcherApp(it) },
         )
 
     private val favorites =
@@ -80,33 +83,63 @@ class ScreenSizesTest {
 
     @Test
     @Config(qualifiers = "w360dp-h800dp-xhdpi")
-    fun `360 x 800 dp, the most common Android screen, e g a Galaxy A with an HD+ screen`() = check("360x800")
+    fun `360 x 800 dp, the most common Android screen, e g a Galaxy A with an HD+ screen`() = home("360x800")
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-xhdpi")
+    fun `360 x 800 dp, the most common Android screen, e g a Galaxy A with an HD+ screen, all apps`() =
+        allApps("360x800")
 
     @Test
     @Config(qualifiers = "w360dp-h800dp-xhdpi", fontScale = 1.3f)
-    fun `360 x 800 dp with a larger font`() = check("360x800_font_1.3")
+    fun `360 x 800 dp with a larger font`() = home("360x800_font_1.3")
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-xhdpi", fontScale = 1.3f)
+    fun `360 x 800 dp with a larger font, all apps`() = allApps("360x800_font_1.3")
 
     @Test
     @Config(qualifiers = "w384dp-h832dp-450dpi")
-    fun `384 x 832 dp, Samsung's Full HD+ phones at the default screen zoom`() = check("384x832")
+    fun `384 x 832 dp, Samsung's Full HD+ phones at the default screen zoom`() = home("384x832")
+
+    @Test
+    @Config(qualifiers = "w384dp-h832dp-450dpi")
+    fun `384 x 832 dp, Samsung's Full HD+ phones at the default screen zoom, all apps`() = allApps("384x832")
 
     @Test
     @Config(qualifiers = "w393dp-h873dp-440dpi")
-    fun `393 x 873 dp, e g Xiaomi, Redmi and Pixel phones`() = check("393x873")
+    fun `393 x 873 dp, e g Xiaomi, Redmi and Pixel phones`() = home("393x873")
+
+    @Test
+    @Config(qualifiers = "w393dp-h873dp-440dpi")
+    fun `393 x 873 dp, e g Xiaomi, Redmi and Pixel phones, all apps`() = allApps("393x873")
 
     @Test
     @Config(qualifiers = "w750dp-h832dp-420dpi")
-    fun `750 x 832 dp, a foldable's inner screen`() = check("foldable_inner")
+    fun `750 x 832 dp, a foldable's inner screen`() = home("foldable_inner")
+
+    @Test
+    @Config(qualifiers = "w750dp-h832dp-420dpi")
+    fun `750 x 832 dp, a foldable's inner screen, all apps`() = allApps("foldable_inner")
 
     @Test
     @Config(qualifiers = "w800dp-h1280dp-hdpi")
-    fun `800 x 1280 dp, a tablet`() = check("tablet")
+    fun `800 x 1280 dp, a tablet`() = home("tablet")
 
-    private fun check(name: String) {
+    @Test
+    @Config(qualifiers = "w800dp-h1280dp-hdpi")
+    fun `800 x 1280 dp, a tablet, all apps`() = allApps("tablet")
+
+    // One picture per test (#247), so a changed one doesn't hide the other.
+    private fun home(name: String) {
         show()
 
         assertHomeFits()
         compose.onRoot().captureRoboImage("ScreenSize_${name}_home.png")
+    }
+
+    private fun allApps(name: String) {
+        show()
 
         tapRail("S")
         assertListFits()

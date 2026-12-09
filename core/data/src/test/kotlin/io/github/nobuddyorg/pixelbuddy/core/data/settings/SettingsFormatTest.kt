@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import org.junit.Test
+import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -20,6 +21,9 @@ import kotlin.test.fail
  * - `schema-v1.txt` lists every property with its type and every enum constant. Append-only: a new one is added at
  *   the end, an existing line is never changed. Renaming or removing one needs a [SettingsSchema] step instead.
  * - `v1.json` is a file today's serializer wrote. Never edit it; add `v2.json` when the version goes up.
+ * - `released/` holds files written by released builds (#249), one per release whose format grew, every property set:
+ *   each must still read to the same settings and write every key back. Never edit them; add one as RELEASING.md
+ *   says. When the version goes up is [SettingsSchema]'s rule.
  */
 class SettingsFormatTest {
     private fun resource(name: String): String =
@@ -99,13 +103,26 @@ class SettingsFormatTest {
     }
 
     @Test
-    fun `a file written by version 1 reads to the same settings and writes every key back the same`() {
-        val file = resource("v1.json")
+    fun `a file written by version 1 reads to the same settings and writes every key back the same`() =
+        assertReadsBack(resource("v1.json"))
+
+    @Test
+    fun `files written by released builds read to the same settings and write every key back the same`() {
+        val folder = File(checkNotNull(javaClass.classLoader?.getResource("settings/released")).toURI())
+        val files = folder.listFiles { file -> file.extension == "json" }.orEmpty().sortedBy { it.name }
+        assertTrue(files.isNotEmpty(), "no file in settings/released")
+        files.forEach { assertReadsBack(it.readText(), it.name) }
+    }
+
+    private fun assertReadsBack(
+        file: String,
+        name: String = "",
+    ) {
         val json = SettingsSerializer.json
         val settings = json.decodeFromString(Settings.serializer(), file)
         val again = json.encodeToJsonElement(Settings.serializer(), settings)
 
-        assertSame(json.parseToJsonElement(file), again, "")
+        assertSame(json.parseToJsonElement(file), again, name)
         assertEquals(
             settings,
             json.decodeFromString(Settings.serializer(), json.encodeToString(Settings.serializer(), settings)),
