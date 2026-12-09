@@ -236,7 +236,9 @@ from a notification in Android's shade or another home app. Sideways swipes work
 edges (that's Android's Back). Locking the screen needs PixelBuddy's lock service, an accessibility service that does
 nothing else: the settings explain it and ask before Android's accessibility settings open (see
 [PRIVACY.md](PRIVACY.md)). Focus mode, like the pause before opening, only works where PixelBuddy opens apps (home, the
-list, the search, gestures, shortcuts): notifications, widgets, recent apps and other home apps still open them.
+list, the search with its "Search YouTube for …" lines and the web search, gestures, shortcuts): notifications,
+widgets, recent apps and other home apps still open them. Taps on the clock, the date, the next event and the battery,
+the map search and contacts open whatever app takes them, so they aren't held.
 
 </details>
 

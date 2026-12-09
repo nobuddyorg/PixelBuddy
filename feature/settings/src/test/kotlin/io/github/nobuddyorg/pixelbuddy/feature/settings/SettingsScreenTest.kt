@@ -11,10 +11,13 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Looper
 import android.os.Process
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +39,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -225,7 +229,35 @@ class SettingsScreenTest {
         donations: Donations? = null,
         appUsage: AppUsage? = null,
         apps: List<LauncherApp> = listOf(launcherApp("Clock"), launcherApp("Teams", work = true)),
-    ) = compose.setContent {
+        setContent: (@Composable () -> Unit) -> Unit = compose::setContent,
+    ) = setContent {
+        Route(
+            screenLock,
+            appNotifications,
+            restrictedSettings,
+            startPage,
+            mediaPlayback,
+            calendarSource,
+            homeWidgets,
+            donations,
+            appUsage,
+            apps,
+        )
+    }
+
+    @Composable
+    private fun Route(
+        screenLock: ScreenLock? = null,
+        appNotifications: AppNotifications? = null,
+        restrictedSettings: Boolean = false,
+        startPage: SettingsPage = SettingsPage.Main,
+        mediaPlayback: MediaPlayback? = null,
+        calendarSource: CalendarSource? = null,
+        homeWidgets: HomeWidgets? = null,
+        donations: Donations? = null,
+        appUsage: AppUsage? = null,
+        apps: List<LauncherApp> = listOf(launcherApp("Clock"), launcherApp("Teams", work = true)),
+    ) {
         SettingsRoute(
             store = store,
             appVersion = "1.2.3",
@@ -1117,6 +1149,69 @@ class SettingsScreenTest {
         compose.waitUntil { !settings.value.gestures.searchContacts }
     }
 
+    /** Android's answer to the permission the last tap asked for. */
+    private fun permissionAnswer(granted: Boolean): WaitingResult {
+        val request = shadowOf(compose.activity).lastRequestedPermission
+        return WaitingResult(
+            request.requestCode,
+            Intent()
+                .putExtra(
+                    ActivityResultContracts.RequestMultiplePermissions.EXTRA_PERMISSIONS,
+                    request.requestedPermissions,
+                ).putExtra(
+                    ActivityResultContracts.RequestMultiplePermissions.EXTRA_PERMISSION_GRANT_RESULTS,
+                    IntArray(request.requestedPermissions.size) {
+                        if (granted) PackageManager.PERMISSION_GRANTED else PackageManager.PERMISSION_DENIED
+                    },
+                ),
+        )
+    }
+
+    private fun answer(result: WaitingResult) {
+        compose.runOnUiThread {
+            compose.activity.activityResultRegistry.dispatchResult(result.requestCode, result.resultCode, result.data)
+        }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `contacts in the search say so when their access is refused (#235)`() {
+        showRoute()
+        open("Search on home")
+
+        compose.onNodeWithText("Contacts in the search").performScrollTo().performClick()
+        answer(permissionAnswer(granted = false))
+
+        assertFalse(settings.value.gestures.searchContacts)
+        compose
+            .onNodeWithText(
+                "Without access to your contacts the search finds none.",
+                substring = true,
+            ).assertIsDisplayed()
+    }
+
+    @Test
+    fun `contacts in the search without their access say so and can be allowed again (#235)`() {
+        // E.g. an imported backup, or the access taken back in Android's settings.
+        settings.value = Settings(gestures = Gestures(searchContacts = true))
+        showRoute()
+        open("Search on home")
+        val missing = "No access to your contacts, so the search finds none."
+        compose.onNodeWithText(missing).performScrollTo().assertIsDisplayed()
+
+        compose.onNodeWithText("► Allow contacts access").performScrollTo().performClick()
+        assertEquals(
+            Manifest.permission.READ_CONTACTS,
+            shadowOf(compose.activity).lastRequestedPermission.requestedPermissions.single(),
+        )
+        shadowOf(app).grantPermissions(Manifest.permission.READ_CONTACTS)
+        leaveAndReturn()
+
+        compose.onNodeWithText(missing).assertDoesNotExist()
+        compose.onNodeWithText("Allow contacts access").assertDoesNotExist()
+        assertTrue(settings.value.gestures.searchContacts)
+    }
+
     @Test
     fun `the search button can be hidden while a gesture opens the search`() {
         showRoute()
@@ -1410,6 +1505,23 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `a refused calendar access is still explained after the activity was recreated (#234)`() {
+        val calendar = FakeCalendar(access = false)
+        val restoration = StateRestorationTester(compose)
+        showRoute(calendarSource = calendar, setContent = restoration::setContent)
+        open("Next event")
+        val denied = "Without access to the calendar there is no event to show."
+
+        compose.onNodeWithText("Next event under the date").performClick()
+        compose.recreate(restoration, permissionAnswer(granted = false))
+
+        compose.onNodeWithText(denied, substring = true).assertIsDisplayed()
+        compose.recreate(restoration)
+        compose.onNodeWithText(denied, substring = true).assertIsDisplayed()
+        assertFalse(settings.value.calendar.enabled)
+    }
+
+    @Test
     fun `a calendar access taken back says so on its row and page, and can be allowed again (#105)`() {
         settings.value = Settings(calendar = CalendarSettings(enabled = true))
         val calendar = FakeCalendar()
@@ -1512,11 +1624,12 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `no thanks keeps the feature on, and allowing it later asks again`() {
+    fun `no thanks turns the feature off again, and allowing it later asks again (#240)`() {
         showRoute(appNotifications = FakeNotifications(granted = false))
         open("Notifications & media")
 
         compose.onNodeWithText("Notification dots").performClick()
+        assertTrue(settings.value.notifications.dots)
         // Back is "No, thanks" too, on the same page.
         Espresso.pressBack()
         compose.onNodeWithText("Allow notification access?").assertDoesNotExist()
@@ -1524,19 +1637,24 @@ class SettingsScreenTest {
         compose.onNodeWithText("Media controls").performClick()
         compose.onNodeWithText("► No, thanks").performScrollTo().performClick()
 
-        assertTrue(settings.value.notifications.dots)
-        assertTrue(settings.value.notifications.media)
+        assertFalse(settings.value.notifications.dots)
+        assertFalse(settings.value.notifications.media)
         assertNull(nextStartedActivity())
         compose.onNodeWithText("Allow notification access?").assertDoesNotExist()
-        // The button asks the same question first (#75).
-        compose.onNodeWithText("► Allow notification access").performScrollTo().performClick()
-        compose.onNodeWithText("Allow notification access?").assertIsDisplayed()
-        assertNull(nextStartedActivity())
+        // "Agree" keeps it on, also if Android's page is left without allowing.
+        compose.onNodeWithText("Media controls").performClick()
         compose.onNodeWithText("► Agree and open settings").performScrollTo().performClick()
+        assertTrue(settings.value.notifications.media)
         assertEquals(
             android.provider.Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS,
             nextStartedActivity()?.action,
         )
+        // The button asks the same question first (#75); a no there changes nothing.
+        compose.onNodeWithText("► Allow notification access").performScrollTo().performClick()
+        compose.onNodeWithText("Allow notification access?").assertIsDisplayed()
+        compose.onNodeWithText("► No, thanks").performScrollTo().performClick()
+        assertTrue(settings.value.notifications.media)
+        assertNull(nextStartedActivity())
     }
 
     @Test
@@ -1960,26 +2078,27 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `No, thanks keeps them on, and allowing the access later asks again`() {
+    fun `No, thanks turns them off again, and allowing the access later asks again (#240)`() {
         showRoute(appUsage = FakeUsage(granted = false), startPage = SettingsPage.TimeLimits)
 
         compose.onNodeWithText("Daily time limits").performClick()
         compose.onNodeWithText("► No, thanks").performScrollTo().performClick()
 
-        assertTrue(settings.value.timeLimits.enabled)
+        assertFalse(settings.value.timeLimits.enabled)
         assertNull(nextStartedActivity())
         compose.onNodeWithText("Allow usage access?").assertDoesNotExist()
-        // The button asks the same question first (#75).
+        // "Agree" keeps them on.
+        compose.onNodeWithText("Daily time limits").performClick()
+        compose.onNodeWithText("► Agree and open settings").performScrollTo().performClick()
+        assertTrue(settings.value.timeLimits.enabled)
+        assertEquals(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS, nextStartedActivity()?.action)
+        // The button asks the same question first (#75); Back is "No, thanks" there too, and changes nothing.
         compose.onNodeWithText("► Allow usage access").performScrollTo().performClick()
         compose.onNodeWithText("Allow usage access?").assertIsDisplayed()
-        assertNull(nextStartedActivity())
-        compose.onNodeWithText("► Agree and open settings").performScrollTo().performClick()
-        assertEquals(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS, nextStartedActivity()?.action)
-        // Back is "No, thanks" too, on the same page.
-        compose.onNodeWithText("► Allow usage access").performScrollTo().performClick()
         Espresso.pressBack()
         compose.onNodeWithText("Allow usage access?").assertDoesNotExist()
         compose.onNodeWithText("Daily time limits").assertIsDisplayed()
+        assertTrue(settings.value.timeLimits.enabled)
         assertNull(nextStartedActivity())
     }
 
@@ -2184,8 +2303,9 @@ class SettingsScreenTest {
         compose.onNodeWithText("Daily time limits").performClick()
         compose.assertAccessible(48 * compose.density.density)
 
+        // A no switches the limits off again (#240): the page, as it is then.
         compose.onNodeWithText("► No, thanks").performScrollTo().performClick()
-        compose.onNodeWithText("Clock").performScrollTo().performClick()
+        compose.onNodeWithText("Daily time limits").assertIsOff()
         compose.assertAccessible(48 * compose.density.density)
     }
 
@@ -2333,6 +2453,11 @@ class SettingsScreenTest {
     fun `reacting to the day is off until chosen and explains the usage access first`() {
         showRoute(appUsage = FakeUsage(granted = false), startPage = SettingsPage.World)
         compose.onNodeWithText("Daily goal").assertDoesNotExist()
+
+        // A no turns it off again (#240).
+        compose.onNodeWithText("Reacts to your day").performScrollTo().performClick()
+        compose.onNodeWithText("► No, thanks").performScrollTo().performClick()
+        assertFalse(world.habits)
 
         compose.onNodeWithText("Reacts to your day").performScrollTo().performClick()
 
@@ -2704,6 +2829,19 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `weather on without a place says so on the main page (#235)`() {
+        showRoute()
+        open("Weather")
+        compose.onNodeWithText("Weather on home").performClick()
+        // Back from the place page and from the weather page without picking one.
+        Espresso.pressBack()
+        Espresso.pressBack()
+
+        assertTrue(settings.value.weather.enabled)
+        compose.onNodeWithText("On, but no place").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun `a place is found by name and picked`() {
         showRoute()
         open("Weather")
@@ -3047,6 +3185,9 @@ class SettingsScreenTest {
             CoffeeStatus.Unavailable to "Google Play has no coffees right now.",
             CoffeeStatus.Pending to "Google Play is still waiting for the payment. Thank you already!",
             CoffeeStatus.Failed to "The purchase didn’t go through.",
+            // Charged, but not consumed yet: not a failure (#241).
+            CoffeeStatus.Unconfirmed to
+                "Paid, but Google Play hasn’t confirmed it yet. PixelBuddy asks again later. Thank you!",
         ).forEach { (status, text) ->
             shop.state.value = CoffeeShop(status = status)
             compose.onNodeWithText(text).assertIsDisplayed()

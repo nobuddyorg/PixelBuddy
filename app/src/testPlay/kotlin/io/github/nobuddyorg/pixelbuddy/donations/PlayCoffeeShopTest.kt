@@ -7,9 +7,13 @@ import io.github.nobuddyorg.pixelbuddy.core.data.donations.CoffeeShop
 import io.github.nobuddyorg.pixelbuddy.core.data.donations.CoffeeStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -28,7 +32,7 @@ class PlayCoffeeShopTest {
         var coffees: List<Coffee>? = emptyList()
         var unconsumed: List<CoffeePurchase>? = emptyList()
         var consumes = true
-        var launches = true
+        var launches = Launch.Shown
         val consumed = mutableListOf<String>()
         val launched = mutableListOf<String>()
         var connectCalls = 0
@@ -44,14 +48,17 @@ class PlayCoffeeShopTest {
         override suspend fun unconsumed() = unconsumed
 
         override suspend fun consume(purchase: CoffeePurchase): Boolean {
-            if (consumes) consumed += purchase.token
+            if (consumes) {
+                consumed += purchase.token
+                unconsumed = unconsumed?.filterNot { it.token == purchase.token }
+            }
             return consumes
         }
 
         override fun launch(
             activity: Activity,
             coffee: Coffee,
-        ): Boolean {
+        ): Launch {
             launched += coffee.id
             return launches
         }
@@ -63,11 +70,17 @@ class PlayCoffeeShopTest {
 
     private lateinit var billing: FakeBilling
 
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val open by lazy { OpenCoffees(File(folder.root, OpenCoffees.FILE_NAME)) }
+
     /** The fake never suspends, so with an unconfined scope everything has happened when a call returns. */
     private fun shop(setUp: FakeBilling.() -> Unit = {}): PlayCoffeeShop =
         PlayCoffeeShop(
             makeBilling = { onUpdate -> FakeBilling(onUpdate).apply(setUp).also { billing = it } },
             scope = CoroutineScope(Dispatchers.Unconfined),
+            openCoffees = open,
         )
 
     @Test
@@ -188,7 +201,7 @@ class PlayCoffeeShopTest {
     }
 
     @Test
-    fun `a consume Google Play refuses is a failure`() {
+    fun `a consume Google Play refuses is paid but unconfirmed, and the next open consumes it (#241)`() {
         val shop =
             shop {
                 coffees = listOf(small)
@@ -196,9 +209,64 @@ class PlayCoffeeShopTest {
             }
         shop.open()
 
-        billing.onUpdate(PurchaseUpdate.Bought(listOf(CoffeePurchase("token-1", pending = false))))
+        val paid = CoffeePurchase("token-1", pending = false)
+        billing.onUpdate(PurchaseUpdate.Bought(listOf(paid)))
 
-        assertEquals(CoffeeStatus.Failed, shop.state.value.status)
+        assertEquals(CoffeeStatus.Unconfirmed, shop.state.value.status)
+        assertTrue(open.isSet)
+        billing.consumes = true
+        billing.unconsumed = listOf(paid)
+        shop.open()
+        assertEquals(listOf("token-1"), billing.consumed)
+        assertEquals(CoffeeStatus.Thanks, shop.state.value.status)
+        assertFalse(open.isSet)
+    }
+
+    @Test
+    fun `a coffee bought and not consumed yet is consumed instead of failing the purchase (#241)`() {
+        val shop =
+            shop {
+                coffees = listOf(small)
+                unconsumed = null
+            }
+        shop.open()
+        billing.unconsumed = listOf(CoffeePurchase("earlier", pending = false))
+
+        // From the purchase screen, and from Google Play's listener.
+        billing.launches = Launch.AlreadyOwned
+        shop.buy(activity, small)
+        assertEquals(listOf("earlier"), billing.consumed)
+        assertEquals(CoffeeStatus.Thanks, shop.state.value.status)
+
+        billing.unconsumed = listOf(CoffeePurchase("later", pending = false))
+        billing.onUpdate(PurchaseUpdate.AlreadyOwned)
+        assertEquals(listOf("earlier", "later"), billing.consumed)
+        assertEquals(CoffeeStatus.Thanks, shop.state.value.status)
+    }
+
+    @Test
+    fun `a pending coffee is left open, and settled without the page once paid (#241)`() {
+        val shop = shop { coffees = listOf(small) }
+        shop.open()
+        billing.onUpdate(PurchaseUpdate.Bought(listOf(CoffeePurchase("token-1", pending = true))))
+        assertTrue(open.isSet)
+
+        // Paid while the settings were closed; home comes to the front.
+        val home = FakeBilling {}.apply { unconsumed = listOf(CoffeePurchase("token-1", pending = false)) }
+        runBlocking { home.settleAll(open) }
+
+        assertEquals(listOf("token-1"), home.consumed)
+        assertFalse(open.isSet)
+    }
+
+    @Test
+    fun `nothing open, nothing settled, so a coffee page without purchases leaves no mark (#241)`() {
+        val shop = shop { coffees = listOf(small) }
+
+        shop.open()
+
+        assertFalse(open.isSet)
+        assertEquals(CoffeeStatus.Ready, shop.state.value.status)
     }
 
     @Test
@@ -220,7 +288,7 @@ class PlayCoffeeShopTest {
         billing.onUpdate(PurchaseUpdate.Failed)
         assertEquals(CoffeeStatus.Failed, shop.state.value.status)
 
-        billing.launches = false
+        billing.launches = Launch.Failed
         shop.open()
         assertEquals(CoffeeStatus.Ready, shop.state.value.status)
         shop.buy(activity, small)

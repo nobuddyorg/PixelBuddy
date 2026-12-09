@@ -34,6 +34,7 @@ internal class BillingClientCoffees(
                     when (result.responseCode) {
                         BillingResponseCode.OK -> PurchaseUpdate.Bought(purchases.orEmpty().map { it.toCoffee() })
                         BillingResponseCode.USER_CANCELED -> PurchaseUpdate.Canceled
+                        BillingResponseCode.ITEM_ALREADY_OWNED -> PurchaseUpdate.AlreadyOwned
                         else -> PurchaseUpdate.Failed
                     },
                 )
@@ -103,9 +104,9 @@ internal class BillingClientCoffees(
     override fun launch(
         activity: Activity,
         coffee: Coffee,
-    ): Boolean {
-        val product = products[coffee.id] ?: return false
-        val offerToken = product.offer()?.offerToken ?: return false
+    ): Launch {
+        val product = products[coffee.id] ?: return Launch.Failed
+        val offerToken = product.offer()?.offerToken ?: return Launch.Failed
         val params =
             BillingFlowParams
                 .newBuilder()
@@ -118,7 +119,11 @@ internal class BillingClientCoffees(
                             .build(),
                     ),
                 ).build()
-        return client.launchBillingFlow(activity, params).responseCode == BillingResponseCode.OK
+        return when (client.launchBillingFlow(activity, params).responseCode) {
+            BillingResponseCode.OK -> Launch.Shown
+            BillingResponseCode.ITEM_ALREADY_OWNED -> Launch.AlreadyOwned
+            else -> Launch.Failed
+        }
     }
 
     override fun close() = client.endConnection()

@@ -183,6 +183,10 @@ data class SettingsState(
      * can turn the next event on without it: then home shows no event, so the row and the page say so.
      */
     val calendarAccess: Boolean = true,
+    /** The user said no to the contacts permission for the search (#235). */
+    val contactsDenied: Boolean = false,
+    /** Whether the contacts permission is there; the search finds no contacts without it (#235). */
+    val contactsAccess: Boolean = true,
     /** The widget slot (#26); null if widgets aren't offered. */
     val widget: WidgetUi? = null,
     /** How long neon and pixel icons took to render on this phone (#29); null where none were rendered. */
@@ -667,7 +671,7 @@ private fun PageContent(
         }
 
         SettingsPage.Search -> {
-            SearchPage(state.settings.gestures, update, onAction)
+            SearchPage(state.settings.gestures, state.contactsDenied, state.contactsAccess, update, onAction)
         }
 
         SettingsPage.LaunchPause -> {

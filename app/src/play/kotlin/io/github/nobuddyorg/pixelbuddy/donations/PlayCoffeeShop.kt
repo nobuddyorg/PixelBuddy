@@ -16,12 +16,14 @@ import kotlinx.coroutines.launch
 /**
  * Coffees through Google Play Billing (#77): consumable products, bought as often as someone likes. Nothing is
  * unlocked; PixelBuddy only learns that a purchase went through, to say thank you. Google Play Billing isn't even
- * set up until the coffee page opens ([open]). [makeBilling] gets the listener for Google Play's [PurchaseUpdate]s.
+ * set up until the coffee page opens ([open]), or until home settles a coffee left [open] (#241). [makeBilling] gets
+ * the listener for Google Play's [PurchaseUpdate]s.
  */
 internal class PlayCoffeeShop(
     private val makeBilling: (onUpdate: (PurchaseUpdate) -> Unit) -> CoffeeBilling,
     private val scope: CoroutineScope,
     private val ids: List<String> = COFFEE_IDS,
+    private val openCoffees: OpenCoffees? = null,
 ) : Donations.Shop {
     private val billingSetUp = lazy { makeBilling(::onUpdate) }
     private val billing by billingSetUp
@@ -42,7 +44,7 @@ internal class PlayCoffeeShop(
                     return@launch
                 }
                 // Bought while the app was closed, or the consume didn't get through last time.
-                val thanked = billing.unconsumed().orEmpty().let { settle(it) }
+                val thanked = billing.settleAll(openCoffees)
                 val coffees = billing.coffees(ids).orEmpty().sortedBy { ids.indexOf(it.id) }
                 shop.value =
                     CoffeeShop(
@@ -62,7 +64,17 @@ internal class PlayCoffeeShop(
         coffee: Coffee,
     ) {
         if (shop.value.status == CoffeeStatus.Loading) return
-        if (!billing.launch(activity, coffee)) shop.update { it.copy(status = CoffeeStatus.Failed) }
+        when (billing.launch(activity, coffee)) {
+            Launch.Shown -> {}
+
+            Launch.Failed -> {
+                shop.update { it.copy(status = CoffeeStatus.Failed) }
+            }
+
+            Launch.AlreadyOwned -> {
+                onUpdate(PurchaseUpdate.AlreadyOwned)
+            }
+        }
     }
 
     override fun close() {
@@ -73,7 +85,16 @@ internal class PlayCoffeeShop(
         when (update) {
             is PurchaseUpdate.Bought -> {
                 scope.launch {
-                    val status = settle(update.purchases) ?: CoffeeStatus.Failed
+                    val status = billing.settle(update.purchases, openCoffees, all = false) ?: CoffeeStatus.Failed
+                    shop.update { it.copy(status = status) }
+                }
+            }
+
+            // The last one of that coffee is still to be consumed: that is done now, then it can be bought again.
+            PurchaseUpdate.AlreadyOwned -> {
+                scope.launch {
+                    val status =
+                        billing.settleAll(openCoffees) ?: CoffeeStatus.Unconfirmed.also { openCoffees?.set() }
                     shop.update { it.copy(status = status) }
                 }
             }
@@ -87,28 +108,18 @@ internal class PlayCoffeeShop(
         }
     }
 
-    /**
-     * Consumes the paid [purchases]: [CoffeeStatus.Thanks] if one was paid and consumed, [CoffeeStatus.Pending] if
-     * one still waits for its payment, null if there was nothing to say.
-     */
-    private suspend fun settle(purchases: List<CoffeePurchase>): CoffeeStatus? {
-        val paid = purchases.filterNot { it.pending }
-        // Consumed one after the other: each one is a coffee, and Google Play refuses a token at most once.
-        val consumed = paid.map { billing.consume(it) }
-        return when {
-            consumed.any { it } -> CoffeeStatus.Thanks
-            purchases.any { it.pending } -> CoffeeStatus.Pending
-            paid.isNotEmpty() -> CoffeeStatus.Failed
-            else -> null
-        }
-    }
-
     companion object {
         /** The coffees' product ids in Play Console (one-time products, consumable), smallest first. */
         val COFFEE_IDS = listOf("coffee_small", "coffee_large")
 
         /** Statuses after which opening the page asks Google Play again. */
         private val REOPEN =
-            setOf(CoffeeStatus.Loading, CoffeeStatus.Unavailable, CoffeeStatus.Failed, CoffeeStatus.Pending)
+            setOf(
+                CoffeeStatus.Loading,
+                CoffeeStatus.Unavailable,
+                CoffeeStatus.Failed,
+                CoffeeStatus.Pending,
+                CoffeeStatus.Unconfirmed,
+            )
     }
 }

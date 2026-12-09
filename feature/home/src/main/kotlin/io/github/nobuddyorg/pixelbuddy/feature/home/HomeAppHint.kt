@@ -1,9 +1,6 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +29,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.home.HomeAppAccess
 import io.github.nobuddyorg.pixelbuddy.core.data.home.nextRequests
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.launchFirst
 
 /**
  * "► Make PixelBuddy your home app" under the date while it isn't: opened like an app from the phone's app list, or
@@ -79,20 +77,6 @@ internal class HomeAppOffer(
     val onMake: () -> Unit,
     val onNotNow: () -> Unit,
 )
-
-/** Starts the first of [intents] that something can open; nothing if none can. */
-private fun ActivityResultLauncher<Intent>.launchFirst(intents: List<Intent>) {
-    for (intent in intents) {
-        try {
-            launch(intent)
-            return
-        } catch (_: ActivityNotFoundException) {
-            // This phone hasn't got that screen: try the next one.
-        } catch (_: SecurityException) {
-            // Guarded by a permission: try the next one.
-        }
-    }
-}
 
 /**
  * The line of [rememberHomeAppOffer]: the offer in the accent colour like the access hints (#100), and a quieter "Not now" after

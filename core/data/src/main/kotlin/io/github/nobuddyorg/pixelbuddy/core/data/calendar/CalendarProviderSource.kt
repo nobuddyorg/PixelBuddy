@@ -90,11 +90,7 @@ class CalendarProviderSource(
                         CalendarContract.Instances.END,
                         CalendarContract.Instances.ALL_DAY,
                     ),
-                    // Shown calendars only; no cancelled events and none the user declined.
-                    "${CalendarContract.Instances.VISIBLE} = 1 AND " +
-                        "${CalendarContract.Instances.STATUS} != ${CalendarContract.Events.STATUS_CANCELED} AND " +
-                        "${CalendarContract.Instances.SELF_ATTENDEE_STATUS} != " +
-                        "${CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED}",
+                    SELECTION,
                     null,
                     "${CalendarContract.Instances.BEGIN} ASC",
                 )?.use { cursor ->
@@ -144,13 +140,44 @@ class CalendarProviderSource(
             awaitClose { resolver.unregisterContentObserver(observer) }
         }.conflate()
 
+    /**
+     * The event in the calendar app, at its times as the provider has them: an all-day event's at UTC midnight again
+     * (#236), the inverse of [localInstant], since calendar apps read them as UTC dates.
+     */
     override fun openIntent(event: CalendarEvent): Intent =
         Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, event.eventId))
-            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.begin.toEpochMilli())
-            .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.end.toEpochMilli())
+            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, providerMillis(event.begin, event.allDay))
+            .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, providerMillis(event.end, event.allDay))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-    private companion object {
+    /** [instant] as the provider stores it: for an all-day event, UTC midnight of its local date. */
+    private fun providerMillis(
+        instant: Instant,
+        allDay: Boolean,
+    ): Long =
+        if (allDay) {
+            instant
+                .atZone(zone())
+                .toLocalDate()
+                .atStartOfDay(ZoneOffset.UTC)
+                .toInstant()
+                .toEpochMilli()
+        } else {
+            instant.toEpochMilli()
+        }
+
+    internal companion object {
         const val DAY = 86_400L
+
+        /**
+         * Shown calendars only; no cancelled events and none the user declined. An event without a status is shown
+         * (#236): the column has no default, and in SQL `NULL != 2` is not true.
+         */
+        val SELECTION: String =
+            "${CalendarContract.Instances.VISIBLE} = 1 AND " +
+                "(${CalendarContract.Instances.STATUS} IS NULL OR " +
+                "${CalendarContract.Instances.STATUS} != ${CalendarContract.Events.STATUS_CANCELED}) AND " +
+                "${CalendarContract.Instances.SELF_ATTENDEE_STATUS} != " +
+                "${CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED}"
     }
 }

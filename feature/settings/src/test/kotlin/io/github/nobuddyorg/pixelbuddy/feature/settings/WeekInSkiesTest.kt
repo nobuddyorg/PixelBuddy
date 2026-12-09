@@ -44,6 +44,7 @@ import java.time.ZoneOffset
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The week in skies (#199) on the pixel world's page: off until chosen, seven small skies, shared only as a picture. */
@@ -234,12 +235,28 @@ class WeekInSkiesTest {
     }
 
     @Test
+    fun `a picture that can't be written is not shared, and nothing breaks (#242)`() {
+        settings.value = Settings(world = WorldSettings(habits = true, week = true))
+        read(0, WorldState(clouds = 2))
+        // A folder where the picture goes: writing it fails, as on a full storage.
+        File(app.cacheDir, "shared/week-in-skies.png").mkdirs()
+        showRoute()
+
+        shareShown("► Share as picture").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        assertNull(shadowOf(app).peekNextStartedActivity())
+        compose.onNodeWithText("► Share as picture").assertIsDisplayed()
+    }
+
+    @Test
     fun `screenshot the week in skies`() {
         settings.value = Settings(world = WorldSettings(habits = true, week = true))
+        // Day by day, as they are read: a read of an earlier day drops the later ones as read ahead of time (#243).
         listOf(1, 3, 3, 2, 0, 1, 2).forEachIndexed { index, clouds ->
             if (index != 2) read(6L - index, WorldState(clouds = clouds))
+            if (index == 3) read(3, WorldState(clouds = 0, starry = true), hour = 22)
         }
-        read(3, WorldState(clouds = 0, starry = true), hour = 22)
         showRoute()
 
         shareShown("► Share as picture").performScrollTo()

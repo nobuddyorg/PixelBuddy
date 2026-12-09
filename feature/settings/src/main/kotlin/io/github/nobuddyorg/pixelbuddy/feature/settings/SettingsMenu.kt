@@ -199,6 +199,9 @@ internal val SettingsMenu: List<SettingsEntry> =
                     // Said here as well as on the page (#105), like the notification access (#100).
                     state.weather.missingLocation -> R.string.weather_summary_no_access
 
+                    // Back from the place page without a place (#235).
+                    !state.settings.weather.hasLocation -> R.string.weather_summary_no_place
+
                     else -> R.string.weather_on
                 },
             )

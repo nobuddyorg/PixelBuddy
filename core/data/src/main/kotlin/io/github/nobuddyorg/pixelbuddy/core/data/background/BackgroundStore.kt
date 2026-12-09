@@ -60,8 +60,11 @@ class BackgroundStore(
         if (width > MAX_SIDE || height > MAX_SIDE) return ImportResult.TooLarge
         val decoded = decodeAtMost(MAX_PX, width, height) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, it) }
         decoded ?: return ImportResult.Unreadable
-        val scaled = scaledToFit(decoded, MAX_PX)
-        if (scaled !== decoded) decoded.recycle()
+        val fitting = scaledToFit(decoded, MAX_PX)
+        if (fitting !== decoded) decoded.recycle()
+        // Turned after scaling down: the extra bitmap stays small (#237).
+        val scaled = upright(fitting, bytes)
+        if (scaled !== fitting) fitting.recycle()
         val jpeg = ByteArrayOutputStream().also { scaled.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
         scaled.recycle()
         val data = jpeg.toByteArray()

@@ -104,6 +104,12 @@ class MainActivity : ComponentActivity() {
         appContainer.widgets?.startListening()
     }
 
+    // A coffee left open is consumed when home comes to the front (#241); nothing on the GitHub build.
+    override fun onResume() {
+        super.onResume()
+        settleDonations(this)
+    }
+
     override fun onStop() {
         appContainer.widgets?.stopListening()
         super.onStop()

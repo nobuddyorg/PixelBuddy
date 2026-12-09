@@ -20,11 +20,11 @@ internal interface CoffeeBilling {
     /** Uses up a bought coffee, so it can be bought again; false if Google Play refused. */
     suspend fun consume(purchase: CoffeePurchase): Boolean
 
-    /** Shows Google Play's purchase screen for one of the coffees from [coffees]; false if it couldn't be shown. */
+    /** Shows Google Play's purchase screen for one of the coffees from [coffees]. */
     fun launch(
         activity: Activity,
         coffee: Coffee,
-    ): Boolean
+    ): Launch
 
     fun close()
 }
@@ -35,6 +35,17 @@ internal data class CoffeePurchase(
     val pending: Boolean,
 )
 
+/** What became of [CoffeeBilling.launch]. */
+internal enum class Launch {
+    Shown,
+
+    /** The purchase screen couldn't be shown. */
+    Failed,
+
+    /** That coffee is bought and not consumed yet: it has to be consumed before it can be bought again (#241). */
+    AlreadyOwned,
+}
+
 /** What Google Play reports after its purchase screen. */
 internal sealed interface PurchaseUpdate {
     data class Bought(
@@ -42,6 +53,9 @@ internal sealed interface PurchaseUpdate {
     ) : PurchaseUpdate
 
     data object Canceled : PurchaseUpdate
+
+    /** Bought before and not consumed yet (#241). */
+    data object AlreadyOwned : PurchaseUpdate
 
     data object Failed : PurchaseUpdate
 }

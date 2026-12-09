@@ -602,6 +602,8 @@ internal fun GesturesPage(
 @Composable
 internal fun SearchPage(
     gestures: Gestures,
+    contactsDenied: Boolean,
+    contactsAccess: Boolean,
     update: Update,
     onAction: (SettingsAction) -> Unit,
 ) {
@@ -660,6 +662,21 @@ internal fun SearchPage(
         on = stringResource(R.string.toggle_on),
         off = stringResource(R.string.toggle_off),
     )
+    // Like the calendar's (#235): a no is said, and so is an access taken back while the contacts are on.
+    if (contactsDenied) {
+        BasicText(
+            stringResource(R.string.search_contacts_denied),
+            style = MutedStyle,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    } else if (gestures.searchContacts && !contactsAccess) {
+        BasicText(
+            stringResource(R.string.search_contacts_no_access),
+            style = MutedStyle,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        TextButton(stringResource(R.string.search_contacts_allow), { onAction(SettingsAction.EnableContactSearch) })
+    }
     ToggleRow(
         title = stringResource(R.string.web_search),
         subtitle = stringResource(R.string.web_search_summary),

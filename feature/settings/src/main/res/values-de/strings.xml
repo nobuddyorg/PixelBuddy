@@ -61,6 +61,7 @@
     <string name="setup_weather_place_text">Eine Stadt, eine Postleitzahl oder wo du gerade bist</string>
     <string name="setup_weather_dynamic">Dynamischer Standort</string>
     <string name="weather_summary_no_access">An, aber kein Zugriff auf den Standort</string>
+    <string name="weather_summary_no_place">An, aber kein Ort</string>
     <string name="weather_unit">Einheit</string>
     <string name="weather_unit_system">Automatisch (%1$s)</string>
     <string name="weather_tap">Tippen auf das Wetter</string>
@@ -703,6 +704,9 @@
     <string name="search_settings_summary">Findet Seiten der Telefoneinstellungen, z. B. WLAN oder Akku</string>
     <string name="search_contacts">Kontakte in der Suche</string>
     <string name="search_contacts_summary">Findet Kontakte nach Namen. Fragt nach Zugriff auf deine Kontakte, nur auf dem Telefon gelesen</string>
+    <string name="search_contacts_denied">Ohne Zugriff auf deine Kontakte findet die Suche keine. Du kannst ihn in den Android-Einstellungen → Apps → PixelBuddy → Berechtigungen erlauben.</string>
+    <string name="search_contacts_no_access">Kein Zugriff auf deine Kontakte, daher findet die Suche keine.</string>
+    <string name="search_contacts_allow">Kontaktzugriff erlauben</string>
     <string name="web_search">Websuche</string>
     <string name="web_search_summary">Die Suche bietet an, im Web nach dem Getippten zu suchen. Es geht erst an deine Such-App, wenn du darauf tippst.</string>
     <string name="search_maps">Auf der Karte suchen</string>
@@ -778,6 +782,7 @@
     <string name="coffee_pending">Google Play wartet noch auf die Zahlung. Schon mal danke!</string>
     <string name="coffee_thanks">Danke für den Kaffee! ☕</string>
     <string name="coffee_failed">Der Kauf hat nicht geklappt.</string>
+    <string name="coffee_unconfirmed">Bezahlt, aber Google Play hat es noch nicht bestätigt. PixelBuddy fragt später noch einmal. Danke!</string>
     <string name="licenses">Lizenzen</string>
     <string name="licenses_summary">Schrift, Wetterdaten, Bibliotheken</string>
     <string name="license_font">Schrift Departure Mono</string>

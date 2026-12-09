@@ -1,6 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.feature.settings
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,3 +43,7 @@ internal fun rememberPermissionAccess(
         if (has) granted() else request.launch(permission)
     }
 }
+
+/** Whether the search may read the contacts (#235); asked again whenever the settings show. */
+internal fun Context.hasContactsAccess() =
+    ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED

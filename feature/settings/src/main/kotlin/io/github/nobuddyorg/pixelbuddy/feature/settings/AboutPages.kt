@@ -176,6 +176,7 @@ internal fun CoffeePage(
                 CoffeeStatus.Unavailable -> R.string.coffee_unavailable
                 CoffeeStatus.Pending -> R.string.coffee_pending
                 CoffeeStatus.Thanks -> R.string.coffee_thanks
+                CoffeeStatus.Unconfirmed -> R.string.coffee_unconfirmed
                 CoffeeStatus.Failed -> R.string.coffee_failed
             }
         if (message != null) {

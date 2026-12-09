@@ -64,6 +64,7 @@
     <string name="setup_weather_place_text">A city or postcode, or where you are now</string>
     <string name="setup_weather_dynamic">Dynamic location</string>
     <string name="weather_summary_no_access">On, but no location access</string>
+    <string name="weather_summary_no_place">On, but no place</string>
     <string name="weather_unit">Unit</string>
     <string name="weather_unit_system">Automatic (%1$s)</string>
     <string name="weather_tap">Tap on the weather</string>
@@ -743,6 +744,9 @@
     <string name="search_settings_summary">Finds pages of the phone\'s settings, e.g. Wi-Fi or Battery</string>
     <string name="search_contacts">Contacts in the search</string>
     <string name="search_contacts_summary">Finds contacts by name. Asks for access to your contacts, read on the phone only</string>
+    <string name="search_contacts_denied">Without access to your contacts the search finds none. You can allow it in Android\'s settings → Apps → PixelBuddy → Permissions.</string>
+    <string name="search_contacts_no_access">No access to your contacts, so the search finds none.</string>
+    <string name="search_contacts_allow">Allow contacts access</string>
     <string name="web_search">Web search</string>
     <string name="web_search_summary">The search offers searching the web for what you typed. It goes to your web search app only when you tap that.</string>
     <string name="search_maps">Search on the map</string>
@@ -821,6 +825,7 @@
     <string name="coffee_pending">Google Play is still waiting for the payment. Thank you already!</string>
     <string name="coffee_thanks">Thank you for the coffee! ☕</string>
     <string name="coffee_failed">The purchase didn’t go through.</string>
+    <string name="coffee_unconfirmed">Paid, but Google Play hasn’t confirmed it yet. PixelBuddy asks again later. Thank you!</string>
     <string name="licenses">Licences</string>
     <string name="licenses_summary">Font, weather data, libraries</string>
     <string name="license_font">Departure Mono font</string>

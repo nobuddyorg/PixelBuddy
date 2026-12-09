@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import androidx.core.graphics.createBitmap
+import io.github.nobuddyorg.pixelbuddy.core.data.background.upright
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.PixelImage
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -54,7 +55,10 @@ class CustomIconStore(
                 inSampleSize = sample
                 inPreferredConfig = Bitmap.Config.ARGB_8888
             }
-        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return ImportResult.Unreadable
+        val stored = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return ImportResult.Unreadable
+        // Turned before it is fitted into the square: a portrait photo stays a portrait (#237).
+        val decoded = upright(stored, bytes)
+        if (decoded !== stored) stored.recycle()
         val icon = fitted(decoded, SIZE)
         decoded.recycle()
 

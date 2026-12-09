@@ -12,11 +12,14 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -44,6 +47,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.SetupStep
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Rule
 import org.junit.Test
@@ -91,22 +95,25 @@ class BackupTest {
     /** Where the route reads and writes files; read as the phone is shown. */
     private var io: CoroutineDispatcher = Dispatchers.Unconfined
 
-    private fun show() {
-        compose.setContent {
-            key(phone) {
-                val settings = phones[phone]
-                SettingsRoute(
-                    store = CrashReportStore(folder.newFolder()),
-                    appVersion = "1.2.3",
-                    settings = settings,
-                    onUpdate = { change -> settings.value = change(settings.value) },
-                    customIcons = CustomIconStore(folder.newFolder()),
-                    onIconsChanged = { iconChanges++ },
-                    ioDispatcher = io,
-                )
-            }
-        }
+    private fun show(setContent: (@Composable () -> Unit) -> Unit = compose::setContent) {
+        setContent { Route() }
         openBackup()
+    }
+
+    @Composable
+    private fun Route() {
+        key(phone) {
+            val settings = phones[phone]
+            SettingsRoute(
+                store = remember { CrashReportStore(folder.newFolder()) },
+                appVersion = "1.2.3",
+                settings = settings,
+                onUpdate = { change -> settings.value = change(settings.value) },
+                customIcons = remember { CustomIconStore(folder.newFolder()) },
+                onIconsChanged = { iconChanges++ },
+                ioDispatcher = io,
+            )
+        }
     }
 
     private fun openBackup() {
@@ -114,10 +121,12 @@ class BackupTest {
     }
 
     /** Answers the document picker the last tap opened with [file]. */
-    private fun answerPicker(file: File) {
+    private fun answerPicker(file: File) = answerPicker(Uri.fromFile(file))
+
+    private fun answerPicker(document: Uri) {
         val activity = shadowOf(compose.activity)
         val request = activity.nextStartedActivityForResult
-        activity.receiveResult(request.intent, Activity.RESULT_OK, Intent().setData(Uri.fromFile(file)))
+        activity.receiveResult(request.intent, Activity.RESULT_OK, Intent().setData(document))
         compose.waitForIdle()
     }
 
@@ -237,6 +246,88 @@ class BackupTest {
         compose.onNodeWithText("► Import settings").performClick()
         answerPicker(notSettings)
 
+        compose.onNodeWithText("That isn't a PixelBuddy settings file.").assertIsDisplayed()
+        assertEquals(oldPhone, phones[0].value)
+    }
+
+    @Test
+    fun `an export answered after the activity was recreated still writes the settings (#234)`() {
+        val restoration = StateRestorationTester(compose)
+        show(restoration::setContent)
+        compose.onNodeWithText("► Export settings").performClick()
+        val request = shadowOf(compose.activity).nextStartedActivityForResult
+        // The picker has made the file by the time its answer comes back.
+        val file = folder.newFile("after-rotation.zip")
+
+        compose.recreate(restoration, WaitingResult(request.requestCode, Intent().setData(Uri.fromFile(file))))
+
+        compose.onNodeWithText("Settings exported").assertIsDisplayed()
+        val written = runBlocking { SettingsArchive.read(file.inputStream()) }
+        assertEquals(oldPhone.favorites, (written as SettingsArchive.ReadResult.Read).archive.settings.favorites)
+    }
+
+    @Test
+    fun `what an import said is still there after the activity was recreated (#234)`() {
+        val restoration = StateRestorationTester(compose)
+        show(restoration::setContent)
+        compose.onNodeWithText("► Import settings").performClick()
+        answerPicker(folder.newFile("holiday.zip").apply { writeText("just text") })
+
+        compose.recreate(restoration)
+
+        compose.onNodeWithText("That isn't a PixelBuddy settings file.").assertIsDisplayed()
+    }
+
+    /** A documents provider in another app that passes back what a Parcel carries, not an IOException (#242). */
+    class FailingProvider : ContentProvider() {
+        override fun onCreate() = true
+
+        override fun openFile(
+            uri: Uri,
+            mode: String,
+        ): ParcelFileDescriptor = throw IllegalArgumentException("Unknown document $uri")
+
+        override fun query(
+            uri: Uri,
+            projection: Array<out String>?,
+            selection: String?,
+            selectionArgs: Array<out String>?,
+            sortOrder: String?,
+        ): Cursor? = null
+
+        override fun getType(uri: Uri): String? = null
+
+        override fun insert(
+            uri: Uri,
+            values: ContentValues?,
+        ): Uri? = null
+
+        override fun delete(
+            uri: Uri,
+            selection: String?,
+            selectionArgs: Array<out String>?,
+        ) = 0
+
+        override fun update(
+            uri: Uri,
+            values: ContentValues?,
+            selection: String?,
+            selectionArgs: Array<out String>?,
+        ) = 0
+    }
+
+    @Test
+    fun `a documents provider that fails oddly is a failed export and an unreadable import (#242)`() {
+        Robolectric.setupContentProvider(FailingProvider::class.java, "org.example.failing")
+        val document = Uri.parse("content://org.example.failing/document/1")
+        show()
+
+        compose.onNodeWithText("► Export settings").performClick()
+        answerPicker(document)
+        compose.onNodeWithText("Couldn't write the file").assertIsDisplayed()
+
+        compose.onNodeWithText("► Import settings").performClick()
+        answerPicker(document)
         compose.onNodeWithText("That isn't a PixelBuddy settings file.").assertIsDisplayed()
         assertEquals(oldPhone, phones[0].value)
     }
