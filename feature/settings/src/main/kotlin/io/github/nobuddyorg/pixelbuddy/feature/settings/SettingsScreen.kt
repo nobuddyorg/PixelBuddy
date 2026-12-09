@@ -13,7 +13,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.SaveableStateHolder
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -502,6 +504,7 @@ fun SettingsScreen(
     onAction: (SettingsAction) -> Unit,
     modifier: Modifier = Modifier,
     zone: ZoneId = ZoneId.systemDefault(),
+    pages: SaveableStateHolder = rememberSaveableStateHolder(),
 ) {
     val report = state.openReport
     // One handler for every page, so Back always goes to the page around this one. (On the main page, the search
@@ -514,8 +517,17 @@ fun SettingsScreen(
             CrashReportContent(report, onAction)
             return@SettingsFrame
         }
-        // Every page starts at its top.
-        key(page) {
+        // Each page keeps its own state, its scroll position above all, so Back finds the page as it was (#256). Only
+        // the pages on the way back keep theirs: a page opened forwards starts at its top.
+        val last = remember { arrayOf(page) }
+        if (page != last[0]) {
+            val back = last[0].isBelow(page)
+            SettingsPage.entries.forEach { other ->
+                if (!page.isBelow(other) && !(back && other == page)) pages.removeState(other.name)
+            }
+            last[0] = page
+        }
+        pages.SaveableStateProvider(page.name) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (page != SettingsPage.Main) {
                     TextButton(
@@ -531,6 +543,10 @@ fun SettingsScreen(
         }
     }
 }
+
+/** Whether [ancestor] is on this page's way back to the main page. */
+private fun SettingsPage.isBelow(ancestor: SettingsPage): Boolean =
+    generateSequence(this) { page -> page.parent.takeIf { it != page } }.drop(1).any { it == ancestor }
 
 /** The frame of every settings page: background and system bar insets. */
 @Composable

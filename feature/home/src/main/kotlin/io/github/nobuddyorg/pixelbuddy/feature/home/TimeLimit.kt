@@ -36,6 +36,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.usage.LimitState
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.states
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.todayTicks
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelDialog
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import java.time.Duration
@@ -176,35 +177,18 @@ internal fun LimitDialog(
     val title = stringResource(R.string.home_limit_title, app.label)
     // Nothing waits while nobody looks, like the pause before opening (#98).
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { onDismiss() }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 32.dp)
-                    .pixelPanel(PixelShapes.large)
-                    .semantics { paneTitle = title }
-                    .padding(vertical = 8.dp),
-        ) {
-            BasicText(
-                text = title,
-                style = PixelText.body,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-            BasicText(
-                text = stringResource(R.string.home_limit_text, durationText(state.used), durationText(state.limit)),
-                style = PixelText.small,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-            )
-            MenuItem(stringResource(R.string.home_limit_open), maxLines = 2, onClick = onOpen)
-            MenuItem(
-                stringResource(R.string.home_limit_cancel),
-                color = PixelBuddyColors.Text,
-                maxLines = 2,
-                onClick = onDismiss,
-            )
-        }
+    PixelDialog(title, onDismiss, titleMaxLines = 2) {
+        BasicText(
+            text = stringResource(R.string.home_limit_text, durationText(state.used), durationText(state.limit)),
+            style = PixelText.small,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+        )
+        MenuItem(stringResource(R.string.home_limit_open), maxLines = 2, onClick = onOpen)
+        MenuItem(
+            stringResource(R.string.home_limit_cancel),
+            color = PixelBuddyColors.Text,
+            maxLines = 2,
+            onClick = onDismiss,
+        )
     }
 }

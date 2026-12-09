@@ -31,7 +31,8 @@ respective owners; PixelBuddy isn't affiliated with them.</sub>
 under 3.8 MB · English and German
 
 > **Status:** [1.0](https://github.com/nobuddyorg/PixelBuddy/releases/tag/v1.0.0), the first complete version, is
-> out. What comes next is in the [plan](docs/PLAN.md); expect changes between releases.
+> out. What comes next is in the [open issues](https://github.com/nobuddyorg/PixelBuddy/issues); expect changes
+> between releases.
 
 ## Contents
 
@@ -110,7 +111,8 @@ as they are. It only replaces the look of the home screen and the app list, and 
   say what it reads and ask you first, and so does a cartridge's Wi-Fi or place before Android asks for precise
   location.
   Details in [PRIVACY.md](PRIVACY.md).
-- **Light on the battery:** no background work, no services running when you don't look at it.
+- **Light on the battery:** nothing scheduled, nothing read while home isn't on screen. The only services are the two
+  you can turn on in Android's settings: the screen lock and the notification access for dots and music controls.
 - **Accessible:** TalkBack labels, large touch targets, tested with large fonts and display sizes.
 
 <img src="core/design-system/src/test/screenshots/MovingSky_habits.png" width="400" alt="Four pixel skies: calm and clear, busy and cloudy, a storm cloud when a time limit is near, a starry night after a calm evening">
@@ -344,7 +346,7 @@ setup, and the checks CI runs.
 
 | Document | Contents |
 |---|---|
-| [docs/PLAN.md](docs/PLAN.md) | Decisions, architecture, order of work |
+| [docs/PLAN.md](docs/PLAN.md) | Decisions, architecture, known constraints |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | No outside contributions, forking, setup, commands, code style |
 | [PRIVACY.md](PRIVACY.md) | What data PixelBuddy uses and sends (almost nothing) |
 | [SECURITY.md](SECURITY.md) | Supported versions and how to report a vulnerability privately |

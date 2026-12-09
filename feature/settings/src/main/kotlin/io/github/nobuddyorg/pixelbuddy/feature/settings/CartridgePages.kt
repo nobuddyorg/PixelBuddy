@@ -44,6 +44,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgePart
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelFieldFrame
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -144,8 +145,6 @@ internal fun CartridgesPage(
             subtitle = stringResource(R.string.cartridges_on_home_summary),
             checked = cartridges.showOnHome,
             onChange = { on -> update { it.copy(showOnHome = on) } },
-            on = stringResource(R.string.toggle_on),
-            off = stringResource(R.string.toggle_off),
         )
         Spacer(Modifier.height(8.dp))
         BasicText(stringResource(R.string.cartridges_backup), style = MutedStyle)
@@ -202,8 +201,6 @@ internal fun CartridgeEditorPage(
                 onChange = { on ->
                     onAction(SettingsAction.SetCartridgeParts(cartridge.id, if (on) parts + part else parts - part))
                 },
-                on = stringResource(R.string.toggle_on),
-                off = stringResource(R.string.toggle_off),
             )
         }
         val waits = CartridgePart.Focus in parts && CartridgePart.Focus !in cartridges.appliedParts
@@ -270,17 +267,7 @@ private fun CartridgeNameField(
                 .focusRequester(focusRequester)
                 .semantics { contentDescription = hint },
         decorator = { field ->
-            Box(
-                contentAlignment = Alignment.CenterStart,
-                modifier =
-                    Modifier
-                        .border(3.dp, TextColor, PixelShapes.small)
-                        .heightIn(min = 48.dp)
-                        .padding(horizontal = 12.dp),
-            ) {
-                if (state.text.isEmpty()) BasicText(hint, style = MutedStyle)
-                field()
-            }
+            PixelFieldFrame(field) { if (state.text.isEmpty()) BasicText(hint, style = MutedStyle) }
         },
     )
 }

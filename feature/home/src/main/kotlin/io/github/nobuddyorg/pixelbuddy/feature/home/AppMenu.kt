@@ -53,6 +53,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.hardShadow
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.pixelPanel
 
 /** Something the user picked in an app's long-press menu. */
 sealed interface AppAction {
@@ -379,19 +380,6 @@ internal fun MenuDivider() {
             },
     )
 }
-
-internal val ShadowOffset = 4.dp
-internal val MenuBackground = Color(0xFF0D0F24)
-
-/**
- * The menu's look: dark, a light frame and a hard shadow at its bottom right, also for focus mode's (#95), all in
- * [shape] (see [PixelShapes.large]).
- */
-internal fun Modifier.pixelPanel(shape: Shape): Modifier =
-    padding(end = ShadowOffset, bottom = ShadowOffset)
-        .hardShadow(shape, PixelBuddyColors.Shadow, ShadowOffset)
-        .background(MenuBackground, shape)
-        .border(3.dp, PixelBuddyColors.Text, shape)
 
 /** Below the anchor if it fits, otherwise above it; always inside the window. */
 internal object BelowOrAboveAnchor : PopupPositionProvider {

@@ -79,6 +79,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.hardShadow
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.petPixel
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.pixelPanel
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberMotionAllowed
 import kotlinx.coroutines.delay
 import java.time.ZonedDateTime

@@ -61,6 +61,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelClock
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.pixelPanel
 import kotlinx.coroutines.delay
 import java.time.Instant
 import kotlin.math.max

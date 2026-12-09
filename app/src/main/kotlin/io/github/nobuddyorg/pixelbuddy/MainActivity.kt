@@ -9,7 +9,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SetupStep
 import io.github.nobuddyorg.pixelbuddy.feature.home.HomeRoute
 import io.github.nobuddyorg.pixelbuddy.feature.home.HomeSettingsPage
@@ -17,7 +16,6 @@ import io.github.nobuddyorg.pixelbuddy.feature.settings.KeepWallpaperInSync
 import io.github.nobuddyorg.pixelbuddy.feature.settings.SettingsPage
 import io.github.nobuddyorg.pixelbuddy.feature.settings.SetupRoute
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     /** Counts Home presses while home is shown; each one resets home to the favorites. */
@@ -86,7 +84,8 @@ class MainActivity : ComponentActivity() {
                     else -> {
                         SetupRoute(
                             settings = container.settings.settings,
-                            onUpdate = { change -> lifecycleScope.launch { container.settings.update(change) } },
+                            // Kept, and in order, if the activity goes (#259).
+                            onUpdate = { change -> container.updateSettings(change) },
                             homeApp = homeApp,
                             apps = launchableApps,
                             searchPlaces = container::searchPlaces,

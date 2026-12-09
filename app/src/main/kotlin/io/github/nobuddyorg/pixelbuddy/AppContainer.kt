@@ -25,6 +25,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.icons.LauncherIconLoader
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PictureCleanup
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RestoredBackup
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.UsageStatsSource
@@ -37,7 +38,9 @@ import io.github.nobuddyorg.pixelbuddy.core.weather.UrlConnectionHttpGet
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherCache
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -112,6 +115,25 @@ class AppContainer(
 
     /** Work that should finish even if the screen that started it closes; lives as long as the process. */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** The last settings change from a screen, see [updateSettings]. */
+    var lastSettingsUpdate: Job? = null
+        private set
+
+    /**
+     * Stores a settings change made on a screen (#259), after the one before it, also once that screen is gone: a
+     * rotation or Done right after a change would otherwise cancel the changes still waiting. One chain for all screens,
+     * so a recreated settings screen waits for the old one's changes too. Called on the main thread; undispatched, so
+     * each change reaches the store in the order it was made.
+     */
+    fun updateSettings(change: (Settings) -> Settings): Job {
+        val previous = lastSettingsUpdate
+        return appScope
+            .launch(start = CoroutineStart.UNDISPATCHED) {
+                previous?.join()
+                settings.update(change)
+            }.also { lastSettingsUpdate = it }
+    }
 
     /**
      * Every app list reload also re-checks icons, so updates and icon themes show up, and drops removed apps' icons

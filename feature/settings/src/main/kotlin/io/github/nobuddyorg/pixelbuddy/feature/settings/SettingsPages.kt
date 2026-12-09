@@ -200,8 +200,6 @@ internal fun AppearancePage(
         subtitle = stringResource(R.string.scanlines_summary),
         checked = appearance.scanlines,
         onChange = { on -> update.appearance { it.copy(scanlines = on) } },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
 }
 
@@ -264,8 +262,6 @@ internal fun ClockPage(
         title = stringResource(R.string.clock_shadow),
         checked = appearance.clockShadow,
         onChange = { on -> update.appearance { it.copy(clockShadow = on) } },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
     ChoiceRow(
         label = stringResource(R.string.clock_position),
@@ -324,8 +320,6 @@ internal fun ClockPage(
         subtitle = stringResource(R.string.favorite_labels_summary),
         checked = appearance.favoriteLabels,
         onChange = { on -> update.appearance { it.copy(favoriteLabels = on) } },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
     ListRow(
         title = stringResource(R.string.last_app),
@@ -365,16 +359,12 @@ internal fun ClockPage(
         subtitle = stringResource(R.string.rail_only_while_touched_summary),
         checked = appearance.railOnlyWhileTouched,
         onChange = { on -> update.appearance { it.copy(railOnlyWhileTouched = on) } },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
     ToggleRow(
         title = stringResource(R.string.rail_only_letters_with_apps),
         subtitle = stringResource(R.string.rail_only_letters_with_apps_summary),
         checked = appearance.railOnlyLettersWithApps,
         onChange = { on -> update.appearance { it.copy(railOnlyLettersWithApps = on) } },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
 }
 
@@ -585,8 +575,6 @@ internal fun GesturesPage(
             ),
         checked = gestures.searchVibration,
         onChange = { on -> update.gestures { it.copy(searchVibration = on) } },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
     if (gestures.usesLock && lockServiceOn != null) {
         LockServiceInfo(on = lockServiceOn, onTurnOn = { onAction(SettingsAction.TurnOnLockService) })
@@ -621,32 +609,24 @@ internal fun SearchPage(
             ),
         checked = gestures.searchButton,
         onChange = { on -> update.gestures { it.copy(searchButton = on) } },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
     ToggleRow(
         title = stringResource(R.string.search_most_used),
         subtitle = stringResource(R.string.search_most_used_summary),
         checked = gestures.searchMostUsed,
         onChange = { on -> update.gestures { it.copy(searchMostUsed = on) } },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
     ToggleRow(
         title = stringResource(R.string.search_shortcuts),
         subtitle = stringResource(R.string.search_shortcuts_summary),
         checked = gestures.searchShortcuts,
         onChange = { on -> update.gestures { it.copy(searchShortcuts = on) } },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
     ToggleRow(
         title = stringResource(R.string.search_settings),
         subtitle = stringResource(R.string.search_settings_summary),
         checked = gestures.searchSettings,
         onChange = { on -> update.gestures { it.copy(searchSettings = on) } },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
     ToggleRow(
         title = stringResource(R.string.search_contacts),
@@ -659,8 +639,6 @@ internal fun SearchPage(
                 update.gestures { it.copy(searchContacts = false) }
             }
         },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
     // Like the calendar's (#235): a no is said, and so is an access taken back while the contacts are on.
     if (contactsDenied) {
@@ -682,40 +660,30 @@ internal fun SearchPage(
         subtitle = stringResource(R.string.web_search_summary),
         checked = gestures.webSearch,
         onChange = { on -> update.gestures { it.copy(webSearch = on) } },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
     ToggleRow(
         title = stringResource(R.string.search_maps),
         subtitle = stringResource(R.string.search_maps_summary),
         checked = gestures.searchMaps,
         onChange = { on -> update.gestures { it.copy(searchMaps = on) } },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
     ToggleRow(
         title = stringResource(R.string.search_play_store),
         subtitle = stringResource(R.string.search_in_app_summary),
         checked = gestures.searchPlayStore,
         onChange = { on -> update.gestures { it.copy(searchPlayStore = on) } },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
     ToggleRow(
         title = stringResource(R.string.search_youtube),
         subtitle = stringResource(R.string.search_in_app_summary),
         checked = gestures.searchYouTube,
         onChange = { on -> update.gestures { it.copy(searchYouTube = on) } },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
     ToggleRow(
         title = stringResource(R.string.search_spotify),
         subtitle = stringResource(R.string.search_in_app_summary),
         checked = gestures.searchSpotify,
         onChange = { on -> update.gestures { it.copy(searchSpotify = on) } },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
 }
 
@@ -767,8 +735,6 @@ internal fun LaunchPausePage(
                     title = app.displayLabel(),
                     checked = app.key in pause.apps,
                     onChange = { on -> update { it.withLaunchPause(app.key, on) } },
-                    on = stringResource(R.string.toggle_on),
-                    off = stringResource(R.string.toggle_off),
                 )
             }
         }
@@ -796,8 +762,6 @@ internal fun NotificationsPage(
         subtitle = stringResource(R.string.notification_dots_summary),
         checked = notifications.dots,
         onChange = { on -> onAction(SettingsAction.SetNotificationDots(on)) },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
     if (notifications.dots) {
         ToggleRow(
@@ -805,8 +769,6 @@ internal fun NotificationsPage(
             subtitle = stringResource(R.string.notification_dots_ignore_silent_summary),
             checked = notifications.ignoreSilent,
             onChange = { on -> update { it.copy(notifications = it.notifications.copy(ignoreSilent = on)) } },
-            on = stringResource(R.string.toggle_on),
-            off = stringResource(R.string.toggle_off),
         )
     }
     ToggleRow(
@@ -814,8 +776,6 @@ internal fun NotificationsPage(
         subtitle = stringResource(R.string.media_controls_summary),
         checked = notifications.media,
         onChange = { on -> onAction(SettingsAction.SetMediaControls(on)) },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
     if (notifications.media) {
         BasicText(stringResource(R.string.media_controls_note), style = MutedStyle)
@@ -915,8 +875,6 @@ internal fun CalendarPage(
                 update { it.copy(calendar = it.calendar.copy(enabled = false)) }
             }
         },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
     if (denied) {
         BasicText(
@@ -940,8 +898,6 @@ internal fun CalendarPage(
         subtitle = stringResource(R.string.calendar_all_day_summary),
         checked = calendar.allDay,
         onChange = { on -> update { it.copy(calendar = it.calendar.copy(allDay = on)) } },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
     if (calendars.isEmpty()) return
     SectionHeader(stringResource(R.string.calendar_calendars))
@@ -961,8 +917,6 @@ internal fun CalendarPage(
                     settings.copy(calendar = settings.calendar.copy(calendars = stored))
                 }
             },
-            on = stringResource(R.string.toggle_on),
-            off = stringResource(R.string.toggle_off),
         )
     }
 }
@@ -1055,8 +1009,6 @@ internal fun WallpaperPage(
             ),
         checked = appearance.skyFollowsSun,
         onChange = { on -> update.appearance { it.copy(skyFollowsSun = on) } },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
     if (appearance.skyFollowsSun) {
         SkyPhaseStrip(appearance)
@@ -1072,8 +1024,6 @@ internal fun WallpaperPage(
             subtitle = stringResource(R.string.sky_dark_nights_summary),
             checked = appearance.darkNights,
             onChange = { on -> update.appearance { it.copy(darkNights = on) } },
-            on = stringResource(R.string.toggle_on),
-            off = stringResource(R.string.toggle_off),
         )
     } else {
         SwatchRow(
@@ -1097,8 +1047,6 @@ internal fun WallpaperPage(
         subtitle = stringResource(R.string.dithering_summary),
         checked = appearance.dithering,
         onChange = { on -> update.appearance { it.copy(dithering = on) } },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
 
     SectionHeader(stringResource(R.string.wallpaper_set))
@@ -1239,8 +1187,6 @@ private fun BackgroundSection(
         subtitle = stringResource(R.string.background_retro_summary),
         checked = picture.retro,
         onChange = { on -> change { it.copy(retro = on) } },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
     if (!picture.retro) return
     ChoiceRow(
@@ -1262,8 +1208,6 @@ private fun BackgroundSection(
         subtitle = stringResource(R.string.background_dithering_summary),
         checked = picture.retroDithering,
         onChange = { on -> change { it.copy(retroDithering = on) } },
-        on = stringResource(R.string.toggle_on),
-        off = stringResource(R.string.toggle_off),
     )
 }
 

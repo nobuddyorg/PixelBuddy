@@ -21,6 +21,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.usage.PhoneUse
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.startOfDay
 import io.github.nobuddyorg.pixelbuddy.core.data.world.WorldState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelDialog
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import java.time.Duration
@@ -114,53 +115,36 @@ internal fun YourDayDialog(
 ) {
     val title = stringResource(R.string.home_your_day)
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { onDismiss() }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 32.dp)
-                    .pixelPanel(PixelShapes.large)
-                    .semantics { paneTitle = title }
-                    // With the largest font and display size it may not fit: it scrolls, nothing is cut off.
-                    .verticalScroll(rememberScrollState())
-                    .padding(vertical = 8.dp),
-        ) {
-            BasicText(
-                text = title,
-                style = PixelText.body,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+    PixelDialog(title, onDismiss) {
+        val numbers =
+            listOfNotNull(
+                day.today?.let { stringResource(R.string.home_day_in_apps, durationText(it)) },
+                day.lastHour?.let { stringResource(R.string.home_day_last_hour, durationText(it)) },
+                day.unlocks?.let { stringResource(R.string.home_day_unlocks, it) },
+                day.goal?.let { stringResource(R.string.home_day_goal, durationText(it)) },
             )
-            val numbers =
-                listOfNotNull(
-                    day.today?.let { stringResource(R.string.home_day_in_apps, durationText(it)) },
-                    day.lastHour?.let { stringResource(R.string.home_day_last_hour, durationText(it)) },
-                    day.unlocks?.let { stringResource(R.string.home_day_unlocks, it) },
-                    day.goal?.let { stringResource(R.string.home_day_goal, durationText(it)) },
-                )
-            day.line?.let { line ->
-                BasicText(
-                    text = stringResource(line.text),
-                    style = PixelText.small,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                )
-            }
-            if (numbers.isNotEmpty()) {
-                // The numbers asked for, brighter than the sentence; one text, so TalkBack reads them in one go.
-                BasicText(
-                    text = numbers.joinToString("\n"),
-                    style = PixelText.style(SMALL_SP),
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                )
-            }
-            MenuItem(stringResource(R.string.home_day_settings), maxLines = 2, onClick = onOpenSettings)
-            MenuItem(
-                stringResource(R.string.home_day_close),
-                color = PixelBuddyColors.Text,
-                maxLines = 2,
-                onClick = onDismiss,
+        day.line?.let { line ->
+            BasicText(
+                text = stringResource(line.text),
+                style = PixelText.small,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
             )
         }
+        if (numbers.isNotEmpty()) {
+            // The numbers asked for, brighter than the sentence; one text, so TalkBack reads them in one go.
+            BasicText(
+                text = numbers.joinToString("\n"),
+                style = PixelText.style(SMALL_SP),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            )
+        }
+        MenuItem(stringResource(R.string.home_day_settings), maxLines = 2, onClick = onOpenSettings)
+        MenuItem(
+            stringResource(R.string.home_day_close),
+            color = PixelBuddyColors.Text,
+            maxLines = 2,
+            onClick = onDismiss,
+        )
     }
 }
 

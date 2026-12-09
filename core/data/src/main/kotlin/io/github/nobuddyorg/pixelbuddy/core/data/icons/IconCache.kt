@@ -59,6 +59,34 @@ class IconCache(
         temp.renameTo(file)
     }
 
+    /** The icon of [app] in [style] in memory only, for a first frame that can't wait (#260). */
+    fun peek(
+        app: String,
+        base: String,
+        style: String,
+    ): Bitmap? = memory.get(memoryKey(app, base, style))
+
+    /**
+     * The icon of [app] in [style] for whatever base is cached (#260): [put] keeps one base per app, so there is at
+     * most one. For showing at once while the app's icon is checked again; null if there is none.
+     */
+    fun getAny(
+        app: String,
+        style: String,
+    ): Bitmap? {
+        val prefix = "$app|"
+        val suffix = "|$style"
+        memory
+            .snapshot()
+            .entries
+            .firstOrNull { (key, _) -> key.startsWith(prefix) && key.endsWith(suffix) }
+            ?.let { return it.value }
+        val name = "_" + hash(style) + ".png"
+        val file =
+            File(directory, hash(app)).listFiles().orEmpty().firstOrNull { it.name.endsWith(name) } ?: return null
+        return BitmapFactory.decodeFile(file.path)
+    }
+
     /** Drops every cached icon of [app], in memory and on disk. */
     fun invalidate(app: String) {
         val prefix = "$app|"

@@ -121,17 +121,23 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
-/** The view with the search field; without a query it shows the most used apps, or every app while they are off. */
-internal const val SEARCH = "search"
+/** Which of home's views shows (#254); Home (a new resetKey) and Back go to [Favorites]. */
+internal enum class HomeView {
+    /** The favorites under the clock. */
+    Favorites,
+
+    /** Every app, A to Z with section labels, and the groups (#91); the rail jumps between the sections. */
+    AllApps,
+
+    /** The search field; without a query it shows the most used apps, or every app while they are off. */
+    Search,
+}
 
 /** Row ids of the favorites start with this. */
 private const val FAVORITE_ROW = "favorite/"
 
 /** The row id of the last started app on home. */
 private const val LAST_ROW = "last/"
-
-/** Every app, A to Z with section labels, and the groups (#91); the rail jumps between the sections. */
-internal const val ALL_APPS = "all"
 
 /**
  * What marks apps on home (#179), passed together: the [lastApp] started (#69), shown with the favorites (above them
@@ -295,8 +301,8 @@ fun HomeScreen(
     val searchLabel = stringResource(R.string.home_search)
     val dayLabel = stringResource(R.string.home_your_day)
     val openSettings by rememberUpdatedState(onOpenSettings)
-    // Rail.FAVORITES, ALL_APPS or SEARCH; Home (a new resetKey) goes back to the favorites.
-    var view by rememberSaveable(resetKey) { mutableStateOf(Rail.FAVORITES) }
+    // Home (a new resetKey) goes back to the favorites. An enum is Serializable, so it is saved as it is.
+    var view by rememberSaveable(resetKey) { mutableStateOf(HomeView.Favorites) }
     // Reordering the favorites by dragging (#69); Home ends it like any other view.
     var reordering by rememberSaveable(resetKey) { mutableStateOf(false) }
     // Saved, so a rotation keeps where the list was scrolled to, like the view and the rail's letter (#233).
@@ -321,7 +327,7 @@ fun HomeScreen(
     // The ▲ button's lift when the search takes over from the pull; it stays there while home fades out.
     val heldLift = remember { mutableFloatStateOf(0f) }
     val edge = PixelBuddyTheme.style.accent.copy(alpha = EDGE_ALPHA)
-    val searching = view == SEARCH
+    val searching = view == HomeView.Search
     // With gesture navigation, a swipe in from the right edge goes back. The letters reach half into that strip, by
     // the edge (#112); a touch there scrubs once it moves up or down, so the finger can then move left freely (#69).
     // Their touch area reaches the screen edge (#84). Only the part of the strip over home counts: home keeps off the
@@ -391,8 +397,8 @@ fun HomeScreen(
     }
     // Back goes to the favorites, and there ends reordering (#233). Reordering survives a visit to the list (a rail
     // letter tapped while reordering shows it), so Back there first returns to the favorites, still reordering.
-    BackHandler(enabled = view != Rail.FAVORITES || reordering) {
-        if (view != Rail.FAVORITES) view = Rail.FAVORITES else reordering = false
+    BackHandler(enabled = view != HomeView.Favorites || reordering) {
+        if (view != HomeView.Favorites) view = HomeView.Favorites else reordering = false
     }
     // A paused app opened anyway ends the search (#95). Only a new value does: the first one, also after a rotation,
     // leaves the search as it is.
@@ -400,15 +406,15 @@ fun HomeScreen(
     LaunchedEffect(closeSearch) {
         if (closeSearch != searchClosed) {
             searchClosed = closeSearch
-            if (view == SEARCH) view = Rail.FAVORITES
+            if (view == HomeView.Search) view = HomeView.Favorites
         }
     }
     val showSection: (String) -> Unit = { key ->
         railLetter = key
         if (key == Rail.FAVORITES) {
-            view = Rail.FAVORITES
+            view = HomeView.Favorites
         } else {
-            view = ALL_APPS
+            view = HomeView.AllApps
             sectionStarts[key]?.let { index -> scope.launch { allApps.scrollToItem(index) } }
         }
     }
@@ -419,7 +425,7 @@ fun HomeScreen(
         home.sections
             .firstOrNull { section -> section.items.any { (it as? ListItem.Group)?.group?.id == group.id } }
             ?.let { railLetter = it.key }
-        view = ALL_APPS
+        view = HomeView.AllApps
         val header = listRows(home.sections, open).indexOfFirst { it is ListRow.Group && it.group.id == group.id }
         if (header >= 0) scope.launch { allApps.scrollToItem(header) }
     }
@@ -431,21 +437,21 @@ fun HomeScreen(
     val perform: (Gesture) -> Unit = { gesture ->
         when (gestures.action(gesture)) {
             GestureAction.Nothing -> Unit
-            GestureAction.Search -> view = SEARCH
+            GestureAction.Search -> view = HomeView.Search
             GestureAction.AllApps -> sectionStarts.keys.firstOrNull()?.let(showSection)
-            GestureAction.Notifications -> if (!onOpenNotifications()) view = SEARCH
+            GestureAction.Notifications -> if (!onOpenNotifications()) view = HomeView.Search
             GestureAction.Settings -> openSettings()
             GestureAction.Lock -> onLock()
             GestureAction.Cartridges -> onCartridges()
             GestureAction.App -> openApp(gestures.app(gesture))
         }
     }
-    val pullsSearch = view == Rail.FAVORITES && gestures.swipeUp == GestureAction.Search
+    val pullsSearch = view == HomeView.Favorites && gestures.swipeUp == GestureAction.Search
     val swipes by rememberUpdatedState(
         VerticalSwipes(
             // Only on the favorites: in the search and the list of all apps, swipes move the list.
             onUp = { speed ->
-                if (view == Rail.FAVORITES) {
+                if (view == HomeView.Favorites) {
                     if (pullsSearch) {
                         releaseSpeed.floatValue = speed
                         // A quick flick opens it before the pull got that far (#87): the click comes now.
@@ -457,7 +463,7 @@ fun HomeScreen(
             },
             onDown = {
                 pullClick.rearm()
-                if (view == Rail.FAVORITES) perform(Gesture.SwipeDown)
+                if (view == HomeView.Favorites) perform(Gesture.SwipeDown)
             },
             // In the same frame as the finger, not one behind (#87).
             onPull = { px ->
@@ -480,7 +486,7 @@ fun HomeScreen(
     // Sideways swipes (#96) only once one has an action: until then sideways drags on home stay as they were. Only on
     // the favorites, like up and down; not while reordering them.
     val sideways =
-        view == Rail.FAVORITES && !reordering &&
+        view == HomeView.Favorites && !reordering &&
             (gestures.swipeLeft != GestureAction.Nothing || gestures.swipeRight != GestureAction.Nothing)
     val sideSwipe by rememberUpdatedState<(SideSwipe) -> Unit> { swipe ->
         when (swipe) {
@@ -538,12 +544,12 @@ fun HomeScreen(
             onAppClick = { app, from ->
                 onAppClick(app, from)
                 // A search is done once an app starts; a paused one doesn't (#95), so what was typed stays.
-                if (view == SEARCH && !isPaused) view = Rail.FAVORITES
+                if (view == HomeView.Search && !isPaused) view = HomeView.Favorites
             },
             onAppAction = { action ->
                 when (action) {
                     is AppAction.ReorderFavorites -> {
-                        view = Rail.FAVORITES
+                        view = HomeView.Favorites
                         reordering = true
                     }
 
@@ -555,7 +561,7 @@ fun HomeScreen(
                     // focus keeps its app shut (#95).
                     is AppAction.OpenShortcut -> {
                         onAppAction(action)
-                        if (view == SEARCH && !isPaused) view = Rail.FAVORITES
+                        if (view == HomeView.Search && !isPaused) view = HomeView.Favorites
                     }
 
                     else -> {
@@ -623,8 +629,8 @@ fun HomeScreen(
     // dialog or the pause lies over home; otherwise back to the favorites, as always.
     val skyTap by rememberUpdatedState {
         val day = onSkyTap
-        val free = view == Rail.FAVORITES && !reordering && !covered && menuRow == null && renaming == null
-        if (day != null && free) day() else view = Rail.FAVORITES
+        val free = view == HomeView.Favorites && !reordering && !covered && menuRow == null && renaming == null
+        if (day != null && free) day() else view = HomeView.Favorites
     }
 
     Box(
@@ -671,7 +677,7 @@ fun HomeScreen(
                             if (!gestures.showsSearchButton) {
                                 add(
                                     CustomAccessibilityAction(searchLabel) {
-                                        view = SEARCH
+                                        view = HomeView.Search
                                         true
                                     },
                                 )
@@ -698,7 +704,7 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxSize(),
                 // Still while something covers the sky: the search (also while a pull shows it), the list of all
                 // apps, a menu, the rename dialog, the pause before an app opens.
-                paused = view != Rail.FAVORITES || pulling || menuRow != null || renaming != null || covered,
+                paused = view != HomeView.Favorites || pulling || menuRow != null || renaming != null || covered,
                 topInset = barsTop,
                 // The moon stays in the strip above the header, where there is no text.
                 moonBand = layout.headerTop,
@@ -716,11 +722,11 @@ fun HomeScreen(
                 mostUsed = mostUsed,
                 moreResults = { query -> groupHits(query) + moreResults(query) },
                 // A group opens in the list of all apps instead (#91).
-                onHitOpened = { hit -> if (hit.kind != HitKind.Group) view = Rail.FAVORITES },
+                onHitOpened = { hit -> if (hit.kind != HitKind.Group) view = HomeView.Favorites },
                 onLaunch = { app ->
                     // Enter in the search: no icon was tapped.
                     onAppClick(app, null)
-                    if (app.key !in paused) view = Rail.FAVORITES
+                    if (app.key !in paused) view = HomeView.Favorites
                 },
                 entry = entry,
                 browse = { appList(rows, { rowId, app -> entry(rowId, app, emptyList(), false) }, groupRow) },
@@ -741,7 +747,7 @@ fun HomeScreen(
                     onWebSearch?.let { search ->
                         { query ->
                             search(query)
-                            view = Rail.FAVORITES
+                            view = HomeView.Favorites
                         }
                     },
                 searchIn = searchIn,
@@ -752,7 +758,7 @@ fun HomeScreen(
                         (home.apps + home.hidden).any {
                             it.app.isMainProfile && it.app.key.packageName == target.packageName && it.app.key in paused
                         }
-                    if (!targetPaused) view = Rail.FAVORITES
+                    if (!targetPaused) view = HomeView.Favorites
                 },
                 active = searching,
             )
@@ -799,7 +805,7 @@ fun HomeScreen(
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     // Up to the letters; the rows' own end padding keeps them off the letters.
                     Column(Modifier.fillMaxSize().padding(end = railInset + Rail.WIDTH - 4.dp)) {
-                        if (view == ALL_APPS) {
+                        if (view == HomeView.AllApps) {
                             AllApps(
                                 rows = rows,
                                 state = allApps,
@@ -833,7 +839,7 @@ fun HomeScreen(
                         if (home.apps.isNotEmpty()) {
                             Box(Modifier.fillMaxWidth()) {
                                 Row(Modifier.fillMaxWidth()) {
-                                    if (reordering && view == Rail.FAVORITES) {
+                                    if (reordering && view == HomeView.Favorites) {
                                         BottomButton(
                                             "►",
                                             stringResource(R.string.home_reorder_done),
@@ -843,12 +849,12 @@ fun HomeScreen(
                                     }
                                     // Back goes with "▲ Search" when that is hidden: the bar stays empty, and
                                     // Android's Back or ★ on the rail return.
-                                    if (view == ALL_APPS && gestures.showsSearchButton) {
+                                    if (view == HomeView.AllApps && gestures.showsSearchButton) {
                                         BottomButton(
                                             "◄",
                                             stringResource(R.string.home_back),
                                             Modifier.weight(1f),
-                                        ) { view = Rail.FAVORITES }
+                                        ) { view = HomeView.Favorites }
                                     }
                                     // Hidden as chosen while a gesture opens the search (#90); the row then takes
                                     // no height on the favorites.
@@ -867,13 +873,13 @@ fun HomeScreen(
                                             },
                                             color =
                                                 if (armed) PixelBuddyTheme.style.accent else PixelBuddyTheme.style.text,
-                                        ) { view = SEARCH }
+                                        ) { view = HomeView.Search }
                                     }
                                 }
                                 // On the ground under the icons (#94), over the row: a tap on it is the pet's, and
                                 // "▲ Search" stays centred where it is. Without the button, the row is as high as the
                                 // pet.
-                                if (pet != null && view == Rail.FAVORITES && !reordering) {
+                                if (pet != null && view == HomeView.Favorites && !reordering) {
                                     // Across the row, so the pet can walk in its lane; only the pet itself takes
                                     // taps. Raised or lowered as chosen, without moving the row.
                                     Box(
@@ -891,13 +897,18 @@ fun HomeScreen(
                     }
                     AlphabetRail(
                         entries = railEntries,
-                        selected = if (view == ALL_APPS) visibleSection else view,
+                        selected =
+                            when (view) {
+                                HomeView.Favorites -> Rail.FAVORITES
+                                HomeView.AllApps -> visibleSection
+                                HomeView.Search -> ""
+                            },
                         onSelect = showSection,
                         modifier = Modifier.align(Alignment.CenterEnd),
                         letterSp = railLetterSp,
                         // In the list of all apps the letters stay: it was opened from them, and they are its
                         // index.
-                        onlyWhileTouched = railOnlyWhileTouched && view != ALL_APPS,
+                        onlyWhileTouched = railOnlyWhileTouched && view != HomeView.AllApps,
                         edgeTouch = railInset,
                         backStrip = gestureEdge,
                     )

@@ -62,7 +62,8 @@ internal fun SettingsSearch(
     BackHandler(enabled = query.isNotEmpty()) { field.clearText() }
     val resources = LocalResources.current
     val locale = LocalConfiguration.current.locales[0]
-    val items = remember(resources, locale, entries, actions) { searchItems(entries, resources, actions) }
+    val items =
+        remember(resources, locale, entries, actions) { searchItems(entries, resources, actions, mainPageSettings) }
     val found = remember(items, query) { searchSettings(items, query) }
     val keyboard = LocalSoftwareKeyboardController.current
     val open: (SettingsSearchItem) -> Unit = { item ->

@@ -17,7 +17,11 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyles
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.Palette
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -27,6 +31,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 @RunWith(AndroidJUnit4::class)
@@ -73,7 +78,8 @@ class IconRepositoryTest {
         )
     private val style = IconPreset.SixteenBit.style
 
-    private fun repository() = IconRepository(loader, IconCache(folder.root), Dispatchers.Unconfined)
+    private fun repository(background: CoroutineDispatcher = Dispatchers.Unconfined) =
+        IconRepository(loader, IconCache(folder.root), Dispatchers.Unconfined, background)
 
     @Test
     fun `icon is rendered at the grid size`() =
@@ -131,6 +137,8 @@ class IconRepositoryTest {
 
             loader.drawable = icon(Color.GREEN)
             repository.onConfigurationChanged()
+            // The first call shows the cached icon and checks it again; the next one has the new icon.
+            repository.icon(app, style, 420)
             val after = repository.icon(app, style, 420)!!
 
             assertEquals(2, repository.renderCount)
@@ -157,6 +165,56 @@ class IconRepositoryTest {
             restarted.icon(app, style, 420)
 
             assertEquals(0, restarted.renderCount)
+        }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class) // Virtual time (advanceUntilIdle) is still experimental.
+    fun `after a restart the cached icon shows at once and is checked in the background (#260)`() =
+        runTest {
+            repository().icon(app, style, 420)
+            loader.loads = 0
+
+            val background = StandardTestDispatcher(testScheduler)
+            val restarted = repository(background)
+            val generation = restarted.generation.value
+            loader.drawable = icon(Color.GREEN)
+            val shown = restarted.icon(app, style, 420)
+
+            assertNotNull(shown)
+            assertEquals(0, loader.loads)
+            assertNull(restarted.peek(app, IconLook(style), 420))
+
+            advanceUntilIdle()
+            assertEquals(1, loader.loads)
+            assertEquals(1, restarted.renderCount)
+            assertEquals(generation + 1, restarted.generation.value)
+            assertEquals(false, shown.sameAs(restarted.peek(app, IconLook(style), 420)))
+        }
+
+    @Test
+    fun `an unchanged icon checked after a restart is not drawn again (#260)`() =
+        runTest {
+            repository().icon(app, style, 420)
+            val restarted = repository()
+            val generation = restarted.generation.value
+
+            restarted.icon(app, style, 420)
+
+            assertEquals(0, restarted.renderCount)
+            assertEquals(generation, restarted.generation.value)
+            assertNotNull(restarted.peek(app, IconLook(style), 420))
+        }
+
+    @Test
+    fun `an app whose icon is gone loses its cached one after the check (#260)`() =
+        runTest {
+            repository().icon(app, style, 420)
+            loader.drawable = null
+            val restarted = repository()
+
+            restarted.icon(app, style, 420)
+
+            assertNull(restarted.icon(app, style, 420))
         }
 
     @Test

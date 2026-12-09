@@ -75,8 +75,6 @@ internal fun TimeLimitsPage(
             subtitle = stringResource(R.string.time_limits_enabled_summary),
             checked = limits.enabled,
             onChange = { on -> onAction(SettingsAction.SetTimeLimits(on)) },
-            on = stringResource(R.string.toggle_on),
-            off = stringResource(R.string.toggle_off),
         )
         if (!limits.enabled) {
             // PixelBuddy can't give the access back itself: say where that is.

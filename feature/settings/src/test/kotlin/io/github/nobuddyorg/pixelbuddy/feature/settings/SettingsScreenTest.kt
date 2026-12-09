@@ -51,6 +51,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
@@ -83,6 +84,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.notifications.NotificationAcces
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Accent
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AppLabel
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.BackgroundPicture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CalendarSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Cartridge
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeApps
@@ -409,12 +411,34 @@ class SettingsScreenTest {
         open("Gestures")
         compose.onNodeWithText("Swipe up").assertIsDisplayed()
         Espresso.pressBack()
-        compose.onNodeWithText("Colours & effects").assertIsDisplayed()
+        // Where the main page was scrolled to (#256).
+        compose.onNodeWithText("Gestures").assertIsDisplayed()
 
         open("About")
         open("Licences")
         compose.onNodeWithText("◄ Back").performClick()
         compose.onNodeWithText("Source code").assertIsDisplayed()
+    }
+
+    @Test
+    fun `Back finds the main page scrolled as it was (#256)`() {
+        showRoute()
+        open("About")
+        Espresso.pressBack()
+
+        compose.onNodeWithText("About").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a page opened again from the main page starts at its top (#256)`() {
+        showRoute()
+        open("Clock & typography")
+        compose.onNodeWithText("Alphabet letters on the side").performScrollTo()
+        compose.onNodeWithText("◄ Back").assertIsNotDisplayed()
+        Espresso.pressBack()
+        open("Clock & typography")
+
+        compose.onNodeWithText("◄ Back").assertIsDisplayed()
     }
 
     @Test
@@ -3442,6 +3466,78 @@ class SettingsScreenTest {
             compose.waitForIdle()
             compose.assertAccessible(48 * compose.density.density)
         }
+    }
+
+    /**
+     * Rows whose title isn't a setting to search for (#258): found by their page's keywords (the Advanced sizes have
+     * the titles of their steps on Clock & typography), or not settings at all.
+     */
+    private val notIndexed =
+        setOf(
+            R.string.gesture_nothing,
+            R.string.weather_tap_refresh,
+            // The rows of one schedule's or one cartridge's editor: the search finds the page, not each item's parts.
+            R.string.focus_schedule_start,
+            R.string.focus_schedule_end,
+            R.string.cartridge_part_apps,
+            R.string.cartridge_part_look,
+            R.string.cartridge_part_icons,
+            R.string.cartridge_part_gestures,
+            R.string.cartridge_part_focus,
+            R.string.cartridge_part_limits,
+            R.string.cartridge_part_rest,
+        )
+
+    @Test
+    fun `the settings search finds every row the pages draw (#258)`() {
+        val pages =
+            SettingsPage.entries - listOf(SettingsPage.IconStyle, SettingsPage.AppIconEditor) -
+                listOf(SettingsPage.WeatherPlace, SettingsPage.WeatherTap, SettingsPage.GestureApp)
+        var page by mutableStateOf(SettingsPage.Main)
+        val limits = sampleState.settings.withTimeLimit(launcherApp("Maps").key, 45)
+        // With the rows that only show while something is on: the outline, a retro picture, the sky following the sun.
+        val state =
+            sampleState.copy(
+                apps = sampleState.favorites,
+                settings =
+                    limits.copy(
+                        timeLimits = limits.timeLimits.copy(enabled = true),
+                        world = WorldSettings(habits = true, details = true, week = true),
+                        appearance =
+                            limits.appearance.copy(
+                                lastApp = LastAppPlacement.Top,
+                                skyFollowsSun = true,
+                                background = BackgroundPicture(image = "photo", retro = true),
+                            ),
+                    ),
+                usageAccess = false,
+            )
+        val resources = ApplicationProvider.getApplicationContext<Application>().resources
+        val items = searchItems(SettingsMenu, resources, mainPageActions(state), mainPageSettings)
+        val allowed = notIndexed.mapTo(HashSet()) { resources.getString(it) }
+        // Rows named by the user's data (apps, cartridges, schedules, reports) aren't settings to search for: only
+        // titles that are one of the module's own strings are checked.
+        val fixed =
+            R.string::class.java.fields.mapTo(HashSet()) { field -> resources.getString(field.getInt(null)) }
+        // A row found anywhere is found: the sizes on Advanced are found under Clock & typography, for example.
+        val indexed = items.mapTo(HashSet()) { it.label }
+        compose.setContent { SettingsScreen(page, state, onAction = {}) }
+        val missing =
+            pages.flatMap { shown ->
+                page = shown
+                compose.waitForIdle()
+                compose
+                    .onAllNodes(SemanticsMatcher.keyIsDefined(SettingTitle), useUnmergedTree = true)
+                    .fetchSemanticsNodes()
+                    .map { it.config[SettingTitle] }
+                    .filter {
+                        it in fixed && it !in indexed && it !in allowed && it !=
+                            resources.getString(
+                                shown.title,
+                            )
+                    }.map { "$shown: $it" }
+            }
+        assertEquals(emptyList(), missing.distinct())
     }
 
     // German (#19): every page, to review the texts and catch layouts that break with longer words.
