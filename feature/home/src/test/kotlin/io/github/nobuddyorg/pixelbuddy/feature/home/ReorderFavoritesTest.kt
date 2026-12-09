@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,7 +30,7 @@ class ReorderFavoritesTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private var favorites by mutableStateOf(listOf("Signal", "Firefox", "Maps", "Telefon").map { app(it) })
+    private var favorites by mutableStateOf(listOf("Signal", "Firefox", "Maps", "Telefon").map { launcherApp(it) })
     private val moves = mutableListOf<Pair<String, Int>>()
 
     private fun show() =

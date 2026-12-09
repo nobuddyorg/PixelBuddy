@@ -45,9 +45,7 @@ jobs:
       # resolution; CI reports real failures on the PR.
       - name: Write verification metadata
         run: >-
-          ./gradlew --no-configuration-cache --continue
-          --write-verification-metadata sha256
-          spotlessCheck build :app:lintPlayDebug :app:bundlePlayRelease :koverVerifyUnit :core:pixel-engine:pitest
+          scripts/write-verification-metadata.sh --continue
           || echo "::warning::Build failed; checksums were still written for everything that resolved."
 
       # Gradle records only the Linux aapt2; macOS and Windows builds need theirs too (#168).
@@ -114,7 +112,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Update Gradle verification metadata" -- gradle/verification-metadata.xml
+          # Without the marker Dependabot stops rebasing the PR once this commit is on it (#251).
+          git commit -m "Update Gradle verification metadata [dependabot skip]" -- gradle/verification-metadata.xml
           git push origin "HEAD:refs/heads/${HEAD_REF}"
 
       - name: Run CI on the new commit

@@ -61,6 +61,8 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyTime
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.petPixel
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberMotionAllowed
+import io.github.nobuddyorg.pixelbuddy.core.testing.TestLifecycle
+import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -283,15 +285,10 @@ class PetTest {
         assertEquals(PetFrame.Hop, frames.firstOrNull())
     }
 
-    private class TestLifecycle : LifecycleOwner {
-        val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.STARTED }
-        override val lifecycle: Lifecycle get() = registry
-    }
-
     @Test
     fun `nothing plays while home isn't resumed, and it plays again when it is`() {
         compose.mainClock.autoAdvance = false
-        val owner = TestLifecycle()
+        val owner = TestLifecycle(Lifecycle.State.STARTED)
         show(lifecycle = owner)
         compose.mainClock.advanceTimeBy(15_000)
         assertEquals(emptyList(), frames)
@@ -630,7 +627,7 @@ class PetTest {
 
     @Test
     fun `it doesn't walk while home isn't resumed, and walks on from its spot when it is again`() {
-        val owner = TestLifecycle()
+        val owner = TestLifecycle(Lifecycle.State.STARTED)
         showWalking(from = 5, lifecycle = owner)
         compose.mainClock.advanceTimeBy(15_000)
         assertEquals(5, spot.intValue)

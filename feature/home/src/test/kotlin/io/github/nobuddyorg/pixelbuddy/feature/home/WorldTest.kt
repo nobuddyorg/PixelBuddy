@@ -60,7 +60,8 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyHabit
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyTime
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyWeather
-import kotlinx.coroutines.Dispatchers
+import io.github.nobuddyorg.pixelbuddy.core.testing.TestLifecycle
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -229,14 +230,9 @@ class WorldTest {
         override fun settingsIntent() = Intent()
     }
 
-    private class TestLifecycle : LifecycleOwner {
-        val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
-        override val lifecycle: Lifecycle get() = registry
-    }
-
     /** Maps and Signal, which start without a word. */
     private object Apps : AppSource {
-        override fun loadApps() = listOf(app("Maps"), app("Signal"))
+        override fun loadApps() = listOf(launcherApp("Maps"), launcherApp("Signal"))
 
         override fun changes() = emptyFlow<Unit>()
 
@@ -288,8 +284,8 @@ class WorldTest {
         /** The pet's finds (#200). */
         petFinds: PetFinds? = null,
     ): SettingsRepository {
-        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
-        val signal = app("Signal")
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
+        val signal = launcherApp("Signal")
         runBlocking {
             settings.update { s ->
                 val limited = if (limit) s.withTimeLimit(signal.key, 30) else s
@@ -316,7 +312,7 @@ class WorldTest {
             CompositionLocalProvider(LocalLifecycleOwner provides (lifecycle ?: LocalLifecycleOwner.current)) {
                 PixelBuddyTheme(PixelBuddyStyle(movingSky = sky)) {
                     HomeRoute(
-                        AppRepository(Apps, settings),
+                        AppRepository(Apps, settings, dispatcher = TestIo),
                         settings,
                         icons,
                         onOpenSettings = {},
@@ -382,7 +378,7 @@ class WorldTest {
 
     @Test
     fun `with the week in skies on, each read counts once for today's small sky, and none while it is off`() {
-        val week = SkyWeek.create(File(folder.root, SkyWeek.FILE_NAME), Dispatchers.IO + storeJob)
+        val week = SkyWeek.create(File(folder.root, SkyWeek.FILE_NAME), TestIo + storeJob)
         val days = { runBlocking { week.days.first() }.days }
         val usage = FakeUsage(lately(25))
         val owner = TestLifecycle()
@@ -545,7 +541,7 @@ class WorldTest {
     fun `after a calm night the pet has found something by morning, and a tap puts it on its shelf`() {
         // The first of December finds something after a calm night, far from the full moon.
         clock.instant = Instant.parse("2026-12-01T09:00:00Z")
-        val finds = PetFinds.create(File(folder.root, PetFinds.FILE_NAME), Dispatchers.IO + storeJob)
+        val finds = PetFinds.create(File(folder.root, PetFinds.FILE_NAME), TestIo + storeJob)
         val stored = { runBlocking { finds.finds.first() } }
         val (start, end) = Finds.nightBefore(LocalDate.of(2026, 12, 1), ZoneOffset.UTC)
         val usage = FakeUsage(PhoneUse(start, end))
@@ -569,7 +565,7 @@ class WorldTest {
     @Test
     fun `without the sky reacting to the day, the pet finds nothing and the night isn't looked at`() {
         clock.instant = Instant.parse("2026-12-01T09:00:00Z")
-        val finds = PetFinds.create(File(folder.root, PetFinds.FILE_NAME), Dispatchers.IO + storeJob)
+        val finds = PetFinds.create(File(folder.root, PetFinds.FILE_NAME), TestIo + storeJob)
         val (start, end) = Finds.nightBefore(LocalDate.of(2026, 12, 1), ZoneOffset.UTC)
         showRoute(
             WorldSettings(),

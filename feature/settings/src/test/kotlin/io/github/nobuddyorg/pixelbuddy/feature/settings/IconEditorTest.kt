@@ -44,6 +44,8 @@ import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.NeonStyle
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.OriginalShape
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.outline.OutlineColours
+import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -109,17 +111,6 @@ class IconEditorTest {
     private var changes = 0
     private val images by lazy { CustomIconStore(folder.newFolder("images")) }
     private var done = 0
-
-    private fun launcherApp(label: String): LauncherApp {
-        val pkg = "pkg." + label.lowercase()
-        return LauncherApp(
-            key = AppKey(pkg, "$pkg.Main", 0),
-            label = label,
-            component = ComponentName(pkg, "$pkg.Main"),
-            user = Process.myUserHandle(),
-            isMainProfile = true,
-        )
-    }
 
     private val favoriteApps = settings.map { s -> s.favorites.map { key -> apps.single { it.key == key } } }
 

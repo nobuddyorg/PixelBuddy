@@ -34,6 +34,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
+import io.github.nobuddyorg.pixelbuddy.core.testing.S24
+import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,7 +47,6 @@ import java.time.LocalDateTime
 import java.util.Locale
 import kotlin.test.assertEquals
 
-private const val S24 = "w411dp-h891dp-420dpi"
 private val FRIDAY_EVENING = LocalDateTime.of(2026, 11, 6, 21, 45)
 private val DATE_EN = HeaderFormat.date(FRIDAY_EVENING.toLocalDate(), Locale.US)
 

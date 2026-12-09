@@ -40,7 +40,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
-import kotlinx.coroutines.Dispatchers
+import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
@@ -232,12 +233,12 @@ class HomeAppHintTest {
     }
 
     private fun showHome(clockPosition: ClockPosition = ClockPosition.Start) {
-        val apps = listOf(app("Maps"), app("Signal"), app("Bahn"), app("Camera"))
-        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
+        val apps = listOf(launcherApp("Maps"), launcherApp("Signal"), launcherApp("Bahn"), launcherApp("Camera"))
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
         runBlocking { settings.update { it.copy(favorites = apps.map(LauncherApp::key)) } }
         compose.setContent {
             HomeRoute(
-                AppRepository(FakeSource(apps), settings),
+                AppRepository(FakeSource(apps), settings, dispatcher = TestIo),
                 settings,
                 FakeIcons.repository(folder.root),
                 onOpenSettings = {},

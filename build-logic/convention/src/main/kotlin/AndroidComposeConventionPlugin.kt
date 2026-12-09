@@ -11,7 +11,9 @@ import org.gradle.kotlin.dsl.getByType
  * Apply after the application or library convention plugin.
  *
  * Reference screenshots live in `src/test/screenshots`; `recordRoborazziDebug` records them and
- * `verifyRoborazziDebug` (or `-Proborazzi.test.verify=true`) compares against them.
+ * `verifyRoborazziDebug` (or `-Proborazzi.test.verify=true`) compares against them and fails at the first difference.
+ * CI uses `-Proborazzi.test.compare=true` instead, which writes a `_compare.png` for every difference without failing,
+ * and then `scripts/check-screenshots.sh`, which fails on any (#247).
  */
 class AndroidComposeConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {

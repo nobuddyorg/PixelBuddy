@@ -1,4 +1,4 @@
-package io.github.nobuddyorg.pixelbuddy.feature.settings
+package io.github.nobuddyorg.pixelbuddy.core.testing
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -12,8 +12,10 @@ import kotlin.test.fail
  * Checks what TalkBack and touch need from everything on screen that can be tapped, dragged or set: a name to read
  * out, and at least 48 × 48 dp to touch (Android's minimum). The Accessibility Test Framework does nothing in
  * local Robolectric tests, so these checks stand in for it here; it runs in the emulator tests.
+ *
+ * One rule for every feature (#252): an empty text field is named by its hint, as TalkBack reads the hint out.
  */
-internal fun SemanticsNodeInteractionsProvider.assertAccessible(minTouchPx: Float) {
+fun SemanticsNodeInteractionsProvider.assertAccessible(minTouchPx: Float) {
     val problems = mutableListOf<String>()
     onAllNodes(isRoot()).fetchSemanticsNodes().forEach { root -> collect(root, minTouchPx, problems) }
     if (problems.isNotEmpty()) fail("Accessibility problems:\n" + problems.joinToString("\n"))
@@ -30,7 +32,6 @@ private fun collect(
             SemanticsActions.OnLongClick in config ||
             SemanticsActions.SetProgress in config
     if (interactive) {
-        // An empty text field is named by its hint.
         val label =
             config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString().orEmpty() +
                 config.getOrNull(SemanticsProperties.Text)?.joinToString().orEmpty() +

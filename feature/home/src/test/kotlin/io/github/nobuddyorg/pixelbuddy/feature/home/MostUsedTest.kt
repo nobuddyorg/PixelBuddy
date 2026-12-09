@@ -39,7 +39,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
-import kotlinx.coroutines.Dispatchers
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -78,11 +78,11 @@ class MostUsedTest {
     @After
     fun closeStores() = storeJob.cancel()
 
-    private val maps = app("Maps")
-    private val signal = app("Signal")
-    private val spotify = app("Spotify")
-    private val secret = app("Secret")
-    private val gone = app("Gone")
+    private val maps = launcherApp("Maps")
+    private val signal = launcherApp("Signal")
+    private val spotify = launcherApp("Spotify")
+    private val secret = launcherApp("Secret")
+    private val gone = launcherApp("Gone")
 
     // Monday 30 November 2026, 10:00 in UTC.
     private val clock = MutableClock(Instant.parse("2026-11-30T10:00:00Z"))
@@ -90,15 +90,15 @@ class MostUsedTest {
     private val source = RecordingSource(listOf(maps, signal, spotify, secret, gone))
 
     private val mostUsed by lazy {
-        MostUsedApps.create(File(folder.root, MostUsedApps.FILE_NAME), Dispatchers.IO + storeJob)
+        MostUsedApps.create(File(folder.root, MostUsedApps.FILE_NAME), TestIo + storeJob)
     }
 
     private val notifications = FakeNotifications()
 
     private fun showRoute(change: (Settings) -> Settings = { it }): SettingsRepository {
-        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
         runBlocking { settings.update { change(it.copy(favorites = listOf(maps.key, signal.key))) } }
-        val repository = AppRepository(source, settings, appData = listOf(mostUsed))
+        val repository = AppRepository(source, settings, appData = listOf(mostUsed), dispatcher = TestIo)
         compose.setContent {
             HomeRoute(
                 repository,

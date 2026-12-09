@@ -25,6 +25,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgePlace
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Sky
+import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

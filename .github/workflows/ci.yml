@@ -47,8 +47,13 @@ jobs:
 
       # One invocation, so unit tests run once for tests, screenshots and coverage. ciCheck is the same list the
       # release workflow runs (#171), the Play bundle included; the reports are for the artifact.
+      # Screenshots in compare mode (#247): a changed picture doesn't stop its test, so one run finds them all; the
+      # step after fails on any of them.
       - name: Build, lint, tests, screenshots, coverage and the Play bundle
-        run: ./gradlew ciCheck :koverXmlReportUnit :koverHtmlReportUnit -Proborazzi.test.verify=true
+        run: ./gradlew ciCheck :koverXmlReportUnit :koverHtmlReportUnit -Proborazzi.test.compare=true
+
+      - name: Screenshots match their goldens
+        run: scripts/check-screenshots.sh
 
       - name: APK size budget
         run: scripts/check-apk-size.sh app/build/outputs/apk/github/release/app-github-release-unsigned.apk
@@ -179,7 +184,9 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Build the app and the benchmark
-        run: ./gradlew :app:assembleGithubNonMinifiedRelease :app:assembleGithubBenchmarkRelease :baseline-profile:assemble
+        run: >-
+          ./gradlew :app:assembleGithubNonMinifiedRelease :app:assembleGithubBenchmarkRelease :baseline-profile:assemble
+          :app:assembleGithubRelease
 
       - name: Measure startup and generate a fresh baseline profile
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
@@ -195,6 +202,7 @@ jobs:
             ./gradlew :baseline-profile:connectedBenchmarkReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
             scripts/reference-startup.sh build/reference-startup.txt
             ./gradlew :app:generateBaselineProfile -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
+            scripts/release-smoke.sh app/build/outputs/apk/github/release/app-github-release-unsigned.apk
 
       # How far the committed profile is from a fresh one; commit the artifact's when the app changed a lot.
       - name: Compare the baseline profile

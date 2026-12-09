@@ -31,6 +31,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SetupStep
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
+import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Rule
@@ -53,20 +55,6 @@ class SetupScreenTest {
     private val settings = MutableStateFlow(Settings())
 
     private val apps = listOf("Maps", "Signal", "Bahn", "Teams").map { launcherApp(it, work = it == "Teams") }
-
-    private fun launcherApp(
-        label: String,
-        work: Boolean = false,
-    ): LauncherApp {
-        val pkg = "pkg." + label.lowercase()
-        return LauncherApp(
-            key = AppKey(pkg, "$pkg.Main", if (work) 10 else 0),
-            label = label,
-            component = ComponentName(pkg, "$pkg.Main"),
-            user = Process.myUserHandle(),
-            isMainProfile = !work,
-        )
-    }
 
     private class FakeHomeApp(
         var isHome: Boolean,

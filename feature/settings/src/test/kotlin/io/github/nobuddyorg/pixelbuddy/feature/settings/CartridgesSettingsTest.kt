@@ -1,6 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.feature.settings
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -42,6 +44,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyleSetting
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Sky
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
@@ -97,19 +100,21 @@ class CartridgesSettingsTest {
 
     private var iconsChanged = 0
 
-    private fun showRoute(startPage: SettingsPage = SettingsPage.Main) =
-        compose.setContent {
-            SettingsRoute(
-                store = CrashReportStore(folder.root),
-                appVersion = "1.2.3",
-                settings = settings,
-                onUpdate = { change -> settings.value = change(settings.value) },
-                ioDispatcher = Dispatchers.Unconfined,
-                startPage = startPage,
-                onIconsChanged = { iconsChanged++ },
-                clock = clock,
-            )
-        }
+    private fun showRoute(
+        startPage: SettingsPage = SettingsPage.Main,
+        setContent: (@Composable () -> Unit) -> Unit = compose::setContent,
+    ) = setContent {
+        SettingsRoute(
+            store = CrashReportStore(folder.root),
+            appVersion = "1.2.3",
+            settings = settings,
+            onUpdate = { change -> settings.value = change(settings.value) },
+            ioDispatcher = Dispatchers.Unconfined,
+            startPage = startPage,
+            onIconsChanged = { iconsChanged++ },
+            clock = clock,
+        )
+    }
 
     /** Work and Night, Work in the slot. */
     private fun withWorkIn() {
@@ -259,6 +264,23 @@ class CartridgesSettingsTest {
         assertNull(cartridges.loaded)
         assertEquals(2, iconsChanged)
         compose.onNodeWithText("► Put it in").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a cartridge's editor and its delete question survive a rotation (#250)`() {
+        withWorkIn()
+        val restoration = StateRestorationTester(compose)
+        showRoute(SettingsPage.Cartridges, setContent = restoration::setContent)
+        open("Work · in")
+
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("It's in the slot.").assertIsDisplayed()
+        compose.onNodeWithText("► Delete cartridge").performScrollTo().performClick()
+        restoration.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithText("Delete Work?").assertIsDisplayed()
+        compose.onNodeWithText("► Keep").performClick()
+        assertEquals(2, cartridges.list.size)
     }
 
     @Test

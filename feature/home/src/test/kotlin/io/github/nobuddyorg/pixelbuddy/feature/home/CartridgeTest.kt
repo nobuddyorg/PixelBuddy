@@ -74,7 +74,9 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.LineSpace
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.headerLineSpace
-import kotlinx.coroutines.Dispatchers
+import io.github.nobuddyorg.pixelbuddy.core.testing.TestLifecycle
+import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -323,8 +325,8 @@ class CartridgeTest {
     @After
     fun closeSettings() = storeJob.cancel()
 
-    private val maps = app("Maps")
-    private val signal = app("Signal")
+    private val maps = launcherApp("Maps")
+    private val signal = launcherApp("Signal")
 
     private val work =
         Cartridge("00000000000000a1", "Work", CartridgeContent(apps = CartridgeApps(favorites = listOf(signal.key))))
@@ -342,12 +344,12 @@ class CartridgeTest {
         wifi: WifiSource? = null,
         places: PlaceSource? = null,
     ): SettingsRepository {
-        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
         runBlocking { settings.update { it.copy(favorites = listOf(maps.key), cartridges = cartridges) } }
         compose.setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides (lifecycle ?: LocalLifecycleOwner.current)) {
                 HomeRoute(
-                    AppRepository(TwoApps(), settings),
+                    AppRepository(TwoApps(), settings, dispatcher = TestIo),
                     settings,
                     icons,
                     onOpenSettings = {},
@@ -516,14 +518,9 @@ class CartridgeTest {
         override fun readings(): Flow<WifiReading> = now
     }
 
-    private class TestLifecycle : LifecycleOwner {
-        val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
-        override val lifecycle: Lifecycle get() = registry
-    }
-
     /** Maps and Signal. */
     private class TwoApps : AppSource {
-        override fun loadApps() = listOf(app("Maps"), app("Signal"))
+        override fun loadApps() = listOf(launcherApp("Maps"), launcherApp("Signal"))
 
         override fun changes() = emptyFlow<Unit>()
 

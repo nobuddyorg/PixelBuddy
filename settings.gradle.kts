@@ -40,5 +40,6 @@ include(
     ":core:design-system",
     ":core:pixel-engine",
     ":core:search",
+    ":core:testing",
     ":baseline-profile",
 )

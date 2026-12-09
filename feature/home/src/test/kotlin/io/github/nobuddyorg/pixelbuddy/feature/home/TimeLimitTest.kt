@@ -70,7 +70,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.usage.LimitState
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.PhoneUse
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
-import kotlinx.coroutines.Dispatchers
+import io.github.nobuddyorg.pixelbuddy.core.testing.TestLifecycle
+import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
@@ -110,10 +112,10 @@ class TimeLimitTest {
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
-    private val maps = app("Maps")
-    private val signal = app("Signal")
-    private val firefox = app("Firefox")
-    private val clock = app("Clock")
+    private val maps = launcherApp("Maps")
+    private val signal = launcherApp("Signal")
+    private val firefox = launcherApp("Firefox")
+    private val clock = launcherApp("Clock")
 
     private fun minutes(minutes: Long) = Duration.ofMinutes(minutes)
 
@@ -210,7 +212,7 @@ class TimeLimitTest {
 
     @Test
     fun `work apps never show a limit, Android keeps their use apart`() {
-        val teams = app("Teams", work = true)
+        val teams = launcherApp("Teams", work = true)
         showHome(mapOf(teams.key to state(minutes(40))), favorites = listOf(teams))
 
         compose.onNodeWithContentDescription("Teams, work profile").assert(noState)
@@ -288,7 +290,7 @@ class TimeLimitTest {
 
     @Test
     fun `screenshot time limits on home`() {
-        val spotify = app("Spotify")
+        val spotify = launcherApp("Spotify")
         // Spotify, started last with its outline (#93), and Signal have a dot (#92) as well as a fading icon.
         showHome(
             mapOf(
@@ -343,7 +345,7 @@ class TimeLimitTest {
     @Test
     @Config(qualifiers = "+de")
     fun `screenshot the question in German, with a long name`() {
-        showDialog(app("Sparkasse Banking-App für Privat- und Firmenkunden"))
+        showDialog(launcherApp("Sparkasse Banking-App für Privat- und Firmenkunden"))
 
         compose
             .onNode(hasPaneTitle("Die Zeit ist um: Sparkasse Banking-App für Privat- und Firmenkunden"))
@@ -387,7 +389,7 @@ class TimeLimitTest {
         focus: FocusSettings = FocusSettings(),
         clock: Clock? = null,
     ): SettingsRepository {
-        val settings = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + storeJob)
+        val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
         runBlocking {
             settings.update { s ->
                 val limited = s.withTimeLimit(signal.key, 30)
@@ -400,7 +402,7 @@ class TimeLimitTest {
             }
             if (pause) settings.setLaunchPause(signal.key, on = true)
         }
-        val repository = AppRepository(source, settings)
+        val repository = AppRepository(source, settings, dispatcher = TestIo)
         compose.setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides (lifecycle ?: LocalLifecycleOwner.current)) {
                 HomeRoute(
@@ -703,18 +705,13 @@ class TimeLimitTest {
         override fun settingsIntent() = Intent()
     }
 
-    private class TestLifecycle : LifecycleOwner {
-        val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
-        override val lifecycle: Lifecycle get() = registry
-    }
-
     /** Records which apps and shortcuts were started; Signal has a shortcut. */
     private class RecordingSource : AppSource {
         val started = mutableListOf<String>()
         val bounds = mutableListOf<Rect?>()
         val shortcuts = mutableListOf<String>()
 
-        override fun loadApps() = listOf(app("Maps"), app("Signal"))
+        override fun loadApps() = listOf(launcherApp("Maps"), launcherApp("Signal"))
 
         override fun changes() = emptyFlow<Unit>()
 

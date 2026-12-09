@@ -2,19 +2,30 @@
 
 Releases are published on [GitHub Releases](https://github.com/nobuddyorg/PixelBuddy/releases) by
 `.github/workflows/release.yml`, started by hand on GitHub (**Run workflow**) or by pushing a tag `vX.Y.Z`. Each
-release has exactly one APK named `PixelBuddy-vX.Y.Z.apk`, a `SHA256SUMS` file and (for the public repository) a
-build-provenance attestation. The run also keeps a signed App Bundle `PixelBuddy-vX.Y.Z.aab` for Google Play (#75) as
-a workflow artifact for 30 days; it is not attached to the release.
+release has exactly one APK named `PixelBuddy-vX.Y.Z.apk`, its R8 mapping `PixelBuddy-vX.Y.Z-mapping.txt`, a
+`SHA256SUMS` file for both and (for the public repository) a build-provenance attestation. The run also keeps a
+signed App Bundle `PixelBuddy-vX.Y.Z.aab` for Google Play (#75) as a workflow artifact for 30 days; it is not
+attached to the release.
 
 ## How the workflow works
 
 | Job | Runs | Secrets |
 |---|---|---|
 | **build** | Format check, lint, unit and screenshot tests, coverage, unsigned release APK (`github` flavor) and App Bundle (`play` flavor), both with R8 + resource shrinking, APK size budget | none |
+| **smoke** | Signs the unsigned APK with a throwaway key, installs it on an emulator, makes it home, presses Home and opens the settings; fails on a crash (`scripts/release-smoke.sh`, #246). **sign** waits for it | none |
 | **sign** | `apksigner` with APK signature scheme v2 + v3 and verification of both schemes, `SHA256SUMS`; `jarsigner` for the App Bundle | keystore, in the protected `release` environment |
-| **publish** | Checksum check, build-provenance attestation, GitHub Release with generated notes (and, when started by hand, the tag) | none (`GITHUB_TOKEN` only) |
+| **publish** | Checksum check, the mapping's checksum added, build-provenance attestation, GitHub Release with generated notes (and, when started by hand, the tag) | none (`GITHUB_TOKEN` only) |
 
 Gradle and all third-party build code run without access to the keystore; the signing job runs no project code.
+
+R8 renames classes and methods in the APK, so a shared crash report shows shortened names. The release's mapping turns
+them back (#244); save the report as `crash.txt` and run:
+
+```sh
+$ANDROID_HOME/cmdline-tools/latest/bin/retrace PixelBuddy-vX.Y.Z-mapping.txt crash.txt
+```
+
+Releases before the mapping was attached have none; for those, only a rebuild of the tag can help, unverified.
 
 Version numbers come from the tag: `versionName = X.Y.Z`, `versionCode = X·1,000,000 + Y·1,000 + Z`
 (X ≤ 2099, Y and Z < 1000). Tags that don't match `vX.Y.Z` (leading zeros included) fail the build job, and so does
@@ -72,7 +83,13 @@ keytool -list -v -keystore pixelbuddy-release.keystore -alias pixelbuddy | grep 
    `baseline-prof.txt` from the `startup` artifact of the latest CI run on `main` (its *Compare the baseline profile*
    step shows how far it is from the committed one), put it there and merge that like any change. On an emulator or
    phone, `./gradlew :app:generateBaselineProfile` writes it in place.
-3. Start it, either way:
+3. The settings file (#249): if `core/data/src/test/resources/settings/schema-v1.txt` grew since the newest file in
+   `settings/released/`, add one for the last release: export a backup from it with as much set up as possible
+   (cartridges with every part, one loaded, groups, labels, own icons, a focus) and commit the archive's settings
+   JSON as `released/vX.Y.Z.json`. And if this release adds data an older build would silently drop in a way that
+   changes what it does (a new cartridge part, say), raise `SettingsSchema.CURRENT_VERSION` with an identity step
+   first: older builds then refuse the file with "That file is from a newer PixelBuddy" instead of losing it.
+4. Start it, either way:
    - **On GitHub, no clone needed:** Actions → Release → **Run workflow**, branch `main`, version `1.2.3`. The
      release creates the tag `v1.2.3` on the commit it built.
    - **With git:**
@@ -82,10 +99,11 @@ keytool -list -v -keystore pixelbuddy-release.keystore -alias pixelbuddy | grep 
      git push origin v1.2.3
      ```
 
-4. Approve the `sign` job when GitHub asks, if the `release` environment has required reviewers.
-5. Check the release page: one APK, `SHA256SUMS`, generated notes. Stable releases are never marked as pre-release.
-6. Install the APK on the test device over the previous release to confirm the update path.
-7. For Google Play: download `play-bundle-v1.2.3` from the run's artifacts and upload the `.aab` in Play Console.
+5. Approve the `sign` job when GitHub asks, if the `release` environment has required reviewers.
+6. Check the release page: one APK, its mapping, `SHA256SUMS`, generated notes. Stable releases are never marked as
+   pre-release.
+7. Install the APK on the test device over the previous release to confirm the update path.
+8. For Google Play: download `play-bundle-v1.2.3` from the run's artifacts and upload the `.aab` in Play Console.
    The release key is the Play *upload key*; Google holds the app signing key (Play App Signing), so Play and GitHub
    installs have different signatures and can't update each other. The store listing, Play Console's forms and the
    accessibility video: [PLAY.md](PLAY.md).
@@ -139,5 +157,6 @@ your own background picture made retro, "How retro?", the clock styles, smooth b
 it to 3,683,833; cartridges with the complete look, the space around the cartridge and the triple tap (#221) took it to
 3,700,749, so the budget is now 3,800,000 bytes ("under 3.8 MB" in the README). Release builds then left out
 DataStore's unused native library and the AndroidX `META-INF/*.version` files, and let R8 remove Kotlin's parameter
-null checks (`-processkotlinnullchecks remove` in `app/proguard-rules.pro`): 3,595,283 bytes (#222). Raise the budget
-only on purpose, in its own commit with the reason.
+null checks (`-processkotlinnullchecks remove` in `app/proguard-rules.pro`): 3,595,283 bytes (#222). That option
+acted on every library in the APK too, so R8's default is back (#245); with the fixes up to #252 the APK is
+3,662,855 bytes. Raise the budget only on purpose, in its own commit with the reason.

@@ -2,6 +2,7 @@ package io.github.nobuddyorg.pixelbuddy.feature.home
 
 import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
+import io.github.nobuddyorg.pixelbuddy.core.testing.S24
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

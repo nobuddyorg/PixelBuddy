@@ -18,7 +18,15 @@ fun interface SchemaStep {
     fun upgrade(settings: JsonObject): JsonObject
 }
 
-/** Version history of the settings file. */
+/**
+ * Version history of the settings file.
+ *
+ * When the version goes up (#249): by one, with a step (an identity step `n to SchemaStep { it }` will do), when a
+ * release adds data that an older build would silently drop in a way that changes what it does; a new cartridge part
+ * is the example. Older builds then refuse such a file on import ("That file is from a newer PixelBuddy") instead of
+ * importing it and losing that part on their next write. A new property or enum constant with a sensible default
+ * doesn't need it: it is only ignored, or read as its default. Each new version adds its `vN.json` fixture.
+ */
 object SettingsSchema {
     const val CURRENT_VERSION: Int = 1
 

@@ -130,6 +130,9 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import io.github.nobuddyorg.pixelbuddy.core.testing.S24
+import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -153,22 +156,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-
-private const val S24 = "w411dp-h891dp-420dpi"
-
-private fun launcherApp(
-    label: String,
-    work: Boolean = false,
-): LauncherApp {
-    val pkg = "pkg." + label.lowercase()
-    return LauncherApp(
-        key = AppKey(pkg, "$pkg.Main", if (work) 10 else 0),
-        label = label,
-        component = ComponentName(pkg, "$pkg.Main"),
-        user = Process.myUserHandle(),
-        isMainProfile = !work,
-    )
-}
 
 /** A cartridge with favorites and a look (#102), in the slot of the sample settings, so its pages show what it holds. */
 private val sampleWork =
@@ -483,6 +470,34 @@ class SettingsScreenTest {
         Espresso.pressBack()
         compose.onNodeWithText("LOOK").assertIsDisplayed()
         compose.onNodeWithText("Clock shadow").assertDoesNotExist()
+    }
+
+    // Across a configuration change (#250): what the settings remember is saved, not only kept in memory.
+
+    @Test
+    fun `the open page survives a rotation (#250)`() {
+        val restoration = StateRestorationTester(compose)
+        showRoute(setContent = restoration::setContent)
+        open("Clock & typography")
+        compose.onNodeWithText("Clock format").assertIsDisplayed()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithText("Clock format").assertIsDisplayed()
+        Espresso.pressBack()
+        compose.onNodeWithText("LOOK").assertIsDisplayed()
+    }
+
+    @Test
+    fun `what was typed in the settings search survives a rotation (#250)`() {
+        val restoration = StateRestorationTester(compose)
+        showRoute(setContent = restoration::setContent)
+        searchField.performTextInput("shadow")
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        searchField.assert(hasText("shadow"))
+        compose.onNodeWithText("Clock shadow").assertIsDisplayed()
     }
 
     @Test
@@ -1922,7 +1937,12 @@ class SettingsScreenTest {
         showNotificationsWithoutAccess()
 
         compose.onRoot().captureRoboImage("SettingsScreen_notifications.png")
-        // The steps for restricted settings, at the end of the page.
+    }
+
+    @Test
+    fun `screenshot the steps for restricted settings, at the end of the notifications page`() {
+        showNotificationsWithoutAccess()
+
         compose.onNodeWithText("► Open App info").performScrollTo()
         compose.onRoot().captureRoboImage("SettingsScreen_notifications_restricted.png")
     }
@@ -1933,6 +1953,13 @@ class SettingsScreenTest {
         showNotificationsWithoutAccess()
 
         compose.onRoot().captureRoboImage("SettingsScreen_notifications_de.png")
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `screenshot the steps for restricted settings in German`() {
+        showNotificationsWithoutAccess()
+
         compose.onNodeWithText("► App-Info öffnen").performScrollTo()
         compose.onRoot().captureRoboImage("SettingsScreen_notifications_restricted_de.png")
     }
@@ -2337,6 +2364,11 @@ class SettingsScreenTest {
     fun `screenshot time limits`() {
         showTimeLimits(access = true)
         compose.onRoot().captureRoboImage("SettingsScreen_time_limits.png")
+    }
+
+    @Test
+    fun `screenshot time limits' apps, one slider open`() {
+        showTimeLimits(access = true)
         // The apps, Signal's slider open.
         compose.onNodeWithText("Signal").performScrollTo().performClick()
         compose.onNodeWithText("Apps in the work profile", substring = true).performScrollTo()
@@ -2595,6 +2627,11 @@ class SettingsScreenTest {
     fun `screenshot the pixel world`() {
         showWorld()
         compose.onRoot().captureRoboImage("SettingsScreen_world.png")
+    }
+
+    @Test
+    fun `screenshot the pixel world's day, further down`() {
+        showWorld()
         compose.onNodeWithText("► Allow usage access").performScrollTo()
         compose.onRoot().captureRoboImage("SettingsScreen_world_day.png")
     }
@@ -2921,11 +2958,17 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `screenshot the weather location, fixed and dynamic`() {
+    fun `screenshot the weather location, fixed`() {
         weather { WeatherSettings(enabled = true, place = WeatherPlace.here(52.5, 13.4)) }
         showRoute(startPage = SettingsPage.WeatherPlace)
         compose.onNodeWithText("Saved location (52.5° N, 13.4° E)").assertIsDisplayed()
         compose.onRoot().captureRoboImage("SettingsScreen_weather_location_fixed.png")
+    }
+
+    @Test
+    fun `screenshot the weather location, dynamic`() {
+        weather { WeatherSettings(enabled = true, place = WeatherPlace.here(52.5, 13.4)) }
+        showRoute(startPage = SettingsPage.WeatherPlace)
         compose.onNodeWithText("Dynamic").performClick()
         compose.onNodeWithText("Use dynamic location", substring = true).assertIsDisplayed()
         compose.onRoot().captureRoboImage("SettingsScreen_weather_location_dynamic.png")
@@ -3013,7 +3056,29 @@ class SettingsScreenTest {
 
     @Test
     @Config(qualifiers = "+de")
-    fun `screenshot the missing permissions in German`() {
+    fun `screenshot the calendar without access in German`() {
+        showWithoutAccess(SettingsPage.Calendar)
+        compose.onRoot().captureRoboImage("Settings_de_Calendar_no_access.png")
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `screenshot the weather without access in German`() {
+        showWithoutAccess(SettingsPage.Weather)
+        compose.onRoot().captureRoboImage("Settings_de_Weather_no_access.png")
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `screenshot the main page with missing permissions in German`() {
+        showWithoutAccess(SettingsPage.Main)
+        compose.onNodeWithText("An, aber kein Zugriff auf den Kalender").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("An, aber kein Zugriff auf den Standort").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("Settings_de_Main_no_access.png")
+    }
+
+    /** The calendar and the weather on, without their permissions. */
+    private fun showWithoutAccess(page: SettingsPage) {
         val state =
             sampleState.copy(
                 settings =
@@ -3029,16 +3094,7 @@ class SettingsScreenTest {
                 calendars = emptyList(),
                 calendarAccess = false,
             )
-        var page by mutableStateOf(SettingsPage.Calendar)
         compose.setContent { SettingsScreen(page, state, onAction = {}, zone = ZoneOffset.UTC) }
-        compose.onRoot().captureRoboImage("Settings_de_Calendar_no_access.png")
-        page = SettingsPage.Weather
-        compose.waitForIdle()
-        compose.onRoot().captureRoboImage("Settings_de_Weather_no_access.png")
-        page = SettingsPage.Main
-        compose.onNodeWithText("An, aber kein Zugriff auf den Kalender").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("An, aber kein Zugriff auf den Standort").assertIsDisplayed()
-        compose.onRoot().captureRoboImage("Settings_de_Main_no_access.png")
     }
 
     @Test

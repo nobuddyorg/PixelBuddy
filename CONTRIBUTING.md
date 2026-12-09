@@ -25,7 +25,7 @@ change is one focused pull request with green CI, following [docs/PLAN.md](docs/
 
 | What | Command |
 |---|---|
-| Everything CI runs | `./gradlew spotlessCheck ciCheck -Proborazzi.test.verify=true` (build, lint of both flavours, unit and screenshot tests, coverage, the Play bundle; the release workflow runs the same, #171), plus `python3 -m unittest discover -s scripts` and `scripts/check-listing.py fastlane/metadata/android` |
+| Everything CI runs | `./gradlew spotlessCheck ciCheck -Proborazzi.test.compare=true && scripts/check-screenshots.sh` (build, lint of both flavours, unit and screenshot tests, coverage, the Play bundle; the release workflow runs the same, #171), plus `python3 -m unittest discover -s scripts` and `scripts/check-listing.py fastlane/metadata/android` |
 | Debug APK | `./gradlew :app:assembleGithubDebug` (installs next to a release build as `…pixelbuddy.debug`); `assemblePlayDebug` for the Google Play build (#77) |
 | Unit tests | `./gradlew testDebugUnitTest :core:pixel-engine:test :core:search:test` |
 | Lint | `./gradlew :app:lintGithubDebug :app:lintPlayDebug` (covers all modules) |
@@ -46,7 +46,10 @@ change is one focused pull request with green CI, following [docs/PLAN.md](docs/
 | README screenshots (#71: real apps on an emulator with the Play Store image) | Actions → *README screenshots* → run on a branch; it commits `docs/screenshots/`. Locally on an emulator: `./gradlew :app:connectedGithubDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.nobuddyorg.pixelbuddy.ReadmeScreenshots -Pandroid.testInstrumentationRunnerArguments.readmeScreenshots=true`, then `adb pull /data/local/tmp/readme-screenshots` |
 
 Reference screenshots are recorded on Linux, like CI. Rendering on macOS or Windows can differ slightly; if
-`verifyRoborazziDebug` fails locally without a UI change, rely on CI.
+`verifyRoborazziDebug` fails locally without a UI change, rely on CI. CI compares every screenshot in one run
+(`-Proborazzi.test.compare=true`, then `scripts/check-screenshots.sh`, #247), so its reports artifact holds a
+`*_compare.png` for each picture that changed. Each screenshot test captures one picture, so a local
+`verifyRoborazziDebug` reports every difference too.
 
 ## Code style
 
@@ -73,7 +76,7 @@ Reference screenshots are recorded on Linux, like CI. Rendering on macOS or Wind
 - Gradle verifies every dependency against `gradle/verification-metadata.xml`. After adding or updating one:
 
   ```sh
-  ./gradlew --no-configuration-cache --write-verification-metadata sha256 spotlessCheck build :app:lintPlayDebug :app:bundlePlayRelease :koverVerifyUnit :core:pixel-engine:pitest :core:search:pitest
+  scripts/write-verification-metadata.sh
   ```
 
   Review the diff: only the expected artifacts should change. Gradle only records the `aapt2` jar of your OS: when AGP

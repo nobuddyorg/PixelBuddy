@@ -24,6 +24,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReportStore
 import io.github.nobuddyorg.pixelbuddy.core.data.home.HomeAppAccess
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
+import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
@@ -36,18 +38,6 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-
-private fun launcherApp(
-    label: String,
-    pkg: String = "pkg." + label.lowercase(),
-): LauncherApp =
-    LauncherApp(
-        key = AppKey(pkg, "$pkg.Main", 0),
-        label = label,
-        component = ComponentName(pkg, "$pkg.Main"),
-        user = Process.myUserHandle(),
-        isMainProfile = true,
-    )
 
 /** The settings while PixelBuddy isn't the home app, and PixelBuddy's own row in its app list. */
 @RunWith(AndroidJUnit4::class)

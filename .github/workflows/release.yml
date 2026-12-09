@@ -9,6 +9,7 @@ name: Release
 #
 # Jobs are split so secrets and project code never meet:
 #   build   - runs Gradle (and all third-party build code) without any secret, produces an unsigned APK and AAB
+#   smoke   - starts that APK on an emulator as home and opens its settings, without any secret (#246)
 #   sign    - holds the keystore (environment "release"), runs no project code
 #   publish - attests the signed APK and creates the GitHub Release
 
@@ -95,7 +96,11 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         # ciCheck: what CI checks (#171), which builds the APK and the bundle too.
-        run: ./gradlew spotlessCheck ciCheck -Proborazzi.test.verify=true -Ppixelbuddy.versionName="$VERSION"
+        run: ./gradlew spotlessCheck ciCheck -Proborazzi.test.compare=true -Ppixelbuddy.versionName="$VERSION"
+
+      # Compare mode lets every screenshot test finish; a changed or missing golden still stops the release (#247).
+      - name: Screenshots match their goldens
+        run: scripts/check-screenshots.sh
 
       - name: APK size budget
         run: scripts/check-apk-size.sh app/build/outputs/apk/github/release/app-github-release-unsigned.apk
@@ -110,9 +115,61 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+      # R8 renames classes and methods: without the mapping of the published APK its crash reports can't be read
+      # (#244). The sign job doesn't need it; the release gets it.
+      - name: Upload R8 mapping
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mapping
+          path: app/build/outputs/mapping/githubRelease/mapping.txt
+          retention-days: 1
+          if-no-files-found: error
+
+  # The APK as shipped, before it is signed (#246): R8's output and the release-only packaging run nowhere else.
+  smoke:
+    name: Start the release APK
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read # download the artifact of the build job
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up build
+        uses: ./.github/actions/setup-build
+        with:
+          cache-disabled: "true"
+
+      - name: Download unsigned APK and AAB
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned
+          path: unsigned
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install, start as home, open the settings
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 33
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: scripts/release-smoke.sh unsigned/apk/github/release/app-github-release-unsigned.apk
+
   sign:
     name: Sign APK and AAB
-    needs: build
+    needs: [build, smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: release
@@ -215,8 +272,18 @@ jobs:
         with:
           name: signed-apk
 
+      - name: Download R8 mapping
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mapping
+
+      # The APK's line comes from the sign job; the mapping's is added after that check (#244).
       - name: Check checksum
-        run: sha256sum --check SHA256SUMS
+        run: |
+          sha256sum --check SHA256SUMS
+          mv mapping.txt "PixelBuddy-$TAG-mapping.txt"
+          sha256sum "PixelBuddy-$TAG-mapping.txt" >> SHA256SUMS
+          cat SHA256SUMS
 
       # Artifact attestations are free for public repositories.
       - name: Attest build provenance
@@ -237,5 +304,5 @@ jobs:
           else
             tag_option=(--verify-tag)
           fi
-          gh release create "$TAG" "PixelBuddy-$TAG.apk" SHA256SUMS \
+          gh release create "$TAG" "PixelBuddy-$TAG.apk" "PixelBuddy-$TAG-mapping.txt" SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" "${tag_option[@]}" --generate-notes --title "PixelBuddy $TAG"
