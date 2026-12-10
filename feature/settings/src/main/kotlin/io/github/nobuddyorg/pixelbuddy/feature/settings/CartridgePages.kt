@@ -68,6 +68,15 @@ internal fun cartridgesSummary(cartridges: CartridgeSettings): String {
     }
 }
 
+/** The main page's row for this page, and what the settings search finds on it (#105, #257). */
+internal val cartridgesEntry: SettingsEntry =
+    SettingsEntry(
+        page = SettingsPage.Cartridges,
+        section = SettingsSection.Behaviour,
+        keywords = R.string.keywords_cartridges,
+        settings = listOf(R.string.cartridges_new, R.string.cartridges_on_home),
+    ) { state -> cartridgesSummary(state.settings.cartridges) }
+
 /**
  * Cartridges (#102): what they are, the one in the slot with "Eject", every cartridge in its order (a tap opens its
  * editor), making a new one, at most [CartridgeSettings.MAX_CARTRIDGES], and whether home shows the slot.

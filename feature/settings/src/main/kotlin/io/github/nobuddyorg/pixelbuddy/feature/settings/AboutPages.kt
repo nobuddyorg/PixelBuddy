@@ -77,6 +77,23 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.math.roundToInt
 
+/** The main page's row for this page, and what the settings search finds on it (#105, #257). */
+internal val aboutEntry: SettingsEntry =
+    SettingsEntry(
+        page = SettingsPage.About,
+        section = SettingsSection.More,
+        keywords = R.string.keywords_about,
+        settings =
+            listOf(
+                R.string.source_code,
+                R.string.privacy,
+                R.string.coffee_title,
+                R.string.weather_attribution,
+                R.string.settings_run_setup,
+            ),
+        subPages = listOf(SettingsPage.Licenses, SettingsPage.CrashReports),
+    ) { state -> stringResource(R.string.settings_about_summary, state.appVersion) }
+
 @Composable
 internal fun AboutPage(
     state: SettingsState,

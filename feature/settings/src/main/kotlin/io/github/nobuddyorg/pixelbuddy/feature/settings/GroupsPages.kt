@@ -74,6 +74,15 @@ internal fun groupsSummary(groups: GroupSettings): String {
     }
 }
 
+/** The main page's row for this page, and what the settings search finds on it (#105, #257). */
+internal val groupsEntry: SettingsEntry =
+    SettingsEntry(
+        page = SettingsPage.Groups,
+        section = SettingsSection.Home,
+        keywords = R.string.keywords_groups,
+        settings = listOf(R.string.groups_placement, R.string.groups_apps_in_list),
+    ) { state -> groupsSummary(state.settings.groups) }
+
 /**
  * App groups (#91): what they are, every group by name with how many of [apps] it holds (a tap opens its editor), a
  * new one and the [suggestions] from the apps' categories, each added with a tap, never on their own. Then where the

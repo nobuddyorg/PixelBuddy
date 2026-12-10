@@ -77,6 +77,15 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.math.roundToInt
 
+/** The main page's row for this page, and what the settings search finds on it (#105, #257). */
+internal val backupEntry: SettingsEntry =
+    SettingsEntry(
+        page = SettingsPage.Backup,
+        section = SettingsSection.More,
+        keywords = R.string.keywords_backup,
+        settings = listOf(R.string.backup_export, R.string.backup_import),
+    ) { stringResource(R.string.backup_summary) }
+
 @Composable
 internal fun BackupPage(
     message: Int?,

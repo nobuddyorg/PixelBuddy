@@ -184,6 +184,21 @@ internal val RetroLevel.summary: Int
             RetroLevel.Clean -> R.string.retro_level_clean_summary
         }
 
+/** The main page's row for this page, and what the settings search finds on it (#105, #257). */
+internal val appearanceEntry: SettingsEntry =
+    SettingsEntry(
+        page = SettingsPage.Appearance,
+        section = SettingsSection.Look,
+        keywords = R.string.keywords_appearance,
+        settings = listOf(R.string.accent_title, R.string.scanlines),
+    ) { state ->
+        val appearance = state.settings.appearance
+        listOfNotNull(
+            stringResource(appearance.accent.label),
+            stringResource(R.string.scanlines).takeIf { appearance.scanlines },
+        ).joinToString(" · ")
+    }
+
 /** The accent and the scanlines; the moving sky lives with the pixel world now (#101). */
 @Composable
 internal fun AppearancePage(
@@ -206,6 +221,36 @@ internal fun AppearancePage(
         onChange = { on -> update.appearance { it.copy(scanlines = on) } },
     )
 }
+
+/** The main page's row for this page, and what the settings search finds on it (#105, #257). */
+internal val clockEntry: SettingsEntry =
+    SettingsEntry(
+        page = SettingsPage.Clock,
+        section = SettingsSection.Look,
+        keywords = R.string.keywords_clock,
+        settings =
+            listOf(
+                R.string.clock_style,
+                R.string.font,
+                R.string.corners,
+                R.string.clock_format,
+                R.string.clock_shadow,
+                R.string.clock_next_alarm,
+                R.string.clock_position,
+                R.string.clock_size,
+                R.string.text_size,
+                R.string.icon_size,
+                R.string.info_size,
+                R.string.favorite_labels,
+                R.string.last_app,
+                R.string.last_app_outline,
+                R.string.last_app_outline_shape,
+                R.string.symbols,
+                R.string.rail_size,
+                R.string.rail_only_while_touched,
+                R.string.rail_only_letters_with_apps,
+            ),
+    ) { state -> clockFormatLabel(state.settings.appearance.clockFormat, state.systemIs24Hour) }
 
 @Composable
 internal fun ClockPage(
@@ -400,6 +445,19 @@ private fun exactOr(
     step: Int,
 ): String = if (exact != null) stringResource(R.string.advanced_exact, exact) else stringResource(step)
 
+/** The main page's row for this page, and what the settings search finds on it (#105, #257). */
+internal val iconsEntry: SettingsEntry =
+    SettingsEntry(
+        page = SettingsPage.Icons,
+        section = SettingsSection.Look,
+        keywords = R.string.keywords_icons,
+        settings = listOf(R.string.icons_style_all, R.string.icons_single_apps),
+    ) { state ->
+        val style = iconStyleName(state.settings.iconStyle)
+        val own = state.settings.iconOverrides.size
+        if (own == 0) style else pluralStringResource(R.plurals.icons_summary_own, own, style, own)
+    }
+
 /**
  * All app icons (#105): the style of all of them, which opens the editor, and every app, those with their own icon
  * first (#14); a tap opens the editor for that app.
@@ -437,6 +495,15 @@ internal fun IconsPage(
         }
     }
 }
+
+/** The main page's row for this page, and what the settings search finds on it (#105, #257). */
+internal val appsEntry: SettingsEntry =
+    SettingsEntry(
+        page = SettingsPage.Apps,
+        section = SettingsSection.Home,
+        keywords = R.string.keywords_apps,
+        settings = listOf(R.string.favorites_title, R.string.settings_hidden_apps, R.string.settings_renamed_apps),
+    ) { state -> stringResource(R.string.settings_apps_summary, state.favorites.size, state.hiddenApps.size) }
 
 /** Favorites, hidden apps and, while there are any, the [renamed] apps (#99), each back to its own name with a tap. */
 @Composable
@@ -525,6 +592,26 @@ internal fun IconButton(
     }
 }
 
+/** The main page's row for this page, and what the settings search finds on it (#105, #257). */
+internal val gesturesEntry: SettingsEntry =
+    SettingsEntry(
+        page = SettingsPage.Gestures,
+        section = SettingsSection.Behaviour,
+        keywords = R.string.keywords_gestures,
+        settings =
+            listOf(
+                R.string.gesture_swipe_up,
+                R.string.gesture_swipe_down,
+                R.string.gesture_swipe_left,
+                R.string.gesture_swipe_right,
+                R.string.gesture_double_tap,
+                R.string.gesture_triple_tap,
+                R.string.gesture_long_press,
+                R.string.search_vibration,
+                R.string.lock_service_title,
+            ),
+    ) { stringResource(R.string.settings_gestures_summary) }
+
 /**
  * What the gestures do. "Lock" is offered only if [lockServiceOn] isn't null (locking is available at all); while a
  * gesture locks, the page explains the lock service and, while it is off, offers turning it on. Cycling a row onto
@@ -604,6 +691,28 @@ internal fun GesturesPage(
         LockServiceInfo(on = lockServiceOn, onTurnOn = { onAction(SettingsAction.TurnOnLockService) })
     }
 }
+
+/** The main page's row for this page, and what the settings search finds on it (#105, #257). */
+internal val searchEntry: SettingsEntry =
+    SettingsEntry(
+        page = SettingsPage.Search,
+        section = SettingsSection.Behaviour,
+        keywords = R.string.keywords_search,
+        settings =
+            listOf(
+                R.string.search_button,
+                R.string.search_most_used,
+                R.string.search_hidden,
+                R.string.search_shortcuts,
+                R.string.search_settings,
+                R.string.search_contacts,
+                R.string.web_search,
+                R.string.search_maps,
+                R.string.search_play_store,
+                R.string.search_youtube,
+                R.string.search_spotify,
+            ),
+    ) { stringResource(R.string.settings_search_summary) }
 
 /**
  * What the search on home finds besides apps (#69), what it shows before anything is typed (the most used apps), and
@@ -726,6 +835,15 @@ internal fun launchPauseSummary(pause: LaunchPauseSettings): String =
         pluralStringResource(R.plurals.launch_pause_summary, pause.apps.size, pause.apps.size, pause.length.seconds)
     }
 
+/** The main page's row for this page, and what the settings search finds on it (#105, #257). */
+internal val launchPauseEntry: SettingsEntry =
+    SettingsEntry(
+        page = SettingsPage.LaunchPause,
+        section = SettingsSection.Behaviour,
+        keywords = R.string.keywords_launch_pause,
+        settings = listOf(R.string.launch_pause_length),
+    ) { state -> launchPauseSummary(state.settings.launchPause) }
+
 /**
  * The pause before chosen apps open from home (#98): what it does and where it doesn't apply, how long it is, and
  * every [apps] as a switch, hidden ones too. Those with a pause when the page opens come first; a switch doesn't
@@ -770,6 +888,35 @@ internal fun LaunchPausePage(
         }
     }
 }
+
+/** The main page's row for this page, and what the settings search finds on it (#105, #257). */
+internal val notificationsEntry: SettingsEntry =
+    SettingsEntry(
+        page = SettingsPage.Notifications,
+        section = SettingsSection.Home,
+        keywords = R.string.keywords_notifications,
+        settings =
+            listOf(
+                R.string.notification_dots,
+                R.string.notification_dots_ignore_silent,
+                R.string.media_controls,
+                R.string.media_look,
+                R.string.notification_access_title,
+            ),
+        offered = { it.notificationAccess != null },
+    ) { state ->
+        val missing = state.notificationAccess == NotificationAccess.NotGranted
+        stringResource(
+            when {
+                !state.settings.notifications.needsAccess -> R.string.notifications_summary_off
+
+                // Never a silent failure: said here too, besides home and the page (#100).
+                missing -> R.string.notifications_summary_no_access
+
+                else -> R.string.notifications_summary_on
+            },
+        )
+    }
 
 /**
  * Opt-in features that need the notification access (#24): what they show, what the access means, and while it
@@ -879,6 +1026,27 @@ private fun NotificationAccessInfo(
         }
     }
 }
+
+/** The main page's row for this page, and what the settings search finds on it (#105, #257). */
+internal val calendarEntry: SettingsEntry =
+    SettingsEntry(
+        page = SettingsPage.Calendar,
+        section = SettingsSection.Home,
+        keywords = R.string.keywords_calendar,
+        settings = listOf(R.string.calendar_next_event, R.string.calendar_all_day, R.string.calendar_calendars),
+        offered = { it.calendars != null },
+    ) { state ->
+        stringResource(
+            when {
+                !state.settings.calendar.enabled -> R.string.calendar_summary_off
+
+                // Said here as well as on the page (#105), like the notification access (#100).
+                !state.calendarAccess -> R.string.calendar_summary_no_access
+
+                else -> R.string.calendar_summary_on
+            },
+        )
+    }
 
 /**
  * The next calendar event on home (#27): on/off (asking for the calendar permission when turned on), all-day events,
@@ -1012,6 +1180,34 @@ private fun GestureAction.nextGesture(canLock: Boolean): GestureAction {
     val next = next()
     return if (next == GestureAction.Lock && !canLock) next.next() else next
 }
+
+/** The main page's row for this page, and what the settings search finds on it (#105, #257). */
+internal val wallpaperEntry: SettingsEntry =
+    SettingsEntry(
+        page = SettingsPage.Wallpaper,
+        section = SettingsSection.Look,
+        keywords = R.string.keywords_wallpaper,
+        settings =
+            listOf(
+                R.string.background_title,
+                R.string.background_retro,
+                R.string.sky_title,
+                R.string.sky_follows_sun,
+                R.string.sky_dark_nights,
+                R.string.sky_steps,
+                R.string.dithering,
+                R.string.wallpaper_set,
+                R.string.wallpaper_sync,
+            ),
+    ) { state ->
+        val appearance = state.settings.appearance
+        when {
+            appearance.background.phoneWallpaper -> stringResource(R.string.background_phone_wallpaper)
+            appearance.background.image != null -> stringResource(R.string.background_picture)
+            appearance.skyFollowsSun -> stringResource(R.string.sky_follows_sun)
+            else -> stringResource(appearance.sky.label)
+        }
+    }
 
 /**
  * Sky, dithering and the wallpaper. The sky is one of the fixed [Sky] gradients or follows the sun (#28), from the

@@ -37,7 +37,8 @@ accent colour (orange default). Icons: pixel presets (#6) and automatic neon out
 :app                  HOME, app-list entry and settings activities, manual wiring (AppContainer), the two opt-in
                       services (LockService, NotificationService), the backup agent
 :feature:home         clock header, favorites/app list, alphabet rail, search, long-press menu, the pixel world on home
-:feature:settings     settings screens (sections and search in SettingsMenu), icon style editor, first-start setup
+:feature:settings     settings screens (each page's row and search ids next to the page, listed in order in
+                      SettingsMenu), icon style editor, first-start setup
 :core:data            LauncherApps discovery/launch, package events, the DataStore files, icon loading + cache,
                       export/import, usage access (time limits, calm world), cartridges (NFC, Wi-Fi, place), focus
                       mode, sky math (sun, moon, sky cycle), location, widgets, calendar, contacts, media and
@@ -57,7 +58,10 @@ The rules the code follows:
 - **Route and Screen.** Each screen has a Route that reads repositories, holds what must survive a rotation in
   `rememberSaveable`, and handles actions, and a Screen that gets state and emits actions
   (`SettingsScreen(page, state, onAction)`, `HomeScreen`). No ViewModel, no navigation library: pages are an enum
-  (`SettingsPage`) and Back goes to a page's parent.
+  (`SettingsPage`) and Back goes to a page's parent. Where a Route's state and actions for one area grow, they move
+  into a plain class the Route remembers (`HomeLauncher` for opening apps through the launch gate; `GroupEditing`,
+  `CartridgeEditing`, `AccessQuestion` and `CrashReports` in the settings): Compose state and one method per action,
+  changes of the settings handed out as `(Settings) -> Settings`, tested without Compose.
 - **Settings change in one place.** `SettingsRepository` reads and writes the whole settings file
   (read-modify-write of one typed `Settings`, versioned JSON with kotlinx.serialization, `schema-v1.txt` guarded by
   `SettingsFormatTest`). Every other stored thing has a DataStore file of its own: the most used apps

@@ -81,6 +81,30 @@ sealed interface WeatherAction {
     data object OpenAttribution : WeatherAction
 }
 
+/** The main page's row for this page, and what the settings search finds on it (#105, #257). */
+internal val weatherEntry: SettingsEntry =
+    SettingsEntry(
+        page = SettingsPage.Weather,
+        section = SettingsSection.Home,
+        keywords = R.string.keywords_weather,
+        settings =
+            listOf(R.string.weather_show, R.string.weather_location, R.string.weather_unit, R.string.weather_tap),
+    ) { state ->
+        stringResource(
+            when {
+                !state.settings.weather.enabled -> R.string.weather_off
+
+                // Said here as well as on the page (#105), like the notification access (#100).
+                state.weather.missingLocation -> R.string.weather_summary_no_access
+
+                // Back from the place page without a place (#235).
+                !state.settings.weather.hasLocation -> R.string.weather_summary_no_place
+
+                else -> R.string.weather_on
+            },
+        )
+    }
+
 /** The weather settings page. */
 @Composable
 internal fun WeatherSection(

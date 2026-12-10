@@ -63,6 +63,22 @@ internal fun focusSummary(
         else -> stringResource(R.string.focus_summary, focus.apps.size, focus.schedules.count { it.enabled })
     }
 
+/** The main page's row for this page, and what the settings search finds on it (#105, #257). */
+internal val focusEntry: SettingsEntry =
+    SettingsEntry(
+        page = SettingsPage.Focus,
+        section = SettingsSection.Behaviour,
+        keywords = R.string.keywords_focus,
+        settings =
+            listOf(
+                R.string.focus_apps_choose,
+                R.string.focus_duration,
+                R.string.focus_behavior,
+                R.string.focus_start,
+            ),
+        subPages = listOf(SettingsPage.FocusApps, SettingsPage.FocusSchedules),
+    ) { state -> focusSummary(state.settings.focus, state.focusUntil) }
+
 /**
  * Focus mode (#95): what it does, the apps it pauses and how, starting one now and its schedules, then where it can't
  * reach. While a focus is on ([until]) its settings stay as they are, so ending it takes the wait on home: the page

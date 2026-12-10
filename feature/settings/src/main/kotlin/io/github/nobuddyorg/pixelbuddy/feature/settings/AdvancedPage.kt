@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
@@ -47,6 +48,38 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
+
+/** The main page's row for this page, and what the settings search finds on it (#105, #257). */
+internal val advancedEntry: SettingsEntry =
+    SettingsEntry(
+        page = SettingsPage.Advanced,
+        section = SettingsSection.Look,
+        keywords = R.string.keywords_advanced,
+        // The sizes have the titles of their steps on Clock & typography: the search finds them there, and this
+        // page by its keywords.
+        settings =
+            listOf(
+                R.string.advanced_side_margin,
+                R.string.advanced_row_gap,
+                R.string.advanced_icon_gap,
+                R.string.advanced_header_top,
+                R.string.advanced_clock_gap,
+                R.string.advanced_cartridge_gap_top,
+                R.string.advanced_cartridge_gap_bottom,
+                R.string.advanced_header_bottom,
+                R.string.advanced_text_colour,
+                R.string.advanced_secondary_colour,
+                R.string.advanced_clock_colour,
+                R.string.advanced_reset,
+            ),
+    ) { state ->
+        val count = state.settings.appearance.advanced.count
+        if (count == 0) {
+            stringResource(R.string.advanced_summary_off)
+        } else {
+            pluralStringResource(R.plurals.advanced_summary, count, count)
+        }
+    }
 
 /**
  * Exact sizes, spacing and colours for home (#110), for whoever wants more than the steps on Clock & typography.

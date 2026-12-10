@@ -299,8 +299,6 @@ fun HomeScreen(
     val limits = marks.limits
     val paused = marks.paused
     val favoritesPaused = marks.favoritesPaused
-    val railLetterSp = rail.letterSp
-    val railOnlyWhileTouched = rail.onlyWhileTouched
     val railOnlyLettersWithApps = rail.onlyLettersWithApps
     val title = stringResource(R.string.home_screen_title)
     val openSettingsLabel = stringResource(R.string.home_open_settings)
@@ -320,8 +318,8 @@ fun HomeScreen(
     // threshold nothing changes: the search only shows from there.
     val pull = remember { Animatable(0f) }
     val threshold = with(LocalDensity.current) { SwipeDistance.toPx() }
-    // Pulled far enough: letting go opens the search.
-    val armed by remember { derivedStateOf { pull.value >= threshold } }
+    // Pulled far enough: letting go opens the search. Read only by the bottom bar.
+    val armed = remember { derivedStateOf { pull.value >= threshold } }
     // One click like a key press as the pull gets there: "▲ LET GO" is under the thumb, the finger feels it instead
     // (#112). Once per pull, however the finger trembles about the threshold; a new one after the finger lifts.
     val haptics = LocalHapticFeedback.current
@@ -391,17 +389,15 @@ fun HomeScreen(
     // The letter picked on the rail; it stays marked while its section is on screen.
     var railLetter by rememberSaveable(resetKey) { mutableStateOf(Rail.FAVORITES) }
     // Otherwise the rail marks the section at the top of the list as it scrolls. Home makes a new list state and
-    // letter (#149): read those, not the first ones.
-    val visibleSection by remember(sectionStarts, allApps, resetKey) {
-        derivedStateOf {
-            val picked = sectionStarts[railLetter]
-            if (picked != null && allApps.layoutInfo.visibleItemsInfo.any { it.index == picked }) {
-                railLetter
-            } else {
-                sectionStarts.entries.lastOrNull { it.value <= allApps.firstVisibleItemIndex }?.key ?: railLetter
+    // letter (#149): read those, not the first ones. Read only by the rail (#254).
+    val visibleSection =
+        remember(sectionStarts, allApps, resetKey) {
+            derivedStateOf {
+                Rail.visibleSection(sectionStarts, railLetter, { allApps.firstVisibleItemIndex }) { start ->
+                    allApps.layoutInfo.visibleItemsInfo.any { it.index == start }
+                }
             }
         }
-    }
     // Back goes to the favorites, and there ends reordering (#233). Reordering survives a visit to the list (a rail
     // letter tapped while reordering shows it), so Back there first returns to the favorites, still reordering.
     BackHandler(enabled = view != HomeView.Favorites || reordering) {
@@ -510,19 +506,6 @@ fun HomeScreen(
         systemGestures.getLeft(density, layoutDirection).toFloat() to
             systemGestures.getRight(density, layoutDirection).toFloat(),
     )
-
-    // The pet's lane (#94): before "▲ Search", as wide as its longer label, or the whole row without the button.
-    val petLabel = petLabelWidth(gestures.showsSearchButton)
-    val petMargin = with(density) { layout.sideMargin.roundToPx() }
-    val petGap = with(density) { PetLane.GAP.roundToPx() }
-    val petStartEdge = petPlace.startEdge?.let { with(density) { it.roundToPx() } }
-    val petEndEdge = petPlace.endEdge?.let { with(density) { it.roundToPx() } }
-    val petLane: (Int) -> PetLane.Span =
-        remember(petLabel, petMargin, petGap, petPlace.fromEnd, petStartEdge, petEndEdge) {
-            { row ->
-                PetLane.span(row, petMargin, petLabel, petGap, petPlace.fromEnd, petStartEdge, petEndEdge)
-            }
-        }
 
     val hiddenKeys = remember(home.hidden) { home.hidden.mapTo(HashSet()) { it.app.key } }
     // The group of each app (#91), for its menu.
@@ -901,80 +884,35 @@ fun HomeScreen(
                             )
                         }
                         if (home.apps.isNotEmpty()) {
-                            Box(Modifier.fillMaxWidth()) {
-                                Row(Modifier.fillMaxWidth()) {
-                                    if (reordering && view == HomeView.Favorites) {
-                                        BottomButton(
-                                            "►",
-                                            stringResource(R.string.home_reorder_done),
-                                            Modifier.weight(1f),
-                                        ) { reordering = false }
-                                        return@Row
-                                    }
-                                    // Back goes with "▲ Search" when that is hidden: the bar stays empty, and
-                                    // Android's Back or ★ on the rail return.
-                                    if (view == HomeView.AllApps && gestures.showsSearchButton) {
-                                        BottomButton(
-                                            "◄",
-                                            stringResource(R.string.home_back),
-                                            Modifier.weight(1f),
-                                        ) { view = HomeView.Favorites }
-                                    }
-                                    // Hidden as chosen while a gesture opens the search (#90); the row then takes
-                                    // no height on the favorites.
-                                    if (gestures.showsSearchButton) {
-                                        BottomButton(
-                                            "▲",
-                                            stringResource(
-                                                if (armed) R.string.home_search_release else R.string.home_search,
-                                            ),
-                                            Modifier.weight(1f).graphicsLayer {
-                                                // The button rises with an upward swipe once it pulls the search in,
-                                                // and stays there while the search takes over.
-                                                val held = if (searching) heldLift.floatValue else 0f
-                                                val lift = SearchTransition.pastThreshold(pull.value, threshold)
-                                                translationY = -(lift + held) / 2
-                                            },
-                                            color =
-                                                if (armed) PixelBuddyTheme.style.accent else PixelBuddyTheme.style.text,
-                                        ) { view = HomeView.Search }
-                                    }
-                                }
-                                // On the ground under the icons (#94), over the row: a tap on it is the pet's, and
-                                // "▲ Search" stays centred where it is. Without the button, the row is as high as the
-                                // pet.
-                                if (pet != null && view == HomeView.Favorites && !reordering) {
-                                    // Across the row, so the pet can walk in its lane; only the pet itself takes
-                                    // taps. Raised or lowered as chosen, without moving the row.
-                                    Box(
-                                        Modifier
-                                            .align(Alignment.BottomStart)
-                                            .fillMaxWidth()
-                                            .offset { IntOffset(0, -petPlace.lift.roundToPx()) },
-                                    ) {
-                                        // Still while something covers home, like the sky (#166).
-                                        pet(petLane, pulling || menuRow != null || renaming != null || covered)
-                                    }
-                                }
-                            }
+                            HomeBottomBar(
+                                view = view,
+                                reordering = reordering,
+                                showsSearchButton = gestures.showsSearchButton,
+                                armed = armed,
+                                lift = {
+                                    val held = if (searching) heldLift.floatValue else 0f
+                                    SearchTransition.pastThreshold(pull.value, threshold) + held
+                                },
+                                onReorderDone = { reordering = false },
+                                onBack = { view = HomeView.Favorites },
+                                onSearch = { view = HomeView.Search },
+                                sideMargin = layout.sideMargin,
+                                pet = pet,
+                                // Still while something covers home, like the sky (#166).
+                                petPaused = pulling || menuRow != null || renaming != null || covered,
+                                petPlace = petPlace,
+                            )
                         }
                     }
-                    AlphabetRail(
+                    RailHost(
                         entries = railEntries,
-                        selected =
-                            when (view) {
-                                HomeView.Favorites -> Rail.FAVORITES
-                                HomeView.AllApps -> visibleSection
-                                HomeView.Search -> ""
-                            },
+                        view = view,
+                        visibleSection = visibleSection,
                         onSelect = showSection,
-                        modifier = Modifier.align(Alignment.CenterEnd),
-                        letterSp = railLetterSp,
-                        // In the list of all apps the letters stay: it was opened from them, and they are its
-                        // index.
-                        onlyWhileTouched = railOnlyWhileTouched && view != HomeView.AllApps,
+                        options = rail,
                         edgeTouch = railInset,
                         backStrip = gestureEdge,
+                        modifier = Modifier.align(Alignment.CenterEnd),
                     )
                 }
             }
@@ -1255,41 +1193,6 @@ internal fun SectionLabel(section: String) {
 
 /** The dark plate behind section labels and the rail's selected letter, readable on any sky (#153). */
 internal val SectionPlate = PixelBuddyColors.Shadow.copy(alpha = 0.85f)
-
-/**
- * "[glyph] [label]" in capitals, e.g. "▲ SEARCH". TalkBack says only the [label] (#157): depending on the voice, the
- * glyph would be read as "black up-pointing triangle".
- */
-@Composable
-private fun BottomButton(
-    glyph: String,
-    label: String,
-    modifier: Modifier = Modifier,
-    color: Color = PixelBuddyTheme.style.text,
-    onClick: () -> Unit,
-) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            modifier
-                .heightIn(min = 48.dp)
-                .clickable(role = Role.Button, onClick = onClick)
-                .semantics { contentDescription = label },
-    ) {
-        BasicText("$glyph ${label.uppercase()}", style = PixelText.small.copy(color = color))
-    }
-}
-
-/** How wide "▲ Search" is at its widest, also while it says to let go; null without the button. */
-@Composable
-private fun petLabelWidth(shown: Boolean): Int? {
-    if (!shown) return null
-    val measurer = rememberTextMeasurer()
-    val labels =
-        listOf(R.string.home_search, R.string.home_search_release).map { "▲ " + stringResource(it).uppercase() }
-    val style = PixelText.small
-    return remember(labels, style, measurer) { labels.maxOf { measurer.measure(it, style).size.width } }
-}
 
 private val SwipeDistance = 64.dp
 

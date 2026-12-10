@@ -96,6 +96,23 @@ internal object Rail {
             .filter { it.active || !onlyWithApps }
 
     /**
+     * The section the rail marks in the list of all apps as it scrolls (#254): the [picked] letter while its section's
+     * start is on screen ([onScreen], by row index), else the last section that starts at or above the list's
+     * [firstVisible] row, else [picked]. [sectionStarts] is where each section starts, in the list's order.
+     */
+    fun visibleSection(
+        sectionStarts: Map<String, Int>,
+        picked: String,
+        firstVisible: () -> Int,
+        onScreen: (Int) -> Boolean,
+    ): String {
+        val start = sectionStarts[picked]
+        if (start != null && onScreen(start)) return picked
+        val first = firstVisible()
+        return sectionStarts.entries.lastOrNull { it.value <= first }?.key ?: picked
+    }
+
+    /**
      * The entry under [y] in a block [height] px tall of [count] equal cells, clamped to it: a drag that leaves the
      * block above or below stays on its first or last entry.
      */

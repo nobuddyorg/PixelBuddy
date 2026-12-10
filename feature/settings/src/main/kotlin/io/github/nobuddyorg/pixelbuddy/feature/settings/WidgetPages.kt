@@ -77,6 +77,16 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.math.roundToInt
 
+/** The main page's row for this page, and what the settings search finds on it (#105, #257). */
+internal val widgetEntry: SettingsEntry =
+    SettingsEntry(
+        page = SettingsPage.Widget,
+        section = SettingsSection.Home,
+        keywords = R.string.keywords_widget,
+        settings = listOf(R.string.widget_below, R.string.widget_height),
+        offered = { it.widget != null },
+    ) { state -> state.widget?.label ?: stringResource(R.string.widget_none) }
+
 /** The widget slot (#26): which widget, where, how tall; add, change or remove it. */
 @Composable
 internal fun WidgetPage(
