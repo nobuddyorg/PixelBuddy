@@ -4,5 +4,8 @@
   "typeSearch": 245,
   "openAppMenu": 305,
   "idleMovingSky": 40,
-  "dragRailMovingSky": 175
+  "dragRailMovingSky": 175,
+  "scrollAllAppsManyApps": null,
+  "dragRailManyApps": null,
+  "typeSearchManyApps": null
 }

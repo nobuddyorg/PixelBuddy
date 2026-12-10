@@ -16,15 +16,20 @@ import org.junit.runner.RunWith
 /**
  * Frame timing of what people do on home (#55): scrolling all apps, dragging the alphabet rail, typing a search and
  * opening an app's menu. CI reports the frame times and checks them against .github/frame-budget.json; on a phone
- * the same tests give the real numbers (see CONTRIBUTING).
+ * the same tests give the real numbers (see CONTRIBUTING). The tests named "ManyApps" do the same on a home with 300
+ * synthetic apps (#261), the benchmark build's, instead of the few the emulator has.
  */
 @RunWith(AndroidJUnit4::class)
 class FrameBenchmark {
     @get:Rule
     val rule = MacrobenchmarkRule()
 
-    /** Measures [action] on home, after [prepare] (not measured). */
+    /**
+     * Measures [action] on home, after [prepare] (not measured); with 300 synthetic apps if [manyApps] (#261). Those
+     * runs start home anew, so it lists them from its first frame.
+     */
     private fun measure(
+        manyApps: Boolean = false,
         prepare: MacrobenchmarkScope.() -> Unit = {},
         action: MacrobenchmarkScope.() -> Unit,
     ) = rule.measureRepeated(
@@ -34,15 +39,21 @@ class FrameBenchmark {
         iterations = ITERATIONS,
         setupBlock = {
             pressHome()
-            startHome()
+            if (manyApps) killProcess()
+            startHome(manyApps)
             prepare()
         },
         measureBlock = action,
     )
 
     @Test
-    fun scrollAllApps() =
-        measure(prepare = { openAllApps() }) {
+    fun scrollAllApps() = scroll(manyApps = false)
+
+    @Test
+    fun scrollAllAppsManyApps() = scroll(manyApps = true)
+
+    private fun scroll(manyApps: Boolean) =
+        measure(manyApps, prepare = { openAllApps() }) {
             val list = device.findObject(By.scrollable(true))
             list.fling(Direction.DOWN)
             device.waitForIdle()
@@ -51,16 +62,26 @@ class FrameBenchmark {
         }
 
     @Test
-    fun dragRail() =
-        measure {
+    fun dragRail() = drag(manyApps = false)
+
+    @Test
+    fun dragRailManyApps() = drag(manyApps = true)
+
+    private fun drag(manyApps: Boolean) =
+        measure(manyApps) {
             val rail = device.findObject(By.desc("Alphabet")).visibleBounds
             device.drag(rail.centerX(), rail.top + EDGE_PX, rail.centerX(), rail.bottom - EDGE_PX, DRAG_STEPS)
             device.waitForIdle()
         }
 
     @Test
-    fun typeSearch() =
-        measure(prepare = { openSearch() }) {
+    fun typeSearch() = type(manyApps = false)
+
+    @Test
+    fun typeSearchManyApps() = type(manyApps = true)
+
+    private fun type(manyApps: Boolean) =
+        measure(manyApps, prepare = { openSearch() }) {
             val field = device.findObject(By.focused(true))
             listOf("s", "se", "set", "sett").forEach {
                 field.text = it

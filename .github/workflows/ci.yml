@@ -159,8 +159,9 @@ jobs:
 
   # Cold startup with the committed baseline profile, the one releases ship (#167), against the system Settings app's
   # cold startup on the same emulator and .github/startup-budget-ratio (#15); frame timing against
-  # .github/frame-budget.json (#55); memory against .github/memory-budget.json (#56). Then a fresh profile is
-  # generated for the artifact, to commit when the app changed (docs/RELEASING.md).
+  # .github/frame-budget.json (#55); memory against .github/memory-budget.json (#56); both also on a home with 300
+  # synthetic apps (#261). Then a fresh profile is generated for the artifact, to commit when the app changed
+  # (docs/RELEASING.md).
   startup:
     name: Startup benchmark
     needs: build
@@ -212,12 +213,13 @@ jobs:
       - name: Startup budget
         run: scripts/check-startup.py baseline-profile/build/outputs/connected_android_test_additional_output build/reference-startup.txt
 
-      # Frame timing of scrolling, the rail, search and the menu (#55), scaled by the runner's speed.
+      # Frame timing of scrolling, the rail, search and the menu (#55), scaled by the runner's speed; scrolling, the rail
+      # and search also on 300 synthetic apps (#261), the benchmark build's.
       - name: Frame timing
         if: ${{ success() || failure() }}
         run: scripts/check-frames.py baseline-profile/build/outputs/connected_android_test_additional_output build/reference-startup.txt
 
-      # Heap and anonymous memory while home starts and shows every app (#56).
+      # Heap and anonymous memory while home starts and shows every app (#56), also with 300 synthetic apps (#261).
       - name: Memory
         if: ${{ success() || failure() }}
         run: scripts/check-memory.py baseline-profile/build/outputs/connected_android_test_additional_output
