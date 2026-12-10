@@ -58,6 +58,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.CustomIconStore
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconLayer
+import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconPack
+import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconPackSource
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CustomIconStyle
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconChoice
@@ -72,7 +74,10 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconStyle
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /** Editing one app's icon (#14) instead of all icons. */
@@ -85,12 +90,19 @@ internal class AppIconContext(
     /** Imports the picture the user picked (blocking work off the main thread is up to the caller). */
     val importImage: suspend (Uri) -> CustomIconStore.ImportResult,
     val onResetToGlobal: () -> Unit,
+    /** The icon pack of all other icons (#267), to compare with. */
+    val globalPack: String? = null,
+    /** Imports a pack's drawable (#267) like a picked picture: the pack and the drawable's name. */
+    val importPackIcon: suspend (String, String) -> CustomIconStore.ImportResult = { _, _ ->
+        CustomIconStore.ImportResult.Unreadable
+    },
 )
 
 /**
  * The icon style editor (#13) with its state: [saved] is the stored icon, [onApply] stores a new one. Leaving with
  * unsaved changes asks first; [onLeave] goes back. Previews of [apps] come from [icons] (none without it). With
- * [forApp] it edits that app's own icon (#14): its source can be another layer or a picture from the photo picker.
+ * [forApp] it edits that app's own icon (#14): its source can be another layer or a picture from the photo picker, or
+ * one picked from an icon pack. The installed icon [packs] (#267) are offered for the icons; none without it.
  */
 @Composable
 internal fun IconEditorRoute(
@@ -101,6 +113,8 @@ internal fun IconEditorRoute(
     onLeave: () -> Unit,
     modifier: Modifier = Modifier,
     forApp: AppIconContext? = null,
+    packs: IconPackSource? = null,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     val apply by rememberUpdatedState(onApply)
     val editor =
@@ -110,38 +124,70 @@ internal fun IconEditorRoute(
     val state by editor.state.collectAsStateWithLifecycle()
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     var importProblem by rememberSaveable { mutableStateOf<Int?>(null) }
+    // The icon pack an app's icon is being picked from (#267), or null.
+    var pickingFrom by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     DisposableEffect(icons) { onDispose { icons?.endPreview() } }
+    val installed by produceState(emptyList<IconPack>(), packs) {
+        value = packs?.let { withContext(ioDispatcher) { it.installed() } }.orEmpty()
+    }
     val leave = { if (state.dirty) confirmDiscard = true else onLeave() }
+
+    fun imported(result: CustomIconStore.ImportResult) {
+        importProblem =
+            when (result) {
+                is CustomIconStore.ImportResult.Imported -> {
+                    editor.useImage(result.name)
+                    null
+                }
+
+                CustomIconStore.ImportResult.TooLarge -> {
+                    R.string.icons_image_too_large
+                }
+
+                CustomIconStore.ImportResult.Unreadable -> {
+                    R.string.icons_image_unreadable
+                }
+
+                CustomIconStore.ImportResult.Empty -> {
+                    R.string.icons_image_empty
+                }
+            }
+    }
     // The system photo picker: no permission, only the picked picture, read once.
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-            if (uri != null && forApp != null) {
-                scope.launch {
-                    importProblem =
-                        when (val result = forApp.importImage(uri)) {
-                            is CustomIconStore.ImportResult.Imported -> {
-                                editor.useImage(result.name)
-                                null
-                            }
-
-                            CustomIconStore.ImportResult.TooLarge -> {
-                                R.string.icons_image_too_large
-                            }
-
-                            CustomIconStore.ImportResult.Unreadable -> {
-                                R.string.icons_image_unreadable
-                            }
-
-                            CustomIconStore.ImportResult.Empty -> {
-                                R.string.icons_image_empty
-                            }
-                        }
-                }
-            }
+            if (uri != null && forApp != null) scope.launch { imported(forApp.importImage(uri)) }
         }
 
-    BackHandler(onBack = { if (confirmDiscard) confirmDiscard = false else leave() })
+    BackHandler(
+        onBack = {
+            when {
+                confirmDiscard -> confirmDiscard = false
+                pickingFrom != null -> pickingFrom = null
+                else -> leave()
+            }
+        },
+    )
+    val pack = pickingFrom
+    if (forApp != null && packs != null && pack != null) {
+        IconPackPicker(
+            appLabel = forApp.app.label,
+            component = forApp.app.component,
+            packs = installed,
+            pack = pack,
+            source = packs,
+            onPack = { pickingFrom = it },
+            onPick = { from, drawable ->
+                pickingFrom = null
+                scope.launch { imported(forApp.importPackIcon(from, drawable)) }
+            },
+            onBack = { pickingFrom = null },
+            modifier = modifier,
+            ioDispatcher = ioDispatcher,
+        )
+        return
+    }
     Box(modifier) {
         IconEditorScreen(
             state = state,
@@ -149,12 +195,25 @@ internal fun IconEditorRoute(
             icons = icons,
             forApp =
                 forApp?.let {
-                    AppIconUi(it.app, it.global, it.hasOverride, importProblem)
+                    AppIconUi(it.app, it.global, it.hasOverride, importProblem, it.globalPack)
                 },
+            packs = installed,
             onAction = { action ->
                 when (action) {
                     is IconEditorAction.Choose -> {
                         editor.choose(action.preset)
+                    }
+
+                    is IconEditorAction.UsePack -> {
+                        editor.usePack(action.pack)
+                    }
+
+                    IconEditorAction.PickFromPack -> {
+                        importProblem = null
+                        // The pack the icon comes from now, else the first one.
+                        val current = state.draft.style.iconPack ?: forApp?.globalPack
+                        pickingFrom = installed.firstOrNull { it.packageName == current }?.packageName
+                            ?: installed.firstOrNull()?.packageName
                     }
 
                     is IconEditorAction.Edit -> {
@@ -222,6 +281,14 @@ sealed interface IconEditorAction {
     /** Opens the photo picker for a picture of the app's own. */
     data object PickImage : IconEditorAction
 
+    /** Draws the icons from this icon pack (#267), or the apps' own ones for null. */
+    data class UsePack(
+        val pack: String?,
+    ) : IconEditorAction
+
+    /** Opens the icons of the installed icon packs, to pick one as the app's own (#267). */
+    data object PickFromPack : IconEditorAction
+
     data object Apply : IconEditorAction
 
     data object Reset : IconEditorAction
@@ -242,9 +309,11 @@ internal data class AppIconUi(
     val global: IconStyle,
     val hasOverride: Boolean,
     val problem: Int? = null,
+    /** The icon pack of all other icons (#267). */
+    val globalPack: String? = null,
 )
 
-/** The icon style editor; stateless. */
+/** The icon style editor; stateless. The installed icon [packs] (#267) can be chosen. */
 @Composable
 internal fun IconEditorScreen(
     state: IconEditorState,
@@ -253,10 +322,11 @@ internal fun IconEditorScreen(
     onAction: (IconEditorAction) -> Unit,
     modifier: Modifier = Modifier,
     forApp: AppIconUi? = null,
+    packs: List<IconPack> = emptyList(),
 ) {
     val choice = state.draft
     val draft = choice.style
-    val look = IconLook(draft.style, choice.layer, choice.image)
+    val look = IconLook(draft.style, choice.layer, choice.image, draft.iconPack)
     val style = draft.style
     val custom = draft.custom ?: CustomIconStyle.from(style)
     val edit: ((CustomIconStyle) -> CustomIconStyle) -> Unit = { onAction(IconEditorAction.Edit(it)) }
@@ -326,6 +396,7 @@ internal fun IconEditorScreen(
                         apps = apps.take(CARD_APPS),
                         icons = icons,
                         onClick = { onAction(IconEditorAction.Choose(preset)) },
+                        pack = draft.iconPack,
                     )
                 }
             }
@@ -352,6 +423,12 @@ internal fun IconEditorScreen(
                     TextButton(
                         stringResource(R.string.icons_image_choose_other),
                         { onAction(IconEditorAction.PickImage) },
+                    )
+                }
+                if (packs.isNotEmpty()) {
+                    TextButton(
+                        stringResource(R.string.icons_pick_from_pack),
+                        { onAction(IconEditorAction.PickFromPack) },
                     )
                 }
             }
@@ -454,6 +531,9 @@ internal fun IconEditorScreen(
             } else {
                 NeonControls(neon, style.grid, edit)
             }
+
+            // Last: where the icons come from (#267) matters to few, how they look to all.
+            PackSection(draft.iconPack, packs, onSelect = { onAction(IconEditorAction.UsePack(it)) })
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(
@@ -573,7 +653,7 @@ private fun Comparison(
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(32.dp), modifier = modifier) {
         listOf(
-            R.string.icons_compare_global to IconLook(forApp.global),
+            R.string.icons_compare_global to IconLook(forApp.global, pack = forApp.globalPack),
             R.string.icons_compare_app to look,
         ).forEach { (label, shown) ->
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -585,6 +665,39 @@ private fun Comparison(
     }
 }
 
+/**
+ * The icon pack the icons come from (#267): none (the apps' own icons) or one of the installed [packs]; a [pack] that
+ * isn't installed any more stays listed until another is chosen.
+ */
+@Composable
+private fun PackSection(
+    pack: String?,
+    packs: List<IconPack>,
+    onSelect: (String?) -> Unit,
+) {
+    SectionHeader(stringResource(R.string.icons_pack))
+    val names = packs.map { it.packageName }
+    val options = listOf(null) + names + listOfNotNull(pack?.takeIf { it !in names })
+    if (options.size > 1) {
+        ChoiceRow(
+            label = stringResource(R.string.icons_pack),
+            options = options,
+            selected = pack,
+            text = { name ->
+                when (name) {
+                    null -> stringResource(R.string.icons_pack_none)
+                    in names -> packs.first { it.packageName == name }.label
+                    else -> stringResource(R.string.icons_pack_missing, name)
+                }
+            },
+            onSelect = onSelect,
+        )
+        BasicText(stringResource(R.string.icons_pack_summary), style = MutedStyle)
+    } else {
+        BasicText(stringResource(R.string.icons_pack_none_installed), style = MutedStyle)
+    }
+}
+
 @Composable
 private fun PresetCard(
     preset: IconPreset,
@@ -592,6 +705,7 @@ private fun PresetCard(
     apps: List<LauncherApp>,
     icons: IconRepository?,
     onClick: () -> Unit,
+    pack: String? = null,
 ) {
     val name = stringResource(preset.label)
     val color = if (selected) PixelBuddyTheme.style.accent else PixelBuddyColors.TextMuted
@@ -608,7 +722,9 @@ private fun PresetCard(
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().height(56.dp)) {
             HomeBackground(Modifier.matchParentSize())
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                apps.forEach { app -> PreviewIcon(app, icons, IconLook(preset.style), original = false, size = 32.dp) }
+                apps.forEach { app ->
+                    PreviewIcon(app, icons, IconLook(preset.style, pack = pack), original = false, size = 32.dp)
+                }
             }
         }
         Spacer(Modifier.height(6.dp))

@@ -47,6 +47,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Accent
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AppFont
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.BackgroundPicture
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.BackgroundSource
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CalendarSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
@@ -73,6 +74,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.SkySteps
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SymbolStyle
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WallpaperSync
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WidgetSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.allowedWith
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.SkyPhase
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetProvider
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.ClockFace
@@ -1026,8 +1028,16 @@ internal fun WallpaperPage(
 ) {
     if (background.available) BackgroundSection(appearance.background, background.problem, update, onAction)
     SectionHeader(stringResource(R.string.sky_title))
-    if (appearance.background.image != null) {
-        BasicText(stringResource(R.string.background_sky_wallpaper), style = MutedStyle)
+    when (appearance.background.source) {
+        BackgroundSource.Sky -> {}
+
+        BackgroundSource.Picture -> {
+            BasicText(stringResource(R.string.background_sky_wallpaper), style = MutedStyle)
+        }
+
+        BackgroundSource.PhoneWallpaper -> {
+            BasicText(stringResource(R.string.background_sky_phone_wallpaper), style = MutedStyle)
+        }
     }
     ToggleRow(
         title = stringResource(R.string.sky_follows_sun),
@@ -1094,14 +1104,17 @@ internal fun WallpaperPage(
             }
         }
     }
+    // While home shows the phone's wallpaper, the sky can't be kept on the home screen (#266): it would replace it.
+    val phoneWallpaper = appearance.background.phoneWallpaper
     ChoiceRow(
         label = stringResource(R.string.wallpaper_sync),
-        options = WallpaperSync.entries,
-        selected = appearance.wallpaperSync,
+        options = WallpaperSync.entries.filter { it.allowedWith(appearance.background) == it },
+        selected = appearance.allowedWallpaperSync,
         text = { stringResource(it.label) },
-        onSelect = { sync -> update.appearance { it.copy(wallpaperSync = sync) } },
+        onSelect = { sync -> update.appearance { it.copy(wallpaperSync = sync).withAllowedSync() } },
     )
     BasicText(stringResource(R.string.wallpaper_sync_summary), style = MutedStyle)
+    if (phoneWallpaper) BasicText(stringResource(R.string.wallpaper_sync_phone_wallpaper), style = MutedStyle)
     val message =
         when (status) {
             WallpaperStatus.Idle -> null
@@ -1149,7 +1162,8 @@ data class BackgroundUi(
 /**
  * A picture of your own instead of the sky on home: chosen with the photo picker, darkened so the text stays readable,
  * and made retro if wanted, with its pixels and colours. A preview shows it as home does; the sky stays the
- * wallpaper's.
+ * wallpaper's. Or the phone's own wallpaper (#266), darkened at least a little; it has no preview here, as only home's
+ * window shows it.
  */
 @Composable
 private fun BackgroundSection(
@@ -1164,13 +1178,21 @@ private fun BackgroundSection(
     SectionHeader(stringResource(R.string.background_title))
     ChoiceRow(
         label = stringResource(R.string.background_home),
-        options = listOf(false, true),
-        selected = picture.image != null,
-        text = { stringResource(if (it) R.string.background_picture else R.string.background_sky) },
-        onSelect = { own ->
+        options = BackgroundSource.entries,
+        selected = picture.source,
+        text = { stringResource(it.label) },
+        onSelect = { source ->
             when {
-                !own -> change { it.copy(image = null) }
-                picture.image == null -> onAction(SettingsAction.PickBackground)
+                source == picture.source -> {}
+
+                // The picture comes first: only a picked one makes it the background.
+                source == BackgroundSource.Picture && picture.image == null -> {
+                    onAction(SettingsAction.PickBackground)
+                }
+
+                else -> {
+                    update.appearance { it.withBackgroundSource(source) }
+                }
             }
         },
     )
@@ -1184,6 +1206,11 @@ private fun BackgroundSection(
                         LiveRegionMode.Polite
                 },
         )
+    }
+    if (picture.source == BackgroundSource.PhoneWallpaper) {
+        BasicText(stringResource(R.string.background_phone_wallpaper_explain), style = MutedStyle)
+        DimSlider(picture, BackgroundPicture.WALLPAPER_DIM, change)
+        return
     }
     if (picture.image == null) {
         BasicText(stringResource(R.string.background_explain), style = MutedStyle)
@@ -1202,14 +1229,7 @@ private fun BackgroundSection(
             TextButton(stringResource(R.string.background_choose_other), { onAction(SettingsAction.PickBackground) })
         }
     }
-    val dim = picture.dim
-    PixelSlider(
-        label = stringResource(R.string.background_dim),
-        value = dim / DIM_STEP,
-        range = BackgroundPicture.DIM.first / DIM_STEP..BackgroundPicture.DIM.last / DIM_STEP,
-        valueText = "$dim %",
-        onChange = { step -> change { it.copy(dimPercent = step * DIM_STEP) } },
-    )
+    DimSlider(picture, BackgroundPicture.DIM, change)
     ToggleRow(
         title = stringResource(R.string.background_retro),
         subtitle = stringResource(R.string.background_retro_summary),
@@ -1238,6 +1258,31 @@ private fun BackgroundSection(
         onChange = { on -> change { it.copy(retroDithering = on) } },
     )
 }
+
+/** How much darker home's background is drawn, in [range]. */
+@Composable
+private fun DimSlider(
+    picture: BackgroundPicture,
+    range: IntRange,
+    change: ((BackgroundPicture) -> BackgroundPicture) -> Unit,
+) {
+    val dim = picture.dim
+    PixelSlider(
+        label = stringResource(R.string.background_dim),
+        value = dim / DIM_STEP,
+        range = range.first / DIM_STEP..range.last / DIM_STEP,
+        valueText = "$dim %",
+        onChange = { step -> change { it.copy(dimPercent = step * DIM_STEP) } },
+    )
+}
+
+private val BackgroundSource.label: Int
+    get() =
+        when (this) {
+            BackgroundSource.Sky -> R.string.background_sky
+            BackgroundSource.Picture -> R.string.background_picture
+            BackgroundSource.PhoneWallpaper -> R.string.background_phone_wallpaper
+        }
 
 /** The time the clock previews show: the analog face needs one. */
 internal val ClockPreviewTime: LocalTime = LocalTime.of(21, 9)

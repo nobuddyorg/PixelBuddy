@@ -65,6 +65,19 @@ class IconRepositoryTest {
             shortcutLoads++
             return shortcutDrawable
         }
+
+        /** Installed icon packs (#267) with their version, and the icon each gives the app (null: its own). */
+        val packs = mutableMapOf<String, Long>()
+        val packIcons = mutableMapOf<String, Drawable?>()
+
+        override fun packVersion(pack: String) = packs[pack]
+
+        override fun loadFromPack(
+            app: LauncherApp,
+            densityDpi: Int,
+            pack: String,
+            version: Long,
+        ): Drawable? = packIcons[pack]
     }
 
     private val loader = FakeLoader()
@@ -393,6 +406,81 @@ class IconRepositoryTest {
             // album art stays pixel art
             val art = createBitmap(64, 64).apply { eraseColor(Color.GREEN) }
             assertEquals(neon.grid, repository.pixelate(art, neon).width)
+        }
+
+    // Icon packs (#267)
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class) // Virtual time is still experimental.
+    fun `switching icon packs, or back to the apps' own icons, never shows the other pack's icon`() =
+        runTest {
+            // Background checks wait, so an icon that is only shown until it is checked would stay.
+            val repository = repository(StandardTestDispatcher(testScheduler))
+            loader.packs += mapOf("org.example.one" to 1L, "org.example.two" to 1L)
+            loader.packIcons += mapOf("org.example.one" to icon(Color.GREEN), "org.example.two" to icon(Color.BLUE))
+            val own = repository.icon(app, IconLook(style), 420)!!
+
+            val one = repository.icon(app, IconLook(style, pack = "org.example.one"), 420)!!
+            val two = repository.icon(app, IconLook(style, pack = "org.example.two"), 420)!!
+            val ownAgain = repository.icon(app, IconLook(style), 420)!!
+
+            assertEquals(false, one.sameAs(own))
+            assertEquals(false, two.sameAs(one))
+            assertEquals(true, ownAgain.sameAs(own))
+            assertEquals(true, repository.icon(app, IconLook(style, pack = "org.example.one"), 420)!!.sameAs(one))
+            assertEquals(3, repository.renderCount)
+            assertEquals(
+                true,
+                repository.peek(app, IconLook(style, pack = "org.example.two"), 420)!!.sameAs(two),
+                "the pack's icon is checked in this process",
+            )
+        }
+
+    @Test
+    fun `an updated icon pack draws its icons again, one that is gone gives the apps' own`() =
+        runTest {
+            val repository = repository()
+            val look = IconLook(style, pack = "org.example.one")
+            loader.packs["org.example.one"] = 1
+            loader.packIcons["org.example.one"] = icon(Color.GREEN)
+            val own = repository.icon(app, IconLook(style), 420)!!
+            val before = repository.icon(app, look, 420)!!
+
+            loader.packs["org.example.one"] = 2
+            loader.packIcons["org.example.one"] = icon(Color.BLUE)
+            repository.recheck()
+            // Shown at once and checked again (#260): the next request has the new version's icon.
+            repository.icon(app, look, 420)
+            val updated = repository.icon(app, look, 420)!!
+            assertEquals(false, updated.sameAs(before))
+
+            loader.packs.clear()
+            repository.recheck()
+            assertEquals(true, repository.icon(app, look, 420)!!.sameAs(own))
+        }
+
+    @Test
+    fun `an app the pack has no icon for keeps its own`() =
+        runTest {
+            val repository = repository()
+            loader.packs["org.example.one"] = 1
+            val own = repository.icon(app, IconLook(style), 420)!!
+
+            assertEquals(true, repository.icon(app, IconLook(style, pack = "org.example.one"), 420)!!.sameAs(own))
+        }
+
+    @Test
+    fun `the editor's preview draws from the pack`() =
+        runTest {
+            val repository = repository()
+            loader.packs["org.example.one"] = 1
+            loader.packIcons["org.example.one"] = icon(Color.GREEN)
+
+            val own = repository.preview(app, IconLook(style), 420)!!
+            val packed = repository.preview(app, IconLook(style, pack = "org.example.one"), 420)!!
+
+            assertEquals(false, packed.sameAs(own))
+            assertEquals(true, packed.sameAs(repository.icon(app, IconLook(style, pack = "org.example.one"), 420)))
         }
 
     private companion object {

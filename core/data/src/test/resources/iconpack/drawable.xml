@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The icon pack's list of all its icons for IconPackSourceTest (#267). -->
+<resources>
+    <version>1</version>
+    <category title="Apps" />
+    <item drawable="camera" />
+    <item drawable="mail" />
+    <item drawable="maps" />
+</resources>

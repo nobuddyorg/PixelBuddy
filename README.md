@@ -71,12 +71,14 @@ as they are. It only replaces the look of the home screen and the app list, and 
 - **Pixel icons:** every app icon pixelated in one of five presets or drawn as glowing neon lines, or your own style
   made in the live editor, or the apps' original icons for less retro: in the phone's shape, a circle, squircle,
   rounded or plain square, also themed in one colour. Single apps can get their own style, a picture of your choice or a name of your own; the
-  search still finds them by their old one.
+  search still finds them by their old one. Icon packs made for other launchers (ADW, Nova) work too: a whole pack,
+  drawn in your icon style, or one of its icons picked for a single app.
 - **Your look:** accent colours, six sky gradients or a sky that follows the sun (night, dawn, day, dusk), dithering,
   CRT scanlines, clock, text and icon sizes. The sky can also become your wallpaper (home and lock screen). Less retro
   if you like: one tap on "How retro?" (Retro, Mixed or Clean) sets it all, or choose each: the phone's font instead
   of the pixel font, a pixel, slim or analog clock, a smooth battery and weather instead of pixel art, and a picture
-  of your own instead of the sky, as it is or made retro in big pixels and few colours.
+  of your own instead of the sky, as it is or made retro in big pixels and few colours, or the phone's own wallpaper
+  (a live one too), darkened so the text stays readable.
 - **A calm pixel world (opt-in):** a moving sky lets pixel clouds drift and stars twinkle over home, with the moon in
   its real phase; lively, birds, a rare UFO, the weather (rain, snow, lightning, fog, a rainbow) and the seasons join
   in. A small pixel pet sits next to the search and now and then walks a few steps along the bottom: it sleeps at night,

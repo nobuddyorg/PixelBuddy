@@ -78,6 +78,7 @@ internal val SettingsMenu: List<SettingsEntry> =
         ) { state ->
             val appearance = state.settings.appearance
             when {
+                appearance.background.phoneWallpaper -> stringResource(R.string.background_phone_wallpaper)
                 appearance.background.image != null -> stringResource(R.string.background_picture)
                 appearance.skyFollowsSun -> stringResource(R.string.sky_follows_sun)
                 else -> stringResource(appearance.sky.label)

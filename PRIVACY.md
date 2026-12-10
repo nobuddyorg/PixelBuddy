@@ -30,6 +30,13 @@ PixelBuddy is a launcher. It shows your apps and starts them; it does not collec
   in use: choosing another or going back to the sky deletes it. It stays on this phone: not in Android's backup, not
   in exported settings or cartridges, never sent anywhere. Its other choices (darker, retro) are settings like the
   others.
+- **The phone's wallpaper** as home's background (Settings → Sky & wallpaper, off until chosen) is shown by Android
+  behind home's window. PixelBuddy doesn't read, copy or store it; while it is on, the sky is never set as the home
+  screen's wallpaper.
+- **Icon packs** (Settings → App icons): PixelBuddy sees which apps on the phone are icon packs for other launchers
+  (they answer ADW Launcher's or Nova's theme intent) and reads their icons and their list of which app gets which
+  icon, on the phone, only when an icon pack is chosen or opened to pick from. Only the chosen pack's name is stored
+  in the settings; an icon picked for one app is kept like a picture you chose (see above).
 - **Exported settings** (Settings → Back up & move) go only where you save them with the system file picker. The
   file holds all settings, including your weather place and your cartridges with the Wi-Fi names and places you gave
   them, and the pictures you chose as app icons; not which of those Wi-Fis or places the phone was last at. Importing a file replaces your settings only after you confirm.

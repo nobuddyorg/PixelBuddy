@@ -42,11 +42,20 @@
         Wi-Fi (#102), only while home is on screen.
     -->
 
-    <!-- Package visibility: see launchable apps without QUERY_ALL_PACKAGES (#4). -->
+    <!--
+        Package visibility: see launchable apps without QUERY_ALL_PACKAGES (#4), and icon packs (#267), which answer
+        ADW Launcher's or Nova's theme intent; without these, Android 11+ hides them.
+    -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="org.adw.launcher.THEMES" />
+        </intent>
+        <intent>
+            <action android:name="com.novalauncher.THEME" />
         </intent>
     </queries>
 

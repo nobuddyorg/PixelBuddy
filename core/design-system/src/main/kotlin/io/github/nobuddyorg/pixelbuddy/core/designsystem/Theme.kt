@@ -37,17 +37,21 @@ data class PixelBuddyStyle(
      * [MovingSky]: [DitheredSky] and the wallpaper stay still.
      */
     val movingSky: SkyScene? = null,
-    /** A picture of the user's own instead of the sky, drawn by [HomeBackground]; null shows the sky. */
+    /**
+     * A picture of the user's own or the phone's wallpaper instead of the sky, drawn by [HomeBackground]; null shows
+     * the sky.
+     */
     val background: BackgroundLook? = null,
 )
 
 /**
  * The user's own background, ready for the screen: [image] in the screen's shape, scaled up without smoothing when
- * [retro] (then it has few big pixels), drawn [dim] darker (0..1).
+ * [retro] (then it has few big pixels), drawn [dim] darker (0..1). Without an [image] it is the phone's wallpaper
+ * (#266), which the window shows behind home: only the dimming (and the scanlines) are drawn over it.
  */
 @Immutable
 class BackgroundLook(
-    val image: ImageBitmap,
+    val image: ImageBitmap?,
     val retro: Boolean,
     val dim: Float,
 )

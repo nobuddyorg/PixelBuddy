@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A broken appfilter.xml for IconPackSourceTest (#267): it ends in the middle of a tag. -->
+<resources>
+    <item component="ComponentInfo{org.example.mail/org.example.mail.Inbox}" drawable=

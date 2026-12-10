@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.luminance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Accent
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AdvancedLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.BackgroundPicture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkyMode
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySpeed
@@ -35,6 +36,7 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -60,6 +62,17 @@ class AppearanceStyleTest {
         assertEquals(Color(0xFF0B0E24), style.sky.first())
         assertEquals(false, style.dithering)
         assertEquals(1.2f, style.textScale)
+    }
+
+    @Test
+    fun `the phone's wallpaper reaches the style as dimming only, never less than its least (#266)`() {
+        val picture = BackgroundPicture(image = "a".repeat(64), dimPercent = 0, phoneWallpaper = true)
+
+        val background = assertNotNull(Appearance(background = picture, scanlines = true).toStyle().background)
+
+        assertNull(background.image)
+        assertEquals(BackgroundPicture.WALLPAPER_DIM.first / 100f, background.dim)
+        assertNull(Appearance().toStyle().background, "the sky by default")
     }
 
     @Test

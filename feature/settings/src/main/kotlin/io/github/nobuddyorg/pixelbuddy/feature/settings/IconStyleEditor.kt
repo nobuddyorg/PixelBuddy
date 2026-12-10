@@ -5,7 +5,6 @@ import androidx.compose.runtime.saveable.listSaver
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconLayer
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CustomIconStyle
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconChoice
-import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyleSetting
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsSerializer
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,8 +32,11 @@ class IconStyleEditor(
     private val _state = MutableStateFlow(initial)
     val state: StateFlow<IconEditorState> = _state
 
-    /** Starts over from [preset]. */
-    fun choose(preset: IconPreset) = update { it.copy(style = IconStyleSetting.of(preset)) }
+    /** Starts over from [preset]; the icon pack stays. */
+    fun choose(preset: IconPreset) = update { it.copy(style = it.style.withPreset(preset)) }
+
+    /** Draws the icons from the icon pack [pack] (#267), or the apps' own ones for null. */
+    fun usePack(pack: String?) = update { it.copy(style = it.style.copy(iconPack = pack)) }
 
     /** Changes one parameter; a preset becomes "Custom (based on …)". */
     fun edit(change: (CustomIconStyle) -> CustomIconStyle) = update { it.copy(style = it.style.edited(change)) }
