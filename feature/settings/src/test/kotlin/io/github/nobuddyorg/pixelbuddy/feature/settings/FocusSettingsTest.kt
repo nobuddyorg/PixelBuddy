@@ -127,7 +127,7 @@ class FocusSettingsTest {
 
         compose.onNodeWithText("None yet").assertIsDisplayed()
         open("Choose apps")
-        compose.onNodeWithText("These apps pause while a focus is on.").assertIsDisplayed()
+        compose.onNodeWithText("These apps pause while focus mode is on.").assertIsDisplayed()
         compose.onNodeWithText("Signal").performClick()
         compose.onNodeWithText("Teams (work)").performScrollTo().performClick()
         compose.onNodeWithText("Bloat").performScrollTo().performClick()
@@ -146,7 +146,7 @@ class FocusSettingsTest {
         focus { it.withApp(signal.key, on = true) }
         showRoute(startPage = SettingsPage.Focus)
 
-        compose.onNodeWithText("Grey out").assertIsSelected()
+        compose.onNodeWithText("Gray out").assertIsSelected()
         compose.onNodeWithText("Gone from home, the list and the search").assertIsDisplayed()
         compose.onNodeWithText("Hide").performClick()
         assertEquals(FocusBehavior.Hide, settings.value.focus.behavior)
@@ -160,7 +160,7 @@ class FocusSettingsTest {
             FocusSession(clock.millis(), Instant.parse("2026-11-30T12:03:00Z").toEpochMilli()),
             settings.value.focus.session,
         )
-        compose.onNodeWithText("Focus is on until 12:03.").assertIsDisplayed()
+        compose.onNodeWithText("Focus mode is on until 12:03.").assertIsDisplayed()
         compose.onNodeWithText("► Start focus").assertDoesNotExist()
         Espresso.pressBack()
         assertRow("On until 12:03")
@@ -177,7 +177,7 @@ class FocusSettingsTest {
         }
         showRoute(startPage = SettingsPage.Focus)
 
-        compose.onNodeWithText("Focus is on until 21:00.").assertIsDisplayed()
+        compose.onNodeWithText("Focus mode is on until 21:00.").assertIsDisplayed()
         compose.onNodeWithText("tap the countdown under the date on home", substring = true).assertIsDisplayed()
         listOf("► Start focus", "Choose apps", "Hide").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
         compose.onNodeWithText("GOOD TO KNOW").performScrollTo().assertIsDisplayed()
@@ -189,10 +189,10 @@ class FocusSettingsTest {
         // Monday 9:00 to 17:00: on at 10:03.
         showRoute(startPage = SettingsPage.FocusApps)
 
-        compose.onNodeWithText("Focus is on until 17:00.").assertIsDisplayed()
+        compose.onNodeWithText("Focus mode is on until 17:00.").assertIsDisplayed()
         compose.onNodeWithText("Signal").assertDoesNotExist()
         Espresso.pressBack()
-        compose.onNodeWithText("Focus is on until 17:00.").assertIsDisplayed()
+        compose.onNodeWithText("Focus mode is on until 17:00.").assertIsDisplayed()
     }
 
     @Test
@@ -208,11 +208,11 @@ class FocusSettingsTest {
         compose.onNodeWithText("Maps").performClick()
 
         assertEquals(setOf(signal.key, maps.key), settings.value.focus.apps)
-        compose.onNodeWithText("Focus is on until 17:00.").assertDoesNotExist()
+        compose.onNodeWithText("Focus mode is on until 17:00.").assertDoesNotExist()
         compose.onNodeWithText("Maps").assertIsOn()
         // Elsewhere it is on at once.
         Espresso.pressBack()
-        compose.onNodeWithText("Focus is on until 17:00.").assertIsDisplayed()
+        compose.onNodeWithText("Focus mode is on until 17:00.").assertIsDisplayed()
         Espresso.pressBack()
         assertRow("On until 17:00")
     }
@@ -221,7 +221,7 @@ class FocusSettingsTest {
     fun `the schedules are locked during a focus too`() {
         showPage(SettingsPage.FocusSchedules, sample.copy(focusUntil = "17:00"))
 
-        compose.onNodeWithText("Focus is on until 17:00.").assertIsDisplayed()
+        compose.onNodeWithText("Focus mode is on until 17:00.").assertIsDisplayed()
         compose.onNodeWithText("Schedule 1").assertDoesNotExist()
         compose.onNodeWithText("► Add schedule").assertDoesNotExist()
     }
@@ -238,7 +238,7 @@ class FocusSettingsTest {
     fun `schedules are added off, changed, switched on and removed, at most three`() {
         focus { it.withApp(signal.key, on = true) }
         showRoute(startPage = SettingsPage.Focus)
-        open("None: a focus starts only when you start it")
+        open("None: focus mode starts only when you start it")
 
         // Off at first: Monday to Friday, 9 to 5, would start a focus right now (10:03 on a Monday).
         compose.onNodeWithText("► Add schedule").performClick()
@@ -273,12 +273,12 @@ class FocusSettingsTest {
 
         // Switched on during its time, it starts a focus at once; the page stays, so a mistaken switch can be undone.
         compose.onNodeWithText("Schedule 1").performScrollTo().performClick()
-        compose.onNodeWithText("Focus is on until 17:00.").assertDoesNotExist()
+        compose.onNodeWithText("Focus mode is on until 17:00.").assertDoesNotExist()
         compose.onNodeWithText("Schedule 1").assertIsOn().performClick()
         assertEquals(List(2) { FocusSchedule(enabled = false) }, settings.value.focus.schedules)
         compose.onNodeWithText("Schedule 1").performClick()
         Espresso.pressBack()
-        compose.onNodeWithText("Focus is on until 17:00.").assertIsDisplayed()
+        compose.onNodeWithText("Focus mode is on until 17:00.").assertIsDisplayed()
     }
 
     @Test
@@ -389,7 +389,7 @@ class FocusSettingsTest {
     @Test
     fun `screenshot focus mode while it is on`() {
         showPage(SettingsPage.Focus, sample.copy(focusUntil = "17:30"))
-        compose.onNodeWithText("Focus is on until 17:30.").assertIsDisplayed()
+        compose.onNodeWithText("Focus mode is on until 17:30.").assertIsDisplayed()
         compose.onRoot().captureRoboImage("SettingsScreen_focus_on.png")
     }
 }

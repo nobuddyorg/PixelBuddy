@@ -79,7 +79,7 @@
     <string name="weather_search_failed">Couldn\'t search. Check the connection.</string>
     <string name="weather_attribution">Weather data by Open-Meteo.com</string>
     <string name="weather_attribution_licence">CC BY 4.0 · Places: GeoNames</string>
-    <string name="settings_appearance">Colours &amp; effects</string>
+    <string name="settings_appearance">Colors &amp; effects</string>
     <string name="settings_clock">Clock &amp; typography</string>
     <string name="settings_icons">App icons</string>
     <string name="settings_apps">Favorites &amp; hidden apps</string>
@@ -170,13 +170,13 @@
     <string name="settings_gestures">Gestures</string>
     <string name="settings_gestures_summary">Swipes, double tap, long press</string>
     <!-- A short pause before chosen apps open from home (#98). -->
-    <string name="settings_launch_pause">Pause before opening</string>
+    <string name="settings_launch_pause">Wait before opening</string>
     <string name="launch_pause_summary_off">Off</string>
     <plurals name="launch_pause_summary">
         <item quantity="one">%1$d app · %2$d s</item>
         <item quantity="other">%1$d apps · %2$d s</item>
     </plurals>
-    <string name="launch_pause_explanation">The apps you choose open only after a short pause, a moment to breathe. Then open the app or cancel. Choose them below or long-press an app on home: “Pause before opening”.</string>
+    <string name="launch_pause_explanation">The apps you choose open only after a short wait, a moment to breathe. Then open the app or cancel. Choose them below or long-press an app on home: “Wait before opening”.</string>
     <string name="launch_pause_only_here">Only for apps you open in PixelBuddy: notifications, other apps and other home apps open them as always.</string>
     <string name="launch_pause_length">Length</string>
     <string name="launch_pause_seconds">%1$d s</string>
@@ -191,9 +191,9 @@
         <item quantity="other">%1$d apps with a limit</item>
     </plurals>
     <string name="time_limits_enabled">Daily time limits</string>
-    <string name="time_limits_enabled_summary">Give the apps you choose a daily time. Their icon on home loses its colour bit by bit as the time goes and is grey once it\'s up.</string>
+    <string name="time_limits_enabled_summary">Give the apps you choose a daily time. Their icon on home loses its color bit by bit as the time goes and is gray once it\'s up.</string>
     <string name="time_limits_at_limit">When the time is up</string>
-    <string name="time_limits_at_limit_mark">Grey icon</string>
+    <string name="time_limits_at_limit_mark">Gray icon</string>
     <string name="time_limits_at_limit_ask">Ask first</string>
     <string name="time_limits_only_home">PixelBuddy can only ask when you open an app from home. It can\'t stop an app that is already open, or one you open from a notification, another app or the recent apps.</string>
     <string name="time_limits_midnight">Each day starts again at midnight, in the phone\'s time zone.</string>
@@ -214,10 +214,6 @@
     <string name="usage_access_open">Open usage access</string>
     <string name="usage_access_dialog_title">Allow usage access?</string>
     <string name="usage_access_dialog_text">Time limits need Android\'s usage access. With it, PixelBuddy can see when and how long you use each app.\n\nPixelBuddy reads only today\'s time of your apps, for the time limits, while home or the Time limits page is on screen. It never stores, logs, sends or shares it.\n\nIf you agree, Android\'s usage access opens: turn it on for PixelBuddy there.</string>
-    <!-- Short durations: minutes, hours, both. -->
-    <string name="limit_minutes">%1$d min</string>
-    <string name="limit_hours">%1$d h</string>
-    <string name="limit_hours_minutes">%1$d h %2$d min</string>
     <!-- Focus mode (#95): chosen apps pause for a while or at set times. -->
     <string name="settings_focus">Focus mode</string>
     <string name="focus_summary_off">Off</string>
@@ -228,26 +224,24 @@
     <string name="focus_apps_choose">Choose apps</string>
     <string name="focus_apps_chosen">Chosen: %1$d</string>
     <string name="focus_apps_none">None yet</string>
-    <string name="focus_apps_text">These apps pause while a focus is on.</string>
+    <string name="focus_apps_text">These apps pause while focus mode is on.</string>
     <string name="focus_behavior">Paused apps</string>
     <string name="focus_behavior_hide">Hide</string>
     <string name="focus_behavior_hide_summary">Gone from home, the list and the search</string>
-    <string name="focus_behavior_grey">Grey out</string>
-    <string name="focus_behavior_grey_summary">Grey in their place; they don\'t open</string>
+    <string name="focus_behavior_grey">Gray out</string>
+    <string name="focus_behavior_grey_summary">Gray in their place; they don\'t open</string>
     <string name="focus_behavior_ask">Ask first</string>
-    <string name="focus_behavior_ask_summary">Grey in their place; they open once you confirm</string>
+    <string name="focus_behavior_ask_summary">Gray in their place; they open once you confirm</string>
     <string name="focus_start_title">Start now</string>
     <string name="focus_duration">Length</string>
-    <string name="focus_minutes">%1$d min</string>
-    <string name="focus_hours">%1$d h</string>
     <string name="focus_start">Start focus</string>
     <string name="focus_start_needs_apps">Choose the apps to pause first.</string>
-    <string name="focus_on">Focus is on until %1$s.</string>
+    <string name="focus_on">Focus mode is on until %1$s.</string>
     <string name="focus_locked">Until then, its settings stay as they are. To end it early, tap the countdown under the date on home.</string>
     <string name="focus_schedules">Schedules</string>
-    <string name="focus_schedules_none">None: a focus starts only when you start it</string>
+    <string name="focus_schedules_none">None: focus mode starts only when you start it</string>
     <string name="focus_schedules_all_off">All off</string>
-    <string name="focus_schedules_text">A focus starts and ends by itself at these times. Nothing runs in the background: home checks the time whenever you look at it.</string>
+    <string name="focus_schedules_text">Focus mode starts and ends by itself at these times. Nothing runs in the background: home checks the time whenever you look at it.</string>
     <string name="focus_schedule">Schedule %1$d</string>
     <string name="focus_schedule_days">Days</string>
     <string name="focus_schedule_no_days">No days</string>
@@ -297,15 +291,15 @@
     <string name="cartridge_part_apps">Favorites and hidden apps</string>
     <string name="cartridge_part_apps_summary">Which apps home shows, in which order</string>
     <string name="cartridge_part_look">Look</string>
-    <string name="cartridge_part_look_summary">The complete look: sky, colours, clock, font, sizes, spacing and the media controls</string>
+    <string name="cartridge_part_look_summary">The complete look: sky, colors, clock, font, sizes, spacing and the media controls</string>
     <string name="cartridge_part_icons">Icon style</string>
     <string name="cartridge_part_icons_summary">The style of all icons; apps with their own icon keep it</string>
     <string name="cartridge_part_gestures">Gestures and search</string>
     <string name="cartridge_part_gestures_summary">Swipes, double tap, long press and what the search finds</string>
     <string name="cartridge_part_focus">Focus mode</string>
-    <string name="cartridge_part_focus_summary">Which apps pause, how and when; a focus that is on stays as it is</string>
-    <string name="cartridge_part_limits">Time limits and pauses</string>
-    <string name="cartridge_part_limits_summary">Daily time limits and the pause before opening</string>
+    <string name="cartridge_part_focus_summary">Which apps pause, how and when; focus mode that is already on stays as it is</string>
+    <string name="cartridge_part_limits">Time limits and waits</string>
+    <string name="cartridge_part_limits_summary">Daily time limits and the wait before opening</string>
     <string name="cartridge_part_rest">Everything else</string>
     <string name="cartridge_part_rest_summary">Background picture, pixel world and pet, weather, calendar, notification dots, widget place, groups, and the apps\' own names and icons</string>
     <!-- Short names of the parts, for the list of cartridges: "Favorites, Look". -->
@@ -317,7 +311,7 @@
     <string name="cartridge_short_limits">Limits</string>
     <string name="cartridge_short_rest">Everything else</string>
     <string name="cartridge_parts_none">Changes nothing yet</string>
-    <string name="cartridge_focus_waits">A focus is on until %1$s: this cartridge\'s focus mode comes in once it ends.</string>
+    <string name="cartridge_focus_waits">Focus mode is on until %1$s: this cartridge\'s focus settings come in once it ends.</string>
     <string name="cartridge_delete">Delete cartridge</string>
     <string name="cartridge_delete_title">Delete %1$s?</string>
     <string name="cartridge_delete_text">The cartridge and what it saved are gone. If it\'s in, your usual setup comes back first.</string>
@@ -368,7 +362,7 @@
     <!-- Under the name of the cartridge in the slot. -->
     <string name="cartridge_wifi_put_in">Put in by its Wi-Fi</string>
     <string name="cartridge_wifi_dialog_title">Allow precise location?</string>
-    <string name="cartridge_wifi_dialog_text">To put a cartridge in when the phone joins its Wi-Fi or arrives at its place, PixelBuddy needs precise location: only with it does Android tell the Wi-Fi\'s name, and approximate location can be kilometres off.\n\nPixelBuddy reads only the Wi-Fi\'s name and, for a place, where you are: when you add one, and while home is on screen, never in the background. It keeps only the Wi-Fi names and places you add; where you are is compared on the phone, then dropped, never sent or shared.\n\nIf you agree, Android asks about location: choose “Precise” there.</string>
+    <string name="cartridge_wifi_dialog_text">To put a cartridge in when the phone joins its Wi-Fi or arrives at its place, PixelBuddy needs precise location: only with it does Android tell the Wi-Fi\'s name, and approximate location can be kilometers off.\n\nPixelBuddy reads only the Wi-Fi\'s name and, for a place, where you are: when you add one, and while home is on screen, never in the background. It keeps only the Wi-Fi names and places you add; where you are is compared on the phone, then dropped, never sent or shared.\n\nIf you agree, Android asks about location: choose “Precise” there.</string>
     <string name="cartridge_wifi_dialog_agree">Agree and continue</string>
     <!-- A cartridge's place (#102): it goes in when the phone is there, as home comes on screen. -->
     <string name="cartridge_place">Place</string>
@@ -382,9 +376,9 @@
     <string name="cartridge_place_remove">Remove place</string>
     <string name="cartridge_place_finding">Finding where you are…</string>
     <string name="cartridge_place_failed">Couldn\'t find where you are closely enough. Try again in a moment, outdoors or near a window.</string>
-    <string name="cartridge_place_needs_precise">A place needs precise location: approximate location can be kilometres off.</string>
+    <string name="cartridge_place_needs_precise">A place needs precise location: approximate location can be kilometers off.</string>
     <!-- Android's App info of PixelBuddy: Permissions → Location → "Use precise location". -->
-    <string name="cartridge_place_approximate">Only approximate location is allowed, which can be kilometres off. In App info, turn on Permissions → Location → Use precise location.</string>
+    <string name="cartridge_place_approximate">Only approximate location is allowed, which can be kilometers off. In App info, turn on Permissions → Location → Use precise location.</string>
     <string name="cartridge_place_denied">Location isn\'t allowed. In App info, allow Permissions → Location, with Use precise location on.</string>
     <string name="cartridge_place_location_off">Location is off, so PixelBuddy can\'t tell where you are.</string>
     <string name="cartridge_place_why">PixelBuddy looks where you are only when you save a place here, and as home comes on screen (a fresh reading at most every 10 minutes). It keeps only the place you save, to about 11 m, never where you were.</string>
@@ -393,23 +387,23 @@
     <!-- Under the name of the cartridge in the slot. -->
     <string name="cartridge_place_put_in">Put in by its place</string>
     <string name="settings_wallpaper">Sky &amp; wallpaper</string>
-    <string name="settings_about_summary">Version %1$s · Licences · Crash reports</string>
+    <string name="settings_about_summary">Version %1$s · Licenses · Crash reports</string>
 
     <!-- The main page's sections and search (#105). -->
     <string name="section_look">Look</string>
     <string name="section_home">Home screen</string>
-    <string name="section_behaviour">Behaviour</string>
+    <string name="section_behaviour">Behavior</string>
     <string name="section_more">More</string>
     <string name="settings_search_hint">Search settings</string>
     <string name="settings_search_clear">Clear the search</string>
     <string name="settings_search_empty">No setting found</string>
     <string name="settings_search_summary">Shortcuts, contacts, web</string>
     <!-- More words the settings search finds a page by, comma-separated; the settings on it are found by their titles. -->
-    <string name="keywords_appearance">color, theme, CRT</string>
+    <string name="keywords_appearance">color, colour, colours, theme, CRT</string>
     <string name="keywords_wallpaper">background, phone wallpaper, live wallpaper, lock screen, gradient, sunrise, sunset, night, dawn, dusk, picture, photo, image, retro, pixelate</string>
     <string name="keywords_clock">time, 12 h, 24 h, AM, PM, analog, digital, slim, font, battery, weather, symbols, size, alphabet, letters, last used</string>
     <string name="keywords_icons">pixel, neon, 8-bit, 16-bit, style, editor, picture, photo, palette, original, own icons, icon pack, theme</string>
-    <string name="keywords_apps">favourites, hide, show, order, sort, rename, name, work</string>
+    <string name="keywords_apps">favorites, favourites, hide, show, order, sort, rename, name, work</string>
     <string name="keywords_groups">folders, categories, organise, organize, together, games, chats</string>
     <string name="keywords_widget">app widget, height, below, above</string>
     <string name="keywords_weather">temperature, Celsius, Fahrenheit, place, city, location, GPS, fixed, dynamic, Open-Meteo, forecast</string>
@@ -417,7 +411,7 @@
     <string name="keywords_notifications">music, podcast, player, play, pause, dots, badges, album art, cover, size, spacing, gap</string>
     <string name="keywords_gestures">swipe, double tap, long press, lock screen, lock, open an app, vibration, haptic, click</string>
     <string name="keywords_search">find, shortcuts, contacts, web, Google, maps, places, Play Store, YouTube, Spotify, apps, most used, frequent, recent</string>
-    <string name="keywords_launch_pause">delay, breathe, wait, mindful, distraction</string>
+    <string name="keywords_launch_pause">pause, delay, breathe, wait, mindful, distraction</string>
     <string name="keywords_time_limits">screen time, usage, daily, Digital Wellbeing, minutes, hours, limit, too much</string>
     <string name="keywords_focus">focus, concentrate, distraction, block, do not disturb, work, study, schedule, timer, countdown</string>
     <string name="keywords_cartridges">profile, slot, mode, setup, preset, game save, switch, swap, work, night, travel, NFC, tag, sticker, Wi-Fi, wifi, WLAN, place, location, GPS</string>
@@ -425,7 +419,7 @@
     <string name="keywords_about">version, help, setup, licences, licenses, privacy, donate, support, coffee, GitHub, source</string>
     <string name="keywords_home_app">home app, home screen, default launcher, launcher, default app, Home button</string>
 
-    <string name="accent_title">Accent colour</string>
+    <string name="accent_title">Accent color</string>
     <string name="accent_orange">Orange</string>
     <string name="accent_pink">Pink</string>
     <string name="accent_yellow">Yellow</string>
@@ -454,7 +448,7 @@
     <string name="moving_sky_elements_show">Tap to choose what appears</string>
     <string name="moving_sky_elements_hide">Tap to close the list</string>
     <string name="moving_sky_clouds">Clouds</string>
-    <string name="moving_sky_clouds_summary">Drift across the upper sky; more and greyer when the weather is cloudy</string>
+    <string name="moving_sky_clouds_summary">Drift across the upper sky; more and grayer when the weather is cloudy</string>
     <string name="moving_sky_night">Night sky</string>
     <string name="moving_sky_night_summary">The moon in its real phase and twinkling stars</string>
     <string name="moving_sky_night_summary_lively">The moon in its real phase, twinkling stars, shooting stars, a satellite and now and then an aurora</string>
@@ -477,7 +471,7 @@
     <string name="world_summary_no_access">usage access missing</string>
     <string name="world_enabled">Show the pixel world</string>
     <string name="world_enabled_summary">Everything that lives on home: the moving sky, the pet and how they react to your day. Off hides all of it at once and keeps your choices.</string>
-    <string name="world_off_text">The pixel world is off: the sky on home stays still, the pet is hidden, and PixelBuddy reads nothing of your day. Focus mode, time limits and the pause before opening are tools of their own and keep working.</string>
+    <string name="world_off_text">The pixel world is off: the sky on home stays still, the pet is hidden, and PixelBuddy reads nothing of your day. Focus mode, time limits and the wait before opening are tools of their own and keep working.</string>
     <string name="world_day_title">Your day in the sky</string>
     <string name="world_day_text">Clouds gather while you use your phone and clear when you put it down. After a calm evening the stars come out, and a storm hints that a time limit is near. No numbers unless you ask, no streaks, nothing to lose.</string>
     <string name="world_preview_calm">Calm day</string>
@@ -505,7 +499,7 @@
     <string name="world_notifications">Notifications add clouds</string>
     <string name="world_notifications_summary">Counts the notifications with a dot, never reads them</string>
     <string name="world_notifications_needs">Works while notification dots are on (Notifications &amp; media)</string>
-    <string name="world_feeds">Focus mode keeps the sky calm, letting an app go at the pause before opening clears it a little, and a time limit that is near brings a storm.</string>
+    <string name="world_feeds">Focus mode keeps the sky calm, letting an app go at the wait before opening clears it a little, and a time limit that is near brings a storm.</string>
     <string name="world_usage_explanation">Android\'s usage access lets an app see when and how long you use each app. For the sky, PixelBuddy reads only when apps were open and when the phone was unlocked, since midnight or in the last three hours, while home is on screen. It keeps nothing: the sky is worked out each time and forgotten. Only with Week in skies on, one small sky per day stays on the phone, for a week. It can\'t see apps in the work profile.</string>
     <string name="world_usage_dialog_text">The pixel world needs Android\'s usage access to react to your day. With it, PixelBuddy can see when and how long you use each app.\n\nPixelBuddy reads only when apps were open and when the phone was unlocked, since midnight or in the last three hours, while home is on screen, to draw the sky. It never logs, sends or shares it, and keeps nothing of it unless you turn on Week in skies: then one small sky per day, for a week.\n\nIf you agree, Android\'s usage access opens: turn it on for PixelBuddy there.</string>
     <!-- The pixel pet (#94), a section of the pixel world's page. -->
@@ -517,7 +511,7 @@
     <string name="pet_mood_resting">Resting</string>
     <string name="pet_mood_tired">Tired</string>
     <string name="pet_mood_charging">Snacking</string>
-    <string name="pet_colour">Colour</string>
+    <string name="pet_colour">Color</string>
     <string name="pet_skin_ember">Ember</string>
     <string name="pet_skin_mint">Mint</string>
     <string name="pet_skin_plum">Plum</string>
@@ -583,7 +577,7 @@
     <string name="retro_level_clean">Clean</string>
     <string name="retro_level_retro_summary">Pixel font, pixel clock and pixel icons</string>
     <string name="retro_level_mixed_summary">Pixel clock and icons with the phone\'s font</string>
-    <string name="retro_level_clean_summary">The phone\'s font, a slim clock, smooth battery and weather, round corners, the original icons, smooth colours</string>
+    <string name="retro_level_clean_summary">The phone\'s font, a slim clock, smooth battery and weather, round corners, the original icons, smooth colors</string>
     <string name="retro_level_summary">Sets the font, clock, icons and effects at once. Each one can still be changed on its own page.</string>
     <string name="retro_level_own">Now your own mix.</string>
     <string name="setup_look_text">Choose a look. It and every detail can be changed in the settings later.</string>
@@ -597,7 +591,7 @@
     <string name="clock_shadow">Clock shadow</string>
     <string name="clock_position">Clock position</string>
     <string name="clock_position_left">Left</string>
-    <string name="clock_position_center">Centre</string>
+    <string name="clock_position_center">Center</string>
     <string name="clock_position_right">Right</string>
     <string name="clock_size">Clock size</string>
     <string name="text_size">Text size on home</string>
@@ -607,11 +601,11 @@
     <string name="size_small">Small</string>
     <string name="size_medium">Medium</string>
     <string name="size_large">Large</string>
-    <string name="last_app">Last started app on home</string>
+    <string name="last_app">Last used app</string>
     <string name="last_app_off">Off</string>
     <string name="last_app_top">Above the favorites</string>
     <string name="last_app_bottom">Below the favorites</string>
-    <string name="last_app_outline">Outline of the last started app</string>
+    <string name="last_app_outline">Outline of the last used app</string>
     <string name="last_app_outline_off">Off</string>
     <string name="last_app_outline_red">Red</string>
     <string name="last_app_outline_yellow">Yellow</string>
@@ -637,7 +631,7 @@
     <string name="icon_preset_neon">Neon</string>
     <string name="icon_preset_mono">Mono</string>
     <string name="icon_preset_neon_lines">Neon lines</string>
-    <string name="icon_preset_neon_single">Neon, one colour</string>
+    <string name="icon_preset_neon_single">Neon, one color</string>
     <string name="icon_preset_original">Original</string>
 
     <string name="favorites_title">Favorites</string>
@@ -677,7 +671,7 @@
     <string name="widget_pick">Choose a widget</string>
     <string name="widget_no_providers">No app offers a widget.</string>
     <string name="widget_not_allowed">Android didn\'t allow the widget, so it wasn\'t added.</string>
-    <string name="widget_setup_cancelled">The widget\'s setup was cancelled, so it wasn\'t added.</string>
+    <string name="widget_setup_cancelled">The widget\'s setup was canceled, so it wasn\'t added.</string>
     <string name="widget_setup_unavailable">This widget\'s setup can\'t be opened from PixelBuddy, so it wasn\'t added.</string>
     <string name="widget_setup_again">Set up again</string>
     <string name="widget_setup_again_unavailable">This widget\'s setup can\'t be opened from PixelBuddy.</string>
@@ -772,7 +766,7 @@
     <string name="lock_service_dialog_title">Turn on PixelBuddy lock?</string>
     <string name="lock_service_dialog_text">Android lets an app lock the screen only through an accessibility service. PixelBuddy lock is one that does nothing else: it locks the screen when you use the lock gesture on home.\n\nIt gets no accessibility events and can\'t read the screen, what you type or other apps, so it has no data to store, log, send or share. Fingerprint and face unlock keep working.\n\nIf you agree, Android\'s accessibility settings open: turn on PixelBuddy lock there. It turns itself off when no gesture locks the screen.</string>
 
-    <string name="sky_title">Sky colours</string>
+    <string name="sky_title">Sky colors</string>
     <!-- A picture of your own as home\'s background, instead of the sky. -->
     <string name="background_title">Background</string>
     <string name="background_home">Home\'s background</string>
@@ -782,11 +776,11 @@
     <string name="background_choose_other">Choose another picture</string>
     <string name="background_dim">Darker</string>
     <string name="background_retro">Make it retro</string>
-    <string name="background_retro_summary">Big pixels in a few colours, like the rest of PixelBuddy</string>
+    <string name="background_retro_summary">Big pixels in a few colors, like the rest of PixelBuddy</string>
     <string name="background_pixels">Pixels across</string>
-    <string name="background_colours">Colours</string>
+    <string name="background_colours">Colors</string>
     <string name="background_palette_own">From the picture</string>
-    <string name="background_dithering_summary">Mixes the few colours in a pixel pattern for smoother shades</string>
+    <string name="background_dithering_summary">Mixes the few colors in a pixel pattern for smoother shades</string>
     <string name="background_too_large">This picture is too large. Choose a smaller one.</string>
     <string name="background_unreadable">This picture can\'t be read. Choose another one.</string>
     <string name="background_sky_wallpaper">Home shows your picture; the sky is for the wallpaper.</string>
@@ -798,7 +792,7 @@
     <string name="sky_dawn">Dawn</string>
     <string name="sky_forest">Forest</string>
     <string name="sky_ocean">Ocean</string>
-    <string name="sky_mono">Grey</string>
+    <string name="sky_mono">Gray</string>
     <string name="sky_follows_sun">Follows the sun</string>
     <string name="sky_follows_sun_place">Sunrise and sunset at your weather place</string>
     <string name="sky_follows_sun_zone">From your time zone. Pick a weather place for exact times.</string>
@@ -838,13 +832,13 @@
     <string name="coffee_thanks">Thank you for the coffee! ☕</string>
     <string name="coffee_failed">The purchase didn’t go through.</string>
     <string name="coffee_unconfirmed">Paid, but Google Play hasn’t confirmed it yet. PixelBuddy asks again later. Thank you!</string>
-    <string name="licenses">Licences</string>
+    <string name="licenses">Licenses</string>
     <string name="licenses_summary">Font, weather data, libraries</string>
     <string name="license_font">Departure Mono font</string>
     <string name="license_font_name">SIL Open Font License 1.1</string>
     <string name="license_libraries">AndroidX, Jetpack Compose, Kotlin, kotlinx.coroutines, kotlinx.serialization</string>
     <string name="license_apache">Apache License 2.0</string>
-    <string name="license_font_text">Font licence, full text</string>
+    <string name="license_font_text">Font license, full text</string>
     <string name="crash_reports_count">Saved: %1$d</string>
     <string name="setup_progress">Setup · %1$d of %2$d</string>
     <string name="setup_skip">Skip setup</string>
@@ -882,9 +876,9 @@
     <string name="palette_pocket">Pocket</string>
     <string name="palette_neon">Neon</string>
     <string name="palette_mono">Mono</string>
-    <string name="icons_colors">Colours</string>
+    <string name="icons_colors">Colors</string>
     <string name="icons_intensity">Palette strength</string>
-    <string name="icons_dithering_summary">Mixes palette colours in a pixel pattern</string>
+    <string name="icons_dithering_summary">Mixes palette colors in a pixel pattern</string>
     <string name="icons_outline">Outline</string>
     <string name="icons_outline_summary">A dark 1-pixel edge</string>
     <string name="icons_masked">Rounded square plate</string>
@@ -901,13 +895,13 @@
     <string name="original_shape_rounded">Rounded</string>
     <string name="original_shape_square">Square</string>
     <string name="icons_themed">Themed</string>
-    <string name="icons_themed_summary">In one colour, like Android\'s themed icons. Apps without a themed icon keep their colours.</string>
-    <string name="icons_neon_colours">Line colours</string>
+    <string name="icons_themed_summary">In one color, like Android\'s themed icons. Apps without a themed icon keep their colors.</string>
+    <string name="icons_neon_colours">Line colors</string>
     <string name="neon_colours_sampled">From the icon</string>
     <string name="neon_colours_sweep">Gradient</string>
-    <string name="neon_colours_single">One colour</string>
+    <string name="neon_colours_single">One color</string>
     <string name="icons_neon_glow">Glow</string>
-    <string name="icons_neon_glow_summary">A soft halo in the line colour</string>
+    <string name="icons_neon_glow_summary">A soft halo in the line color</string>
     <string name="icons_neon_pixelated">Pixelated</string>
     <string name="icons_neon_pixelated_summary">Crisp pixels instead of smooth lines, no glow</string>
     <string name="icons_apply">Apply</string>
@@ -970,17 +964,17 @@
     <!-- Advanced (#110) -->
     <string name="settings_advanced">Advanced</string>
     <string name="settings_pet_place">Pet position and size</string>
-    <string name="keywords_advanced">exact, precise, pixel, size, dp, sp, spacing, gap, distance, margin, padding, colour, color, font colour, text colour, geek</string>
+    <string name="keywords_advanced">exact, precise, pixel, size, dp, sp, spacing, gap, distance, margin, padding, color, colour, font color, text color, font colour, text colour, geek</string>
     <string name="advanced_summary_off">Off</string>
     <plurals name="advanced_summary">
         <item quantity="one">%d exact value</item>
         <item quantity="other">%d exact values</item>
     </plurals>
-    <string name="advanced_intro">Exact sizes, spacing and colours for home. Values on automatic follow the other settings, so nothing changes until you set one.</string>
+    <string name="advanced_intro">Exact sizes, spacing and colors for home. Values on automatic follow the other settings, so nothing changes until you set one.</string>
     <string name="advanced_crisp">The pixel font and the clock stay sharp: they grow in whole pixels of this screen.</string>
     <string name="advanced_sizes">Sizes</string>
     <string name="advanced_spacing">Spacing</string>
-    <string name="advanced_colours">Colours</string>
+    <string name="advanced_colours">Colors</string>
     <string name="advanced_side_margin">Margin left and right</string>
     <string name="advanced_row_gap">Space between apps</string>
     <string name="advanced_icon_gap">Space between icon and name</string>
@@ -989,10 +983,10 @@
     <string name="advanced_cartridge_gap_top">Space above the cartridge</string>
     <string name="advanced_cartridge_gap_bottom">Space below the cartridge</string>
     <string name="advanced_header_bottom">Space above the favorites</string>
-    <string name="advanced_text_colour">Text colour</string>
-    <string name="advanced_secondary_colour">Second text colour</string>
+    <string name="advanced_text_colour">Text color</string>
+    <string name="advanced_secondary_colour">Second text color</string>
     <string name="advanced_secondary_colour_summary">Artists, hints, AM and PM</string>
-    <string name="advanced_clock_colour">Clock colour</string>
+    <string name="advanced_clock_colour">Clock color</string>
     <string name="advanced_clock_like_text">Like the text</string>
     <string name="advanced_colour_choice" translatable="false">%1$s: %2$s</string>
     <string name="advanced_auto">Automatic</string>
@@ -1002,12 +996,12 @@
     <string name="advanced_clear">%1$s: back to automatic</string>
     <string name="advanced_reset">Reset all advanced values</string>
     <string name="advanced_reset_title">Reset all advanced values?</string>
-    <string name="advanced_reset_text">Sizes, spacing and colours go back to automatic.</string>
+    <string name="advanced_reset_text">Sizes, spacing and colors go back to automatic.</string>
     <string name="advanced_reset_confirm">Reset</string>
     <string name="advanced_reset_cancel">Cancel</string>
     <string name="advanced_exact">Exactly %1$s (Advanced)</string>
     <string name="text_colour_white">White</string>
-    <string name="text_colour_grey">Grey</string>
+    <string name="text_colour_grey">Gray</string>
     <string name="text_colour_cream">Cream</string>
     <string name="text_colour_yellow">Yellow</string>
     <string name="text_colour_peach">Peach</string>

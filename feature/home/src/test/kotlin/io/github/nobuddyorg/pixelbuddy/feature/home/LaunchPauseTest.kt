@@ -191,7 +191,7 @@ class LaunchPauseTest {
     fun `the seconds count down, then the app can be opened, but doesn't open by itself`() {
         showPause()
 
-        compose.onNode(hasPaneTitle("Pause before Signal")).assertIsDisplayed()
+        compose.onNode(hasPaneTitle("Wait before Signal")).assertIsDisplayed()
         compose.onNodeWithText("Take a breath.").assertIsDisplayed()
         compose.onNodeWithContentDescription("5 seconds left").assertIsDisplayed()
         compose.onNodeWithText("► Open Signal").assertDoesNotExist()
@@ -392,11 +392,11 @@ class LaunchPauseTest {
         }
 
         compose.onAllNodesWithContentDescription("Signal")[0].performTouchInput { longClick() }
-        compose.onNodeWithText("► No pause before opening").assertDoesNotExist()
-        compose.onNodeWithText("► Pause before opening").performClick()
+        compose.onNodeWithText("► No wait before opening").assertDoesNotExist()
+        compose.onNodeWithText("► Wait before opening").performClick()
         pauses = setOf(signal.key)
         compose.onAllNodesWithContentDescription("Signal")[0].performTouchInput { longClick() }
-        compose.onNodeWithText("► No pause before opening").performClick()
+        compose.onNodeWithText("► No wait before opening").performClick()
 
         assertEquals(
             listOf<AppAction>(
@@ -423,7 +423,7 @@ class LaunchPauseTest {
         }
 
         compose.onAllNodesWithContentDescription("Signal")[0].performTouchInput { longClick() }
-        compose.onNodeWithText("► Keine Pause vor dem Öffnen").assertIsDisplayed()
+        compose.onNodeWithText("► Keine Wartezeit vor dem Öffnen").assertIsDisplayed()
         compose.onNode(hasPaneTitle("Signal")).captureRoboImage("AppMenu_pause_de.png")
     }
 
@@ -669,7 +669,7 @@ class LaunchPauseTest {
 
         swipeToSignal()
         compose.assertWhenIdle { pauseShows() }
-        compose.onNode(hasPaneTitle("Pause before Signal")).assertIsDisplayed()
+        compose.onNode(hasPaneTitle("Wait before Signal")).assertIsDisplayed()
         assertEquals(listOf("Maps"), source.started)
         // Home's gestures below take nothing while the pause covers it.
         doubleTapToMaps()
@@ -731,10 +731,10 @@ class LaunchPauseTest {
         openSearch()
 
         compose.onNodeWithContentDescription("Signal").performTouchInput { longClick() }
-        compose.onNodeWithText("► No pause before opening").performClick()
+        compose.onNodeWithText("► No wait before opening").performClick()
         compose.assertWhenIdle { runBlocking { settings.launchPause.first() }.apps.isEmpty() }
         compose.onNodeWithContentDescription("Maps").performTouchInput { longClick() }
-        compose.onNodeWithText("► Pause before opening").performClick()
+        compose.onNodeWithText("► Wait before opening").performClick()
 
         compose.assertWhenIdle { runBlocking { settings.launchPause.first() }.apps == setOf(maps.key) }
     }

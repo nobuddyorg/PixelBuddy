@@ -173,22 +173,22 @@ class AdvancedSettingsTest {
         showRoute(SettingsPage.Advanced)
 
         // The text, the second text and the clock each have the palette; each swatch says which colour it sets.
-        tap("Text colour: Cyan")
+        tap("Text color: Cyan")
         assertEquals(TextColour.Cyan, advanced.textColour)
-        tap("Second text colour: Pink")
+        tap("Second text color: Pink")
         assertEquals(TextColour.Pink, advanced.secondaryColour)
         // The clock is like the text until it gets its own colour.
-        compose.onNodeWithContentDescription("Clock colour: Like the text").performScrollTo().assertIsSelected()
-        tap("Clock colour: Yellow")
+        compose.onNodeWithContentDescription("Clock color: Like the text").performScrollTo().assertIsSelected()
+        tap("Clock color: Yellow")
         assertEquals(TextColour.Yellow, advanced.clockColour)
 
-        tap("Text colour: White")
-        tap("Second text colour: Grey")
-        tap("Clock colour: Like the text")
+        tap("Text color: White")
+        tap("Second text color: Gray")
+        tap("Clock color: Like the text")
         assertEquals(AdvancedLook(), advanced)
         // Each palette is one group for TalkBack.
         compose
-            .onNodeWithContentDescription("Clock colour: Like the text")
+            .onNodeWithContentDescription("Clock color: Like the text")
             .onParent()
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
     }

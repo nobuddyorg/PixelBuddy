@@ -33,7 +33,7 @@ EXTRAS, ALLE AUS, BIS DU SIE EINSCHALTEST
 • Benachrichtigungspunkte auf den Icons, die neueste im Menü der App
 • Musiksteuerung, dein nächster Termin und ein Widget auf dem Startbildschirm
 • Gesten: Doppeltippen sperrt, seitliches Wischen öffnet eine App nach Wahl
-• Eine kurze Atempause, bevor gewählte Apps starten
+• Kurz warten und durchatmen, bevor gewählte Apps starten
 • Tägliche Zeitlimits für die Apps, die du wählst
 • Fokusmodus: pausiert ablenkende Apps eine Weile oder nach Zeitplan, mit Pixel-Countdown
 • Cartridges: gespeicherte Setups, eingelegt am Slot, per NFC-Tag, im WLAN oder an einem Ort. Den genauen Standort erfragt PixelBuddy erst für ein WLAN oder einen Ort und liest ihn nur bei sichtbarem Startbildschirm.

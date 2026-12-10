@@ -18,10 +18,10 @@ PIXEL ICONS
 • Your own style from the live editor; single apps can get their own style, a picture or a name
 
 YOUR LOOK
-• Accent colours, six sky gradients or a sky that follows the sun
+• Accent colors, six sky gradients or a sky that follows the sun
 • Dithering, CRT scanlines, clock, text and icon sizes
 • The sky as your wallpaper, also on the lock screen
-• For tinkerers: exact sizes and gaps, and text colours that stay readable on every sky
+• For tinkerers: exact sizes and gaps, and text colors that stay readable on every sky
 
 A CALM PIXEL WORLD, OFF UNTIL YOU TURN IT ON
 • A moving sky: clouds, stars, the real moon, birds, a rare UFO, the weather and the seasons
@@ -33,7 +33,7 @@ EXTRAS, ALL OFF UNTIL YOU TURN THEM ON
 • Notification dots on the icons, the newest notification in the app's menu
 • Music controls, your next calendar event and a widget on home
 • Gestures: double tap to lock the screen, swipe sideways to open an app you choose
-• A short breathing pause before chosen apps open
+• A short wait to breathe before chosen apps open
 • Daily time limits for the apps you choose
 • Focus mode: pause distracting apps for a while or on a schedule, with a pixel countdown
 • Cartridges: saved setups, put in from a slot on home, with an NFC tag, or at a Wi-Fi or place. PixelBuddy asks for precise location only when you add a Wi-Fi or place, and reads it only while home shows.

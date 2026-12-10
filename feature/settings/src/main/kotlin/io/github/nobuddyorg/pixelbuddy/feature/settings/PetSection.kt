@@ -46,6 +46,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelFieldFrame
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelPet
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.shortDuration
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -135,7 +136,7 @@ internal fun PetSection(
                     label = stringResource(R.string.pet_dizzy_after),
                     value = pet.dizzyAfter.toMinutes().toInt() / step,
                     range = PetSettings.MIN_DIZZY_AFTER / step..PetSettings.MAX_DIZZY_AFTER / step,
-                    valueText = limitDuration(pet.dizzyAfter),
+                    valueText = shortDuration(pet.dizzyAfter),
                     onChange = { steps -> change { it.copy(dizzyAfterMinutes = steps * step) } },
                 )
                 BasicText(stringResource(R.string.pet_dizzy_after_summary), style = MutedStyle)

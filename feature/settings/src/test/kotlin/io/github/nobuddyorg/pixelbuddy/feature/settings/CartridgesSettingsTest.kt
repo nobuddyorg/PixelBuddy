@@ -232,7 +232,7 @@ class CartridgesSettingsTest {
         // The style didn't change: nothing to render again.
         assertEquals(0, iconsChanged)
 
-        listOf("Gestures and search", "Focus mode", "Time limits and pauses").forEach {
+        listOf("Gestures and search", "Focus mode", "Time limits and waits").forEach {
             compose.onNodeWithText(it).performScrollTo().assertIsOff()
         }
     }
@@ -372,7 +372,7 @@ class CartridgesSettingsTest {
 
         assertEquals(setOf(maps), settings.value.focus.apps)
         compose
-            .onNodeWithText("A focus is on until 11:00: this cartridge's focus mode comes in once it ends.")
+            .onNodeWithText("Focus mode is on until 11:00: this cartridge's focus settings come in once it ends.")
             .performScrollTo()
             .assertIsDisplayed()
     }

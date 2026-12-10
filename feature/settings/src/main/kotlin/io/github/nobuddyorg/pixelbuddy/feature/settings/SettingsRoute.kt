@@ -38,7 +38,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -49,13 +48,10 @@ import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarInfo
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarSource
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeSwitch
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeTags
-import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.NfcState
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.PlaceSource
-import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.TagWriteResult
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.WifiSource
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReport
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReportStore
-import io.github.nobuddyorg.pixelbuddy.core.data.donations.CoffeeShop
 import io.github.nobuddyorg.pixelbuddy.core.data.donations.Donations
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusText
@@ -69,7 +65,6 @@ import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaPlayback
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotifications
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.NotificationAccess
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.connectAgain
-import io.github.nobuddyorg.pixelbuddy.core.data.settings.AdvancedLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Cartridge
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgePart
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgePlace
@@ -80,7 +75,6 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsArchive
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TemperatureUnit
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
-import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.AppUsage
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.HomeWidgets
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetBinding
@@ -260,24 +254,27 @@ fun SettingsRoute(
             onAskFirst = { access.ask(Disclosure.CartridgeWifi) },
             onPlaceAllowed = { id -> cartridgePlace?.find(id) },
         )
-    // "Reset all advanced values" asks first (#110): they may have taken a while to get right.
-    var confirmingReset by rememberSaveable { mutableStateOf(false) }
-    // Android's settings can take the calendar and location permissions back while PixelBuddy is away: then the next
-    // event or the weather at the approximate location is missing on home, so the settings say so (#105). Asked
-    // whenever they show, e.g. back from Android's settings.
-    var calendarAccess by remember { mutableStateOf(calendarSource?.hasAccess() != false) }
-    var locationAccess by remember { mutableStateOf(context.hasCoarseLocation()) }
+    val advancedReset = rememberSaveable(saver = AdvancedReset.saver(update)) { AdvancedReset(update) }
+    // Android's settings can take the calendar, contacts and location permissions back while PixelBuddy is away: then
+    // the next event, the contacts in the search or the weather at the approximate location are missing on home, so
+    // the settings say so (#105). Asked whenever they show, e.g. back from Android's settings.
+    val hasCalendar = { calendarSource?.hasAccess() != false }
+    val calendarAndContacts =
+        rememberSaveable(saver = CalendarAndContacts.saver(update, hasCalendar, context::hasContactsAccess)) {
+            CalendarAndContacts(update, hasCalendar(), context.hasContactsAccess())
+        }
+    val weatherEditing =
+        rememberSaveable(saver = WeatherEditing.saver(update, context::hasCoarseLocation)) {
+            WeatherEditing(update, context.hasCoarseLocation())
+        }
     // The usage access too (#97): e.g. back from allowing it.
     var usageAccess by remember { mutableStateOf(appUsage?.hasAccess() == true) }
     // And whether PixelBuddy is the home app: e.g. back from Android's settings, where that can change too.
     var isDefaultHome by remember { mutableStateOf(homeApp?.isDefault()) }
-    // And the contacts for the search (#235): taken back in Android's settings, home finds none.
-    var contactsAccess by remember { mutableStateOf(context.hasContactsAccess()) }
     LaunchedEffect(calendarSource, appUsage, homeApp, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            calendarAccess = calendarSource?.hasAccess() != false
-            contactsAccess = context.hasContactsAccess()
-            locationAccess = context.hasCoarseLocation()
+            calendarAndContacts.recheck(hasCalendar(), context.hasContactsAccess())
+            weatherEditing.recheck(context.hasCoarseLocation())
             usageAccess = appUsage?.hasAccess() == true
             isDefaultHome = homeApp?.isDefault()
         }
@@ -303,28 +300,13 @@ fun SettingsRoute(
             null -> false
         }
     if (allowed) LaunchedEffect(Unit) { access.answer(agreed = true) }
-    var calendarDenied by rememberSaveable { mutableStateOf(false) }
-    var calendarReload by remember { mutableIntStateOf(0) }
     val enableCalendar =
-        rememberCalendarAccess(
-            onGranted = {
-                calendarAccess = true
-                calendarDenied = false
-                onUpdate { it.copy(calendar = it.calendar.copy(enabled = true)) }
-                calendarReload++
-            },
-            onDenied = { calendarDenied = true },
-        )
-    var contactsDenied by rememberSaveable { mutableStateOf(false) }
+        rememberCalendarAccess(calendarAndContacts::calendarGranted, calendarAndContacts::calendarRefused)
     val enableContactSearch =
         rememberPermissionAccess(
             Manifest.permission.READ_CONTACTS,
-            onGranted = {
-                contactsAccess = true
-                contactsDenied = false
-                onUpdate { it.copy(gestures = it.gestures.copy(searchContacts = true)) }
-            },
-            onDenied = { contactsDenied = true },
+            calendarAndContacts::contactsGranted,
+            calendarAndContacts::contactsRefused,
         )
     // A group's editor opened from home (#91) goes back there, like the icon editor.
     val groupFromHome = editGroupOf != null || newGroupWith != null
@@ -347,66 +329,34 @@ fun SettingsRoute(
     var query by rememberSaveable { mutableStateOf("") }
     // The gesture whose app is being picked (#96), by name.
     var gestureApp by rememberSaveable { mutableStateOf<String?>(null) }
-    var locationDenied by rememberSaveable { mutableStateOf(false) }
     // The cartridge whose editor is open (#102), whether its name takes the keyboard (a new one), the one to delete,
     // asking, and one made here, until it is stored: its editor waits for it instead of leaving.
     val cartridgeEditing = rememberSaveable(saver = CartridgeEditing.saver) { CartridgeEditing() }
     val resources = LocalResources.current
-    val coffeeShop = donations as? Donations.Shop
-    val shopFlow = remember(coffeeShop) { coffeeShop?.state ?: MutableStateFlow(CoffeeShop()) }
-    val shopState by shopFlow.collectAsStateWithLifecycle()
-    if (page == SettingsPage.Coffee && coffeeShop != null) {
-        // Google Play is asked only once someone opens the coffee page.
-        LaunchedEffect(coffeeShop) { coffeeShop.open() }
-    }
-    var wallpaper by remember { mutableStateOf(WallpaperStatus.Idle) }
-    var backgroundProblem by rememberSaveable { mutableStateOf<Int?>(null) }
+    val coffee = remember(donations) { CoffeeSupport(donations) }
+    val shopState by coffee.shopState.collectAsStateWithLifecycle()
+    // Google Play is asked only once someone opens the coffee page.
+    if (page == SettingsPage.Coffee) LaunchedEffect(coffee) { coffee.shopShown() }
+    val background =
+        rememberSaveable(saver = BackgroundChoice.saver(backgrounds, ioDispatcher, update)) {
+            BackgroundChoice(backgrounds, ioDispatcher, update)
+        }
     // The system photo picker for a background of your own: no permission, only the picked picture, read once.
     val backgroundPicker =
         rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-            if (uri != null && backgrounds != null) {
-                scope.launch {
-                    val result =
-                        withContext(ioDispatcher) {
-                            try {
-                                context.contentResolver.openForeignInput(uri)?.use { backgrounds.import(it) }
-                            } catch (_: IOException) {
-                                null
-                            } ?: BackgroundStore.ImportResult.Unreadable
-                        }
-                    backgroundProblem =
-                        when (result) {
-                            is BackgroundStore.ImportResult.Imported -> {
-                                onUpdate { it.copy(appearance = it.appearance.withBackground(result.name)) }
-                                null
-                            }
-
-                            BackgroundStore.ImportResult.TooLarge -> {
-                                R.string.background_too_large
-                            }
-
-                            BackgroundStore.ImportResult.Unreadable -> {
-                                R.string.background_unreadable
-                            }
-                        }
-                }
-            }
+            if (uri != null) scope.launch { background.import { context.contentResolver.openForeignInput(uri) } }
         }
     var fontLicense by remember { mutableStateOf<String?>(null) }
     val backup = rememberSettingsBackup(settings, customIcons, ioDispatcher)
     val systemIs24Hour = remember(context) { DateFormat.is24HourFormat(context) }
 
-    val updateWeather: ((WeatherSettings) -> WeatherSettings) -> Unit = { change ->
-        onUpdate { it.copy(weather = change(it.weather)) }
-    }
     val useApproximate =
         rememberApproximateLocation(
             onGranted = {
-                locationAccess = true
-                updateWeather { it.copy(enabled = true, approximateLocation = true) }
+                weatherEditing.locationGranted()
                 page = SettingsPage.Weather
             },
-            onDenied = { locationDenied = true },
+            onDenied = weatherEditing::locationRefused,
         )
 
     val crashReports =
@@ -478,32 +428,9 @@ fun SettingsRoute(
     if (onCartridgePage && openCartridge == null && !cartridgeEditing.waiting) {
         LaunchedEffect(Unit) { page = SettingsPage.Cartridges }
     }
-    // NFC for the cartridges' tags (#102), asked anew while a cartridge's page is in front: e.g. back from Android's
-    // NFC settings, or switched in the quick settings meanwhile.
-    var nfcState by remember(cartridgeTags) { mutableStateOf(cartridgeTags?.state()) }
-    LaunchedEffect(cartridgeTags, onCartridgePage, lifecycle) {
-        val tags = cartridgeTags
-        if (tags != null && onCartridgePage) {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                tags.states.collect { nfcState = it }
-            }
-        }
-    }
-    // How the last tag on the write page went; each visit waits for a tag again.
-    var tagWritten by remember(page, cartridgeEditing.cartridgeId) { mutableStateOf<TagWriteResult?>(null) }
-    val writing =
-        openCartridge?.id?.takeIf { page == SettingsPage.CartridgeTag && nfcState != null && nfcState != NfcState.Off }
-    if (writing != null && activity != null && cartridgeTags != null) {
-        // Only while the write page is in front: every tag held to the phone then gets the cartridge, and no other app
-        // gets it. Off once the page is left or the settings go out of sight, so nothing listens for tags after.
-        LifecycleResumeEffect(cartridgeTags, activity, writing) {
-            cartridgeTags.startWriting(activity, writing) { result ->
-                tagWritten = result
-                if (result == TagWriteResult.Written) onUpdate { it.withCartridges { c -> c.withNfcTag(writing) } }
-            }
-            onPauseOrDispose { cartridgeTags.stopWriting(activity) }
-        }
-    }
+    // NFC for the cartridges' tags (#102), and writing one while a cartridge's tag page is in front.
+    val tagWriting =
+        rememberCartridgeTagWriting(cartridgeTags, update, page, cartridgeEditing.cartridgeId, openCartridge?.id)
 
     /**
      * A cartridge switch (#102) at the time now, as one change of the settings; once stored, the other icons render
@@ -523,12 +450,17 @@ fun SettingsRoute(
                 WeatherPlaceContent(
                     search = searchPlaces,
                     onPick = { place ->
-                        updateWeather { it.copy(enabled = true, place = place, approximateLocation = false) }
+                        weatherEditing.pick(place)
                         page = SettingsPage.Weather
                     },
                     onApproximate = useApproximate,
                     onBack = { page = SettingsPage.Weather },
-                    message = if (locationDenied) stringResource(R.string.weather_location_dynamic_denied) else null,
+                    message =
+                        if (weatherEditing.locationDenied) {
+                            stringResource(R.string.weather_location_dynamic_denied)
+                        } else {
+                            null
+                        },
                     locateHere = locateHere,
                     current = current.weather,
                 )
@@ -629,7 +561,7 @@ fun SettingsRoute(
                 WeatherTapAppContent(
                     apps = allApps,
                     onPick = { app ->
-                        updateWeather { it.copy(tapApp = app?.key) }
+                        weatherEditing.pickTapApp(app?.key)
                         page = SettingsPage.Weather
                     },
                     onBack = { page = SettingsPage.Weather },
@@ -644,21 +576,17 @@ fun SettingsRoute(
     val onWeather: (WeatherAction) -> Unit = { action ->
         when (action) {
             WeatherAction.Toggle -> {
-                val enable = !weather.enabled
-                updateWeather { it.copy(enabled = enable) }
                 // Weather needs a place first.
-                if (enable && !weather.hasLocation) page = SettingsPage.WeatherPlace
+                if (weatherEditing.toggle(weather)) page = SettingsPage.WeatherPlace
             }
 
             WeatherAction.ChoosePlace -> {
-                locationDenied = false
+                weatherEditing.askAgain()
                 page = SettingsPage.WeatherPlace
             }
 
             WeatherAction.CycleUnit -> {
-                updateWeather {
-                    it.copy(unit = TemperatureUnit.entries[(it.unit.ordinal + 1) % TemperatureUnit.entries.size])
-                }
+                weatherEditing.cycleUnit()
             }
 
             WeatherAction.ChooseTapApp -> {
@@ -666,7 +594,7 @@ fun SettingsRoute(
             }
 
             WeatherAction.AllowLocation -> {
-                locationDenied = false
+                weatherEditing.askAgain()
                 useApproximate()
             }
 
@@ -676,7 +604,7 @@ fun SettingsRoute(
         }
     }
 
-    val calendars by produceState(emptyList<CalendarInfo>(), calendarSource, page, calendarReload) {
+    val calendars by produceState(emptyList<CalendarInfo>(), calendarSource, page, calendarAndContacts.calendarReads) {
         if (calendarSource != null && page == SettingsPage.Calendar) value = calendarSource.calendars()
     }
 
@@ -725,17 +653,15 @@ fun SettingsRoute(
             favorites = favorites,
             hiddenApps = hidden,
             weather =
-                WeatherOptions(
-                    settings = weather,
+                weatherEditing.options(
+                    weather,
                     tapAppLabel = weather.tapApp?.let { key -> allApps.firstOrNull { it.key == key }?.label },
                     systemFahrenheit = TemperatureUnit.System.isFahrenheit(locale),
-                    locationAccess = locationAccess,
-                    locationDenied = locationDenied,
                 ),
             reports = crashReports.reports,
             openReport = crashReports.open,
-            wallpaper = wallpaper,
-            background = BackgroundUi(available = backgrounds != null, problem = backgroundProblem),
+            wallpaper = background.wallpaper,
+            background = background.ui,
             systemIs24Hour = systemIs24Hour,
             fontLicense = fontLicense,
             canRunSetup = onRunSetup != null,
@@ -750,17 +676,12 @@ fun SettingsRoute(
             usageAccess = if (appUsage != null) usageAccess else null,
             usageToday = usageToday,
             calendars = if (calendarSource != null) calendars else null,
-            calendarDenied = calendarDenied,
-            calendarAccess = calendarAccess,
-            contactsDenied = contactsDenied,
-            contactsAccess = contactsAccess,
+            calendarDenied = calendarAndContacts.calendarDenied,
+            calendarAccess = calendarAndContacts.calendarAccess,
+            contactsDenied = calendarAndContacts.contactsDenied,
+            contactsAccess = calendarAndContacts.contactsAccess,
             widget = widgetSlot?.ui,
-            coffee =
-                when (donations) {
-                    is Donations.Link -> CoffeeUi.Link(donations.label)
-                    is Donations.Shop -> CoffeeUi.Shop(shopState)
-                    null -> null
-                },
+            coffee = coffee.ui(shopState),
             query = query,
             focusUntil = focusUntil,
             isDefaultHome = isDefaultHome,
@@ -768,7 +689,7 @@ fun SettingsRoute(
             focusGroupName = groupEditing.focusName,
             openCartridge = openCartridge,
             focusCartridgeName = cartridgeEditing.focusName,
-            cartridgeNfc = nfcState?.let { CartridgeNfcUi(it, tagWritten) },
+            cartridgeNfc = tagWriting.ui,
             cartridgeWifi = cartridgeWifi.ui.takeIf { wifiSource != null },
             cartridgePlace = cartridgePlace?.ui?.copy(location = cartridgeWifi.ui),
             groupSuggestions = groupSuggestions,
@@ -777,7 +698,7 @@ fun SettingsRoute(
         )
 
     val asking =
-        access.disclosure != null || cartridgeEditing.deleting != null || confirmingReset ||
+        access.disclosure != null || cartridgeEditing.deleting != null || advancedReset.asking ||
             groupEditing.deleting != null || backup.pending != null
     Box(modifier) {
         SettingsScreen(
@@ -794,9 +715,9 @@ fun SettingsRoute(
                         } else if (cartridgeEditing.deleting != null) {
                             // And "Keep" while deleting a cartridge asks (#102).
                             cartridgeEditing.keep()
-                        } else if (confirmingReset) {
+                        } else if (advancedReset.asking) {
                             // Back while the reset asks is "Cancel" (#110).
-                            confirmingReset = false
+                            advancedReset.cancel()
                         } else if (groupEditing.deleting != null) {
                             // And "Keep" while deleting a group asks (#91).
                             groupEditing.keep()
@@ -812,7 +733,7 @@ fun SettingsRoute(
                             // A new cartridge's name takes the keyboard only once: not again back from its tag's page.
                             if (page == SettingsPage.CartridgeEditor) cartridgeEditing.leaveEditor()
                             page = action.page
-                            wallpaper = WallpaperStatus.Idle
+                            background.leave()
                         }
                     }
 
@@ -835,20 +756,14 @@ fun SettingsRoute(
                     }
 
                     SettingsAction.PickBackground -> {
-                        backgroundProblem = null
+                        background.picking()
                         backgroundPicker.launch(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                         )
                     }
 
                     is SettingsAction.SetWallpaper -> {
-                        if (wallpaper != WallpaperStatus.Working) {
-                            wallpaper = WallpaperStatus.Working
-                            scope.launch {
-                                wallpaper =
-                                    withContext(ioDispatcher) { SkyWallpaper.set(context, style, action.target) }
-                            }
-                        }
+                        background.setWallpaper(scope) { SkyWallpaper.set(context, style, action.target) }
                     }
 
                     is SettingsAction.Weather -> {
@@ -864,21 +779,11 @@ fun SettingsRoute(
                     }
 
                     SettingsAction.OpenCoffee -> {
-                        when (donations) {
-                            is Donations.Link -> {
-                                context.openWebPage(donations.url)
-                            }
-
-                            is Donations.Shop -> {
-                                page = SettingsPage.Coffee
-                            }
-
-                            null -> {}
-                        }
+                        coffee.open(context::openWebPage) { page = SettingsPage.Coffee }
                     }
 
                     is SettingsAction.BuyCoffee -> {
-                        if (coffeeShop != null && activity != null) coffeeShop.buy(activity, action.coffee)
+                        coffee.buy(activity, action.coffee)
                     }
 
                     SettingsAction.ExportSettings -> {
@@ -1001,7 +906,7 @@ fun SettingsRoute(
                     }
 
                     SettingsAction.ResetAdvanced -> {
-                        confirmingReset = true
+                        advancedReset.ask()
                     }
 
                     SettingsAction.NewCartridge, SettingsAction.SaveCompleteState -> {
@@ -1168,17 +1073,14 @@ fun SettingsRoute(
                 onCancel = cartridgeEditing::keep,
             )
         }
-        if (confirmingReset) {
+        if (advancedReset.asking) {
             ConfirmDialog(
                 title = stringResource(R.string.advanced_reset_title),
                 text = stringResource(R.string.advanced_reset_text),
                 confirm = stringResource(R.string.advanced_reset_confirm),
                 cancel = stringResource(R.string.advanced_reset_cancel),
-                onConfirm = {
-                    confirmingReset = false
-                    onUpdate { it.copy(appearance = it.appearance.copy(advanced = AdvancedLook())) }
-                },
-                onCancel = { confirmingReset = false },
+                onConfirm = advancedReset::confirm,
+                onCancel = advancedReset::cancel,
             )
         }
         groupEditing.deleting?.let { id -> current.groups.group(id) }?.let { group ->

@@ -70,14 +70,14 @@ as they are. It only replaces the look of the home screen and the app list, and 
   added only with a tap.
 - **Pixel icons:** every app icon pixelated in one of five presets or drawn as glowing neon lines, or your own style
   made in the live editor, or the apps' original icons for less retro: in the phone's shape, a circle, squircle,
-  rounded or plain square, also themed in one colour. Single apps can get their own style, a picture of your choice or a name of your own; the
+  rounded or plain square, also themed in one color. Single apps can get their own style, a picture of your choice or a name of your own; the
   search still finds them by their old one. Icon packs made for other launchers (ADW, Nova) work too: a whole pack,
   drawn in your icon style, or one of its icons picked for a single app.
-- **Your look:** accent colours, six sky gradients or a sky that follows the sun (night, dawn, day, dusk), dithering,
+- **Your look:** accent colors, six sky gradients or a sky that follows the sun (night, dawn, day, dusk), dithering,
   CRT scanlines, clock, text and icon sizes. The sky can also become your wallpaper (home and lock screen). Less retro
   if you like: one tap on "How retro?" (Retro, Mixed or Clean) sets it all, or choose each: the phone's font instead
   of the pixel font, a pixel, slim or analog clock, a smooth battery and weather instead of pixel art, and a picture
-  of your own instead of the sky, as it is or made retro in big pixels and few colours, or the phone's own wallpaper
+  of your own instead of the sky, as it is or made retro in big pixels and few colors, or the phone's own wallpaper
   (a live one too), darkened so the text stays readable.
 - **A calm pixel world (opt-in):** a moving sky lets pixel clouds drift and stars twinkle over home, with the moon in
   its real phase; lively, birds, a rare UFO, the weather (rain, snow, lightning, fog, a rainbow) and the seasons join
@@ -92,10 +92,10 @@ as they are. It only replaces the look of the home screen and the app list, and 
   last seven days as seven small skies, to look back on or to share as a picture. Everything is worked out on the phone
   and nothing leaves it unless you share it; one switch turns the whole world off.
 - **For tinkerers:** Settings → Advanced sets the clock, text, icon and alphabet sizes to the exact dp or sp, the
-  margins and gaps, and the colours of the text and the clock, from colours that stay readable on every sky. Each
+  margins and gaps, and the colors of the text and the clock, from colors that stay readable on every sky. Each
   value is automatic until you set it, so nothing changes otherwise. The music controls have their own: the size of
   the cover, the buttons and the text, and the space above and below them (Settings → Notifications & media).
-- **Settings that are easy to find:** grouped into look, home screen, behaviour and more, with a search that finds
+- **Settings that are easy to find:** grouped into look, home screen, behavior and more, with a search that finds
   every page and setting by name, in the phone's language. Long-press the clock, the weather, the next event or the
   music controls to go straight to their settings.
 - **Cartridges:** saved setups, like a game save, e.g. Work or Night: favorites and hidden apps, look, icon style,
@@ -106,7 +106,7 @@ as they are. It only replaces the look of the home screen and the app list, and 
   hand or with its tag stays until the next change. None until you make one.
 - **Extras (all off until you turn them on):** notification dots on the app icons, with the newest in the app's menu,
   music controls, your next calendar event, one widget, double tap to lock the screen, swipe sideways to open an app
-  you choose, a short breathing pause before chosen apps open, daily time limits for apps you choose, a focus mode
+  you choose, a short wait to breathe before chosen apps open, daily time limits for apps you choose, a focus mode
   that pauses distracting apps for a while or on a schedule, with a pixel countdown.
 - **Private by design:** no tracking, no ads, no accounts. PixelBuddy's only network access is the optional weather.
   Extras that need an access Android gives in its own settings (the lock service, notification access, usage access)
@@ -197,7 +197,7 @@ The most important gestures:
 | On home | Does |
 |---|---|
 | Tap an app | Opens it |
-| Long-press an app | Its newest notification and shortcuts (e.g. "New message"), favorite, move, add to a group, edit icon, rename, pause before opening, hide, turn work apps off or on (a work app), app info, uninstall |
+| Long-press an app | Its newest notification and shortcuts (e.g. "New message"), favorite, move, add to a group, edit icon, rename, wait before opening, hide, turn work apps off or on (a work app), app info, uninstall |
 | Tap or drag the alphabet rail (low on the right) | All apps, at that letter, or ■ at your groups (◄ Back returns) |
 | Swipe up / ▲ Search | Search, rising with your finger once it has moved a little; a short click, like a key press, tells you that letting go opens it. It starts with your most used apps; Enter opens the top match, or searches the web when no app matches |
 | Swipe down | Notifications |
@@ -220,22 +220,22 @@ The most important gestures:
 | A widget with the favorites | Any app's widget, above or below them (Settings → Widget) |
 | Tap the clock / the date / the battery / the weather | Alarms / calendar / battery usage / refresh (or an app you choose) |
 | Long-press the clock / the weather / the next alarm / the next event / the music controls | Their settings page |
-| The last started app | Shown above or below the favorites with a coloured outline, rounded like the icons or square (opt-in, Settings → Clock & typography) |
-| Open an app with a pause | A few seconds to breathe, then ► Open or ◄ Cancel. Only when opened from PixelBuddy (also by a gesture, a shortcut or the notification in the app's menu), not from Android's notification shade (opt-in per app, Settings → Pause before opening) |
-| An app's icon losing its colour | Its daily time limit is being used: the colour drains a little with every minute, no bar, no numbers. Once the time is up the icon is grey and opening it from PixelBuddy asks "Open anyway?" first, or only greys it if you choose. A launcher can't stop an app opened elsewhere (opt-in, Settings → Time limits) |
+| The last used app | Shown above or below the favorites with a colored outline, rounded like the icons or square (opt-in, Settings → Clock & typography) |
+| Open an app after a wait | A few seconds to breathe, then ► Open or ◄ Cancel. Only when opened from PixelBuddy (also by a gesture, a shortcut or the notification in the app's menu), not from Android's notification shade (opt-in per app, Settings → Wait before opening) |
+| An app's icon losing its color | Its daily time limit is being used: the color drains a little with every minute, no bar, no numbers. Once the time is up the icon is gray and opening it from PixelBuddy asks "Open anyway?" first, or only grays it if you choose. A launcher can't stop an app opened elsewhere (opt-in, Settings → Time limits) |
 | "Usage access missing" below the date | Time limits are on without Android's usage access: tap to allow it |
 | "► Make PixelBuddy your home app" below the date | PixelBuddy isn't your home screen yet (opened from the app list): tap to make it one, or *Not now* until you open it again. The top of Settings offers it too |
-| A pixel countdown below the date | Focus mode is on: the apps you chose are hidden, greyed out or ask first until it ends. Started for 25 min to 4 h, or by up to three weekday schedules (opt-in, Settings → Focus mode) |
+| A pixel countdown below the date | Focus mode is on: the apps you chose are hidden, grayed out or ask first until it ends. Started for 25 min to 4 h, or by up to three weekday schedules (opt-in, Settings → Focus mode) |
 | Tap the focus countdown | End focus early, after a 10-second wait you can still call off; long-press it for its settings |
 | A pixel cartridge and a name below the date | The cartridge that is in, or "No cartridge": tap it to put another one in or eject it, long-press it for its settings. Only once you made one (Settings → Cartridges, where the slot can be hidden too) |
 | Hold the phone to a cartridge's NFC tag | Puts that cartridge in, also while another app is open; the phone must be unlocked. Write one with *Write an NFC tag* in the cartridge's settings: any writable sticker works, such as an NTAG213. The tag holds only a random number and PixelBuddy's name. Only on phones with NFC |
 | A cartridge goes in by itself | The phone joined one of its Wi-Fi networks (a cartridge's page → Wi-Fi → *Add the Wi-Fi you're on*, which asks for precise location: Android tells an app the Wi-Fi's name only with it), or you arrived at its place (a cartridge's page → Place → *Use where you are now*, within 100 m to 1 km). It comes out when you leave, unless you picked another one by hand or with its NFC tag meanwhile; where both apply, the Wi-Fi goes first. Only while home is on screen: the Wi-Fi is followed while you look, where you are is checked as home comes on screen, so a change while you were away counts when you come back |
 | The sky | Pixel clouds drift, stars twinkle and the moon shows its real phase. Lively, now and then a shooting star, a satellite or an aurora at night, birds and a balloon, blimp or paper plane by day, and a rare UFO that zips away when you tap it; with the weather on, its rain, snow, lightning, fog or a rainbow; and the season's leaves, snowflakes or fireflies. Each can be turned off. Only while you look at home (opt-in, Settings → Pixel world) |
 | Tap the pixel pet (next to ▲ Search) | It says hello at once: two little hops and a heart, with its name if it has one, wherever it stands. While home is on screen it does a little something every few seconds: blinks, looks around, hops, breathes in its sleep, and now and then walks a few steps left or right along the bottom, never onto ▲ Search or the letters. Long-press it to give it a treat, brush it or play ball, each a little scene of a few seconds: a drumstick drops by its side, it takes it to its mouth, bites and chews it down to the bone and throws the bone off the screen; a brush sweeps over its ears, stroke after stroke, until it shines; a ball bounces away along the bottom and it dashes after it, carries it back and kicks it off the screen, or keeps it up on its head where it has no room to run and heads it away. Each ends on a heart, and asleep it wakes up for a moment and then dozes off again; nothing is counted, and nothing changes if you never do. If you choose *Dizzy after a busy phone*, its eyes turn into spinning spirals after a busy half hour on the phone and it wobbles unsteadily from side to side, a little from 20 minutes in apps, further and faster the longer it goes on; *Dizzy from* sets how soon, from 10 minutes to an hour; it gets better by itself, bit by bit, once you put the phone down. Under *Position and size* you can put it at the left or right, make it small, normal or large, raise or lower it a few dp and set the left and right edges it walks between. It sleeps at night, snacks while the phone charges and gets tired on a low battery; it holds still without animations or in battery saver (opt-in, Settings → Pixel world) |
-| Clouds gather, stars come out | The sky reacts to your day: more and greyer clouds the more you used apps in the last half hour (fewer during focus mode, and for a while after you let an app go at the pause), stars after a calm evening, a storm cloud while a time limit is near, one light cloud past your daily goal. Also without the moving sky, as a still picture (opt-in with usage access, Settings → Pixel world) |
+| Clouds gather, stars come out | The sky reacts to your day: more and grayer clouds the more you used apps in the last half hour (fewer during focus mode, and for a while after you let an app go at the wait before opening), stars after a calm evening, a storm cloud while a time limit is near, one light cloud past your daily goal. Also without the moving sky, as a still picture (opt-in with usage access, Settings → Pixel world) |
 | Tap empty sky | *Your day*: what the sky says, today's time in apps, the last hour, the unlocks and your daily goal; the numbers the sky is drawn from, nothing more is read or kept (opt-in, *Details on tap* in Settings → Pixel world) |
 | The alphabet | Its letters' size, only while touched (on home; the list of all apps always shows them), and only the letters with apps (Settings → Clock & typography) |
-| Sizes, gaps and text colours | Exact to the dp: clock, text, icons, alphabet, margins and gaps, and the colours of the text and the clock (opt-in, Settings → Advanced); the music controls' cover, buttons, text and the space above and below them (Settings → Notifications & media) |
+| Sizes, gaps and text colors | Exact to the dp: clock, text, icons, alphabet, margins and gaps, and the colors of the text and the clock (opt-in, Settings → Advanced); the music controls' cover, buttons, text and the space above and below them (Settings → Notifications & media) |
 
 Each swipe (up, down, left, right), the double tap and the long press can open the search, the list of all apps, the
 notifications, the settings or an app you choose, or lock the screen: Settings → Gestures, which also turns off the
@@ -246,7 +246,7 @@ the web) are under Settings → Search on home. The most used apps only count ap
 from a notification in Android's shade or another home app. Sideways swipes work on the favorites, not from the screen
 edges (that's Android's Back). Locking the screen needs PixelBuddy's lock service, an accessibility service that does
 nothing else: the settings explain it and ask before Android's accessibility settings open (see
-[PRIVACY.md](PRIVACY.md)). Focus mode, like the pause before opening, only works where PixelBuddy opens apps (home, the
+[PRIVACY.md](PRIVACY.md)). Focus mode, like the wait before opening, only works where PixelBuddy opens apps (home, the
 list, the search with its "Search YouTube for …" lines and the web search, gestures, shortcuts): notifications,
 widgets, recent apps and other home apps still open them. Taps on the clock, the date, the next event and the battery,
 the map search and contacts open whatever app takes them, so they aren't held.

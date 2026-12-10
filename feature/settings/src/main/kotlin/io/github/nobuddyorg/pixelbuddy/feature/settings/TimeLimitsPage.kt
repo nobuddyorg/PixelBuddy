@@ -26,6 +26,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.LimitAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TimeLimitSettings
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.shortDuration
 import java.time.Duration
 
 /**
@@ -171,7 +172,7 @@ private fun LimitedApps(
                     range = 0..LIMIT_STEPS.lastIndex,
                     // As stored, also a length from a file that isn't one of the steps.
                     valueText =
-                        limit?.let { limitDuration(it.limit) } ?: stringResource(R.string.time_limits_none),
+                        limit?.let { shortDuration(it.limit) } ?: stringResource(R.string.time_limits_none),
                     onChange = { index ->
                         update { it.withTimeLimit(app.key, LIMIT_STEPS[index].takeIf { minutes -> minutes > 0 }) }
                     },
@@ -187,11 +188,11 @@ private fun appLimitSummary(
     limit: AppLimit?,
     today: Duration?,
 ): String {
-    val day = limit?.let { stringResource(R.string.time_limits_per_day, limitDuration(it.limit)) }
+    val day = limit?.let { stringResource(R.string.time_limits_per_day, shortDuration(it.limit)) }
     val none = stringResource(R.string.time_limits_none)
     return when {
         today == null -> day ?: none
-        else -> stringResource(R.string.time_limits_app_summary, day ?: none, limitDuration(today))
+        else -> stringResource(R.string.time_limits_app_summary, day ?: none, shortDuration(today))
     }
 }
 
@@ -229,18 +230,6 @@ internal fun UsageAccessInfo(
                 )
             }
         }
-    }
-}
-
-/** A short duration: "45 min", "2 h", "1 h 30 min", in whole minutes. */
-@Composable
-internal fun limitDuration(duration: Duration): String {
-    val minutes = duration.toMinutes().coerceAtLeast(0).toInt()
-    val hours = minutes / 60
-    return when {
-        hours == 0 -> stringResource(R.string.limit_minutes, minutes)
-        minutes % 60 == 0 -> stringResource(R.string.limit_hours, hours)
-        else -> stringResource(R.string.limit_hours_minutes, hours, minutes % 60)
     }
 }
 

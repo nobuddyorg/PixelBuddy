@@ -31,6 +31,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyHabit
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyTime
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.clipRound
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.shortDuration
 
 /**
  * The pixel world's row on the main page (#101): "Off", or what of it is on, or that nothing is yet; while the sky
@@ -152,7 +153,7 @@ internal fun WorldPage(
             label = stringResource(R.string.world_goal),
             value = world.goal.toMinutes().toInt() / half,
             range = WorldSettings.MIN_GOAL / half..WorldSettings.MAX_GOAL / half,
-            valueText = limitDuration(world.goal),
+            valueText = shortDuration(world.goal),
             onChange = { steps -> update { it.copy(world = it.world.copy(goalMinutes = steps * half)) } },
         )
         BasicText(stringResource(R.string.world_goal_summary), style = MutedStyle)

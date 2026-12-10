@@ -67,8 +67,15 @@ The same thing has one name in each language (#279), in the app, the README and 
 
 - German: "Telefon", never "Handy" or "Gerät"; "Startbildschirm", not "Home"; "Aussehen", not "Look"; durations as
   "25 Min." and "2 Std.", everywhere, and "du" with imperatives ("Erlaube …", not "Erlauben").
-- English: US spelling is the goal ("favorites", "color"); some older strings are still UK ("Colours", "Centre").
-  New strings use US spelling; the settings search keeps both spellings among its keywords.
+- English: US spelling ("favorites", "color", "gray", "center", "behavior", "license", "canceled", "kilometers");
+  the settings search keeps the UK spelling among its keywords ("favourites", "colour"), nowhere else. "Home" is
+  PixelBuddy's screen in running text ("on home"), "Home screen" as a title.
+- One name per thing, in both languages: "Focus mode"/"Fokusmodus" for the mode, never "a focus"/"ein Fokus" as a
+  noun; "Wait before opening"/"Wartezeit vor dem Öffnen" for the moment before a chosen app opens, so "pause" is
+  left to focus mode and the music controls; "Last used app"/"Zuletzt genutzte App" for the extra row on home
+  ("Last used"/"Zuletzt genutzt" as its marker); "button"/"Schaltfläche" for an on-screen button.
+- Durations go through `shortDuration` in `:core:design-system` ("25 min", "1 h 30 min"; "25 Min.", "1 Std. 30 Min."),
+  never a string set of their own.
 
 ## Tests
 

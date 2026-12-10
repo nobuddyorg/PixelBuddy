@@ -269,7 +269,7 @@ class CartridgePlaceTest {
         compose.onNodeWithText("► No, thanks").performScrollTo().performClick()
 
         question.assertDoesNotExist()
-        shows("A place needs precise location: approximate location can be kilometres off.")
+        shows("A place needs precise location: approximate location can be kilometers off.")
         compose.onNodeWithText("► Allow precise location").performScrollTo().performClick()
         question.assertIsDisplayed()
         assertEquals(emptyList(), android.asked)
@@ -285,7 +285,7 @@ class CartridgePlaceTest {
 
         assertNull(cartridges.cartridge(work.id)?.place)
         shows(
-            "Only approximate location is allowed, which can be kilometres off. In App info, turn on Permissions → " +
+            "Only approximate location is allowed, which can be kilometers off. In App info, turn on Permissions → " +
                 "Location → Use precise location.",
         )
         compose.onNodeWithText("► Open App info").performScrollTo().performClick()

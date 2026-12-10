@@ -254,7 +254,7 @@ class LessRetroTest {
         assertEquals(144, background.width)
         compose.onNodeWithText("Pocket").performScrollTo().performClick()
         assertEquals(RetroPalette.Pocket, background.retroPalette)
-        compose.onNodeWithText("Mixes the few colours", substring = true).performScrollTo().performClick()
+        compose.onNodeWithText("Mixes the few colors", substring = true).performScrollTo().performClick()
         assertEquals(false, background.retroDithering)
 
         compose.onNodeWithText("Sky").performScrollTo().performClick()

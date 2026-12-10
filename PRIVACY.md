@@ -12,8 +12,8 @@ PixelBuddy is a launcher. It shows your apps and starts them; it does not collec
   may send Google diagnostics once you open the coffee page (see [Buy me a coffee](#buy-me-a-coffee-optional)).
 - **Data stays on the device.** Settings, favorites (with the names of shortcuts apps added to home, e.g. a chat's),
   hidden apps, your app groups, the names you give apps, the apps you
-  chose a pause for, your time limits, focus mode's apps and schedules, the pixel world's choices (with the pixel pet's
-  colour and name) and icon styles are
+  chose a wait for, your time limits, focus mode's apps and schedules, the pixel world's choices (with the pixel pet's
+  color and name) and icon styles are
   stored in the app's private storage. Android's backup may include the settings and the pictures you chose as app icons
   (not caches) if you have device backup turned on. The settings hold your weather place and your cartridges' Wi-Fi
   names and places, so they go to the cloud only end-to-end encrypted: not from a phone without a screen lock. A
@@ -172,9 +172,9 @@ and Android asks you for the calendar permission at that moment.
 - Nothing is stored, logged or sent; the event's title and time are only on screen.
 - Tapping the event opens it in your calendar app.
 
-### Last started app (optional)
+### Last used app (optional)
 
-To show the last started app on home (Settings → Clock & typography), PixelBuddy keeps which app you started last,
+To show the last used app on home (Settings → Clock & typography), PixelBuddy keeps which app you started last,
 one app only, on the phone, and only while that option is on: turning it off deletes it. It isn't backed up, exported
 or sent anywhere.
 
@@ -189,7 +189,7 @@ turn it on, and the pixel world's one switch hides it too. It needs no permissio
 - With *Angry when shaken* (on while the pet is), PixelBuddy reads the phone's motion sensor (accelerometer, no
   permission) only while home shows the pet, to tell when the phone is shaken. The readings are used at once and
   never kept, logged or sent.
-- Its colour, name, position and size are kept with the other settings, so they are in Android's backup and in exported settings like
+- Its color, name, position and size are kept with the other settings, so they are in Android's backup and in exported settings like
   them. It keeps no history, counts nothing and sends nothing; only its small finds, if you choose them, are kept (see
   below).
 - **Small finds** (off by default, offered while the usage stats are there, working while the sky reacts to your day):
@@ -217,20 +217,20 @@ permission and no usage access.
 - **What is kept:** for each app opened from PixelBuddy (home, the list, the search, a gesture, an app's shortcut or the
   notification in its menu), a score and the time it was last opened. Each opening adds 1 and the score halves every
   week, so apps you stopped using fade out. At most 50 apps; apps opened elsewhere (a notification in Android's shade,
-  another home app) aren't counted, nor ones focus mode kept shut or whose pause you cancelled.
+  another home app) aren't counted, nor ones focus mode kept shut or whose wait you canceled.
 - **Where:** in its own small file in the app's private storage, on this phone only: not in Android's backup, not in
   exported settings, never sent anywhere.
 - **Why:** only to list those apps, most used first, when the search opens.
 - **Deleting it:** turn "Most used apps" off; the counts are deleted at once and the search lists every app again.
   An uninstalled app's count goes with it. Clearing PixelBuddy's storage or uninstalling it deletes them too.
 
-### Pause before opening (optional)
+### Wait before opening (optional)
 
-The pause before chosen apps open (long-press an app → "Pause before opening", or Settings → Pause before opening)
-needs no permission. PixelBuddy keeps which apps you chose and the pause's length with the other settings; the pause
+The wait before chosen apps open (long-press an app → "Wait before opening", or Settings → Wait before opening)
+needs no permission. PixelBuddy keeps which apps you chose and the wait's length with the other settings; the wait
 doesn't record when you open apps or for how long (only the most used apps count openings, see above), and it is only
 a screen in PixelBuddy before it starts the app. While the pixel world reacts to your day, home keeps in memory only
-when you last let an app go at the pause, so the sky clears a little for 15 minutes; it is gone when PixelBuddy
+when you last let an app go at the wait, so the sky clears a little for 15 minutes; it is gone when PixelBuddy
 closes.
 
 ### Usage access (optional)
