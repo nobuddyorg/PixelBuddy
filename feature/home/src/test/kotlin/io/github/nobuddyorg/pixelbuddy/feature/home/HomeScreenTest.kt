@@ -3793,6 +3793,36 @@ class HomeScreenTest {
         assertEquals(hidden, railPixels())
     }
 
+    @Test
+    fun `with sideways swipes a drag along the rail from the favorites goes on in the list of all apps`() {
+        // Like on the phone it broke on: swipe left opens an app, the letters show only while touched.
+        compose.setContent {
+            HomeScreen(
+                home = HomeApps(favorites, sampleApps),
+                onAppClick = { _, _ -> },
+                onAppAction = {},
+                onOpenSettings = {},
+                icon = { app -> AppIcon(app, icons, IconPreset.Default.style) },
+                gestures = Gestures(swipeLeft = GestureAction.App),
+                rail = RailOptions(onlyWhileTouched = true),
+            )
+        }
+
+        // The first letter opens the list of all apps under the finger; the drag goes on from there.
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput {
+            down(Offset(centerX, railY("A")))
+            moveTo(Offset(centerX, railY("F")))
+        }
+        railState("F")
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput {
+            moveTo(Offset(centerX, railY("T")))
+            up()
+        }
+
+        railState("T")
+        assertInOrder(allLabels, appRowLabels())
+    }
+
     /** The pixels inside the alphabet rail's letter column, row by row. */
     private fun railPixels(): List<Color> {
         compose.waitForIdle()
