@@ -91,11 +91,14 @@ keytool -list -v -keystore pixelbuddy-release.keystore -alias pixelbuddy | grep 
       groups, hidden apps, own names, own icons and pictures, a focus, time limits, the weather.
    3. Settings → *Back up & move* → *Export settings*. The export is a `.zip`; unpack its `pixelbuddy-settings.json`
       (`unzip -p PixelBuddy-settings-*.zip pixelbuddy-settings.json > vX.Y.Z.json`).
-   4. Commit it unchanged as `core/data/src/test/resources/settings/released/vX.Y.Z.json`. `SettingsFormatTest` reads
-      every `.json` in that folder; run `./gradlew :core:data:testDebugUnitTest --tests '*SettingsFormatTest*'`.
+   4. The repository is public and the export names the phone's apps and the weather's place, so replace them:
+      `scripts/anonymize-settings.py pixelbuddy-settings.json core/data/src/test/resources/settings/released/vX.Y.Z.json`.
+      It changes only app names (to `com.example.appN`) and the place (to Berlin); every key and the layout stay.
+      Commit that file and change nothing else in it. `SettingsFormatTest` reads every `.json` in that folder; run
+      `./gradlew :core:data:testDebugUnitTest --tests '*SettingsFormatTest*'`.
 
-   `released/v1.14.0.json` is not such an export yet: it was written by the v1.14.0 tag's own serializer in a test,
-   as no phone with v1.14.0 was at hand. Replace it with a real export of v1.14.0 (same name) when there is one.
+   `released/v1.15.0.json` is such an export, from a phone. `released/v1.14.0.json` is not: it was written by the
+   v1.14.0 tag's own serializer in a test, as no phone with v1.14.0 was at hand. Both stay.
 
    And if this release adds data an older build would silently drop in a way that changes what it does (a new
    cartridge part, say), raise `SettingsSchema.CURRENT_VERSION` with an identity step first: older builds then refuse

@@ -27,8 +27,9 @@ import kotlin.test.fail
  * - `v1.json` is a file today's serializer wrote. Never edit it; add `v2.json` when the version goes up.
  * - `released/` holds files written by released builds (#249), one per release whose format grew, every property set:
  *   each must still read to the same settings and write every key back. Never edit them; add one, exported from the
- *   release on a phone, as RELEASING.md says: every `.json` there is read. `v1.14.0.json` was written by that tag's
- *   serializer in a test, not exported; a real export replaces it. When the version goes up is [SettingsSchema]'s rule.
+ *   release on a phone with its apps and place replaced (`scripts/anonymize-settings.py`), as RELEASING.md says:
+ *   every `.json` there is read. `v1.15.0.json` is such an export; `v1.14.0.json` was written by that tag's serializer
+ *   in a test. When the version goes up is [SettingsSchema]'s rule.
  */
 class SettingsFormatTest {
     private fun resource(name: String): String =
