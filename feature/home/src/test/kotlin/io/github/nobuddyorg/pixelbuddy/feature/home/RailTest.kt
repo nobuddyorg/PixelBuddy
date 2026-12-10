@@ -303,4 +303,23 @@ class RailTest {
         assertEquals(EdgeMove.Scrub, move(9f, 9f))
         assertEquals(EdgeMove.Scrub, move(-12f, -20f))
     }
+
+    @Test
+    fun `the rail marks the letter picked while its section is on screen, else the section at the top (#254)`() {
+        val starts = linkedMapOf("A" to 0, "B" to 5, "M" to 9, "S" to 20)
+        // Picked and on screen: it stays, even with B's start further up.
+        assertEquals("M", Rail.visibleSection(starts, "M", { 6 }) { it in 6..12 })
+        // Scrolled away: the last section starting at or above the top row.
+        assertEquals("B", Rail.visibleSection(starts, "M", { 6 }) { it in 6..8 })
+        assertEquals("S", Rail.visibleSection(starts, "A", { 22 }) { it in 22..30 })
+        // Above every section, nothing to mark but the letter picked.
+        assertEquals("★", Rail.visibleSection(mapOf("A" to 3), "★", { 0 }) { it in 0..2 })
+    }
+
+    @Test
+    fun `each view selects its rail entry, the search none (#254)`() {
+        assertEquals(Rail.FAVORITES, HomeView.Favorites.railSelection { error("not read on the favorites") })
+        assertEquals("M", HomeView.AllApps.railSelection { "M" })
+        assertEquals("", HomeView.Search.railSelection { error("not read in the search") })
+    }
 }

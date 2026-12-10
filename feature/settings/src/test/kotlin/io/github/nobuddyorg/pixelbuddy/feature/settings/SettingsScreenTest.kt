@@ -3555,14 +3555,18 @@ class SettingsScreenTest {
             R.string.cartridge_part_rest,
         )
 
-    @Test
-    fun `the settings search finds every row the pages draw (#258)`() {
+    /**
+     * The titles of the rows each page draws (#258), with the rows that only show while something is on: the outline,
+     * a retro picture, the sky following the sun, the time limits and the pixel world's parts. Only titles that are one
+     * of the module's own strings: rows named by the user's data (apps, cartridges, schedules, reports) aren't settings
+     * to search for. Neither are the [notIndexed] ones, nor a page's own title.
+     */
+    private fun drawnRows(): Map<SettingsPage, List<String>> {
         val pages =
             SettingsPage.entries - listOf(SettingsPage.IconStyle, SettingsPage.AppIconEditor) -
                 listOf(SettingsPage.WeatherPlace, SettingsPage.WeatherTap, SettingsPage.GestureApp)
         var page by mutableStateOf(SettingsPage.Main)
         val limits = sampleState.settings.withTimeLimit(launcherApp("Maps").key, 45)
-        // With the rows that only show while something is on: the outline, a retro picture, the sky following the sun.
         val state =
             sampleState.copy(
                 apps = sampleState.favorites,
@@ -3580,31 +3584,65 @@ class SettingsScreenTest {
                 usageAccess = false,
             )
         val resources = ApplicationProvider.getApplicationContext<Application>().resources
-        val items = searchItems(SettingsMenu, resources, mainPageActions(state), mainPageSettings)
         val allowed = notIndexed.mapTo(HashSet()) { resources.getString(it) }
-        // Rows named by the user's data (apps, cartridges, schedules, reports) aren't settings to search for: only
-        // titles that are one of the module's own strings are checked.
         val fixed =
             R.string::class.java.fields.mapTo(HashSet()) { field -> resources.getString(field.getInt(null)) }
+        compose.setContent { SettingsScreen(page, state, onAction = {}) }
+        return pages.associateWith { shown ->
+            page = shown
+            compose.waitForIdle()
+            compose
+                .onAllNodes(SemanticsMatcher.keyIsDefined(SettingTitle), useUnmergedTree = true)
+                .fetchSemanticsNodes()
+                .map { it.config[SettingTitle] }
+                .filter { it in fixed && it !in allowed && it != resources.getString(shown.title) }
+                .distinct()
+        }
+    }
+
+    @Test
+    fun `the settings search finds every row the pages draw (#258)`() {
+        val resources = ApplicationProvider.getApplicationContext<Application>().resources
+        val items = searchItems(SettingsMenu, resources, mainPageActions(sampleState), mainPageSettings)
         // A row found anywhere is found: the sizes on Advanced are found under Clock & typography, for example.
         val indexed = items.mapTo(HashSet()) { it.label }
-        compose.setContent { SettingsScreen(page, state, onAction = {}) }
         val missing =
-            pages.flatMap { shown ->
-                page = shown
-                compose.waitForIdle()
-                compose
-                    .onAllNodes(SemanticsMatcher.keyIsDefined(SettingTitle), useUnmergedTree = true)
-                    .fetchSemanticsNodes()
-                    .map { it.config[SettingTitle] }
-                    .filter {
-                        it in fixed && it !in indexed && it !in allowed && it !=
-                            resources.getString(
-                                shown.title,
-                            )
-                    }.map { "$shown: $it" }
-            }
+            drawnRows().flatMap { (shown, rows) -> rows.filter { it !in indexed }.map { "$shown: $it" } }
         assertEquals(emptyList(), missing.distinct())
+    }
+
+    /**
+     * Rows indexed on another page's entry on purpose (#257): the sizes on Advanced have the titles of their steps on
+     * Clock & typography, where the search finds them.
+     */
+    private val indexedElsewhere: Map<SettingsPage, SettingsPage> = mapOf(SettingsPage.Advanced to SettingsPage.Clock)
+
+    @Test
+    fun `every row a page draws is among the search ids of that page's own entry (#257)`() {
+        val resources = ApplicationProvider.getApplicationContext<Application>().resources
+
+        /** The main page's row a page is under: its own, or the one of the page it opens from. */
+        fun entryOf(page: SettingsPage): SettingsEntry? {
+            var at = page
+            while (at != SettingsPage.Main) {
+                SettingsMenu.firstOrNull { it.page == at }?.let { return it }
+                at = at.parent
+            }
+            return null
+        }
+
+        fun idsOf(entry: SettingsEntry): Set<String> =
+            (entry.settings + entry.subPages.map { it.title } + entry.page.title).mapTo(HashSet()) {
+                resources.getString(it)
+            }
+        val missing =
+            drawnRows().flatMap { (shown, rows) ->
+                val entry = entryOf(shown) ?: return@flatMap emptyList()
+                val ids =
+                    idsOf(entry) + indexedElsewhere[shown]?.let { other -> entryOf(other)?.let(::idsOf) }.orEmpty()
+                rows.filter { it !in ids }.map { "$shown (${entry.page}): $it" }
+            }
+        assertEquals(emptyList(), missing)
     }
 
     // German (#19): every page, to review the texts and catch layouts that break with longer words.

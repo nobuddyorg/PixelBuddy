@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -44,7 +45,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteRef
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
@@ -111,10 +111,10 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.startFirstAvailable as 
 
 /**
  * Home with state. Apps, settings, time and battery are only observed while home is visible (no background
- * work). Menu actions change the [settings] or open system screens. Every app home opens goes through one gate:
- * focus mode (#95) keeps the apps it pauses shut or asks first, then an app whose daily time is up asks first, if so
- * chosen (#97), then the pause shows before apps that have one (#98); also its shortcuts, its notification opened
- * from its menu, and a search handed to it from the search (its "Search … for" line, the web search: #231). Taps on the
+ * work). Menu actions change the [settings] or open system screens. Every app home opens goes through one gate
+ * ([HomeLauncher], #253): focus mode (#95) keeps the apps it pauses shut or asks first, then an app whose daily time
+ * is up asks first, if so chosen (#97), then the pause shows before apps that have one (#98); also its shortcuts, its
+ * notification opened from its menu, and a search handed to it from the search (its "Search … for" line, the web search: #231). Taps on the
  * clock, the date, the next event and the battery, the map search and contact hits open whatever app takes them, which
  * need not be one of home's, so they aren't gated. Notifications opened in Android's notification shade don't pass through home, so they open at once.
  * Whether a focus is on is worked out from its settings at every minute tick while home shows, nothing runs in
@@ -256,19 +256,8 @@ fun HomeRoute(
     }
     val tapApp = weatherSettings.tapApp?.let { key -> home.apps.firstOrNull { it.app.key == key }?.app }
     val launchPause by settings.launchPause.collectAsStateWithLifecycle(initialValue = LaunchPauseSettings())
-    // The pause before an app opens (#98) and what opens after it; Home ends it like any other view.
-    var pending by remember(resetKey) { mutableStateOf<PendingLaunch?>(null) }
     val limitSettings by settings.timeLimits.collectAsStateWithLifecycle(initialValue = TimeLimitSettings())
     val limits by rememberLimits(appUsage, limitSettings)
-    // The question before an app whose time is up opens (#97); Home ends it too.
-    var limitAsking by remember(resetKey) { mutableStateOf<PendingLimit?>(null) }
-
-    /** One more launch of [app] for the most used apps, if they are on (as stored now, not a default while reading). */
-    fun counted(app: LauncherApp) {
-        val counts = mostUsed ?: return
-        val at = clock?.instant() ?: Instant.now()
-        scope.launch { if (settings.gestures.first().searchMostUsed) counts.record(app.key, at) }
-    }
 
     // The minute, for the header and focus mode (#95): only read there, so a new minute doesn't recompose home.
     val now = rememberCurrentTime(clock)
@@ -294,8 +283,52 @@ fun HomeRoute(
             }
         }
     val paused = if (focus != null && !hides) focusApps else emptySet()
-    // A paused app's question, with "Ask first"; Home ends it like any other view.
-    var asking by remember(resetKey) { mutableStateOf<FocusQuestion?>(null) }
+    // What the gate reads and how its words are put, as of this composition, for the launcher made only once below.
+    val gateInputs =
+        rememberUpdatedState(
+            GateInputs(
+                focus,
+                focusApps,
+                focusSettings?.behavior,
+                limits.states,
+                limitSettings.atLimit,
+                launchPause.apps,
+            ),
+        )
+    val untilText =
+        rememberUpdatedState { until: Instant ->
+            FocusText.until(until, now.value.toInstant(), zone(), is24Hour, locale)
+        }
+    val say =
+        rememberUpdatedState { message: LaunchMessage ->
+            val text =
+                when (message) {
+                    is LaunchMessage.FocusPaused -> {
+                        val until = untilText.value(message.until)
+                        resources.getString(R.string.home_focus_paused_toast, message.app.label, until)
+                    }
+
+                    is LaunchMessage.Failed -> {
+                        resources.getString(R.string.home_launch_failed, message.label)
+                    }
+                }
+            Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+        }
+    // Every app home opens goes through it (#253): the pause, the focus's and the time limit's questions. Home (a new
+    // resetKey) starts a new one, so they end like any other view, in the same frame.
+    val launcher =
+        remember(scope, repository, settings, mostUsed, clock, resetKey) {
+            HomeLauncher(
+                scope = scope,
+                inputs = { gateInputs.value },
+                untilText = { untilText.value(it) },
+                onMessage = { say.value(it) },
+                launchShortcut = { repository.launch(it) },
+                record = mostUsed?.let { counts -> counts::record },
+                countsOn = { settings.gestures.first().searchMostUsed },
+                now = { clock?.instant() ?: Instant.now() },
+            )
+        }
     // Opened anyway from the search, the app ends it like any other that starts.
     var closeSearch by remember { mutableIntStateOf(0) }
     // Here, not in the header, which leaves while the search covers home: "Not now" outlasts a search.
@@ -369,57 +402,6 @@ fun HomeRoute(
     val details = world?.takeIf { it.showsDetails }
 
     /**
-     * Opens [app] through the launch gate ([LaunchGate], #178), showing what it decides: the focus's toast or question
-     * (#95), the question at the time limit (#97), the pause before opening (#98). [launch] opens it from [from], or
-     * from the pause's icon, and says whether it opened: only then it counts for the most used apps, at the very end
-     * of the gate. "Open anyway" goes through the gate again, [answered].
-     */
-    fun guarded(
-        app: LauncherApp,
-        from: LaunchFrom? = null,
-        answered: Boolean = false,
-        launch: (LaunchFrom?) -> Boolean,
-    ) {
-        val step =
-            LaunchGate.decide(
-                app = app,
-                focus = focus,
-                focusApps = focusApps,
-                focusBehavior = focusSettings?.behavior,
-                limit = limits.states[app.key],
-                atLimit = limitSettings.atLimit,
-                pauseApps = launchPause.apps,
-                answered = answered,
-            )
-        val again = { guarded(app, from, answered = true, launch) }
-        val open: (LaunchFrom?) -> Unit = { at -> if (launch(at)) counted(app) }
-        when (step) {
-            is GateStep.Blocked -> {
-                val until = FocusText.until(step.until, now.value.toInstant(), zone(), is24Hour, locale)
-                val message = resources.getString(R.string.home_focus_paused_toast, app.label, until)
-                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-            }
-
-            is GateStep.AskFocus -> {
-                val until = FocusText.until(step.until, now.value.toInstant(), zone(), is24Hour, locale)
-                asking = FocusQuestion(app, until, again)
-            }
-
-            is GateStep.AskLimit -> {
-                limitAsking = PendingLimit(app, step.state, again)
-            }
-
-            GateStep.Pause -> {
-                pending = PendingLaunch(app, open)
-            }
-
-            GateStep.Open -> {
-                open(from)
-            }
-        }
-    }
-
-    /**
      * The app of home's list in the main profile with [packageName], to gate a search handed to it (#231); of several
      * (an app with more than one icon), one the gate would hold, a paused one first. Null for none, or no package.
      */
@@ -437,27 +419,15 @@ fun HomeRoute(
         vararg more: Any,
     ) = Toast.makeText(context, resources.getString(message, app.label, *more), Toast.LENGTH_SHORT).show()
 
-    /** Starts [shortcut], or says it couldn't; whether it did. */
-    fun openShortcut(shortcut: AppShortcut): Boolean {
-        val opened = repository.launch(shortcut) !is LaunchResult.Failed
-        if (!opened) {
-            val message = resources.getString(R.string.home_launch_failed, shortcut.label)
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-        }
-        return opened
-    }
-
-    val pausing = pending
+    val pausing = launcher.pending
     // The exact sizes and gaps where set (#110), else the steps.
     val look = appearance.look
     val iconSize = look.iconDp.dp
     val openApp: (LauncherApp, LaunchFrom?) -> Unit = { app, tapped ->
-        guarded(app, tapped) { from ->
+        launcher.openApp(app, tapped) { from ->
             // The app opens out of the icon on screen: the tapped one, or the pause's after it.
             val animation = from?.let { launchAnimation(view, it) }
-            val result = repository.launch(app, animation?.sourceBounds, animation?.options)
-            if (result is LaunchResult.Failed) toast(R.string.home_launch_failed, app)
-            result is LaunchResult.Launched
+            repository.launch(app, animation?.sourceBounds, animation?.options)
         }
     }
     val launchCounts by remember(mostUsed) { mostUsed?.counts ?: flowOf(null) }
@@ -585,8 +555,7 @@ fun HomeRoute(
 
                     // It counts for its app among the most used.
                     is AppAction.OpenShortcut -> {
-                        val shortcut = action.shortcut
-                        guarded(shortcut.app) { openShortcut(shortcut) }
+                        launcher.openShortcut(action.shortcut)
                     }
                 }
             },
@@ -604,7 +573,7 @@ fun HomeRoute(
                         if (app == null) {
                             context.searchWeb(query)
                         } else {
-                            guarded(app) {
+                            launcher.open(app) {
                                 context.searchWeb(query)
                                 true
                             }
@@ -624,7 +593,7 @@ fun HomeRoute(
                 if (app == null) {
                     context.searchIn(target, query)
                 } else {
-                    guarded(app) {
+                    launcher.open(app) {
                         context.searchIn(target, query)
                         true
                     }
@@ -818,11 +787,7 @@ fun HomeRoute(
                                 if (tapApp == null) {
                                     scope.launch { weather.refreshIfStale(force = true) }
                                 } else {
-                                    guarded(tapApp) {
-                                        val result = repository.launch(tapApp)
-                                        if (result is LaunchResult.Failed) toast(R.string.home_launch_failed, tapApp)
-                                        result is LaunchResult.Launched
-                                    }
+                                    launcher.openApp(tapApp) { repository.launch(tapApp) }
                                 }
                             },
                             onLongClick = { onOpenSettingsAt(HomeSettingsPage.Weather) },
@@ -843,7 +808,7 @@ fun HomeRoute(
                 when (action) {
                     is NotificationAction.Open -> {
                         // From the app's menu, like its shortcuts there: after its pause, if it has one (#98).
-                        guarded(action.app) {
+                        launcher.open(action.app) {
                             val opened = appNotifications?.open(action.key) == true
                             if (!opened) {
                                 Toast.makeText(context, R.string.home_notification_gone, Toast.LENGTH_SHORT).show()
@@ -868,7 +833,7 @@ fun HomeRoute(
                         gestures = gestures,
                         apps = shown.apps.map { it.app },
                         loadShortcuts = repository::allShortcuts,
-                        openShortcut = { shortcut -> guarded(shortcut.app) { openShortcut(shortcut) } },
+                        openShortcut = launcher::openShortcut,
                         contacts = contactSource,
                         openIntent = { intent -> context.startFirstAvailable(intent) },
                         onOpenSettings = onOpenSettings,
@@ -881,7 +846,7 @@ fun HomeRoute(
                 moreSearchResults(query, sources)
             },
             // Like the questions, "Your day" lies over home (#101): the sky holds still behind it.
-            covered = pausing != null || asking != null || limitAsking != null || (dayOpen && details != null),
+            covered = launcher.covers || (dayOpen && details != null),
             closeSearch = closeSearch,
             mostUsed = usedApps,
             groupIcon = { group -> PixelSymbol(group.icon.pixels, iconSize) },
@@ -936,38 +901,31 @@ fun HomeRoute(
                 icon = {
                     AppIcon(launch.app, icons, iconStyles.lookFor(launch.app.key), size = iconSize)
                 },
-                onOpen = { from ->
-                    pending = null
-                    launch.launch(from)
-                },
+                onOpen = launcher::openAfterPause,
                 // Only letting the app go clears the sky a little (#101): leaving home with the pause open isn't that.
                 onCancel = {
-                    pending = null
+                    launcher.endPause()
                     mindfulAt = clock?.instant() ?: Instant.now()
                 },
-                onLeave = { pending = null },
+                onLeave = launcher::endPause,
             )
         }
-        asking?.let { question ->
+        launcher.asking?.let { question ->
             FocusAsk(
                 question = question,
                 onOpen = {
-                    asking = null
                     closeSearch++
-                    question.open()
+                    launcher.openPastFocus()
                 },
-                onKeep = { asking = null },
+                onKeep = launcher::keepShut,
             )
         }
-        limitAsking?.let { limit ->
+        launcher.limitAsking?.let { limit ->
             LimitDialog(
                 app = limit.app,
                 state = limit.state,
-                onOpen = {
-                    limitAsking = null
-                    limit.open()
-                },
-                onDismiss = { limitAsking = null },
+                onOpen = launcher::openPastLimit,
+                onDismiss = launcher::dismissLimit,
             )
         }
         if (dayOpen && details != null) {

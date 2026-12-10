@@ -46,6 +46,16 @@ internal fun timeLimitsSummary(
     }
 }
 
+/** The main page's row for this page, and what the settings search finds on it (#105, #257). */
+internal val timeLimitsEntry: SettingsEntry =
+    SettingsEntry(
+        page = SettingsPage.TimeLimits,
+        section = SettingsSection.Behaviour,
+        keywords = R.string.keywords_time_limits,
+        settings = listOf(R.string.time_limits_enabled, R.string.time_limits_at_limit, R.string.usage_access_title),
+        offered = { it.usageAccess != null },
+    ) { state -> timeLimitsSummary(state.settings.timeLimits, state.usageAccess == true) }
+
 /**
  * Daily time limits for single apps (#97). Off until turned on, and then only soft: the icon on home shows the time
  * running low and greys out once it is up, and opening it from home asks first unless only the grey icon is chosen.

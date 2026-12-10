@@ -56,6 +56,37 @@ internal fun worldSummary(
     return (parts + listOfNotNull(missing)).joinToString(" · ")
 }
 
+/** The main page's row for this page, and what the settings search finds on it (#105, #257). */
+internal val worldEntry: SettingsEntry =
+    SettingsEntry(
+        page = SettingsPage.World,
+        section = SettingsSection.Look,
+        keywords = R.string.keywords_world,
+        settings =
+            listOf(
+                R.string.moving_sky_title,
+                R.string.world_enabled,
+                R.string.moving_sky_mode,
+                R.string.moving_sky_clouds,
+                R.string.moving_sky_night,
+                R.string.pet_show,
+                R.string.world_habits,
+                R.string.world_goal,
+                R.string.world_details,
+                R.string.world_week,
+                R.string.pet_finds,
+                R.string.pet_dizzy,
+                R.string.pet_dizzy_after,
+                R.string.pet_place,
+                R.string.pet_side,
+                R.string.pet_size,
+                R.string.pet_lift,
+                R.string.pet_edge_left,
+                R.string.pet_edge_right,
+                R.string.world_notifications,
+            ),
+    ) { state -> worldSummary(state.settings, state.usageAccess) }
+
 /**
  * The calm pixel world (#101): one switch for all that lives on home, then the moving sky (#81), moved here as it was,
  * the pixel pet (#94) and how the sky and the pet react to the day. Off, the parts hide and keep their settings, and

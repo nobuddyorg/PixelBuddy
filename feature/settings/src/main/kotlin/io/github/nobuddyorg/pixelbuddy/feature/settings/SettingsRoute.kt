@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -41,7 +42,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSuggestions
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.background.BackgroundStore
@@ -73,7 +73,6 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.AdvancedLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Cartridge
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgePart
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgePlace
-import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconChoice
@@ -226,25 +225,12 @@ fun SettingsRoute(
             notificationGranted -> NotificationAccess.Disconnected
             else -> NotificationAccess.NotGranted
         }
+    // The holders below are made once and outlive a recreation: they hand their changes to the latest onUpdate.
+    val currentUpdate = rememberUpdatedState(onUpdate)
+    val update: ((Settings) -> Settings) -> Unit = remember { { change -> currentUpdate.value(change) } }
     // An access Android gives in its own settings is explained and asked for first (#75): when a feature that needs it
     // is turned on without it (#100, #97), and from the button that allows it. Android's settings open only on "Agree".
-    var disclosure by rememberSaveable { mutableStateOf<Disclosure?>(null) }
-    // The switch whose question it is, off again on a no (#240); null when a button asked.
-    var askedBy by rememberSaveable { mutableStateOf<AccessSwitch?>(null) }
-
-    fun ask(
-        question: Disclosure,
-        by: AccessSwitch? = null,
-    ) {
-        disclosure = question
-        askedBy = by
-    }
-
-    fun answered(agreed: Boolean) {
-        if (!agreed) askedBy?.let { switch -> onUpdate(switch.off) }
-        disclosure = null
-        askedBy = null
-    }
+    val access = rememberSaveable(saver = AccessQuestion.saver(update)) { AccessQuestion(update) }
     // A cartridge's place (#102): where the phone is, saved once found.
     val cartridgePlace =
         rememberCartridgePlace(placeSource) { id, point ->
@@ -271,7 +257,7 @@ fun SettingsRoute(
                 if (new) onUpdate { it.withCartridges { cartridges -> cartridges.withWifi(id, ssid) } }
                 new
             },
-            onAskFirst = { ask(Disclosure.CartridgeWifi) },
+            onAskFirst = { access.ask(Disclosure.CartridgeWifi) },
             onPlaceAllowed = { id -> cartridgePlace?.find(id) },
         )
     // "Reset all advanced values" asks first (#110): they may have taken a while to get right.
@@ -309,14 +295,14 @@ fun SettingsRoute(
 
     // Allowed meanwhile, e.g. straight in Android's settings: nothing left to ask.
     val allowed =
-        when (disclosure) {
+        when (access.disclosure) {
             Disclosure.LockService -> lockServiceOn
             Disclosure.NotificationAccess -> notificationAccess != NotificationAccess.NotGranted
             Disclosure.UsageAccess, Disclosure.WorldUsageAccess -> usageAccess
             Disclosure.CartridgeWifi -> cartridgeWifi.ui.precise
             null -> false
         }
-    if (allowed) LaunchedEffect(Unit) { answered(agreed = true) }
+    if (allowed) LaunchedEffect(Unit) { access.answer(agreed = true) }
     var calendarDenied by rememberSaveable { mutableStateOf(false) }
     var calendarReload by remember { mutableIntStateOf(0) }
     val enableCalendar =
@@ -355,25 +341,16 @@ fun SettingsRoute(
     val pages = rememberSaveableStateHolder()
     var iconApp by rememberSaveable { mutableStateOf(editIconOf) }
     // The group whose editor or apps are open (#91), and the one made here: until it is stored it shows as made.
-    var groupId by rememberSaveable { mutableStateOf(editGroupOf) }
-    var madeGroup by rememberSaveable { mutableStateOf<String?>(null) }
-    var newGroup by remember { mutableStateOf<AppGroup?>(null) }
-    var focusGroupName by rememberSaveable { mutableStateOf(false) }
-    // The name typed in the editor, stored once typing pauses or the editor is left; the group to delete, asking.
-    var groupName by rememberSaveable { mutableStateOf<String?>(null) }
-    var deletingGroup by rememberSaveable { mutableStateOf<String?>(null) }
+    val groupEditing =
+        rememberSaveable(saver = GroupEditing.saver(update)) { GroupEditing(update, groupId = editGroupOf) }
     // What was typed in the main page's search (#105), kept while a page it found is open.
     var query by rememberSaveable { mutableStateOf("") }
     // The gesture whose app is being picked (#96), by name.
     var gestureApp by rememberSaveable { mutableStateOf<String?>(null) }
     var locationDenied by rememberSaveable { mutableStateOf(false) }
-    // The cartridge whose editor is open (#102), whether its name takes the keyboard (a new one), and the one to delete,
-    // asking.
-    var cartridgeId by rememberSaveable { mutableStateOf<String?>(null) }
-    var focusCartridgeName by rememberSaveable { mutableStateOf(false) }
-    var deletingCartridge by rememberSaveable { mutableStateOf<String?>(null) }
-    // One made here, until it is stored: its editor waits for it instead of leaving.
-    var madeCartridge by remember { mutableStateOf<String?>(null) }
+    // The cartridge whose editor is open (#102), whether its name takes the keyboard (a new one), the one to delete,
+    // asking, and one made here, until it is stored: its editor waits for it instead of leaving.
+    val cartridgeEditing = rememberSaveable(saver = CartridgeEditing.saver) { CartridgeEditing() }
     val resources = LocalResources.current
     val coffeeShop = donations as? Donations.Shop
     val shopFlow = remember(coffeeShop) { coffeeShop?.state ?: MutableStateFlow(CoffeeShop()) }
@@ -447,40 +424,28 @@ fun SettingsRoute(
         return
     }
     val newGroupName = stringResource(R.string.groups_new_name)
-    val openGroup = groupId?.let { id -> current.groups.group(id) ?: newGroup?.takeIf { it.id == id } }
-    val saveGroupName = {
-        val id = groupId
-        val name = groupName
-        if (id != null && name != null) onUpdate { it.withGroups { groups -> groups.renamed(id, name) } }
-        groupName = null
-    }
+    val openGroup = groupEditing.openGroup(current.groups)
     val makeGroup: (List<LauncherApp>) -> Unit = { apps ->
-        saveGroupName()
-        val group = AppGroup(AppGroup.newId(), newGroupName, apps = apps.map { it.key })
-        onUpdate { it.withGroups { groups -> groups.withGroup(group) } }
-        newGroup = group
-        madeGroup = group.id
-        groupId = group.id
-        focusGroupName = true
+        groupEditing.make(apps, newGroupName)
         page = SettingsPage.GroupEditor
     }
     val leaveGroup = { if (groupFromHome) onDone() else page = SettingsPage.Groups }
     // From the app's menu on home: once the apps are there, a new group with that app (once, also across a rotation).
-    if (newGroupWith != null && madeGroup == null && allApps.isNotEmpty()) {
+    if (newGroupWith != null && groupEditing.madeGroup == null && allApps.isNotEmpty()) {
         LaunchedEffect(Unit) {
             val app = allApps.firstOrNull { it.key.id == newGroupWith }
             if (app == null) onDone() else makeGroup(listOf(app))
         }
     }
     // Gone meanwhile, e.g. deleted: nothing to edit. Not one made here that isn't stored yet, nor one still to make.
-    val waitingForGroup = groupId == madeGroup && (groupId != null || newGroupWith != null)
+    val waitingForGroup = groupEditing.waiting(newGroupWith)
     val onGroupPage = page == SettingsPage.GroupEditor || page == SettingsPage.GroupApps
     if (onGroupPage && openGroup == null && !waitingForGroup) LaunchedEffect(Unit) { leaveGroup() }
     // Once typing pauses: not a write per letter.
-    LaunchedEffect(groupName) {
-        if (groupName != null) {
+    LaunchedEffect(groupEditing.name) {
+        if (groupEditing.name != null) {
             delay(GROUP_NAME_DELAY_MILLIS)
-            saveGroupName()
+            groupEditing.saveName()
         }
     }
     // From the apps home shows, hidden ones left out like everywhere on home (#91).
@@ -505,11 +470,12 @@ fun SettingsRoute(
                 FocusText.until(running.end, now, zone, is24Hour, locale)
             }
         }
-    val openCartridge = cartridgeId?.let(current.cartridges::cartridge)
-    if (madeCartridge != null && openCartridge?.id == madeCartridge) LaunchedEffect(Unit) { madeCartridge = null }
+    val openCartridge = cartridgeEditing.openCartridge(current.cartridges)
+    val madeCartridge = cartridgeEditing.madeCartridge
+    if (madeCartridge != null && openCartridge?.id == madeCartridge) LaunchedEffect(Unit) { cartridgeEditing.stored() }
     // Gone meanwhile, e.g. deleted or replaced by an import: nothing to edit.
     val onCartridgePage = page == SettingsPage.CartridgeEditor || page == SettingsPage.CartridgeTag
-    if (onCartridgePage && openCartridge == null && cartridgeId != madeCartridge) {
+    if (onCartridgePage && openCartridge == null && !cartridgeEditing.waiting) {
         LaunchedEffect(Unit) { page = SettingsPage.Cartridges }
     }
     // NFC for the cartridges' tags (#102), asked anew while a cartridge's page is in front: e.g. back from Android's
@@ -524,7 +490,7 @@ fun SettingsRoute(
         }
     }
     // How the last tag on the write page went; each visit waits for a tag again.
-    var tagWritten by remember(page, cartridgeId) { mutableStateOf<TagWriteResult?>(null) }
+    var tagWritten by remember(page, cartridgeEditing.cartridgeId) { mutableStateOf<TagWriteResult?>(null) }
     val writing =
         openCartridge?.id?.takeIf { page == SettingsPage.CartridgeTag && nfcState != null && nfcState != NfcState.Off }
     if (writing != null && activity != null && cartridgeTags != null) {
@@ -799,9 +765,9 @@ fun SettingsRoute(
             focusUntil = focusUntil,
             isDefaultHome = isDefaultHome,
             openGroup = openGroup,
-            focusGroupName = focusGroupName,
+            focusGroupName = groupEditing.focusName,
             openCartridge = openCartridge,
-            focusCartridgeName = focusCartridgeName,
+            focusCartridgeName = cartridgeEditing.focusName,
             cartridgeNfc = nfcState?.let { CartridgeNfcUi(it, tagWritten) },
             cartridgeWifi = cartridgeWifi.ui.takeIf { wifiSource != null },
             cartridgePlace = cartridgePlace?.ui?.copy(location = cartridgeWifi.ui),
@@ -811,8 +777,8 @@ fun SettingsRoute(
         )
 
     val asking =
-        disclosure != null || deletingCartridge != null || confirmingReset || deletingGroup != null ||
-            backup.pending != null
+        access.disclosure != null || cartridgeEditing.deleting != null || confirmingReset ||
+            groupEditing.deleting != null || backup.pending != null
     Box(modifier) {
         SettingsScreen(
             page = page,
@@ -821,23 +787,22 @@ fun SettingsRoute(
             onAction = { action ->
                 when (action) {
                     is SettingsAction.Navigate -> {
-                        if (disclosure != null) {
+                        if (access.disclosure != null) {
                             // Back while an access is explained is "No, thanks": the page under it stays and
                             // nothing opens (#100, #75).
-                            answered(agreed = false)
-                        } else if (deletingCartridge != null) {
+                            access.answer(agreed = false)
+                        } else if (cartridgeEditing.deleting != null) {
                             // And "Keep" while deleting a cartridge asks (#102).
-                            deletingCartridge = null
+                            cartridgeEditing.keep()
                         } else if (confirmingReset) {
                             // Back while the reset asks is "Cancel" (#110).
                             confirmingReset = false
-                        } else if (deletingGroup != null) {
+                        } else if (groupEditing.deleting != null) {
                             // And "Keep" while deleting a group asks (#91).
-                            deletingGroup = null
+                            groupEditing.keep()
                         } else if (page == SettingsPage.GroupEditor) {
                             // Leaving the editor stores the name typed last; back from one opened on home goes there.
-                            saveGroupName()
-                            focusGroupName = false
+                            groupEditing.leaveEditor()
                             if (groupFromHome && action.page == SettingsPage.GroupEditor.parent) {
                                 onDone()
                             } else {
@@ -845,7 +810,7 @@ fun SettingsRoute(
                             }
                         } else {
                             // A new cartridge's name takes the keyboard only once: not again back from its tag's page.
-                            if (page == SettingsPage.CartridgeEditor) focusCartridgeName = false
+                            if (page == SettingsPage.CartridgeEditor) cartridgeEditing.leaveEditor()
                             page = action.page
                             wallpaper = WallpaperStatus.Idle
                         }
@@ -955,7 +920,7 @@ fun SettingsRoute(
                     SettingsAction.AllowNotificationAccess -> {
                         // Granted but not connected: allowed already, so Android's page opens without asking.
                         if (notificationAccess == NotificationAccess.NotGranted) {
-                            ask(Disclosure.NotificationAccess)
+                            access.ask(Disclosure.NotificationAccess)
                         } else {
                             appNotifications?.let { context.openNotificationAccess(it) }
                         }
@@ -973,7 +938,7 @@ fun SettingsRoute(
                     is SettingsAction.SetNotificationDots -> {
                         onUpdate { it.copy(notifications = it.notifications.copy(dots = action.on)) }
                         if (action.on && notificationAccess == NotificationAccess.NotGranted) {
-                            ask(Disclosure.NotificationAccess, by = AccessSwitch.NotificationDots)
+                            access.ask(Disclosure.NotificationAccess, by = AccessSwitch.NotificationDots)
                         }
                     }
 
@@ -982,14 +947,14 @@ fun SettingsRoute(
                         // Off and on again is the way back for controls swiped aside by accident (#103).
                         if (action.on) mediaPlayback?.show()
                         if (action.on && notificationAccess == NotificationAccess.NotGranted) {
-                            ask(Disclosure.NotificationAccess, by = AccessSwitch.MediaControls)
+                            access.ask(Disclosure.NotificationAccess, by = AccessSwitch.MediaControls)
                         }
                     }
 
                     is SettingsAction.SetTimeLimits -> {
                         onUpdate { it.copy(timeLimits = it.timeLimits.copy(enabled = action.on)) }
                         if (action.on && appUsage != null && !usageAccess) {
-                            ask(Disclosure.UsageAccess, by = AccessSwitch.TimeLimits)
+                            access.ask(Disclosure.UsageAccess, by = AccessSwitch.TimeLimits)
                         }
                     }
 
@@ -998,7 +963,7 @@ fun SettingsRoute(
                         if (usageAccess) {
                             appUsage?.let { context.openUsageAccess(it) }
                         } else if (appUsage != null) {
-                            ask(Disclosure.UsageAccess)
+                            access.ask(Disclosure.UsageAccess)
                         }
                     }
 
@@ -1006,7 +971,7 @@ fun SettingsRoute(
                     is SettingsAction.SetWorldHabits -> {
                         onUpdate { it.copy(world = it.world.copy(habits = action.on)) }
                         if (action.on && appUsage != null && !usageAccess) {
-                            ask(Disclosure.WorldUsageAccess, by = AccessSwitch.WorldHabits)
+                            access.ask(Disclosure.WorldUsageAccess, by = AccessSwitch.WorldHabits)
                         }
                     }
 
@@ -1014,12 +979,12 @@ fun SettingsRoute(
                         if (usageAccess) {
                             appUsage?.let { context.openUsageAccess(it) }
                         } else if (appUsage != null) {
-                            ask(Disclosure.WorldUsageAccess)
+                            access.ask(Disclosure.WorldUsageAccess)
                         }
                     }
 
                     SettingsAction.TurnOnLockService -> {
-                        if (screenLock != null) ask(Disclosure.LockService)
+                        if (screenLock != null) access.ask(Disclosure.LockService)
                     }
 
                     SettingsAction.RunSetup -> {
@@ -1041,11 +1006,10 @@ fun SettingsRoute(
 
                     SettingsAction.NewCartridge, SettingsAction.SaveCompleteState -> {
                         // "Cartridge 1", or the first number no cartridge is called by yet.
-                        val names = current.cartridges.cartridges.mapTo(HashSet()) { it.label }
                         val name =
-                            (1..CartridgeSettings.MAX_CARTRIDGES + 1)
-                                .map { resources.getString(R.string.cartridges_new_name, it) }
-                                .first { it !in names }
+                            CartridgeEditing.newName(current.cartridges) {
+                                resources.getString(R.string.cartridges_new_name, it)
+                            }
                         val id = Cartridge.newId()
                         val parts =
                             if (action == SettingsAction.SaveCompleteState) {
@@ -1054,15 +1018,12 @@ fun SettingsRoute(
                                 CartridgeSwitch.NEW_PARTS
                             }
                         switchCartridge { s, now, zone -> CartridgeSwitch.create(s, id, name, parts, now, zone) }
-                        madeCartridge = id
-                        cartridgeId = id
-                        focusCartridgeName = true
+                        cartridgeEditing.made(id)
                         page = SettingsPage.CartridgeEditor
                     }
 
                     is SettingsAction.OpenCartridge -> {
-                        cartridgeId = action.id
-                        focusCartridgeName = false
+                        cartridgeEditing.open(action.id)
                         page = SettingsPage.CartridgeEditor
                     }
 
@@ -1081,7 +1042,7 @@ fun SettingsRoute(
                     }
 
                     is SettingsAction.DeleteCartridge -> {
-                        deletingCartridge = action.id
+                        cartridgeEditing.askDelete(action.id)
                     }
 
                     SettingsAction.OpenNfcSettings -> {
@@ -1136,18 +1097,16 @@ fun SettingsRoute(
                     }
 
                     is SettingsAction.OpenGroup -> {
-                        saveGroupName()
-                        groupId = action.id
-                        focusGroupName = false
+                        groupEditing.open(action.id)
                         page = SettingsPage.GroupEditor
                     }
 
                     is SettingsAction.GroupName -> {
-                        if (action.id == groupId) groupName = action.name
+                        groupEditing.type(action.id, action.name)
                     }
 
                     is SettingsAction.DeleteGroup -> {
-                        deletingGroup = action.id
+                        groupEditing.askDelete(action.id)
                     }
 
                     is SettingsAction.OpenReport -> {
@@ -1178,13 +1137,13 @@ fun SettingsRoute(
             // While a question shows, it is all TalkBack and Switch Access find: the page is only its backdrop (#277).
             modifier = if (asking) Modifier.clearAndSetSemantics {} else Modifier,
         )
-        disclosure?.let { shown ->
+        access.disclosure?.let { shown ->
             // "Agree" keeps a feature switched on: if Android then refuses (a restricted setting), home and its page
             // show how to allow the access later. "No, thanks" turns it off again (#240).
             DisclosureDialog(
                 disclosure = shown,
                 onAgree = {
-                    answered(agreed = true)
+                    access.answer(agreed = true)
                     when (shown) {
                         Disclosure.LockService -> screenLock?.let { context.startFirstAvailable(it.settingsIntent()) }
                         Disclosure.NotificationAccess -> appNotifications?.let { context.openNotificationAccess(it) }
@@ -1192,21 +1151,21 @@ fun SettingsRoute(
                         Disclosure.CartridgeWifi -> cartridgeWifi.agreed()
                     }
                 },
-                onDecline = { answered(agreed = false) },
+                onDecline = { access.answer(agreed = false) },
             )
         }
-        deletingCartridge?.let(current.cartridges::cartridge)?.let { cartridge ->
+        cartridgeEditing.deleting?.let(current.cartridges::cartridge)?.let { cartridge ->
             ConfirmDialog(
                 title = stringResource(R.string.cartridge_delete_title, cartridge.label),
                 text = stringResource(R.string.cartridge_delete_text),
                 confirm = stringResource(R.string.cartridge_delete_confirm),
                 cancel = stringResource(R.string.cartridge_delete_cancel),
                 onConfirm = {
-                    deletingCartridge = null
+                    cartridgeEditing.keep()
                     switchCartridge { s, now, zone -> CartridgeSwitch.delete(s, cartridge.id, now, zone) }
                     page = SettingsPage.Cartridges
                 },
-                onCancel = { deletingCartridge = null },
+                onCancel = cartridgeEditing::keep,
             )
         }
         if (confirmingReset) {
@@ -1222,20 +1181,17 @@ fun SettingsRoute(
                 onCancel = { confirmingReset = false },
             )
         }
-        deletingGroup?.let { id -> current.groups.group(id) }?.let { group ->
+        groupEditing.deleting?.let { id -> current.groups.group(id) }?.let { group ->
             ConfirmDialog(
                 title = stringResource(R.string.group_delete_title, group.shownName),
                 text = stringResource(R.string.group_delete_text),
                 confirm = stringResource(R.string.group_delete_confirm),
                 cancel = stringResource(R.string.group_delete_cancel),
                 onConfirm = {
-                    deletingGroup = null
-                    groupName = null
-                    newGroup = null
-                    onUpdate { it.withGroups { groups -> groups.without(group.id) } }
+                    groupEditing.delete(group)
                     leaveGroup()
                 },
-                onCancel = { deletingGroup = null },
+                onCancel = groupEditing::keep,
             )
         }
         ImportConfirmDialog(backup, current, customIcons, ioDispatcher, onUpdate, onIconsChanged)
