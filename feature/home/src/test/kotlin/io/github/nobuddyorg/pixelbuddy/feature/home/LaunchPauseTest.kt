@@ -1,12 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
-import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
-import android.graphics.Rect
-import android.os.Bundle
 import android.os.PowerManager
-import android.os.UserHandle
 import android.provider.Settings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
@@ -47,10 +42,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcut
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcuts
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSource
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
@@ -64,6 +56,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TemperatureUnit
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppNotifications
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppSource
 import io.github.nobuddyorg.pixelbuddy.core.testing.TestLifecycle
 import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
 import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
@@ -72,8 +66,6 @@ import io.github.nobuddyorg.pixelbuddy.core.weather.OpenMeteoClient
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherCache
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherRepository
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -445,7 +437,7 @@ class LaunchPauseTest {
     private var resetKey by mutableIntStateOf(0)
 
     private fun showRoute(
-        source: RecordingSource = RecordingSource(),
+        source: FakeAppSource = signalShortcutSource(),
         length: PauseLength = PauseLength.Five,
         gestures: Gestures = Gestures(),
         /** With the notification dots on, and Maps and Signal as favorites (#92). */
@@ -475,7 +467,7 @@ class LaunchPauseTest {
                 appNotifications = notifications,
             )
         }
-        compose.waitUntil { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
         return settings
     }
 
@@ -484,14 +476,14 @@ class LaunchPauseTest {
     private fun pauseShows() = compose.onAllNodesWithText("Take a breath.").fetchSemanticsNodes().isNotEmpty()
 
     private fun openAfterThePause() {
-        compose.waitUntil { pauseShows() }
+        compose.assertWhenIdle { pauseShows() }
         compose.mainClock.advanceTimeBy(5_500)
         compose.onNodeWithText("► Open Signal").performClick()
     }
 
     @Test
     fun `a chosen app opens after the pause out of the pause's icon, others at once out of theirs`() {
-        val source = RecordingSource()
+        val source = signalShortcutSource()
         showRoute(source)
         openSearch()
 
@@ -499,7 +491,7 @@ class LaunchPauseTest {
         assertEquals(listOf("Maps"), source.started)
         openSearch()
         compose.onNodeWithContentDescription("Signal").performClick()
-        compose.waitUntil { pauseShows() }
+        compose.assertWhenIdle { pauseShows() }
         assertEquals(listOf("Maps"), source.started)
         // Home below is only the backdrop: TalkBack finds the pause alone.
         compose.onNode(hasPaneTitle("Home screen")).assertDoesNotExist()
@@ -523,7 +515,7 @@ class LaunchPauseTest {
 
     @Test
     fun `Enter in the search pauses too`() {
-        val source = RecordingSource()
+        val source = signalShortcutSource()
         showRoute(source)
         openSearch()
 
@@ -538,49 +530,47 @@ class LaunchPauseTest {
 
     @Test
     fun `the app's shortcuts pause too, from its menu and from the search, which is done then`() {
-        val source = RecordingSource()
+        val source = signalShortcutSource()
         showRoute(source)
         openSearch()
 
         compose.onNode(hasSetTextAction()).performTextInput("new mes")
-        compose.waitUntil {
+        compose.assertWhenIdle {
             compose.onAllNodesWithContentDescription("New message, Signal").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithContentDescription("New message, Signal").performClick()
-        compose.waitUntil { pauseShows() }
-        assertEquals(emptyList(), source.shortcuts)
+        compose.assertWhenIdle { pauseShows() }
+        assertEquals(emptyList(), source.startedShortcuts)
         openAfterThePause()
-        assertEquals(listOf("New message"), source.shortcuts)
+        assertEquals(listOf("New message"), source.startedShortcuts)
         compose.onNodeWithText("▲ SEARCH").assertIsDisplayed()
 
         // From the menu of the app's row in the search.
         val fromMenu = {
             openSearch()
             compose.onNodeWithContentDescription("Signal").performTouchInput { longClick() }
-            compose.waitUntil { compose.onAllNodesWithText("New message").fetchSemanticsNodes().isNotEmpty() }
+            compose.assertWhenIdle { compose.onAllNodesWithText("New message").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("New message").performClick()
-            compose.waitUntil { pauseShows() }
+            compose.assertWhenIdle { pauseShows() }
         }
         fromMenu()
-        assertEquals(listOf("New message"), source.shortcuts)
+        assertEquals(listOf("New message"), source.startedShortcuts)
         openAfterThePause()
-        assertEquals(listOf("New message", "New message"), source.shortcuts)
+        assertEquals(listOf("New message", "New message"), source.startedShortcuts)
         // Cancelled, it is back on the favorites as well, not in the search with its keyboard.
         fromMenu()
         compose.onNodeWithText("◄ Cancel").performClick()
-        compose.waitUntil { !pauseShows() }
+        compose.assertWhenIdle { !pauseShows() }
         compose.onNodeWithText("▲ SEARCH").assertIsDisplayed()
 
-        assertEquals(listOf("New message", "New message"), source.shortcuts)
+        assertEquals(listOf("New message", "New message"), source.startedShortcuts)
         assertEquals(emptyList(), source.started)
     }
 
     /** One notification each for Maps and Signal, always connected; records which ones are opened. */
-    private class FakeNotifications : AppNotifications {
-        val opened = mutableListOf<String>()
-        override val connected = MutableStateFlow(true)
-        override val active =
-            MutableStateFlow(
+    private fun twoNotifications() =
+        FakeAppNotifications(
+            notifications =
                 listOf(launcherApp("Maps") to "Route ready", launcherApp("Signal") to "Ada").map { (app, title) ->
                     AppNotification(
                         key = "${app.label}/$title",
@@ -592,25 +582,15 @@ class LaunchPauseTest {
                         clearable = true,
                     )
                 },
-            )
-
-        override fun open(key: String): Boolean {
-            opened += key
-            return true
-        }
-
-        override fun dismiss(key: String) = Unit
-
-        override fun settingsIntent() = Intent()
-    }
+        )
 
     @Test
     fun `a notification opened from the app's menu waits for its pause, others open at once`() {
-        val source = RecordingSource()
-        val notifications = FakeNotifications()
+        val source = signalShortcutSource()
+        val notifications = twoNotifications()
         showRoute(source, notifications = notifications)
         val openFromMenu = { app: String, title: String ->
-            compose.waitUntil {
+            compose.assertWhenIdle {
                 compose.onAllNodesWithContentDescription("$app, 1 notification").fetchSemanticsNodes().isNotEmpty()
             }
             compose.onNodeWithContentDescription("$app, 1 notification").performTouchInput { longClick() }
@@ -622,16 +602,16 @@ class LaunchPauseTest {
         assertEquals(listOf("Maps/Route ready"), notifications.opened)
 
         openFromMenu("Signal", "Ada")
-        compose.waitUntil { pauseShows() }
+        compose.assertWhenIdle { pauseShows() }
         assertEquals(listOf("Maps/Route ready"), notifications.opened)
         openAfterThePause()
         assertEquals(listOf("Maps/Route ready", "Signal/Ada"), notifications.opened)
 
         // Cancelled, it isn't opened.
         openFromMenu("Signal", "Ada")
-        compose.waitUntil { pauseShows() }
+        compose.assertWhenIdle { pauseShows() }
         compose.onNodeWithText("◄ Cancel").performClick()
-        compose.waitUntil { !pauseShows() }
+        compose.assertWhenIdle { !pauseShows() }
         compose.mainClock.advanceTimeBy(10_000)
         assertEquals(listOf("Maps/Route ready", "Signal/Ada"), notifications.opened)
         // Only the notifications opened: home started no app itself.
@@ -640,7 +620,7 @@ class LaunchPauseTest {
 
     @Test
     fun `the weather's app pauses too`() {
-        val source = RecordingSource()
+        val source = signalShortcutSource()
         showRoute(source) { settings ->
             val berlin = WeatherPlace("Berlin", latitude = 52.52, longitude = 13.41)
             runBlocking {
@@ -657,7 +637,7 @@ class LaunchPauseTest {
             )
         }
 
-        compose.waitUntil(5_000) {
+        compose.assertWhenIdle {
             compose.onAllNodesWithContentDescription("Cloudy, 4 °C").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithContentDescription("Cloudy, 4 °C").performClick()
@@ -668,7 +648,7 @@ class LaunchPauseTest {
 
     @Test
     fun `an app a gesture opens pauses too, and Cancel opens nothing`() {
-        val source = RecordingSource()
+        val source = signalShortcutSource()
         showRoute(
             source,
             gestures =
@@ -688,14 +668,14 @@ class LaunchPauseTest {
         assertEquals(listOf("Maps"), source.started)
 
         swipeToSignal()
-        compose.waitUntil { pauseShows() }
+        compose.assertWhenIdle { pauseShows() }
         compose.onNode(hasPaneTitle("Pause before Signal")).assertIsDisplayed()
         assertEquals(listOf("Maps"), source.started)
         // Home's gestures below take nothing while the pause covers it.
         doubleTapToMaps()
         swipeToSignal()
         compose.onNodeWithText("◄ Cancel").performClick()
-        compose.waitUntil { !pauseShows() }
+        compose.assertWhenIdle { !pauseShows() }
         compose.mainClock.advanceTimeBy(10_000)
         assertEquals(listOf("Maps"), source.started)
         compose.onNodeWithText("▲ SEARCH").assertIsDisplayed()
@@ -710,7 +690,7 @@ class LaunchPauseTest {
 
     @Test
     fun `Cancel, Back and Home return to home without opening anything`() {
-        val source = RecordingSource()
+        val source = signalShortcutSource()
         showRoute(source)
 
         listOf<() -> Unit>(
@@ -720,9 +700,9 @@ class LaunchPauseTest {
         ).forEach { end ->
             openSearch()
             compose.onNodeWithContentDescription("Signal").performClick()
-            compose.waitUntil { pauseShows() }
+            compose.assertWhenIdle { pauseShows() }
             end()
-            compose.waitUntil { !pauseShows() }
+            compose.assertWhenIdle { !pauseShows() }
             // Back on the favorites: the search is done.
             compose.onNodeWithText("▲ SEARCH").assertIsDisplayed()
         }
@@ -737,7 +717,7 @@ class LaunchPauseTest {
         openSearch()
 
         compose.onNodeWithContentDescription("Signal").performClick()
-        compose.waitUntil { pauseShows() }
+        compose.assertWhenIdle { pauseShows() }
         compose.onNodeWithContentDescription("15 seconds left").assertIsDisplayed()
         compose.mainClock.advanceTimeBy(14_500)
         compose.onNodeWithText("► Open Signal").assertDoesNotExist()
@@ -752,58 +732,10 @@ class LaunchPauseTest {
 
         compose.onNodeWithContentDescription("Signal").performTouchInput { longClick() }
         compose.onNodeWithText("► No pause before opening").performClick()
-        compose.waitUntil { runBlocking { settings.launchPause.first() }.apps.isEmpty() }
+        compose.assertWhenIdle { runBlocking { settings.launchPause.first() }.apps.isEmpty() }
         compose.onNodeWithContentDescription("Maps").performTouchInput { longClick() }
         compose.onNodeWithText("► Pause before opening").performClick()
 
-        compose.waitUntil { runBlocking { settings.launchPause.first() }.apps == setOf(maps.key) }
-    }
-
-    /** Records which apps and shortcuts were started; Signal has a shortcut. */
-    private class RecordingSource : AppSource {
-        val started = mutableListOf<String>()
-        val bounds = mutableListOf<Rect?>()
-        val shortcuts = mutableListOf<String>()
-
-        override fun loadApps() = listOf(launcherApp("Maps"), launcherApp("Signal"))
-
-        override fun changes() = emptyFlow<Unit>()
-
-        override fun start(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-            options: Bundle?,
-        ) {
-            started += loadApps().single { it.component == component }.label
-            bounds += sourceBounds
-        }
-
-        override fun showDetails(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-        ) = Unit
-
-        override fun uninstall(
-            packageName: String,
-            user: UserHandle,
-        ) = Unit
-
-        override fun isRemoved(key: AppKey) = false
-
-        override fun shortcuts(app: LauncherApp): AppShortcuts =
-            if (app.label == "Signal") {
-                AppShortcuts.Available(listOf(AppShortcut(app, "new", "New message")))
-            } else {
-                AppShortcuts.Available(emptyList())
-            }
-
-        override fun startShortcut(
-            shortcut: AppShortcut,
-            sourceBounds: Rect?,
-        ) {
-            shortcuts += shortcut.label
-        }
+        compose.assertWhenIdle { runBlocking { settings.launchPause.first() }.apps == setOf(maps.key) }
     }
 }

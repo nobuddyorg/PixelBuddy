@@ -12,7 +12,6 @@ import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Looper
 import android.os.Process
 import androidx.activity.ComponentActivity
@@ -60,7 +59,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppCategory
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSuggestion
@@ -79,7 +77,6 @@ import io.github.nobuddyorg.pixelbuddy.core.data.icons.RenderTimings
 import io.github.nobuddyorg.pixelbuddy.core.data.lock.ScreenLock
 import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaAction
 import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaPlayback
-import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotifications
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.NotificationAccess
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Accent
@@ -126,13 +123,14 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WidgetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WorldSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.AppUsage
-import io.github.nobuddyorg.pixelbuddy.core.data.usage.PhoneUse
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.HomeWidgets
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetProvider
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppNotifications
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppUsage
 import io.github.nobuddyorg.pixelbuddy.core.testing.S24
 import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
 import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
@@ -152,7 +150,6 @@ import org.robolectric.util.ReflectionHelpers
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
-import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -294,33 +291,6 @@ class SettingsScreenTest {
         override fun openIntent(event: CalendarEvent) = Intent()
     }
 
-    /** The access as Android has it: [granted] in its settings, [connected] by Android; counts reconnects. */
-    private class FakeNotifications(
-        var granted: Boolean,
-        connected: Boolean = granted,
-    ) : AppNotifications {
-        override val connected = MutableStateFlow(connected)
-        override val active = MutableStateFlow(emptyList<AppNotification>())
-        var reconnects = 0
-        var forced = 0
-
-        override fun open(key: String) = false
-
-        override fun dismiss(key: String) = Unit
-
-        override fun settingsIntent() = Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
-
-        override fun isGranted() = granted
-
-        override fun reconnect() {
-            reconnects++
-        }
-
-        override fun forceReconnect() {
-            forced++
-        }
-    }
-
     /** Media controls that count how often they are told to show a hidden track again. */
     private class FakeMedia : MediaPlayback {
         var shown = 0
@@ -355,7 +325,7 @@ class SettingsScreenTest {
     @Test
     fun `the main page lists every category in its section and Back returns to it`() {
         // With the usage stats, so time limits (#97) have their row next to focus mode's (#95).
-        showRoute(appUsage = FakeUsage(granted = true))
+        showRoute(appUsage = FakeAppUsage(granted = true))
 
         listOf(
             "LOOK",
@@ -1654,7 +1624,7 @@ class SettingsScreenTest {
 
     @Test
     fun `notification dots are opt-in and explain the access they need first`() {
-        val access = FakeNotifications(granted = false)
+        val access = FakeAppNotifications(granted = false)
         showRoute(appNotifications = access)
         open("Notifications & media")
         compose.onNodeWithText("Notification access".uppercase()).assertDoesNotExist()
@@ -1682,7 +1652,7 @@ class SettingsScreenTest {
 
     @Test
     fun `no thanks turns the feature off again, and allowing it later asks again (#240)`() {
-        showRoute(appNotifications = FakeNotifications(granted = false))
+        showRoute(appNotifications = FakeAppNotifications(granted = false))
         open("Notifications & media")
 
         compose.onNodeWithText("Notification dots").performClick()
@@ -1717,7 +1687,7 @@ class SettingsScreenTest {
     @Test
     fun `the notification access question closes once the access is granted`() {
         settings.value = Settings(notifications = NotificationSettings(dots = true))
-        val access = FakeNotifications(granted = false)
+        val access = FakeAppNotifications(granted = false)
         showRoute(appNotifications = access, startPage = SettingsPage.Notifications)
         compose.onNodeWithText("► Allow notification access").performScrollTo().performClick()
         compose.onNodeWithText("Allow notification access?").assertIsDisplayed()
@@ -1745,7 +1715,7 @@ class SettingsScreenTest {
             )
         }
         shadowOf(app).checkActivities(true)
-        showRoute(appNotifications = FakeNotifications(granted = false))
+        showRoute(appNotifications = FakeAppNotifications(granted = false))
         open("Notifications & media")
         compose.onNodeWithText("Notification dots").performClick()
 
@@ -1756,7 +1726,7 @@ class SettingsScreenTest {
 
     @Test
     fun `media controls are opt-in too and need the same access`() {
-        showRoute(appNotifications = FakeNotifications(granted = true))
+        showRoute(appNotifications = FakeAppNotifications(granted = true))
         open("Notifications & media")
 
         compose.onNodeWithText("Media controls").performClick()
@@ -1770,7 +1740,7 @@ class SettingsScreenTest {
 
     @Test
     fun `the media note says why some players show nothing`() {
-        showRoute(appNotifications = FakeNotifications(granted = true))
+        showRoute(appNotifications = FakeAppNotifications(granted = true))
         open("Notifications & media")
         compose.onNodeWithText("some video apps", substring = true).assertDoesNotExist()
 
@@ -1783,7 +1753,7 @@ class SettingsScreenTest {
     fun `media controls switched off and on again show a track swiped aside on home`() {
         settings.value = Settings(notifications = NotificationSettings(media = true))
         val media = FakeMedia()
-        showRoute(appNotifications = FakeNotifications(granted = true), mediaPlayback = media)
+        showRoute(appNotifications = FakeAppNotifications(granted = true), mediaPlayback = media)
         open("Notifications & media")
 
         compose.onNodeWithText("Media controls").performClick()
@@ -1798,7 +1768,7 @@ class SettingsScreenTest {
     @Test
     fun `granted but not connected says so and connects again`() {
         settings.value = Settings(notifications = NotificationSettings(dots = true))
-        val access = FakeNotifications(granted = true, connected = false)
+        val access = FakeAppNotifications(granted = true, connected = false)
         showRoute(appNotifications = access)
         open("Notifications & media")
 
@@ -1833,7 +1803,7 @@ class SettingsScreenTest {
     @Test
     fun `allowed in Android's settings, coming back shows it granted, not connected yet`() {
         settings.value = Settings(notifications = NotificationSettings(dots = true))
-        val access = FakeNotifications(granted = false)
+        val access = FakeAppNotifications(granted = false)
         showRoute(appNotifications = access, startPage = SettingsPage.Notifications)
         compose.onNodeWithText("Not granted: Android asks once you allow it.").performScrollTo().assertIsDisplayed()
 
@@ -1849,7 +1819,7 @@ class SettingsScreenTest {
     @Test
     fun `a listener that stays disconnected is forced once each time the settings show`() {
         settings.value = Settings(notifications = NotificationSettings(dots = true))
-        val access = FakeNotifications(granted = true, connected = false)
+        val access = FakeAppNotifications(granted = true, connected = false)
         showRoute(appNotifications = access, startPage = SettingsPage.Notifications)
         compose.waitUntil { access.reconnects == 1 }
         assertEquals(0, access.forced)
@@ -1872,7 +1842,7 @@ class SettingsScreenTest {
     @Test
     fun `connected or without the grant, nothing is forced`() {
         settings.value = Settings(notifications = NotificationSettings(dots = true))
-        val access = FakeNotifications(granted = false)
+        val access = FakeAppNotifications(granted = false)
         showRoute(appNotifications = access, startPage = SettingsPage.Notifications)
         passSeconds(6)
 
@@ -1888,7 +1858,7 @@ class SettingsScreenTest {
     @Test
     fun `media controls alone don't need the listener connected`() {
         settings.value = Settings(notifications = NotificationSettings(media = true))
-        showRoute(appNotifications = FakeNotifications(granted = true, connected = false))
+        showRoute(appNotifications = FakeAppNotifications(granted = true, connected = false))
         open("Notifications & media")
 
         compose.onNodeWithText("Granted").assertIsDisplayed()
@@ -1898,7 +1868,7 @@ class SettingsScreenTest {
     @Test
     fun `an APK on Android 13 and newer gets the steps for restricted settings and App info`() {
         settings.value = Settings(notifications = NotificationSettings(dots = true))
-        showRoute(appNotifications = FakeNotifications(granted = false), restrictedSettings = true)
+        showRoute(appNotifications = FakeAppNotifications(granted = false), restrictedSettings = true)
         open("Notifications & media")
 
         compose.onNodeWithText("restricted setting", substring = true).performScrollTo().assertIsDisplayed()
@@ -1912,7 +1882,7 @@ class SettingsScreenTest {
     @Test
     fun `without restricted settings there are no steps for them`() {
         settings.value = Settings(notifications = NotificationSettings(dots = true))
-        showRoute(appNotifications = FakeNotifications(granted = false))
+        showRoute(appNotifications = FakeAppNotifications(granted = false))
         open("Notifications & media")
 
         compose.onNodeWithText("► Allow notification access").performScrollTo().assertIsDisplayed()
@@ -1922,7 +1892,7 @@ class SettingsScreenTest {
 
     @Test
     fun `silent notifications can be ignored while the dots are on`() {
-        showRoute(appNotifications = FakeNotifications(granted = true))
+        showRoute(appNotifications = FakeAppNotifications(granted = true))
         open("Notifications & media")
         compose.onNodeWithText("Ignore silent notifications").assertDoesNotExist()
 
@@ -1937,7 +1907,7 @@ class SettingsScreenTest {
     @Test
     fun `the main page says when the access is missing`() {
         settings.value = Settings(notifications = NotificationSettings(dots = true))
-        val access = FakeNotifications(granted = false)
+        val access = FakeAppNotifications(granted = false)
         showRoute(appNotifications = access)
 
         compose.onNodeWithText("On, but notification access is missing").performScrollTo().assertIsDisplayed()
@@ -1949,7 +1919,7 @@ class SettingsScreenTest {
 
     @Test
     fun `the settings can open at the notification page`() {
-        showRoute(appNotifications = FakeNotifications(granted = false), startPage = SettingsPage.Notifications)
+        showRoute(appNotifications = FakeAppNotifications(granted = false), startPage = SettingsPage.Notifications)
 
         compose.onNodeWithText("Notification dots").assertIsDisplayed()
         Espresso.pressBack()
@@ -2020,7 +1990,7 @@ class SettingsScreenTest {
 
     @Test
     fun `screenshot notification access dialog`() {
-        showRoute(appNotifications = FakeNotifications(granted = false), startPage = SettingsPage.Notifications)
+        showRoute(appNotifications = FakeAppNotifications(granted = false), startPage = SettingsPage.Notifications)
         compose.onNodeWithText("Notification dots").performClick()
 
         compose.onNodeWithText("Allow notification access?").assertIsDisplayed()
@@ -2030,7 +2000,7 @@ class SettingsScreenTest {
     @Test
     @Config(qualifiers = "+de")
     fun `screenshot notification access dialog in German`() {
-        showRoute(appNotifications = FakeNotifications(granted = false), startPage = SettingsPage.Notifications)
+        showRoute(appNotifications = FakeAppNotifications(granted = false), startPage = SettingsPage.Notifications)
         compose.onNodeWithText("Benachrichtigungspunkte").performClick()
 
         // Like the usage access: one word that long would break in the middle of the title.
@@ -2041,7 +2011,7 @@ class SettingsScreenTest {
     @Test
     fun `the notification page and its dialog are accessible`() {
         showRoute(
-            appNotifications = FakeNotifications(granted = false),
+            appNotifications = FakeAppNotifications(granted = false),
             restrictedSettings = true,
             startPage = SettingsPage.Notifications,
         )
@@ -2081,40 +2051,13 @@ class SettingsScreenTest {
 
     // Time limits (#97)
 
-    /** The usage access as Android has it, [granted] in its settings, and today's [used] time; counts the reads. */
-    private class FakeUsage(
-        var granted: Boolean,
-        private val used: Map<String, Duration> = emptyMap(),
-    ) : AppUsage {
-        var reads = 0
-
-        override fun hasAccess() = granted
-
-        override suspend fun usageToday(
-            packages: Set<String>,
-            now: Instant,
-            zone: ZoneId,
-        ): Map<String, Duration>? {
-            reads++
-            return if (granted) used.filterKeys { it in packages } else null
-        }
-
-        override suspend fun phoneUse(
-            from: Instant,
-            now: Instant,
-        ): PhoneUse? = null
-
-        override fun settingsIntent() =
-            Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:pkg.self"))
-    }
-
     private fun timeLimits(change: (TimeLimitSettings) -> TimeLimitSettings) {
         settings.value = settings.value.copy(timeLimits = change(settings.value.timeLimits))
     }
 
     @Test
     fun `time limits are opt-in and explain the usage access they need first`() {
-        showRoute(appUsage = FakeUsage(granted = false))
+        showRoute(appUsage = FakeAppUsage(granted = false))
         compose.onNodeWithText("Time limits").performScrollTo().assertIsDisplayed()
         assertEquals(
             listOf("Time limits", "Off"),
@@ -2148,7 +2091,7 @@ class SettingsScreenTest {
 
     @Test
     fun `No, thanks turns them off again, and allowing the access later asks again (#240)`() {
-        showRoute(appUsage = FakeUsage(granted = false), startPage = SettingsPage.TimeLimits)
+        showRoute(appUsage = FakeAppUsage(granted = false), startPage = SettingsPage.TimeLimits)
 
         compose.onNodeWithText("Daily time limits").performClick()
         compose.onNodeWithText("► No, thanks").performScrollTo().performClick()
@@ -2174,7 +2117,7 @@ class SettingsScreenTest {
     @Test
     fun `the usage access question closes once the access is allowed`() {
         timeLimits { it.copy(enabled = true) }
-        val usage = FakeUsage(granted = false)
+        val usage = FakeAppUsage(granted = false)
         showRoute(appUsage = usage, startPage = SettingsPage.TimeLimits)
         compose.onNodeWithText("► Allow usage access").performScrollTo().performClick()
         compose.onNodeWithText("Allow usage access?").assertIsDisplayed()
@@ -2202,7 +2145,7 @@ class SettingsScreenTest {
         }
         shadowOf(app).checkActivities(true)
         timeLimits { it.copy(enabled = true) }
-        showRoute(appUsage = FakeUsage(granted = false), startPage = SettingsPage.TimeLimits)
+        showRoute(appUsage = FakeAppUsage(granted = false), startPage = SettingsPage.TimeLimits)
 
         compose.onNodeWithText("► Allow usage access").performScrollTo().performClick()
         compose.onNodeWithText("► Agree and open settings").performScrollTo().performClick()
@@ -2215,7 +2158,7 @@ class SettingsScreenTest {
     @Test
     fun `allowed in Android's settings, coming back shows it granted and today's use of each app`() {
         timeLimits { it.copy(enabled = true) }
-        val usage = FakeUsage(granted = false, used = mapOf("pkg.clock" to Duration.ofMinutes(12)))
+        val usage = FakeAppUsage(granted = false, used = mapOf("pkg.clock" to Duration.ofMinutes(12)))
         showRoute(appUsage = usage, startPage = SettingsPage.TimeLimits)
         compose.onNodeWithText("Not granted", substring = true).assertIsDisplayed()
         compose.onNodeWithText("No limit").performScrollTo().assertIsDisplayed()
@@ -2234,7 +2177,7 @@ class SettingsScreenTest {
         timeLimits { it.copy(enabled = true) }
         val clock = launcherApp("Clock")
         showRoute(
-            appUsage = FakeUsage(granted = true, used = mapOf("pkg.clock" to Duration.ofMinutes(12))),
+            appUsage = FakeAppUsage(granted = true, used = mapOf("pkg.clock" to Duration.ofMinutes(12))),
             startPage = SettingsPage.TimeLimits,
         )
         compose.onNodeWithContentDescription("Daily limit for Clock").assertDoesNotExist()
@@ -2265,7 +2208,7 @@ class SettingsScreenTest {
                 .withTimeLimit(maps.key, 25)
                 .let { it.copy(timeLimits = it.timeLimits.copy(enabled = true)) }
         showRoute(
-            appUsage = FakeUsage(granted = true),
+            appUsage = FakeAppUsage(granted = true),
             startPage = SettingsPage.TimeLimits,
             apps = listOf(launcherApp("Clock"), maps, launcherApp("Teams", work = true)),
         )
@@ -2288,7 +2231,7 @@ class SettingsScreenTest {
     @Test
     fun `the reaction at the limit asks first by default and can be the grey icon alone`() {
         timeLimits { it.copy(enabled = true) }
-        showRoute(appUsage = FakeUsage(granted = true), startPage = SettingsPage.TimeLimits)
+        showRoute(appUsage = FakeAppUsage(granted = true), startPage = SettingsPage.TimeLimits)
 
         compose.onNodeWithText("Ask first").performScrollTo().assertIsSelected()
         compose.onNodeWithText("Grey icon").performClick()
@@ -2300,7 +2243,7 @@ class SettingsScreenTest {
 
     @Test
     fun `today's use is read only while the page shows and time limits are on`() {
-        val usage = FakeUsage(granted = true, used = mapOf("pkg.clock" to Duration.ofMinutes(12)))
+        val usage = FakeAppUsage(granted = true, used = mapOf("pkg.clock" to Duration.ofMinutes(12)))
         showRoute(appUsage = usage)
         open("Time limits")
         assertEquals(0, usage.reads)
@@ -2316,7 +2259,7 @@ class SettingsScreenTest {
 
     @Test
     fun `with time limits off but the access still allowed the page says where to take it back`() {
-        showRoute(appUsage = FakeUsage(granted = true), startPage = SettingsPage.TimeLimits)
+        showRoute(appUsage = FakeAppUsage(granted = true), startPage = SettingsPage.TimeLimits)
 
         compose.onNodeWithText("Usage access is still allowed", substring = true).assertIsDisplayed()
         compose.onNodeWithText("► Open usage access").performClick()
@@ -2329,7 +2272,11 @@ class SettingsScreenTest {
     @Test
     fun `an APK on Android 13 and newer gets the steps for restricted settings for the usage access too`() {
         timeLimits { it.copy(enabled = true) }
-        showRoute(appUsage = FakeUsage(granted = false), restrictedSettings = true, startPage = SettingsPage.TimeLimits)
+        showRoute(
+            appUsage = FakeAppUsage(granted = false),
+            restrictedSettings = true,
+            startPage = SettingsPage.TimeLimits,
+        )
 
         compose.onNodeWithText("restricted setting", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("► Open App info").performScrollTo().performClick()
@@ -2339,7 +2286,7 @@ class SettingsScreenTest {
 
     @Test
     fun `the main page says what is set, and when the usage access is missing`() {
-        val usage = FakeUsage(granted = false)
+        val usage = FakeAppUsage(granted = false)
         settings.value =
             Settings()
                 .withTimeLimit(launcherApp("Clock").key, 30)
@@ -2365,7 +2312,7 @@ class SettingsScreenTest {
     @Test
     fun `the time limits page and its dialog are accessible`() {
         showRoute(
-            appUsage = FakeUsage(granted = false),
+            appUsage = FakeAppUsage(granted = false),
             restrictedSettings = true,
             startPage = SettingsPage.TimeLimits,
         )
@@ -2436,7 +2383,7 @@ class SettingsScreenTest {
 
     @Test
     fun `screenshot usage access dialog`() {
-        showRoute(appUsage = FakeUsage(granted = false), startPage = SettingsPage.TimeLimits)
+        showRoute(appUsage = FakeAppUsage(granted = false), startPage = SettingsPage.TimeLimits)
         compose.onNodeWithText("Daily time limits").performClick()
 
         compose.onNodeWithText("Allow usage access?").assertIsDisplayed()
@@ -2446,7 +2393,7 @@ class SettingsScreenTest {
     @Test
     @Config(qualifiers = "+de")
     fun `screenshot usage access dialog in German`() {
-        showRoute(appUsage = FakeUsage(granted = false), startPage = SettingsPage.TimeLimits)
+        showRoute(appUsage = FakeAppUsage(granted = false), startPage = SettingsPage.TimeLimits)
         compose.onNodeWithText("Tägliche Zeitlimits").performClick()
 
         compose.onNodeWithText("Zugriff auf Nutzungsdaten erlauben?").assertIsDisplayed()
@@ -2459,7 +2406,7 @@ class SettingsScreenTest {
 
     @Test
     fun `the main page lists the pixel world after the sky, empty until something is on`() {
-        showRoute(appUsage = FakeUsage(granted = true))
+        showRoute(appUsage = FakeAppUsage(granted = true))
 
         compose.onNodeWithText("Pixel world").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Nothing turned on yet").assertIsDisplayed()
@@ -2493,7 +2440,7 @@ class SettingsScreenTest {
     @Test
     fun `the main page says when the sky reacts to the day without the usage access`() {
         settings.value = Settings(world = WorldSettings(habits = true))
-        val usage = FakeUsage(granted = false)
+        val usage = FakeAppUsage(granted = false)
         showRoute(appUsage = usage)
 
         compose.onNodeWithText("Reacts to your day · usage access missing").performScrollTo().assertIsDisplayed()
@@ -2505,7 +2452,7 @@ class SettingsScreenTest {
     @Test
     fun `the pixel world switch hides every part and keeps their choices`() {
         settings.value = Settings(appearance = Appearance(movingSky = MovingSkySettings(MovingSkyMode.Calm)))
-        showRoute(appUsage = FakeUsage(granted = true), startPage = SettingsPage.World)
+        showRoute(appUsage = FakeAppUsage(granted = true), startPage = SettingsPage.World)
         compose.onNodeWithText("Movement").performScrollTo().assertIsDisplayed()
 
         compose.onNodeWithText("Show the pixel world").performClick()
@@ -2525,7 +2472,7 @@ class SettingsScreenTest {
 
     @Test
     fun `reacting to the day is off until chosen and explains the usage access first`() {
-        showRoute(appUsage = FakeUsage(granted = false), startPage = SettingsPage.World)
+        showRoute(appUsage = FakeAppUsage(granted = false), startPage = SettingsPage.World)
         compose.onNodeWithText("Daily goal").assertDoesNotExist()
 
         // A no turns it off again (#240).
@@ -2554,7 +2501,7 @@ class SettingsScreenTest {
 
     @Test
     fun `with the usage access the sky reacts without a question`() {
-        showRoute(appUsage = FakeUsage(granted = true), startPage = SettingsPage.World)
+        showRoute(appUsage = FakeAppUsage(granted = true), startPage = SettingsPage.World)
 
         compose.onNodeWithText("Reacts to your day").performScrollTo().performClick()
 
@@ -2569,7 +2516,7 @@ class SettingsScreenTest {
     @Test
     fun `the daily goal moves in half hours, from half an hour to eight hours`() {
         settings.value = Settings(world = WorldSettings(habits = true))
-        showRoute(appUsage = FakeUsage(granted = true), startPage = SettingsPage.World)
+        showRoute(appUsage = FakeAppUsage(granted = true), startPage = SettingsPage.World)
         val goal = compose.onNodeWithContentDescription("Daily goal")
         goal.performScrollTo().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "2 h"))
 
@@ -2585,7 +2532,7 @@ class SettingsScreenTest {
     @Test
     fun `notifications can add clouds, and say they need the dots`() {
         settings.value = Settings(world = WorldSettings(habits = true))
-        showRoute(appUsage = FakeUsage(granted = true), startPage = SettingsPage.World)
+        showRoute(appUsage = FakeAppUsage(granted = true), startPage = SettingsPage.World)
         val needs = "Works while notification dots are on (Notifications & media)"
         compose.onNodeWithText(needs).performScrollTo().assertIsDisplayed()
 
@@ -2599,7 +2546,7 @@ class SettingsScreenTest {
     @Test
     fun `the details on tap are off until chosen, and only offered while the sky reacts`() {
         settings.value = Settings(world = WorldSettings(habits = true))
-        showRoute(appUsage = FakeUsage(granted = true), startPage = SettingsPage.World)
+        showRoute(appUsage = FakeAppUsage(granted = true), startPage = SettingsPage.World)
         val details = "A tap on empty sky on home shows today's time in apps and unlocks"
         compose.onNodeWithText(details).performScrollTo().assertIsDisplayed()
         assertFalse(world.details)
@@ -2627,7 +2574,7 @@ class SettingsScreenTest {
     @Test
     fun `time limits off say the access is still used while the pixel world reads it`() {
         settings.value = Settings(world = WorldSettings(habits = true))
-        showRoute(appUsage = FakeUsage(granted = true), startPage = SettingsPage.TimeLimits)
+        showRoute(appUsage = FakeAppUsage(granted = true), startPage = SettingsPage.TimeLimits)
 
         compose.onNodeWithText("the pixel world uses it", substring = true).assertIsDisplayed()
         compose.onNodeWithText("reads nothing while time limits are off", substring = true).assertDoesNotExist()
@@ -2636,7 +2583,7 @@ class SettingsScreenTest {
     @Test
     fun `time limits on say what the pixel world reads of the access too, while it reads it`() {
         settings.value = Settings(world = WorldSettings(habits = true), timeLimits = TimeLimitSettings(enabled = true))
-        showRoute(appUsage = FakeUsage(granted = true), startPage = SettingsPage.TimeLimits)
+        showRoute(appUsage = FakeAppUsage(granted = true), startPage = SettingsPage.TimeLimits)
 
         compose.onNodeWithText("when the phone was unlocked", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("this page is on screen, and never", substring = true).assertDoesNotExist()
@@ -2650,7 +2597,7 @@ class SettingsScreenTest {
     @Test
     fun `the pixel world's page and its question are accessible`() {
         settings.value = Settings(world = WorldSettings(habits = true))
-        showRoute(appUsage = FakeUsage(granted = false), restrictedSettings = true, startPage = SettingsPage.World)
+        showRoute(appUsage = FakeAppUsage(granted = false), restrictedSettings = true, startPage = SettingsPage.World)
         compose.assertAccessible(48 * compose.density.density)
 
         compose.onNodeWithText("► Allow usage access").performScrollTo().performClick()
@@ -2694,7 +2641,7 @@ class SettingsScreenTest {
 
     @Test
     fun `screenshot the pixel world's usage access question`() {
-        showRoute(appUsage = FakeUsage(granted = false), startPage = SettingsPage.World)
+        showRoute(appUsage = FakeAppUsage(granted = false), startPage = SettingsPage.World)
         compose.onNodeWithText("Reacts to your day").performScrollTo().performClick()
 
         compose.onNodeWithText("Allow usage access?").assertIsDisplayed()
@@ -2707,7 +2654,7 @@ class SettingsScreenTest {
 
     @Test
     fun `the pixel pet is off until turned on, then its colour and name apply at once`() {
-        showRoute(appUsage = FakeUsage(granted = true), startPage = SettingsPage.World)
+        showRoute(appUsage = FakeAppUsage(granted = true), startPage = SettingsPage.World)
         compose.onNodeWithText("Show the pixel pet").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Colour").assertDoesNotExist()
 
@@ -2742,7 +2689,7 @@ class SettingsScreenTest {
     @Test
     fun `the main page names the pet on the pixel world's row, until the world is off`() {
         settings.value = Settings(pet = PetSettings(enabled = true, name = "Pixel"))
-        showRoute(appUsage = FakeUsage(granted = true))
+        showRoute(appUsage = FakeAppUsage(granted = true))
 
         compose.onNodeWithText("Pixel pet").performScrollTo().assertIsDisplayed()
         settings.value =
@@ -2945,7 +2892,7 @@ class SettingsScreenTest {
 
     @Test
     fun `behind a question the page is out of TalkBack's reach, and back after it (#277)`() {
-        showRoute(appUsage = FakeUsage(granted = false), startPage = SettingsPage.TimeLimits)
+        showRoute(appUsage = FakeAppUsage(granted = false), startPage = SettingsPage.TimeLimits)
 
         compose.onNodeWithText("Daily time limits").performClick()
         compose.onNodeWithText("Allow usage access?").assertIsDisplayed()

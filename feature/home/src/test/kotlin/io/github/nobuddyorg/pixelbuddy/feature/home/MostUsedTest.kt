@@ -1,10 +1,5 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
-import android.content.ComponentName
-import android.content.Intent
-import android.graphics.Rect
-import android.os.Bundle
-import android.os.UserHandle
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
@@ -22,15 +17,11 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcut
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcuts
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSource
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LaunchCounts
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.MostUsedApps
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
-import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotifications
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusBehavior
@@ -39,10 +30,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppNotifications
 import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -87,13 +77,28 @@ class MostUsedTest {
     // Monday 30 November 2026, 10:00 in UTC.
     private val clock = MutableClock(Instant.parse("2026-11-30T10:00:00Z"))
 
-    private val source = RecordingSource(listOf(maps, signal, spotify, secret, gone))
+    private val source = signalShortcutSource(listOf(maps, signal, spotify, secret, gone))
 
     private val mostUsed by lazy {
         MostUsedApps.create(File(folder.root, MostUsedApps.FILE_NAME), TestIo + storeJob)
     }
 
-    private val notifications = FakeNotifications()
+    /** One notification of Signal's, "Ada". */
+    private val notifications =
+        FakeAppNotifications(
+            notifications =
+                listOf(
+                    AppNotification(
+                        key = "signal/ada",
+                        packageName = signal.component.packageName,
+                        user = signal.user,
+                        title = "Ada",
+                        text = "",
+                        postedAt = 0,
+                        clearable = true,
+                    ),
+                ),
+        )
 
     private fun showRoute(change: (Settings) -> Settings = { it }): SettingsRepository {
         val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
@@ -111,7 +116,7 @@ class MostUsedTest {
                 mostUsed = mostUsed,
             )
         }
-        compose.waitUntil { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
         return settings
     }
 
@@ -157,15 +162,15 @@ class MostUsedTest {
         compose.onNodeWithContentDescription("Signal").performClick()
         compose.onNodeWithContentDescription("Signal").performClick()
         compose.onNodeWithContentDescription("Maps").performClick()
-        compose.waitUntil { countsOf() == mapOf("Signal" to 2, "Maps" to 1) }
+        compose.assertWhenIdle { countsOf() == mapOf("Signal" to 2, "Maps" to 1) }
         // From the search too, typed.
         openSearch()
         compose.onNode(hasSetTextAction()).performTextInput("spot")
         compose.onNodeWithContentDescription("Spotify").performClick()
-        compose.waitUntil { countsOf()["Spotify"] == 1 }
+        compose.assertWhenIdle { countsOf()["Spotify"] == 1 }
 
         openSearch()
-        compose.waitUntil { searchRows() == listOf("Signal", "Maps", "Spotify") }
+        compose.assertWhenIdle { searchRows() == listOf("Signal", "Maps", "Spotify") }
         compose.onNodeWithText("MOST USED").assertIsDisplayed()
         assertEquals(listOf("Signal", "Signal", "Maps", "Spotify"), source.started)
     }
@@ -186,9 +191,9 @@ class MostUsedTest {
         }
 
         compose.onNodeWithContentDescription("Signal, paused for focus").performClick()
-        compose.waitUntil { ShadowToast.getTextOfLatestToast() == "Signal is paused until 11:00" }
+        compose.assertWhenIdle { ShadowToast.getTextOfLatestToast() == "Signal is paused until 11:00" }
         compose.onNodeWithContentDescription("Maps").performClick()
-        compose.waitUntil { compose.onAllNodesWithText("◄ Cancel").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("◄ Cancel").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("◄ Cancel").performClick()
         compose.waitForIdle()
         assertEquals(emptyList(), source.started)
@@ -198,7 +203,7 @@ class MostUsedTest {
         compose.mainClock.advanceTimeBy(5_500)
         compose.onNodeWithText("► Open Maps").performClick()
 
-        compose.waitUntil { countsOf() == mapOf("Maps" to 1) }
+        compose.assertWhenIdle { countsOf() == mapOf("Maps" to 1) }
         assertEquals(listOf("Maps"), source.started)
     }
 
@@ -207,19 +212,19 @@ class MostUsedTest {
         showRoute { it.copy(notifications = NotificationSettings(dots = true)) }
 
         compose.onNodeWithContentDescription("Signal, 1 notification").performTouchInput { longClick() }
-        compose.waitUntil { compose.onAllNodesWithText("New message").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("New message").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("New message").performClick()
-        compose.waitUntil { countsOf() == mapOf("Signal" to 1) }
+        compose.assertWhenIdle { countsOf() == mapOf("Signal" to 1) }
 
         compose.onNodeWithContentDescription("Signal, 1 notification").performTouchInput { longClick() }
-        compose.waitUntil { compose.onAllNodesWithText("Ada").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("Ada").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Ada").performClick()
-        compose.waitUntil { countsOf() == mapOf("Signal" to 2) }
+        compose.assertWhenIdle { countsOf() == mapOf("Signal" to 2) }
         assertEquals(listOf("signal/ada"), notifications.opened)
 
-        source.failing = true
+        source.startFailure = SecurityException("disabled")
         compose.onNodeWithContentDescription("Maps").performClick()
-        compose.waitUntil { ShadowToast.getTextOfLatestToast() == "Couldn't open Maps" }
+        compose.assertWhenIdle { ShadowToast.getTextOfLatestToast() == "Couldn't open Maps" }
         compose.waitForIdle()
         assertEquals(mapOf("Signal" to 2), countsOf())
     }
@@ -239,10 +244,10 @@ class MostUsedTest {
         }
 
         openSearch()
-        compose.waitUntil { searchRows() == listOf("Maps") }
+        compose.assertWhenIdle { searchRows() == listOf("Maps") }
         // Typed, the hidden app is found as always.
         compose.onNode(hasSetTextAction()).performTextInput("sec")
-        compose.waitUntil { searchRows() == listOf("Secret") }
+        compose.assertWhenIdle { searchRows() == listOf("Secret") }
     }
 
     @Test
@@ -260,7 +265,7 @@ class MostUsedTest {
         }
 
         openSearch()
-        compose.waitUntil { searchRows() == listOf("Signal", "Maps") }
+        compose.assertWhenIdle { searchRows() == listOf("Signal", "Maps") }
         compose.onNodeWithContentDescription("Signal, paused for focus").assertIsDisplayed()
     }
 
@@ -269,12 +274,12 @@ class MostUsedTest {
         counted(gone, maps)
         showRoute()
         openSearch()
-        compose.waitUntil { searchRows() == listOf("Gone", "Maps") }
+        compose.assertWhenIdle { searchRows() == listOf("Gone", "Maps") }
 
-        source.uninstall(gone)
+        source.remove(gone)
 
-        compose.waitUntil { searchRows() == listOf("Maps") }
-        compose.waitUntil { counts().apps.map { it.app } == listOf(maps.key) }
+        compose.assertWhenIdle { searchRows() == listOf("Maps") }
+        compose.assertWhenIdle { counts().apps.map { it.app } == listOf(maps.key) }
     }
 
     @Test
@@ -284,97 +289,13 @@ class MostUsedTest {
 
         compose.onNodeWithContentDescription("Signal").performClick()
         openSearch()
-        compose.waitUntil { searchRows() == listOf("Gone", "Maps", "Secret", "Signal", "Spotify") }
+        compose.assertWhenIdle { searchRows() == listOf("Gone", "Maps", "Secret", "Signal", "Spotify") }
         compose.onNodeWithText("MOST USED").assertDoesNotExist()
         compose.waitForIdle()
         assertEquals(mapOf("Maps" to 1), countsOf())
 
         // Back on: what was counted shows again (the app deletes it when turned off, see MostUsedApps).
         runBlocking { settings.update { it.copy(gestures = Gestures()) } }
-        compose.waitUntil { searchRows() == listOf("Maps") }
-    }
-
-    /** Records the apps and shortcuts started; Signal has a shortcut. Apps can be uninstalled. */
-    private class RecordingSource(
-        var apps: List<LauncherApp>,
-    ) : AppSource {
-        val started = mutableListOf<String>()
-        val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
-        private val removed = mutableSetOf<AppKey>()
-        var failing = false
-
-        fun uninstall(app: LauncherApp) {
-            apps = apps - app
-            removed += app.key
-            changes.tryEmit(Unit)
-        }
-
-        override fun loadApps() = apps
-
-        override fun changes() = changes
-
-        override fun start(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-            options: Bundle?,
-        ) {
-            if (failing) throw SecurityException("disabled")
-            started += apps.single { it.component == component }.label
-        }
-
-        override fun showDetails(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-        ) = Unit
-
-        override fun uninstall(
-            packageName: String,
-            user: UserHandle,
-        ) = Unit
-
-        override fun isRemoved(key: AppKey) = key in removed
-
-        override fun shortcuts(app: LauncherApp): AppShortcuts =
-            if (app.label == "Signal") {
-                AppShortcuts.Available(listOf(AppShortcut(app, "new", "New message")))
-            } else {
-                AppShortcuts.Available(emptyList())
-            }
-
-        override fun startShortcut(
-            shortcut: AppShortcut,
-            sourceBounds: Rect?,
-        ) = Unit
-    }
-
-    /** One notification of Signal's, "Ada". */
-    private inner class FakeNotifications : AppNotifications {
-        val opened = mutableListOf<String>()
-        override val connected = MutableStateFlow(true)
-        override val active =
-            MutableStateFlow(
-                listOf(
-                    AppNotification(
-                        key = "signal/ada",
-                        packageName = signal.component.packageName,
-                        user = signal.user,
-                        title = "Ada",
-                        text = "",
-                        postedAt = 0,
-                        clearable = true,
-                    ),
-                ),
-            )
-
-        override fun open(key: String): Boolean {
-            opened += key
-            return true
-        }
-
-        override fun dismiss(key: String) = Unit
-
-        override fun settingsIntent() = Intent()
+        compose.assertWhenIdle { searchRows() == listOf("Maps") }
     }
 }

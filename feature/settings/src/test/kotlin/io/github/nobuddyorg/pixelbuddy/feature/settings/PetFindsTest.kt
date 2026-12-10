@@ -1,6 +1,5 @@
 package io.github.nobuddyorg.pixelbuddy.feature.settings
 
-import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -18,11 +17,11 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WorldSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.AppUsage
-import io.github.nobuddyorg.pixelbuddy.core.data.usage.PhoneUse
 import io.github.nobuddyorg.pixelbuddy.core.data.world.FindKind
 import io.github.nobuddyorg.pixelbuddy.core.data.world.PetFinds
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.FindLook
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppUsage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,9 +33,6 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
-import java.time.Duration
-import java.time.Instant
-import java.time.ZoneId
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -69,27 +65,9 @@ class PetFindsTest {
         return PetFinds.create(File(folder.root, PetFinds.FILE_NAME), Dispatchers.IO + storeJob)
     }
 
-    /** The usage access as Android has it: allowed. */
-    private object Usage : AppUsage {
-        override fun hasAccess() = true
-
-        override suspend fun usageToday(
-            packages: Set<String>,
-            now: Instant,
-            zone: ZoneId,
-        ): Map<String, Duration> = emptyMap()
-
-        override suspend fun phoneUse(
-            from: Instant,
-            now: Instant,
-        ): PhoneUse? = null
-
-        override fun settingsIntent() = Intent()
-    }
-
     private fun showRoute(
         petFinds: PetFinds,
-        usage: AppUsage? = Usage,
+        usage: AppUsage? = FakeAppUsage(),
     ) = compose.setContent {
         PixelBuddyTheme {
             SettingsRoute(

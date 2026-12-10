@@ -2,8 +2,6 @@ package io.github.nobuddyorg.pixelbuddy.feature.settings
 
 import android.app.Activity
 import android.app.Application
-import android.content.ComponentName
-import android.content.Intent
 import android.os.Process
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
@@ -19,11 +17,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReportStore
 import io.github.nobuddyorg.pixelbuddy.core.data.home.HomeAppAccess
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeHomeAppAccess
 import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
 import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Dispatchers
@@ -53,22 +50,9 @@ class HomeAppSettingsTest {
 
     private val resources get() = ApplicationProvider.getApplicationContext<Application>().resources
 
-    private class FakeHomeApp(
-        var isHome: Boolean = false,
-    ) : HomeAppAccess {
-        val dialog = Intent("test.REQUEST_HOME_ROLE")
-        val settings = Intent("test.DEFAULT_APPS_SETTINGS")
-
-        override fun isDefault() = isHome
-
-        override fun requestIntents() = listOf(dialog, settings)
-
-        override fun changeIntents() = listOf(settings)
-    }
-
     private val settings = MutableStateFlow(Settings())
 
-    private fun showRoute(homeApp: HomeAppAccess? = FakeHomeApp()) =
+    private fun showRoute(homeApp: HomeAppAccess? = FakeHomeAppAccess()) =
         compose.setContent {
             SettingsRoute(
                 store = CrashReportStore(folder.root),
@@ -88,7 +72,7 @@ class HomeAppSettingsTest {
 
     @Test
     fun `while PixelBuddy isn't the home app, the main page offers it first and asks Android`() {
-        val homeApp = FakeHomeApp()
+        val homeApp = FakeHomeAppAccess()
         showRoute(homeApp)
 
         compose.onNodeWithText("The Home button still opens another app").assertIsDisplayed()
@@ -99,7 +83,7 @@ class HomeAppSettingsTest {
 
     @Test
     fun `back from the dialog without the role, the next tap opens Android's settings`() {
-        val homeApp = FakeHomeApp()
+        val homeApp = FakeHomeAppAccess()
         showRoute(homeApp)
         compose.onNodeWithText(row).performClick()
         activity.receiveResult(activity.nextStartedActivityForResult.intent, Activity.RESULT_CANCELED, null)
@@ -111,7 +95,7 @@ class HomeAppSettingsTest {
 
     @Test
     fun `back from the dialog as the home app, the row is gone`() {
-        val homeApp = FakeHomeApp()
+        val homeApp = FakeHomeAppAccess()
         showRoute(homeApp)
         compose.onNodeWithText(row).performClick()
 
@@ -123,7 +107,7 @@ class HomeAppSettingsTest {
 
     @Test
     fun `back from Android's settings as the home app, the row is gone`() {
-        val homeApp = FakeHomeApp()
+        val homeApp = FakeHomeAppAccess()
         showRoute(homeApp)
         assertTrue(offered())
 
@@ -137,7 +121,7 @@ class HomeAppSettingsTest {
 
     @Test
     fun `as the home app there is no such row`() {
-        showRoute(FakeHomeApp(isHome = true))
+        showRoute(FakeHomeAppAccess(isHome = true))
 
         compose.onNodeWithText("Colours & effects").assertIsDisplayed()
         assertFalse(offered())
@@ -145,7 +129,7 @@ class HomeAppSettingsTest {
 
     @Test
     fun `as the home app the main page offers another one, through Android's choice (#276)`() {
-        val homeApp = FakeHomeApp(isHome = true)
+        val homeApp = FakeHomeAppAccess(isHome = true)
         showRoute(homeApp)
 
         compose.onNodeWithText("Use another home app").performScrollTo().performClick()
@@ -168,7 +152,7 @@ class HomeAppSettingsTest {
 
     @Test
     fun `the search finds it by its words, and a tap there asks Android`() {
-        val homeApp = FakeHomeApp()
+        val homeApp = FakeHomeAppAccess()
         showRoute(homeApp)
 
         compose.onNode(hasSetTextAction()).performTextInput("launcher")
@@ -180,7 +164,7 @@ class HomeAppSettingsTest {
 
     @Test
     fun `in the setup too, once the dialog came back without the role, the next tap opens Android's settings`() {
-        val homeApp = FakeHomeApp()
+        val homeApp = FakeHomeAppAccess()
         compose.setContent { SetupRoute(settings = settings, onUpdate = {}, homeApp = homeApp) }
         compose.onNodeWithText("► Make PixelBuddy the home app").performClick()
         assertEquals(homeApp.dialog, activity.nextStartedActivityForResult.intent)

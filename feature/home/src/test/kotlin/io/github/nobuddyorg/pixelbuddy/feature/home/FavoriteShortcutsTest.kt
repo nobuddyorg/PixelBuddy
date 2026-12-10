@@ -1,9 +1,5 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
-import android.content.ComponentName
-import android.graphics.Rect
-import android.os.Bundle
-import android.os.UserHandle
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -19,24 +15,21 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcuts
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSource
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteRef
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeFavorite
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppSource
 import io.github.nobuddyorg.pixelbuddy.core.testing.S24
 import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
 import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -176,7 +169,7 @@ class FavoriteShortcutsTest {
         show(mixed + HomeFavorite.App(signal), shortcuts = AppShortcuts.Available(listOf(anna, ben)))
 
         openMenu("Signal")
-        compose.waitUntil { compose.onAllNodesWithText("Chat with Ben").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("Chat with Ben").fetchSemanticsNodes().isNotEmpty() }
         // Anna is one already.
         compose.onNodeWithContentDescription("Add Chat with Anna to favorites").assertDoesNotExist()
         compose.onNodeWithContentDescription("Add Chat with Ben to favorites").performClick()
@@ -208,7 +201,7 @@ class FavoriteShortcutsTest {
     @After
     fun closeSettings() = storeJob.cancel()
 
-    private val source = Source(listOf(signal, maps))
+    private val source = FakeAppSource(listOf(signal, maps))
 
     private fun showRoute(vararg shortcuts: FavoriteShortcut): SettingsRepository {
         val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
@@ -218,7 +211,7 @@ class FavoriteShortcutsTest {
         }
         val repository = AppRepository(source, settings, dispatcher = TestIo)
         compose.setContent { HomeRoute(repository, settings, icons, onOpenSettings = {}) }
-        compose.waitUntil { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
         return settings
     }
 
@@ -230,77 +223,33 @@ class FavoriteShortcutsTest {
         val annaRef = FavoriteRef.Shortcut(signal.key, "anna")
 
         compose.onNodeWithContentDescription("Chat with Anna, shortcut of Signal").performClick()
-        compose.waitUntil { source.calls.isNotEmpty() }
-        assertEquals(listOf("start anna"), source.calls)
+        compose.assertWhenIdle { source.calls.isNotEmpty() }
+        assertEquals(listOf("shortcut anna"), source.calls)
 
         openMenu("Chat with Anna, shortcut of Signal")
         compose.onNodeWithText("► Move up").performClick()
-        compose.waitUntil { order(settings).first() == annaRef }
+        compose.assertWhenIdle { order(settings).first() == annaRef }
 
         openMenu("Chat with Anna, shortcut of Signal")
         compose.onNodeWithText("► Remove from home").performClick()
-        compose.waitUntil { order(settings) == listOf(FavoriteRef.App(maps.key)) }
-        assertEquals(listOf("start anna", "unpin anna"), source.calls)
+        compose.assertWhenIdle { order(settings) == listOf(FavoriteRef.App(maps.key)) }
+        assertEquals(listOf("shortcut anna", "unpin anna"), source.calls)
     }
 
     @Test
     fun `taken off the favorites it stays pinned, and comes back from its app's menu`() {
         val settings = showRoute(FavoriteShortcut(signal.key, "anna", "Chat with Anna"))
-        source.shortcuts = AppShortcuts.Available(listOf(anna))
+        source.shortcuts = { AppShortcuts.Available(listOf(anna)) }
 
         openMenu("Chat with Anna, shortcut of Signal")
         compose.onNodeWithText("► Remove from favorites").performClick()
-        compose.waitUntil { order(settings) == listOf(FavoriteRef.App(maps.key)) }
+        compose.assertWhenIdle { order(settings) == listOf(FavoriteRef.App(maps.key)) }
         assertEquals(emptyList(), source.calls)
 
         compose.onNodeWithText("▲ SEARCH").performClick()
-        compose.waitUntil { compose.onAllNodesWithContentDescription("Signal").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithContentDescription("Signal").fetchSemanticsNodes().isNotEmpty() }
         openMenu("Signal")
         compose.onNodeWithContentDescription("Add Chat with Anna to favorites").performClick()
-        compose.waitUntil { order(settings).last() == FavoriteRef.Shortcut(signal.key, "anna") }
-    }
-
-    private class Source(
-        private val apps: List<LauncherApp>,
-    ) : AppSource {
-        val calls = mutableListOf<String>()
-        var shortcuts: AppShortcuts = AppShortcuts.None
-
-        override fun loadApps() = apps
-
-        override fun changes() = emptyFlow<Unit>()
-
-        override fun start(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-            options: Bundle?,
-        ) = Unit
-
-        override fun showDetails(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-        ) = Unit
-
-        override fun uninstall(
-            packageName: String,
-            user: UserHandle,
-        ) = Unit
-
-        override fun isRemoved(key: AppKey) = false
-
-        override fun shortcuts(app: LauncherApp) = shortcuts
-
-        override fun startShortcut(
-            shortcut: AppShortcut,
-            sourceBounds: Rect?,
-        ) {
-            calls += "start ${shortcut.id}"
-        }
-
-        override fun unpinShortcut(shortcut: AppShortcut) {
-            calls += "unpin ${shortcut.id}"
-        }
+        compose.assertWhenIdle { order(settings).last() == FavoriteRef.Shortcut(signal.key, "anna") }
     }
 }

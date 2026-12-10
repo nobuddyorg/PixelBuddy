@@ -1,9 +1,5 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
-import android.content.ComponentName
-import android.graphics.Rect
-import android.os.Bundle
-import android.os.UserHandle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,12 +42,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcut
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcuts
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSource
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeSlot
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.PlaceFix
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.PlaceSource
@@ -74,13 +65,13 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.LineSpace
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.headerLineSpace
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppSource
 import io.github.nobuddyorg.pixelbuddy.core.testing.TestLifecycle
 import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
 import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -200,7 +191,7 @@ class CartridgeTest {
         compose.onNodeWithContentDescription("Cartridge: Work").performClick()
         compose.onNode(hasPaneTitle("Cartridges")).assertIsDisplayed()
         Espresso.pressBack()
-        compose.waitUntil(5_000) { !pickerShows() }
+        compose.assertWhenIdle { !pickerShows() }
         compose.onNodeWithContentDescription("Cartridge: Work").performClick()
         compose.onNodeWithText("► Edit cartridges").performClick()
         assertEquals(1, edited)
@@ -349,7 +340,11 @@ class CartridgeTest {
         compose.setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides (lifecycle ?: LocalLifecycleOwner.current)) {
                 HomeRoute(
-                    AppRepository(TwoApps(), settings, dispatcher = TestIo),
+                    AppRepository(
+                        FakeAppSource(listOf(launcherApp("Maps"), launcherApp("Signal"))),
+                        settings,
+                        dispatcher = TestIo,
+                    ),
                     settings,
                     icons,
                     onOpenSettings = {},
@@ -361,7 +356,7 @@ class CartridgeTest {
                 )
             }
         }
-        compose.waitUntil { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
         return settings
     }
 
@@ -375,20 +370,20 @@ class CartridgeTest {
     fun `a cartridge from the slot changes the favorites on home, and ejecting brings them back`() {
         val settings = showRoute()
 
-        compose.waitUntil { shows("No cartridge") }
+        compose.assertWhenIdle { shows("No cartridge") }
         assertEquals(true, shows("Maps"))
         compose.onNodeWithContentDescription("No cartridge").performClick()
         compose.onNodeWithText("► Work").performClick()
 
-        compose.waitUntil { shows("Cartridge: Work") }
-        compose.waitUntil { shows("Signal") && !shows("Maps") }
+        compose.assertWhenIdle { shows("Cartridge: Work") }
+        compose.assertWhenIdle { shows("Signal") && !shows("Maps") }
         assertEquals(listOf(signal.key), runBlocking { settings.settings.first().favorites })
 
         compose.onNodeWithContentDescription("Cartridge: Work").performClick()
         compose.onNodeWithText("► Work · in").assertIsDisplayed()
         compose.onNodeWithText("► Eject").performClick()
 
-        compose.waitUntil { shows("No cartridge") && shows("Maps") }
+        compose.assertWhenIdle { shows("No cartridge") && shows("Maps") }
         assertEquals(listOf(maps.key), runBlocking { settings.settings.first().favorites })
     }
 
@@ -412,7 +407,7 @@ class CartridgeTest {
     fun `a long press and Edit cartridges open the cartridges' settings, Home closes the list`() {
         val opened = mutableListOf<HomeSettingsPage>()
         showRoute(onSettingsAt = { opened += it })
-        compose.waitUntil { shows("No cartridge") }
+        compose.assertWhenIdle { shows("No cartridge") }
 
         compose.onNodeWithContentDescription("No cartridge").performTouchInput { longClick() }
         compose.onNodeWithContentDescription("No cartridge").performClick()
@@ -422,7 +417,7 @@ class CartridgeTest {
         compose.onNodeWithContentDescription("No cartridge").performClick()
         compose.onNode(hasPaneTitle("Cartridges")).assertIsDisplayed()
         resetKey++
-        compose.waitUntil { !pickerShows() }
+        compose.assertWhenIdle { !pickerShows() }
     }
 
     @Test
@@ -431,7 +426,7 @@ class CartridgeTest {
             Cartridge("00000000000000c3", "Study", CartridgeContent(focus = FocusSettings(apps = setOf(signal.key))))
         val owner = TestLifecycle()
         val settings = showRoute(CartridgeSettings(list = listOf(work, study)), lifecycle = owner)
-        compose.waitUntil { shows("No cartridge") }
+        compose.assertWhenIdle { shows("No cartridge") }
 
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
         // In Settings: a focus on Maps for 25 minutes, then Study, whose focus on Signal waits for it to end.
@@ -443,7 +438,7 @@ class CartridgeTest {
         clock.instant = clock.instant.plusSeconds(30 * 60)
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
 
-        compose.waitUntil { stored(settings).focus.apps == setOf(signal.key) }
+        compose.assertWhenIdle { stored(settings).focus.apps == setOf(signal.key) }
         assertEquals(setOf("Focus"), stored(settings).cartridges.applied)
     }
 
@@ -458,17 +453,17 @@ class CartridgeTest {
                 wifi = wifi,
             )
 
-        compose.waitUntil { shows("Cartridge: Work") && shows("Signal") && !shows("Maps") }
+        compose.assertWhenIdle { shows("Cartridge: Work") && shows("Signal") && !shows("Maps") }
         assertEquals(CartridgeCause.Wifi, stored(settings).cartridges.cause)
 
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
-        compose.waitUntil { wifi.now.subscriptionCount.value == 0 }
+        compose.assertWhenIdle { wifi.now.subscriptionCount.value == 0 }
         // Left the office while home was away: home takes Work out as it shows again.
         wifi.now.value = WifiReading.NotConnected
         assertEquals(work.id, stored(settings).cartridges.loaded)
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
 
-        compose.waitUntil { shows("No cartridge") && shows("Maps") }
+        compose.assertWhenIdle { shows("No cartridge") && shows("Maps") }
         assertEquals(null, stored(settings).cartridges.loaded)
     }
 
@@ -484,7 +479,7 @@ class CartridgeTest {
                 places = here,
             )
 
-        compose.waitUntil { shows("Cartridge: Work") && shows("Signal") && !shows("Maps") }
+        compose.assertWhenIdle { shows("Cartridge: Work") && shows("Signal") && !shows("Maps") }
         assertEquals(CartridgeCause.Place, stored(settings).cartridges.cause)
 
         // Left while home was away: Work comes out as home shows again.
@@ -492,7 +487,7 @@ class CartridgeTest {
         here.at = GeoPoint(52.53, 13.405)
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
 
-        compose.waitUntil { shows("No cartridge") && shows("Maps") }
+        compose.assertWhenIdle { shows("No cartridge") && shows("Maps") }
         assertEquals(null, stored(settings).cartridges.loaded)
     }
 
@@ -516,40 +511,6 @@ class CartridgeTest {
         val now = MutableStateFlow(first)
 
         override fun readings(): Flow<WifiReading> = now
-    }
-
-    /** Maps and Signal. */
-    private class TwoApps : AppSource {
-        override fun loadApps() = listOf(launcherApp("Maps"), launcherApp("Signal"))
-
-        override fun changes() = emptyFlow<Unit>()
-
-        override fun start(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-            options: Bundle?,
-        ) = Unit
-
-        override fun showDetails(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-        ) = Unit
-
-        override fun uninstall(
-            packageName: String,
-            user: UserHandle,
-        ) = Unit
-
-        override fun isRemoved(key: AppKey) = false
-
-        override fun shortcuts(app: LauncherApp): AppShortcuts = AppShortcuts.Available(emptyList())
-
-        override fun startShortcut(
-            shortcut: AppShortcut,
-            sourceBounds: Rect?,
-        ) = Unit
     }
 
     private companion object {

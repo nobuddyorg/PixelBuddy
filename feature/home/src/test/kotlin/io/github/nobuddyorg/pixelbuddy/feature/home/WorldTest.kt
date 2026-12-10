@@ -1,11 +1,6 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
-import android.content.ComponentName
-import android.content.Intent
-import android.graphics.Rect
-import android.os.Bundle
 import android.os.Looper
-import android.os.UserHandle
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -34,16 +29,13 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSource
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WorldSettings
-import io.github.nobuddyorg.pixelbuddy.core.data.usage.AppUsage
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.PhoneUse
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.UseSpan
 import io.github.nobuddyorg.pixelbuddy.core.data.world.CalmWorld
@@ -60,10 +52,11 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyHabit
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyTime
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyWeather
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppSource
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppUsage
 import io.github.nobuddyorg.pixelbuddy.core.testing.TestLifecycle
 import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -203,60 +196,6 @@ class WorldTest {
 
     // On home, with the stored settings.
 
-    /** The usage access as Android has it, and the use it gives; counts the reads of the phone's use. */
-    private class FakeUsage(
-        var use: PhoneUse?,
-        var granted: Boolean = true,
-        private val used: Map<String, Duration> = emptyMap(),
-    ) : AppUsage {
-        var reads = 0
-
-        override fun hasAccess() = granted
-
-        override suspend fun usageToday(
-            packages: Set<String>,
-            now: Instant,
-            zone: ZoneId,
-        ): Map<String, Duration>? = if (granted) used.filterKeys { it in packages } else null
-
-        override suspend fun phoneUse(
-            from: Instant,
-            now: Instant,
-        ): PhoneUse? {
-            reads++
-            return use.takeIf { granted }
-        }
-
-        override fun settingsIntent() = Intent()
-    }
-
-    /** Maps and Signal, which start without a word. */
-    private object Apps : AppSource {
-        override fun loadApps() = listOf(launcherApp("Maps"), launcherApp("Signal"))
-
-        override fun changes() = emptyFlow<Unit>()
-
-        override fun start(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-            options: Bundle?,
-        ) = Unit
-
-        override fun showDetails(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-        ) = Unit
-
-        override fun uninstall(
-            packageName: String,
-            user: UserHandle,
-        ) = Unit
-
-        override fun isRemoved(key: AppKey) = false
-    }
-
     /** Changes when Home is pressed. */
     private var resetKey by mutableIntStateOf(0)
 
@@ -271,7 +210,7 @@ class WorldTest {
 
     private fun showRoute(
         world: WorldSettings,
-        usage: FakeUsage,
+        usage: FakeAppUsage,
         lifecycle: LifecycleOwner? = null,
         /** Signal with a pause before opening (#98), opened with a swipe to the left (#96). */
         pause: Boolean = false,
@@ -312,7 +251,11 @@ class WorldTest {
             CompositionLocalProvider(LocalLifecycleOwner provides (lifecycle ?: LocalLifecycleOwner.current)) {
                 PixelBuddyTheme(PixelBuddyStyle(movingSky = sky)) {
                     HomeRoute(
-                        AppRepository(Apps, settings, dispatcher = TestIo),
+                        AppRepository(
+                            FakeAppSource(listOf(launcherApp("Maps"), launcherApp("Signal"))),
+                            settings,
+                            dispatcher = TestIo,
+                        ),
                         settings,
                         icons,
                         onOpenSettings = {},
@@ -326,7 +269,7 @@ class WorldTest {
                 }
             }
         }
-        compose.waitUntil { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
         return settings
     }
 
@@ -345,59 +288,59 @@ class WorldTest {
 
     @Test
     fun `home reads nothing until the sky reacts to the day, nor while the world is off`() {
-        val usage = FakeUsage(lately(25))
+        val usage = FakeAppUsage(use = lately(25))
         val settings = showRoute(WorldSettings(), usage)
         passMinutes(10)
-        assertEquals(0, usage.reads)
+        assertEquals(0, usage.phoneReads)
 
         runBlocking { settings.update { it.copy(world = WorldSettings(enabled = false, habits = true)) } }
         passMinutes(10)
-        assertEquals(0, usage.reads)
+        assertEquals(0, usage.phoneReads)
 
         runBlocking { settings.update { it.copy(world = reacting) } }
-        compose.waitUntil { usage.reads == 1 }
+        compose.assertWhenIdle { usage.phoneReads == 1 }
     }
 
     @Test
     fun `home reads when it shows and every five minutes while it stays, never while it is hidden`() {
-        val usage = FakeUsage(lately(0))
+        val usage = FakeAppUsage(use = lately(0))
         val owner = TestLifecycle()
         showRoute(reacting, usage, owner)
-        compose.waitUntil { usage.reads == 1 }
+        compose.assertWhenIdle { usage.phoneReads == 1 }
 
         passMinutes(5)
-        compose.waitUntil { usage.reads == 2 }
+        compose.assertWhenIdle { usage.phoneReads == 2 }
 
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
         passMinutes(30)
-        assertEquals(2, usage.reads)
+        assertEquals(2, usage.phoneReads)
 
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
-        compose.waitUntil { usage.reads == 3 }
+        compose.assertWhenIdle { usage.phoneReads == 3 }
     }
 
     @Test
     fun `with the week in skies on, each read counts once for today's small sky, and none while it is off`() {
         val week = SkyWeek.create(File(folder.root, SkyWeek.FILE_NAME), TestIo + storeJob)
         val days = { runBlocking { week.days.first() }.days }
-        val usage = FakeUsage(lately(25))
+        val usage = FakeAppUsage(use = lately(25))
         val owner = TestLifecycle()
         val settings = showRoute(reacting, usage, owner, skyWeek = week)
-        compose.waitUntil { usage.reads == 1 }
+        compose.assertWhenIdle { usage.phoneReads == 1 }
         compose.waitForIdle()
         assertEquals(emptyList(), days())
 
         // Turned on, the read on screen counts at once: an overcast half hour.
         runBlocking { settings.update { it.copy(world = reacting.copy(week = true)) } }
-        compose.waitUntil { days().isNotEmpty() }
+        compose.assertWhenIdle { days().isNotEmpty() }
         assertEquals(listOf(SkyDayReads("2026-11-30", listOf(0, 0, 0, 1))), days())
 
         // Each new read counts once; showing home again reads anew.
         usage.use = lately(0)
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
-        compose.waitUntil { usage.reads == 2 }
-        compose.waitUntil { days().single().reads.sum() == 2 }
+        compose.assertWhenIdle { usage.phoneReads == 2 }
+        compose.assertWhenIdle { days().single().reads.sum() == 2 }
         assertEquals(listOf(1, 0, 0, 1), days().single().reads)
         assertEquals(DaySky(LocalDate.of(2026, 11, 30), clouds = 0, starry = false), days().single().sky)
 
@@ -405,23 +348,23 @@ class WorldTest {
         runBlocking { settings.update { it.copy(world = reacting) } }
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
-        compose.waitUntil { usage.reads == 3 }
+        compose.assertWhenIdle { usage.phoneReads == 3 }
         compose.waitForIdle()
         assertEquals(2, days().single().reads.sum())
     }
 
     @Test
     fun `a busy half hour clouds the sky on home, and it clears once the phone was put down`() {
-        val usage = FakeUsage(lately(25))
+        val usage = FakeAppUsage(use = lately(25))
         val owner = TestLifecycle()
         showRoute(reacting, usage, owner)
-        compose.waitUntil { usage.reads == 1 }
+        compose.assertWhenIdle { usage.phoneReads == 1 }
         val busy = upperSky()
 
         usage.use = lately(0)
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
-        compose.waitUntil { usage.reads == 2 }
+        compose.assertWhenIdle { usage.phoneReads == 2 }
         val calm = upperSky()
 
         assertNotEquals(busy, calm)
@@ -429,55 +372,55 @@ class WorldTest {
         usage.granted = false
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
-        compose.waitUntil { usage.reads == 3 }
+        compose.assertWhenIdle { usage.phoneReads == 3 }
         assertEquals(calm, upperSky())
     }
 
     @Test
     fun `a limit that is near brings a storm, which passes when the limits are off`() {
         // Signal has 5 of its 30 minutes left.
-        val usage = FakeUsage(lately(0), used = mapOf("pkg.signal" to Duration.ofMinutes(25)))
+        val usage = FakeAppUsage(use = lately(0), used = mapOf("pkg.signal" to Duration.ofMinutes(25)))
         val settings = showRoute(reacting, usage, limit = true)
         runBlocking { settings.update { it.copy(timeLimits = it.timeLimits.copy(enabled = false)) } }
-        compose.waitUntil { usage.reads >= 1 }
+        compose.assertWhenIdle { usage.phoneReads >= 1 }
         val calm = upperSky()
 
         runBlocking { settings.update { it.copy(timeLimits = it.timeLimits.copy(enabled = true)) } }
-        compose.waitUntil { upperSky() != calm }
+        compose.assertWhenIdle { upperSky() != calm }
 
         runBlocking { settings.update { it.copy(timeLimits = it.timeLimits.copy(enabled = false)) } }
-        compose.waitUntil { upperSky() == calm }
+        compose.assertWhenIdle { upperSky() == calm }
     }
 
     @Test
     fun `an app let go at the pause clears the sky a little`() {
-        val usage = FakeUsage(lately(25))
+        val usage = FakeAppUsage(use = lately(25))
         showRoute(reacting, usage, pause = true)
-        compose.waitUntil { usage.reads == 1 }
+        compose.assertWhenIdle { usage.phoneReads == 1 }
         val busy = upperSky()
 
         compose.onRoot().performTouchInput { swipeLeft(startX = width * 0.7f, endX = width * 0.2f) }
-        compose.waitUntil { compose.onAllNodesWithText("Take a breath.").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("Take a breath.").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("◄ Cancel").performClick()
 
-        compose.waitUntil { compose.onAllNodesWithText("Take a breath.").fetchSemanticsNodes().isEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("Take a breath.").fetchSemanticsNodes().isEmpty() }
         assertNotEquals(busy, upperSky())
     }
 
     @Test
     fun `leaving home while the pause shows isn't letting the app go`() {
-        val usage = FakeUsage(lately(25))
+        val usage = FakeAppUsage(use = lately(25))
         val owner = TestLifecycle()
         showRoute(reacting, usage, owner, pause = true)
-        compose.waitUntil { usage.reads == 1 }
+        compose.assertWhenIdle { usage.phoneReads == 1 }
         val busy = upperSky()
 
         compose.onRoot().performTouchInput { swipeLeft(startX = width * 0.7f, endX = width * 0.2f) }
-        compose.waitUntil { compose.onAllNodesWithText("Take a breath.").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("Take a breath.").fetchSemanticsNodes().isNotEmpty() }
         // E.g. the screen goes off, then on again.
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
-        compose.waitUntil { usage.reads == 2 }
+        compose.assertWhenIdle { usage.phoneReads == 2 }
 
         compose.onNodeWithText("Take a breath.").assertDoesNotExist()
         assertEquals(busy, upperSky())
@@ -491,40 +434,40 @@ class WorldTest {
 
     @Test
     fun `the pet shows once it is turned on, and the pixel world's one switch hides it`() {
-        val settings = showRoute(WorldSettings(), FakeUsage(null))
+        val settings = showRoute(WorldSettings(), FakeAppUsage(use = null))
         assertEquals(0, petShown.size)
 
         runBlocking { settings.update { it.copy(pet = PetSettings(enabled = true)) } }
-        compose.waitUntil { petShown.size == 1 }
+        compose.assertWhenIdle { petShown.size == 1 }
 
         runBlocking { settings.update { it.copy(world = WorldSettings(enabled = false)) } }
-        compose.waitUntil { petShown.isEmpty() }
+        compose.assertWhenIdle { petShown.isEmpty() }
         // Its own switch stays on, for when the world comes back.
         runBlocking { settings.update { it.copy(world = WorldSettings()) } }
-        compose.waitUntil { petShown.size == 1 }
+        compose.assertWhenIdle { petShown.size == 1 }
     }
 
     @Test
     fun `the pet sleeps after a calm half hour and is lively after a busy one, like the sky`() {
-        val usage = FakeUsage(lately(0))
+        val usage = FakeAppUsage(use = lately(0))
         val owner = TestLifecycle()
         showRoute(reacting, usage, owner, pet = PetSettings(enabled = true))
-        compose.waitUntil { usage.reads == 1 }
-        compose.waitUntil { petShown.size == 1 }
+        compose.assertWhenIdle { usage.phoneReads == 1 }
+        compose.assertWhenIdle { petShown.size == 1 }
         // By day, at three in the afternoon: asleep only because the phone was put down.
         assertEquals("Sleeping", petMood())
 
         usage.use = lately(25)
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
-        compose.waitUntil { usage.reads == 2 }
-        compose.waitUntil { petMood() == "Wide awake" }
+        compose.assertWhenIdle { usage.phoneReads == 2 }
+        compose.assertWhenIdle { petMood() == "Wide awake" }
 
         // Without the usage access it follows its own day again.
         usage.granted = false
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
-        compose.waitUntil { usage.reads == 3 }
+        compose.assertWhenIdle { usage.phoneReads == 3 }
         assertEquals("Wide awake", petMood())
     }
 
@@ -544,10 +487,10 @@ class WorldTest {
         val finds = PetFinds.create(File(folder.root, PetFinds.FILE_NAME), TestIo + storeJob)
         val stored = { runBlocking { finds.finds.first() } }
         val (start, end) = Finds.nightBefore(LocalDate.of(2026, 12, 1), ZoneOffset.UTC)
-        val usage = FakeUsage(PhoneUse(start, end))
+        val usage = FakeAppUsage(use = PhoneUse(start, end))
         showRoute(reacting, usage, pet = PetSettings(enabled = true, finds = true), petFinds = finds)
 
-        compose.waitUntil { findShown.isNotEmpty() }
+        compose.assertWhenIdle { findShown.isNotEmpty() }
         val found = assertNotNull(stored().waitingKind)
         assertFalse(found.rare)
         assertEquals("2026-12-01", stored().decided)
@@ -556,7 +499,7 @@ class WorldTest {
         val label = pick.fetchSemanticsNode().config[SemanticsActions.OnClick].label
         assertEquals("pick up", label)
         pick.performClick()
-        compose.waitUntil { findShown.isEmpty() }
+        compose.assertWhenIdle { findShown.isEmpty() }
         assertEquals(listOf(found), stored().shelf)
         // Looked at once this morning: nothing more today.
         assertNull(stored().waiting)
@@ -569,11 +512,11 @@ class WorldTest {
         val (start, end) = Finds.nightBefore(LocalDate.of(2026, 12, 1), ZoneOffset.UTC)
         showRoute(
             WorldSettings(),
-            FakeUsage(PhoneUse(start, end)),
+            FakeAppUsage(use = PhoneUse(start, end)),
             pet = PetSettings(enabled = true, finds = true),
             petFinds = finds,
         )
-        compose.waitUntil { petShown.size == 1 }
+        compose.assertWhenIdle { petShown.size == 1 }
         compose.waitForIdle()
 
         assertEquals(0, findShown.size)
@@ -607,42 +550,42 @@ class WorldTest {
 
     @Test
     fun `a tap on the sky shows Your day only once chosen, with the numbers of the last read`() {
-        val usage = FakeUsage(busyDay)
+        val usage = FakeAppUsage(use = busyDay)
         val settings = showRoute(reacting, usage)
-        compose.waitUntil { usage.reads == 1 }
+        compose.assertWhenIdle { usage.phoneReads == 1 }
 
         tapSky()
         compose.waitForIdle()
         assertFalse(dayShows())
 
         runBlocking { settings.update { it.copy(world = details) } }
-        compose.waitUntil { offersDay() }
+        compose.assertWhenIdle { offersDay() }
         tapSky()
-        compose.waitUntil { dayShows() }
+        compose.assertWhenIdle { dayShows() }
         compose.onNodeWithText("A busy half hour. The sky clears when the phone rests.").assertIsDisplayed()
         compose
             .onNodeWithText("In apps today: 25 min\nIn the last hour: 25 min\nUnlocks today: 3\nYour daily goal: 2 h")
             .assertIsDisplayed()
         // Nothing more was read for it.
-        assertEquals(1, usage.reads)
+        assertEquals(1, usage.phoneReads)
 
         compose.onNodeWithText("► Close").performClick()
-        compose.waitUntil { !dayShows() }
+        compose.assertWhenIdle { !dayShows() }
         // Home ends it, like any other view.
         tapSky()
-        compose.waitUntil { dayShows() }
+        compose.assertWhenIdle { dayShows() }
         resetKey++
-        compose.waitUntil { !dayShows() }
+        compose.assertWhenIdle { !dayShows() }
         tapSky()
-        compose.waitUntil { dayShows() }
+        compose.assertWhenIdle { dayShows() }
         compose.onNodeWithText("► Settings").performClick()
-        compose.waitUntil { !dayShows() }
+        compose.assertWhenIdle { !dayShows() }
         assertEquals(listOf(HomeSettingsPage.World), settingsPages)
     }
 
     @Test
     fun `no Your day while the sky doesn't react, even if chosen`() {
-        val usage = FakeUsage(busyDay)
+        val usage = FakeAppUsage(use = busyDay)
         val settings = showRoute(WorldSettings(details = true), usage)
 
         tapSky()
@@ -659,16 +602,16 @@ class WorldTest {
         tapSky()
         compose.waitForIdle()
         assertFalse(dayShows())
-        assertEquals(0, usage.reads)
+        assertEquals(0, usage.phoneReads)
     }
 
     @Test
     fun `TalkBack opens Your day, which says when the usage access is missing`() {
-        val usage = FakeUsage(busyDay, granted = false)
+        val usage = FakeAppUsage(use = busyDay, granted = false)
         showRoute(details, usage)
-        compose.waitUntil { usage.reads == 1 }
+        compose.assertWhenIdle { usage.phoneReads == 1 }
 
-        compose.waitUntil { offersDay() }
+        compose.assertWhenIdle { offersDay() }
         val action =
             home
                 .fetchSemanticsNode()
@@ -676,23 +619,23 @@ class WorldTest {
                 .single { it.label == "Your day" }
         compose.runOnIdle { action.action() }
 
-        compose.waitUntil { dayShows() }
+        compose.assertWhenIdle { dayShows() }
         compose.onNodeWithText("Usage access is missing, so the sky can't see your day.").assertIsDisplayed()
         compose.onNodeWithText("In apps today", substring = true).assertDoesNotExist()
     }
 
     @Test
     fun `leaving home closes Your day`() {
-        val usage = FakeUsage(busyDay)
+        val usage = FakeAppUsage(use = busyDay)
         val owner = TestLifecycle()
         showRoute(details, usage, owner)
-        compose.waitUntil { usage.reads == 1 }
+        compose.assertWhenIdle { usage.phoneReads == 1 }
         tapSky()
-        compose.waitUntil { dayShows() }
+        compose.assertWhenIdle { dayShows() }
 
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
 
-        compose.waitUntil { !dayShows() }
+        compose.assertWhenIdle { !dayShows() }
     }
 
     /** The calm moving sky at night, its stars twinkling. */
@@ -719,11 +662,11 @@ class WorldTest {
     @Test
     fun `the moving sky holds still while Your day is open, and goes on after it`() {
         sky = movingNight
-        val usage = FakeUsage(busyDay)
+        val usage = FakeAppUsage(use = busyDay)
         val owner = TestLifecycle()
         showRoute(details, usage, owner)
-        compose.waitUntil { usage.reads == 1 }
-        compose.waitUntil { offersDay() }
+        compose.assertWhenIdle { usage.phoneReads == 1 }
+        compose.assertWhenIdle { offersDay() }
         // The sky's frame loop runs on the test's clock only when it starts after this, as home shows again.
         compose.mainClock.autoAdvance = false
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
@@ -745,24 +688,24 @@ class WorldTest {
     fun `Your day says the stars are out only where the sky shows them`() {
         sky = movingNight
         // Six minutes in apps: a few clouds, and still a calm evening.
-        val usage = FakeUsage(lately(6))
+        val usage = FakeAppUsage(use = lately(6))
         showRoute(details, usage)
-        compose.waitUntil { usage.reads == 1 }
-        compose.waitUntil { offersDay() }
+        compose.assertWhenIdle { usage.phoneReads == 1 }
+        compose.assertWhenIdle { offersDay() }
         tapSky()
-        compose.waitUntil { dayShows() }
+        compose.assertWhenIdle { dayShows() }
         compose.onNodeWithText("Calm for three hours: the stars are out.").assertIsDisplayed()
 
         // Overcast weather hides the stars, so it says what the clouds say.
         sky = movingNight.copy(weather = SkyWeather.Cloudy)
-        compose.waitUntil { compose.onAllNodesWithText("A few light clouds.").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("A few light clouds.").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Calm for three hours: the stars are out.").assertDoesNotExist()
 
         // By day there are none either.
         compose.onNodeWithText("► Close").performClick()
         sky = movingNight.copy(time = SkyTime.Day)
         tapSky()
-        compose.waitUntil { dayShows() }
+        compose.assertWhenIdle { dayShows() }
         compose.onNodeWithText("A few light clouds.").assertIsDisplayed()
     }
 }

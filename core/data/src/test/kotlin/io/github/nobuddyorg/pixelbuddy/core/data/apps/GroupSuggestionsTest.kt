@@ -2,6 +2,7 @@ package io.github.nobuddyorg.pixelbuddy.core.data.apps
 
 import android.content.pm.ApplicationInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
@@ -14,7 +15,7 @@ class GroupSuggestionsTest {
     private fun categorized(
         label: String,
         category: AppCategory,
-    ) = app(label).copy(category = category)
+    ) = launcherApp(label).copy(category = category)
 
     private val chess = categorized("Chess", AppCategory.Games)
     private val sudoku = categorized("Sudoku", AppCategory.Games)
