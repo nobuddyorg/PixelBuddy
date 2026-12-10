@@ -59,9 +59,10 @@ The rules the code follows:
   `rememberSaveable`, and handles actions, and a Screen that gets state and emits actions
   (`SettingsScreen(page, state, onAction)`, `HomeScreen`). No ViewModel, no navigation library: pages are an enum
   (`SettingsPage`) and Back goes to a page's parent. Where a Route's state and actions for one area grow, they move
-  into a plain class the Route remembers (`HomeLauncher` for opening apps through the launch gate; `GroupEditing`,
-  `CartridgeEditing`, `AccessQuestion` and `CrashReports` in the settings): Compose state and one method per action,
-  changes of the settings handed out as `(Settings) -> Settings`, tested without Compose.
+  into a plain class the Route remembers (`HomeLauncher` for opening apps through the launch gate; in the settings
+  `GroupEditing`, `CartridgeEditing`, `CartridgeTagWriting`, `AccessQuestion`, `CrashReports`, `WeatherEditing`,
+  `CalendarAndContacts`, `BackgroundChoice`, `CoffeeSupport` and `AdvancedReset`): Compose state and one method per
+  action, changes of the settings handed out as `(Settings) -> Settings`, tested without Compose.
 - **Settings change in one place.** `SettingsRepository` reads and writes the whole settings file
   (read-modify-write of one typed `Settings`, versioned JSON with kotlinx.serialization, `schema-v1.txt` guarded by
   `SettingsFormatTest`). Every other stored thing has a DataStore file of its own: the most used apps
