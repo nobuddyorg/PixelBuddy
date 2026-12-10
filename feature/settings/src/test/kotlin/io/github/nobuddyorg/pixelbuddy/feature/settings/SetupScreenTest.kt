@@ -2,8 +2,6 @@ package io.github.nobuddyorg.pixelbuddy.feature.settings
 
 import android.Manifest
 import android.app.Activity
-import android.content.ComponentName
-import android.content.Intent
 import android.os.Process
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
@@ -24,7 +22,6 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.home.HomeAppAccess
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
@@ -33,6 +30,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SetupStep
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeHomeAppAccess
 import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
 import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,22 +56,12 @@ class SetupScreenTest {
 
     private val apps = listOf("Maps", "Signal", "Bahn", "Teams").map { launcherApp(it, work = it == "Teams") }
 
-    private class FakeHomeApp(
-        var isHome: Boolean,
-    ) : HomeAppAccess {
-        val roleDialog = Intent("test.REQUEST_HOME_ROLE")
-
-        override fun isDefault() = isHome
-
-        override fun requestIntents() = listOf(roleDialog)
-    }
-
     private val berlin = WeatherPlace("Berlin", "Land Berlin", "Deutschland", 52.52, 13.41)
 
     /** Changing it starts the setup afresh, like a new process: only the stored settings are left. */
     private var process by mutableIntStateOf(0)
 
-    private fun show(homeApp: HomeAppAccess = FakeHomeApp(isHome = false)) =
+    private fun show(homeApp: HomeAppAccess = FakeHomeAppAccess(isHome = false)) =
         compose.setContent {
             key(process) {
                 SetupRoute(
@@ -105,7 +93,7 @@ class SetupScreenTest {
 
     @Test
     fun `the home app step is skipped when PixelBuddy already is the home app`() {
-        show(FakeHomeApp(isHome = true))
+        show(FakeHomeAppAccess(isHome = true))
 
         compose.onNodeWithText("SETUP · 1 OF 4").assertIsDisplayed()
         compose.onNodeWithText("Favorites").assertIsDisplayed()
@@ -117,13 +105,13 @@ class SetupScreenTest {
 
     @Test
     fun `the home app is requested and the setup goes on once PixelBuddy is it`() {
-        val homeApp = FakeHomeApp(isHome = false)
+        val homeApp = FakeHomeAppAccess(isHome = false)
         show(homeApp)
 
         compose.onNodeWithText("► Make PixelBuddy the home app").performClick()
         val activity = shadowOf(compose.activity)
         val request = activity.nextStartedActivityForResult
-        assertEquals(homeApp.roleDialog, request.intent)
+        assertEquals(homeApp.dialog, request.intent)
 
         homeApp.isHome = true
         activity.receiveResult(request.intent, Activity.RESULT_OK, null)

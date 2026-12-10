@@ -3,6 +3,7 @@ package io.github.nobuddyorg.pixelbuddy
 import android.content.Context
 import android.content.pm.PackageManager
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSource
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherAppsSource
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.MostUsedApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.PlatformWorkApps
@@ -22,6 +23,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReportStore
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.DeviceInfo
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.CustomIconStore
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconCache
+import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconLoader
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconPackSource
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.LauncherIconLoader
@@ -61,6 +63,10 @@ class AppContainer(
     /** Excluded from backups, see res/xml/backup_rules.xml and data_extraction_rules.xml. Made before the container. */
     val crashReports: CrashReportStore,
     val deviceInfo: DeviceInfo,
+    /** The installed apps; the benchmark build can list synthetic ones instead (#261). */
+    appSource: AppSource = LauncherAppsSource(context),
+    /** Loads app icons, also from icon [packs][IconPackSource]; the benchmark build draws the synthetic apps' (#261). */
+    iconLoader: (IconPackSource) -> IconLoader = { packs -> LauncherIconLoader(context, packs) },
 ) {
     /** Favorites, hidden apps and all other settings in one file; included in backups (#8). */
     val settings: SettingsRepository =
@@ -94,7 +100,7 @@ class AppContainer(
     /** Pixelated icons, cached in memory and in the cache directory (#7). */
     val iconRepository: IconRepository =
         IconRepository(
-            loader = LauncherIconLoader(context, iconPacks),
+            loader = iconLoader(iconPacks),
             cache = IconCache(File(context.cacheDir, "icons")),
             images = customIcons,
         )
@@ -152,7 +158,7 @@ class AppContainer(
      */
     val appRepository: AppRepository =
         AppRepository(
-            LauncherAppsSource(context),
+            appSource,
             settings,
             onReload = iconRepository::recheck,
             onLoaded = { apps -> appScope.launch(Dispatchers.IO) { iconRepository.retainApps(apps) } },

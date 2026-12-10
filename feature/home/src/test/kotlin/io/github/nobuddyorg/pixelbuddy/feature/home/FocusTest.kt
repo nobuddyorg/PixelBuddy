@@ -4,10 +4,7 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Rect
-import android.os.Bundle
 import android.os.Process
-import android.os.UserHandle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,10 +51,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcut
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcuts
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSource
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
@@ -76,11 +70,11 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppSource
 import io.github.nobuddyorg.pixelbuddy.core.testing.TestLifecycle
 import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
 import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -202,7 +196,7 @@ class FocusTest {
         assertEquals(false, panelShows())
         startEnding()
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
-        compose.waitUntil { !panelShows() }
+        compose.assertWhenIdle { !panelShows() }
         compose.mainClock.advanceTimeBy(20_000)
 
         assertEquals(0, ended)
@@ -389,7 +383,7 @@ class FocusTest {
 
     private fun showRoute(
         focus: FocusSettings,
-        source: RecordingSource = RecordingSource(),
+        source: FakeAppSource = focusApps(),
         favorites: List<LauncherApp> = listOf(maps, signal),
         gestures: Gestures = Gestures(),
         pauseBefore: Boolean = false,
@@ -414,7 +408,7 @@ class FocusTest {
                 clock = clock,
             )
         }
-        compose.waitUntil { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
         return settings
     }
 
@@ -454,7 +448,7 @@ class FocusTest {
 
     @Test
     fun `without apps to pause nothing changes, even with a focus started`() {
-        val source = RecordingSource()
+        val source = focusApps()
         showRoute(FocusMode.start(FocusSettings(), clock.instant(), 60), source)
 
         assertEquals(false, countdownShows())
@@ -465,12 +459,12 @@ class FocusTest {
 
     @Test
     fun `greyed out, a paused app stays shut and says until when, the search stays`() {
-        val source = RecordingSource()
+        val source = focusApps()
         showRoute(focusing(FocusBehavior.GreyOut), source)
 
         assertTrue(countdownShows())
         compose.onNodeWithContentDescription("Signal, paused for focus").performClick()
-        compose.waitUntil { ShadowToast.getTextOfLatestToast() == "Signal is paused until 11:00" }
+        compose.assertWhenIdle { ShadowToast.getTextOfLatestToast() == "Signal is paused until 11:00" }
         compose.onNodeWithContentDescription("Maps").performClick()
         assertEquals(listOf("Maps"), source.started)
 
@@ -508,22 +502,22 @@ class FocusTest {
 
     @Test
     fun `asking first, a paused app opens only once confirmed, then after its pause`() {
-        val source = RecordingSource()
+        val source = focusApps()
         showRoute(focusing(FocusBehavior.Ask), source, pauseBefore = true)
         val question = { compose.onAllNodes(hasPaneTitle("Focus mode")).fetchSemanticsNodes().isNotEmpty() }
 
         compose.onNodeWithContentDescription("Signal, paused for focus").performClick()
-        compose.waitUntil { question() }
+        compose.assertWhenIdle { question() }
         compose.onNodeWithText("Signal is paused until 11:00. Open it anyway?").assertIsDisplayed()
         compose.onNodeWithText("► Keep focusing").performClick()
-        compose.waitUntil { !question() }
+        compose.assertWhenIdle { !question() }
         assertEquals(emptyList(), source.started)
 
         compose.onNodeWithContentDescription("Signal, paused for focus").performClick()
-        compose.waitUntil { question() }
+        compose.assertWhenIdle { question() }
         compose.onNodeWithText("► Open anyway").performClick()
         // Its pause before opening (#98) still comes, after the question.
-        compose.waitUntil { compose.onAllNodesWithText("Take a breath.").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("Take a breath.").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(emptyList(), source.started)
         compose.mainClock.advanceTimeBy(5_500)
         compose.onNodeWithText("► Open Signal").performClick()
@@ -533,7 +527,7 @@ class FocusTest {
 
     @Test
     fun `asking first in the search, it stays while the question shows and is done once the app opens anyway`() {
-        val source = RecordingSource()
+        val source = focusApps()
         showRoute(focusing(FocusBehavior.Ask), source, pauseBefore = true)
         val question = { compose.onAllNodes(hasPaneTitle("Focus mode")).fetchSemanticsNodes().isNotEmpty() }
         val searching = { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
@@ -541,18 +535,18 @@ class FocusTest {
         openSearch()
         compose.onNode(hasSetTextAction()).performTextInput("sig")
         compose.onNodeWithContentDescription("Signal, paused for focus").performClick()
-        compose.waitUntil { question() }
+        compose.assertWhenIdle { question() }
         compose.onNodeWithText("► Keep focusing").performClick()
-        compose.waitUntil { !question() }
+        compose.assertWhenIdle { !question() }
         // Kept shut, what was typed stays.
         assertTrue(searching())
 
         compose.onNodeWithContentDescription("Signal, paused for focus").performClick()
-        compose.waitUntil { question() }
+        compose.assertWhenIdle { question() }
         compose.onNodeWithText("► Open anyway").performClick()
         // Done like after any app, also when its pause comes first (#98).
-        compose.waitUntil { !searching() }
-        compose.waitUntil { compose.onAllNodesWithText("Take a breath.").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { !searching() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("Take a breath.").fetchSemanticsNodes().isNotEmpty() }
         compose.mainClock.advanceTimeBy(5_500)
         compose.onNodeWithText("► Open Signal").performClick()
 
@@ -584,33 +578,33 @@ class FocusTest {
 
     @Test
     fun `asking first, YouTube's search line asks too, the search stays, and opens anyway once confirmed (#231)`() {
-        showRoute(pausingYouTube(FocusBehavior.Ask), RecordingSource(listOf(youTube)))
+        showRoute(pausingYouTube(FocusBehavior.Ask), focusApps(youTube))
         val question = { compose.onAllNodes(hasPaneTitle("Focus mode")).fetchSemanticsNodes().isNotEmpty() }
         val searching = { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
 
         searchYouTubeFor("lofi")
-        compose.waitUntil { question() }
+        compose.assertWhenIdle { question() }
         compose.onNodeWithText("YouTube is paused until 11:00. Open it anyway?").assertIsDisplayed()
         assertNull(handedTo())
         compose.onNodeWithText("► Keep focusing").performClick()
-        compose.waitUntil { !question() }
+        compose.assertWhenIdle { !question() }
         assertTrue(searching())
         assertNull(handedTo())
 
         compose.onNodeWithText("► Search YouTube for “lofi”").performClick()
-        compose.waitUntil { question() }
+        compose.assertWhenIdle { question() }
         compose.onNodeWithText("► Open anyway").performClick()
 
-        compose.waitUntil { !searching() }
+        compose.assertWhenIdle { !searching() }
         assertEquals(YOUTUBE, handedTo())
     }
 
     @Test
     fun `greyed out, YouTube's search line stays shut and the search stays (#231)`() {
-        showRoute(pausingYouTube(FocusBehavior.GreyOut), RecordingSource(listOf(youTube)))
+        showRoute(pausingYouTube(FocusBehavior.GreyOut), focusApps(youTube))
 
         searchYouTubeFor("lofi")
-        compose.waitUntil { ShadowToast.getTextOfLatestToast() == "YouTube is paused until 11:00" }
+        compose.assertWhenIdle { ShadowToast.getTextOfLatestToast() == "YouTube is paused until 11:00" }
 
         compose.onNode(hasSetTextAction()).assertIsDisplayed()
         assertNull(handedTo())
@@ -618,7 +612,7 @@ class FocusTest {
 
     @Test
     fun `hidden by a focus, YouTube's search line isn't offered, hidden by hand it still is (#231)`() {
-        val settings = showRoute(pausingYouTube(FocusBehavior.Hide), RecordingSource(listOf(youTube)))
+        val settings = showRoute(pausingYouTube(FocusBehavior.Hide), focusApps(youTube))
         openSearch()
         compose.onNode(hasSetTextAction()).performTextInput("lofi")
         compose.onAllNodesWithText("► Search YouTube for “lofi”").assertCountEquals(0)
@@ -628,41 +622,41 @@ class FocusTest {
             settings.hide(youTube.key)
         }
 
-        compose.waitUntil {
+        compose.assertWhenIdle {
             compose.onAllNodesWithText("► Search YouTube for “lofi”").fetchSemanticsNodes().isNotEmpty()
         }
     }
 
     @Test
     fun `without a focus YouTube's search line opens at once and ends the search (#231)`() {
-        showRoute(FocusSettings(), RecordingSource(listOf(youTube)))
+        showRoute(FocusSettings(), focusApps(youTube))
 
         searchYouTubeFor("lofi")
 
         assertEquals(YOUTUBE, handedTo())
-        compose.waitUntil { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty() }
+        compose.assertWhenIdle { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty() }
     }
 
     @Test
     fun `a paused app's shortcuts and gesture are held back too`() {
-        val source = RecordingSource()
+        val source = focusApps()
         val swipe = Gestures().with(Gesture.SwipeLeft, GestureAction.App, signal.key)
         showRoute(focusing(FocusBehavior.GreyOut), source, gestures = swipe)
 
         compose.onNodeWithContentDescription("Signal, paused for focus").performTouchInput { longClick() }
-        compose.waitUntil { compose.onAllNodesWithText("New message").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("New message").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("New message").performClick()
-        compose.waitUntil { ShadowToast.getTextOfLatestToast() == "Signal is paused until 11:00" }
+        compose.assertWhenIdle { ShadowToast.getTextOfLatestToast() == "Signal is paused until 11:00" }
         ShadowToast.reset()
         compose.onRoot().performTouchInput { swipeLeft(startX = width * 0.7f, endX = width * 0.2f) }
-        compose.waitUntil { ShadowToast.getTextOfLatestToast() == "Signal is paused until 11:00" }
+        compose.assertWhenIdle { ShadowToast.getTextOfLatestToast() == "Signal is paused until 11:00" }
         assertEquals(emptyList(), source.started)
-        assertEquals(emptyList(), source.shortcuts)
+        assertEquals(emptyList(), source.startedShortcuts)
     }
 
     @Test
     fun `hidden by a focus, the app a gesture opens isn't missing, it is paused`() {
-        val source = RecordingSource()
+        val source = focusApps()
         showRoute(
             focusing(FocusBehavior.Hide),
             source,
@@ -671,7 +665,7 @@ class FocusTest {
 
         compose.onRoot().performTouchInput { swipeLeft(startX = width * 0.7f, endX = width * 0.2f) }
 
-        compose.waitUntil { ShadowToast.getTextOfLatestToast() == "Signal is paused until 11:00" }
+        compose.assertWhenIdle { ShadowToast.getTextOfLatestToast() == "Signal is paused until 11:00" }
         assertEquals(emptyList(), source.started)
     }
 
@@ -684,7 +678,7 @@ class FocusTest {
         tick("2026-11-30T10:59:00Z")
         compose.onNodeWithContentDescription("Focus mode until 11:00, 1 minute left").assertIsDisplayed()
         tick("2026-11-30T11:00:00Z")
-        compose.waitUntil { !countdownShows() }
+        compose.assertWhenIdle { !countdownShows() }
 
         compose.onNodeWithContentDescription("Signal").assertIsDisplayed()
         assertEquals(focus, runBlocking { settings.focus.first() })
@@ -698,7 +692,7 @@ class FocusTest {
 
         tick("2026-11-30T10:30:00Z")
 
-        compose.waitUntil { countdownShows("12:00") }
+        compose.assertWhenIdle { countdownShows("12:00") }
         compose.onNodeWithContentDescription("Signal, paused for focus").assertIsDisplayed()
     }
 
@@ -718,12 +712,12 @@ class FocusTest {
         compose.onNodeWithText("1 app paused until 17:00").assertIsDisplayed()
         compose.onNodeWithText("► End focus").performClick()
         compose.mainClock.advanceTimeBy(10_500)
-        compose.waitUntil { runBlocking { settings.focus.first() }.scheduleOffUntil != null }
+        compose.assertWhenIdle { runBlocking { settings.focus.first() }.scheduleOffUntil != null }
 
         val ended = runBlocking { settings.focus.first() }
         assertNull(ended.session)
         assertEquals(Instant.parse("2026-11-30T17:00:00Z").toEpochMilli(), ended.scheduleOffUntil)
-        compose.waitUntil { !countdownShows("17:00") }
+        compose.assertWhenIdle { !countdownShows("17:00") }
         compose.onNodeWithContentDescription("Signal").assertIsDisplayed()
     }
 
@@ -737,56 +731,12 @@ class FocusTest {
         countdown().onFirst().performClick()
         compose.onNode(hasPaneTitle("Focus mode")).assertIsDisplayed()
         resetKey++
-        compose.waitUntil { compose.onAllNodes(hasPaneTitle("Focus mode")).fetchSemanticsNodes().isEmpty() }
+        compose.assertWhenIdle { compose.onAllNodes(hasPaneTitle("Focus mode")).fetchSemanticsNodes().isEmpty() }
     }
 
-    /** Records which apps and shortcuts were started; Signal has a shortcut. */
-    private class RecordingSource(
-        private val more: List<LauncherApp> = emptyList(),
-    ) : AppSource {
-        val started = mutableListOf<String>()
-        val shortcuts = mutableListOf<String>()
-
-        override fun loadApps() = listOf(launcherApp("Maps"), launcherApp("Signal"), launcherApp("Spotify")) + more
-
-        override fun changes() = emptyFlow<Unit>()
-
-        override fun start(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-            options: Bundle?,
-        ) {
-            started += loadApps().single { it.component == component }.label
-        }
-
-        override fun showDetails(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-        ) = Unit
-
-        override fun uninstall(
-            packageName: String,
-            user: UserHandle,
-        ) = Unit
-
-        override fun isRemoved(key: AppKey) = false
-
-        override fun shortcuts(app: LauncherApp): AppShortcuts =
-            if (app.label == "Signal") {
-                AppShortcuts.Available(listOf(AppShortcut(app, "new", "New message")))
-            } else {
-                AppShortcuts.Available(emptyList())
-            }
-
-        override fun startShortcut(
-            shortcut: AppShortcut,
-            sourceBounds: Rect?,
-        ) {
-            shortcuts += shortcut.label
-        }
-    }
+    /** Maps, Signal and Spotify, and [more]; records which apps and shortcuts were started. Signal has a shortcut. */
+    private fun focusApps(vararg more: LauncherApp) =
+        signalShortcutSource(listOf(launcherApp("Maps"), launcherApp("Signal"), launcherApp("Spotify")) + more)
 }
 
 private const val YOUTUBE = "com.google.android.youtube"

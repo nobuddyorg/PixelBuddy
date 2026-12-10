@@ -5,9 +5,6 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
-import android.graphics.Rect
-import android.os.Bundle
-import android.os.UserHandle
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -29,9 +26,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSource
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.home.HomeAppAccess
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
@@ -40,10 +35,11 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppSource
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeHomeAppAccess
 import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
 import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
@@ -74,17 +70,6 @@ class HomeAppHintTest {
 
     private val context: Application get() = ApplicationProvider.getApplicationContext()
 
-    private class FakeHomeApp(
-        var isHome: Boolean = false,
-    ) : HomeAppAccess {
-        val dialog = Intent("test.REQUEST_HOME_ROLE")
-        val settings = Intent("test.DEFAULT_APPS_SETTINGS")
-
-        override fun isDefault() = isHome
-
-        override fun requestIntents() = listOf(dialog, settings)
-    }
-
     private val offer = "► Make PixelBuddy your home app"
 
     private fun offered() = compose.onAllNodesWithText(offer).fetchSemanticsNodes().isNotEmpty()
@@ -103,7 +88,7 @@ class HomeAppHintTest {
 
     @Test
     fun `while PixelBuddy isn't the home app, a tap asks Android with its dialog`() {
-        val homeApp = FakeHomeApp()
+        val homeApp = FakeHomeAppAccess()
         show(homeApp)
 
         compose.onNodeWithText(offer).performClick()
@@ -113,14 +98,14 @@ class HomeAppHintTest {
 
     @Test
     fun `as the home app, nothing shows`() {
-        show(FakeHomeApp(isHome = true))
+        show(FakeHomeAppAccess(isHome = true))
 
         assertFalse(offered())
     }
 
     @Test
     fun `back from the dialog as the home app, the offer is gone`() {
-        val homeApp = FakeHomeApp()
+        val homeApp = FakeHomeAppAccess()
         show(homeApp)
         compose.onNodeWithText(offer).performClick()
         val request = activity.nextStartedActivityForResult
@@ -128,12 +113,12 @@ class HomeAppHintTest {
         homeApp.isHome = true
         activity.receiveResult(request.intent, Activity.RESULT_OK, null)
 
-        compose.waitUntil { !offered() }
+        compose.assertWhenIdle { !offered() }
     }
 
     @Test
     fun `back from the dialog without the role, the next tap opens Android's settings`() {
-        val homeApp = FakeHomeApp()
+        val homeApp = FakeHomeAppAccess()
         show(homeApp)
         compose.onNodeWithText(offer).performClick()
         val request = activity.nextStartedActivityForResult
@@ -147,7 +132,7 @@ class HomeAppHintTest {
 
     @Test
     fun `a screen the phone hasn't got is skipped`() {
-        val homeApp = FakeHomeApp()
+        val homeApp = FakeHomeAppAccess()
         val settingsApp = ComponentName("test.settings", "test.settings.DefaultApps")
         shadowOf(context.packageManager).apply {
             addActivityIfNotPresent(settingsApp)
@@ -166,7 +151,7 @@ class HomeAppHintTest {
 
     @Test
     fun `back from Android's settings as the home app, the offer is gone`() {
-        val homeApp = FakeHomeApp()
+        val homeApp = FakeHomeAppAccess()
         show(homeApp)
         compose.onNodeWithText(offer).assertIsDisplayed()
 
@@ -174,24 +159,24 @@ class HomeAppHintTest {
         homeApp.isHome = true
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
 
-        compose.waitUntil { !offered() }
+        compose.assertWhenIdle { !offered() }
     }
 
     @Test
     fun `Not now hides it until home opens again`() {
-        show(FakeHomeApp())
+        show(FakeHomeAppAccess())
 
         compose.onNodeWithText("Not now").performClick()
-        compose.waitUntil { !offered() }
+        compose.assertWhenIdle { !offered() }
         assertNull(activity.nextStartedActivityForResult)
 
         resetKey++
-        compose.waitUntil { offered() }
+        compose.assertWhenIdle { offered() }
     }
 
     @Test
     fun `the offer is accessible`() {
-        show(FakeHomeApp())
+        show(FakeHomeAppAccess())
 
         compose.onNodeWithText(offer).assertIsDisplayed()
         compose.assertAccessible(48 * compose.density.density)
@@ -204,51 +189,23 @@ class HomeAppHintTest {
     @After
     fun closeSettings() = storeJob.cancel()
 
-    private class FakeSource(
-        private val apps: List<LauncherApp>,
-    ) : AppSource {
-        override fun loadApps() = apps
-
-        override fun changes() = emptyFlow<Unit>()
-
-        override fun start(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-            options: Bundle?,
-        ) = Unit
-
-        override fun showDetails(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-        ) = Unit
-
-        override fun uninstall(
-            packageName: String,
-            user: UserHandle,
-        ) = Unit
-
-        override fun isRemoved(key: AppKey) = false
-    }
-
     private fun showHome(clockPosition: ClockPosition = ClockPosition.Start) {
         val apps = listOf(launcherApp("Maps"), launcherApp("Signal"), launcherApp("Bahn"), launcherApp("Camera"))
         val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
         runBlocking { settings.update { it.copy(favorites = apps.map(LauncherApp::key)) } }
         compose.setContent {
             HomeRoute(
-                AppRepository(FakeSource(apps), settings, dispatcher = TestIo),
+                AppRepository(FakeAppSource(apps), settings, dispatcher = TestIo),
                 settings,
                 FakeIcons.repository(folder.root),
                 onOpenSettings = {},
                 appearance = Appearance(clockFormat = ClockFormat.TwentyFourHour, clockPosition = clockPosition),
-                homeApp = FakeHomeApp(),
+                homeApp = FakeHomeAppAccess(),
                 // Monday 30 November 2026, 21:45 in UTC.
                 clock = MutableClock(Instant.parse("2026-11-30T21:45:00Z")),
             )
         }
-        compose.waitUntil { compose.onAllNodesWithText("Signal").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("Signal").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
@@ -263,13 +220,13 @@ class HomeAppHintTest {
     fun `Not now outlasts a search`() {
         showHome()
         compose.onNodeWithText("Not now").performClick()
-        compose.waitUntil { !offered() }
+        compose.assertWhenIdle { !offered() }
 
         // The search covers home all the way, and the header leaves with it; then it closes again.
         compose.onNodeWithText("▲ SEARCH").performClick()
         compose.waitForIdle()
         Espresso.pressBack()
-        compose.waitUntil { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()
 
         assertFalse(offered())

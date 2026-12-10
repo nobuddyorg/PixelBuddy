@@ -1,14 +1,12 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.apps
 
 import android.content.ActivityNotFoundException
-import android.content.ComponentName
 import android.graphics.Rect
-import android.os.Bundle
-import android.os.UserHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppSource
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -26,60 +24,7 @@ import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
 class AppRepositoryTest {
-    private class FakeSource : AppSource {
-        var apps = listOf<LauncherApp>()
-        val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
-        var failure: RuntimeException? = null
-        val removed = mutableSetOf<AppKey>()
-        val calls = mutableListOf<String>()
-
-        var loads = 0
-
-        override fun loadApps() = apps.also { loads++ }
-
-        override fun changes() = changes
-
-        override fun start(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-            options: Bundle?,
-        ) = record("start ${component.packageName}")
-
-        override fun showDetails(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-        ) = record("details ${component.packageName}")
-
-        override fun uninstall(
-            packageName: String,
-            user: UserHandle,
-        ) = record("uninstall $packageName")
-
-        override fun isRemoved(key: AppKey) = key in removed
-
-        var shortcuts: AppShortcuts = AppShortcuts.None
-
-        override fun shortcuts(app: LauncherApp) = shortcuts
-
-        /** The shortcuts pinned to home, by package; a package missing can't be read (#265). */
-        val pinned = mutableMapOf<String, Set<String>>()
-
-        override fun pinnedShortcutIds(app: LauncherApp) = pinned[app.key.packageName]
-
-        override fun startShortcut(
-            shortcut: AppShortcut,
-            sourceBounds: Rect?,
-        ) = record("shortcut ${shortcut.id}")
-
-        private fun record(call: String) {
-            failure?.let { throw it }
-            calls += call
-        }
-    }
-
-    private val source = FakeSource()
+    private val source = FakeAppSource()
     private val preferences = FakeAppPreferences()
 
     private fun repository(dispatcher: TestDispatcher) =
@@ -88,7 +33,7 @@ class AppRepositoryTest {
     @Test
     fun `apps are emitted sorted`() =
         runTest {
-            source.apps = listOf(app("Zug"), app("Ärzte"), app("Bahn"))
+            source.apps = listOf(launcherApp("Zug"), launcherApp("Ärzte"), launcherApp("Bahn"))
 
             repository(StandardTestDispatcher(testScheduler)).home.test {
                 assertEquals(listOf("Ärzte", "Bahn", "Zug"), awaitItem().apps.map { it.app.label })
@@ -98,16 +43,16 @@ class AppRepositoryTest {
     @Test
     fun `installs and removals are picked up without restart`() =
         runTest {
-            source.apps = listOf(app("Bahn"))
+            source.apps = listOf(launcherApp("Bahn"))
 
             repository(StandardTestDispatcher(testScheduler)).home.test {
                 assertEquals(listOf("Bahn"), awaitItem().apps.map { it.app.label })
 
-                source.apps = listOf(app("Bahn"), app("Maps"))
+                source.apps = listOf(launcherApp("Bahn"), launcherApp("Maps"))
                 source.changes.emit(Unit)
                 assertEquals(listOf("Bahn", "Maps"), awaitItem().apps.map { it.app.label })
 
-                source.apps = listOf(app("Maps"))
+                source.apps = listOf(launcherApp("Maps"))
                 source.changes.emit(Unit)
                 assertEquals(listOf("Maps"), awaitItem().apps.map { it.app.label })
             }
@@ -116,7 +61,7 @@ class AppRepositoryTest {
     @Test
     fun `home coming back without a change in between gets its apps without loading them again (#163)`() =
         runTest {
-            source.apps = listOf(app("Bahn"))
+            source.apps = listOf(launcherApp("Bahn"))
             var rechecks = 0
             val repository =
                 AppRepository(
@@ -135,7 +80,7 @@ class AppRepositoryTest {
             assertEquals(1, rechecks)
 
             // A change while home is away: loaded again when it comes back.
-            source.apps = listOf(app("Bahn"), app("Maps"))
+            source.apps = listOf(launcherApp("Bahn"), launcherApp("Maps"))
             source.changes.emit(Unit)
             repository.home.test { assertEquals(listOf("Bahn", "Maps"), awaitItem().apps.map { it.app.label }) }
             assertEquals(2, source.loads)
@@ -144,7 +89,7 @@ class AppRepositoryTest {
             // And while it is there.
             repository.home.test {
                 awaitItem()
-                source.apps = listOf(app("Maps"))
+                source.apps = listOf(launcherApp("Maps"))
                 source.changes.emit(Unit)
                 assertEquals(listOf("Maps"), awaitItem().apps.map { it.app.label })
             }
@@ -154,8 +99,8 @@ class AppRepositoryTest {
     @Test
     fun `hidden apps are filtered out of the list and the favorites`() =
         runTest {
-            val maps = app("Maps")
-            source.apps = listOf(app("Bahn"), maps)
+            val maps = launcherApp("Maps")
+            source.apps = listOf(launcherApp("Bahn"), maps)
             preferences.favorites.value = listOf(maps.key)
 
             repository(StandardTestDispatcher(testScheduler)).home.test {
@@ -172,7 +117,7 @@ class AppRepositoryTest {
 
     @Test
     fun `without some apps they are nowhere on home, not as the last app either (#95)`() {
-        val (maps, bahn, game) = listOf(app("Maps"), app("Bahn"), app("Game"))
+        val (maps, bahn, game) = listOf(launcherApp("Maps"), launcherApp("Bahn"), launcherApp("Game"))
         val sorted = AppSorter(Locale.GERMANY).sort(listOf(maps, bahn, game))
         val home =
             HomeApps(
@@ -195,7 +140,7 @@ class AppRepositoryTest {
     @Test
     fun `renamed apps show and sort by their new name everywhere, and keep their own (#99)`() =
         runTest {
-            val (bahn, maps, zug) = listOf(app("Bahn"), app("Maps"), app("Zug"))
+            val (bahn, maps, zug) = listOf(launcherApp("Bahn"), launcherApp("Maps"), launcherApp("Zug"))
             source.apps = listOf(bahn, maps, zug)
             preferences.favorites.value = listOf(zug.key, maps.key)
             var loads = 0
@@ -240,7 +185,7 @@ class AppRepositoryTest {
     @Test
     fun `favorites keep the user's order`() =
         runTest {
-            val (bahn, maps, zug) = listOf(app("Bahn"), app("Maps"), app("Zug"))
+            val (bahn, maps, zug) = listOf(launcherApp("Bahn"), launcherApp("Maps"), launcherApp("Zug"))
             source.apps = listOf(bahn, maps, zug)
             preferences.favorites.value = listOf(zug.key, bahn.key)
 
@@ -255,7 +200,7 @@ class AppRepositoryTest {
     @Test
     fun `shortcuts pinned to home show among the favorites at their place, only for apps home shows (#265)`() =
         runTest {
-            val (bahn, maps, chat) = listOf(app("Bahn"), app("Maps"), app("Chat"))
+            val (bahn, maps, chat) = listOf(launcherApp("Bahn"), launcherApp("Maps"), launcherApp("Chat"))
             source.apps = listOf(bahn, maps, chat)
             preferences.favorites.value = listOf(bahn.key, maps.key)
             preferences.favoriteShortcuts.value =
@@ -281,7 +226,7 @@ class AppRepositoryTest {
 
     @Test
     fun `without some apps their shortcuts leave the favorites too (#95, #265)`() {
-        val (maps, chat) = listOf(app("Maps"), app("Chat"))
+        val (maps, chat) = listOf(launcherApp("Maps"), launcherApp("Chat"))
         val anna = HomeFavorite.Shortcut(AppShortcut(chat, "anna", "Anna", pinned = true))
         val home = HomeApps(favorites = listOf(maps), favoriteItems = listOf(HomeFavorite.App(maps), anna))
 
@@ -292,7 +237,12 @@ class AppRepositoryTest {
     @Test
     fun `favorite shortcuts no longer pinned go at the next load, unless that can't be known (#265)`() =
         runTest {
-            val (chat, paused, unknown) = listOf(app("Chat"), app("Mail", userSerial = 10), app("Notes"))
+            val (chat, paused, unknown) =
+                listOf(
+                    launcherApp("Chat"),
+                    launcherApp("Mail", work = true),
+                    launcherApp("Notes"),
+                )
             source.apps = listOf(chat, paused.copy(state = AppState.ProfilePaused), unknown)
             source.pinned["pkg.chat"] = setOf("anna")
             source.pinned["pkg.mail"] = emptySet()
@@ -313,7 +263,7 @@ class AppRepositoryTest {
     @Test
     fun `a favorite stored twice shows once (#226)`() =
         runTest {
-            val (bahn, maps) = listOf(app("Bahn"), app("Maps"))
+            val (bahn, maps) = listOf(launcherApp("Bahn"), launcherApp("Maps"))
             source.apps = listOf(bahn, maps)
             preferences.favorites.value = listOf(maps.key, bahn.key, maps.key)
 
@@ -325,8 +275,8 @@ class AppRepositoryTest {
     @Test
     fun `favorites that aren't launchable right now are skipped but kept`() =
         runTest {
-            val maps = app("Maps")
-            source.apps = listOf(app("Bahn"))
+            val maps = launcherApp("Maps")
+            source.apps = listOf(launcherApp("Bahn"))
             preferences.favorites.value = listOf(maps.key)
 
             repository(StandardTestDispatcher(testScheduler)).home.test {
@@ -338,7 +288,7 @@ class AppRepositoryTest {
     @Test
     fun `entries of uninstalled apps are forgotten`() =
         runTest {
-            val (maps, gone) = listOf(app("Maps"), app("Gone"))
+            val (maps, gone) = listOf(launcherApp("Maps"), launcherApp("Gone"))
             source.apps = listOf(maps)
             source.removed += gone.key
             preferences.favorites.value = listOf(gone.key, maps.key)
@@ -356,7 +306,7 @@ class AppRepositoryTest {
     @Test
     fun `other stores of per-app data forget uninstalled apps too, not apps only away for now`() =
         runTest {
-            val (maps, gone, away) = listOf(app("Maps"), app("Gone"), app("Work", userSerial = 10))
+            val (maps, gone, away) = listOf(launcherApp("Maps"), launcherApp("Gone"), launcherApp("Work", work = true))
             source.apps = listOf(maps)
             source.removed += gone.key
             val counts = FakeAppData(setOf(maps.key, gone.key, away.key))
@@ -390,7 +340,13 @@ class AppRepositoryTest {
     @Test
     fun `groups come with the apps home shows, by name, and the list shows them where chosen (#91)`() =
         runTest {
-            val (bahn, maps, zug, chat) = listOf(app("Bahn"), app("Maps"), app("Zug"), app("Chat"))
+            val (bahn, maps, zug, chat) =
+                listOf(
+                    launcherApp("Bahn"),
+                    launcherApp("Maps"),
+                    launcherApp("Zug"),
+                    launcherApp("Chat"),
+                )
             source.apps = listOf(zug, maps, bahn, chat)
             val travel = AppGroup("travel", "Unterwegs", GroupIcon.Travel, listOf(zug.key, bahn.key, maps.key))
             preferences.groups.value = GroupSettings(listOf(travel, AppGroup("empty", "Arbeit")))
@@ -417,7 +373,7 @@ class AppRepositoryTest {
     @Test
     fun `renamed apps sort by their new name in their group too (#99)`() =
         runTest {
-            val (bahn, zug) = listOf(app("Bahn"), app("Zug"))
+            val (bahn, zug) = listOf(launcherApp("Bahn"), launcherApp("Zug"))
             source.apps = listOf(bahn, zug)
             val travel = AppGroup("travel", "Unterwegs", apps = listOf(bahn.key, zug.key))
             preferences.groups.value = GroupSettings(listOf(travel))
@@ -438,7 +394,7 @@ class AppRepositoryTest {
     @Test
     fun `uninstalled apps leave their group, apps of a paused profile keep theirs`() =
         runTest {
-            val (maps, gone, work) = listOf(app("Maps"), app("Gone"), app("Teams", userSerial = 10))
+            val (maps, gone, work) = listOf(launcherApp("Maps"), launcherApp("Gone"), launcherApp("Teams", work = true))
             source.apps = listOf(maps)
             source.removed += gone.key
             val group = AppGroup("all", "Alle", apps = listOf(gone.key, maps.key, work.key))
@@ -459,7 +415,7 @@ class AppRepositoryTest {
     @Test
     fun `hidden apps are listed for the settings`() =
         runTest {
-            val (bahn, maps) = listOf(app("Bahn"), app("Maps"))
+            val (bahn, maps) = listOf(launcherApp("Bahn"), launcherApp("Maps"))
             source.apps = listOf(maps, bahn)
             preferences.hidden.value = setOf(maps.key)
 
@@ -474,7 +430,7 @@ class AppRepositoryTest {
     @Test
     fun `unchanged reloads are not emitted again`() =
         runTest {
-            source.apps = listOf(app("Bahn"))
+            source.apps = listOf(launcherApp("Bahn"))
 
             repository(StandardTestDispatcher(testScheduler)).home.test {
                 awaitItem()
@@ -485,7 +441,7 @@ class AppRepositoryTest {
 
     @Test
     fun `launch, app info and uninstall reach the system`() {
-        val maps = app("Maps")
+        val maps = launcherApp("Maps")
         val repository = AppRepository(source, preferences)
 
         assertEquals(LaunchResult.Launched, repository.launch(maps))
@@ -499,7 +455,7 @@ class AppRepositoryTest {
     @Test
     fun `the last app is kept only while home shows it, and forgotten once it doesn't (#160)`() =
         runTest {
-            val maps = app("Maps")
+            val maps = launcherApp("Maps")
             val history = InMemoryLaunchHistory()
             val repository = AppRepository(source, preferences, history = history)
             val shown = MutableStateFlow(false)
@@ -535,11 +491,11 @@ class AppRepositoryTest {
                 { repository.launch(it) },
                 { repository.openDetails(it) },
             ).forEach { action ->
-                val result = action(app("Maps"))
+                val result = action(launcherApp("Maps"))
                 assertIs<LaunchResult.Failed>(result)
                 assertEquals(error, result.reason)
             }
-            assertIs<LaunchResult.Failed>(repository.uninstall(app("Maps")))
+            assertIs<LaunchResult.Failed>(repository.uninstall(launcherApp("Maps")))
         }
         assertTrue(source.calls.isEmpty())
     }
@@ -548,8 +504,8 @@ class AppRepositoryTest {
     fun `shortcuts come from the source and start through it`() =
         runTest {
             val repository = repository(StandardTestDispatcher(testScheduler))
-            val shortcut = AppShortcut(app("Signal"), "compose", "New message")
-            source.shortcuts = AppShortcuts.Available(listOf(shortcut))
+            val shortcut = AppShortcut(launcherApp("Signal"), "compose", "New message")
+            source.shortcuts = { AppShortcuts.Available(listOf(shortcut)) }
 
             assertEquals(AppShortcuts.Available(listOf(shortcut)), repository.shortcuts(shortcut.app))
             assertEquals(LaunchResult.Launched, repository.launch(shortcut))
@@ -561,7 +517,7 @@ class AppRepositoryTest {
         val repository = AppRepository(source, preferences)
         source.failure = ActivityNotFoundException("gone")
 
-        val result = repository.launch(AppShortcut(app("Signal"), "compose", "New message"))
+        val result = repository.launch(AppShortcut(launcherApp("Signal"), "compose", "New message"))
 
         assertTrue(result is LaunchResult.Failed)
     }
@@ -578,8 +534,12 @@ class AppRepositoryTest {
                 ) = super.startShortcut(shortcut, sourceBounds)
             }
 
-        assertEquals(AppShortcuts.None, plain.shortcuts(app("Signal")))
-        val result = AppRepository(plain, preferences).launch(AppShortcut(app("Signal"), "compose", "New message"))
+        assertEquals(AppShortcuts.None, plain.shortcuts(launcherApp("Signal")))
+        val result =
+            AppRepository(
+                plain,
+                preferences,
+            ).launch(AppShortcut(launcherApp("Signal"), "compose", "New message"))
         assertTrue(result is LaunchResult.Failed)
     }
 
@@ -587,23 +547,23 @@ class AppRepositoryTest {
     fun `the search's shortcuts default to each app's, and stop at the first refusal`() =
         runTest {
             val repository = AppRepository(source, preferences, dispatcher = StandardTestDispatcher(testScheduler))
-            val signal = app("Signal")
+            val signal = launcherApp("Signal")
             val compose = AppShortcut(signal, "compose", "New message")
-            source.shortcuts = AppShortcuts.Available(listOf(compose))
+            source.shortcuts = { AppShortcuts.Available(listOf(compose)) }
 
             assertEquals(
                 AppShortcuts.Available(listOf(compose, compose)),
-                repository.allShortcuts(listOf(signal, app("Maps"))),
+                repository.allShortcuts(listOf(signal, launcherApp("Maps"))),
             )
-            source.shortcuts = AppShortcuts.NeedsHomeApp
+            source.shortcuts = { AppShortcuts.NeedsHomeApp }
             assertEquals(AppShortcuts.NeedsHomeApp, repository.allShortcuts(listOf(signal)))
         }
 
     @Test
     fun `a started app is the last one on home, unless hidden or it failed to start`() =
         runTest {
-            val maps = app("Maps")
-            val bank = app("Bank")
+            val maps = launcherApp("Maps")
+            val bank = launcherApp("Bank")
             source.apps = listOf(maps, bank)
             val repository =
                 AppRepository(source, preferences, dispatcher = StandardTestDispatcher(testScheduler))
@@ -631,8 +591,8 @@ class AppRepositoryTest {
                     dispatcher = StandardTestDispatcher(testScheduler),
                     onLoaded = { apps -> loaded += apps.map { it.label } },
                 )
-            source.apps = listOf(app("Maps"), app("Bank"))
-            preferences.hidden.value = setOf(app("Bank").key)
+            source.apps = listOf(launcherApp("Maps"), launcherApp("Bank"))
+            preferences.hidden.value = setOf(launcherApp("Bank").key)
 
             repository.home.test { awaitItem() }
 

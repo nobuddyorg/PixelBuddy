@@ -8,15 +8,22 @@ import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReportStore
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.DeviceInfo
 import java.io.File
 
-class PixelBuddyApp : Application() {
+/** Open for the benchmark build's app (#261), which lists synthetic apps; no other build extends it. */
+open class PixelBuddyApp : Application() {
     lateinit var container: AppContainer
         private set
 
     override fun onCreate() {
         super.onCreate()
-        container = withCrashLog(this) { reports, device -> AppContainer(this, reports, device) }
+        container = withCrashLog(this) { reports, device -> createContainer(reports, device) }
         NotificationService.attach(this)
     }
+
+    /** The process's container, with the phone's apps; the benchmark build's app swaps in its own here (#261). */
+    protected open fun createContainer(
+        reports: CrashReportStore,
+        device: DeviceInfo,
+    ): AppContainer = AppContainer(this, reports, device)
 
     /** Home is in the background and Android needs memory: give most decoded icons back (#56). */
     override fun onTrimMemory(level: Int) {

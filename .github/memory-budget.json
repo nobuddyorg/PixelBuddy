@@ -1,4 +1,10 @@
 {
-  "memoryHeapSizeMaxKb": 32768,
-  "memoryRssAnonMaxKb": 122880
+  "homeMemory": {
+    "memoryHeapSizeMaxKb": 32768,
+    "memoryRssAnonMaxKb": 122880
+  },
+  "homeMemoryManyApps": {
+    "memoryHeapSizeMaxKb": null,
+    "memoryRssAnonMaxKb": null
+  }
 }

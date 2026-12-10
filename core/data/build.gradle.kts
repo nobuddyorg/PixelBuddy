@@ -15,6 +15,9 @@ dependencies {
     implementation(libs.androidx.datastore.core)
     implementation(libs.kotlinx.serialization.json)
 
+    // The shared fakes and launcherApp() (#252). :core:testing depends on this module's main code only, so its tests
+    // can use it without a cycle.
+    testImplementation(projects.core.testing)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
     testImplementation(libs.androidx.test.junit)

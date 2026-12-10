@@ -59,6 +59,11 @@ baselineProfile {
 }
 
 androidComponents {
+    // The benchmark build's app with 300 synthetic apps (#261). The baseline profile plugin adds the build type late,
+    // after AGP looked for its source set's manifest, so it is named here; its Kotlin sources are found by themselves.
+    onVariants(selector().withBuildType("benchmarkRelease")) { variant ->
+        variant.sources.manifests.addStaticManifestFile("src/benchmarkRelease/AndroidManifest.xml")
+    }
     onVariants(selector().withBuildType("release")) { variant ->
         // Only kotlin-reflect reads Kotlin's builtins metadata, and only a coroutines debugger reads the debug probes;
         // PixelBuddy uses neither, so release APKs leave them out (about 14 KB). Debug and test builds keep them.

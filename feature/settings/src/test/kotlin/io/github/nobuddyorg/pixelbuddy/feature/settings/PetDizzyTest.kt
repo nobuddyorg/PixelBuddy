@@ -1,6 +1,5 @@
 package io.github.nobuddyorg.pixelbuddy.feature.settings
 
-import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -21,8 +20,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WorldSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.AppUsage
-import io.github.nobuddyorg.pixelbuddy.core.data.usage.PhoneUse
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppUsage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
@@ -32,8 +31,6 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Duration
-import java.time.Instant
-import java.time.ZoneId
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -56,25 +53,7 @@ class PetDizzyTest {
         MutableStateFlow(Settings(world = WorldSettings(habits = true), pet = PetSettings(enabled = true)))
     private val pet get() = settings.value.pet
 
-    /** The usage access as Android has it: allowed. */
-    private object Usage : AppUsage {
-        override fun hasAccess() = true
-
-        override suspend fun usageToday(
-            packages: Set<String>,
-            now: Instant,
-            zone: ZoneId,
-        ): Map<String, Duration> = emptyMap()
-
-        override suspend fun phoneUse(
-            from: Instant,
-            now: Instant,
-        ): PhoneUse? = null
-
-        override fun settingsIntent() = Intent()
-    }
-
-    private fun showRoute(usage: AppUsage? = Usage) =
+    private fun showRoute(usage: AppUsage? = FakeAppUsage()) =
         compose.setContent {
             PixelBuddyTheme {
                 SettingsRoute(

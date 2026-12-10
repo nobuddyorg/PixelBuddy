@@ -21,6 +21,7 @@ import androidx.core.content.IntentCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
@@ -340,7 +341,7 @@ class LauncherAppsSourceTest {
 
     // Shortcuts (#17)
 
-    private val firefox = app("Firefox", packageName = "org.mozilla.firefox")
+    private val firefox = launcherApp("Firefox", pkg = "org.mozilla.firefox")
     private var published = listOf<ShortcutInfo>()
     private var queryFailure: RuntimeException? = null
     private val pinnedSets = mutableListOf<Triple<String, List<String>, UserHandle>>()

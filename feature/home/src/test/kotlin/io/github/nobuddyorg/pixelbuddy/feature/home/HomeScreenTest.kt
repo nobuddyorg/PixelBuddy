@@ -3,15 +3,12 @@ package io.github.nobuddyorg.pixelbuddy.feature.home
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.ActivityNotFoundException
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Rect
-import android.os.Bundle
 import android.os.Looper
 import android.os.Process
-import android.os.UserHandle
 import android.provider.Settings
 import android.text.format.DateFormat.is24HourFormat
 import android.view.View
@@ -114,7 +111,6 @@ import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaAction
 import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaPlayback
 import io.github.nobuddyorg.pixelbuddy.core.data.media.NowPlaying
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
-import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotifications
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CalendarSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
@@ -143,6 +139,8 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyTime
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyWeather
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.petPixel
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppNotifications
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppSource
 import io.github.nobuddyorg.pixelbuddy.core.testing.S24
 import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
 import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
@@ -845,15 +843,20 @@ class HomeScreenTest {
             }
         }
         compose.setContent {
-            HomeRoute(AppRepository(FailingSource, settings, dispatcher = TestIo), settings, icons, onOpenSettings = {})
+            HomeRoute(
+                AppRepository(failingSource(), settings, dispatcher = TestIo),
+                settings,
+                icons,
+                onOpenSettings = {},
+            )
         }
         // Maps is there and the gestures are read: the swipe up opens the search, so "▲ Search" goes.
-        compose.waitUntil { compose.onAllNodesWithContentDescription("Maps").fetchSemanticsNodes().isNotEmpty() }
-        compose.waitUntil { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithContentDescription("Maps").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isEmpty() }
 
         compose.onRoot().performTouchInput { doubleClick(Offset(width * 0.5f, height * 0.6f)) }
         // The fake can't start apps.
-        compose.waitUntil { ShadowToast.getTextOfLatestToast() == "Couldn't open Maps" }
+        compose.assertWhenIdle { ShadowToast.getTextOfLatestToast() == "Couldn't open Maps" }
         compose.onRoot().performTouchInput { swipeLeft(startX = width * 0.7f, endX = width * 0.2f) }
 
         assertEquals(
@@ -922,11 +925,11 @@ class HomeScreenTest {
     @After
     fun closeSettings() = storeJob.cancel()
 
-    private fun showRoute(source: AppSource = FailingSource): SettingsRepository {
+    private fun showRoute(source: AppSource = failingSource()): SettingsRepository {
         val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
         val repository = AppRepository(source, settings, dispatcher = TestIo)
         compose.setContent { HomeRoute(repository, settings, icons, onOpenSettings = {}) }
-        compose.waitUntil { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
         openSearch()
         return settings
     }
@@ -952,10 +955,10 @@ class HomeScreenTest {
                 io = TestIo,
             )
         compose.setContent {
-            HomeRoute(AppRepository(WorkingSource, settings, dispatcher = TestIo), settings, icons, onOpenSettings = {
+            HomeRoute(AppRepository(twoApps(), settings, dispatcher = TestIo), settings, icons, onOpenSettings = {
             }, weather = weather)
         }
-        compose.waitUntil {
+        compose.assertWhenIdle {
             hasApp(
                 "Maps",
             ) || compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty()
@@ -967,12 +970,12 @@ class HomeScreenTest {
     fun `weather shows in the header and a tap refreshes it`() {
         val calls = showWeather(enabled = true)
 
-        compose.waitUntil(
-            5_000,
-        ) { compose.onAllNodesWithContentDescription("Cloudy, 4 °C").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle {
+            compose.onAllNodesWithContentDescription("Cloudy, 4 °C").fetchSemanticsNodes().isNotEmpty()
+        }
         assertEquals(1, calls.get())
         compose.onNodeWithContentDescription("Cloudy, 4 °C").performClick()
-        compose.waitUntil(5_000) { calls.get() == 2 }
+        compose.assertWhenIdle { calls.get() == 2 }
     }
 
     @Test
@@ -1031,16 +1034,16 @@ class HomeScreenTest {
 
     @Test
     fun `a tapped app opens out of its icon, Enter in the search without one`() {
-        val source = RecordingSource()
+        val source = twoApps()
         val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
         compose.setContent {
             HomeRoute(AppRepository(source, settings, dispatcher = TestIo), settings, icons, onOpenSettings = {})
         }
-        compose.waitUntil { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
         openSearch()
 
         compose.onNodeWithContentDescription("Signal").performClick()
-        val (bounds, options) = source.starts.single()
+        val (bounds, options) = source.bounds.single() to source.options.single()
         // The icon: 48 dp at 420 dpi, snapped to whole pixels per icon pixel.
         assertEquals(120 to 120, bounds!!.width() to bounds.height())
         assertTrue(options != null && !options.isEmpty)
@@ -1048,7 +1051,7 @@ class HomeScreenTest {
         openSearch()
         searchField().performTextInput("map")
         searchField().performImeAction()
-        assertEquals(null to null, source.starts.last())
+        assertEquals(null to null, source.bounds.last() to source.options.last())
     }
 
     @Test
@@ -1344,6 +1347,8 @@ class HomeScreenTest {
 
         searchField().performTextClearance()
         searchField().performTextInput("ann")
+        // Waits for the contacts' heading: the search asks for contacts after a 150 ms pause in typing, which neither
+        // Compose's idle sync nor advancing the test's clock got past here (tried, #248).
         compose.waitUntil { compose.onAllNodesWithText("CONTACTS").fetchSemanticsNodes().isNotEmpty() }
         compose.onRoot().captureRoboImage("HomeScreen_search_contacts.png")
         compose.onNodeWithContentDescription("Anna Berg").performClick()
@@ -3168,15 +3173,15 @@ class HomeScreenTest {
 
     @Test
     fun `menu actions change the stored favorites and hidden apps`() {
-        val settings = showRoute(source = WorkingSource)
+        val settings = showRoute(source = twoApps())
 
         openMenu("Maps")
         compose.onNodeWithText("Add to favorites", substring = true).performClick()
         openMenu("Signal")
         compose.onNodeWithText("Hide", substring = true).performClick()
-        compose.waitUntil { !hasApp("Signal") }
+        compose.assertWhenIdle { !hasApp("Signal") }
         Espresso.pressBack()
-        compose.waitUntil { appRowLabels() == listOf("Maps") }
+        compose.assertWhenIdle { appRowLabels() == listOf("Maps") }
 
         assertEquals(
             "Signal hidden. The search still finds it; show it again from there or in the settings.",
@@ -3197,17 +3202,17 @@ class HomeScreenTest {
         compose.onNodeWithText("Hide", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Add to favorites", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Show again", substring = true).performClick()
-        compose.waitUntil { runBlocking { settings.settings.first() }.hidden.isEmpty() }
+        compose.assertWhenIdle { runBlocking { settings.settings.first() }.hidden.isEmpty() }
     }
 
     @Test
     fun `with hidden apps kept out of the search, a hidden app isn't found and the toast names the settings (#274)`() {
-        val settings = showRoute(source = WorkingSource)
+        val settings = showRoute(source = twoApps())
         runBlocking { settings.update { it.copy(gestures = it.gestures.copy(searchHidden = false)) } }
 
         openMenu("Signal")
         compose.onNodeWithText("Hide", substring = true).performClick()
-        compose.waitUntil { !hasApp("Signal") }
+        compose.assertWhenIdle { !hasApp("Signal") }
         assertEquals("Signal hidden. Show it again in the settings.", ShadowToast.getTextOfLatestToast())
 
         searchField().performTextInput("sig")
@@ -3228,7 +3233,7 @@ class HomeScreenTest {
         var appearance by mutableStateOf(Appearance(nextAlarm = true))
         compose.setContent {
             HomeRoute(
-                AppRepository(WorkingSource, settings),
+                AppRepository(twoApps(), settings, dispatcher = TestIo),
                 settings,
                 icons,
                 onOpenSettings = {},
@@ -3237,7 +3242,7 @@ class HomeScreenTest {
         }
 
         val time = HeaderFormat.clock(at.atZone(ZoneId.systemDefault()).toLocalTime(), is24HourFormat(context))
-        compose.waitUntil { compose.onAllNodesWithText("► Alarm $time").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("► Alarm $time").fetchSemanticsNodes().isNotEmpty() }
         appearance = Appearance()
         compose.waitForIdle()
         compose.onNodeWithText("► Alarm", substring = true).assertDoesNotExist()
@@ -3946,7 +3951,7 @@ class HomeScreenTest {
         val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
         compose.setContent {
             HomeRoute(
-                AppRepository(FailingSource, settings, dispatcher = TestIo),
+                AppRepository(failingSource(), settings, dispatcher = TestIo),
                 settings,
                 icons,
                 onOpenSettings = {},
@@ -3955,7 +3960,7 @@ class HomeScreenTest {
         }
 
         val clock = Regex("""\d{2}:\d{2}""")
-        compose.waitUntil {
+        compose.assertWhenIdle {
             compose
                 .onAllNodesWithContentDescription("", substring = true)
                 .fetchSemanticsNodes()
@@ -3996,7 +4001,7 @@ class HomeScreenTest {
         val media = FakeMedia(song)
         compose.setContent {
             HomeRoute(
-                AppRepository(FailingSource, settings, dispatcher = TestIo),
+                AppRepository(failingSource(), settings, dispatcher = TestIo),
                 settings,
                 icons,
                 onOpenSettings = {},
@@ -4004,7 +4009,7 @@ class HomeScreenTest {
             )
         }
         val track = "Chiptune Sunrise, The Pixels"
-        compose.waitUntil { compose.onAllNodesWithContentDescription(track).fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithContentDescription(track).fetchSemanticsNodes().isNotEmpty() }
 
         compose.onNodeWithContentDescription("Pause").performClick()
         compose.onNodeWithContentDescription(track).performTouchInput {
@@ -4022,7 +4027,7 @@ class HomeScreenTest {
         val media = FakeMedia(song)
         compose.setContent {
             HomeRoute(
-                AppRepository(FailingSource, settings, dispatcher = TestIo),
+                AppRepository(failingSource(), settings, dispatcher = TestIo),
                 settings,
                 icons,
                 onOpenSettings = {},
@@ -4030,7 +4035,7 @@ class HomeScreenTest {
             )
         }
         val track = "Chiptune Sunrise, The Pixels"
-        compose.waitUntil { compose.onAllNodesWithContentDescription(track).fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithContentDescription(track).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag(MEDIA_ART_TAG).assertDoesNotExist()
 
         val cover =
@@ -4041,7 +4046,7 @@ class HomeScreenTest {
                     Bitmap.Config.ARGB_8888,
                 ).apply { eraseColor(android.graphics.Color.MAGENTA) }
         media.playing.value = song.copy(art = cover)
-        compose.waitUntil { compose.onAllNodesWithTag(MEDIA_ART_TAG).fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithTag(MEDIA_ART_TAG).fetchSemanticsNodes().isNotEmpty() }
 
         // Paused: the same art, no new value to pixelate.
         media.playing.value = song.copy(art = cover, playing = false)
@@ -4051,37 +4056,9 @@ class HomeScreenTest {
 
     // The notification access on home (#92, #100)
 
-    /** The access as Android has it: [granted] in its settings, [connected] by Android; counts reconnects. */
-    private class FakeNotifications(
-        var granted: Boolean,
-        connected: Boolean = granted,
-        notifications: List<AppNotification> = emptyList(),
-    ) : AppNotifications {
-        override val connected = MutableStateFlow(connected)
-        override val active = MutableStateFlow(notifications)
-        var reconnects = 0
-        var forced = 0
-
-        override fun open(key: String) = false
-
-        override fun dismiss(key: String) = Unit
-
-        override fun settingsIntent() = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-
-        override fun isGranted() = granted
-
-        override fun reconnect() {
-            reconnects++
-        }
-
-        override fun forceReconnect() {
-            forced++
-        }
-    }
-
     private fun showNotificationRoute(
         notificationSettings: NotificationSettings,
-        access: FakeNotifications,
+        access: FakeAppNotifications,
         onOpenSettingsAt: (HomeSettingsPage) -> Unit = {},
         onOpenSettings: () -> Unit = {},
     ) {
@@ -4096,7 +4073,7 @@ class HomeScreenTest {
         }
         compose.setContent {
             HomeRoute(
-                AppRepository(WorkingSource, settings, dispatcher = TestIo),
+                AppRepository(twoApps(), settings, dispatcher = TestIo),
                 settings,
                 icons,
                 onOpenSettings = onOpenSettings,
@@ -4105,7 +4082,7 @@ class HomeScreenTest {
             )
         }
         // The favorites show once the settings are read.
-        compose.waitUntil {
+        compose.assertWhenIdle {
             compose.onAllNodesWithContentDescription("Signal", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
     }
@@ -4128,21 +4105,25 @@ class HomeScreenTest {
     }
 
     /** Dots on, granted but not connected: home asks, then forces, then says so (#92, #100). */
-    private fun showDisconnectedHint(access: FakeNotifications) {
+    private fun showDisconnectedHint(access: FakeAppNotifications) {
         showNotificationRoute(NotificationSettings(dots = true), access)
-        compose.waitUntil { access.reconnects == 1 }
+        compose.assertWhenIdle { access.reconnects == 1 }
         passSeconds(6)
-        compose.waitUntil { access.forced == 1 }
+        compose.assertWhenIdle { access.forced == 1 }
         passSeconds(6)
-        compose.waitUntil { accessHints().fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { accessHints().fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
     fun `media controls on without the access say so under the date and open its settings`() {
         val opened = mutableListOf<HomeSettingsPage>()
-        showNotificationRoute(NotificationSettings(media = true), FakeNotifications(granted = false), { opened += it })
+        showNotificationRoute(
+            NotificationSettings(media = true),
+            FakeAppNotifications(granted = false),
+            { opened += it },
+        )
 
-        compose.waitUntil { accessHints().fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { accessHints().fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("► Notification access missing: tap to allow").performClick()
 
         assertEquals(listOf(HomeSettingsPage.Notifications), opened)
@@ -4192,7 +4173,7 @@ class HomeScreenTest {
         var settingsOpened = 0
         compose.setContent {
             HomeRoute(
-                AppRepository(WorkingSource, settings, dispatcher = TestIo),
+                AppRepository(twoApps(), settings, dispatcher = TestIo),
                 settings,
                 icons,
                 onOpenSettings = { settingsOpened++ },
@@ -4203,7 +4184,7 @@ class HomeScreenTest {
             )
         }
         val track = "Chiptune Sunrise, The Pixels"
-        compose.waitUntil(5_000) {
+        compose.assertWhenIdle {
             listOf("Cloudy", track, "Signal").all {
                 compose.onAllNodesWithContentDescription(it, substring = true).fetchSemanticsNodes().isNotEmpty()
             } && compose.onAllNodesWithText("Dentist", substring = true).fetchSemanticsNodes().isNotEmpty()
@@ -4237,10 +4218,10 @@ class HomeScreenTest {
 
     @Test
     fun `with the access granted and connected there is no hint`() {
-        val access = FakeNotifications(granted = true, notifications = listOf(notification("Signal", "Ada")))
+        val access = FakeAppNotifications(granted = true, notifications = listOf(notification("Signal", "Ada")))
         showNotificationRoute(NotificationSettings(dots = true, media = true), access)
 
-        compose.waitUntil {
+        compose.assertWhenIdle {
             compose.onAllNodesWithContentDescription("Signal, 1 notification").fetchSemanticsNodes().isNotEmpty()
         }
         accessHints().assertCountEquals(0)
@@ -4249,32 +4230,32 @@ class HomeScreenTest {
 
     @Test
     fun `a dropped listener is connected again when home shows, by force if needed, and said only if that fails`() {
-        val access = FakeNotifications(granted = true, connected = false)
+        val access = FakeAppNotifications(granted = true, connected = false)
         showNotificationRoute(NotificationSettings(dots = true), access)
 
-        compose.waitUntil { access.reconnects == 1 }
+        compose.assertWhenIdle { access.reconnects == 1 }
         accessHints().assertCountEquals(0)
         assertEquals(0, access.forced)
 
         // Asking didn't work: forced once, and given the same time.
         passSeconds(6)
-        compose.waitUntil { access.forced == 1 }
+        compose.assertWhenIdle { access.forced == 1 }
         accessHints().assertCountEquals(0)
         passSeconds(6)
-        compose.waitUntil { accessHints().fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { accessHints().fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(disconnectedHint).assertIsDisplayed()
         assertEquals(1, access.forced)
 
         access.connected.value = true
-        compose.waitUntil { accessHints().fetchSemanticsNodes().isEmpty() }
+        compose.assertWhenIdle { accessHints().fetchSemanticsNodes().isEmpty() }
     }
 
     @Test
     fun `a forced reconnect that works says nothing`() {
-        val access = FakeNotifications(granted = true, connected = false)
+        val access = FakeAppNotifications(granted = true, connected = false)
         showNotificationRoute(NotificationSettings(dots = true), access)
         passSeconds(6)
-        compose.waitUntil { access.forced == 1 }
+        compose.assertWhenIdle { access.forced == 1 }
 
         access.connected.value = true
         passSeconds(6)
@@ -4284,16 +4265,16 @@ class HomeScreenTest {
 
     @Test
     fun `the hint stays while home shows again still not connected, which is asked and forced once more`() {
-        val access = FakeNotifications(granted = true, connected = false)
+        val access = FakeAppNotifications(granted = true, connected = false)
         showDisconnectedHint(access)
 
         leaveAndReturn()
 
         // Asked again, with the hint still there: the app list doesn't jump.
-        compose.waitUntil { access.reconnects == 2 }
+        compose.assertWhenIdle { access.reconnects == 2 }
         compose.onNodeWithText(disconnectedHint).assertIsDisplayed()
         passSeconds(6)
-        compose.waitUntil { access.forced == 2 }
+        compose.assertWhenIdle { access.forced == 2 }
         compose.onNodeWithText(disconnectedHint).assertIsDisplayed()
         passSeconds(6)
         compose.onNodeWithText(disconnectedHint).assertIsDisplayed()
@@ -4308,57 +4289,57 @@ class HomeScreenTest {
 
     @Test
     fun `the force runs at most once each time home shows`() {
-        val access = FakeNotifications(granted = true, connected = false)
+        val access = FakeAppNotifications(granted = true, connected = false)
         showNotificationRoute(NotificationSettings(dots = true), access)
         passSeconds(6)
-        compose.waitUntil { access.forced == 1 }
+        compose.assertWhenIdle { access.forced == 1 }
 
         // Connected by it, then dropped again while home still shows: only asked.
         access.connected.value = true
         compose.waitForIdle()
         access.connected.value = false
-        compose.waitUntil { access.reconnects == 2 }
+        compose.assertWhenIdle { access.reconnects == 2 }
         passSeconds(6)
-        compose.waitUntil { accessHints().fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { accessHints().fetchSemanticsNodes().isNotEmpty() }
         passSeconds(30)
         assertEquals(1, access.forced)
 
         leaveAndReturn()
         passSeconds(6)
-        compose.waitUntil { access.forced == 2 }
+        compose.assertWhenIdle { access.forced == 2 }
     }
 
     @Test
     fun `allowed while home was away, the missing hint goes once home shows again`() {
-        val access = FakeNotifications(granted = false)
+        val access = FakeAppNotifications(granted = false)
         showNotificationRoute(NotificationSettings(dots = true), access)
-        compose.waitUntil { accessHints().fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { accessHints().fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("► Notification access missing: tap to allow").assertIsDisplayed()
 
         // Allowed in Android's settings, but Android hasn't connected the listener yet.
         access.granted = true
         leaveAndReturn()
 
-        compose.waitUntil { accessHints().fetchSemanticsNodes().isEmpty() }
-        compose.waitUntil { access.reconnects == 1 }
+        compose.assertWhenIdle { accessHints().fetchSemanticsNodes().isEmpty() }
+        compose.assertWhenIdle { access.reconnects == 1 }
     }
 
     @Test
     fun `turning on the access later takes the hint away`() {
-        val access = FakeNotifications(granted = false)
+        val access = FakeAppNotifications(granted = false)
         showNotificationRoute(NotificationSettings(dots = true), access)
-        compose.waitUntil { accessHints().fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { accessHints().fetchSemanticsNodes().isNotEmpty() }
 
         access.granted = true
         access.connected.value = true
 
-        compose.waitUntil { accessHints().fetchSemanticsNodes().isEmpty() }
+        compose.assertWhenIdle { accessHints().fetchSemanticsNodes().isEmpty() }
     }
 
     @Test
     fun `silent notifications get no dot when they are ignored`() {
         val access =
-            FakeNotifications(
+            FakeAppNotifications(
                 granted = true,
                 notifications =
                     listOf(
@@ -4368,7 +4349,7 @@ class HomeScreenTest {
             )
         showNotificationRoute(NotificationSettings(dots = true, ignoreSilent = true), access)
 
-        compose.waitUntil {
+        compose.assertWhenIdle {
             compose.onAllNodesWithContentDescription("Signal, 1 notification").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithContentDescription("Maps").assertExists()
@@ -5028,56 +5009,10 @@ class HomeScreenTest {
         fun expandNotificationsPanel(): Unit = throw SecurityException("no EXPAND_STATUS_BAR")
     }
 
-    private open class FakeSource(
-        private val apps: List<LauncherApp>,
-    ) : AppSource {
-        override fun loadApps() = apps
+    /** Maps, which can't be opened: removed while home showed it. */
+    private fun failingSource() =
+        FakeAppSource(listOf(launcherApp("Maps"))).apply { startFailure = ActivityNotFoundException("removed") }
 
-        override fun changes() = emptyFlow<Unit>()
-
-        override fun start(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-            options: Bundle?,
-        ) = Unit
-
-        override fun showDetails(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-        ) = Unit
-
-        override fun uninstall(
-            packageName: String,
-            user: UserHandle,
-        ) = Unit
-
-        override fun isRemoved(key: AppKey) = false
-    }
-
-    private object FailingSource : FakeSource(listOf(launcherApp("Maps"))) {
-        override fun start(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-            options: Bundle?,
-        ): Unit = throw ActivityNotFoundException("removed")
-    }
-
-    private object WorkingSource : FakeSource(listOf(launcherApp("Maps"), launcherApp("Signal")))
-
-    /** Records how apps were started. */
-    private class RecordingSource : FakeSource(listOf(launcherApp("Maps"), launcherApp("Signal"))) {
-        val starts = mutableListOf<Pair<Rect?, Bundle?>>()
-
-        override fun start(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-            options: Bundle?,
-        ) {
-            starts += sourceBounds to options
-        }
-    }
+    /** Maps and Signal; records how they were started. */
+    private fun twoApps() = FakeAppSource(listOf(launcherApp("Maps"), launcherApp("Signal")))
 }

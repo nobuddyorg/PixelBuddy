@@ -84,11 +84,22 @@ keytool -list -v -keystore pixelbuddy-release.keystore -alias pixelbuddy | grep 
    step shows how far it is from the committed one), put it there and merge that like any change. On an emulator or
    phone, `./gradlew :app:generateBaselineProfile` writes it in place.
 3. The settings file (#249): if `core/data/src/test/resources/settings/schema-v1.txt` grew since the newest file in
-   `settings/released/`, add one for the last release: export a backup from it with as much set up as possible
-   (cartridges with every part, one loaded, groups, labels, own icons, a focus) and commit the archive's settings
-   JSON as `released/vX.Y.Z.json`. And if this release adds data an older build would silently drop in a way that
-   changes what it does (a new cartridge part, say), raise `SettingsSchema.CURRENT_VERSION` with an identity step
-   first: older builds then refuse the file with "That file is from a newer PixelBuddy" instead of losing it.
+   `settings/released/`, add one for the last release, written by that release on a phone:
+   1. Install the release's APK from GitHub Releases on a phone or emulator (not a debug build: only a file a
+      released build wrote shows what users have).
+   2. Set up as much as possible: two cartridges, one with every part (look, apps, limits, rest), one of them loaded,
+      groups, hidden apps, own names, own icons and pictures, a focus, time limits, the weather.
+   3. Settings → *Back up & move* → *Export settings*. The export is a `.zip`; unpack its `pixelbuddy-settings.json`
+      (`unzip -p PixelBuddy-settings-*.zip pixelbuddy-settings.json > vX.Y.Z.json`).
+   4. Commit it unchanged as `core/data/src/test/resources/settings/released/vX.Y.Z.json`. `SettingsFormatTest` reads
+      every `.json` in that folder; run `./gradlew :core:data:testDebugUnitTest --tests '*SettingsFormatTest*'`.
+
+   `released/v1.14.0.json` is not such an export yet: it was written by the v1.14.0 tag's own serializer in a test,
+   as no phone with v1.14.0 was at hand. Replace it with a real export of v1.14.0 (same name) when there is one.
+
+   And if this release adds data an older build would silently drop in a way that changes what it does (a new
+   cartridge part, say), raise `SettingsSchema.CURRENT_VERSION` with an identity step first: older builds then refuse
+   the file with "That file is from a newer PixelBuddy" instead of losing it.
 4. Start it, either way:
    - **On GitHub, no clone needed:** Actions → Release → **Run workflow**, branch `main`, version `1.2.3`. The
      release creates the tag `v1.2.3` on the commit it built.

@@ -1,6 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.apps
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.Locale
@@ -12,12 +13,12 @@ import kotlin.test.assertTrue
 class HomeListTest {
     private val sorter = AppSorter(Locale.GERMANY)
 
-    private val signal = app("Signal")
-    private val threema = app("Threema")
-    private val chess = app("Chess")
-    private val maps = app("Maps")
-    private val zug = app("Zug")
-    private val visible = sorter.sort(listOf(signal, threema, chess, maps, zug, app("1Password")))
+    private val signal = launcherApp("Signal")
+    private val threema = launcherApp("Threema")
+    private val chess = launcherApp("Chess")
+    private val maps = launcherApp("Maps")
+    private val zug = launcherApp("Zug")
+    private val visible = sorter.sort(listOf(signal, threema, chess, maps, zug, launcherApp("1Password")))
 
     private val chats = AppGroup("chats", "Chats", GroupIcon.Chat, listOf(threema.key, signal.key))
     private val games = AppGroup("games", "Spiele", GroupIcon.Games, listOf(chess.key))

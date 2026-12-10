@@ -13,18 +13,29 @@ internal const val PACKAGE = "io.github.nobuddyorg.pixelbuddy"
 private const val TIMEOUT_MS = 10_000L
 
 /**
- * Home as Android starts it for the Home button: the HOME intent, explicit to PixelBuddy. Its row in the app list would
- * open the settings or home depending on which app is the home app.
+ * The benchmark build's switch to 300 synthetic apps instead of the installed ones (#261), as :app's BenchmarkApp
+ * names it. Release builds ignore it: they don't contain the synthetic apps.
  */
-internal fun homeIntent(): Intent =
+private const val EXTRA_SYNTHETIC_APPS = "$PACKAGE.benchmark.SYNTHETIC_APPS"
+
+/**
+ * Home as Android starts it for the Home button: the HOME intent, explicit to PixelBuddy. Its row in the app list would
+ * open the settings or home depending on which app is the home app. With [manyApps], home lists 300 synthetic apps
+ * (#261); without, the installed ones, also if an earlier test left home open with the synthetic apps.
+ */
+internal fun homeIntent(manyApps: Boolean = false): Intent =
     Intent(Intent.ACTION_MAIN)
         .addCategory(Intent.CATEGORY_HOME)
         .setComponent(ComponentName(PACKAGE, "$PACKAGE.MainActivity"))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        .putExtra(EXTRA_SYNTHETIC_APPS, manyApps)
 
-/** Starts home and waits until it is drawn; skips the first-start setup, so home itself is measured. */
-internal fun MacrobenchmarkScope.startHome() {
-    startActivityAndWait(homeIntent())
+/**
+ * Starts home and waits until it is drawn, with 300 synthetic apps if [manyApps] (#261); skips the first-start setup,
+ * so home itself is measured.
+ */
+internal fun MacrobenchmarkScope.startHome(manyApps: Boolean = false) {
+    startActivityAndWait(homeIntent(manyApps))
     skipSetup()
 }
 

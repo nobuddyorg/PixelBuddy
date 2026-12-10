@@ -1,8 +1,5 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
-import android.content.ComponentName
-import android.graphics.Rect
-import android.os.Bundle
 import android.os.UserHandle
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.test.assertIsDisplayed
@@ -17,10 +14,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSource
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppState
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
@@ -28,10 +23,10 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.Profile
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.WorkAppsSwitch
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppSource
 import io.github.nobuddyorg.pixelbuddy.core.testing.S24
 import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
@@ -143,7 +138,7 @@ class WorkAppsTest {
         val asked = mutableListOf<Pair<UserHandle, Boolean>>()
         val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
         runBlocking { settings.addFavorite(workMail.key) }
-        val repository = AppRepository(Source(listOf(mail, workMail)), settings, dispatcher = TestIo)
+        val repository = AppRepository(FakeAppSource(listOf(mail, workMail)), settings, dispatcher = TestIo)
         compose.setContent {
             Row {
                 HomeRoute(
@@ -158,7 +153,7 @@ class WorkAppsTest {
                 )
             }
         }
-        compose.waitUntil { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
         return asked
     }
 
@@ -181,38 +176,10 @@ class WorkAppsTest {
         openMenu("Mail, work profile")
         compose.onNodeWithText("► Turn off work apps").performClick()
 
-        compose.waitUntil { ShadowToast.getTextOfLatestToast() != null }
+        compose.assertWhenIdle { ShadowToast.getTextOfLatestToast() != null }
         assertEquals(
             "Work apps can be turned on and off here while PixelBuddy is the home app.",
             ShadowToast.getTextOfLatestToast(),
         )
-    }
-
-    private class Source(
-        private val apps: List<LauncherApp>,
-    ) : AppSource {
-        override fun loadApps() = apps
-
-        override fun changes() = emptyFlow<Unit>()
-
-        override fun start(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-            options: Bundle?,
-        ) = Unit
-
-        override fun showDetails(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-        ) = Unit
-
-        override fun uninstall(
-            packageName: String,
-            user: UserHandle,
-        ) = Unit
-
-        override fun isRemoved(key: AppKey) = false
     }
 }

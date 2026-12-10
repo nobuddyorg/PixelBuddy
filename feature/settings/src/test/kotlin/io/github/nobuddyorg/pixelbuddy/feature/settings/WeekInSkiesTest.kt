@@ -18,11 +18,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WorldSettings
-import io.github.nobuddyorg.pixelbuddy.core.data.usage.AppUsage
-import io.github.nobuddyorg.pixelbuddy.core.data.usage.PhoneUse
 import io.github.nobuddyorg.pixelbuddy.core.data.world.SkyWeek
 import io.github.nobuddyorg.pixelbuddy.core.data.world.WorldState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppUsage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,7 +38,6 @@ import java.io.File
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
-import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -75,24 +73,6 @@ class WeekInSkiesTest {
         SkyWeek.create(File(folder.root, SkyWeek.FILE_NAME), Dispatchers.IO + storeJob)
     }
 
-    /** The usage access as Android has it: allowed. */
-    private object Usage : AppUsage {
-        override fun hasAccess() = true
-
-        override suspend fun usageToday(
-            packages: Set<String>,
-            now: Instant,
-            zone: ZoneId,
-        ): Map<String, Duration> = emptyMap()
-
-        override suspend fun phoneUse(
-            from: Instant,
-            now: Instant,
-        ): PhoneUse? = null
-
-        override fun settingsIntent() = Intent()
-    }
-
     /** What home read on the day [back] days ago at [hour] UTC, as [state]. */
     private fun read(
         back: Long,
@@ -123,7 +103,7 @@ class WeekInSkiesTest {
                     onUpdate = { change -> settings.value = change(settings.value) },
                     ioDispatcher = Dispatchers.Unconfined,
                     startPage = SettingsPage.World,
-                    appUsage = Usage,
+                    appUsage = FakeAppUsage(),
                     skyWeek = skyWeek,
                     clock = clock,
                 )

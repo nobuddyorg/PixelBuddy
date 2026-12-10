@@ -1,9 +1,6 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
 import android.content.ComponentName
-import android.graphics.Rect
-import android.os.Bundle
-import android.os.UserHandle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -47,7 +44,6 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSource
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
@@ -60,10 +56,10 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.LimitState
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppSource
 import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
 import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -729,7 +725,7 @@ class HomeGroupsTest {
         runBlocking { settings.update { it.withGroups { g -> g.withGroup(chats) } } }
         val editors = mutableListOf<String>()
         val newWith = mutableListOf<LauncherApp>()
-        val repository = AppRepository(Source(apps), settings, dispatcher = TestIo)
+        val repository = AppRepository(FakeAppSource(apps), settings, dispatcher = TestIo)
         compose.setContent {
             HomeRoute(
                 repository,
@@ -740,17 +736,20 @@ class HomeGroupsTest {
                 onNewGroup = { newWith += it },
             )
         }
-        compose.waitUntil { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("▲ SEARCH").performClick()
-        compose.waitUntil { rows("Maps") > 0 }
+        compose.assertWhenIdle { rows("Maps") > 0 }
 
         compose.onNodeWithContentDescription("Maps").performTouchInput { longClick() }
         compose.onNodeWithText("► Add to group").performClick()
         compose.onNodeWithText("► Chats").performClick()
 
-        compose.waitUntil { runBlocking { settings.groups.first() }.group("chats")?.apps?.contains(maps.key) == true }
+        compose.assertWhenIdle {
+            runBlocking { settings.groups.first() }.group("chats")?.apps?.contains(maps.key) ==
+                true
+        }
         assertEquals("Maps is in Chats now", ShadowToast.getTextOfLatestToast())
-        compose.waitUntil { rows("Maps") == 0 }
+        compose.assertWhenIdle { rows("Maps") == 0 }
         group("Chats").assert(hasContentDescription("Chats, group, 3 apps")).performTouchInput { longClick() }
         assertEquals(listOf("chats"), editors)
         group("Chats").performClick()
@@ -758,33 +757,5 @@ class HomeGroupsTest {
         compose.onNodeWithText("► Add to group").performClick()
         compose.onNodeWithText("► New group").performClick()
         assertEquals(listOf(zug), newWith)
-    }
-
-    private class Source(
-        private val apps: List<LauncherApp>,
-    ) : AppSource {
-        override fun loadApps() = apps
-
-        override fun changes() = emptyFlow<Unit>()
-
-        override fun start(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-            options: Bundle?,
-        ) = Unit
-
-        override fun showDetails(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-        ) = Unit
-
-        override fun uninstall(
-            packageName: String,
-            user: UserHandle,
-        ) = Unit
-
-        override fun isRemoved(key: AppKey) = false
     }
 }

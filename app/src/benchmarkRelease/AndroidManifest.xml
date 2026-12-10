@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Only in the benchmark build (#261): its app can list 300 synthetic apps when a benchmark asks for them with an
+    intent extra. Release builds don't have this source set, so they contain none of it.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application
+        android:name=".BenchmarkApp"
+        tools:replace="android:name" />
+</manifest>

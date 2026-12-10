@@ -128,12 +128,14 @@ class FramesTest(CheckTest):
     def test_the_repository_has_a_budget_for_every_test(self):
         budgets = json.loads((HERE.parent / ".github" / "frame-budget.json").read_text())
         self.assertEqual(set(check_frames.TESTS), set(budgets))
-        self.assertTrue(all(isinstance(budgets[name], (int, float)) for name in check_frames.TESTS))
+        # The tests on 300 synthetic apps (#261) only report until two CI runs have measured them.
+        measured = [name for name in check_frames.TESTS if not name.endswith("ManyApps")]
+        self.assertTrue(all(isinstance(budgets[name], (int, float)) for name in measured))
 
 
-def memory(heap_kb):
+def memory(heap_kb, name="homeMemory"):
     return {
-        "name": "homeMemory",
+        "name": name,
         "metrics": {
             "memoryHeapSizeMaxKb": {"median": heap_kb, "minimum": heap_kb, "maximum": heap_kb + 512},
             "memoryRssAnonMaxKb": {"median": heap_kb * 3, "minimum": heap_kb * 3, "maximum": heap_kb * 3},
@@ -142,27 +144,63 @@ def memory(heap_kb):
 
 
 class MemoryTest(CheckTest):
+    def all_tests(self, heap_kb):
+        return [memory(heap_kb, name) for name in check_memory.TESTS]
+
+    def limits(self, **chosen):
+        """An entry for every test: no limits, unless [chosen] (a test's limits by metric)."""
+        return {name: chosen.get(name, {}) for name in check_memory.TESTS}
+
     def test_without_limits_memory_is_only_reported(self):
-        r = self.results([memory(20 * 1024)])
-        ok, lines = check_memory.check(r.results, {})
+        r = self.results(self.all_tests(20 * 1024))
+        ok, lines = check_memory.check(r.results, self.limits())
         self.assertTrue(ok)
-        self.assertIn("memoryHeapSizeMaxKb: median 20.0 MB, max 20.5 MB (no limit)", lines[0])
+        self.assertIn("homeMemory memoryHeapSizeMaxKb: median 20.0 MB, max 20.5 MB (no limit)", lines[0])
+        self.assertIn("homeMemoryManyApps memoryHeapSizeMaxKb: median 20.0 MB", lines[2])
+
+    def test_null_limits_only_report(self):
+        r = self.results(self.all_tests(20 * 1024))
+        nulls = {"memoryHeapSizeMaxKb": None, "memoryRssAnonMaxKb": None}
+        self.assertTrue(check_memory.check(r.results, self.limits(homeMemoryManyApps=nulls))[0])
 
     def test_over_the_limit_fails(self):
-        r = self.results([memory(40 * 1024)])
-        ok, lines = check_memory.check(r.results, {"memoryHeapSizeMaxKb": 32 * 1024})
+        r = self.results(self.all_tests(40 * 1024))
+        ok, lines = check_memory.check(r.results, self.limits(homeMemory={"memoryHeapSizeMaxKb": 32 * 1024}))
         self.assertFalse(ok)
-        self.assertTrue(lines[1].startswith("::error::memoryHeapSizeMaxKb"))
+        self.assertTrue(lines[1].startswith("::error::homeMemory memoryHeapSizeMaxKb"))
 
     def test_a_missing_result_fails(self):
-        r = self.results([])
-        self.assertFalse(check_memory.check(r.results, {})[0])
+        r = self.results([memory(20 * 1024)])
+        ok, lines = check_memory.check(r.results, self.limits())
+        self.assertFalse(ok)
+        self.assertTrue(any("No homeMemoryManyApps result" in line for line in lines))
+
+    def test_a_test_without_an_entry_fails(self):
+        r = self.results(self.all_tests(20 * 1024))
+        ok, lines = check_memory.check(r.results, {"homeMemory": {}})
+        self.assertFalse(ok)
+        expected = (
+            "::error::.github/memory-budget.json has no entry for homeMemoryManyApps (null limits to only report it)"
+        )
+        self.assertIn(expected, lines)
+
+    def test_limits_for_no_test_fail(self):
+        r = self.results(self.all_tests(20 * 1024))
+        ok, lines = check_memory.check(r.results, {**self.limits(), "homeMemry": {}})
+        self.assertFalse(ok)
+        self.assertIn("::error::.github/memory-budget.json has limits for homeMemry, which is no test", lines)
 
     def test_a_limit_for_a_metric_not_measured_fails(self):
-        r = self.results([memory(20 * 1024)])
-        ok, lines = check_memory.check(r.results, {"memoryHeapSizeMaxKB": 32 * 1024})
+        r = self.results(self.all_tests(20 * 1024))
+        ok, lines = check_memory.check(r.results, self.limits(homeMemory={"memoryHeapSizeMaxKB": 32 * 1024}))
         self.assertFalse(ok)
-        self.assertIn(".github/memory-budget.json has a limit for memoryHeapSizeMaxKB, which wasn't measured", lines[0])
+        expected = ".github/memory-budget.json has a limit for homeMemory memoryHeapSizeMaxKB, which wasn't measured"
+        self.assertIn(expected, lines[0])
+
+    def test_the_repository_has_an_entry_for_every_test(self):
+        budgets = json.loads((HERE.parent / ".github" / "memory-budget.json").read_text())
+        self.assertEqual(set(check_memory.TESTS), set(budgets))
+        self.assertTrue(all(isinstance(limit, int) for limit in budgets["homeMemory"].values()))
 
 
 class ListingTest(unittest.TestCase):

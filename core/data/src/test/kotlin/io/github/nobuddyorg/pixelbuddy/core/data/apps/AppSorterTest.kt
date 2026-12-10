@@ -1,6 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.apps
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.Locale
@@ -10,7 +11,7 @@ import kotlin.test.assertEquals
 class AppSorterTest {
     private val german = AppSorter(Locale.GERMANY)
 
-    private fun AppSorter.labels(vararg labels: String) = sort(labels.map { app(it) }).map { it.app.label }
+    private fun AppSorter.labels(vararg labels: String) = sort(labels.map { launcherApp(it) }).map { it.app.label }
 
     @Test
     fun `umlauts sort like their base letter in German`() {
@@ -75,9 +76,9 @@ class AppSorterTest {
 
     @Test
     fun `apps with the same label keep a stable order`() {
-        val work = app("Mail", packageName = "a.mail", userSerial = 10)
-        val main = app("Mail", packageName = "a.mail", userSerial = 0)
-        val other = app("Mail", packageName = "b.mail")
+        val work = launcherApp("Mail", pkg = "a.mail", work = true)
+        val main = launcherApp("Mail", pkg = "a.mail")
+        val other = launcherApp("Mail", pkg = "b.mail")
 
         val sorted = german.sort(listOf(other, work, main)).map { it.app }
 
@@ -91,7 +92,7 @@ class AppSorterTest {
 
     @Test
     fun `entries carry their section`() {
-        val entries = german.sort(listOf(app("Öffi"), app("7-Zip")))
+        val entries = german.sort(listOf(launcherApp("Öffi"), launcherApp("7-Zip")))
 
         assertEquals(listOf("O", "#"), entries.map { it.section })
     }

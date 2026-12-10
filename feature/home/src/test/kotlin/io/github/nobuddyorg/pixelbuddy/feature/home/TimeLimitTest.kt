@@ -1,12 +1,8 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Rect
-import android.os.Bundle
 import android.os.Looper
-import android.os.UserHandle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -50,10 +46,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcut
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcuts
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSource
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
@@ -65,16 +58,15 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LimitAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
-import io.github.nobuddyorg.pixelbuddy.core.data.usage.AppUsage
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.LimitState
-import io.github.nobuddyorg.pixelbuddy.core.data.usage.PhoneUse
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppSource
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppUsage
 import io.github.nobuddyorg.pixelbuddy.core.testing.TestLifecycle
 import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
 import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
@@ -89,7 +81,6 @@ import java.io.File
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
-import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.test.assertEquals
@@ -378,8 +369,8 @@ class TimeLimitTest {
     private var resetKey by mutableIntStateOf(0)
 
     private fun showRoute(
-        usage: FakeUsage = FakeUsage(mapOf("pkg.signal" to minutes(31))),
-        source: RecordingSource = RecordingSource(),
+        usage: FakeAppUsage = FakeAppUsage(used = mapOf("pkg.signal" to minutes(31))),
+        source: FakeAppSource = signalShortcutSource(),
         enabled: Boolean = true,
         atLimit: LimitAction = LimitAction.Ask,
         pause: Boolean = false,
@@ -417,7 +408,7 @@ class TimeLimitTest {
                 )
             }
         }
-        compose.waitUntil { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
         return settings
     }
 
@@ -434,7 +425,7 @@ class TimeLimitTest {
 
     /** Waits until home knows Signal's time is up. */
     private fun waitForTheLimit() =
-        compose.waitUntil {
+        compose.assertWhenIdle {
             compose.onAllNodes(hasState("Daily limit reached")).fetchSemanticsNodes().isNotEmpty()
         }
 
@@ -442,7 +433,7 @@ class TimeLimitTest {
 
     @Test
     fun `at its limit an app asks first, Open anyway opens it out of its icon, the others don't`() {
-        val source = RecordingSource()
+        val source = signalShortcutSource()
         showRoute(source = source)
         waitForTheLimit()
 
@@ -452,31 +443,31 @@ class TimeLimitTest {
             { resetKey++ },
         ).forEach { end ->
             tapSignal()
-            compose.waitUntil { asks() }
+            compose.assertWhenIdle { asks() }
             compose.onNodeWithText("Used today: 31 min of 30 min.").assertIsDisplayed()
             end()
-            compose.waitUntil { !asks() }
+            compose.assertWhenIdle { !asks() }
         }
         assertEquals(emptyList(), source.started)
 
         tapSignal()
-        compose.waitUntil { asks() }
+        compose.assertWhenIdle { asks() }
         compose.onNodeWithText("► Open anyway").performClick()
 
         assertEquals(listOf("Signal"), source.started)
         assertNotNull(source.bounds.single())
-        compose.waitUntil { !asks() }
+        compose.assertWhenIdle { !asks() }
         // An app without a limit opens at once.
         compose.onNodeWithContentDescription("Maps").performClick()
         assertEquals(listOf("Signal", "Maps"), source.started)
         // It asks again next time: that is its point.
         tapSignal()
-        compose.waitUntil { asks() }
+        compose.assertWhenIdle { asks() }
     }
 
     @Test
     fun `with the grey icon only it opens at once`() {
-        val source = RecordingSource()
+        val source = signalShortcutSource()
         showRoute(source = source, atLimit = LimitAction.Mark)
         waitForTheLimit()
 
@@ -488,9 +479,9 @@ class TimeLimitTest {
 
     @Test
     fun `below its limit it opens at once`() {
-        val source = RecordingSource()
-        showRoute(FakeUsage(mapOf("pkg.signal" to minutes(29))), source)
-        compose.waitUntil {
+        val source = signalShortcutSource()
+        showRoute(FakeAppUsage(used = mapOf("pkg.signal" to minutes(29))), source)
+        compose.assertWhenIdle {
             compose.onAllNodes(hasState("1 min of 30 min left today")).fetchSemanticsNodes().isNotEmpty()
         }
 
@@ -501,15 +492,15 @@ class TimeLimitTest {
 
     @Test
     fun `the question comes before the pause, which follows Open anyway`() {
-        val source = RecordingSource()
+        val source = signalShortcutSource()
         showRoute(source = source, pause = true)
         waitForTheLimit()
 
         tapSignal()
-        compose.waitUntil { asks() }
+        compose.assertWhenIdle { asks() }
         compose.onNodeWithText("Take a breath.").assertDoesNotExist()
         compose.onNodeWithText("► Open anyway").performClick()
-        compose.waitUntil { compose.onAllNodesWithText("Take a breath.").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("Take a breath.").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(emptyList(), source.started)
         compose.mainClock.advanceTimeBy(5_500)
         compose.onNodeWithText("► Open Signal").performClick()
@@ -519,7 +510,7 @@ class TimeLimitTest {
 
     @Test
     fun `paused by a focus that asks first, it asks once, past Open anyway straight to the pause (#95)`() {
-        val source = RecordingSource()
+        val source = signalShortcutSource()
         showRoute(source = source, pause = true, focus = focusing(FocusBehavior.Ask), clock = focusClock)
         waitForTheLimit()
         // Both show: TalkBack hears the focus with the name and the limit as its state.
@@ -529,18 +520,18 @@ class TimeLimitTest {
 
         // Focus mode asks first; kept focusing, the limit doesn't ask after it.
         compose.onNodeWithContentDescription("Signal, paused for focus").performClick()
-        compose.waitUntil { focusAsks() }
+        compose.assertWhenIdle { focusAsks() }
         assertFalse(asks())
         compose.onNodeWithText("► Keep focusing").performClick()
-        compose.waitUntil { !focusAsks() }
+        compose.assertWhenIdle { !focusAsks() }
         assertFalse(asks())
         assertEquals(emptyList(), source.started)
 
         // Opened anyway past the focus, that was the one question: the pause before opening (#98) comes next.
         compose.onNodeWithContentDescription("Signal, paused for focus").performClick()
-        compose.waitUntil { focusAsks() }
+        compose.assertWhenIdle { focusAsks() }
         compose.onNodeWithText("► Open anyway").performClick()
-        compose.waitUntil { compose.onAllNodesWithText("Take a breath.").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("Take a breath.").fetchSemanticsNodes().isNotEmpty() }
         assertFalse(asks())
         assertEquals(emptyList(), source.started)
         compose.mainClock.advanceTimeBy(5_500)
@@ -552,62 +543,66 @@ class TimeLimitTest {
 
     @Test
     fun `kept shut by a focus, it never gets as far as its limit (#95)`() {
-        val source = RecordingSource()
+        val source = signalShortcutSource()
         showRoute(source = source, focus = focusing(FocusBehavior.GreyOut), clock = focusClock)
         waitForTheLimit()
 
         compose.onNodeWithContentDescription("Signal, paused for focus").performClick()
 
-        compose.waitUntil { ShadowToast.getTextOfLatestToast()?.startsWith("Signal is paused until 11:00") == true }
+        compose.assertWhenIdle {
+            ShadowToast.getTextOfLatestToast()?.startsWith(
+                "Signal is paused until 11:00",
+            ) == true
+        }
         assertFalse(asks())
         assertEquals(emptyList(), source.started)
         // Once the focus is over, its limit asks again.
         focusClock.instant = Instant.parse("2026-11-30T11:01:00Z")
         context.sendBroadcast(Intent(Intent.ACTION_TIME_TICK))
-        compose.waitUntil {
+        compose.assertWhenIdle {
             compose.onAllNodesWithContentDescription("Signal, paused for focus").fetchSemanticsNodes().isEmpty()
         }
         tapSignal()
-        compose.waitUntil { asks() }
+        compose.assertWhenIdle { asks() }
         assertEquals(emptyList(), source.started)
     }
 
     @Test
     fun `its gesture, Enter in the search and its shortcuts ask too`() {
-        val source = RecordingSource()
+        val source = signalShortcutSource()
         showRoute(source = source, gestures = Gestures().with(Gesture.SwipeLeft, GestureAction.App, signal.key))
         waitForTheLimit()
 
         compose.onRoot().performTouchInput { swipeLeft(startX = width * 0.7f, endX = width * 0.2f) }
-        compose.waitUntil { asks() }
+        compose.assertWhenIdle { asks() }
         compose.onNodeWithText("► Not now").performClick()
-        compose.waitUntil { !asks() }
+        compose.assertWhenIdle { !asks() }
 
         compose.onNodeWithText("▲ SEARCH").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("sig")
         compose.onNode(hasSetTextAction()).performImeAction()
-        compose.waitUntil { asks() }
+        compose.assertWhenIdle { asks() }
         compose.onNodeWithText("► Not now").performClick()
-        compose.waitUntil { !asks() }
+        compose.assertWhenIdle { !asks() }
 
         compose.onNodeWithText("▲ SEARCH").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("new mes")
-        compose.waitUntil {
+        compose.assertWhenIdle {
             compose.onAllNodes(hasContentDescription("New message, Signal")).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithContentDescription("New message, Signal").performClick()
-        compose.waitUntil { asks() }
-        assertEquals(emptyList(), source.shortcuts)
+        compose.assertWhenIdle { asks() }
+        assertEquals(emptyList(), source.startedShortcuts)
         compose.onNodeWithText("► Open anyway").performClick()
 
-        assertEquals(listOf("New message"), source.shortcuts)
+        assertEquals(listOf("New message"), source.startedShortcuts)
         assertEquals(emptyList(), source.started)
     }
 
     @Test
     fun `while time limits are off nothing is read and nothing asks`() {
-        val usage = FakeUsage(mapOf("pkg.signal" to minutes(90)))
-        val source = RecordingSource()
+        val usage = FakeAppUsage(used = mapOf("pkg.signal" to minutes(90)))
+        val source = signalShortcutSource()
         showRoute(usage, source, enabled = false)
 
         tapSignal()
@@ -621,12 +616,12 @@ class TimeLimitTest {
 
     @Test
     fun `without the usage access home says so, its hint opens the time limits, and nothing asks`() {
-        val usage = FakeUsage(mapOf("pkg.signal" to minutes(90)), granted = false)
-        val source = RecordingSource()
+        val usage = FakeAppUsage(used = mapOf("pkg.signal" to minutes(90)), granted = false)
+        val source = signalShortcutSource()
         val opened = mutableListOf<HomeSettingsPage>()
         showRoute(usage, source, onOpenSettingsAt = { opened += it })
 
-        compose.waitUntil {
+        compose.assertWhenIdle {
             compose.onAllNodesWithText("► Usage access missing: tap to allow").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("► Usage access missing: tap to allow").performClick()
@@ -639,7 +634,7 @@ class TimeLimitTest {
 
     @Test
     fun `usage is read only while home is visible, again when it shows and when the time zone is set`() {
-        val usage = FakeUsage(mapOf("pkg.signal" to minutes(31)))
+        val usage = FakeAppUsage(used = mapOf("pkg.signal" to minutes(31)))
         val owner = TestLifecycle()
         showRoute(usage, lifecycle = owner)
         waitForTheLimit()
@@ -651,7 +646,7 @@ class TimeLimitTest {
         assertEquals(1, usage.reads)
 
         compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
-        compose.waitUntil { usage.reads == 2 }
+        compose.assertWhenIdle { usage.reads == 2 }
         // Once home listens again.
         compose.mainClock.advanceTimeBy(1_000)
         context.sendBroadcast(Intent(Intent.ACTION_TIMEZONE_CHANGED))
@@ -668,88 +663,8 @@ class TimeLimitTest {
         waitForTheLimit()
 
         tapSignal()
-        compose.waitUntil { asks() }
+        compose.assertWhenIdle { asks() }
 
         compose.assertAccessible(48 * compose.density.density)
-    }
-
-    /** The usage access as Android has it, [granted] or not, and today's [used] time by package; counts the reads. */
-    private class FakeUsage(
-        private val used: Map<String, Duration>,
-        private val granted: Boolean = true,
-    ) : AppUsage {
-        var checks = 0
-        var reads = 0
-        var packages = emptySet<String>()
-
-        override fun hasAccess(): Boolean {
-            checks++
-            return granted
-        }
-
-        override suspend fun usageToday(
-            packages: Set<String>,
-            now: Instant,
-            zone: ZoneId,
-        ): Map<String, Duration>? {
-            reads++
-            this.packages = packages
-            return if (granted) used.filterKeys { it in packages } else null
-        }
-
-        override suspend fun phoneUse(
-            from: Instant,
-            now: Instant,
-        ): PhoneUse? = null
-
-        override fun settingsIntent() = Intent()
-    }
-
-    /** Records which apps and shortcuts were started; Signal has a shortcut. */
-    private class RecordingSource : AppSource {
-        val started = mutableListOf<String>()
-        val bounds = mutableListOf<Rect?>()
-        val shortcuts = mutableListOf<String>()
-
-        override fun loadApps() = listOf(launcherApp("Maps"), launcherApp("Signal"))
-
-        override fun changes() = emptyFlow<Unit>()
-
-        override fun start(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-            options: Bundle?,
-        ) {
-            started += loadApps().single { it.component == component }.label
-            bounds += sourceBounds
-        }
-
-        override fun showDetails(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-        ) = Unit
-
-        override fun uninstall(
-            packageName: String,
-            user: UserHandle,
-        ) = Unit
-
-        override fun isRemoved(key: AppKey) = false
-
-        override fun shortcuts(app: LauncherApp): AppShortcuts =
-            if (app.label == "Signal") {
-                AppShortcuts.Available(listOf(AppShortcut(app, "new", "New message")))
-            } else {
-                AppShortcuts.Available(emptyList())
-            }
-
-        override fun startShortcut(
-            shortcut: AppShortcut,
-            sourceBounds: Rect?,
-        ) {
-            shortcuts += shortcut.label
-        }
     }
 }

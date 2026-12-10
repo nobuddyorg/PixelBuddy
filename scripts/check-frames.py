@@ -7,6 +7,8 @@ app's median cold start on the same emulator (in seconds), so a slow runner does
 .github/frame-budget.json holds the limit per test, about twice the higher of the first two CI runs (emulator frame
 times are noisy: few frames, software rendering), so only a clear regression fails. Every test needs an entry there,
 null to only report it, and every entry a test (#172): a budget under a misspelt or renamed name would never apply.
+The tests named "ManyApps" (#261) run on a home with 300 synthetic apps; their budgets stay null until two CI runs
+have measured them, like the others were set.
 
 Usage: scripts/check-frames.py <directory with *-benchmarkData.json> <file from scripts/reference-startup.sh>
 """
@@ -17,7 +19,10 @@ import sys
 import benchmarks
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-TESTS = ["scrollAllApps", "dragRail", "typeSearch", "openAppMenu", "idleMovingSky", "dragRailMovingSky"]
+TESTS = [
+    "scrollAllApps", "dragRail", "typeSearch", "openAppMenu", "idleMovingSky", "dragRailMovingSky",
+    "scrollAllAppsManyApps", "dragRailManyApps", "typeSearchManyApps",
+]
 
 
 def percentile(benchmark, metric, key):

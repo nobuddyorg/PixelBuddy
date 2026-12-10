@@ -1,9 +1,5 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
-import android.content.ComponentName
-import android.graphics.Rect
-import android.os.Bundle
-import android.os.UserHandle
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.geometry.Offset
@@ -32,10 +28,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSource
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.media.NowPlaying
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AdvancedLook
@@ -49,10 +43,10 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppSource
 import io.github.nobuddyorg.pixelbuddy.core.testing.S24
 import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
@@ -271,32 +265,6 @@ class HomeAdvancedTest {
     @After
     fun closeSettings() = storeJob.cancel()
 
-    private object Apps : AppSource {
-        override fun loadApps() = listOf(launcherApp("Maps"), launcherApp("Signal"))
-
-        override fun changes() = emptyFlow<Unit>()
-
-        override fun start(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-            options: Bundle?,
-        ) = Unit
-
-        override fun showDetails(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-        ) = Unit
-
-        override fun uninstall(
-            packageName: String,
-            user: UserHandle,
-        ) = Unit
-
-        override fun isRemoved(key: AppKey) = false
-    }
-
     @Test
     fun `the route draws home with the exact values`() {
         val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
@@ -319,10 +287,20 @@ class HomeAdvancedTest {
                     ),
             )
         compose.setContent {
-            HomeRoute(AppRepository(Apps, settings, dispatcher = TestIo), settings, icons, onOpenSettings = {
-            }, appearance = appearance)
+            HomeRoute(
+                AppRepository(
+                    FakeAppSource(listOf(launcherApp("Maps"), launcherApp("Signal"))),
+                    settings,
+                    dispatcher = TestIo,
+                ),
+                settings,
+                icons,
+                onOpenSettings = {
+                },
+                appearance = appearance,
+            )
         }
-        compose.waitUntil { compose.onAllNodesWithContentDescription("Signal").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithContentDescription("Signal").fetchSemanticsNodes().isNotEmpty() }
 
         assertDp(icon(64.dp), row("Maps").height, "row with a 64 dp icon")
         assertDp(icon(64.dp), row("Signal").top - row("Maps").top, "row step")
@@ -338,15 +316,25 @@ class HomeAdvancedTest {
         val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
         val appearance = Appearance(railSize = RailSize.Small, railOnlyLettersWithApps = true)
         compose.setContent {
-            HomeRoute(AppRepository(Apps, settings, dispatcher = TestIo), settings, icons, onOpenSettings = {
-            }, appearance = appearance)
+            HomeRoute(
+                AppRepository(
+                    FakeAppSource(listOf(launcherApp("Maps"), launcherApp("Signal"))),
+                    settings,
+                    dispatcher = TestIo,
+                ),
+                settings,
+                icons,
+                onOpenSettings = {
+                },
+                appearance = appearance,
+            )
         }
 
         fun rail() = compose.onNodeWithContentDescription("Alphabet").fetchSemanticsNode()
 
         fun actions() = rail().config[SemanticsActions.CustomActions].map { it.label }
         // Once the apps are there.
-        compose.waitUntil { actions().size > 1 }
+        compose.assertWhenIdle { actions().size > 1 }
 
         // Maps and Signal: only ★, M and S.
         assertEquals(listOf("Favorites", "Apps with M", "Apps with S"), actions())

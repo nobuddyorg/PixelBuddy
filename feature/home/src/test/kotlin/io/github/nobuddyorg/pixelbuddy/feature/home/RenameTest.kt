@@ -1,9 +1,5 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
-import android.content.ComponentName
-import android.graphics.Rect
-import android.os.Bundle
-import android.os.UserHandle
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -28,19 +24,17 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSource
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AppLabel
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppSource
 import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
 import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -252,12 +246,12 @@ class RenameTest {
         val settings = SettingsRepository.create(File(folder.root, "settings.json"), TestIo + storeJob)
         val repository =
             AppRepository(
-                Source(listOf(launcherApp("Maps"), launcherApp("Signal"), launcherApp("Zug"))),
+                FakeAppSource(listOf(launcherApp("Maps"), launcherApp("Signal"), launcherApp("Zug"))),
                 settings,
                 dispatcher = TestIo,
             )
         compose.setContent { HomeRoute(repository, settings, icons, onOpenSettings = {}) }
-        compose.waitUntil { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
+        compose.assertWhenIdle { compose.onAllNodesWithText("▲ SEARCH").fetchSemanticsNodes().isNotEmpty() }
         return settings
     }
 
@@ -274,12 +268,12 @@ class RenameTest {
     fun `a new name is stored and shown everywhere, and the search finds both names`() {
         val settings = showRoute()
         compose.onNodeWithText("▲ SEARCH").performClick()
-        compose.waitUntil { hasApp("Maps") }
+        compose.assertWhenIdle { hasApp("Maps") }
 
         rename("Maps")
         nameField().performTextReplacement("Karten")
         compose.onNodeWithText("► Save").performClick()
-        compose.waitUntil { hasApp("Karten") }
+        compose.assertWhenIdle { hasApp("Karten") }
 
         assertEquals(mapOf(launcherApp("Maps").key to "Karten"), runBlocking { settings.labels.first() })
         // Filed under K now; TalkBack reads the new name.
@@ -293,40 +287,12 @@ class RenameTest {
 
         rename("Karten")
         compose.onNodeWithText("► Original name").performClick()
-        compose.waitUntil { runBlocking { settings.labels.first() }.isEmpty() }
-        compose.waitUntil { hasApp("Maps") }
+        compose.assertWhenIdle { runBlocking { settings.labels.first() }.isEmpty() }
+        compose.assertWhenIdle { hasApp("Maps") }
     }
 
     private fun sectionLabels(): List<String> =
         listOf("K", "M", "S", "Z").filter { letter ->
             compose.onAllNodesWithText(letter).fetchSemanticsNodes().isNotEmpty()
         }
-
-    private class Source(
-        private val apps: List<LauncherApp>,
-    ) : AppSource {
-        override fun loadApps() = apps
-
-        override fun changes() = emptyFlow<Unit>()
-
-        override fun start(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-            options: Bundle?,
-        ) = Unit
-
-        override fun showDetails(
-            component: ComponentName,
-            user: UserHandle,
-            sourceBounds: Rect?,
-        ) = Unit
-
-        override fun uninstall(
-            packageName: String,
-            user: UserHandle,
-        ) = Unit
-
-        override fun isRemoved(key: AppKey) = false
-    }
 }
