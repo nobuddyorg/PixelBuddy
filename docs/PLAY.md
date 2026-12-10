@@ -91,7 +91,7 @@ settings" opens them, and "No, thanks", Back or a tap outside open nothing.
 
 PixelBuddy asks for `ACCESS_FINE_LOCATION` (with `ACCESS_COARSE_LOCATION`, as Android 12+ wants) only when a Wi-Fi or
 a place is added to a cartridge: Android tells an app the Wi-Fi's name only with precise location, and approximate
-location can be kilometres off, too rough for a place. It is used only then and while home is on screen (the Wi-Fi
+location can be kilometers off, too rough for a place. It is used only then and while home is on screen (the Wi-Fi
 while it shows, where the phone is once as it comes on screen); `ACCESS_BACKGROUND_LOCATION` is never requested
 (`MainActivityTest` pins that).
 

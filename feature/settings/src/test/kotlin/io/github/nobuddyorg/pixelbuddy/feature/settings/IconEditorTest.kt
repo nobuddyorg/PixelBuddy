@@ -188,7 +188,7 @@ class IconEditorTest {
 
         compose
             .onNodeWithContentDescription(
-                "Colours",
+                "Colors",
             ).performScrollTo()
             .performSemanticsAction(SemanticsActions.SetProgress) {
                 it(8f)
@@ -209,9 +209,9 @@ class IconEditorTest {
 
         compose.onNodeWithText("Pocket").performScrollTo().performClick()
 
-        compose.onNodeWithContentDescription("Colours").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Colors").assertDoesNotExist()
         compose.onNodeWithText("Mono").performScrollTo().performClick()
-        compose.onNodeWithContentDescription("Colours").assertExists()
+        compose.onNodeWithContentDescription("Colors").assertExists()
     }
 
     @Test
@@ -256,7 +256,7 @@ class IconEditorTest {
         compose.onNodeWithText("Style of all icons").assertIsDisplayed()
 
         Espresso.pressBack()
-        compose.onNodeWithText("Colours & effects").assertIsDisplayed()
+        compose.onNodeWithText("Colors & effects").assertIsDisplayed()
     }
 
     @Test

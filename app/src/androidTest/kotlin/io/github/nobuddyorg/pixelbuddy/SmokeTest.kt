@@ -61,7 +61,7 @@ class SmokeTest {
             LONG_PRESS_STEPS,
         )
 
-        assertNotNull(device.wait(Until.findObject(By.text("Colours & effects")), TIMEOUT_MS), "settings didn't open")
+        assertNotNull(device.wait(Until.findObject(By.text("Colors & effects")), TIMEOUT_MS), "settings didn't open")
     }
 
     @Test

@@ -39,6 +39,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelDialog
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.shortDuration
 import java.time.Duration
 
 /**
@@ -118,22 +119,6 @@ internal object IconFade {
     fun fades(state: LimitState): Boolean = state.left < 1f
 }
 
-/** A short duration: "8 min", "2 h", "1 h 30 min"; whole minutes, down unless [roundUp]. */
-@Composable
-internal fun durationText(
-    duration: Duration,
-    roundUp: Boolean = false,
-): String {
-    val seconds = duration.seconds.coerceAtLeast(0)
-    val minutes = (if (roundUp) (seconds + 59) / 60 else seconds / 60).toInt()
-    val hours = minutes / 60
-    return when {
-        hours == 0 -> stringResource(R.string.home_duration_minutes, minutes)
-        minutes % 60 == 0 -> stringResource(R.string.home_duration_hours, hours)
-        else -> stringResource(R.string.home_duration_hours_minutes, hours, minutes % 60)
-    }
-}
-
 /**
  * What TalkBack says about an app's limit (#97), while its icon fades with it: "8 min of 30 min left today", or that
  * the daily limit is reached. What is left is rounded up, so it never says nothing is left while something is.
@@ -150,8 +135,8 @@ internal fun limitDescription(state: LimitState): String? =
         }
 
         else -> {
-            val left = durationText(state.remaining, roundUp = true)
-            stringResource(R.string.home_limit_left, left, durationText(state.limit))
+            val left = shortDuration(state.remaining, roundUp = true)
+            stringResource(R.string.home_limit_left, left, shortDuration(state.limit))
         }
     }
 
@@ -179,7 +164,7 @@ internal fun LimitDialog(
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { onDismiss() }
     PixelDialog(title, onDismiss, titleMaxLines = 2) {
         BasicText(
-            text = stringResource(R.string.home_limit_text, durationText(state.used), durationText(state.limit)),
+            text = stringResource(R.string.home_limit_text, shortDuration(state.used), shortDuration(state.limit)),
             style = PixelText.small,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
         )

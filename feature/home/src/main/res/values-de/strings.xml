@@ -100,9 +100,9 @@
     <string name="home_rename_save">Speichern</string>
     <string name="home_rename_original">Originalname</string>
     <string name="home_rename_cancel">Abbrechen</string>
-    <string name="home_menu_pause">Pause vor dem Öffnen</string>
-    <string name="home_menu_no_pause">Keine Pause vor dem Öffnen</string>
-    <string name="home_pause_title">Pause vor %1$s</string>
+    <string name="home_menu_pause">Wartezeit vor dem Öffnen</string>
+    <string name="home_menu_no_pause">Keine Wartezeit vor dem Öffnen</string>
+    <string name="home_pause_title">Wartezeit vor %1$s</string>
     <string name="home_pause_breathe">Atme einmal durch.</string>
     <string name="home_pause_ready">Wenn du so weit bist.</string>
     <plurals name="home_pause_seconds_left">
@@ -117,14 +117,11 @@
     <string name="home_limit_text">Heute %1$s von %2$s genutzt.</string>
     <string name="home_limit_open">Trotzdem öffnen</string>
     <string name="home_limit_cancel">Nicht jetzt</string>
-    <string name="home_duration_minutes">%1$d Min.</string>
-    <string name="home_duration_hours">%1$d Std.</string>
-    <string name="home_duration_hours_minutes">%1$d Std. %2$d Min.</string>
     <string name="home_usage_access_missing">Zugriff auf Nutzungsdaten fehlt: Tippen, um ihn zu erlauben</string>
     <string name="home_usage_access_open">Einstellungen für Zeitlimits öffnen</string>
     <string name="home_storage_full">Speicher voll: Änderungen werden nicht gespeichert</string>
     <string name="home_storage_open">Speichereinstellungen öffnen</string>
-    <string name="home_make_home_app">Zum Startbildschirm machen</string>
+    <string name="home_make_home_app">PixelBuddy als Startbildschirm festlegen</string>
     <string name="home_make_home_app_not_now">Nicht jetzt</string>
     <string name="home_focus_title">Fokusmodus</string>
     <string name="home_focus_until">Fokus bis %1$s</string>
@@ -156,7 +153,7 @@
     <string name="home_menu_hide">Ausblenden</string>
     <string name="home_menu_unhide">Wieder einblenden</string>
     <string name="home_hidden_app">Ausgeblendet</string>
-    <string name="home_last_app">Zuletzt</string>
+    <string name="home_last_app">Zuletzt genutzt</string>
     <string name="home_menu_app_info">App-Info</string>
     <string name="home_menu_uninstall">Deinstallieren</string>
     <string name="home_menu_shortcuts_need_home">App-Verknüpfungen erscheinen hier, wenn PixelBuddy die Startbildschirm-App ist.</string>

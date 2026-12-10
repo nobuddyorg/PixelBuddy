@@ -34,7 +34,7 @@ class AccessibilityTest {
     fun theSettingsPagesPassTheChecks() {
         compose.onRoot().tryPerformAccessibilityChecks()
         listOf(
-            "Colours & effects",
+            "Colors & effects",
             "Clock & typography",
             "Gestures",
             "Sky & wallpaper",

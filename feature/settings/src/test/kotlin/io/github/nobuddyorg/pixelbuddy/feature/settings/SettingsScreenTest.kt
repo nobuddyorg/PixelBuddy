@@ -329,7 +329,7 @@ class SettingsScreenTest {
 
         listOf(
             "LOOK",
-            "Colours & effects",
+            "Colors & effects",
             "Sky & wallpaper",
             "Pixel world",
             "Clock & typography",
@@ -338,10 +338,10 @@ class SettingsScreenTest {
             "Favorites & hidden apps",
             "App groups",
             "Weather",
-            "BEHAVIOUR",
+            "BEHAVIOR",
             "Gestures",
             "Search on home",
-            "Pause before opening",
+            "Wait before opening",
             "Focus mode",
             "Time limits",
             "Cartridges",
@@ -349,7 +349,7 @@ class SettingsScreenTest {
             "Back up & move",
             "About",
         ).forEach { compose.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
-        compose.onNodeWithText("Version 1.2.3 · Licences · Crash reports").assertIsDisplayed()
+        compose.onNodeWithText("Version 1.2.3 · Licenses · Crash reports").assertIsDisplayed()
         // In order, one after the other.
         val tops =
             listOf(
@@ -360,8 +360,8 @@ class SettingsScreenTest {
                 "App icons",
                 "HOME SCREEN",
                 "Weather",
-                "BEHAVIOUR",
-                "Pause before opening",
+                "BEHAVIOR",
+                "Wait before opening",
                 "Focus mode",
                 "Time limits",
                 "Cartridges",
@@ -386,7 +386,7 @@ class SettingsScreenTest {
         compose.onNodeWithText("Gestures").assertIsDisplayed()
 
         open("About")
-        open("Licences")
+        open("Licenses")
         compose.onNodeWithText("◄ Back").performClick()
         compose.onNodeWithText("Source code").assertIsDisplayed()
     }
@@ -436,7 +436,7 @@ class SettingsScreenTest {
     fun `the sections are headings for TalkBack`() {
         showPage(SettingsPage.Main)
 
-        listOf("LOOK", "HOME SCREEN", "BEHAVIOUR", "MORE").forEach {
+        listOf("LOOK", "HOME SCREEN", "BEHAVIOR", "MORE").forEach {
             compose
                 .onNodeWithText(it)
                 .performScrollTo()
@@ -560,7 +560,7 @@ class SettingsScreenTest {
     @Test
     fun `accent and scanlines apply at once`() {
         showRoute()
-        open("Colours & effects")
+        open("Colors & effects")
 
         compose.onNodeWithContentDescription("Pink").performClick()
         assertEquals(Accent.Pink, settings.value.appearance.accent)
@@ -719,7 +719,7 @@ class SettingsScreenTest {
         showRoute()
         open("Clock & typography")
         // Only while home marks the last started app (#93).
-        compose.onNodeWithText("Outline of the last started app").assertDoesNotExist()
+        compose.onNodeWithText("Outline of the last used app").assertDoesNotExist()
 
         compose.onNodeWithText("Like the phone", substring = true).performClick()
         assertEquals(ClockFormat.TwelveHour, settings.value.appearance.clockFormat)
@@ -732,7 +732,7 @@ class SettingsScreenTest {
         assertFalse(settings.value.appearance.clockShadow)
 
         // Scrolled to, a row may sit under the clock's preview, which a tap would hit instead: these click the row.
-        compose.onNodeWithText("Centre").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("Center").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(ClockPosition.Center, settings.value.appearance.clockPosition)
 
         compose.onNodeWithText("Clock size").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
@@ -769,7 +769,7 @@ class SettingsScreenTest {
         assertTrue(settings.value.appearance.railOnlyWhileTouched)
         compose
             .onNodeWithText(
-                "Last started app on home",
+                "Last used app",
             ).performScrollTo()
             .performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(LastAppPlacement.Top, settings.value.appearance.lastApp)
@@ -817,7 +817,7 @@ class SettingsScreenTest {
         showRoute()
         open("Clock & typography")
 
-        compose.onNodeWithText("Outline of the last started app").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Outline of the last used app").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Red").assertIsSelected()
         // A chip in a row that scrolls sideways, far down the page: its click action, not a tap at a guessed spot.
         compose.onNodeWithText("Yellow").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
@@ -836,9 +836,9 @@ class SettingsScreenTest {
         compose.assertAccessible(48 * compose.density.density)
 
         // Home no longer marks the last started app: nothing to colour.
-        compose.onNodeWithText("Last started app on home").performScrollTo().performClick()
+        compose.onNodeWithText("Last used app").performScrollTo().performClick()
         assertEquals(LastAppPlacement.Off, settings.value.appearance.lastApp)
-        compose.onNodeWithText("Outline of the last started app").assertDoesNotExist()
+        compose.onNodeWithText("Outline of the last used app").assertDoesNotExist()
     }
 
     @Test
@@ -853,7 +853,7 @@ class SettingsScreenTest {
                     ),
             ),
         )
-        compose.onNodeWithText("Rahmen um die zuletzt gestartete App").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Rahmen um die zuletzt genutzte App").performScrollTo().assertIsDisplayed()
         // The row after the shape's chips brings them and the colours on screen.
         compose.onNodeWithText("Buchstaben am Rand").performScrollTo()
         compose.onNodeWithText("Weiß").assertIsDisplayed()
@@ -947,8 +947,8 @@ class SettingsScreenTest {
         hidden.value = listOf(launcherApp("Bloat"))
         showRoute(apps = listOf(launcherApp("Clock"), maps, teams))
 
-        compose.onNodeWithText("Pause before opening").performScrollTo().assertIsDisplayed()
-        open("Pause before opening")
+        compose.onNodeWithText("Wait before opening").performScrollTo().assertIsDisplayed()
+        open("Wait before opening")
         compose
             .onNodeWithText("Only for apps you open in PixelBuddy", substring = true)
             .assertIsDisplayed()
@@ -969,7 +969,7 @@ class SettingsScreenTest {
 
         // Opened again, the chosen apps come first.
         Espresso.pressBack()
-        open("Pause before opening")
+        open("Wait before opening")
         assertEquals(listOf("Maps", "Teams (work)", "Bloat", "Clock"), switchTitles())
         compose.onNodeWithText("Maps").performScrollTo().assertIsOn()
     }
@@ -980,7 +980,7 @@ class SettingsScreenTest {
         showRoute(apps = listOf(launcherApp("Maps")))
 
         compose.onNodeWithText("1 app · 5 s").performScrollTo().assertIsDisplayed()
-        open("Pause before opening")
+        open("Wait before opening")
         compose.onNodeWithText("5 s").assertIsSelected()
         compose.onNodeWithText("15 s").performClick()
 
@@ -993,11 +993,11 @@ class SettingsScreenTest {
     fun `without apps the pause is off`() {
         showRoute()
 
-        compose.onNodeWithText("Pause before opening").performScrollTo()
+        compose.onNodeWithText("Wait before opening").performScrollTo()
         assertEquals(
-            listOf("Pause before opening", "Off"),
+            listOf("Wait before opening", "Off"),
             compose
-                .onNode(hasText("Pause before opening") and hasClickAction())
+                .onNode(hasText("Wait before opening") and hasClickAction())
                 .fetchSemanticsNode()
                 .config[SemanticsProperties.Text]
                 .map { it.text },
@@ -1923,7 +1923,7 @@ class SettingsScreenTest {
 
         compose.onNodeWithText("Notification dots").assertIsDisplayed()
         Espresso.pressBack()
-        compose.onNodeWithText("Colours & effects").assertIsDisplayed()
+        compose.onNodeWithText("Colors & effects").assertIsDisplayed()
     }
 
     @Test
@@ -2234,7 +2234,7 @@ class SettingsScreenTest {
         showRoute(appUsage = FakeAppUsage(granted = true), startPage = SettingsPage.TimeLimits)
 
         compose.onNodeWithText("Ask first").performScrollTo().assertIsSelected()
-        compose.onNodeWithText("Grey icon").performClick()
+        compose.onNodeWithText("Gray icon").performClick()
 
         assertEquals(LimitAction.Mark, settings.value.timeLimits.atLimit)
         compose.onNodeWithText("It can't stop an app that is already open", substring = true).assertExists()
@@ -2656,7 +2656,7 @@ class SettingsScreenTest {
     fun `the pixel pet is off until turned on, then its colour and name apply at once`() {
         showRoute(appUsage = FakeAppUsage(granted = true), startPage = SettingsPage.World)
         compose.onNodeWithText("Show the pixel pet").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Colour").assertDoesNotExist()
+        compose.onNodeWithText("Color").assertDoesNotExist()
 
         compose.onNodeWithText("Show the pixel pet").performClick()
         assertTrue(pet.enabled)
@@ -2683,7 +2683,7 @@ class SettingsScreenTest {
         // Off, its choices stay for the next time.
         compose.onNodeWithText("Show the pixel pet").performScrollTo().performClick()
         assertEquals(PetSettings(enabled = false, skin = PetSkin.Plum, name = "Pixel the ca"), pet)
-        compose.onNodeWithText("Colour").assertDoesNotExist()
+        compose.onNodeWithText("Color").assertDoesNotExist()
     }
 
     @Test
@@ -3293,7 +3293,7 @@ class SettingsScreenTest {
     fun `the licences include the full font licence`() {
         showRoute()
         open("About")
-        open("Licences")
+        open("Licenses")
 
         compose.onNodeWithText("SIL Open Font License 1.1").assertIsDisplayed()
         compose.onNodeWithText("Apache License 2.0").assertIsDisplayed()

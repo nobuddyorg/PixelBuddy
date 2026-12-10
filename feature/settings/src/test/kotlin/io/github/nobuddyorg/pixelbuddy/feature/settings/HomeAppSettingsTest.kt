@@ -116,14 +116,14 @@ class HomeAppSettingsTest {
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
 
         compose.waitUntil { !offered() }
-        compose.onNodeWithText("Colours & effects").assertIsDisplayed()
+        compose.onNodeWithText("Colors & effects").assertIsDisplayed()
     }
 
     @Test
     fun `as the home app there is no such row`() {
         showRoute(FakeHomeAppAccess(isHome = true))
 
-        compose.onNodeWithText("Colours & effects").assertIsDisplayed()
+        compose.onNodeWithText("Colors & effects").assertIsDisplayed()
         assertFalse(offered())
     }
 
@@ -146,7 +146,7 @@ class HomeAppSettingsTest {
     fun `where that isn't asked there is no such row`() {
         showRoute(homeApp = null)
 
-        compose.onNodeWithText("Colours & effects").assertIsDisplayed()
+        compose.onNodeWithText("Colors & effects").assertIsDisplayed()
         assertFalse(offered())
     }
 
@@ -156,7 +156,7 @@ class HomeAppSettingsTest {
         showRoute(homeApp)
 
         compose.onNode(hasSetTextAction()).performTextInput("launcher")
-        compose.onNodeWithText("Colours & effects").assertDoesNotExist()
+        compose.onNodeWithText("Colors & effects").assertDoesNotExist()
         compose.onNodeWithText(row).performClick()
 
         assertEquals(homeApp.dialog, activity.nextStartedActivityForResult.intent)

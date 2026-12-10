@@ -38,6 +38,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.shortDuration
 import java.time.DayOfWeek
 import java.time.LocalTime
 import java.time.format.TextStyle
@@ -129,7 +130,7 @@ internal fun FocusPage(
             label = stringResource(R.string.focus_duration),
             options = FocusMode.DURATIONS,
             selected = minutes,
-            text = { durationLabel(it) },
+            text = { shortDuration(it) },
             onSelect = { chosen -> update { it.copy(minutes = chosen) } },
         )
         TextButton(
@@ -348,15 +349,6 @@ private fun schedulesSummary(
     val locale = LocalConfiguration.current.locales[0]
     return on.map { scheduleSummary(it, is24Hour, locale) }.joinToString(" · ")
 }
-
-/** A length offered for a focus: `25 min`, `1 h`. */
-@Composable
-private fun durationLabel(minutes: Int): String =
-    if (minutes < 60) {
-        stringResource(R.string.focus_minutes, minutes)
-    } else {
-        stringResource(R.string.focus_hours, minutes / 60)
-    }
 
 /** One schedule's days and times, like "Mon–Fri 09:00–17:00". */
 @Composable

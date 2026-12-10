@@ -22,14 +22,14 @@ is the source of truth for progress; each sub-issue is one small, independently 
 | Updates | GitHub Releases (direct APK download) and Google Play (App Bundle uploaded by hand, Play App Signing, #75); no in-app updater |
 | Diagnostics | Local crash log only, shared manually; no telemetry |
 | Priority | Good looking over the concept screenshot |
-| Calm world (#101) | One local state (`CalmWorld`) for the sky and the pet (#94), from the usage access, focus, limits, the pause before opening and (opt-in) the count of notifications with a dot; read only while home is visible, nothing stored but the opt-in week in skies (#199: a small sky per day, seven days, in a no-backup file of its own, out of exports and cartridges, deleted while off) and the pet's opt-in finds (#200: the kinds found, in a no-backup file of their own, out of exports and cartridges, only hidden while off: they only ever gain); one switch for the whole world, which only gates parts that are off by default; no numbers unless chosen (a tap on the sky shows "Your day") |
+| Calm world (#101) | One local state (`CalmWorld`) for the sky and the pet (#94), from the usage access, focus, limits, the wait before opening and (opt-in) the count of notifications with a dot; read only while home is visible, nothing stored but the opt-in week in skies (#199: a small sky per day, seven days, in a no-backup file of its own, out of exports and cartridges, deleted while off) and the pet's opt-in finds (#200: the kinds found, in a no-backup file of their own, out of exports and cartridges, only hidden while off: they only ever gain); one switch for the whole world, which only gates parts that are off by default; no numbers unless chosen (a tap on the sky shows "Your day") |
 
 ## Visual direction
 
 Niagara's layout and whitespace, styled like a retro game: pixel clock with 1 px drop shadow, info line
 `Fri 06 Nov  ▮▮▮▯ 58%  ☾ 4°` (battery as HP bar with charging state), navy→purple→orange dithered gradient,
 optional faint CRT scanlines (off by default), `►` press cursor (`◄` on back buttons), pixel speech-bubble on the rail. Configurable
-accent colour (orange default). Icons: pixel presets (#6) and automatic neon outline icons (#29).
+accent color (orange default). Icons: pixel presets (#6) and automatic neon outline icons (#29).
 
 ## Architecture
 
@@ -44,7 +44,7 @@ accent colour (orange default). Icons: pixel presets (#6) and automatic neon out
                       mode, sky math (sun, moon, sky cycle), location, widgets, calendar, contacts, media and
                       notifications, crash reports, the screen lock, donations
 :core:weather         Open-Meteo client, location, refresh policy (only module that uses the network)
-:core:design-system   theme, colours, font, pixel clock glyphs, dithered gradient, moving sky and pixel pet sprites,
+:core:design-system   theme, colors, font, pixel clock glyphs, dithered gradient, moving sky and pixel pet sprites,
                       shared modifiers and intents
 :core:pixel-engine    pure Kotlin/JVM: downscale, alpha threshold, outline, palettes, quantization, dithering, outline-icon geometry
 :core:search          pure Kotlin/JVM: app search matching and ranking (accents, prefix, word starts, initials)

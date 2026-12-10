@@ -24,6 +24,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelDialog
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.shortDuration
 import java.time.Duration
 import java.time.ZoneId
 
@@ -118,10 +119,10 @@ internal fun YourDayDialog(
     PixelDialog(title, onDismiss) {
         val numbers =
             listOfNotNull(
-                day.today?.let { stringResource(R.string.home_day_in_apps, durationText(it)) },
-                day.lastHour?.let { stringResource(R.string.home_day_last_hour, durationText(it)) },
+                day.today?.let { stringResource(R.string.home_day_in_apps, shortDuration(it)) },
+                day.lastHour?.let { stringResource(R.string.home_day_last_hour, shortDuration(it)) },
                 day.unlocks?.let { stringResource(R.string.home_day_unlocks, it) },
-                day.goal?.let { stringResource(R.string.home_day_goal, durationText(it)) },
+                day.goal?.let { stringResource(R.string.home_day_goal, shortDuration(it)) },
             )
         day.line?.let { line ->
             BasicText(

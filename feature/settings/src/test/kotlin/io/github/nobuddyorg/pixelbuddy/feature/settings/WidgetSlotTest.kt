@@ -144,7 +144,7 @@ class WidgetSlotTest {
         answerSetup(Activity.RESULT_CANCELED)
 
         assertNull(settings.value.widget.id)
-        compose.onNodeWithText("The widget's setup was cancelled, so it wasn't added.").assertIsDisplayed()
+        compose.onNodeWithText("The widget's setup was canceled, so it wasn't added.").assertIsDisplayed()
     }
 
     @Test
@@ -158,7 +158,7 @@ class WidgetSlotTest {
 
         assertEquals(id, settings.value.widget.id)
         compose.onNodeWithText("Note").assertIsDisplayed()
-        compose.onNodeWithText("The widget's setup was cancelled, so it wasn't added.").assertDoesNotExist()
+        compose.onNodeWithText("The widget's setup was canceled, so it wasn't added.").assertDoesNotExist()
     }
 
     @Test

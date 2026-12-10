@@ -244,7 +244,7 @@ class HomeAppHintTest {
     fun `screenshot home with the offer in German`() {
         showHome()
 
-        compose.onNodeWithText("► Zum Startbildschirm machen").assertIsDisplayed()
+        compose.onNodeWithText("► PixelBuddy als Startbildschirm festlegen").assertIsDisplayed()
         compose.onNodeWithText("Nicht jetzt").assertIsDisplayed()
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("HomeScreen_home_app_hint_de.png")

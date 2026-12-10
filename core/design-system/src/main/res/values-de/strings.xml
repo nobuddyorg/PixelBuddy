@@ -11,4 +11,8 @@
     <string name="find_key">Kleiner Schlüssel</string>
     <string name="find_moon_stone">Mondstein</string>
     <string name="find_snow_crystal">Schneekristall</string>
+    <!-- A short duration (#279), one set for focus mode, time limits and home. -->
+    <string name="duration_minutes">%1$d Min.</string>
+    <string name="duration_hours">%1$d Std.</string>
+    <string name="duration_hours_minutes">%1$d Std. %2$d Min.</string>
 </resources>

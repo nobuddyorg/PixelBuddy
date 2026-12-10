@@ -80,7 +80,7 @@ class SettingsMenuTest {
 
     @Test
     fun `pages that open from a page are found and opened directly`() {
-        assertEquals(SettingsPage.Licenses, find("licences").first().page)
+        assertEquals(SettingsPage.Licenses, find("licenses").first().page)
         assertEquals(SettingsPage.CrashReports, find("crash rep").first().page)
         assertEquals("More · About", find("crash rep").first().path)
     }
@@ -128,16 +128,16 @@ class SettingsMenuTest {
         assertEquals(SettingsPage.Focus, find("focus").first().page)
         val schedules = find("schedules").single()
         assertEquals(SettingsPage.FocusSchedules, schedules.page)
-        assertEquals("Behaviour · Focus mode", schedules.path)
+        assertEquals("Behavior · Focus mode", schedules.path)
         assertEquals(SettingsPage.FocusApps, find("apps to pause").first().page)
     }
 
     @Test
     fun `the most used apps and the click as the search opens are found where they are`() {
-        assertTrue(find("most used").any { it.label == "Most used apps" && it.path == "Behaviour · Search on home" })
+        assertTrue(find("most used").any { it.label == "Most used apps" && it.path == "Behavior · Search on home" })
         assertEquals(SettingsPage.Search, find("frequent").single().page)
         val vibrate = find("vibrat").first { it.label == "Vibrate when the search opens" }
-        assertEquals("Behaviour · Gestures", vibrate.path)
+        assertEquals("Behavior · Gestures", vibrate.path)
         assertEquals(SettingsPage.Gestures, vibrate.page)
         assertEquals(SettingsPage.Gestures, find("haptic").single().page)
     }
