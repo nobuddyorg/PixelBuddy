@@ -22,13 +22,18 @@ import kotlin.math.roundToInt
 
 /**
  * An icon style: a [preset], or the user's own [custom] style made from one in the editor (#13), shown as
- * "Custom (based on [preset])".
+ * "Custom (based on [preset])"; drawn from the icons of an [iconPack] if one is chosen (#267).
  */
 @Serializable
 data class IconStyleSetting(
     /** [IconPreset] name. Unknown names (from a newer version) fall back to the default. */
     val preset: String = IconPreset.Default.name,
     val custom: CustomIconStyle? = null,
+    /**
+     * The package of an installed icon pack whose icons are drawn in this style instead of the apps' own (#267); null
+     * for the apps' own icons, as before. A pack that isn't installed (any more) also gives the apps' own icons.
+     */
+    val iconPack: String? = null,
 ) {
     /** The preset, or the one the custom style is based on. */
     val basePreset: IconPreset
@@ -37,9 +42,12 @@ data class IconStyleSetting(
     val style: IconStyle
         get() = custom?.toStyle() ?: basePreset.style
 
-    /** This style changed by [change]; a preset becomes a custom style based on it. */
+    /** This style changed by [change]; a preset becomes a custom style based on it. The icon pack stays. */
     fun edited(change: (CustomIconStyle) -> CustomIconStyle): IconStyleSetting =
-        IconStyleSetting(basePreset.name, change(custom ?: CustomIconStyle.from(style)))
+        copy(preset = basePreset.name, custom = change(custom ?: CustomIconStyle.from(style)))
+
+    /** [preset] instead of this style; the icon pack stays, as it is where the icons come from, not how they look. */
+    fun withPreset(preset: IconPreset): IconStyleSetting = of(preset).copy(iconPack = iconPack)
 
     companion object {
         fun of(preset: IconPreset): IconStyleSetting = IconStyleSetting(preset.name)
@@ -227,7 +235,8 @@ data class IconOverride(
     val choice: IconChoice get() = IconChoice(style, layer, image)
 
     /** How the icon is drawn; an image that isn't a valid file name is ignored. */
-    val look: IconLook get() = IconLook(style.style, layer, image?.takeIf(CustomIconStore::isValidName))
+    val look: IconLook
+        get() = IconLook(style.style, layer, image?.takeIf(CustomIconStore::isValidName), style.iconPack)
 
     companion object {
         fun of(
@@ -237,19 +246,24 @@ data class IconOverride(
     }
 }
 
-/** How one icon is drawn: the pixel [style], from the app icon's [layer] or an imported [image]. */
+/**
+ * How one icon is drawn: the pixel [style], from the app icon's [layer] or an imported [image]; the icon comes from
+ * the icon [pack] (#267, its package) where it has one, unless there is an [image].
+ */
 data class IconLook(
     val style: IconStyle,
     val layer: IconLayer = IconLayer.Full,
     val image: String? = null,
+    val pack: String? = null,
 )
 
-/** Icons to draw: the global style and per-app overrides, which win. */
+/** Icons to draw: the global style and icon [pack] (#267), and per-app overrides, which win. */
 data class IconStyles(
     val default: IconStyle = IconPreset.Default.style,
     val overrides: Map<AppKey, IconLook> = emptyMap(),
+    val pack: String? = null,
 ) {
-    fun lookFor(app: AppKey): IconLook = overrides[app] ?: IconLook(default)
+    fun lookFor(app: AppKey): IconLook = overrides[app] ?: IconLook(default, pack = pack)
 
     fun styleFor(app: AppKey): IconStyle = lookFor(app).style
 }

@@ -66,6 +66,7 @@ class SettingsActivity : ComponentActivity() {
                     locateHere = container::locateHere,
                     icons = container.iconRepository,
                     customIcons = container.customIcons,
+                    iconPacks = container.iconPacks,
                     backgrounds = container.backgrounds,
                     onIconsChanged = {
                         val stored = container.lastSettingsUpdate

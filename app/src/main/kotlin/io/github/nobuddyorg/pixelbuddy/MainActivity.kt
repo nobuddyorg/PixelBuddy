@@ -55,13 +55,15 @@ class MainActivity : ComponentActivity() {
                 earlierReport = container.weatherRepository.earlier,
                 backgrounds = container.backgrounds,
             ) { appearance ->
+                ShowWallpaperBehind(window, appearance.background.phoneWallpaper)
                 val setup by container.settings.setupStep.collectAsStateWithLifecycle(initialValue = null)
                 when (setup) {
                     // Still reading: the theme's plain background shows.
                     null -> {}
 
                     SetupStep.Done -> {
-                        KeepWallpaperInSync(appearance.wallpaperSync)
+                        // Never onto the home screen while home shows the phone's wallpaper (#266).
+                        KeepWallpaperInSync(appearance.allowedWallpaperSync)
                         HomeRoute(
                             repository = container.appRepository,
                             settings = container.settings,

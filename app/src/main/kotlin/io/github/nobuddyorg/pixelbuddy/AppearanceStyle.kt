@@ -23,6 +23,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.background.BackgroundStore
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AppFont
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.BackgroundPicture
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.BackgroundSource
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockStyle
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Corners
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkyMode
@@ -82,7 +83,15 @@ internal fun Appearance.toStyle(
         textMuted = Color(home.secondaryArgb),
         clock = Color(home.clockArgb),
         movingSky = movingSky,
-        background = picture?.let { BackgroundLook(it, background.retro, background.dim / 100f) },
+        background =
+            when (background.source) {
+                BackgroundSource.Sky -> null
+
+                BackgroundSource.Picture -> picture?.let { BackgroundLook(it, background.retro, background.dim / 100f) }
+
+                // The window shows it behind home (#266): only the dimming is drawn.
+                BackgroundSource.PhoneWallpaper -> BackgroundLook(null, retro = false, dim = background.dim / 100f)
+            },
     )
 }
 
@@ -263,7 +272,7 @@ private fun rememberBackground(
     picture: BackgroundPicture,
     backgrounds: BackgroundStore?,
 ): ImageBitmap? {
-    if (backgrounds == null || picture.image == null) return null
+    if (backgrounds == null || picture.source != BackgroundSource.Picture) return null
     val window = LocalWindowInfo.current.containerSize
     val ready = remember(picture, window) { backgrounds.rendered(picture, window.width, window.height) }
     val image by produceState(ready?.asImageBitmap(), picture, window) {

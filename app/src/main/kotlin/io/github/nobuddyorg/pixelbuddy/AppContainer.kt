@@ -22,8 +22,10 @@ import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReportStore
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.DeviceInfo
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.CustomIconStore
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconCache
+import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconPackSource
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.LauncherIconLoader
+import io.github.nobuddyorg.pixelbuddy.core.data.icons.PlatformIconPackHost
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PictureCleanup
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RestoredBackup
@@ -86,10 +88,13 @@ class AppContainer(
     /** Deletes the pictures no setting names any more. */
     private val pictures = PictureCleanup(settings, customIcons, backgrounds)
 
+    /** Installed icon packs (#267), for icons from a pack and for picking one of its icons for an app. */
+    val iconPacks: IconPackSource = IconPackSource(PlatformIconPackHost(context))
+
     /** Pixelated icons, cached in memory and in the cache directory (#7). */
     val iconRepository: IconRepository =
         IconRepository(
-            loader = LauncherIconLoader(context),
+            loader = LauncherIconLoader(context, iconPacks),
             cache = IconCache(File(context.cacheDir, "icons")),
             images = customIcons,
         )

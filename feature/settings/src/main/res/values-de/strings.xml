@@ -373,9 +373,9 @@
     <string name="settings_search_empty">Keine Einstellung gefunden</string>
     <string name="settings_search_summary">Verknüpfungen, Kontakte, Web</string>
     <string name="keywords_appearance">Akzent, Farbe, Thema, Röhre, CRT</string>
-    <string name="keywords_wallpaper">Hintergrund, Wallpaper, Sperrbildschirm, Verlauf, Sonnenaufgang, Sonnenuntergang, Nacht, Dämmerung, Bild, Foto, retro, verpixeln</string>
+    <string name="keywords_wallpaper">Hintergrund, Wallpaper, Hintergrundbild des Telefons, animiertes Hintergrundbild, Sperrbildschirm, Verlauf, Sonnenaufgang, Sonnenuntergang, Nacht, Dämmerung, Bild, Foto, retro, verpixeln</string>
     <string name="keywords_clock">Zeit, Uhrzeit, 12 h, 24 h, analog, digital, schlank, Schrift, Akku, Wetter, Symbole, Größe, Alphabet, Buchstaben, zuletzt</string>
-    <string name="keywords_icons">Pixel, Neon, 8-Bit, 16-Bit, Stil, Editor, Bild, Foto, Palette, Icons, Original, eigene Symbole</string>
+    <string name="keywords_icons">Pixel, Neon, 8-Bit, 16-Bit, Stil, Editor, Bild, Foto, Palette, Icons, Original, eigene Symbole, Symbolpaket, Icon-Pack</string>
     <string name="keywords_apps">ausblenden, einblenden, Reihenfolge, sortieren, umbenennen, Name, Arbeit</string>
     <string name="keywords_groups">Ordner, Kategorien, ordnen, zusammenfassen, Spiele, Chats</string>
     <string name="keywords_widget">App-Widget, Höhe, unter, über</string>
@@ -749,6 +749,9 @@
     <string name="background_too_large">Dieses Bild ist zu groß. Wähle ein kleineres.</string>
     <string name="background_unreadable">Dieses Bild kann nicht gelesen werden. Wähle ein anderes.</string>
     <string name="background_sky_wallpaper">Der Startbildschirm zeigt dein Bild; der Himmel ist für das Hintergrundbild.</string>
+    <string name="background_phone_wallpaper">Hintergrundbild des Telefons</string>
+    <string name="background_phone_wallpaper_explain">Der Startbildschirm zeigt das Hintergrundbild deines Telefons, auch ein animiertes, abgedunkelt, damit der Text lesbar bleibt. PixelBuddy kann seine Pixel nicht lesen, daher lässt es sich nicht retro machen.</string>
+    <string name="background_sky_phone_wallpaper">Der Startbildschirm zeigt das Hintergrundbild deines Telefons; der Himmel ist nur zum Festlegen als Hintergrundbild.</string>
     <string name="sky_dusk">Abend</string>
     <string name="sky_night">Nacht</string>
     <string name="sky_dawn">Morgen</string>
@@ -778,6 +781,7 @@
     <string name="wallpaper_sync">Automatisch abgleichen</string>
     <string name="wallpaper_sync_off">Aus</string>
     <string name="wallpaper_sync_summary">Setzt den Himmel bei jeder Änderung neu als Hintergrundbild, auch einen Himmel, der dem Sonnenstand folgt (beim Zurückkehren zum Startbildschirm).</string>
+    <string name="wallpaper_sync_phone_wallpaper">Solange der Startbildschirm das Hintergrundbild deines Telefons zeigt, wird der Himmel nur auf dem Sperrbildschirm abgeglichen, damit er dieses Hintergrundbild nie ersetzt.</string>
 
     <string name="source_code">Quellcode</string>
     <string name="privacy">Datenschutzerklärung</string>
@@ -881,6 +885,14 @@
     <string name="icons_image_unreadable">Die Datei konnte nicht als Bild gelesen werden.</string>
     <string name="icons_image_empty">Das Bild ist vollständig durchsichtig.</string>
     <string name="icons_reset_global">Wie alle Symbole</string>
+    <string name="icons_pack">Symbolpaket</string>
+    <string name="icons_pack_none">Keins</string>
+    <string name="icons_pack_missing">%1$s (nicht installiert)</string>
+    <string name="icons_pack_summary">Symbole aus einem installierten Symbolpaket, in diesem Stil gezeichnet. Apps, für die das Paket kein Symbol hat, behalten ihr eigenes, auf dem Hintergrund des Pakets, wenn es einen hat.</string>
+    <string name="icons_pack_none_installed">Kein Symbolpaket installiert. Pakete für andere Launcher wie Nova funktionieren hier auch.</string>
+    <string name="icons_pick_from_pack">Aus einem Symbolpaket wählen</string>
+    <string name="icons_pack_picker_hint">Das Symbol des Pakets für diese App kommt zuerst. Das gewählte wird wie ein eigenes Bild gespeichert.</string>
+    <string name="icons_pack_empty">Dieses Symbolpaket hat keine Symbole zur Auswahl.</string>
     <string name="icons_single_apps">Symbole einzelner Apps</string>
     <string name="icons_style_all">Stil aller Symbole</string>
     <plurals name="icons_summary_own">

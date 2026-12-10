@@ -80,6 +80,15 @@ class CustomIconStore(
         return ImportResult.Imported(name)
     }
 
+    /**
+     * Imports [picture] like a picked one, e.g. an icon picked from an icon pack (#267); blocking, call it off the main
+     * thread.
+     */
+    fun import(picture: Bitmap): ImportResult {
+        val png = ByteArrayOutputStream().also { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        return import(png.inputStream())
+    }
+
     /** The picture [name] scaled to [size] × [size], or null if it is gone or [name] isn't one of ours. */
     fun load(
         name: String,

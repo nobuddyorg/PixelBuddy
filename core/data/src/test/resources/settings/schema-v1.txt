@@ -411,3 +411,5 @@ FavoriteShortcut.app: AppKey
 FavoriteShortcut.id: String
 FavoriteShortcut.label: String
 FavoriteShortcut.position: Int
+BackgroundPicture.phoneWallpaper: Boolean
+IconStyleSetting.iconPack: String?

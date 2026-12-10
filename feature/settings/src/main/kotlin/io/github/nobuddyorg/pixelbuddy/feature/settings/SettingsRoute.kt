@@ -8,6 +8,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.text.format.DateFormat
+import android.util.DisplayMetrics
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -61,6 +62,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusText
 import io.github.nobuddyorg.pixelbuddy.core.data.home.HomeAppAccess
 import io.github.nobuddyorg.pixelbuddy.core.data.home.nextRequests
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.CustomIconStore
+import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconPackSource
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.lock.ScreenLock
 import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaPlayback
@@ -136,6 +138,8 @@ fun SettingsRoute(
     icons: IconRepository? = null,
     /** Keeps pictures picked as app icons (#14); none can be picked without it. */
     customIcons: CustomIconStore? = null,
+    /** The installed icon packs (#267); none are offered without it. */
+    iconPacks: IconPackSource? = null,
     /** Keeps the picture chosen as home's background; none can be chosen without it. */
     backgrounds: BackgroundStore? = null,
     /** Icons changed (style applied, app icon set or reset), e.g. to render the remaining icons ahead. */
@@ -578,6 +582,8 @@ fun SettingsRoute(
                 },
                 onLeave = { page = SettingsPage.IconStyle.parent },
                 modifier = modifier,
+                packs = iconPacks,
+                ioDispatcher = ioDispatcher,
             )
             return
         }
@@ -618,7 +624,13 @@ fun SettingsRoute(
                                 onUpdate { it.withoutIconOverride(app.key) }
                                 onIconsChanged()
                             },
+                            globalPack = current.iconStyle.iconPack,
+                            importPackIcon = { pack, drawable ->
+                                withContext(ioDispatcher) { importPackIcon(iconPacks, customIcons, pack, drawable) }
+                            },
                         ),
+                    packs = iconPacks,
+                    ioDispatcher = ioDispatcher,
                 )
             }
             return
@@ -1251,6 +1263,23 @@ private fun Context.importIcon(
     } catch (_: IOException) {
         CustomIconStore.ImportResult.Unreadable
     }
+}
+
+/**
+ * The drawable [name] of the icon [pack] kept like a picked picture (#267), so it stays the app's icon whatever
+ * happens to the pack. Drawn for the densest screens: the store keeps it at its own size.
+ */
+private fun importPackIcon(
+    packs: IconPackSource?,
+    store: CustomIconStore?,
+    pack: String,
+    name: String,
+): CustomIconStore.ImportResult {
+    if (packs == null || store == null) return CustomIconStore.ImportResult.Unreadable
+    val picture =
+        packs.picture(pack, name, DisplayMetrics.DENSITY_XXXHIGH, CustomIconStore.SIZE)
+            ?: return CustomIconStore.ImportResult.Unreadable
+    return store.import(picture).also { picture.recycle() }
 }
 
 private fun Context.readAsset(path: String): String? =

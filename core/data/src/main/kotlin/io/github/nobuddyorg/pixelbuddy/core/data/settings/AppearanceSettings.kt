@@ -84,7 +84,29 @@ data class Appearance(
     val advanced: AdvancedLook = AdvancedLook(),
 ) {
     /** With the picture [image] as home's background, its other choices kept from the one before. */
-    fun withBackground(image: String): Appearance = copy(background = background.copy(image = image))
+    fun withBackground(image: String): Appearance =
+        copy(background = background.copy(image = image, phoneWallpaper = false))
+
+    /**
+     * With home's background from [source] (#266). The phone's wallpaper drops a picture (it is deleted once nothing
+     * names it) and the [wallpaperSync] onto the home screen, which would replace the wallpaper home shows. A
+     * [BackgroundSource.Picture] is chosen with [withBackground] once there is one.
+     */
+    fun withBackgroundSource(source: BackgroundSource): Appearance =
+        when (source) {
+            BackgroundSource.Sky -> copy(background = background.copy(image = null, phoneWallpaper = false))
+            BackgroundSource.Picture -> copy(background = background.copy(phoneWallpaper = false))
+            BackgroundSource.PhoneWallpaper -> copy(background = background.copy(image = null, phoneWallpaper = true))
+        }.withAllowedSync()
+
+    /**
+     * [wallpaperSync] as it may run with this background (#266): while home shows the phone's wallpaper, never onto
+     * the home screen, so [WallpaperSync.Home] is off and [WallpaperSync.Both] only the lock screen.
+     */
+    val allowedWallpaperSync: WallpaperSync get() = wallpaperSync.allowedWith(background)
+
+    /** This with [wallpaperSync] as [allowedWallpaperSync] says. */
+    fun withAllowedSync(): Appearance = copy(wallpaperSync = allowedWallpaperSync)
 
     /** What home is drawn with: the [advanced] values where set, else the steps and defaults. */
     val look: HomeLook
@@ -330,6 +352,18 @@ enum class MovingSkySpeed { Slow, Normal }
 @Serializable
 enum class WallpaperSync { Off, Home, Lock, Both }
 
+/**
+ * This sync as it may run with [background] (#266): while home shows the phone's wallpaper, the sky never goes onto
+ * the home screen, or PixelBuddy would replace the wallpaper it is meant to show. The lock screen can stay.
+ */
+fun WallpaperSync.allowedWith(background: BackgroundPicture): WallpaperSync =
+    when {
+        !background.phoneWallpaper -> this
+        this == WallpaperSync.Home -> WallpaperSync.Off
+        this == WallpaperSync.Both -> WallpaperSync.Lock
+        else -> this
+    }
+
 @Serializable
 enum class ClockFormat {
     System,
@@ -492,6 +526,7 @@ enum class AppFont {
  * A picture of the user's own as home's background, instead of the sky. [image] is its name in the background store:
  * it stays on this phone, never in a backup or an export, so another phone shows its sky. Drawn [dim] percent darker,
  * so the text on it stays readable, and, made [retro], with [width] big pixels across in [palette]'s few colours.
+ * With [phoneWallpaper] (#266) home shows the phone's own wallpaper instead, live ones too, also darkened.
  */
 @Serializable
 data class BackgroundPicture(
@@ -501,19 +536,51 @@ data class BackgroundPicture(
     val retroWidth: Int = DEFAULT_WIDTH,
     val retroPalette: RetroPalette = RetroPalette.Own,
     val retroDithering: Boolean = true,
+    /**
+     * Home shows the phone's wallpaper behind its window (#266); off until chosen. It wins over an [image]. PixelBuddy
+     * can't read the wallpaper's pixels, so it can't be made retro: only darkened, and the scanlines go over it.
+     */
+    val phoneWallpaper: Boolean = false,
 ) {
-    /** [dimPercent] within [DIM]: a file can hold anything. */
-    val dim: Int get() = dimPercent.coerceIn(DIM)
+    /** Where home's background comes from. */
+    val source: BackgroundSource
+        get() =
+            when {
+                phoneWallpaper -> BackgroundSource.PhoneWallpaper
+                image != null -> BackgroundSource.Picture
+                else -> BackgroundSource.Sky
+            }
+
+    /**
+     * [dimPercent] within [DIM]: a file can hold anything. The phone's wallpaper is always a little darker
+     * ([WALLPAPER_DIM]): the text and the system bars' icons on home are light, and a wallpaper can be white.
+     */
+    val dim: Int get() = dimPercent.coerceIn(if (phoneWallpaper) WALLPAPER_DIM else DIM)
 
     /** [retroWidth] if it is one of [WIDTHS], else the default. */
     val width: Int get() = retroWidth.takeIf { it in WIDTHS } ?: DEFAULT_WIDTH
 
     companion object {
         val DIM: IntRange = 0..80
+
+        /** How much darker the phone's wallpaper is drawn (#266): never not at all. */
+        val WALLPAPER_DIM: IntRange = 20..80
         const val DEFAULT_DIM: Int = 30
         val WIDTHS: List<Int> = listOf(48, 72, 96, 144, 192)
         const val DEFAULT_WIDTH: Int = 96
     }
+}
+
+/** Where home's background comes from (#266). Not stored: [BackgroundPicture] holds it. */
+enum class BackgroundSource {
+    /** The dithered sky, PixelBuddy's own look. */
+    Sky,
+
+    /** A picture of the user's own, kept in the background store. */
+    Picture,
+
+    /** The phone's wallpaper, shown through home's window. */
+    PhoneWallpaper,
 }
 
 /** The colours of a retro background picture. */

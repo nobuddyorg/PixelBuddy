@@ -6,7 +6,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
  * These settings with what a hand-edited or damaged file could break made whole (#226): each favorite once, one own
  * icon, name and time limit per app (the first one, as [Settings.iconOverrideFor] and [Settings.timeLimitFor] read
  * them), each shortcut among the favorites once (#265), and a focus started by hand no longer than
- * [FocusMode.MAX_MINUTES]. The cartridges' contents get the same.
+ * [FocusMode.MAX_MINUTES]. While home shows the phone's wallpaper, the sky is never synced onto the home screen
+ * ([Appearance.allowedWallpaperSync], #266). The cartridges' contents get the same.
  *
  * [SettingsSerializer.readFrom] runs it, so the stored file, an import and every cartridge pass through it. PixelBuddy
  * itself never writes such a file: a file it wrote comes out unchanged, and the written format stays as it is.
@@ -19,6 +20,7 @@ fun Settings.normalized(): Settings =
         labels = labels.distinctBy { it.app },
         timeLimits = timeLimits.normalized(),
         focus = focus.normalized(),
+        appearance = appearance.withAllowedSync(),
         cartridges =
             cartridges.copy(
                 list = cartridges.list.map { it.copy(content = it.content.normalized()) },
@@ -48,6 +50,7 @@ private fun CartridgeContent.normalized(): CartridgeContent =
                 rest.copy(
                     iconOverrides = rest.iconOverrides.distinctBy { it.app },
                     labels = rest.labels.distinctBy { it.app },
+                    wallpaperSync = rest.wallpaperSync.allowedWith(rest.background),
                 )
             },
     )

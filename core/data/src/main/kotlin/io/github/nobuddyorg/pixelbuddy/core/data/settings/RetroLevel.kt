@@ -29,8 +29,11 @@ enum class RetroLevel {
         val keepsPixels = this != Clean
         val icons =
             when {
-                keepsPixels && settings.iconStyle.style.original -> IconStyleSetting()
-                !keepsPixels && !settings.iconStyle.style.original -> IconStyleSetting.of(IconPreset.Original)
+                // The icon pack stays (#267): it is where the icons come from, not how retro they look.
+                keepsPixels && settings.iconStyle.style.original -> settings.iconStyle.withPreset(IconPreset.Default)
+
+                !keepsPixels && !settings.iconStyle.style.original -> settings.iconStyle.withPreset(IconPreset.Original)
+
                 else -> settings.iconStyle
             }
         val changed =

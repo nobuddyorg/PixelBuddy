@@ -39,12 +39,52 @@ interface IconLoader {
         shortcut: AppShortcut,
         densityDpi: Int,
     ): Drawable? = null
+
+    /** The installed version of the icon pack [pack] (#267), or null if it isn't installed. */
+    fun packVersion(pack: String): Long? = null
+
+    /**
+     * [app]'s icon from the icon pack [pack] at [version] (#267): the pack's own one, or the app's icon dressed in the
+     * pack's back and mask; null if the pack has neither for it, so the app's own icon is used.
+     */
+    fun loadFromPack(
+        app: LauncherApp,
+        densityDpi: Int,
+        pack: String,
+        version: Long,
+    ): Drawable? = null
+
+    /** [app]'s icon: from the icon [pack] first (#267), where it has one, else the app's own. */
+    fun load(
+        app: LauncherApp,
+        densityDpi: Int,
+        pack: IconPackVersion?,
+    ): Drawable? = pack?.let { loadFromPack(app, densityDpi, it.pack, it.version) } ?: load(app, densityDpi)
 }
 
+/** An installed icon [pack] (#267, its package) at its [version]: part of the cache key of its icons. */
+data class IconPackVersion(
+    val pack: String,
+    val version: Long,
+) {
+    override fun toString(): String = "$pack@$version"
+}
+
+/** App icons from the phone, or from an installed icon pack through [packs] (#267). */
 class LauncherIconLoader(
     private val context: Context,
+    private val packs: IconPackSource = IconPackSource(PlatformIconPackHost(context)),
 ) : IconLoader {
     private val launcherApps = context.getSystemService(LauncherApps::class.java)
+
+    override fun packVersion(pack: String): Long? = packs.version(pack)
+
+    override fun loadFromPack(
+        app: LauncherApp,
+        densityDpi: Int,
+        pack: String,
+        version: Long,
+    ): Drawable? = packs.icon(pack, version, app.component, densityDpi) { load(app, densityDpi) }
 
     override fun load(
         app: LauncherApp,
@@ -123,8 +163,14 @@ class IconRepository(
     /** Shortcut icons (#17), only in memory: few, and only while a menu is open. */
     private val shortcutIcons = ConcurrentHashMap<String, Bitmap>()
 
-    /** App id and density → verified base (version, icon fingerprint, density) for this session. */
+    /**
+     * App id, density and icon pack → verified base (version, icon fingerprint, density, icon pack) for this session.
+     * With the pack in both (#267), switching packs never finds the other pack's icon as checked.
+     */
     private val verified = ConcurrentHashMap<String, String>()
+
+    /** The installed version of each icon pack asked for (#267), [NOT_INSTALLED] if none, until the next [recheck]. */
+    private val packVersions = ConcurrentHashMap<String, Long>()
 
     /** Where cached icons are checked again (#260): on [background], so icons on screen keep [dispatcher]. */
     private val checks = CoroutineScope(SupervisorJob() + background)
@@ -166,25 +212,26 @@ class IconRepository(
 
     private fun cachedIcon(
         app: LauncherApp,
-        look: IconLook,
+        wanted: IconLook,
         densityDpi: Int,
         sizePx: Int,
     ): Bitmap? {
-        val image = look.image
-        if (image != null) imageIcon(app, look.style, image, densityDpi, sizePx)?.let { return it }
-        val style = look.style
-        val layer = look.layer
+        val image = wanted.image
+        if (image != null) imageIcon(app, wanted.style, image, densityDpi, sizePx)?.let { return it }
+        val pack = installed(wanted.pack)
+        val look = IconLook(wanted.style, wanted.layer, pack = pack?.pack)
         val id = app.key.id
-        val session = "$id|$densityDpi"
-        val styleKey = styleKey(IconLook(style, layer), sizePx)
+        val session = session(id, densityDpi, pack)
+        val styleKey = styleKey(look, sizePx)
         verified[session]?.let { base -> cache.get(id, base, styleKey)?.let { return it } }
         // Not checked in this process yet (a restart, a re-check): the icon cached last time shows at once, and the
-        // app's icon is loaded and compared in the background; only a changed one is drawn again (#260).
+        // app's icon is loaded and compared in the background; only a changed one is drawn again (#260). The pack is
+        // in the style key, so this is never another pack's icon (#267).
         cache.getAny(id, styleKey)?.let { cached ->
             if (checking.add("$session|$styleKey")) {
                 checks.launch {
                     try {
-                        checkAgain(app, look, densityDpi, sizePx, styleKey)
+                        checkAgain(app, look, pack, densityDpi, sizePx, styleKey)
                     } finally {
                         checking.remove("$session|$styleKey")
                     }
@@ -192,21 +239,34 @@ class IconRepository(
             }
             return cached
         }
-        return verifiedIcon(app, look, densityDpi, sizePx, styleKey)
+        return verifiedIcon(app, look, pack, densityDpi, sizePx, styleKey)
     }
 
-    /** Loads [app]'s icon, notes its base as checked and returns the icon cached for it, drawn first if needed. */
+    /** [pack] at its installed version (#267), or null without one or if it isn't installed: the apps' own icons. */
+    private fun installed(pack: String?): IconPackVersion? {
+        if (pack == null) return null
+        val version = packVersions.getOrPut(pack) { loader.packVersion(pack) ?: NOT_INSTALLED }
+        return if (version == NOT_INSTALLED) null else IconPackVersion(pack, version)
+    }
+
+    /**
+     * Loads [app]'s icon, from [pack] where it has one, notes its base as checked and returns the icon cached for it,
+     * drawn first if needed.
+     */
     private fun verifiedIcon(
         app: LauncherApp,
         look: IconLook,
+        pack: IconPackVersion?,
         densityDpi: Int,
         sizePx: Int,
         styleKey: String,
     ): Bitmap? {
         val id = app.key.id
-        val drawable = loader.load(app, densityDpi) ?: return null
-        val base = "${loader.version(app)}|${IconSourceRenderer.fingerprint(drawable)}|$densityDpi"
-        verified["$id|$densityDpi"] = base
+        val drawable = loader.load(app, densityDpi, pack) ?: return null
+        val base =
+            "${loader.version(app)}|${IconSourceRenderer.fingerprint(drawable)}|$densityDpi" +
+                pack?.let { "|$it" }.orEmpty()
+        verified[session(id, densityDpi, pack)] = base
         cache.get(id, base, styleKey)?.let { return it }
 
         val start = System.nanoTime()
@@ -221,12 +281,13 @@ class IconRepository(
     private fun checkAgain(
         app: LauncherApp,
         look: IconLook,
+        pack: IconPackVersion?,
         densityDpi: Int,
         sizePx: Int,
         styleKey: String,
     ) {
         val before = renderCount
-        val bitmap = verifiedIcon(app, look, densityDpi, sizePx, styleKey)
+        val bitmap = verifiedIcon(app, look, pack, densityDpi, sizePx, styleKey)
         if (bitmap == null) cache.invalidate(app.key.id)
         if (bitmap == null || renderCount != before) _generation.value++
     }
@@ -248,8 +309,14 @@ class IconRepository(
                 return it
             }
         }
-        val base = verified["$id|$densityDpi"] ?: return null
-        return cache.peek(id, base, styleKey(IconLook(look.style, look.layer), sizePx))
+        // Only a pack whose version is known: this must not wait for the package manager.
+        val pack =
+            look.pack?.let { name ->
+                val version = packVersions[name] ?: return null
+                if (version == NOT_INSTALLED) null else IconPackVersion(name, version)
+            }
+        val base = verified[session(id, densityDpi, pack)] ?: return null
+        return cache.peek(id, base, styleKey(IconLook(look.style, look.layer, pack = pack?.pack), sizePx))
     }
 
     /** [app] drawn from the imported picture [image], or null if the picture is gone. */
@@ -299,14 +366,15 @@ class IconRepository(
                     style.neon != null -> "neon"
                     else -> "${style.shape}"
                 }
-            val key = "${app.key.id}|$densityDpi|${style.sourcePx(sizePx)}|$kind|${look.layer}|${look.image}"
+            val pack = installed(look.pack)
+            val key = "${app.key.id}|$densityDpi|${style.sourcePx(sizePx)}|$kind|${look.layer}|${look.image}|$pack"
             val source =
                 previewSources[key] ?: run {
                     val image = look.image?.let { images?.load(it, style.sourcePx(sizePx)) }
                     if (image != null) {
                         Source(style.shape, image)
                     } else {
-                        val drawable = loader.load(app, densityDpi) ?: return@withContext null
+                        val drawable = loader.load(app, densityDpi, pack) ?: return@withContext null
                         Source.of(drawable, style, look.layer, sizePx)
                     }.also { previewSources[key] = it }
                 }
@@ -385,7 +453,7 @@ class IconRepository(
         val sizePx = iconPx(densityDpi, iconDp)
         val inUse = HashSet<String>()
         for (app in apps) {
-            val look = styles.lookFor(app.key)
+            val look = styles.lookFor(app.key).let { it.copy(pack = installed(it.pack)?.pack) }
             inUse += styleKey(look, sizePx)
             // The app's own icon stays too, in case the picture is gone.
             if (look.image != null) inUse += styleKey(look.copy(image = null), sizePx)
@@ -395,16 +463,28 @@ class IconRepository(
     }
 
     /**
-     * The cache key of a look: style and either the layer or the imported picture (#14); smooth neon icons also
-     * depend on the size.
+     * The cache key of a look: style and either the layer or the imported picture (#14), and the icon pack (#267);
+     * smooth neon icons also depend on the size. Without a pack it is what it was before packs, so cached icons stay.
      */
     private fun styleKey(
         look: IconLook,
         sizePx: Int,
     ): String {
-        val key = if (look.image != null) "${look.style}|image|${look.image}" else "${look.style}|${look.layer}"
+        val key =
+            when {
+                look.image != null -> "${look.style}|image|${look.image}"
+                look.pack != null -> "${look.style}|${look.layer}|pack|${look.pack}"
+                else -> "${look.style}|${look.layer}"
+            }
         return if (look.style.smooth) "$key|${sizePx}px" else key
     }
+
+    /** The key of [verified]: app, density and the icon pack with its version (#267). */
+    private fun session(
+        id: String,
+        densityDpi: Int,
+        pack: IconPackVersion?,
+    ): String = "$id|$densityDpi" + pack?.let { "|$it" }.orEmpty()
 
     /** A drawn icon, ready for the renderer: [shape] for pixel styles, [colours] for neon ones (#29). */
     private class Source(
@@ -446,6 +526,7 @@ class IconRepository(
      */
     fun recheck() {
         verified.clear()
+        packVersions.clear()
         shortcutIcons.clear()
         _generation.value++
     }
@@ -473,6 +554,9 @@ class IconRepository(
         ): Int = (iconDp * densityDpi / BASELINE_DPI).roundToInt()
 
         private const val BASELINE_DPI = 160f
+
+        /** In [packVersions]: the pack isn't installed. */
+        private const val NOT_INSTALLED = Long.MIN_VALUE
     }
 }
 

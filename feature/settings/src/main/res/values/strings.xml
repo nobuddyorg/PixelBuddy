@@ -406,9 +406,9 @@
     <string name="settings_search_summary">Shortcuts, contacts, web</string>
     <!-- More words the settings search finds a page by, comma-separated; the settings on it are found by their titles. -->
     <string name="keywords_appearance">color, theme, CRT</string>
-    <string name="keywords_wallpaper">background, lock screen, gradient, sunrise, sunset, night, dawn, dusk, picture, photo, image, retro, pixelate</string>
+    <string name="keywords_wallpaper">background, phone wallpaper, live wallpaper, lock screen, gradient, sunrise, sunset, night, dawn, dusk, picture, photo, image, retro, pixelate</string>
     <string name="keywords_clock">time, 12 h, 24 h, AM, PM, analog, digital, slim, font, battery, weather, symbols, size, alphabet, letters, last used</string>
-    <string name="keywords_icons">pixel, neon, 8-bit, 16-bit, style, editor, picture, photo, palette, original, own icons</string>
+    <string name="keywords_icons">pixel, neon, 8-bit, 16-bit, style, editor, picture, photo, palette, original, own icons, icon pack, theme</string>
     <string name="keywords_apps">favourites, hide, show, order, sort, rename, name, work</string>
     <string name="keywords_groups">folders, categories, organise, organize, together, games, chats</string>
     <string name="keywords_widget">app widget, height, below, above</string>
@@ -790,6 +790,9 @@
     <string name="background_too_large">This picture is too large. Choose a smaller one.</string>
     <string name="background_unreadable">This picture can\'t be read. Choose another one.</string>
     <string name="background_sky_wallpaper">Home shows your picture; the sky is for the wallpaper.</string>
+    <string name="background_phone_wallpaper">Phone\'s wallpaper</string>
+    <string name="background_phone_wallpaper_explain">Home shows your phone\'s wallpaper, a live one too, darkened so the text stays readable. PixelBuddy can\'t read its pixels, so it can\'t be made retro.</string>
+    <string name="background_sky_phone_wallpaper">Home shows your phone\'s wallpaper; the sky is only for setting as wallpaper.</string>
     <string name="sky_dusk">Dusk</string>
     <string name="sky_night">Night</string>
     <string name="sky_dawn">Dawn</string>
@@ -819,6 +822,7 @@
     <string name="wallpaper_sync">Keep in sync</string>
     <string name="wallpaper_sync_off">Off</string>
     <string name="wallpaper_sync_summary">Sets the sky as wallpaper again whenever it changes, including a sky that follows the sun (updated when you return to home).</string>
+    <string name="wallpaper_sync_phone_wallpaper">While home shows your phone\'s wallpaper, the sky is only kept on the lock screen, so it never replaces that wallpaper.</string>
 
     <string name="source_code">Source code</string>
     <string name="source_code_link" translatable="false">github.com/nobuddyorg/PixelBuddy</string>
@@ -925,6 +929,14 @@
     <string name="icons_image_unreadable">That file couldn\'t be read as a picture.</string>
     <string name="icons_image_empty">That picture is completely transparent.</string>
     <string name="icons_reset_global">Like all icons</string>
+    <string name="icons_pack">Icon pack</string>
+    <string name="icons_pack_none">None</string>
+    <string name="icons_pack_missing">%1$s (not installed)</string>
+    <string name="icons_pack_summary">Icons from an installed icon pack, drawn in this style. Apps the pack has no icon for keep their own, on the pack\'s background where it has one.</string>
+    <string name="icons_pack_none_installed">No icon pack installed. Packs made for other launchers, like Nova, work here too.</string>
+    <string name="icons_pick_from_pack">Pick from an icon pack</string>
+    <string name="icons_pack_picker_hint">The pack\'s icon for this app comes first. The one you pick is kept like a picture of your own.</string>
+    <string name="icons_pack_empty">This icon pack has no icons to pick from.</string>
     <string name="icons_single_apps">Icons for single apps</string>
     <string name="icons_style_all">Style of all icons</string>
     <plurals name="icons_summary_own">
