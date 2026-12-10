@@ -237,36 +237,4 @@ class HomeLauncherTest {
         open()
         assertEquals(1, launches.size)
     }
-
-    @Test
-    fun `Home (a new reset key) ends the pause and the questions`() {
-        inputs = GateInputs(pauseApps = setOf(signal.key))
-        open()
-        inputs = GateInputs(focus = focus, focusApps = setOf(maps.key), focusBehavior = FocusBehavior.Ask)
-        launcher.open(maps) { true }
-        inputs = GateInputs(limits = mapOf(signal.key to upToday))
-        open()
-        assertNotNull(launcher.pending)
-        assertNotNull(launcher.asking)
-        assertNotNull(launcher.limitAsking)
-
-        // The same key, as each composition passes it, keeps them.
-        launcher.at(0)
-        assertNotNull(launcher.pending)
-        assertNotNull(launcher.asking)
-        assertNotNull(launcher.limitAsking)
-
-        launcher.at(1)
-
-        assertNull(launcher.pending)
-        assertNull(launcher.asking)
-        assertNull(launcher.limitAsking)
-        assertFalse(launcher.covers)
-        // Nothing is left to answer: the old answers open nothing.
-        launcher.openAfterPause(null)
-        launcher.openPastFocus()
-        launcher.openPastLimit()
-        assertTrue(launches.isEmpty())
-        assertTrue(counted.isEmpty())
-    }
 }

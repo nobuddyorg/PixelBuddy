@@ -64,12 +64,7 @@ internal class HomeLauncher(
     /** Whether the most used apps are on, as stored now, not a default while reading. */
     private val countsOn: suspend () -> Boolean = { true },
     private val now: () -> Instant = Instant::now,
-    /** Home's reset key the launcher starts at; see [at]. */
-    resetKey: Int = 0,
 ) {
-    /** The reset key of the last composition; not state: nothing is drawn from it. */
-    private var resetKey = resetKey
-
     /** The pause before an app opens (#98) and what opens after it. */
     var pending: PendingLaunch? by mutableStateOf(null)
         private set
@@ -147,20 +142,6 @@ internal class HomeLauncher(
     /** The time limit's question ends without the app. */
     fun dismissLimit() {
         limitAsking = null
-    }
-
-    /**
-     * The launcher at Home's [resetKey]: a new one (Home was pressed) ends the pause and the questions, like any other
-     * view, before anything reads them, so they are gone in the same frame. Called by HomeRoute as it composes.
-     */
-    fun at(resetKey: Int): HomeLauncher {
-        if (resetKey != this.resetKey) {
-            this.resetKey = resetKey
-            pending = null
-            asking = null
-            limitAsking = null
-        }
-        return this
     }
 
     private fun open(

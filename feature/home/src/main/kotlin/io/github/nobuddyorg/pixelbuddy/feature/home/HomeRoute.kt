@@ -315,9 +315,9 @@ fun HomeRoute(
             Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
         }
     // Every app home opens goes through it (#253): the pause, the focus's and the time limit's questions. Home (a new
-    // resetKey) ends them like any other view, in the same frame.
+    // resetKey) starts a new one, so they end like any other view, in the same frame.
     val launcher =
-        remember(scope, repository, settings, mostUsed, clock) {
+        remember(scope, repository, settings, mostUsed, clock, resetKey) {
             HomeLauncher(
                 scope = scope,
                 inputs = { gateInputs.value },
@@ -327,9 +327,8 @@ fun HomeRoute(
                 record = mostUsed?.let { counts -> counts::record },
                 countsOn = { settings.gestures.first().searchMostUsed },
                 now = { clock?.instant() ?: Instant.now() },
-                resetKey = resetKey,
             )
-        }.at(resetKey)
+        }
     // Opened anyway from the search, the app ends it like any other that starts.
     var closeSearch by remember { mutableIntStateOf(0) }
     // Here, not in the header, which leaves while the search covers home: "Not now" outlasts a search.
