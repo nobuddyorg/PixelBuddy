@@ -38,7 +38,9 @@ internal object SkyWallpaper {
         style: PixelBuddyStyle,
         target: WallpaperTarget,
     ): WallpaperStatus {
-        val manager = WallpaperManager.getInstance(context)
+        // The app's context, not the activity: Android keeps the manager after setBitmap (its completion callback is
+        // held from native code), and with it the closed settings screen (found by the monkey test, #295).
+        val manager = WallpaperManager.getInstance(context.applicationContext)
         if (!manager.isWallpaperSupported || !manager.isSetWallpaperAllowed) return WallpaperStatus.NotAllowed
         val size = context.screenSize()
         val bitmap =

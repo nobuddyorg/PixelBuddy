@@ -38,6 +38,7 @@ change is one focused pull request with green CI, following [docs/PLAN.md](docs/
 | Startup benchmark (CI budget: `.github/startup-budget-ratio`, PixelBuddy's cold start relative to the system Settings app's on the same emulator, the highest ratio of the first CI runs (0.42, 0.51) plus 25 %) | `./gradlew :baseline-profile:connectedBenchmarkReleaseAndroidTest`, `scripts/reference-startup.sh build/reference-startup.txt`, then `scripts/check-startup.py baseline-profile/build/outputs/connected_android_test_additional_output build/reference-startup.txt` |
 | Frame timing (#55: scrolling all apps, dragging the rail, typing a search, opening an app's menu; #81: idle home and dragging the rail with the moving sky on, animations switched on for these two; #261: scrolling, the rail and the search again on 300 synthetic apps, the tests named `…ManyApps`, which only the benchmark build has; CI budget per test in `.github/frame-budget.json`, null to only report, the 90th percentile of CPU time per frame scaled by the Settings startup) | Runs with the startup benchmark; `scripts/check-frames.py baseline-profile/build/outputs/connected_android_test_additional_output build/reference-startup.txt`. On a phone: `./gradlew :baseline-profile:connectedBenchmarkReleaseAndroidTest` and read `frameOverrunMs` (negative is good: time to spare per frame) |
 | Memory (#56: heap and anonymous RSS while home starts and shows every app; #261: the same with 300 synthetic apps, `homeMemoryManyApps`; CI limits in kB per test in `.github/memory-budget.json`, null to only report) | Runs with the startup benchmark; `scripts/check-memory.py baseline-profile/build/outputs/connected_android_test_additional_output` |
+| Monkey test (#295: random taps, swipes and keys as the home app, once with nearly everything on and once from a fresh install; nightly and by hand in CI's *Monkey* workflow, with a seed and an event count) | Emulator like CI's (API 33, Pixel 6 profile, animations off), `./gradlew :app:assembleGithubDebug :app:assembleGithubDebugAndroidTest`, then `scripts/monkey.sh -s <seed> -n <events> -p seeded\|fresh\|both`; outputs in `build/monkey` |
 | Memory leaks | Debug builds include LeakCanary (a "Leaks" app appears next to the debug build) and the emulator tests fail on a leak; release builds don't include it |
 | CI check scripts (benchmarks, store listing, aapt2 checksums) | `python3 -m unittest discover -s scripts` |
 | Store listing limits (#75: Google Play's title, short and full description) | `scripts/check-listing.py fastlane/metadata/android` |
@@ -90,6 +91,12 @@ The same thing has one name in each language (#279), in the app, the README and 
   right to left at a large font (`HomeFlowProfiles.kt`); add a flow there rather than one more test with the defaults.
   The most important of them also run on CI's emulators with real touches through Android's input pipeline, under
   settings like the v1.15.0 phone's (`HomeFlowsOnDeviceTest`): Compose's test input skips that pipeline.
+- A monkey test sends thousands of random taps, swipes and keys to the debug build as the home app on an emulator
+  (`scripts/monkey.sh`, #295): once with nearly everything on (seeded by `MonkeySeed` in `app/src/androidTest`) and
+  once from a fresh install, in the setup. It fails on a crash or an ANR of PixelBuddy and on a monkey that doesn't
+  finish, naming the seed and the first lines of the stack. It runs nightly, by hand (Actions → *Monkey*, with a seed
+  and an event count) and on pull requests that change it; the artifact has the monkey's output and the logcat. The
+  same seed on an emulator like CI's sends the same events: `scripts/monkey.sh -s <seed> -n <events> -p <pass>`.
 - Merged line coverage must stay at 80 % or more (`:koverVerifyUnit`); the pixel engine and search at 90 % or
   more (`:core:pixel-engine:koverVerify`, `:core:search:koverVerify`).
 - **Never commit brand icon files** (trademarks). Try the neon outlines on real app icons locally and share

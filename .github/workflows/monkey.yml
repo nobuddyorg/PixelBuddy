@@ -1,0 +1,85 @@
+name: Monkey
+
+# Random taps, swipes and keys on the app on an emulator (#295), to find the crashes, ANRs and hangs the written tests
+# don't think of: one pass with nearly everything on, one from a fresh install (scripts/monkey.sh). Nightly, by hand
+# with a seed and an event count, and on pull requests that change the monkey test itself; not on every pull request,
+# as a run takes about 25 minutes. Not in nightly.yml: these inputs and the pull request trigger are its own.
+# A failure names the seed; scripts/monkey.sh's usage shows how to run it again on an emulator.
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: Seed of the random events (empty for the run number)
+        required: false
+        default: ""
+      events:
+        description: Events of the pass with everything on (the fresh install gets a third)
+        required: false
+        default: "5000"
+  pull_request:
+    paths:
+      - .github/workflows/monkey.yml
+      - scripts/monkey.sh
+      - scripts/check-monkey.py
+      - app/src/androidTest/kotlin/io/github/nobuddyorg/pixelbuddy/MonkeySeed.kt
+
+permissions: {}
+
+concurrency:
+  group: monkey-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  monkey:
+    name: Monkey test (API 33)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      # The run number unless a seed is given: every night another one, and the log names it. Passed through the
+      # environment, not into the script's text; scripts/monkey.sh accepts whole numbers only.
+      SEED: ${{ inputs.seed || github.run_number }}
+      EVENTS: ${{ inputs.events || '5000' }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up build
+        uses: ./.github/actions/setup-build
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The debug build: the test APK seeds its settings (MonkeySeed).
+      - name: Build the app and its tests
+        run: ./gradlew :app:assembleGithubDebug :app:assembleGithubDebugAndroidTest
+
+      # The emulator of the CI's emulator tests at the Pixel 6's size, like the startup job's; about 10 minutes of
+      # events at 75 ms each.
+      - name: Run the monkey
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 33
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: scripts/monkey.sh -s "$SEED" -n "$EVENTS" -o build/monkey
+
+      - name: Upload the monkey's output and logcat
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: monkey
+          path: build/monkey/
+          retention-days: 14
+          if-no-files-found: ignore
