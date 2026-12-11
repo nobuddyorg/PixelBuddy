@@ -101,6 +101,9 @@ enum class PetFrame {
 
     /** Eyes squeezed shut (> <), as water runs over its head. */
     Squint,
+
+    /** A wide grin showing its teeth, as they are brushed. */
+    Grin,
 }
 
 /**
@@ -162,6 +165,18 @@ enum class PetProp {
     /** Drops flying off both its sides as it shakes itself dry, wider than it; then the drops further on. */
     Splash,
     SplashOther,
+
+    /** A blanket with a pattern, over its body from its mouth to the ground. */
+    Blanket,
+
+    /** A toothbrush lying, the bristles up at its right end. */
+    Toothbrush,
+
+    /** Toothpaste froth at the corner of its mouth. */
+    Froth,
+
+    /** A glass of water. */
+    Glass,
 }
 
 /**
@@ -347,6 +362,8 @@ object PetSprites {
             PetFrame.DizzyThreeQuarters to dizzy(3),
             // Each eye a little arrow pointing to the middle: > <.
             PetFrame.Squint to REST.patch(6, 3, "ebb  bbe", "beb  beb", "ebb  bbe"),
+            // The mouth wide, a row of light teeth in it.
+            PetFrame.Grin to HAPPY.patch(10, 4, "ewwwwe", " eeee"),
         )
 
     /**
@@ -413,6 +430,18 @@ object PetSprites {
             PetProp.Bubble to listOf(".z.", "z.z", ".z."),
             PetProp.Splash to drops(1 to 0, 0 to 5, 20 to 1, 21 to 6),
             PetProp.SplashOther to drops(0 to 2, 2 to 7, 21 to 0, 20 to 4),
+            PetProp.Blanket to
+                listOf(
+                    ".oooooooooooo.",
+                    "omzmzmzmzmzmzo",
+                    "ommmmmmmmmmmmo",
+                    "omzmzmzmzmzmzo",
+                    "ommmmmmmmmmmmo",
+                    "oooooooooooooo",
+                ),
+            PetProp.Toothbrush to listOf(".......ooo.", "ooooooozzzo", "ommmmmmooo.", "ooooooo...."),
+            PetProp.Froth to listOf(".oo.", "ozzo", ".oo."),
+            PetProp.Glass to listOf("ooooo", "oaaao", "oaaao", "oaaao", "ooooo"),
         )
 
     /** Drops of water flying, each a little cross with its outline, at [at] in a picture [SPLASH_WIDTH] wide. */

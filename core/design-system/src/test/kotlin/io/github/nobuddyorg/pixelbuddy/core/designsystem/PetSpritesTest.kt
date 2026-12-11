@@ -198,6 +198,19 @@ class PetSpritesTest {
         }
     }
 
+    @Test
+    fun `brushing its teeth it grins, showing a row of light teeth, the same on both sides`() {
+        val happy = PetSprites.rows(PetFrame.Happy)
+        val grin = PetSprites.rows(PetFrame.Grin)
+
+        assertEquals(listOf(10, 11), happy.indices.filter { happy[it] != grin[it] })
+        assertEquals("wwww", grin[10].substring(5, 9))
+        grin.subList(10, 12).forEach { row ->
+            val critter = row.substring(1, 13)
+            assertEquals(critter, critter.reversed(), row)
+        }
+    }
+
     // What a care brings.
 
     private val balls = listOf(PetProp.Ball, PetProp.BallQuarter, PetProp.BallHalf, PetProp.BallThreeQuarters)
@@ -239,7 +252,7 @@ class PetSpritesTest {
     }
 
     @Test
-    fun `the water, the shampoo and the foam have a dark outline everywhere, the water in its own colour`() {
+    fun `the wash, the nap and the teeth have a dark outline everywhere, the water in its own colour`() {
         val washing =
             listOf(
                 PetProp.Drop,
@@ -251,6 +264,10 @@ class PetSpritesTest {
                 PetProp.FoamLittle,
                 PetProp.Splash,
                 PetProp.SplashOther,
+                PetProp.Blanket,
+                PetProp.Toothbrush,
+                PetProp.Froth,
+                PetProp.Glass,
             )
         washing.forEach { prop ->
             val rows = PetSprites.rows(prop)

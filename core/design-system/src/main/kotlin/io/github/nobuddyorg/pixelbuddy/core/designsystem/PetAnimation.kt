@@ -29,14 +29,17 @@ data class PetStep(
 )
 
 /**
- * What a long press on the pet can do for it (#94): give it a treat, pet it, play ball with it or wash it. Only ever a
- * little joy: nothing is counted or kept, and nothing goes down when it is never done.
+ * What a long press on the pet can do for it (#94): give it a treat, pet it, play ball with it, wash it, tuck it in for
+ * a nap or brush its teeth. Only ever a little joy: nothing is counted or kept, and nothing goes down when it is never
+ * done.
  */
 enum class PetCare {
     Feed,
     Pet,
     Play,
     Wash,
+    TuckIn,
+    Teeth,
 }
 
 /**
@@ -428,6 +431,8 @@ object PetAnimation {
                 PetCare.Pet -> brushed(lively)
                 PetCare.Play -> (if (lively) chased(from, reach, beyond, before) else null) ?: juggled(lively, beyond)
                 PetCare.Wash -> washed(lively)
+                PetCare.TuckIn -> napped(lively)
+                PetCare.Teeth -> brushedTeeth(lively)
             }
         if (!sleepy) return scene
         // What lies by its side stays there as its eyes grow heavy.
@@ -723,6 +728,82 @@ object PetAnimation {
 
     /** The splash is wider than the pet: its drops fly off both sides. */
     private const val SPLASH_X = -4
+
+    /**
+     * Tucked in: a blanket drops onto it and settles over its body; its eyes grow heavy, it falls asleep and breathes
+     * under it, [NAP_BREATHS] times, "z"s rising. Then it peeks, opens its eyes, pushes the blanket off to its side and
+     * [lively] hops, refreshed.
+     */
+    private fun napped(lively: Boolean): List<PetStep> {
+        fun blanket(
+            frame: PetFrame,
+            millis: Long,
+            x: Int = 0,
+            y: Int = BLANKET_Y,
+        ) = shows(frame, millis, 0, PetPropAt(PetProp.Blanket, x, y))
+        val falling = listOf(-14, -8, -2).map { y -> blanket(PetFrame.LookAbove, 140, y = y) }
+        val settling = listOf(blanket(PetFrame.Look, 140, y = BLANKET_Y - 1), blanket(PetFrame.Look, 140))
+        val heavy = listOf(blanket(PetFrame.Drowsy, 400), blanket(PetFrame.TiredBlink, 400))
+        val asleep =
+            List(NAP_BREATHS) { i -> blanket(if (i % 2 == 0) PetFrame.Sleep else PetFrame.SleepBreath, 900) }
+        val awake = listOf(blanket(PetFrame.Peek, 500), blanket(PetFrame.Rest, 400))
+        val off = listOf(4, 8, 12).map { x -> blanket(PetFrame.Happy, 140, x = x) }
+        val cheer = if (lively) hops() else emptyList()
+        return falling + settling + heavy + asleep + awake + off + cheer + loved()
+    }
+
+    /** How often it breathes asleep under the blanket. */
+    const val NAP_BREATHS: Int = 4
+
+    /** The blanket over its body, from its mouth to the ground, so its closed eyes show. */
+    private const val BLANKET_Y = 10
+
+    /**
+     * Its teeth brushed: a toothbrush comes to its mouth, and it grins as it is brushed, to and fro, [TEETH_STROKES]
+     * times, froth at the corner of its mouth and bubbles rising. A glass of water comes, it gargles, and it grins,
+     * its teeth shining; [lively], it hops.
+     */
+    private fun brushedTeeth(lively: Boolean): List<PetStep> {
+        fun brush(
+            frame: PetFrame,
+            x: Int,
+            vararg more: PetPropAt,
+        ) = PetStep(frame, 140, props = listOf(PetPropAt(PetProp.Toothbrush, x, TOOTHBRUSH_Y)) + more)
+        val coming = listOf(-12, -8, -4).map { x -> brush(PetFrame.Look, x) }
+        val brushing =
+            List(TEETH_STROKES) { i ->
+                val bubble = PetPropAt(PetProp.Bubble, if (i / 3 % 2 == 0) 12 else 14, 7 - 3 * (i % 3))
+                val froth = PetPropAt(PetProp.Froth, FROTH_X, FROTH_Y)
+                brush(PetFrame.Grin, if (i % 2 == 0) -3 else 0, froth, bubble)
+            }
+        val going = listOf(-4, -10).map { x -> brush(PetFrame.Happy, x) }
+
+        fun glass(
+            frame: PetFrame,
+            x: Int,
+            millis: Long = 140,
+        ) = shows(frame, millis, 0, PetPropAt(PetProp.Glass, x, GLASS_Y))
+        val drinking =
+            listOf(14, 10, 7).map { x -> glass(PetFrame.Look, x) } +
+                List(4) { i -> glass(if (i % 2 == 0) PetFrame.Chew else PetFrame.ChewOther, 7, 160) } +
+                listOf(10, 14).map { x -> glass(PetFrame.Happy, x) }
+        val shine =
+            List(4) { i ->
+                val twinkle = if (i % 2 == 0) PetProp.Sparkle else PetProp.SparkleOther
+                PetStep(PetFrame.Grin, 260, heart = true, props = listOf(PetPropAt(twinkle, 1, 7)))
+            }
+        val cheer = if (lively) hops().map { it.copy(heart = true) } else emptyList()
+        return coming + brushing + going + drinking + shine + cheer + loved()
+    }
+
+    /** How often the toothbrush goes to and fro. */
+    const val TEETH_STROKES: Int = 12
+
+    /** The toothbrush's bristles at its mouth; the froth at the corner of its mouth; the glass at its mouth. */
+    private const val TOOTHBRUSH_Y = 9
+    private const val FROTH_X = 9
+    private const val FROTH_Y = 9
+    private const val GLASS_Y = 8
 
     /**
      * Ball, where it stands: the ball drops onto its head and it keeps it up there, bounce after bounce, lower each

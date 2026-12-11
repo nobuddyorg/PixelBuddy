@@ -341,7 +341,11 @@ class PetTest {
         compose.waitForIdle()
         compose.mainClock.advanceTimeBy(3_000)
 
-        assertEquals(listOf(PetFrame.Sleep, PetFrame.SleepBreath, PetFrame.Sleep), frames.take(3))
+        // A step of the happy idle script that was due in the very frame of the change may still show first: at most
+        // one, as its little script is cut short; then the sleepy script from its start.
+        val sleepy = frames.indexOf(PetFrame.Sleep)
+        assertTrue(sleepy in 0..1, "$frames")
+        assertEquals(listOf(PetFrame.Sleep, PetFrame.SleepBreath, PetFrame.Sleep), frames.drop(sleepy).take(3))
     }
 
     @Test
@@ -968,6 +972,8 @@ class PetTest {
         compose.onNodeWithText("► Pet").assertExists()
         compose.onNodeWithText("► Play ball").assertExists()
         compose.onNodeWithText("► Wash").assertExists()
+        compose.onNodeWithText("► Tuck in").assertExists()
+        compose.onNodeWithText("► Brush teeth").assertExists()
         Espresso.pressBack()
         compose.mainClock.advanceTimeByFrame()
         assertFalse(menuShows())
@@ -987,7 +993,10 @@ class PetTest {
         val node = pet.fetchSemanticsNode().config
         assertEquals("Care for it", node[SemanticsActions.OnLongClick].label)
         val actions = node[SemanticsActions.CustomActions]
-        assertEquals(listOf("Give a treat", "Pet", "Play ball", "Wash"), actions.map { it.label })
+        assertEquals(
+            listOf("Give a treat", "Pet", "Play ball", "Wash", "Tuck in", "Brush teeth"),
+            actions.map { it.label },
+        )
 
         Snapshot.withMutableSnapshot { actions.first { it.label == "Pet" }.action() }
         compose.mainClock.advanceTimeByFrame()
@@ -1126,6 +1135,21 @@ class PetTest {
     @Test
     fun `screenshot washed, shaking itself dry`() {
         captureCare("Wash", 4_600, "HomePet_washed_shake.png")
+    }
+
+    @Test
+    fun `screenshot tucked in, asleep under its blanket`() {
+        captureCare("Tuck in", 2_500, "HomePet_tucked_in.png")
+    }
+
+    @Test
+    fun `screenshot its teeth brushed, grinning with froth`() {
+        captureCare("Brush teeth", 1_100, "HomePet_teeth_brushed.png")
+    }
+
+    @Test
+    fun `screenshot its teeth brushed, a gargle from the glass`() {
+        captureCare("Brush teeth", 2_600, "HomePet_teeth_gargle.png")
     }
 
     // Dizzy after a busy half hour (opt-in), better by itself as the sky clears.

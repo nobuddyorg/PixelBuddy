@@ -462,6 +462,14 @@ class ComponentsScreenshotTest {
                 PetFrame.Squint to listOf(PetPropAt(PetProp.FoamLittle, 0, 0), PetPropAt(PetProp.Drop, 5, -4)),
                 PetFrame.Squint to listOf(PetPropAt(PetProp.Splash, -4, 2)),
                 PetFrame.Blink to listOf(PetPropAt(PetProp.SplashOther, -4, 2)),
+                PetFrame.Sleep to listOf(PetPropAt(PetProp.Blanket, 0, 10)),
+                PetFrame.Grin to
+                    listOf(
+                        PetPropAt(PetProp.Toothbrush, -3, 9),
+                        PetPropAt(PetProp.Froth, 9, 9),
+                        PetPropAt(PetProp.Bubble, 12, 4),
+                    ),
+                PetFrame.Chew to listOf(PetPropAt(PetProp.Glass, 7, 8)),
             )
         compose.setContent {
             Column {
