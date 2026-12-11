@@ -1,9 +1,6 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
-import android.content.ComponentName
-import android.os.Process
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
@@ -21,6 +18,10 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WorldSettings
+import io.github.nobuddyorg.pixelbuddy.core.testing.RELEASED_FILE
+import io.github.nobuddyorg.pixelbuddy.core.testing.flowApps
+import io.github.nobuddyorg.pixelbuddy.core.testing.flowKey
+import io.github.nobuddyorg.pixelbuddy.core.testing.releasedApps
 import java.time.Instant
 
 /**
@@ -42,46 +43,6 @@ internal class FlowProfile(
 
 /** The time the flows run at: Monday 30 November 2026, 10:00 UTC, for focus mode and the time limits. */
 internal val FlowNow: Instant = Instant.parse("2026-11-30T10:00:00Z")
-
-/**
- * The label of the app `com.example.appN`, as the released settings file names apps (#249): its first letter steps
- * through the alphabet by five, so 26 apps in a row start with every letter and the favorites aren't all under one.
- */
-internal fun flowLabel(n: Int): String = "${'A' + (n * 5) % 26} App $n"
-
-/** The app [key], labelled by its number ([flowLabel]); in the work profile unless its user serial is 0. */
-internal fun flowApp(key: AppKey): LauncherApp {
-    val n = key.packageName.substringAfterLast("app").toInt()
-    return LauncherApp(
-        key = key,
-        label = flowLabel(n),
-        component = ComponentName(key.packageName, key.activityName),
-        user = Process.myUserHandle(),
-        isMainProfile = key.userSerial == 0L,
-    )
-}
-
-/** `com.example.appN` in the main profile, as the anonymized settings file names it. */
-internal fun flowKey(n: Int): AppKey = AppKey("com.example.app$n", "com.example.app$n.Main", 0L)
-
-/** Apps 1 to [count], all in the main profile. */
-private fun flowApps(count: Int): List<LauncherApp> = (1..count).map { flowApp(flowKey(it)) }
-
-/** The settings file exported from v1.15.0 on a phone (#249), anonymized; also a test resource of `:core:data`. */
-private const val RELEASED_FILE = "v1.15.0.json"
-
-/** The text of [name], a file from `settings/released` (feature/home's build.gradle.kts). */
-internal fun releasedText(name: String): String =
-    checkNotNull(FlowProfile::class.java.classLoader?.getResource(name)) { "$name not on the classpath" }.readText()
-
-/** Every app the released file names, in any profile: the phone had them all. */
-private fun releasedApps(): List<LauncherApp> =
-    Regex(""""packageName"\s*:\s*"([^"]+)"\s*,\s*"activityName"\s*:\s*"([^"]+)"\s*,\s*"userSerial"\s*:\s*(\d+)""")
-        .findAll(releasedText(RELEASED_FILE))
-        .map { AppKey(it.groupValues[1], it.groupValues[2], it.groupValues[3].toLong()) }
-        .distinct()
-        .map(::flowApp)
-        .toList()
 
 /** The song the media controls show in the profiles that have them (#25). */
 private val FlowSong =

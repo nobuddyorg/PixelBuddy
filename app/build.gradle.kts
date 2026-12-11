@@ -49,6 +49,12 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
+
+    // The settings files exported from released versions (#249), for the flows across screens (#295), as in
+    // feature/home: read where :core:data's format tests keep them, so there is one copy.
+    sourceSets.getByName("test").resources.directories.add(
+        rootProject.file("core/data/src/test/resources/settings/released").path,
+    )
 }
 
 // The baseline profile (#15) is generated on a device into src/main/generated/baselineProfiles and committed there
@@ -113,6 +119,7 @@ dependencies {
     // Coffees through Google Play (#77); the GitHub build has no Google Play code.
     "playImplementation"(libs.billing.ktx)
 
+    testImplementation(projects.core.testing)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.turbine)
     testImplementation(libs.kotlinx.coroutines.test)
