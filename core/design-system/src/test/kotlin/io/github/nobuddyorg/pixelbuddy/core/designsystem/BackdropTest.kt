@@ -158,10 +158,10 @@ class BackdropTest {
     fun `smooth, the gradients have no dithered pattern`() {
         val dithered = art(BackdropWorld.PirateIsland, dithering = true).layers[1].picture
         val smooth = art(BackdropWorld.PirateIsland, dithering = false).layers[1].picture
-        // A row of the dithered sea has two colours; the smooth one has one per row.
-        val row = dithered.height / 2
-        assertEquals(2, (0 until dithered.width).map { dithered[it, row] }.toSet().size)
-        assertEquals(1, (0 until smooth.width).map { smooth[it, row] }.toSet().size)
+        // The dithered sea's bands meet in rows of two colours; the smooth one has one per row.
+        val colours = { sea: Picture, row: Int -> (0 until sea.width).map { sea[it, row] }.toSet().size }
+        assertTrue((0 until dithered.height).any { colours(dithered, it) == 2 })
+        assertTrue((0 until smooth.height).all { colours(smooth, it) == 1 })
     }
 
     @Test

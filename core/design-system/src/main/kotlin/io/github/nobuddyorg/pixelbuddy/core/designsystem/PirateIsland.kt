@@ -2,15 +2,19 @@ package io.github.nobuddyorg.pixelbuddy.core.designsystem
 
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropTones.Companion.FAR
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropTones.Companion.MIDDLE
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
- * The pirate island (#304), as the bays of classic point-and-click adventures have them: the sea up to the horizon
- * with far islands, a ship at anchor, and in front a sandy island with palms, a tavern on stilts and a jetty with
- * lanterns. Calm, the water glints, the lanterns flicker and the ship rocks; lively, gulls cross, the flag waves and
- * the waves drift, the near ones faster. Our own drawing: no game's characters, places or art.
+ * The pirate island (#304), as the bays of classic point-and-click adventures have them: a calm sea up to the horizon
+ * with a hazy mountain island, a ship at anchor and the sky's light on the water, and in front a sandy hill with palms
+ * and a tavern on stilts, its jetty with lanterns, cargo and a rowboat. Calm, the light on the water shimmers, the
+ * lanterns flicker, the boats rock and the foam laps the beach; lively, gulls cross, the flag waves and the ripples
+ * drift, the near ones faster. Our own drawing: no game's characters, places or art.
  */
 internal class PirateIsland(
     area: BackdropArea,
@@ -23,83 +27,226 @@ internal class PirateIsland(
     val horizon: Int = height - max(MIN_SEA, (height * SEA_SHARE).roundToInt())
     private val sea = height - horizon
 
-    /** The island reaches in from the left edge, highest there. */
-    private val islandWidth = min((width * ISLAND_SHARE).roundToInt(), MAX_ISLAND)
-    private val peak = min(MAX_PEAK, max(2, sea * 2 / 5))
+    // ---- Colours ----
 
-    private val shine = tones.scenery(0xFF9CC4E4, FAR)
-    private val seaTop = tones.scenery(0xFF1E5482, MIDDLE)
-    private val seaDeep = tones.scenery(0xFF0A1E38)
-    private val wave = tones.scenery(0xFF5C94C4, MIDDLE)
-    private val farLand = tones.scenery(0xFF3E6448, FAR)
-    private val farLandShade = tones.scenery(0xFF2A4634, FAR)
-    private val sand = tones.scenery(0xFFD2AE72)
-    private val sandDark = tones.scenery(0xFF7C5E38)
-    private val leaf = tones.scenery(0xFF48924E)
-    private val leafDark = tones.scenery(0xFF2A6232)
-    private val trunk = tones.scenery(0xFF8A6040)
-    private val trunkDark = tones.scenery(0xFF553A24)
-    private val wood = tones.scenery(0xFF74502E)
-    private val woodDark = tones.scenery(0xFF43291A)
-    private val thatch = tones.scenery(0xFFB08A48)
-    private val thatchDark = tones.scenery(0xFF76592E)
+    /** The sea from the horizon to the shore: hazy with the sky's colour far away, deep and dark near. */
+    private val seaBands =
+        tones.scenery(0xFF2C3488, SEA_HAZE).let { far ->
+            val near = tones.scenery(0xFF0A1830)
+            List(SEA_BANDS) { blend(far, near, it / (SEA_BANDS - 1f)) }
+        }
+
+    /** A ripple's light crest in each band: partway to the band above, so it shows but stays quiet. */
+    private val crests = seaBands.indices.map { blend(seaBands[it], seaBands[max(0, it - 1)], RIPPLE_LIGHT) }
+
+    /** The shade under a near ripple's crest: the next band's darker colour. */
+    private val troughs = seaBands.indices.map { seaBands[min(SEA_BANDS - 1, it + 1)] }
+    private val skyLight = tones.scenery(0xFFF4E6C8, LIGHT_HAZE)
+    private val skyLightDim = tones.scenery(0xFFB8B4C8, LIGHT_HAZE)
+    private val farLand = tones.scenery(0xFF34506A, FAR)
+    private val farLandLit = tones.scenery(0xFF4E6A7E, FAR)
+    private val farLight = tones.lamp(0xFFB06A34, 0xFF34506A)
+    private val sand = tones.scenery(0xFF846848)
+    private val sandLit = tones.scenery(0xFFBC9462)
+    private val sandDark = tones.scenery(0xFF4E3C2C)
+    private val grass = tones.scenery(0xFF3E6A3A)
+    private val grassDark = tones.scenery(0xFF24452A)
+    private val rock = tones.scenery(0xFF4A4650)
+    private val rockDark = tones.scenery(0xFF2A2830)
+    private val foam = tones.scenery(0xFF8C9CB4, MIDDLE)
+    private val leaf = tones.scenery(0xFF3E7E44)
+    private val leafLit = tones.scenery(0xFF6AA45A)
+    private val leafDark = tones.scenery(0xFF1E4A2C)
+    private val trunk = tones.scenery(0xFF8C6844)
+    private val trunkDark = tones.scenery(0xFF4E3826)
+    private val nut = tones.scenery(0xFF3A2A1C)
+    private val wood = tones.scenery(0xFF56402C)
+    private val woodLit = tones.scenery(0xFF86643E)
+    private val woodDark = tones.scenery(0xFF2C1E16)
+    private val plankLit = tones.lamp(0xFF9A5A2E, 0xFF86643E)
+    private val thatch = tones.scenery(0xFF967846)
+    private val thatchLit = tones.scenery(0xFFBC9A5C)
+    private val thatchDark = tones.scenery(0xFF5A4428)
+    private val cloth = tones.scenery(0xFFA8343A)
     private val window = tones.lamp(0xFFFFB24C, 0xFF2C1E14)
-    private val hull = tones.scenery(0xFF6A4026, MIDDLE)
-    private val hullDark = tones.scenery(0xFF3E2416, MIDDLE)
-    private val sail = tones.scenery(0xFFEEE2C6, MIDDLE)
-    private val sailShade = tones.scenery(0xFFB8A988, MIDDLE)
-    private val mast = tones.scenery(0xFF3C2618, MIDDLE)
-    private val flag = tones.scenery(0xFF1E1E28, MIDDLE)
+    private val windowGlow = tones.lamp(0xFFC8662A, 0xFF3E2818)
+    private val lampOnWater = tones.lamp(0xFF7A4228, 0xFF16284E)
+    private val hull = tones.scenery(0xFF5A3A28, MIDDLE)
+    private val hullLit = tones.scenery(0xFF8A6038, MIDDLE)
+    private val hullDark = tones.scenery(0xFF2E1E18, MIDDLE)
+    private val sail = tones.scenery(0xFFE0D4B8, MIDDLE)
+    private val sailShade = tones.scenery(0xFF887C68, MIDDLE)
+    private val mast = tones.scenery(0xFF3A281C, MIDDLE)
+    private val flag = tones.scenery(0xFF16141C, MIDDLE)
     private val flagMark = tones.scenery(0xFFE4E4E4, MIDDLE)
-    private val porthole = tones.lamp(0xFFFFB24C, 0xFF3E2416)
+    private val porthole = tones.lamp(0xFFFFB24C, 0xFF2E1E18)
+    private val shipShadow = tones.scenery(0xFF101830, MIDDLE)
     private val gull = tones.scenery(0xFFF4F4F8)
     private val gullShade = tones.scenery(0xFFA4A4B2)
-    private val glint = tones.scenery(0xFFE2F0FF, MIDDLE)
 
-    private val palm =
+    // ---- Pictures, made once ----
+
+    private val bigCrown =
         picture(
-            mapOf('L' to leaf, 'l' to leafDark, 't' to trunk, 'T' to trunkDark),
-            ".....Ll...lL....",
-            "...LLLLl.lLLLL..",
-            "..LLl.LLLLL.lLL.",
-            ".Ll..LLLLLLL..lL",
-            ".l..Ll.tT.lL...l",
-            "...Ll..tT..lL...",
-            "...l...tT...l...",
-            "........tT......",
-            "........tT......",
-            ".........tT.....",
-            ".........tT.....",
-            ".........tT.....",
-            "..........tT....",
-            "..........tT....",
-            "..........tT....",
-            "..........tT....",
-            "...........tT...",
-            "...........tT...",
-            "...........tT...",
-            "...........tT...",
-            "...........tT...",
-            "...........tT...",
+            mapOf('H' to leafLit, 'L' to leaf, 'l' to leafDark, 'c' to nut),
+            "..........HHH.HHH........",
+            "......HHHHLLLHLLLHHHH....",
+            "...HHHLLLLLLlLLLLLLLLHH..",
+            ".HHLLLLLll.lLLLl.llLLLLH.",
+            "HLLLLll...HLLlLLH...llLLH",
+            "LLLl.....HLLl.lLLH....lLL",
+            "LLl.....HLLl.c.lLLH....lL",
+            "Ll.....HLl..ccc..lLH....l",
+            "l.....HLl.........lLH....",
+            ".....HLl...........lL....",
+            ".....Ll.............l....",
+            ".....l...................",
         )
+
+    /** A small crown for small screens, such as the settings' previews. */
+    private val smallCrown =
+        picture(
+            mapOf('H' to leafLit, 'L' to leaf, 'l' to leafDark),
+            "...HHLHH...",
+            ".HHLLLLLHH.",
+            "HLLl.l.lLLH",
+            "Ll.......lL",
+            "l.........l",
+        )
+
+    /** A younger palm's crown, for the short one. */
+    private val youngCrown =
+        picture(
+            mapOf('H' to leafLit, 'L' to leaf, 'l' to leafDark, 'c' to nut),
+            "......HHH.HH.......",
+            "...HHHLLLHLLLHH....",
+            ".HHLLLllLLlLLLLHH..",
+            "HLLl...HLLlLH..lLLH",
+            "Ll....HLl.c.lLH..lL",
+            "l....HLl.ccc..lLH..",
+            ".....Ll........lL..",
+            ".....l..........l..",
+        )
+
+    private val small = sea < BIG_CROWN_SEA
+
+    /**
+     * A palm with [crown] [crownTop] rows above the top of its trunk, [trunkHeight] tall, the crown [lean] pixels to
+     * the right of its foot, which is in column [foot] of the crown.
+     */
+    private fun palm(
+        crown: Picture,
+        crownTop: Int,
+        trunkHeight: Int,
+        lean: Int,
+    ): Picture {
+        val out = Picture(crown.width + lean, crownTop + trunkHeight)
+        for (r in 0 until trunkHeight) {
+            val t = r.toFloat() / max(1, trunkHeight - 1)
+            val x = foot(crown) + lean - (lean * t * t).roundToInt()
+            val y = crownTop + r
+            out[x, y] = if (r % RING == RING - 1) trunkDark else trunk
+            out[x + 1, y] = trunkDark
+            if (r >= trunkHeight - 2) out[x - 1, y] = trunkDark
+        }
+        out.draw(crown, lean, 0)
+        return out
+    }
+
+    /** The column of the trunk's top under [crown], and of the foot in its palm's picture. */
+    private fun foot(crown: Picture): Int = crown.width / 2 - 1
+
+    private val tallCrown = if (small) smallCrown else bigCrown
+    private val shortCrown = if (small) smallCrown else youngCrown
+    private val tallTrunk = min(TALL_TRUNK, (sea * TALL_SHARE).roundToInt())
+    private val tallPalm =
+        palm(
+            tallCrown,
+            if (small) SMALL_CROWN_TOP else BIG_CROWN_TOP,
+            tallTrunk,
+            min(TALL_LEAN, tallTrunk / LEAN_SHARE),
+        )
+    private val shortPalm =
+        palm(
+            shortCrown,
+            if (small) SMALL_CROWN_TOP else YOUNG_CROWN_TOP,
+            tallTrunk * SHORT_SHARE / SHARES,
+            SHORT_LEAN,
+        ).mirrored()
 
     private val tavern =
         picture(
-            mapOf('r' to thatch, 'R' to thatchDark, 'w' to wood, 'W' to woodDark, 'y' to window, 'o' to window),
-            "......RrrrrrrrrrrR......",
-            "....RrrrrrrrrrrrrrrR....",
-            "..RrrrrrrrrrrrrrrrrrrR..",
-            "RRRRRRRRRRRRRRRRRRRRRRRR",
-            "..wwwwwwwwwwwwwwwwwwww..",
-            "..wWyyWwwwwwwwwwwWyyWw..",
-            "..wWyyWwwwWWWWwwwWyyWw..",
-            "..wwwwwwwwWooWwwwwwwww..",
-            "..WWWWWWWWWooWWWWWWWWW..",
-            "..wwwwwwwwWooWwwwwwwww..",
-            "..wwwwwwwwWooWwwwwwwww..",
-            "..WWWWWWWWWWWWWWWWWWWW..",
-            "..W..................W..",
-            "..W..................W..",
+            mapOf(
+                'R' to thatchDark,
+                'r' to thatch,
+                'h' to thatchLit,
+                'w' to wood,
+                'W' to woodDark,
+                'k' to woodLit,
+                'y' to window,
+                'o' to windowGlow,
+            ),
+            ".............W..............",
+            ".............W..............",
+            ".............W..............",
+            "..........RRhhrrRR..........",
+            "........RRhhhrrrrrRR........",
+            "......RRhhhrrrrrrrrrRR......",
+            "....RRhhhhrrrrrRrrrrrrRR....",
+            "..RRhhhhrrrRrrrrrrrrRrrrRR..",
+            "RRhhhhrrrrrrrRrrrrrrrrrRrrRR",
+            "RrRRrRRrRRrRRrRRrRRrRRrRRrRR",
+            ".RWWWWWWWWWWWWWWWWWWWWWWWWR.",
+            "..WkwwwwwwwwwwwwwwwwwwwwwW..",
+            "..WkWWWWWWWwWWWWWwWWWWWWWW..",
+            "..WkWyyWyyWwWwyyWwWyyWyyWW..",
+            "..WkWyyWyyWwWwyyWwWyyWyyWW..",
+            "..WkWWWWWWWwWwyyWwWWWWWWWW..",
+            "..WkWoyWoyWwWwyyWwWoyWoyWW..",
+            "..WkWkkkkkWwWwyyWwWkkkkkWW..",
+            "..WkwwwwwwwwWwyyWwwwwwwwwW..",
+            "..WkwwwwwwwwWwooWwwwwwwwwW..",
+            "..WWWWWWWWWWWWWWWWWWWWWWWW..",
+        )
+
+    private val sign =
+        picture(
+            mapOf('W' to woodDark, 'k' to woodLit),
+            "WWWWWW",
+            "..W..W",
+            "..kkkk",
+            "..kWWk",
+            "..kkkk",
+        )
+
+    private val barrel =
+        picture(mapOf('w' to wood, 'k' to woodLit, 'W' to woodDark), ".kwW.", "WWWWW", "kwwwW", "WWWWW", ".kwW.")
+    private val crate =
+        picture(mapOf('w' to wood, 'k' to woodLit, 'W' to woodDark), "kkkkkW", "kWwwWW", "kwWWwW", "kWwwWW", "WWWWWW")
+    private val bush =
+        picture(
+            mapOf('H' to leafLit, 'L' to leaf, 'l' to leafDark),
+            "..HL....",
+            ".HLLlHL.",
+            "HLLlLLLl",
+            "lLllllLl",
+        )
+    private val rocks =
+        picture(
+            mapOf('r' to rock, 'R' to rockDark, 'f' to foam),
+            "...rr.....",
+            "..rrRR.rR.",
+            ".rrrRRrrRR",
+            "frrRRRrRRf",
+        )
+    private val boat =
+        picture(
+            mapOf('w' to wood, 'k' to woodLit, 'W' to woodDark, 's' to shipShadow),
+            "kW.........Wk",
+            ".kkkkkkkkkkk.",
+            ".WwwwwwwwwwW.",
+            "..WWWWWWWWW..",
+            "...sssssss...",
         )
 
     private fun ship(flagUp: Boolean): Picture =
@@ -111,24 +258,28 @@ internal class PirateIsland(
                 'f' to flag,
                 'F' to flagMark,
                 'h' to hull,
+                'k' to hullLit,
                 'H' to hullDark,
                 'o' to porthole,
             ),
-            if (flagUp) ".........fFf.........." else ".........ff...........",
-            if (flagUp) ".........m............" else ".........mFf..........",
-            "...ss....m.......ss...",
-            "..sSss..sss.....sSss..",
-            "..sSss.sSsss....sSss..",
-            "..sSss.sSsss....sSss..",
-            "...m...sSsss.....m....",
-            "..sss..sSsss....sss...",
-            "..sSs...m.......sSs...",
-            "...m....m........m....",
-            "hh.m....m........m..hh",
-            "hhhhhhhhhhhhhhhhhhhhhh",
-            ".hHoHhHoHhHoHhHoHhHhh.",
-            "..hhhhhhhhhhhhhhhhhh..",
-            "...hhhhhhhhhhhhhhhh...",
+            if (flagUp) "............fFf..............." else "............ff................",
+            if (flagUp) "............m................." else "............mfF...............",
+            ".....m......m.........m.......",
+            "....sss....sss........m.......",
+            "...sSsss..sSsss......sss......",
+            "...sSsss..sSsss......sSs......",
+            "....m.....m.m........sSs......",
+            "...ssss..ssssss.......m.......",
+            "..sSssss.sSsssss.....sss......",
+            "..sSssss.sSsssss.....sSss.....",
+            "..sSssss.sSsssss.....sSss.....",
+            "m...m......m..........m.......",
+            ".m..m......m..........m..HHHH.",
+            "..m.m......m..........m..HkkH.",
+            "...kkkkkkkkkkkkkkkkkkkkkkkkkkH",
+            "....hHHHHHHHHHHHHHHHHHHHHHoHoH",
+            ".....hhhhohhhhohhhhohhhhhhhhH.",
+            "......hhhhhhhhhhhhhhhhhhhhhH..",
         )
 
     private val shipStill = ship(flagUp = true)
@@ -137,88 +288,143 @@ internal class PirateIsland(
     private fun lantern(
         core: Int,
         glow: Int,
-    ): Picture = picture(mapOf('p' to woodDark, 'g' to glow, 'G' to core), ".p.", "gGg", "GGG", "gGg", ".p.")
+    ): Picture = picture(mapOf('p' to woodDark, 'g' to glow, 'G' to core), "ppp", "gGg", "GGG", "gGg", ".p.")
 
-    private val lanternBright = lantern(tones.lamp(0xFFFFE08A, 0xFF4A4A40), tones.lamp(0xFFE89A40, 0xFF34342C))
-    private val lanternDim = lantern(tones.lamp(0xFFE89A40, 0xFF4A4A40), tones.lamp(0xFFB0602A, 0xFF34342C))
+    private val lanternBright = lantern(window, windowGlow)
+    private val lanternDim = lantern(windowGlow, tones.lamp(0xFF8A4020, 0xFF2C1E16))
+    private val pennant = picture(mapOf('f' to cloth), "ff.", "fff")
+    private val pennantWaving = picture(mapOf('f' to cloth), "fff", "ff.")
     private val gullUp = picture(mapOf('g' to gull, 'G' to gullShade), "G...G", ".ggg.")
     private val gullDown = picture(mapOf('g' to gull, 'G' to gullShade), ".ggg.", "G...G")
-    private val glintSmall = picture(mapOf('w' to glint), "w")
-    private val glintWide = picture(mapOf('w' to glint), "ww")
 
-    /** The island's height above the bottom at column [x]: highest at the left edge, down to the sea. */
+    // ---- Where things are ----
+
+    /** The island reaches in from the left edge, highest there. */
+    private val islandWidth = min((width * ISLAND_SHARE).roundToInt(), MAX_ISLAND)
+    private val peak = min(MAX_PEAK, max(2, (sea * PEAK_SHARE).roundToInt()))
+
+    /** The island's height above the bottom at column [x]: a round hill sloping down into the sea. */
     private fun islandHeight(x: Int): Int {
         if (x >= islandWidth) return 0
-        val t = x.toFloat() / islandWidth
-        return (peak * (1 - t * t)).roundToInt() + 1
+        val t = max(0, x).toFloat() / islandWidth
+        return (peak * (1 - t.pow(HILL_POWER))).roundToInt() + 1
     }
 
     /** The first sand row at column [x]. */
     private fun surface(x: Int): Int = height - islandHeight(x)
 
-    /** The jetty's planks and where its lanterns stand. */
+    /** The tavern stands where the hill meets the water, if there is room for it; its jetty runs on to the right. */
+    private val hasTavern = islandWidth >= tavern.width
     private val plank = height - max(MIN_PLANK, sea / PLANK_SHARE)
-    private val jettyStart = max(0, islandWidth - JETTY_OVERLAP)
-    private val jettyEnd = min(width - 2, jettyStart + (width * JETTY_SHARE).roundToInt())
-    private val posts = (jettyStart + POST_GAP until jettyEnd step POST_GAP).toList() + jettyEnd - 1
-    private val lanterns = listOfNotNull(posts.firstOrNull(), posts.last().takeIf { posts.size > 1 })
+    private val tavernX = islandWidth - tavern.width / 2
+    private val tavernY = plank - tavern.height + 1
+    private val jettyStart = tavernX + tavern.width - 2
+    private val jettyEnd = min(width - 2, jettyStart + min(MAX_JETTY, (width * JETTY_SHARE).roundToInt()))
+    private val posts =
+        if (hasTavern) (jettyStart + POST_GAP until jettyEnd step POST_GAP).toList() + (jettyEnd - 1) else emptyList()
+    private val lanterns = listOfNotNull(posts.firstOrNull(), posts.lastOrNull()?.takeIf { posts.size > 1 })
 
-    /** Where the foreground's picture starts: high enough for the palms on the island. */
-    private val foregroundTop = min(horizon, height - peak - 1 - palm.height - 1)
+    /** The ship lies at anchor out in the bay, where it is clear of the island's palms. */
+    private val shipX = (width * SHIP_AT).roundToInt() - shipStill.width / 2
+    private val shipY = horizon + SHIP_WATERLINE - shipStill.height
+    private val hasShip = shipX >= islandWidth && shipX + shipStill.width <= width
+
+    /** The sky's light on the water: a column of glitter below the moon's column, widening towards the shore. */
+    private val pathX = (width * PATH_AT).roundToInt()
+    private val pathWidth = max(2, min(PATH_WIDTH, width / PATH_SHARE))
+
+    /** The tall palm's foot: up on the hill. */
+    private val tallFoot = min(TALL_PALM_FOOT, islandWidth / 3)
+
+    /** Where the foreground's picture starts: high enough for the tall palm. */
+    private val foregroundTop = min(horizon, surface(tallFoot) - tallPalm.height)
+
+    /** The far land's height: lower over a small sea, so it stays far away. */
+    private val farHeight = min(FAR_HEIGHT, sea / 2)
 
     override val layers: List<BackdropLayer> =
         listOf(
-            BackdropLayer(horizon - FAR_HEIGHT, farIslands()),
+            BackdropLayer(horizon - farHeight, farLand()),
             BackdropLayer(horizon, seaPicture()),
-            BackdropLayer(horizon, waves(0 until sea / 2), drift = FAR_DRIFT),
-            BackdropLayer(horizon, waves(sea / 2 until sea), drift = NEAR_DRIFT),
+            BackdropLayer(horizon, ripples(0 until sea / 2), drift = FAR_DRIFT),
+            BackdropLayer(horizon, ripples(sea / 2 until sea), drift = NEAR_DRIFT),
             BackdropLayer(foregroundTop, foreground()),
         )
 
-    private fun farIslands(): Picture {
-        val out = Picture(width, FAR_HEIGHT)
+    /** [from] with [amount] of [to] mixed in. */
+    private fun blend(
+        from: Int,
+        to: Int,
+        amount: Float,
+    ): Int = Dither.interpolate(intArrayOf(from, to), amount)
 
-        fun hump(
+    /** A mountain far away, a lower ridge beside it, and a cape at the right; at night a few lights at its foot. */
+    private fun farLand(): Picture {
+        val out = Picture(width, farHeight)
+
+        fun ridge(
             center: Float,
             half: Float,
-            top: Int,
+            top: Float,
+            sharp: Float,
         ) {
             for (x in (center - half).toInt()..(center + half).toInt()) {
-                val d = (x - center) / half
-                val rise = (top * (1 - d * d) + if (x % 5 == 0) 1 else 0).roundToInt()
-                if (rise > 0) out.gradient(x, FAR_HEIGHT - rise, FAR_HEIGHT, farLand, farLandShade, false)
+                val d = abs(x - center) / half
+                val rise = (top * (1 - d.pow(sharp)) + BUMPS * (sin(x * BUMP_WAVE) + sin(x * BUMP_SWELL))).roundToInt()
+                for (y in max(0, farHeight - rise) until farHeight) {
+                    out[x, y] = if (x < center && y < farHeight - rise + 2) farLandLit else farLand
+                }
             }
         }
-        hump(width * FIRST_ISLAND, width * FIRST_ISLAND_HALF, FAR_HEIGHT / 2)
-        hump(width * SECOND_ISLAND, width * SECOND_ISLAND_HALF, FAR_HEIGHT - 2)
+        ridge(width * RIDGE_AT, width * RIDGE_HALF, farHeight * RIDGE_TOP, RIDGE_SHARP)
+        ridge(width * MOUNTAIN_AT, width * MOUNTAIN_HALF, farHeight - 1f, MOUNTAIN_SHARP)
+        ridge(width * CAPE_AT, width * CAPE_HALF, farHeight * CAPE_TOP, CAPE_SHARP)
+        if (tones.night && hasTavern) {
+            FAR_LIGHTS.forEach { out[(width * it).roundToInt(), farHeight - 2] = farLight }
+        }
         return out
     }
 
-    /** The sea, darker towards the shore, with the sky's light on it along the horizon. */
+    /** The band of the sea at its row [row]: thin near the horizon, wide near the shore, as far water looks. */
+    private fun bandAt(row: Int): Float {
+        val t = row.toFloat() / max(1, sea - 1)
+        return t.pow(BAND_CURVE) * (SEA_BANDS - 1)
+    }
+
+    /** The sea in bands, each flat with a dithered seam to the next (else smooth), the sky's light on its edge. */
     private fun seaPicture(): Picture =
         Picture(width, sea).also { out ->
-            for (x in 0 until width) {
-                out.gradient(x, 0, sea, seaTop, seaDeep, tones.dithering)
-                out[x, 0] = shine
-                if (x % 2 == 0) out[x, 1] = shine
+            for (y in 0 until sea) {
+                val band = bandAt(y)
+                val index = band.toInt().coerceAtMost(SEA_BANDS - 2)
+                val within = band - index
+                for (x in 0 until width) {
+                    out[x, y] =
+                        if (tones.dithering) {
+                            val seam = ((within - (1 - SEAM)) / SEAM).coerceIn(0f, 1f)
+                            if (seam > threshold(x, y)) seaBands[index + 1] else seaBands[index]
+                        } else {
+                            blend(seaBands[index], seaBands[index + 1], within)
+                        }
+                }
             }
+            for (x in 0 until width) out[x, 0] = skyLightDim
         }
 
-    /** Short wave crests in every third of the [rows], more and longer nearer the shore. */
-    private fun waves(rows: IntRange): Picture {
+    /** Long thin ripples, few and short far away, longer near the shore and there with a shade under them. */
+    private fun ripples(rows: IntRange): Picture {
         val out = Picture(width, sea)
         for (row in rows) {
-            if (row < 2 || row % WAVE_ROWS != 2) continue
-            val near = row * 2 > sea
-            var x = 0
+            if (row < 2 || hash(RIPPLE_ROWS, row.toLong()) == 0) continue
+            val band = bandAt(row).toInt()
+            val near = row.toFloat() / sea
+            val gap = (FAR_RIPPLE_GAP - (FAR_RIPPLE_GAP - NEAR_RIPPLE_GAP) * near).roundToInt()
+            var x = hash(gap, row.toLong(), 1)
             while (x < width) {
-                if (hash(if (near) NEAR_WAVES else FAR_WAVES, x.toLong(), row.toLong()) == 0) {
-                    val length = 1 + hash(if (near) 4 else 2, x.toLong(), row.toLong(), 1)
-                    repeat(length) { out[x + it, row] = wave }
-                    x += length + 1
-                } else {
-                    x++
-                }
+                val length = 1 + (near * MAX_RIPPLE).roundToInt() + hash(2, x.toLong(), row.toLong())
+                repeat(length) { out[x + it, row] = crests[band] }
+                if (near > TROUGH_FROM) repeat(length - 1) { out[x + 1 + it, row + 1] = troughs[band] }
+                x += length + gap / 2 + hash(gap, x.toLong(), row.toLong(), 2)
             }
         }
         return out
@@ -227,30 +433,148 @@ internal class PirateIsland(
     private fun foreground(): Picture {
         val out = Picture(width, height - foregroundTop)
         val top = foregroundTop
-        // The jetty first: it runs from the island's slope.
-        for (x in jettyStart until jettyEnd) {
-            out[x, plank - top] = wood
-            out[x, plank + 1 - top] = woodDark
-        }
-        posts.forEach { x ->
-            for (y in plank + 2 until height) {
-                out[x, y - top] = woodDark
-            }
-        }
+        if (hasTavern) jetty(out, top)
+        // The hill: lit along its top, darker lower down, with grass on its crown.
         for (x in 0 until islandWidth) {
             val first = surface(x)
-            out.gradient(x, first - top, height - top, sand, sandDark, tones.dithering)
-            out[x, first - top] = sand
+            val grassy = x < islandWidth * GRASS_SHARE
+            for (y in first until height) {
+                val depth = y - first
+                val shade = (depth - SAND_DEPTH).toFloat() / SAND_SEAM
+                val dark = shade > if (tones.dithering) threshold(x, y) else 0f
+                out[x, y - top] =
+                    when {
+                        grassy && depth == 0 -> grass
+                        grassy && depth == 1 && hash(2, x.toLong()) == 0 -> grassDark
+                        depth == 0 -> sandLit
+                        dark -> sandDark
+                        else -> sand
+                    }
+            }
+            if (grassy && hash(TUFTS, x.toLong()) == 0) out[x, first - 1 - top] = grass
         }
-        val tavernX = (islandWidth * TAVERN_AT).roundToInt()
-        out.draw(tavern, tavernX, surface(tavernX + tavern.width / 2) - tavern.height + 1 - top)
-        val farPalm = (islandWidth * PALM_AT).roundToInt()
-        out.draw(palm, farPalm, surface(farPalm + PALM_FOOT) - palm.height + 1 - top)
-        // A second one at the edge, the other way round, its foot just inside.
-        val nearFoot = palm.width - 1 - PALM_FOOT
-        out.draw(palm.mirrored(), EDGE_PALM - nearFoot, surface(EDGE_PALM) - palm.height + 1 - top)
+        out.draw(rocks, islandWidth - rocks.width / 2, height - rocks.height - top)
+        if (!small) {
+            BUSHES.forEach {
+                val x = (islandWidth * it).roundToInt()
+                out.draw(bush, x, surface(x + bush.width / 2) - bush.height + 2 - top)
+            }
+        }
+        // The palms: a young one beside the tavern, a tall one up on the hill leaning out over the bay.
+        if (hasTavern) {
+            val foot = tavernX - SHORT_PALM_BEFORE
+            out.draw(shortPalm, foot - (shortPalm.width - 1 - foot(shortCrown)), surface(foot) - shortPalm.height - top)
+            out.draw(tavern, tavernX, tavernY - top)
+            out.draw(sign, tavernX + tavern.width - 1, tavernY + SIGN_DOWN - top)
+        }
+        out.draw(tallPalm, tallFoot - foot(tallCrown), surface(tallFoot) - tallPalm.height + 1 - top)
         return out
     }
+
+    /** The jetty's planks and posts, the tavern's stilts, the rope between the lanterns and the cargo. */
+    private fun jetty(
+        out: Picture,
+        top: Int,
+    ) {
+        for (x in jettyStart until jettyEnd) {
+            val lit = lanterns.any { abs(it - x) <= LANTERN_REACH }
+            out[x, plank - top] = if (lit) plankLit else woodLit
+            out[x, plank + 1 - top] = woodDark
+        }
+        val stilts = (tavernX + STILT_GAP / 2 until jettyStart step STILT_GAP)
+        (posts + stilts).forEach { x ->
+            for (y in plank + 2 until height) out[x, y - top] = woodDark
+        }
+        lanterns.forEach { x ->
+            for (y in plank - LANTERN_POST until plank) out[x, y - top] = woodDark
+        }
+        if (lanterns.size == 2) {
+            val (a, b) = lanterns
+            for (x in a + 1 until b) {
+                val t = (x - a).toFloat() / (b - a)
+                out[x, plank - LANTERN_POST + 1 + (ROPE_SAG * 4 * t * (1 - t)).roundToInt() - top] = trunkDark
+            }
+        }
+        val cargo = (lanterns.firstOrNull() ?: jettyStart) + CARGO_AFTER
+        out.draw(crate, cargo, plank - crate.height - top)
+        out.draw(barrel, cargo + crate.width + 1, plank - barrel.height - top)
+    }
+
+    /** The ordered dithering's threshold at [x], [y], as the sky has it. */
+    private fun threshold(
+        x: Int,
+        y: Int,
+    ): Float = (BAYER[y and 3][x and 3] + 0.5f) / BAYER_CELLS
+
+    // ---- What moves ----
+
+    /** The glitter of the sky's light on the water, in [PATH_LOOKS] looks to shimmer through. */
+    private val paths = List(PATH_LOOKS) { look -> glitter(look) }
+
+    /**
+     * The glitter in its [look]: dashes on every other row, wider apart and fewer towards the shore, bright in the
+     * middle; each look moves every row's dashes a pixel or not and drops a few, so the light shimmers in place.
+     */
+    private fun glitter(look: Int): Picture {
+        val out = Picture(pathWidth, sea)
+        for (row in 1 until sea step 2) {
+            val near = row.toFloat() / sea
+            val half = 1 + (near * (pathWidth / 2 - 1)).roundToInt()
+            val shift = hash(3, row.toLong(), look.toLong()) - 1
+            var x = pathWidth / 2 - half + hash(2, row.toLong())
+            while (x <= pathWidth / 2 + half) {
+                val length = 1 + hash(2 + (near * MAX_GLITTER).toInt(), x.toLong(), row.toLong())
+                val shown = hash(PERCENT, x.toLong(), row.toLong()) >= near * PATH_FADE
+                val flicker = hash(GLITTER_FLICKER, x.toLong(), row.toLong(), look.toLong()) == 0
+                if (row == 1 || (shown && !flicker)) {
+                    val centre = abs(x - pathWidth / 2).toFloat() / (half + 1)
+                    val color = if (centre < 0.5f - near / 2) skyLight else skyLightDim
+                    repeat(length) { out[x + shift + it, row] = color }
+                }
+                x += length + 1 + hash(2, x.toLong(), row.toLong(), 3)
+            }
+        }
+        return out
+    }
+
+    /** The ship's dark reflection under its hull, broken by the ripples. */
+    private val shipShades =
+        List(2) { look ->
+            Picture(shipStill.width, SHADE_ROWS).also { out ->
+                for (row in 0 until SHADE_ROWS) {
+                    var x = SHADE_START + row * 2 + hash(2, row.toLong(), look.toLong())
+                    while (x < shipStill.width - 2 - row * 2) {
+                        val length = 2 + hash(SHADE_DASH, x.toLong(), row.toLong(), look.toLong())
+                        repeat(length) { out[x + it, row] = seaBands[SHADE_BAND] }
+                        x += length + 1 + row
+                    }
+                }
+            }
+        }
+
+    /** Foam where the beach meets the water, in bits that reach out a little farther or not in each look. */
+    private val foams =
+        List(2) { look ->
+            Picture(width, height - plank).also { out ->
+                for (y in plank until height) {
+                    val edge = (0 until islandWidth).lastOrNull { surface(it) <= y } ?: continue
+                    val reach = hash(FOAM_REACH, y.toLong(), look.toLong())
+                    repeat(reach) { out[edge + 1 + it, y - plank] = foam }
+                }
+            }
+        }
+
+    /** The warm light of the lanterns and the tavern on the water below them at night, in two looks. */
+    private val lampLights =
+        List(2) { look ->
+            Picture(LAMP_LIGHT_WIDTH, LAMP_LIGHT_ROWS * 2).also { out ->
+                for (dash in 0 until LAMP_LIGHT_ROWS) {
+                    val offset = (dash + look) % 2
+                    val length = LAMP_LIGHT_WIDTH - dash - offset
+                    repeat(length) { out[(LAMP_LIGHT_WIDTH - length + offset) / 2 + it, dash * 2] = lampOnWater }
+                }
+            }
+        }
 
     override fun moving(
         step: Long,
@@ -259,20 +583,30 @@ internal class PirateIsland(
         buildList {
             val calm = motion != BackdropMotion.Still
             val lively = motion == BackdropMotion.Lively
-            val rocking = if (calm && step / ROCK_STEPS % 2 == 1L) 1 else 0
-            val ship = if (lively && step / FLAG_STEPS % 2 == 1L) shipWaving else shipStill
-            add(PlacedPicture(ship, (width * SHIP_AT).roundToInt(), horizon - SHIP_DRAFT + rocking, WAVES_LAYER))
-            if (calm) {
-                repeat(max(MIN_GLINTS, width / GLINT_SPACE)) { i ->
-                    if (hash(GLINT_CHANCE, i.toLong(), step / GLINT_STEPS) != 0) return@repeat
-                    val x = hash(width, i.toLong(), 1)
-                    val y = horizon + 2 + hash(max(1, sea - 3), i.toLong(), 2)
-                    add(PlacedPicture(if (lively) glintWide else glintSmall, x, y, WAVES_LAYER))
+            val look = if (calm) (step / PATH_STEPS % PATH_LOOKS).toInt() else 0
+            val shimmer = if (calm) (step / LAMP_STEPS % 2).toInt() else 0
+            add(PlacedPicture(paths[look], pathX - pathWidth / 2, horizon, WAVES_LAYER))
+            add(PlacedPicture(foams[if (calm) (step / FOAM_STEPS % 2).toInt() else 0], 0, plank, WAVES_LAYER))
+            if (hasShip) {
+                val rocking = if (calm && step / ROCK_STEPS % 2 == 1L) 1 else 0
+                val ship = if (lively && step / FLAG_STEPS % 2 == 1L) shipWaving else shipStill
+                add(PlacedPicture(shipShades[shimmer], shipX, horizon + SHIP_WATERLINE, WAVES_LAYER))
+                add(PlacedPicture(ship, shipX, shipY + rocking, WAVES_LAYER))
+            }
+            if (hasTavern && tones.night) {
+                (lanterns + (tavernX + tavern.width / 2)).forEach { x ->
+                    add(PlacedPicture(lampLights[shimmer], x - LAMP_LIGHT_WIDTH / 2, plank + 3, WAVES_LAYER))
                 }
             }
-            lanterns.forEachIndexed { i, x ->
-                val dim = calm && hash(FLICKER, i.toLong(), step / FLICKER_STEPS) == 0
-                add(PlacedPicture(if (dim) lanternDim else lanternBright, x - 1, plank - lanternBright.height, FRONT))
+            if (hasTavern) {
+                lanterns.forEachIndexed { i, x ->
+                    val dim = calm && hash(FLICKER, i.toLong(), step / FLICKER_STEPS) == 0
+                    add(PlacedPicture(if (dim) lanternDim else lanternBright, x - 1, plank - LANTERN_POST - 1, FRONT))
+                }
+                val waving = lively && step / FLAG_STEPS % 2 == 0L
+                add(PlacedPicture(if (waving) pennantWaving else pennant, tavernX + PENNANT_AT, tavernY, FRONT))
+                val bob = if (calm && step / BOB_STEPS % 2 == 1L) 1 else 0
+                add(PlacedPicture(boat, posts.first() + 2, plank + BOAT_DOWN + bob, FRONT))
             }
             if (lively) gulls(step)
         }
@@ -294,42 +628,138 @@ internal class PirateIsland(
     }
 
     private companion object {
-        const val SEA_SHARE = 0.3f
+        const val SEA_SHARE = 0.26f
         const val MIN_SEA = 12
-        const val ISLAND_SHARE = 0.5f
-        const val MAX_ISLAND = 170
-        const val MAX_PEAK = 30
+        const val SEA_BANDS = 6
+        const val SEA_HAZE = 0.3f
+        const val LIGHT_HAZE = 0.55f
+
+        /** How the sea's bands widen towards the shore: below 1, the far ones are thinner. */
+        const val BAND_CURVE = 0.6f
+
+        /** The part of each band that is its dithered seam to the next. */
+        const val SEAM = 0.3f
+        const val BAYER_CELLS = 16f
+        val BAYER = Dither.bayerMatrix(4)
+
+        const val ISLAND_SHARE = 0.36f
+        const val MAX_ISLAND = 120
+        const val MAX_PEAK = 40
+        const val PEAK_SHARE = 0.45f
+        const val HILL_POWER = 1.6f
+        const val SAND_DEPTH = 3
+        const val SAND_SEAM = 8
+        const val GRASS_SHARE = 0.55f
+        const val TUFTS = 3
+
+        /** Where the bushes on the hill are, across its width. */
+        val BUSHES = listOf(0.3f, 0.58f)
+
         const val FAR_HEIGHT = 12
-        const val FIRST_ISLAND = 0.22f
-        const val FIRST_ISLAND_HALF = 0.14f
-        const val SECOND_ISLAND = 0.86f
-        const val SECOND_ISLAND_HALF = 0.2f
-        const val WAVE_ROWS = 4
-        const val FAR_WAVES = 19
-        const val NEAR_WAVES = 11
+
+        /** The far land's gentle bumps: their height and two waves along it, short and long. */
+        const val BUMPS = 0.6f
+        const val BUMP_WAVE = 0.9f
+        const val BUMP_SWELL = 0.37f
+        const val RIDGE_AT = 0.06f
+        const val RIDGE_HALF = 0.2f
+        const val RIDGE_TOP = 0.45f
+        const val RIDGE_SHARP = 1.4f
+        const val MOUNTAIN_AT = 0.3f
+        const val MOUNTAIN_HALF = 0.18f
+        const val MOUNTAIN_SHARP = 0.9f
+        const val CAPE_AT = 1.02f
+        const val CAPE_HALF = 0.1f
+        const val CAPE_TOP = 0.3f
+        const val CAPE_SHARP = 2f
+
+        /** Where a far village's lights are, across the width. */
+        val FAR_LIGHTS = listOf(0.4f, 0.43f, 0.52f)
+
+        const val RIPPLE_ROWS = 3
+        const val FAR_RIPPLE_GAP = 18f
+        const val NEAR_RIPPLE_GAP = 8f
+        const val MAX_RIPPLE = 6
+        const val RIPPLE_LIGHT = 0.6f
+
+        /** How far towards the shore (0 to 1) the ripples have a shade under them. */
+        const val TROUGH_FROM = 0.45f
         const val FAR_DRIFT = 12
         const val NEAR_DRIFT = 5
+
+        /** The palms' crowns' rows above the top of the trunk, and below which sea the small crown is enough. */
+        const val BIG_CROWN_TOP = 7
+        const val YOUNG_CROWN_TOP = 5
+        const val SMALL_CROWN_TOP = 3
+        const val BIG_CROWN_SEA = 40
+        const val RING = 3
+        const val TALL_TRUNK = 42
+        const val TALL_SHARE = 0.55f
+        const val TALL_LEAN = 9
+        const val TALL_PALM_FOOT = 6
+
+        /** A palm leans at most a pixel for this many of its trunk. */
+        const val LEAN_SHARE = 4
+
+        /** The short palm is this many [SHARES] of the tall one. */
+        const val SHORT_SHARE = 3
+        const val SHARES = 5
+        const val SHORT_LEAN = 4
+        const val SHORT_PALM_BEFORE = 2
+
         const val MIN_PLANK = 5
-        const val PLANK_SHARE = 4
-        const val JETTY_OVERLAP = 8
-        const val JETTY_SHARE = 0.22f
+        const val PLANK_SHARE = 3
+        const val JETTY_SHARE = 0.26f
+        const val MAX_JETTY = 44
         const val POST_GAP = 9
-        const val TAVERN_AT = 0.1f
-        const val PALM_AT = 0.48f
+        const val STILT_GAP = 8
+        const val LANTERN_POST = 5
 
-        /** The column of the palm's trunk at its foot. */
-        const val PALM_FOOT = 11
-        const val EDGE_PALM = 3
-        const val SHIP_AT = 0.56f
+        /** How far along the planks a lantern lights them at night. */
+        const val LANTERN_REACH = 2
+        const val ROPE_SAG = 3
+        const val SIGN_DOWN = 11
+        const val PENNANT_AT = 14
+        const val CARGO_AFTER = 3
+        const val BOAT_DOWN = 8
 
-        /** How deep the hull lies in the water, from its flag down. */
-        const val SHIP_DRAFT = 12
+        const val SHIP_AT = 0.6f
+
+        /** How far the ship's waterline lies below the horizon. */
+        const val SHIP_WATERLINE = 6
+        const val SHADE_ROWS = 3
+        const val SHADE_START = 4
+        const val SHADE_DASH = 4
+
+        /** The sea's band the ship's reflection has: a few darker than the water around it. */
+        const val SHADE_BAND = 3
+
+        /** The moon's column on the sky (see the moving sky), so its light lies on the water below it. */
+        const val PATH_AT = 0.84f
+        const val PATH_WIDTH = 24
+
+        /** The glitter at the shore is no wider than the width divided by this. */
+        const val PATH_SHARE = 4
+        const val PATH_LOOKS = 3
+        const val PATH_STEPS = 6
+        const val MAX_GLITTER = 3
+        const val PERCENT = 100
+
+        /** One dash in this many is gone in each look of the glitter. */
+        const val GLITTER_FLICKER = 6
+
+        /** How much of the glitter is gone at the shore, in percent. */
+        const val PATH_FADE = 70f
+        const val LAMP_LIGHT_WIDTH = 5
+        const val LAMP_LIGHT_ROWS = 4
+        const val LAMP_STEPS = 5
+        const val FOAM_STEPS = 9
+
+        /** Foam reaches out up to a pixel less than this from the beach: none at all in some rows. */
+        const val FOAM_REACH = 3
         const val ROCK_STEPS = 16
+        const val BOB_STEPS = 12
         const val FLAG_STEPS = 4
-        const val MIN_GLINTS = 3
-        const val GLINT_SPACE = 14
-        const val GLINT_CHANCE = 3
-        const val GLINT_STEPS = 3
         const val FLICKER = 4
         const val FLICKER_STEPS = 2
         const val GULL_PERIOD = 400L
@@ -337,7 +767,7 @@ internal class PirateIsland(
         const val GULL_HEIGHT = 34
         const val GULL_SPREAD = 24
 
-        /** The layers the moving pictures lie on: the waves (the ship and the glints) and the foreground. */
+        /** The layers the moving pictures lie on: the ripples (the ship, the light on the water) and the front. */
         const val WAVES_LAYER = 3
         const val FRONT = 4
 
