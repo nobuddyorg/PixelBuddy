@@ -175,4 +175,9 @@ it to 3,683,833; cartridges with the complete look, the space around the cartrid
 DataStore's unused native library and the AndroidX `META-INF/*.version` files, and let R8 remove Kotlin's parameter
 null checks (`-processkotlinnullchecks remove` in `app/proguard-rules.pro`): 3,595,283 bytes (#222). That option
 acted on every library in the APK too, so R8's default is back (#245); with the fixes up to #252 the APK is
-3,662,855 bytes. Raise the budget only on purpose, in its own commit with the reason.
+3,662,855 bytes. The fixes, the flow tests and the wash for the pixel pet (#301) brought it to 3,786,956 bytes; tucking
+it in and brushing its teeth (#302) added only 1,592 bytes of content but took the APK to 3,803,540: the three
+uncompressed native libraries (`lib/*/libandroidx.graphics.path.so`) are stored page-aligned, and the padding before
+them moves by up to a page each as `classes.dex` grows, about 15 KB of it here. So the budget is now 3,900,000 bytes
+("under 3.9 MB" in the README), with room for that padding. Raise the budget only on purpose, in its own commit with
+the reason.
