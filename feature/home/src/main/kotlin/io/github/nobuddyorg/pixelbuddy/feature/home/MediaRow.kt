@@ -249,7 +249,9 @@ private fun RowScope.MediaText(
 /**
  * Drags the row sideways with the finger, [offset] in px. Let go when [MediaSwipe.hides], it calls [onHide] and is
  * back in place for whatever shows next; otherwise it springs back. Locked to sideways, so a swipe up or down is
- * left to home. The tracker gets the down and the up too, as on home (#87).
+ * left to home. The tracker gets the down and the up too, as on home (#87). Keyed only by [offset], which lasts as
+ * long as the row, and the row hides only once the finger lifts: nothing the swipe changes takes this detector off
+ * while it runs (#295).
  */
 private fun Modifier.swipeAside(
     offset: Animatable<Float, AnimationVector1D>,

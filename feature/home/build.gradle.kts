@@ -5,6 +5,11 @@ plugins {
 
 android {
     namespace = "io.github.nobuddyorg.pixelbuddy.feature.home"
+    // The settings files exported from released versions (#249), for HomeFlowsTest's profiles. Read where :core:data's
+    // format tests keep them, so there is one copy, and as test resources, so Gradle reruns the tests when one changes.
+    sourceSets.getByName("test").resources.directories.add(
+        rootProject.file("core/data/src/test/resources/settings/released").path,
+    )
 }
 
 dependencies {

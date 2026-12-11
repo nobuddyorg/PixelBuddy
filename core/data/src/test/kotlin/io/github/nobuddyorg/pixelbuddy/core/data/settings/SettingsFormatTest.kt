@@ -29,7 +29,8 @@ import kotlin.test.fail
  *   each must still read to the same settings and write every key back. Never edit them; add one, exported from the
  *   release on a phone with its apps and place replaced (`scripts/anonymize-settings.py`), as RELEASING.md says:
  *   every `.json` there is read. `v1.15.0.json` is such an export; `v1.14.0.json` was written by that tag's serializer
- *   in a test. When the version goes up is [SettingsSchema]'s rule.
+ *   in a test. When the version goes up is [SettingsSchema]'s rule. Home's flows run with the newest phone export too
+ *   (`HomeFlowsTest` in `:feature:home`, #295): a new export goes in as its profile there.
  */
 class SettingsFormatTest {
     private fun resource(name: String): String =
