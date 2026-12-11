@@ -5,7 +5,6 @@ import android.os.Process
 import android.os.SystemClock
 import android.os.UserManager
 import android.util.Log
-import android.view.InputDevice
 import android.view.MotionEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -214,28 +213,16 @@ class ReadmeScreenshots {
         val startY = rail.top + cell / 2
         val endY = rail.top + (letter - 'A' + 1.5f) * cell
         val downTime = SystemClock.uptimeMillis()
-        inject(downTime, MotionEvent.ACTION_DOWN, x, startY)
+        instrumentation.touch(downTime, MotionEvent.ACTION_DOWN, x, startY)
         for (step in 1..DRAG_STEPS) {
-            inject(downTime, MotionEvent.ACTION_MOVE, x, startY + (endY - startY) * step / DRAG_STEPS)
+            instrumentation.touch(downTime, MotionEvent.ACTION_MOVE, x, startY + (endY - startY) * step / DRAG_STEPS)
             SystemClock.sleep(DRAG_STEP_MS)
         }
         try {
             whileHeld()
         } finally {
-            inject(downTime, MotionEvent.ACTION_UP, x, endY)
+            instrumentation.touch(downTime, MotionEvent.ACTION_UP, x, endY)
         }
-    }
-
-    private fun inject(
-        downTime: Long,
-        action: Int,
-        x: Float,
-        y: Float,
-    ) {
-        val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0)
-        event.source = InputDevice.SOURCE_TOUCHSCREEN
-        instrumentation.uiAutomation.injectInputEvent(event, true)
-        event.recycle()
     }
 
     private fun longPressEmptySpace() {
