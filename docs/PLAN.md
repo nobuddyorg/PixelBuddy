@@ -101,7 +101,7 @@ allows them in its settings. [PRIVACY.md](../PRIVACY.md) has the details.
 ## Quality
 
 - Tests: JUnit + coroutines-test + Turbine, Robolectric, Compose UI tests, Roborazzi screenshot tests, emulator
-  smoke tests (API 29/33/37).
+  smoke tests (API 29/33/37), a nightly monkey test with random input on an emulator (#295).
 - Coverage: Kover, at least 80 % of lines over all modules together, and 90 % each for the pixel engine and the search;
   Pitest nightly on the engine and the search.
 - Static checks: Android Lint (warnings as errors), ktlint via Spotless, Compose lint rules, CodeQL.
