@@ -188,6 +188,19 @@ object SettingsArchive {
         val ownShortcuts = current.cartridges.usualShortcuts ?: current.favoriteShortcuts
         val importedApps = restored.cartridges.usual.apps
         val cartridgeApps = CartridgePart.Apps in restored.cartridges.appliedParts && importedApps != null
+        // The background's choices (the phone's wallpaper, darker, retro) come from the file, for the same home
+        // screen; the picture itself is never in one, so this phone keeps its own, the usual setup's while a cartridge
+        // brought the rest. With the file's cartridge bringing the rest, it waits in the usual setup the same way.
+        val ownPicture =
+            if (CartridgePart.Rest in current.cartridges.appliedParts) {
+                current.cartridges.usual.rest
+                    ?.background
+                    ?.image
+            } else {
+                current.appearance.background.image
+            }
+        val cartridgeRest =
+            CartridgePart.Rest in restored.cartridges.appliedParts && restored.cartridges.usual.rest != null
         return restored.copy(
             iconOverrides = imported.iconOverrides.map { it.copy(image = it.image?.let(renamed::get)) },
             setup = current.setup,
@@ -196,8 +209,10 @@ object SettingsArchive {
             // Home shows the usual setup's, or, with a cartridge in that brings its apps, none: that cartridge's
             // stayed on the other phone, and the usual ones come back with the usual setup.
             favoriteShortcuts = if (cartridgeApps) emptyList() else ownShortcuts,
-            // So does the background picture: it is never in a file, so this phone keeps its own.
-            appearance = imported.appearance.copy(background = current.appearance.background),
+            appearance =
+                restored.appearance.copy(
+                    background = restored.appearance.background.copy(image = ownPicture.takeUnless { cartridgeRest }),
+                ),
             // A focus that is on belongs to this phone (#95): an import neither starts nor ends it.
             focus = imported.focus.withRunning(current.focus),
             // So do the Wi-Fi and the place the triggers saw (#102): an import doesn't make one look new.
@@ -206,10 +221,16 @@ object SettingsArchive {
                     .copy(seenWifi = current.cartridges.seenWifi, seenPlace = current.cartridges.seenPlace)
                     .withIconImages(renamed::get)
                     .withoutFavoriteShortcuts()
+                    .withoutBackgroundPictures()
                     .let { cartridges ->
                         if (!cartridgeApps) return@let cartridges
                         val usualApps = checkNotNull(cartridges.usual.apps).copy(shortcuts = ownShortcuts)
                         cartridges.copy(usual = cartridges.usual.copy(apps = usualApps))
+                    }.let { cartridges ->
+                        val rest = cartridges.usual.rest
+                        if (!cartridgeRest || rest == null) return@let cartridges
+                        val usualRest = rest.copy(background = rest.background.copy(image = ownPicture))
+                        cartridges.copy(usual = cartridges.usual.copy(rest = usualRest))
                     },
         )
     }

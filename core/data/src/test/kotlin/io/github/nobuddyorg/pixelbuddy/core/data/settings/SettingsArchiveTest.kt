@@ -263,7 +263,7 @@ class SettingsArchiveTest {
         }
 
     @Test
-    fun `the background picture never goes in a file and an import keeps this phone's`() =
+    fun `the background picture never goes in a file, its choices do, and an import keeps this phone's picture`() =
         runTest {
             val mine = BackgroundPicture(image = "a".repeat(64), dimPercent = 50, retro = true)
             val exported = Settings(appearance = Appearance(font = AppFont.Phone, background = mine))
@@ -282,9 +282,96 @@ class SettingsArchiveTest {
                     Settings(appearance = Appearance(background = here)),
                     CustomIconStore(folder.newFolder()),
                 )
-            assertEquals(here, restored.appearance.background)
+            // The same home screen: the file's choices, on this phone's picture.
+            assertEquals(mine.copy(image = here.image), restored.appearance.background)
             assertEquals(AppFont.Phone, restored.appearance.font)
         }
+
+    @Test
+    fun `an import shows the phone's wallpaper when the file does, and the picture waits behind it`() {
+        val here = BackgroundPicture(image = "b".repeat(64), dimPercent = 20)
+        val archive =
+            SettingsArchive.Archive(
+                Settings(
+                    appearance = Appearance(background = BackgroundPicture(phoneWallpaper = true, dimPercent = 40)),
+                ),
+                emptyMap(),
+            )
+
+        val restored =
+            SettingsArchive.restore(
+                archive,
+                Settings(appearance = Appearance(background = here)),
+                CustomIconStore(folder.newFolder()),
+            )
+
+        assertEquals(BackgroundSource.PhoneWallpaper, restored.appearance.background.source)
+        assertEquals(40, restored.appearance.background.dimPercent)
+        assertEquals(here.image, restored.appearance.background.image)
+    }
+
+    @Test
+    fun `an import with a cartridge that brought the rest keeps this phone's picture in the usual setup`() {
+        val mine = "b".repeat(64)
+        val cartridgesPicture = "c".repeat(64)
+
+        fun restIn(usual: BackgroundPicture): CartridgeSettings {
+            val trip =
+                Cartridge(
+                    "00000000000000b2",
+                    "Trip",
+                    CartridgeContent(rest = CartridgeRest(background = BackgroundPicture(image = cartridgesPicture))),
+                )
+            return CartridgeSettings(
+                list = listOf(trip),
+                loaded = trip.id,
+                applied = setOf(CartridgePart.Rest.name),
+                usual = CartridgeContent(rest = CartridgeRest(background = usual)),
+            )
+        }
+        // This phone has a cartridge in that shows its own picture; the usual setup's picture is the phone's own.
+        val here =
+            Settings(
+                appearance = Appearance(background = BackgroundPicture(image = cartridgesPicture)),
+                cartridges = restIn(BackgroundPicture(image = mine)),
+            )
+
+        // A file without a cartridge in: home gets this phone's usual picture, not the cartridge's.
+        val plain =
+            SettingsArchive.restore(
+                SettingsArchive.Archive(
+                    Settings(appearance = Appearance(background = BackgroundPicture(dimPercent = 30))),
+                    emptyMap(),
+                ),
+                here,
+                CustomIconStore(folder.newFolder()),
+            )
+        assertEquals(BackgroundPicture(image = mine, dimPercent = 30), plain.appearance.background)
+
+        // A file with such a cartridge in: its picture stayed on the other phone, this phone's waits in the usual setup.
+        val withCartridge =
+            SettingsArchive.restore(
+                SettingsArchive.Archive(
+                    restIn(BackgroundPicture(dimPercent = 30)).let { Settings(cartridges = it) },
+                    emptyMap(),
+                ),
+                here,
+                CustomIconStore(folder.newFolder()),
+            )
+        assertNull(withCartridge.appearance.background.image)
+        assertEquals(
+            BackgroundPicture(image = mine, dimPercent = 30),
+            withCartridge.cartridges.usual.rest
+                ?.background,
+        )
+        assertNull(
+            withCartridge.cartridges.list
+                .single()
+                .content.rest
+                ?.background
+                ?.image,
+        )
+    }
 
     @Test
     fun `a widget stays on its phone, only its place moves along`() {
