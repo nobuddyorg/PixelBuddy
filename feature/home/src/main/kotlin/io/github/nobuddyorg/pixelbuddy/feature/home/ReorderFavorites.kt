@@ -145,7 +145,10 @@ internal fun ReorderFavorites(
                                         true
                                     }.takeIf { index < order.lastIndex },
                                 )
-                        }.pointerInput(app.id) {
+                        }
+                        // Keyed by the row's favorite, which a drag only moves: as rows swap under the finger, the
+                        // row and its detector stay, and the drag goes on past several of them (#295).
+                        .pointerInput(app.id) {
                             detectVerticalDragGestures(
                                 onDragStart = {
                                     dragged = app.id

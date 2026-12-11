@@ -108,7 +108,6 @@ import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarSource
 import io.github.nobuddyorg.pixelbuddy.core.data.contacts.Contact
 import io.github.nobuddyorg.pixelbuddy.core.data.contacts.ContactSource
 import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaAction
-import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaPlayback
 import io.github.nobuddyorg.pixelbuddy.core.data.media.NowPlaying
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
@@ -149,8 +148,6 @@ import io.github.nobuddyorg.pixelbuddy.core.weather.OpenMeteoClient
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherCache
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherRepository
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -3823,6 +3820,79 @@ class HomeScreenTest {
         assertInOrder(allLabels, appRowLabels())
     }
 
+    // Gestures that change home while the finger is still down go on (#295): no detector comes off or restarts.
+
+    /** Presses on the sky below the favorites and holds past a long press, without lifting. */
+    private fun pressAndHoldOnSky() {
+        compose.onRoot().performTouchInput {
+            down(Offset(width * 0.5f, height * 0.6f))
+            moveBy(Offset.Zero, delayMillis = viewConfiguration.longPressTimeoutMillis + 100)
+        }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `a long press that shows the list of all apps lets go there, the pet gone from under it`() {
+        // Settings on a swipe, so the long press can do something else.
+        show(
+            favorites = favorites,
+            gestures = Gestures(swipeDown = GestureAction.Settings, longPress = GestureAction.AllApps),
+        )
+        petSlot = pet()
+        petNode().assertIsDisplayed()
+
+        pressAndHoldOnSky()
+        // The list replaced the favorites and the pet while the finger is down.
+        backButton().assertIsDisplayed()
+        petNode().assertDoesNotExist()
+        compose.onRoot().performTouchInput { up() }
+
+        // Lifting is the end of the long press, not a tap on the sky, which would go back to the favorites.
+        compose.waitForIdle()
+        backButton().assertIsDisplayed()
+        assertInOrder(allLabels, appRowLabels())
+    }
+
+    @Test
+    fun `a long press that opens the search leaves it open when the finger lifts`() {
+        val clicked = mutableListOf<String>()
+        show(
+            favorites = favorites,
+            onAppClick = { clicked += it.label },
+            gestures = Gestures(swipeDown = GestureAction.Settings, longPress = GestureAction.Search),
+        )
+
+        // Home now covers the search fading in under the finger: it takes the touches, and lets the rest of this one go.
+        pressAndHoldOnSky()
+        searchField().assertExists()
+        compose.onRoot().performTouchInput { up() }
+
+        compose.waitForIdle()
+        searchField().assertIsFocused()
+        assertEquals(emptyList(), clicked)
+    }
+
+    @Test
+    fun `a pull past the swipe distance, back below it and up again opens the search as the finger lifts`() {
+        show(favorites = favorites)
+
+        // Past the distance the search comes in under home, back below it goes again: the pull goes on through both.
+        compose.onRoot().performTouchInput {
+            down(Offset(centerX, height * 0.6f))
+            repeat(6) { moveBy(Offset(0f, -40f), delayMillis = 50) }
+        }
+        compose.onNodeWithText("▲ LET GO").assertExists()
+        compose.onRoot().performTouchInput { moveBy(Offset(0f, 200f), delayMillis = 50) }
+        searchButton().assertExists()
+        compose.onRoot().performTouchInput {
+            repeat(6) { moveBy(Offset(0f, -40f), delayMillis = 50) }
+            up()
+        }
+
+        compose.waitForIdle()
+        searchField().assertIsFocused()
+    }
+
     /** The pixels inside the alphabet rail's letter column, row by row. */
     private fun railPixels(): List<Color> {
         compose.waitForIdle()
@@ -3998,29 +4068,6 @@ class HomeScreenTest {
                     node.config.getOrNull(SemanticsProperties.ContentDescription)?.any(clock::matches) ==
                         true
                 }
-        }
-    }
-
-    /** Media for the route: shows [song] until hidden, and writes down what it was asked to do. */
-    private class FakeMedia(
-        song: NowPlaying,
-    ) : MediaPlayback {
-        val playing = MutableStateFlow<NowPlaying?>(song)
-        val calls = mutableListOf<String>()
-
-        override fun nowPlaying(): Flow<NowPlaying?> = playing
-
-        override fun control(action: MediaAction) {
-            calls += action.name
-        }
-
-        override fun hide() {
-            calls += "hide"
-            playing.value = null
-        }
-
-        override fun show() {
-            calls += "show"
         }
     }
 

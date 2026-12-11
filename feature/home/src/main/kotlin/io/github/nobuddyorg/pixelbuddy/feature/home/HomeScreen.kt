@@ -333,6 +333,9 @@ fun HomeScreen(
     val heldLift = remember { mutableFloatStateOf(0f) }
     val edge = PixelBuddyTheme.style.accent.copy(alpha = EDGE_ALPHA)
     val searching = view == HomeView.Search
+    // Read by home's cover over the search as each touch comes, not a key of it: a long press set to open the search
+    // opens it while the finger is still down, and a detector re-keyed then restarts in the middle of that touch.
+    val searchingNow by rememberUpdatedState(searching)
     // With gesture navigation, a swipe in from the right edge goes back. The letters reach half into that strip, by
     // the edge (#112); a touch there scrubs once it moves up or down, so the finger can then move left freely (#69).
     // Their touch area reaches the screen edge (#84). Only the part of the strip over home counts: home keeps off the
@@ -818,7 +821,7 @@ fun HomeScreen(
                     // Home has no text field: it ignores the keyboard, so it doesn't squeeze and stretch while the
                     // search's keyboard slides in and out (#85).
                     .windowInsetsPadding(homeInsets)
-                    .coversSearch(searching)
+                    .coversSearch { searchingNow }
                     .graphicsLayer {
                         val covered = cover()
                         translationY = -covered * HomeLift.toPx()
@@ -960,14 +963,18 @@ private fun CoroutineScope.springBack(pull: Animatable<Float, *>) {
 
 /**
  * Home lies over the search while both show: every touch lands on home, none on the half-faded search below (#86).
- * While the search opens, home takes the touches and ignores them.
+ * While the search opens ([searching], read at each touch event), home takes the touches and ignores them.
+ *
+ * Like every gesture detector on home (#295): it is not added, removed or re-keyed by state a gesture itself changes;
+ * it stays attached and reads the condition as it goes. Taking a pointer-input modifier off home ends every touch on
+ * home.
  */
-private fun Modifier.coversSearch(searching: Boolean): Modifier =
-    pointerInput(searching) {
+private fun Modifier.coversSearch(searching: () -> Boolean): Modifier =
+    pointerInput(Unit) {
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
-                if (searching) event.changes.forEach { it.consume() }
+                if (searching()) event.changes.forEach { it.consume() }
             }
         }
     }
@@ -1052,7 +1059,10 @@ internal class VerticalSwipes(
 /**
  * Swipes on parts of home that don't scroll (header, empty space). Only drags that start away from the screen
  * edges reach an app, so system gesture navigation keeps working. A quick flick acts like a long swipe, as on the
- * favorites (#87).
+ * favorites (#87). Always on home: what a swipe does, and in which view, is read from [swipes] as it goes.
+ *
+ * A gesture detector is not added, removed or re-keyed by state the gesture itself changes (#295); it stays attached
+ * and reads the condition when a gesture starts. Taking a pointer-input modifier off home ends every touch on home.
  */
 private fun Modifier.verticalSwipes(swipes: () -> VerticalSwipes): Modifier =
     pointerInput(Unit) {
@@ -1092,6 +1102,10 @@ private fun Modifier.verticalSwipes(swipes: () -> VerticalSwipes): Modifier =
  * Only a swipe that starts while [enabled] acts. A swipe that starts in a strip by the left or right screen edge
  * ([backStrips], px) is the system's Back and does nothing here. The rail and the music controls take their own
  * sideways drags first, so a swipe on them never gets here: the controls keep their swipe aside (#103).
+ *
+ * A gesture detector is not added, removed or re-keyed by state the gesture itself changes (#295); it stays attached
+ * and reads the condition when a gesture starts. Taking a pointer-input modifier off home ends every touch on home:
+ * this one came off as a drag along the rail opened the list of all apps, and ended that drag.
  */
 private fun Modifier.sidewaysSwipes(
     enabled: () -> Boolean,

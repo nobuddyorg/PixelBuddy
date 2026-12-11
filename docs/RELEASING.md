@@ -96,6 +96,8 @@ keytool -list -v -keystore pixelbuddy-release.keystore -alias pixelbuddy | grep 
       It changes only app names (to `com.example.appN`) and the place (to Berlin); every key and the layout stay.
       Commit that file and change nothing else in it. `SettingsFormatTest` reads every `.json` in that folder; run
       `./gradlew :core:data:testDebugUnitTest --tests '*SettingsFormatTest*'`.
+   5. Point the "released" profile in `feature/home/src/test/.../HomeFlowProfiles.kt` at the new file, so home's flows
+      run with it (#295), and run `./gradlew :feature:home:testDebugUnitTest --tests '*HomeFlowsTest*'`.
 
    `released/v1.15.0.json` is such an export, from a phone. `released/v1.14.0.json` is not: it was written by the
    v1.14.0 tag's own serializer in a test, as no phone with v1.14.0 was at hand. Both stay.

@@ -60,6 +60,10 @@ Reference screenshots are recorded on Linux, like CI. Rendering on macOS or Wind
   Lint fails on hard-coded text and missing translations.
 - No DI framework, no navigation library, no Room (see the plan).
 - Keep the permission list in [PRIVACY.md](PRIVACY.md) in sync with the manifest.
+- Gesture code: a gesture detector is not added, removed or re-keyed by state the gesture itself changes; it stays
+  attached and reads the condition when a gesture starts (through `rememberUpdatedState`). Taking a pointer-input
+  modifier off home ends every touch on home: in 1.15.0 a drag along the rail stopped at its first letter, because
+  that letter opened the list of all apps and took home's sideways swipes off (#295).
 
 ## Words
 
@@ -81,6 +85,9 @@ The same thing has one name in each language (#279), in the app, the README and 
 
 - New logic comes with unit tests; Android behaviour with Robolectric tests; UI with Compose UI tests and, for
   visual changes, Roborazzi screenshots.
+- Interaction tests that touch gestures or what home shows (the favorites, the list of all apps, the search) run
+  under `HomeFlowsTest`'s profiles too: default settings, a settings file from a released version, everything on, and
+  right to left at a large font (`HomeFlowProfiles.kt`); add a flow there rather than one more test with the defaults.
 - Merged line coverage must stay at 80 % or more (`:koverVerifyUnit`); the pixel engine and search at 90 % or
   more (`:core:pixel-engine:koverVerify`, `:core:search:koverVerify`).
 - **Never commit brand icon files** (trademarks). Try the neon outlines on real app icons locally and share

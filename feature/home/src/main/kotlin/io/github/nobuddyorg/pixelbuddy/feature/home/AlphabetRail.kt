@@ -200,6 +200,8 @@ private fun LetterBlock(
     val firstCentre = block.pitch / 2f
     val lastCentre = maxOf(firstCentre, block.height - firstCentre)
 
+    // Keyed only by where the letters sit, which no touch changes; the entries and what a letter does are read as the
+    // finger moves. A letter that opens the list of all apps changes home under the finger, not this detector (#295).
     Box(
         modifier.width(Rail.WIDTH + edgeTouch).height(blockHeight).pointerInput(edgeTouch, backStrip, rtl) {
             // Where the letters are in this box; the strip by the screen edge is the rest.
