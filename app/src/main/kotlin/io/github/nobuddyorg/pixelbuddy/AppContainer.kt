@@ -38,6 +38,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.usage.UsageStatsSource
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.HomeWidgets
 import io.github.nobuddyorg.pixelbuddy.core.data.world.PetFinds
 import io.github.nobuddyorg.pixelbuddy.core.data.world.SkyWeek
+import io.github.nobuddyorg.pixelbuddy.core.weather.HttpGet
 import io.github.nobuddyorg.pixelbuddy.core.weather.OpenMeteoClient
 import io.github.nobuddyorg.pixelbuddy.core.weather.PlatformLocationSource
 import io.github.nobuddyorg.pixelbuddy.core.weather.UrlConnectionHttpGet
@@ -67,6 +68,8 @@ class AppContainer(
     appSource: AppSource = LauncherAppsSource(context),
     /** Loads app icons, also from icon [packs][IconPackSource]; the benchmark build draws the synthetic apps' (#261). */
     iconLoader: (IconPackSource) -> IconLoader = { packs -> LauncherIconLoader(context, packs) },
+    /** The weather's only way out to the network (#11); tests that run the app's wiring answer offline (#295). */
+    weatherHttp: HttpGet = UrlConnectionHttpGet(),
 ) {
     /** Favorites, hidden apps and all other settings in one file; included in backups (#8). */
     val settings: SettingsRepository =
@@ -174,7 +177,7 @@ class AppContainer(
     val weatherRepository: WeatherRepository =
         WeatherRepository(
             settings = settings.weather,
-            client = OpenMeteoClient(UrlConnectionHttpGet()),
+            client = OpenMeteoClient(weatherHttp),
             cache = WeatherCache(File(context.noBackupFilesDir, "weather.json")),
             location = weatherLocation,
         )

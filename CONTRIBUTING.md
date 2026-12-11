@@ -86,6 +86,8 @@ The same thing has one name in each language (#279), in the app, the README and 
 
 - New logic comes with unit tests; Android behaviour with Robolectric tests; UI with Compose UI tests and, for
   visual changes, Roborazzi screenshots.
+- What a user does across screens, from the settings to home and back, is a flow test in `app` (`AppFlows.kt`, #295):
+  the app's own wiring, home and the settings as Android starts them, and what home then shows.
 - Interaction tests that touch gestures or what home shows (the favorites, the list of all apps, the search) run
   under `HomeFlowsTest`'s profiles too: default settings, a settings file from a released version, everything on, and
   right to left at a large font (`HomeFlowProfiles.kt`); add a flow there rather than one more test with the defaults.
