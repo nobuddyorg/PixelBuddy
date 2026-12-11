@@ -161,12 +161,15 @@ class BackupFlowsTest {
 
     @Test
     fun `the file of v1_15_0 imported on a fresh install is home as the phone read it`() {
-        // As the phone itself read its file: home and the stored settings after the import must match. Only the
-        // background is this phone's own, as a fresh install has it: no picture of the other phone's comes along.
+        // As the phone itself read its file: home and the stored settings after the import must match, the
+        // background's choices too. Only its picture is this phone's own, as a fresh install has it (none): no
+        // picture of the other phone's comes along.
         flow.storeFile(releasedText())
         val read = flow.stored
         freshInstall()
-        val phone = read.copy(appearance = read.appearance.copy(background = flow.stored.appearance.background))
+        val picture = flow.stored.appearance.background.image
+        val phone =
+            read.copy(appearance = read.appearance.copy(background = read.appearance.background.copy(image = picture)))
         flow.openHome()
 
         import(archive(releasedText()))
