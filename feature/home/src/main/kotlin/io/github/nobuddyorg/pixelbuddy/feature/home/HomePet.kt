@@ -142,9 +142,9 @@ internal fun PetSkin.petColors(): PetColors = PetColors(body, shade)
  * again ([PetAnimation.idle]), so it never stands still for long. The rests are a delay: nothing is drawn in them. A
  * tap says hello at once, also in a rest: two hops and happy eyes, only the happy eyes while it rests or is tired, a
  * peek with one eye while it sleeps; a bubble above it holds a heart while it is awake and its [name], if it has one.
- * A long press opens a little menu to give it a treat, pet it or play ball ([PetCare]): that plays at once like a
- * hello, a little scene with a drumstick, a brush or a ball, ending on a heart, and is counted or kept nowhere. [still] plays no script: a tap or a care shows only its
- * last picture. TalkBack reads the pet with its name and mood, can say hello and has the cares as actions of their
+ * A long press opens a little menu to give it a treat, pet it, play ball or wash it ([PetCare]): that plays at once
+ * like a hello, a little scene with a drumstick, a brush, a ball or water and shampoo, ending on a heart, and is
+ * counted or kept nowhere. [still] plays no script: a tap or a care shows only its last picture. TalkBack reads the pet with its name and mood, can say hello and has the cares as actions of their
  * own. [onFrame] tells tests each frame as it shows, [onPause] each rest as it starts.
  *
  * In its script it may walk along its [lane]: given the row it is placed in, where in it the lane is, read while
@@ -487,6 +487,7 @@ private val PetCare.label: Int
             PetCare.Feed -> R.string.home_pet_feed
             PetCare.Pet -> R.string.home_pet_pet
             PetCare.Play -> R.string.home_pet_play
+            PetCare.Wash -> R.string.home_pet_wash
         }
 
 /**

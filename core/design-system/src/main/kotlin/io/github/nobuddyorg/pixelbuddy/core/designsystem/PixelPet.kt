@@ -20,7 +20,8 @@ import kotlin.math.max
 /**
  * The pet's colours (#94): its [body] and [shade] come from the colour chosen for it; the [outline], the [eye] and the
  * [light] of the eyes' shine, the "z" and the bolt are the same for all, dark and light like home's text and its
- * shadow, so it shows on every sky. So is the [treat]: the meat of the drumstick it is fed, and the band of its ball.
+ * shadow, so it shows on every sky. So is the [treat]: the meat of the drumstick it is fed, the band of its ball and
+ * its shampoo, and the [water] it is washed with.
  */
 @Immutable
 data class PetColors(
@@ -30,10 +31,14 @@ data class PetColors(
     val eye: Color = PixelBuddyColors.Shadow,
     val light: Color = PixelBuddyColors.Text,
     val treat: Color = PixelBuddyColors.Dusk,
+    val water: Color = PetWater,
 ) {
     /** A skin's [body] and [shade] colours as ARGB, as the settings store them (#181). */
     constructor(body: Int, shade: Int) : this(Color(body), Color(shade))
 }
+
+/** The water the pet is washed with: a light blue that shows on the night sky and on the orange one. */
+private val PetWater = Color(0xFF6EC6FF)
 
 /** The pet's size on home and in the settings' preview: its pixels are whole physical pixels, so it is at most this. */
 val PetSize: Dp = 48.dp
@@ -127,5 +132,6 @@ private fun PetColors.of(pixel: Char): Color? =
         'e' -> eye
         'w', 'z' -> light
         'm' -> treat
+        'a' -> water
         else -> null
     }

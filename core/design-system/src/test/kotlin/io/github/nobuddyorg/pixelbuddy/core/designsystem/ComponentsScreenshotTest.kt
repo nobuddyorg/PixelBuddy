@@ -432,7 +432,7 @@ class ComponentsScreenshotTest {
     }
 
     @Test
-    fun `what a care brings with the pet - the drumstick, the brush and the ball, on a dark and on the orange sky`() {
+    fun `what a care brings with the pet - treat, brush, ball and bath, on a dark and on the orange sky`() {
         val ember = PetColors(Color(0xFFFF8A3D), Color(0xFFFFC27A))
         val snow = PetColors(Color(0xFFF2EEFF), Color(0xFFB4ADCF))
         // Each as its script places it: by its side, at its mouth, by its cheek, over its ears, in front, on its head.
@@ -453,6 +453,15 @@ class ComponentsScreenshotTest {
                 PetFrame.LookAbove to listOf(PetPropAt(PetProp.BallHalf, 4, -9)),
                 PetFrame.Purr to listOf(PetPropAt(PetProp.BallFlat, 3, -1)),
                 PetFrame.LookAbove to listOf(PetPropAt(PetProp.BallThreeQuarters, 4, -6)),
+                PetFrame.Squint to listOf(PetPropAt(PetProp.Drop, 2, -4), PetPropAt(PetProp.Drop, 7, -1)),
+                PetFrame.LookAbove to
+                    listOf(PetPropAt(PetProp.BottleSqueezed, 3, -11), PetPropAt(PetProp.Blob, 5, -2)),
+                PetFrame.LookAbove to listOf(PetPropAt(PetProp.Bottle, 3, -11)),
+                PetFrame.Happy to listOf(PetPropAt(PetProp.Foam, 0, 0), PetPropAt(PetProp.Bubble, 3, -5)),
+                PetFrame.Squint to listOf(PetPropAt(PetProp.FoamOther, 0, 0), PetPropAt(PetProp.Bubble, 8, -3)),
+                PetFrame.Squint to listOf(PetPropAt(PetProp.FoamLittle, 0, 0), PetPropAt(PetProp.Drop, 5, -4)),
+                PetFrame.Squint to listOf(PetPropAt(PetProp.Splash, -4, 2)),
+                PetFrame.Blink to listOf(PetPropAt(PetProp.SplashOther, -4, 2)),
             )
         compose.setContent {
             Column {

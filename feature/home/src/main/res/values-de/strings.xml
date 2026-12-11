@@ -242,6 +242,7 @@
     <string name="home_pet_feed">Leckerli geben</string>
     <string name="home_pet_pet">Streicheln</string>
     <string name="home_pet_play">Ball spielen</string>
+    <string name="home_pet_wash">Waschen</string>
     <string name="home_pet_find">Gefunden: %1$s</string>
     <string name="home_pet_find_pick">aufheben</string>
     <string name="home_pet_angry">Wütend, du hast es geschüttelt</string>

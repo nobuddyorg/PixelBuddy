@@ -29,13 +29,14 @@ data class PetStep(
 )
 
 /**
- * What a long press on the pet can do for it (#94): give it a treat, pet it or play ball with it. Only ever a little
- * joy: nothing is counted or kept, and nothing goes down when it is never done.
+ * What a long press on the pet can do for it (#94): give it a treat, pet it, play ball with it or wash it. Only ever a
+ * little joy: nothing is counted or kept, and nothing goes down when it is never done.
  */
 enum class PetCare {
     Feed,
     Pet,
     Play,
+    Wash,
 }
 
 /**
@@ -426,6 +427,7 @@ object PetAnimation {
                 PetCare.Feed -> fed(lively, beyond)
                 PetCare.Pet -> brushed(lively)
                 PetCare.Play -> (if (lively) chased(from, reach, beyond, before) else null) ?: juggled(lively, beyond)
+                PetCare.Wash -> washed(lively)
             }
         if (!sleepy) return scene
         // What lies by its side stays there as its eyes grow heavy.
@@ -636,6 +638,91 @@ object PetAnimation {
 
     /** How long the brush is in each place of a stroke. */
     private const val BRUSH_MILLIS: Long = 130
+
+    /**
+     * Washed: water rains on its head, its eyes squeezed shut. A shampoo bottle comes down, upside down, is squeezed,
+     * and a blob of shampoo drops on its head; it is scrubbed into foam, [SCRUBS] times, bubbles rising, as it enjoys
+     * it. Water again rinses the foam away, less and less of it; then it shakes itself dry, drops flying off both sides,
+     * and [lively] hops.
+     */
+    private fun washed(lively: Boolean): List<PetStep> {
+        fun foam(prop: PetProp?) = listOfNotNull(prop?.let { PetPropAt(it, 0, FOAM_Y) })
+
+        // The drops of a shower, a few columns apart over its head, each falling [DROP_FALL] rows a step until it
+        // reaches its head; [first] says how it looks the first steps, before the water is on it.
+        fun shower(
+            first: PetFrame,
+            foamOn: (Int) -> PetProp?,
+        ) = List(SHOWER_STEPS) { i ->
+            val drops =
+                SHOWER.mapNotNull { (x, start) ->
+                    (start + DROP_FALL * i).takeIf { it in DROP_FROM..0 }?.let { y -> PetPropAt(PetProp.Drop, x, y) }
+                }
+            PetStep(if (i < 2) first else PetFrame.Squint, SHOWER_MILLIS, props = foam(foamOn(i)) + drops)
+        }
+        val wet = shower(PetFrame.LookAbove) { null }
+
+        fun bottle(
+            prop: PetProp,
+            y: Int,
+            frame: PetFrame = PetFrame.LookAbove,
+            vararg more: PetPropAt,
+        ) = PetStep(frame, 160, props = listOf(PetPropAt(prop, BOTTLE_X, y)) + more)
+        val shampoo =
+            listOf(-24, -20, -15).map { y -> bottle(PetProp.Bottle, y) } +
+                bottle(PetProp.BottleSqueezed, -15, more = arrayOf(PetPropAt(PetProp.Blob, BLOB_X, -6))) +
+                bottle(PetProp.Bottle, -17, more = arrayOf(PetPropAt(PetProp.Blob, BLOB_X, -3))) +
+                bottle(PetProp.Bottle, -21, PetFrame.Squint, PetPropAt(PetProp.Blob, BLOB_X, 0))
+        // Scrubbed: the foam bubbles up one way and the other, and bubbles rise from it, one at a time.
+        val scrub =
+            List(SCRUBS) { i ->
+                val bubble = PetPropAt(PetProp.Bubble, if (i / 4 % 2 == 0) 3 else 8, -2 - 3 * (i % 4))
+                PetStep(
+                    if (i % 2 == 0) PetFrame.Happy else PetFrame.Squint,
+                    180,
+                    props = foam(if (i % 2 == 0) PetProp.Foam else PetProp.FoamOther) + bubble,
+                )
+            }
+        val rinse =
+            shower(PetFrame.Squint) { i ->
+                when {
+                    i < 3 -> PetProp.Foam
+                    i < 6 -> PetProp.FoamLittle
+                    else -> null
+                }
+            }
+        // It shakes itself dry, side to side, the drops flying off it.
+        val shake =
+            List(SHAKES) { i ->
+                PetStep(
+                    if (i % 2 == 0) PetFrame.Squint else PetFrame.Blink,
+                    SHOWER_MILLIS,
+                    shift = listOf(-1, 0, 1, 0)[i % 4],
+                    props = listOf(PetPropAt(if (i % 2 == 0) PetProp.Splash else PetProp.SplashOther, SPLASH_X, 2)),
+                )
+            }
+        val cheer = if (lively) hops() else emptyList()
+        return wet + shampoo + scrub + rinse + shake + cheer + loved()
+    }
+
+    /** How often it is scrubbed, and how often it shakes itself. */
+    const val SCRUBS: Int = 8
+    const val SHAKES: Int = 6
+
+    /** The drops of a shower: their column and the row each starts in, a few rows apart so they fall one by one. */
+    private val SHOWER = listOf(2 to -12, 5 to -18, 8 to -15, 3 to -24, 7 to -30, 6 to -27)
+    private const val SHOWER_STEPS = 8
+    private const val SHOWER_MILLIS: Long = 130
+    private const val DROP_FALL = 4
+    private const val DROP_FROM = -12
+
+    /** The foam on its head, over its ears; the bottle above it, its cap over the middle of its head. */
+    private const val FOAM_Y = 0
+    private const val BOTTLE_X = 3
+    private const val BLOB_X = 5
+
+    /** The splash is wider than the pet: its drops fly off both sides. */
+    private const val SPLASH_X = -4
 
     /**
      * Ball, where it stands: the ball drops onto its head and it keeps it up there, bounce after bounce, lower each
