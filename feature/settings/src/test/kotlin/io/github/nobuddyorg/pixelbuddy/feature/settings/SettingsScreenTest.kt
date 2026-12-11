@@ -82,6 +82,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.notifications.NotificationAcces
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Accent
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AppLabel
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Backdrop
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.BackgroundPicture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CalendarSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Cartridge
@@ -2742,6 +2743,44 @@ class SettingsScreenTest {
         assertEquals(Sky.Forest, settings.value.appearance.sky)
         compose.onNodeWithText("Dithering").performClick()
         assertFalse(settings.value.appearance.dithering)
+    }
+
+    @Test
+    fun `a world over the sky is chosen with the sky, none until chosen (#303)`() {
+        showRoute()
+        open("Sky & wallpaper")
+        assertEquals(Backdrop.None, settings.value.appearance.backdrop)
+
+        compose.onNodeWithContentDescription("Pirate island").performScrollTo().performClick()
+        assertEquals(Backdrop.PirateIsland, settings.value.appearance.backdrop)
+        compose.onNodeWithContentDescription("Tentacle cartoon").performClick()
+        assertEquals(Backdrop.TentacleCartoon, settings.value.appearance.backdrop)
+        compose.onNodeWithContentDescription("None").performClick()
+        assertEquals(Backdrop.None, settings.value.appearance.backdrop)
+    }
+
+    @Test
+    fun `the settings search finds the worlds on the sky's page (#303)`() {
+        showRoute()
+        searchField.performTextInput("backdrop")
+        compose.onNodeWithText("Backdrop").performClick()
+
+        compose.onNodeWithContentDescription("Pirate island").assertExists()
+    }
+
+    @Test
+    fun `screenshot the worlds over the sky`() {
+        showPage(
+            SettingsPage.Wallpaper,
+            sampleState.copy(
+                settings =
+                    sampleState.settings.copy(
+                        appearance = sampleState.settings.appearance.copy(backdrop = Backdrop.PirateIsland),
+                    ),
+            ),
+        )
+        compose.onNodeWithContentDescription("Tentacle cartoon").performScrollTo()
+        compose.onRoot().captureRoboImage("SettingsScreen_wallpaper_backdrop.png")
     }
 
     @Test

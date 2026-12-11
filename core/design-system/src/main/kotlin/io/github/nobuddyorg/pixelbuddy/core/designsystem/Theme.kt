@@ -38,6 +38,11 @@ data class PixelBuddyStyle(
      */
     val movingSky: SkyScene? = null,
     /**
+     * The retro world over the sky (#303); null without one. Home draws it with [Backdrop] while it shows the sky,
+     * the wallpaper as its still picture.
+     */
+    val backdrop: BackdropScene? = null,
+    /**
      * A picture of the user's own or the phone's wallpaper instead of the sky, drawn by [HomeBackground]; null shows
      * the sky.
      */

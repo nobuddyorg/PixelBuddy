@@ -51,6 +51,7 @@ internal object SkyWallpaper {
                 colors = style.sky,
                 dithering = style.dithering,
                 scanlines = style.scanlines,
+                backdrop = style.backdrop?.world,
             )
         return try {
             // Only the home app tells Android the wallpaper size it wants. Without it Android keeps a wider size
@@ -88,13 +89,17 @@ internal object SkyWallpaper {
         target: WallpaperTarget,
     ): Boolean {
         val size = context.screenSize()
+        // Only a world (#303) adds to the key, so a sky set before there were worlds is not set again.
+        val world = listOfNotNull(style.backdrop?.world?.name)
         val key =
-            listOf(
-                target.name,
-                style.sky.joinToString(",") { Integer.toHexString(it.toArgb()) },
-                style.dithering,
-                style.scanlines,
-                "${size.width}x${size.height}",
+            (
+                listOf(
+                    target.name,
+                    style.sky.joinToString(",") { Integer.toHexString(it.toArgb()) },
+                    style.dithering,
+                    style.scanlines,
+                    "${size.width}x${size.height}",
+                ) + world
             ).joinToString("|")
         val last = File(context.noBackupFilesDir, LAST_SYNCED)
         // A marker that can't be read counts as not synced, one that can't be written is tried again next time: full

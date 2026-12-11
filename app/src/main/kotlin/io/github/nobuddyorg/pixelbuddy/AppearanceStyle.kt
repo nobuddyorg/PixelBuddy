@@ -50,6 +50,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyWeather
 import io.github.nobuddyorg.pixelbuddy.core.weather.Freshness
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherCondition
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherReport
+import io.github.nobuddyorg.pixelbuddy.feature.settings.backdropScene
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,12 +62,14 @@ import java.time.ZoneId
 
 /**
  * The design-system style for the user's [Appearance] settings; [phase] replaces the sky while it follows the sun,
- * [movingSky] is what moves over it on home (#81). The text size and colours are the exact ones where set (#110).
+ * [movingSky] is what moves over it on home (#81), and the world over it (#303) moves with it while the pixel world is
+ * on ([worldOn]). The text size and colours are the exact ones where set (#110).
  */
 internal fun Appearance.toStyle(
     phase: SkyPhase? = null,
     movingSky: SkyScene? = null,
     picture: ImageBitmap? = null,
+    worldOn: Boolean = false,
 ): PixelBuddyStyle {
     val home = look
     return PixelBuddyStyle(
@@ -83,6 +86,7 @@ internal fun Appearance.toStyle(
         textMuted = Color(home.secondaryArgb),
         clock = Color(home.clockArgb),
         movingSky = movingSky,
+        backdrop = backdropScene(worldOn),
         background =
             when (background.source) {
                 BackgroundSource.Sky -> null
@@ -237,6 +241,8 @@ internal fun StoredAppearanceTheme(
     val picture = rememberBackground(current.background, backgrounds)
     // Something lies over the sky: the moving sky, or only the day on it (#101).
     val layer = world?.let { it.enabled && (current.movingSky.mode != MovingSkyMode.Off || it.habits) } == true
+    // Until the pixel world is read, the world over the sky (#303) holds still.
+    val worldOn = world?.enabled == true
     val style =
         if (current.skyFollowsSun || layer) {
             val weather by settings.weather.collectAsStateWithLifecycle(initialValue = WeatherSettings())
@@ -256,9 +262,9 @@ internal fun StoredAppearanceTheme(
                     world?.let { skyScene(current, it, now.phase, place, now.time, zone, forecast, earlier) }
                 }
             val gradient = if (fourSteps) now.phase.main else now.phase
-            current.toStyle(gradient.takeIf { current.skyFollowsSun }, scene, picture)
+            current.toStyle(gradient.takeIf { current.skyFollowsSun }, scene, picture, worldOn)
         } else {
-            current.toStyle(picture = picture)
+            current.toStyle(picture = picture, worldOn = worldOn)
         }
     PixelBuddyTheme(style) { content(current) }
 }

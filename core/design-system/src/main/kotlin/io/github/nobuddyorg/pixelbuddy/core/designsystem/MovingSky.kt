@@ -206,12 +206,21 @@ private val UfoSlop = 8.dp
 private suspend fun move(
     state: MovingSkyState,
     stepMillis: Long,
+) = countSteps(state.step, stepMillis) { state.step = it }
+
+/**
+ * Counts on from [first], one step every [stepMillis] by the frame clock, handing each to [onStep], until cancelled.
+ * Shared by the moving sky and the worlds behind home (#303), so they step together.
+ */
+internal suspend fun countSteps(
+    first: Long,
+    stepMillis: Long,
+    onStep: (Long) -> Unit,
 ) {
-    val first = state.step
     val start = withInfiniteAnimationFrameMillis { it }
     while (true) {
         val elapsed = withInfiniteAnimationFrameMillis { it } - start
-        state.step = first + elapsed / stepMillis
+        onStep(first + elapsed / stepMillis)
         // Sleeps until the next step instead of asking for every frame.
         delay(stepMillis - elapsed % stepMillis)
     }
