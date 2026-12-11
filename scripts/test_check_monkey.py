@@ -61,6 +61,42 @@ NATIVE = f"""12-11 10:00:00.300  5000  5000 F DEBUG   : pid: 4321, tid: 4400, na
 HEAP_DUMP = "12-11 10:00:00.300  4321  4400 D LeakCanary: Dumping heap to /data/user/0/x/files/leakcanary/1.hprof\n"
 
 
+def leak_canary(*messages):
+    return "".join(f"12-11 10:00:01.000  4321  4400 D LeakCanary: {m}\n" for m in messages)
+
+
+# As in the first monkey run (#295): the wallpaper manager kept the settings after they closed.
+APP_LEAK = leak_canary(
+    "HEAP ANALYSIS RESULT",
+    "====================================",
+    "1 APPLICATION LEAKS",
+    "",
+    "References underlined with \"~~~\" are likely causes.",
+    "773239 bytes retained by leaking objects",
+    "┬───",
+    "│ GC Root: Global variable in native code",
+    "├─ android.app.WallpaperManager$WallpaperSetCompletion instance",
+    "│    Leaking: UNKNOWN",
+    "│    ↓ WallpaperManager$WallpaperSetCompletion.this$0",
+    "├─ android.app.WallpaperManager instance",
+    "│    ↓ WallpaperManager.mContext",
+    "╰→ io.github.nobuddyorg.pixelbuddy.SettingsActivity instance",
+    "\u200b     Leaking: YES (ObjectWatcher was watching this because SettingsActivity received onDestroy)",
+    "====================================",
+    "1 LIBRARY LEAKS",
+    "├─ android.animation.AnimationHandler instance",
+)
+
+LIBRARY_LEAK_ONLY = leak_canary(
+    "HEAP ANALYSIS RESULT",
+    "====================================",
+    "0 APPLICATION LEAKS",
+    "====================================",
+    "1 LIBRARY LEAKS",
+    "├─ android.animation.AnimationHandler instance",
+)
+
+
 def check(monkey=FINISHED, logcat="", exit_code=0):
     return check_monkey.check(monkey, logcat, exit_code, PKG, "42", "seeded", "5000")
 
@@ -123,6 +159,23 @@ class CheckMonkeyTest(unittest.TestCase):
 
     def test_a_heap_dump_is_reported_but_does_not_fail(self):
         ok, lines = check(logcat=HEAP_DUMP)
+        self.assertTrue(ok)
+        self.assertIn("LeakCanary dumped the heap", lines[-1])
+
+    def test_an_application_leak_fails_with_its_trace(self):
+        ok, lines = check(logcat=APP_LEAK)
+        self.assertFalse(ok)
+        self.assertIn("LeakCanary found 1 application leak(s)", lines[1])
+        self.assertIn("WallpaperSetCompletion", lines[1])
+        trace = "\n".join(lines)
+        self.assertIn("WallpaperManager.mContext", trace)
+        self.assertIn("SettingsActivity instance", trace)
+        self.assertIn("Leaking: YES", trace)
+        # The library leak after it is not part of the trace.
+        self.assertNotIn("AnimationHandler", trace)
+
+    def test_library_leaks_alone_are_only_reported(self):
+        ok, lines = check(logcat=LIBRARY_LEAK_ONLY)
         self.assertTrue(ok)
         self.assertIn("LeakCanary dumped the heap", lines[-1])
 

@@ -6,7 +6,9 @@ The monkey's own exit code isn't enough: it exits with the number of the event i
 event (or at event 256) exits 0. So a pass is good only if the monkey exited 0, printed "// Monkey finished" and
 reported no crash or ANR, and the logcat has no FATAL EXCEPTION, ANR or native crash in one of the package's
 processes. Each finding is one ::error:: line naming the pass and the seed, followed by its first lines (the stack).
-LeakCanary's heap dumps are only reported: they freeze the debug app for seconds, which can show as an ANR.
+LeakCanary's analysis counts too: an application leak (one in PixelBuddy's own code) fails the pass with its leak
+trace; library leaks (known bugs in Android or a library) and the heap dumps themselves are only reported. A dump
+freezes the debug app for seconds, which can show as an ANR.
 
 Usage: scripts/check-monkey.py --package <package> --seed <seed> --pass <name> --exit-code <code>
        [--events <monkey.sh's -n>] <monkey output> <logcat>
@@ -31,6 +33,10 @@ MONKEY_CRASH = re.compile(r"^// (CRASH|NOT RESPONDING): (\S+)")
 # The build's lines in the monkey's crash report.
 MONKEY_NOISE = re.compile(r"^// Build (Label|Changelist|Time)")
 HEAP_DUMP = re.compile(r"Dumping heap|HEAP ANALYSIS RESULT|APPLICATION LEAKS")
+# LeakCanary's analysis: "1 APPLICATION LEAKS", then the leak traces, up to the next "====" line.
+APP_LEAKS = re.compile(r"^(\d+) APPLICATION LEAKS")
+# The lines of a leak trace worth showing: its objects, the reference followed and who leaks.
+TRACE = re.compile(r"[├╰]|Leaking: YES|↓")
 
 
 def parse_logcat(text):
@@ -80,7 +86,23 @@ def logcat_findings(text, package):
             findings.append((f"{match.group(1)} isn't responding (ANR)", following(entries, i, tag, thread)))
         elif (match := NATIVE.search(message)) and ours(match.group(1), package):
             findings.append((f"{match.group(1)} crashed in native code", following(entries, i, tag, thread)))
+        elif tag == "LeakCanary" and (match := APP_LEAKS.match(message)) and int(match.group(1)) > 0:
+            findings.append((f"LeakCanary found {match.group(1)} application leak(s)", leak_trace(entries, i)))
     return findings
+
+
+def leak_trace(entries, start):
+    """The leak traces' objects and references after LeakCanary's "N APPLICATION LEAKS" line at [start]."""
+    lines = []
+    for _, tag, message in entries[start + 1:]:
+        if tag != "LeakCanary" or message.startswith("===="):
+            break
+        message = message.replace("\u200b", "").strip().lstrip("│").strip()
+        if TRACE.search(message):
+            lines.append(message)
+        if len(lines) == SHOWN_LINES:
+            break
+    return lines
 
 
 def monkey_findings(text, exit_code):
