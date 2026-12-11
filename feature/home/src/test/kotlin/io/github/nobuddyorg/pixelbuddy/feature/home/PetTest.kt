@@ -967,6 +967,7 @@ class PetTest {
         assertTrue(menuShows())
         compose.onNodeWithText("► Pet").assertExists()
         compose.onNodeWithText("► Play ball").assertExists()
+        compose.onNodeWithText("► Wash").assertExists()
         Espresso.pressBack()
         compose.mainClock.advanceTimeByFrame()
         assertFalse(menuShows())
@@ -986,7 +987,7 @@ class PetTest {
         val node = pet.fetchSemanticsNode().config
         assertEquals("Care for it", node[SemanticsActions.OnLongClick].label)
         val actions = node[SemanticsActions.CustomActions]
-        assertEquals(listOf("Give a treat", "Pet", "Play ball"), actions.map { it.label })
+        assertEquals(listOf("Give a treat", "Pet", "Play ball", "Wash"), actions.map { it.label })
 
         Snapshot.withMutableSnapshot { actions.first { it.label == "Pet" }.action() }
         compose.mainClock.advanceTimeByFrame()
@@ -1110,6 +1111,21 @@ class PetTest {
     @Test
     fun `screenshot playing without room, the ball up above its head`() {
         captureCare("Play ball", 900, "HomePet_ball_juggled.png")
+    }
+
+    @Test
+    fun `screenshot washed, the shampoo bottle squeezed over its head`() {
+        captureCare("Wash", 1_600, "HomePet_washed_shampoo.png")
+    }
+
+    @Test
+    fun `screenshot washed, scrubbed into foam`() {
+        captureCare("Wash", 2_700, "HomePet_washed_foam.png")
+    }
+
+    @Test
+    fun `screenshot washed, shaking itself dry`() {
+        captureCare("Wash", 4_600, "HomePet_washed_shake.png")
     }
 
     // Dizzy after a busy half hour (opt-in), better by itself as the sky clears.

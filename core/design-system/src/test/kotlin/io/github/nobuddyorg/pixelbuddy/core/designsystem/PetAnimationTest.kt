@@ -583,6 +583,49 @@ class PetAnimationTest {
     }
 
     @Test
+    fun `washed it is watered, shampooed, scrubbed into foam, rinsed, and shakes itself dry`() {
+        val script = PetAnimation.care(PetCare.Wash, PetMood.Happy, motion = true)
+
+        fun PetStep.foam() = props.any { it.prop in setOf(PetProp.Foam, PetProp.FoamOther, PetProp.FoamLittle) }
+
+        fun PetStep.splash() = has(PetProp.Splash) || has(PetProp.SplashOther)
+        val water = script.indices.filter { script[it].has(PetProp.Drop) }
+        val shampoo = script.indices.filter { script[it].has(PetProp.Blob) }
+        val foam = script.indices.filter { script[it].foam() }
+        val shaking = script.indices.filter { script[it].splash() }
+        // Water, then the shampoo, then the foam, water again over the foam, and then it shakes itself dry.
+        assertTrue(water.isNotEmpty() && shampoo.isNotEmpty() && foam.isNotEmpty() && shaking.isNotEmpty())
+        val (first, rinse) = water.partition { it < shampoo.first() }
+        assertTrue(first.isNotEmpty() && rinse.isNotEmpty(), "$water")
+        assertTrue(shampoo.last() < foam.first() && foam.first() < rinse.first(), "$shampoo $foam $rinse")
+        assertTrue(rinse.last() < shaking.first())
+        // The shampoo comes out of a squeezed bottle, upside down over its head, and falls onto it.
+        assertTrue(script.any { it.has(PetProp.BottleSqueezed) && it.has(PetProp.Blob) })
+        val blob = shampoo.map { i -> script[i].props.single { it.prop == PetProp.Blob }.y }
+        assertEquals(blob.sorted(), blob)
+        // Drops only fall, and under them its eyes are squeezed shut once the water is on it.
+        assertTrue(water.all { i -> script[i].props.filter { it.prop == PetProp.Drop }.all { it.y <= 0 } })
+        assertTrue(water.count { script[it].frame == PetFrame.Squint } >= water.size - 2)
+        // Scrubbed: the foam bubbles one way and the other, and a bubble rises from it.
+        val scrub = script.filter { it.has(PetProp.Bubble) }
+        assertEquals(PetAnimation.SCRUBS, scrub.size)
+        assertTrue(scrub.all { it.has(PetProp.Foam) || it.has(PetProp.FoamOther) })
+        assertTrue(scrub.zipWithNext().all { (a, b) -> a.props.first().prop != b.props.first().prop })
+        // Rinsed, less and less of it, until it is gone.
+        val rinsed = rinse.map { i -> script[i] }
+        assertTrue(rinsed.any { it.has(PetProp.FoamLittle) } && !rinsed.last().foam())
+        // Shaking, it sways from side to side, never further than a pixel, and stays where it is.
+        val shake = shaking.map { script[it] }
+        assertEquals(PetAnimation.SHAKES, shake.size)
+        assertTrue(shake.any { it.shift < 0 } && shake.any { it.shift > 0 } && shake.all { abs(it.shift) <= 1 })
+        assertTrue(shake.zipWithNext().all { (a, b) -> a.props.single().prop != b.props.single().prop })
+        // Clean, it hops for joy and ends on its heart, with nothing left on it.
+        assertEquals(2, script.count { it.frame == PetFrame.Hop })
+        assertEquals(PetStep(PetFrame.Happy, PetAnimation.HELLO_MILLIS, heart = true), script.last())
+        assertTrue(script.none { it.move != 0 })
+    }
+
+    @Test
     fun `resting or tired it is cared for calmly - no hops and no dash`() {
         listOf(PetMood.Resting, PetMood.Tired, PetMood.Dizzy).forEach { mood ->
             PetCare.entries.forEach { care ->
@@ -600,6 +643,7 @@ class PetAnimationTest {
                 PetCare.Feed to PetProp.DrumstickBitten,
                 PetCare.Pet to PetProp.Brush,
                 PetCare.Play to PetProp.Ball,
+                PetCare.Wash to PetProp.Foam,
             )
         PetCare.entries.forEach { care ->
             val script = PetAnimation.care(care, PetMood.Sleepy, motion = true, from = 0, reach = 40)

@@ -186,6 +186,18 @@ class PetSpritesTest {
         assertEquals(happy.drop(10), purr.drop(10))
     }
 
+    @Test
+    fun `washed it squeezes its eyes shut, both alike, and nothing else changes`() {
+        val squint = PetSprites.rows(PetFrame.Squint)
+
+        assertEquals(listOf(6, 7, 8), rest.indices.filter { rest[it] != squint[it] })
+        assertTrue(squint.none { 'w' in it })
+        squint.subList(6, 9).forEach { row ->
+            val critter = row.substring(1, 13)
+            assertEquals(critter, critter.reversed(), row)
+        }
+    }
+
     // What a care brings.
 
     private val balls = listOf(PetProp.Ball, PetProp.BallQuarter, PetProp.BallHalf, PetProp.BallThreeQuarters)
@@ -223,6 +235,48 @@ class PetSpritesTest {
                     }
                 }
             }
+        }
+    }
+
+    @Test
+    fun `the water, the shampoo and the foam have a dark outline everywhere, the water in its own colour`() {
+        val washing =
+            listOf(
+                PetProp.Drop,
+                PetProp.Bottle,
+                PetProp.BottleSqueezed,
+                PetProp.Blob,
+                PetProp.Foam,
+                PetProp.FoamOther,
+                PetProp.FoamLittle,
+                PetProp.Splash,
+                PetProp.SplashOther,
+            )
+        washing.forEach { prop ->
+            val rows = PetSprites.rows(prop)
+            rows.forEachIndexed { y, row ->
+                row.forEachIndexed { x, c ->
+                    if (c !in ".o") {
+                        listOf(x - 1 to y, x + 1 to y, x to y - 1, x to y + 1).forEach { (nx, ny) ->
+                            val next = rows.getOrNull(ny)?.getOrNull(nx)
+                            assertTrue(next != null && next != '.', "$prop: ($x, $y) touches the sky")
+                        }
+                    }
+                }
+            }
+        }
+        listOf(PetProp.Drop, PetProp.Splash, PetProp.SplashOther).forEach { prop ->
+            assertTrue(PetSprites.rows(prop).any { 'a' in it }, "$prop")
+        }
+        // Squeezed, the bottle is as large, so one takes the other's place.
+        val bottle = PetSprites.rows(PetProp.Bottle)
+        val squeezed = PetSprites.rows(PetProp.BottleSqueezed)
+        assertEquals(bottle.size to bottle.first().length, squeezed.size to squeezed.first().length)
+        // The splash's drops fly off both sides, past the pet, which stands in its middle.
+        listOf(PetProp.Splash, PetProp.SplashOther).forEach { prop ->
+            val columns = PetSprites.rows(prop).flatMap { row -> row.indices.filter { row[it] == 'a' } }
+            assertTrue(columns.any { it < 4 } && columns.any { it >= 4 + PetSprites.SIZE - 1 }, "$prop: $columns")
+            assertTrue(columns.none { it in 4..18 }, "$prop: $columns")
         }
     }
 

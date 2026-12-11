@@ -98,6 +98,9 @@ enum class PetFrame {
     DizzyQuarter,
     DizzyHalf,
     DizzyThreeQuarters,
+
+    /** Eyes squeezed shut (> <), as water runs over its head. */
+    Squint,
 }
 
 /**
@@ -137,6 +140,28 @@ enum class PetProp {
 
     /** The twinkles the other way round. */
     SparkleOther,
+
+    /** A drop of water, falling on its head. */
+    Drop,
+
+    /** A shampoo bottle upside down, its cap down, and the same squeezed, a blob of shampoo coming out. */
+    Bottle,
+    BottleSqueezed,
+
+    /** A blob of shampoo. */
+    Blob,
+
+    /** Foam on its head, over its ears, bubbling one way and the other; then, rinsed, a little of it. */
+    Foam,
+    FoamOther,
+    FoamLittle,
+
+    /** A bubble rising from the foam. */
+    Bubble,
+
+    /** Drops flying off both its sides as it shakes itself dry, wider than it; then the drops further on. */
+    Splash,
+    SplashOther,
 }
 
 /**
@@ -320,10 +345,15 @@ object PetSprites {
             PetFrame.DizzyQuarter to dizzy(1),
             PetFrame.DizzyHalf to dizzy(2),
             PetFrame.DizzyThreeQuarters to dizzy(3),
+            // Each eye a little arrow pointing to the middle: > <.
+            PetFrame.Squint to REST.patch(6, 3, "ebb  bbe", "beb  beb", "ebb  bbe"),
         )
 
-    /** The characters a prop is drawn with: the picture's, and `m` for a treat's meat and the ball's band. */
-    const val PROP_PIXELS: String = PIXELS + "m"
+    /**
+     * The characters a prop is drawn with: the picture's, `m` for a treat's meat, the ball's band and the shampoo, and
+     * `a` for water.
+     */
+    const val PROP_PIXELS: String = PIXELS + "ma"
 
     /**
      * The props, in [PROP_PIXELS]. The ball, the drumstick and the bone have the pet's dark outline, so they show on
@@ -349,7 +379,55 @@ object PetSprites {
             PetProp.Brush to listOf("zzzzzzzz", "zzzzz...", "z.z.z..."),
             PetProp.Sparkle to listOf(".z..........", "zzz.......z.", ".z.........."),
             PetProp.SparkleOther to listOf("..........z.", ".z.......zzz", "..........z."),
+            PetProp.Drop to listOf(".o.", "oao", "oao", ".o."),
+            PetProp.Bottle to
+                listOf(
+                    ".ooooo.",
+                    "ommmmmo",
+                    "omzzzmo",
+                    "omzzzmo",
+                    "ommmmmo",
+                    "ommmmmo",
+                    ".ooooo.",
+                    "..ozo..",
+                    "..ooo..",
+                ),
+            PetProp.BottleSqueezed to
+                listOf(
+                    ".ooooo.",
+                    "ommmmmo",
+                    ".omzmo.",
+                    ".omzmo.",
+                    ".omzmo.",
+                    "ommmmmo",
+                    ".ooooo.",
+                    "..ozo..",
+                    "..ooo..",
+                ),
+            PetProp.Blob to listOf(".o.", "omo", ".o."),
+            PetProp.Foam to listOf("...oo....oo..", "..ozzo..ozzo.", ".ozzzzoozzzzo", ".ozzzzzzzzzzo", "..oooooooooo."),
+            PetProp.FoamOther to
+                listOf("....oo....oo.", "...ozzo..ozzo", ".oozzzzoozzzo", ".ozzzzzzzzzzo", "..oooooooooo."),
+            PetProp.FoamLittle to
+                listOf(".............", ".............", "..oo.....oo..", ".ozzo...ozzo.", "..oooooooooo."),
+            PetProp.Bubble to listOf(".z.", "z.z", ".z."),
+            PetProp.Splash to drops(1 to 0, 0 to 5, 20 to 1, 21 to 6),
+            PetProp.SplashOther to drops(0 to 2, 2 to 7, 21 to 0, 20 to 4),
         )
+
+    /** Drops of water flying, each a little cross with its outline, at [at] in a picture [SPLASH_WIDTH] wide. */
+    private fun drops(vararg at: Pair<Int, Int>): List<String> {
+        val drop = listOf(".o.", "oao", ".o.")
+        val empty = List(at.maxOf { it.second } + drop.size) { ".".repeat(SPLASH_WIDTH) }
+        return at.fold(empty) { rows, (x, y) ->
+            drop.foldIndexed(rows) { i, all, line ->
+                all.with(y + i, x, line.replace('.', ' '))
+            }
+        }
+    }
+
+    /** As wide as the pet with room for a drop on either side. */
+    private const val SPLASH_WIDTH = 24
 
     /** The rows of [prop], top to bottom, all as long, of [PROP_PIXELS]. */
     fun rows(prop: PetProp): List<String> = PROPS.getValue(prop)
