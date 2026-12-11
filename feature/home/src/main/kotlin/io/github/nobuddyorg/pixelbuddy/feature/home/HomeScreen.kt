@@ -487,10 +487,11 @@ fun HomeScreen(
     val tripleTap by rememberUpdatedState { perform(Gesture.TripleTap) }
     val hasTripleTap = gestures.tripleTap != GestureAction.Nothing
     // Sideways swipes (#96) only once one has an action: until then sideways drags on home stay as they were. Only on
-    // the favorites, like up and down; not while reordering them.
-    val sideways =
-        view == HomeView.Favorites && !reordering &&
-            (gestures.swipeLeft != GestureAction.Nothing || gestures.swipeRight != GestureAction.Nothing)
+    // the favorites, like up and down; not while reordering them. Whether they act is read as a swipe starts: the
+    // detector stays on home while the view changes, as taking it off ends every touch on home, also a drag along the
+    // rail that has just opened the list of all apps.
+    val sideways = gestures.swipeLeft != GestureAction.Nothing || gestures.swipeRight != GestureAction.Nothing
+    val swipesAside by rememberUpdatedState(view == HomeView.Favorites && !reordering)
     val sideSwipe by rememberUpdatedState<(SideSwipe) -> Unit> { swipe ->
         when (swipe) {
             SideSwipe.Left -> perform(Gesture.SwipeLeft)
@@ -682,8 +683,16 @@ fun HomeScreen(
                         )
                     }
                 }.verticalSwipes { swipes }
-                .then(if (sideways) Modifier.sidewaysSwipes({ backStrips }) { sideSwipe(it) } else Modifier)
-                .semantics {
+                .then(
+                    if (sideways) {
+                        Modifier.sidewaysSwipes(
+                            { swipesAside },
+                            { backStrips },
+                        ) { sideSwipe(it) }
+                    } else {
+                        Modifier
+                    },
+                ).semantics {
                     paneTitle = title
                     onLongClick(label = openSettingsLabel) {
                         openSettings()
@@ -1080,17 +1089,19 @@ private fun Modifier.verticalSwipes(swipes: () -> VerticalSwipes): Modifier =
 
 /**
  * Sideways swipes on home (#96): [onSwipe] on release past the swipe distance or after a quick flick, as up and down.
- * A swipe that starts in a strip by the left or right screen edge ([backStrips], px) is the system's Back and does
- * nothing here. The rail and the music controls take their own sideways drags first, so a swipe on them never gets
- * here: the controls keep their swipe aside (#103).
+ * Only a swipe that starts while [enabled] acts. A swipe that starts in a strip by the left or right screen edge
+ * ([backStrips], px) is the system's Back and does nothing here. The rail and the music controls take their own
+ * sideways drags first, so a swipe on them never gets here: the controls keep their swipe aside (#103).
  */
 private fun Modifier.sidewaysSwipes(
+    enabled: () -> Boolean,
     backStrips: () -> Pair<Float, Float>,
     onSwipe: (SideSwipe) -> Unit,
 ): Modifier =
     pointerInput(Unit) {
         var total = 0f
         var fromEdge = false
+        var acts = false
         val threshold = SwipeDistance.toPx()
         val tracker = VelocityTracker()
         val minVelocity = SwipeVelocity.toPx()
@@ -1098,6 +1109,7 @@ private fun Modifier.sidewaysSwipes(
             orientationLock = Orientation.Horizontal,
             onDragStart = { down, _, _ ->
                 total = 0f
+                acts = enabled()
                 val (left, right) = backStrips()
                 fromEdge = SideSwipes.fromEdge(down.position.x, size.width.toFloat(), left, right)
                 tracker.resetTracking()
@@ -1105,9 +1117,12 @@ private fun Modifier.sidewaysSwipes(
             },
             onDragEnd = { up ->
                 tracker.addPointerInputChange(up)
-                if (!fromEdge) onSwipe(SideSwipes.end(total, tracker.calculateVelocity().x, threshold, minVelocity))
+                if (acts && !fromEdge) {
+                    onSwipe(SideSwipes.end(total, tracker.calculateVelocity().x, threshold, minVelocity))
+                }
             },
         ) { change, dragAmount ->
+            if (!acts) return@detectDragGestures
             change.consume()
             tracker.addPointerInputChange(change)
             total += dragAmount.x
