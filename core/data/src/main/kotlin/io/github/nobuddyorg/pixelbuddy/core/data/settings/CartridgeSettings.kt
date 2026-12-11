@@ -85,6 +85,13 @@ data class CartridgeSettings(
     /** The cartridge [id], or null if there is none. */
     fun cartridge(id: String): Cartridge? = list.firstOrNull { it.id == id && id.isNotEmpty() }
 
+    /**
+     * The usual setup's shortcuts among the favorites (#265) while the cartridge in the slot brought its apps and put
+     * them aside; null while home shows the usual favorites itself.
+     */
+    val usualShortcuts: List<FavoriteShortcut>?
+        get() = if (CartridgePart.Apps in appliedParts) usual.apps?.shortcuts else null
+
     /** The cartridge in the slot, or null for the usual setup. */
     val current: Cartridge? get() = loaded?.let(::cartridge)
 

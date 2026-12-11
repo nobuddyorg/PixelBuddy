@@ -376,6 +376,98 @@ class SettingsArchiveTest {
         assertEquals(imported.copy(session = null, scheduleOffUntil = null), calm)
     }
 
+    /** A cartridge in the slot that brought its apps: home shows [shortcuts], the usual setup's are put aside. */
+    private fun appsCartridgeIn(
+        shortcuts: List<FavoriteShortcut>,
+        usualShortcuts: List<FavoriteShortcut>,
+    ): CartridgeSettings {
+        val work =
+            Cartridge(
+                "00000000000000a1",
+                "Work",
+                CartridgeContent(apps = CartridgeApps(favorites = listOf(clock), shortcuts = shortcuts)),
+            )
+        return CartridgeSettings(
+            list = listOf(work),
+            loaded = work.id,
+            applied = setOf(CartridgePart.Apps.name),
+            usual = CartridgeContent(apps = CartridgeApps(favorites = listOf(maps), shortcuts = usualShortcuts)),
+        )
+    }
+
+    @Test
+    fun `an import while a cartridge brought its apps keeps the usual setup's shortcuts, not the cartridge's (#265)`() {
+        val ours = FavoriteShortcut(bahn, "ours", "Ours", position = 1)
+        val cartridges = FavoriteShortcut(clock, "work", "Work chat", position = 0)
+        val here =
+            Settings(
+                favorites = listOf(clock),
+                favoriteShortcuts = listOf(cartridges),
+                cartridges = appsCartridgeIn(shortcuts = listOf(cartridges), usualShortcuts = listOf(ours)),
+            )
+        val archive = SettingsArchive.Archive(Settings(favorites = listOf(bahn)), emptyMap())
+
+        val restored = SettingsArchive.restore(archive, here, CustomIconStore(folder.newFolder()))
+
+        // The file has no cartridge in: home shows the usual setup, with this phone's usual shortcuts.
+        assertEquals(listOf(ours), restored.favoriteShortcuts)
+        assertEquals(null, restored.cartridges.loaded)
+    }
+
+    @Test
+    fun `an import with a cartridge in puts this phone's shortcuts into the usual setup, back when it comes out`() {
+        val ours = FavoriteShortcut(bahn, "ours", "Ours", position = 1)
+        val theirs = FavoriteShortcut(maps, "theirs", "Theirs", position = 0)
+        val imported =
+            Settings(
+                favorites = listOf(clock),
+                favoriteShortcuts = listOf(theirs),
+                cartridges = appsCartridgeIn(shortcuts = listOf(theirs), usualShortcuts = listOf(theirs)),
+            )
+        val archive = SettingsArchive.Archive(imported, emptyMap())
+
+        val fromUsual =
+            SettingsArchive.restore(
+                archive,
+                Settings(favoriteShortcuts = listOf(ours)),
+                CustomIconStore(folder.newFolder()),
+            )
+        // The cartridge's shortcuts stayed on the other phone; this phone's usual ones wait in the usual setup.
+        assertEquals(emptyList(), fromUsual.favoriteShortcuts)
+        assertEquals(
+            listOf(ours),
+            fromUsual.cartridges.usual.apps
+                ?.shortcuts,
+        )
+        assertEquals(
+            listOf(maps),
+            fromUsual.cartridges.usual.apps
+                ?.favorites,
+        )
+        assertEquals(
+            emptyList(),
+            fromUsual.cartridges.list
+                .single()
+                .content.apps
+                ?.shortcuts,
+        )
+
+        // Also when this phone had a cartridge in itself: its usual shortcuts, not that cartridge's.
+        val work = FavoriteShortcut(clock, "work", "Work chat", position = 0)
+        val withCartridge =
+            Settings(
+                favoriteShortcuts = listOf(work),
+                cartridges = appsCartridgeIn(shortcuts = listOf(work), usualShortcuts = listOf(ours)),
+            )
+        val fromCartridge = SettingsArchive.restore(archive, withCartridge, CustomIconStore(folder.newFolder()))
+        assertEquals(emptyList(), fromCartridge.favoriteShortcuts)
+        assertEquals(
+            listOf(ours),
+            fromCartridge.cartridges.usual.apps
+                ?.shortcuts,
+        )
+    }
+
     @Test
     fun `cartridges move with the settings, what is in stays in, and their apps wait for their install (#102)`() =
         runTest {
