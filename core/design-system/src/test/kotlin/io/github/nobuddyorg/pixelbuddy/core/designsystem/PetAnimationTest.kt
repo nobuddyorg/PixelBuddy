@@ -626,6 +626,54 @@ class PetAnimationTest {
     }
 
     @Test
+    fun `tucked in a blanket drops over it - it falls asleep under it, breathes, wakes and pushes it off`() {
+        val script = PetAnimation.care(PetCare.TuckIn, PetMood.Happy, motion = true)
+
+        fun PetStep.blanket() = props.singleOrNull { it.prop == PetProp.Blanket }
+        val covered = script.takeWhile { it.blanket() != null }
+        // It falls onto it, its eyes following it, and settles over its body.
+        val falling = covered.takeWhile { it.frame == PetFrame.LookAbove }.map { it.blanket()!!.y }
+        assertTrue(falling.size >= 3 && falling == falling.sorted(), "$falling")
+        // Under it, it grows drowsy and sleeps, breathing, the blanket lying still over its body.
+        val lying =
+            covered.filter { it.blanket()!!.x == 0 && it.frame != PetFrame.LookAbove && it.frame != PetFrame.Look }
+        assertEquals(1, lying.map { it.blanket() }.toSet().size)
+        val sleeping = lying.filter { it.frame == PetFrame.Sleep || it.frame == PetFrame.SleepBreath }
+        assertEquals(PetAnimation.NAP_BREATHS, sleeping.size)
+        assertTrue(sleeping.zipWithNext().all { (a, b) -> a.frame != b.frame })
+        assertTrue(lying.map { it.frame }.containsAll(listOf(PetFrame.Drowsy, PetFrame.Peek, PetFrame.Rest)))
+        // Awake again, it pushes it off to its side, and it is gone for the heart.
+        val off = covered.takeLastWhile { it.blanket()!!.x > 0 }.map { it.blanket()!!.x }
+        assertTrue(off.size >= 3 && off == off.sorted() && off.last() >= PetSprites.SIZE - 4, "$off")
+        assertEquals(2, script.count { it.frame == PetFrame.Hop })
+        assertEquals(PetStep(PetFrame.Happy, PetAnimation.HELLO_MILLIS, heart = true), script.last())
+        assertTrue(script.none { it.move != 0 || it.shift != 0 })
+    }
+
+    @Test
+    fun `its teeth brushed it grins as the brush goes to and fro - then it gargles, and its teeth shine`() {
+        val script = PetAnimation.care(PetCare.Teeth, PetMood.Happy, motion = true)
+
+        fun PetStep.at(prop: PetProp) = props.singleOrNull { it.prop == prop }
+        val brushing = script.filter { it.at(PetProp.Toothbrush) != null && it.frame == PetFrame.Grin }
+        // To and fro at its mouth, grinning, with froth and a bubble rising.
+        assertEquals(PetAnimation.TEETH_STROKES, brushing.size)
+        val strokes = brushing.map { it.at(PetProp.Toothbrush)!!.x }
+        assertTrue(strokes.zipWithNext().all { (a, b) -> a != b }, "$strokes")
+        assertTrue(brushing.all { it.at(PetProp.Froth) != null && it.at(PetProp.Bubble) != null })
+        // Then the glass comes to its mouth and it gargles, after the brush is gone.
+        val glass = script.indices.filter { script[it].at(PetProp.Glass) != null }
+        assertTrue(glass.isNotEmpty() && glass.first() > script.indexOfLast { it.at(PetProp.Toothbrush) != null })
+        val gargling = glass.map { script[it].frame }.filter { it == PetFrame.Chew || it == PetFrame.ChewOther }
+        assertTrue(gargling.size >= 4 && gargling.zipWithNext().all { (a, b) -> a != b }, "$gargling")
+        // Its teeth shine, with its heart, and it hops.
+        val after = script.drop(glass.last() + 1)
+        assertTrue(after.any { it.frame == PetFrame.Grin && it.heart && it.at(PetProp.Sparkle) != null })
+        assertEquals(2, script.count { it.frame == PetFrame.Hop })
+        assertEquals(PetStep(PetFrame.Happy, PetAnimation.HELLO_MILLIS, heart = true), script.last())
+    }
+
+    @Test
     fun `resting or tired it is cared for calmly - no hops and no dash`() {
         listOf(PetMood.Resting, PetMood.Tired, PetMood.Dizzy).forEach { mood ->
             PetCare.entries.forEach { care ->
@@ -644,6 +692,8 @@ class PetAnimationTest {
                 PetCare.Pet to PetProp.Brush,
                 PetCare.Play to PetProp.Ball,
                 PetCare.Wash to PetProp.Foam,
+                PetCare.TuckIn to PetProp.Blanket,
+                PetCare.Teeth to PetProp.Toothbrush,
             )
         PetCare.entries.forEach { care ->
             val script = PetAnimation.care(care, PetMood.Sleepy, motion = true, from = 0, reach = 40)

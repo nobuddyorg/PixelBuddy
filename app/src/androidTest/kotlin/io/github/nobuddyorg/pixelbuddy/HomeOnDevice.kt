@@ -5,6 +5,8 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import kotlin.test.assertNotNull
@@ -12,6 +14,26 @@ import kotlin.test.assertTrue
 
 /** How long the emulator tests wait for something to show. */
 internal const val TIMEOUT_MS = 10_000L
+
+/**
+ * Clicks what [selector] finds once it shows, within [TIMEOUT_MS]; false if it never does. A list that is still
+ * changing, like the search narrowing as it is typed, may draw that row anew between finding and clicking it: then it is
+ * found again, a few times at most.
+ */
+internal fun UiDevice.clickWhenShown(selector: BySelector): Boolean {
+    repeat(STALE_TRIES) {
+        val found = wait(Until.findObject(selector), TIMEOUT_MS) ?: return false
+        try {
+            found.click()
+            return true
+        } catch (_: StaleObjectException) {
+            // Drawn anew: find it again.
+        }
+    }
+    return false
+}
+
+private const val STALE_TRIES = 3
 
 /** Makes PixelBuddy ([pkg]) the home app and shows home, past the setup of a fresh install. */
 internal fun UiDevice.becomeHome(pkg: String) {

@@ -269,6 +269,8 @@
     <string name="home_pet_pet">Pet</string>
     <string name="home_pet_play">Play ball</string>
     <string name="home_pet_wash">Wash</string>
+    <string name="home_pet_tuck_in">Tuck in</string>
+    <string name="home_pet_teeth">Brush teeth</string>
     <string name="home_pet_find">Found: %1$s</string>
     <string name="home_pet_find_pick">pick up</string>
     <string name="home_pet_angry">Angry, you shook it</string>
