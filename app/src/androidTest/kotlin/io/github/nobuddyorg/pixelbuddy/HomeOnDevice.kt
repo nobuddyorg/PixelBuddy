@@ -1,5 +1,9 @@
 package io.github.nobuddyorg.pixelbuddy
 
+import android.app.Instrumentation
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
@@ -18,6 +22,23 @@ internal fun UiDevice.becomeHome(pkg: String) {
     // A fresh install starts with the setup; skipping it shows home.
     wait(Until.findObject(By.textContains("Skip setup")), SHORT_MS)?.click()
     assertNotNull(wait(Until.findObject(By.textContains("SEARCH")), TIMEOUT_MS), "home didn't show")
+}
+
+/**
+ * One touch event of a finger that went down at [downTime], at [x], [y] on the screen, injected as the touchscreen's
+ * own: it goes through Android's input pipeline to whatever window is there, like a finger's, unlike Compose's test
+ * input. Waits until it is dispatched.
+ */
+internal fun Instrumentation.touch(
+    downTime: Long,
+    action: Int,
+    x: Float,
+    y: Float,
+) {
+    val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0)
+    event.source = InputDevice.SOURCE_TOUCHSCREEN
+    uiAutomation.injectInputEvent(event, true)
+    event.recycle()
 }
 
 private const val SHORT_MS = 3_000L

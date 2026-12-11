@@ -88,6 +88,8 @@ The same thing has one name in each language (#279), in the app, the README and 
 - Interaction tests that touch gestures or what home shows (the favorites, the list of all apps, the search) run
   under `HomeFlowsTest`'s profiles too: default settings, a settings file from a released version, everything on, and
   right to left at a large font (`HomeFlowProfiles.kt`); add a flow there rather than one more test with the defaults.
+  The most important of them also run on CI's emulators with real touches through Android's input pipeline, under
+  settings like the v1.15.0 phone's (`HomeFlowsOnDeviceTest`): Compose's test input skips that pipeline.
 - Merged line coverage must stay at 80 % or more (`:koverVerifyUnit`); the pixel engine and search at 90 % or
   more (`:core:pixel-engine:koverVerify`, `:core:search:koverVerify`).
 - **Never commit brand icon files** (trademarks). Try the neon outlines on real app icons locally and share

@@ -71,7 +71,8 @@ jobs:
           if-no-files-found: ignore
 
   # Emulator smoke tests (#15): as the home app it lists apps, starts one and opens its settings; Google's
-  # Accessibility Test Framework checks the settings screens.
+  # Accessibility Test Framework checks the settings screens. Home's main flows run with real touches under settings
+  # like a released version's (#295).
   # Each Android version runs at a common screen size (#184): the layout test checks home between the real system
   # bars, and the screenshots land in the reports artifact.
   emulator:
