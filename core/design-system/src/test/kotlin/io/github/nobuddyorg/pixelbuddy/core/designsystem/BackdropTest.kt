@@ -727,10 +727,76 @@ class BackdropTest {
             assertTrue(minutes.all { art.leaves(art.frame(it, motion)).isEmpty() }, "$motion")
             assertTrue(minutes.all { step -> art.frame(step, motion).shifts.all { it == 0 } }, "$motion")
         }
-        // The far rows drift slowest, the front not at all.
+        // The far wood drifts slower than the firs; the big trees, whose crowns would cross the moon, and the front
+        // not at all.
         val drifts = art.layers.map { it.drift }
-        assertEquals(0, drifts.last())
-        drifts.dropLast(1).zipWithNext().forEach { (far, near) -> assertTrue(far > near && near > 0, "$drifts") }
+        assertTrue(drifts[FOREST_FAR] > drifts[FOREST_FIRS] && drifts[FOREST_FIRS] > 0, "$drifts")
+        assertEquals(listOf(0, 0), drifts.drop(FOREST_FIRS + 1), "$drifts")
+    }
+
+    @Test
+    fun `the forest's sun rays stay whole while the trees drift, the motes in them`() {
+        val art = forest(DaySky)
+        val sunlight = art.sunlight
+        assertTrue(sunlight.isNotEmpty())
+        // The sun's light is on no row of trees itself, drifting or not: the rays are their own and stay put.
+        art.layers.forEach { layer -> assertTrue(layer.picture.colors.none { it in sunlight }) }
+        val lit = { frame: BackdropFrame ->
+            val shown = art.compose(frame)
+            (0 until phone.height).sumOf { y -> (0 until phone.width).count { x -> shown[x, y] in sunlight } }
+        }
+        val still = lit(art.frame(0, BackdropMotion.Still))
+        assertTrue(still > 0)
+        // As the rows drift through them, every sunlit pixel in sight lies in its ray: none breaks into pieces.
+        minutes.step(SHAFT_EVERY).forEach { step ->
+            val frame = art.frame(step, BackdropMotion.Lively)
+            val shown = art.compose(frame)
+            for (y in 0 until phone.height) {
+                for (x in 0 until phone.width) {
+                    if (shown[x, y] in sunlight) assertTrue(art.inShaft(x, y), "at $step: $x, $y")
+                }
+            }
+            // As much light as at rest, give or take what the drifting firs bring in front of the brighter far wood.
+            assertTrue(lit(frame) > still / 2, "at $step: ${lit(frame)} of $still")
+            // The motes float in the rays, wherever the trees are.
+            art.motes(frame).forEach { mote -> assertTrue(art.inShaft(mote.x, mote.y), "at $step") }
+        }
+        listOf(PixelBuddyColors.Sky, NightSky).forEach { assertTrue(forest(it).sunlight.isEmpty(), "$it") }
+    }
+
+    @Test
+    fun `no crown ever crosses the forest's moon, and no drifting row reaches above its foot`() {
+        listOf(
+            phone,
+            BackdropArea(400, 300),
+            BackdropArea(297, 137),
+            BackdropArea(137, 97),
+            BackdropArea(90, 200),
+            BackdropArea(75, 80),
+            BackdropArea(48, 104),
+        ).forEach { area ->
+            val art = forest(NightSky, area)
+            val moon = art.moon(art.frame(0, BackdropMotion.Calm))!!
+            val middle = moon.y + moon.picture.height / 2
+            art.layers.forEach { layer ->
+                val picture = layer.picture
+                if (layer.drift > 0) {
+                    // A drifting row comes round the whole width, so at some shift its highest pixel is under the
+                    // moon's middle: it must stay below it, at the moon's foot behind the trees.
+                    val highest = layer.y + picture.pixels.indexOfFirst { it != 0 } / picture.width
+                    assertTrue(highest > middle, "$area: a drifting row reaches row $highest, over $middle")
+                } else {
+                    // A still one leaves the moon clear where it stands.
+                    for (y in 0 until moon.picture.height) {
+                        for (x in 0 until moon.picture.width) {
+                            if (moon.picture[x, y] == 0) continue
+                            val covered = picture[moon.x + x, moon.y + y - layer.y] != 0
+                            assertFalse(covered, "$area: a still row covers the moon at ${moon.x + x}, ${moon.y + y}")
+                        }
+                    }
+                }
+            }
+        }
     }
 
     @Test
@@ -2082,6 +2148,11 @@ class BackdropTest {
 
         /** The bottom part of the screen kept quiet, for the app list. */
         const val QUIET_PERCENT = 12
+
+        /** The forest's drifting rows: the far wood and the firs; every how many steps its rays are looked at. */
+        const val FOREST_FAR = 0
+        const val FOREST_FIRS = 1
+        const val SHAFT_EVERY = 61L
 
         /** How many times as many edges a drifting layer may have at its seam as between any two columns elsewhere. */
         const val SEAM_SLACK = 1.25f
