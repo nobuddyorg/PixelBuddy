@@ -161,8 +161,8 @@ jobs:
   # Cold startup with the committed baseline profile, the one releases ship (#167), against the system Settings app's
   # cold startup on the same emulator and .github/startup-budget-ratio (#15); frame timing against
   # .github/frame-budget.json (#55); memory against .github/memory-budget.json (#56); both also on a home with 300
-  # synthetic apps (#261). Then a fresh profile is generated for the artifact, to commit when the app changed
-  # (docs/RELEASING.md).
+  # synthetic apps (#261); startup and frames with a world over the sky (#303), reported only. Then a fresh profile
+  # is generated for the artifact, to commit when the app changed (docs/RELEASING.md).
   startup:
     name: Startup benchmark
     needs: build

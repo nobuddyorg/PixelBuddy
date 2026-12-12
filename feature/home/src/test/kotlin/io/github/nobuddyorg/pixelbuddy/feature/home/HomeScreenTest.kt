@@ -125,9 +125,11 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TemperatureUnit
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.data.world.FindKind
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropBuilds
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropScene
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropWorld
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.LocalBackdropBuilds
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSkyState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetAnimation
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetMood
@@ -303,8 +305,11 @@ class HomeScreenTest {
     ) = setContent {
         val view = LocalView.current
         SideEffect { composeView = view }
-        // The moving sky (#81) comes with the theme, like on the phone.
-        CompositionLocalProvider(LocalLayoutDirection provides (direction ?: LocalLayoutDirection.current)) {
+        // The moving sky (#81) comes with the theme, like on the phone; a world (#303) is built in the first frame.
+        CompositionLocalProvider(
+            LocalLayoutDirection provides (direction ?: LocalLayoutDirection.current),
+            LocalBackdropBuilds provides BackdropBuilds.Now,
+        ) {
             PixelBuddyTheme(PixelBuddyStyle(movingSky = movingSky, backdrop = backdrop, roundCorners = roundCorners)) {
                 HomeScreen(
                     home = HomeApps(favorites, apps, hidden),

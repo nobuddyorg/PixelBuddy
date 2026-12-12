@@ -137,6 +137,12 @@ internal abstract class WorldArt(
         motion: BackdropMotion,
     ): List<PlacedPicture>
 
+    /**
+     * Makes ahead what the frames with [motion] need, off the main thread, so no frame has to: for a world that makes
+     * its poses the first time they show. Its frames may be asked for from another thread afterwards.
+     */
+    open fun prepare(motion: BackdropMotion) {}
+
     fun frame(
         step: Long,
         motion: BackdropMotion,

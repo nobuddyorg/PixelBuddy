@@ -34,9 +34,9 @@ class Results:
         self.reference = root / "reference.txt"
 
 
-def startup(median):
-    return {"name": "coldStartup", "metrics": {"timeToInitialDisplayMs": {"median": median, "minimum": median - 20,
-                                                                           "maximum": median + 40}}}
+def startup(median, name="coldStartup"):
+    return {"name": name, "metrics": {"timeToInitialDisplayMs": {"median": median, "minimum": median - 20,
+                                                                    "maximum": median + 40}}}
 
 
 def frames(name, cpu_p90, overrun_p90=-4.0):
@@ -76,6 +76,13 @@ class StartupTest(CheckTest):
     def test_missing_result_fails(self):
         r = self.results([])
         self.assertFalse(check_startup.check(r.results, r.reference, 0.53)[0])
+
+    def test_the_start_with_a_world_is_only_reported(self):
+        r = self.results([startup(336), startup(800, "coldStartupWorld")])
+        ok, lines = check_startup.check(r.results, r.reference, 0.53)
+        self.assertTrue(ok)
+        self.assertIn("PixelBuddy cold startup with a world: median 800 ms, ratio 1.00", lines)
+        self.assertIn("ratio 0.42 of a 0.53 budget", lines[-1])
 
 
 class FramesTest(CheckTest):
@@ -128,8 +135,9 @@ class FramesTest(CheckTest):
     def test_the_repository_has_a_budget_for_every_test(self):
         budgets = json.loads((HERE.parent / ".github" / "frame-budget.json").read_text())
         self.assertEqual(set(check_frames.TESTS), set(budgets))
-        # The tests on 300 synthetic apps (#261) only report until two CI runs have measured them.
-        measured = [name for name in check_frames.TESTS if not name.endswith("ManyApps")]
+        # The tests on 300 synthetic apps (#261) and with a world (#303) only report until two CI runs have measured
+        # them.
+        measured = [name for name in check_frames.TESTS if not name.endswith(("ManyApps", "World"))]
         self.assertTrue(all(isinstance(budgets[name], (int, float)) for name in measured))
 
 

@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Reports frame timing of the home benchmarks and fails on a clear regression (#55).
 
-Each test in FrameBenchmark and MovingSkyBenchmark (#81) gives frameDurationCpuMs and frameOverrunMs percentiles.
+Each test in FrameBenchmark, MovingSkyBenchmark (#81) and WorldBenchmark (#303) gives frameDurationCpuMs and
+frameOverrunMs percentiles.
 The check uses the 90th percentile of the CPU time per frame, scaled by the runner's speed: divided by the Settings
 app's median cold start on the same emulator (in seconds), so a slow runner doesn't fail it.
 .github/frame-budget.json holds the limit per test, about twice the higher of the first two CI runs (emulator frame
 times are noisy: few frames, software rendering), so only a clear regression fails. Every test needs an entry there,
 null to only report it, and every entry a test (#172): a budget under a misspelt or renamed name would never apply.
-The tests named "ManyApps" (#261) run on a home with 300 synthetic apps; their budgets stay null until two CI runs
-have measured them, like the others were set.
+The tests named "ManyApps" (#261) run on a home with 300 synthetic apps, those named "World" with a world over the
+sky (#303); their budgets stay null until two CI runs have measured them, like the others were set.
 
 Usage: scripts/check-frames.py <directory with *-benchmarkData.json> <file from scripts/reference-startup.sh>
 """
@@ -21,7 +22,7 @@ import benchmarks
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TESTS = [
     "scrollAllApps", "dragRail", "typeSearch", "openAppMenu", "idleMovingSky", "dragRailMovingSky",
-    "scrollAllAppsManyApps", "dragRailManyApps", "typeSearchManyApps",
+    "scrollAllAppsManyApps", "dragRailManyApps", "typeSearchManyApps", "idleWorld",
 ]
 
 

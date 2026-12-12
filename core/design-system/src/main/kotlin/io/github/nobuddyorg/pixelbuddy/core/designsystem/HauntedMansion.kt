@@ -575,7 +575,8 @@ internal class HauntedMansion(
 
     /**
      * The far hills, the hill with the mansion and the front, as lightning lights them, weaker and stronger: only the
-     * pixels it changes, each picture with the row it starts on. Made the first time lightning strikes.
+     * pixels it changes, each picture with the row it starts on. Made ahead for a lively night, else the first time
+     * lightning strikes.
      */
     private val flashes: List<List<Pair<Int, Picture>>> by lazy {
         FLASH_GAINS.map { gain ->
@@ -802,6 +803,14 @@ internal class HauntedMansion(
         }
     private val ghostsLeft = ghostsRight.map { it.mirrored() }
     val ghostLooks: List<Picture> = ghostsRight + ghostsLeft
+
+    /** Lightning's pictures, made ahead for a lively night: they are many and big. */
+    override fun prepare(motion: BackdropMotion) {
+        if (motion == BackdropMotion.Lively && tones.night) {
+            flashes
+            bolts
+        }
+    }
 
     override fun moving(
         step: Long,

@@ -4,7 +4,9 @@ import android.content.ComponentName
 import android.content.Intent
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 
 /** The release app the benchmarks run against (no `.debug` suffix). */
@@ -78,3 +80,55 @@ internal fun MacrobenchmarkScope.useHome() {
     device.findObject(By.scrollable(true))?.fling(Direction.DOWN)
     device.pressBack()
 }
+
+private const val ANIMATOR_SCALE = "animator_duration_scale"
+
+/**
+ * Turns Android's animations on, which CI's emulators run without: the moving sky and the worlds stand still without
+ * them. Returns the scale before, for [restoreAnimations].
+ */
+internal fun UiDevice.animationsOn(): String =
+    executeShellCommand("settings get global $ANIMATOR_SCALE").trim().also {
+        executeShellCommand("settings put global $ANIMATOR_SCALE 1")
+    }
+
+/** Puts the animation scale back to [previous], from [animationsOn]. */
+internal fun UiDevice.restoreAnimations(previous: String) {
+    executeShellCommand("settings put global $ANIMATOR_SCALE ${previous.takeIf { it.toFloatOrNull() != null } ?: "1"}")
+}
+
+/** Swipe steps of about 5 ms each, standing still: a long press. */
+private const val LONG_PRESS_STEPS = 200
+
+/** Long enough for a settings page to open. */
+private const val PAGE_MS = 2_000L
+
+/**
+ * Changes a setting from home like a person would: a long press on empty space opens the settings, then their [page]
+ * and the option that [option] finds, scrolled to if need be; back to home afterwards.
+ */
+private fun UiDevice.chooseSetting(
+    page: String,
+    option: BySelector,
+) {
+    val x = displayWidth * 3 / 5
+    val y = displayHeight * 4 / 5
+    swipe(x, y, x, y, LONG_PRESS_STEPS)
+    checkNotNull(wait(Until.findObject(By.text(page)), TIMEOUT_MS)) { "the settings didn't open" }.click()
+    // The page opens with a short animation; then the option is on screen or further down.
+    val choice =
+        wait(Until.findObject(option), PAGE_MS)
+            ?: findObject(By.scrollable(true))?.scrollUntil(Direction.DOWN, Until.findObject(option))
+    checkNotNull(choice) { "no $option on the settings page $page" }.click()
+    waitForIdle()
+    // Back to the settings' first page, and home.
+    pressBack()
+    pressBack()
+    wait(Until.hasObject(By.textContains("SEARCH")), TIMEOUT_MS)
+}
+
+/** Sets the moving sky to [mode]; it lives with the pixel world (#101). */
+internal fun UiDevice.chooseMovingSky(mode: String) = chooseSetting("Pixel world", By.text(mode))
+
+/** Puts the world [name] over the sky (#303), or none with "None": its swatch on the sky's page. */
+internal fun UiDevice.chooseWorld(name: String) = chooseSetting("Sky & wallpaper", By.desc(name))
