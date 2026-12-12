@@ -75,8 +75,8 @@ as they are. It only replaces the look of the home screen and the app list, and 
   drawn in your icon style, or one of its icons picked for a single app.
 - **Your look:** accent colors, six sky gradients or a sky that follows the sun (night, dawn, day, dusk), dithering,
   CRT scanlines, clock, text and icon sizes. A retro world can lie over the sky, inspired by the levels of classic
-  games: a pirate island with a ship at anchor, or a crooked cartoon land where a tentacle peeks out; it is lit by the
-  sky and moves as the moving sky does. The sky can also become your wallpaper (home and lock screen). Less retro
+  games: a pirate island with a ship at anchor, a crooked cartoon land where a tentacle peeks out, rainy noir
+  rooftops under a neon sign or a haunted mansion on a hill; it is lit by the sky and moves as the moving sky does. The sky can also become your wallpaper (home and lock screen). Less retro
   if you like: one tap on "How retro?" (Retro, Mixed or Clean) sets it all, or choose each: the phone's font instead
   of the pixel font, a pixel, slim or analog clock, a smooth battery and weather instead of pixel art, and a picture
   of your own instead of the sky, as it is or made retro in big pixels and few colors, or the phone's own wallpaper
