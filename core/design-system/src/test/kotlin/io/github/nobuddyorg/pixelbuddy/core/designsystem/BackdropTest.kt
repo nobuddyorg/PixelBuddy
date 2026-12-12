@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import org.junit.Test
+import kotlin.math.abs
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -304,84 +305,86 @@ class BackdropTest {
         }
     }
 
-    /** The haunted mansion's wisps of fog: long, low pictures over the hill. */
-    private fun wisps(frame: BackdropFrame) =
-        frame.pictures.filter { it.after == HAUNTED_HILL && it.picture.height <= 3 && it.picture.width > 5 }
+    private fun haunted(
+        sky: List<Color> = PixelBuddyColors.Sky,
+        area: BackdropArea = phone,
+    ) = art(BackdropWorld.HauntedMansion, sky, area) as HauntedMansion
+
+    /** The haunted mansion's wisps of mist in [frame]. */
+    private fun HauntedMansion.wisps(frame: BackdropFrame) = frame.pictures.filter { it.picture in wispPictures }
+
+    /** The haunted mansion's ghost in [frame], if it is out. */
+    private fun HauntedMansion.ghost(frame: BackdropFrame) = frame.pictures.firstOrNull { it.picture in ghostLooks }
+
+    /** The haunted mansion's bats in [frame]. */
+    private fun HauntedMansion.bats(frame: BackdropFrame) = frame.pictures.filter { it.picture in batLooks }
+
+    /** The haunted mansion's candle window in [frame]. */
+    private fun HauntedMansion.window(frame: BackdropFrame) = frame.pictures.first { it.picture in windowLooks }
+
+    /** Whether lightning lights the haunted mansion in [frame]: a flash over its far hills. */
+    private fun flashing(frame: BackdropFrame) = frame.pictures.any { it.after == HAUNTED_FAR }
 
     @Test
-    fun `in the haunted mansion low wisps of fog drift over the slope while calm, not while still`() {
-        val art = art(BackdropWorld.HauntedMansion)
-        val still = wisps(art.frame(0, BackdropMotion.Still))
-        assertTrue(still.size >= 2, "${still.size}")
-        val places = minutes.flatMap { step -> wisps(art.frame(step, BackdropMotion.Calm)).map { it.x } }.toSet()
+    fun `in the haunted mansion thin wisps of mist drift over the slope while calm, not while still`() {
+        val art = haunted()
+        val still = art.wisps(art.frame(0, BackdropMotion.Still))
+        assertTrue(still.size >= 3, "${still.size}")
+        // Thin, broken streaks, of different lengths and at uneven heights.
+        still.forEach { wisp ->
+            assertTrue(wisp.picture.height <= 2, "${wisp.picture.height}")
+            val low = wisp.picture.height - 1
+            assertTrue((1 until wisp.picture.width - 1).any { wisp.picture[it, low] == 0 }, "no gaps")
+        }
+        assertTrue(still.map { it.picture.width }.toSet().size > 1)
+        assertTrue(
+            still
+                .map { it.y }
+                .sorted()
+                .zipWithNext { a, b -> b - a }
+                .toSet()
+                .size > 1,
+        )
+        val places = minutes.flatMap { step -> art.wisps(art.frame(step, BackdropMotion.Calm)).map { it.x } }.toSet()
         assertTrue(places.size > phone.width / 2, "${places.size}")
         // They drift slowly: a pixel at a time, never more.
         minutes.drop(1).forEach { step ->
-            val before = wisps(art.frame(step - 1, BackdropMotion.Calm)).map { it.x }
-            val now = wisps(art.frame(step, BackdropMotion.Calm)).map { it.x }
+            val before = art.wisps(art.frame(step - 1, BackdropMotion.Calm)).map { it.x }
+            val now = art.wisps(art.frame(step, BackdropMotion.Calm)).map { it.x }
             before.zip(now).forEach { (a, b) -> assertTrue(a - b in 0..1 || b - a > phone.width / 2, "at $step") }
         }
-        // Low: below the mansion's foot and above the quiet bottom.
+        // Low: above the quiet bottom.
         val quiet = phone.height - phone.height * QUIET_PERCENT / 100
         minutes.forEach { step ->
-            wisps(art.frame(step, BackdropMotion.Calm)).forEach { assertTrue(it.y + it.picture.height <= quiet) }
+            art.wisps(art.frame(step, BackdropMotion.Calm)).forEach { assertTrue(it.y + it.picture.height <= quiet) }
         }
         minutes.step(97).forEach { step ->
-            assertEquals(still.map { it.x }, wisps(art.frame(step, BackdropMotion.Still)).map { it.x })
+            assertEquals(still.map { it.x }, art.wisps(art.frame(step, BackdropMotion.Still)).map { it.x })
         }
     }
 
     @Test
     fun `in the haunted mansion the candle flickers while calm, not while still`() {
-        val art = art(BackdropWorld.HauntedMansion, NightSky)
-        val window = { step: Long, motion: BackdropMotion ->
-            art
-                .frame(step, motion)
-                .pictures
-                .first { it.after == HAUNTED_HILL }
-        }
-        val bright = window(0, BackdropMotion.Still)
-        val looks = minutes.map { window(it, BackdropMotion.Calm).picture }
+        val art = haunted(NightSky)
+        val bright = art.window(art.frame(0, BackdropMotion.Still))
+        val windows = minutes.map { art.window(art.frame(it, BackdropMotion.Calm)) }
+        val looks = windows.map { it.picture }
         assertTrue(looks.toSet().size >= 3, "${looks.toSet().size}")
         // Mostly bright, guttering now and then.
         assertTrue(
             looks.count { it === bright.picture } > minutes.count() / 3,
             "${looks.count { it === bright.picture }}",
         )
-        assertTrue(
-            minutes.all {
-                window(it, BackdropMotion.Calm).x == bright.x &&
-                    window(it, BackdropMotion.Calm).y == bright.y
-            },
-        )
-        assertTrue(minutes.all { window(it, BackdropMotion.Still).picture === bright.picture })
+        assertTrue(windows.all { it.x == bright.x && it.y == bright.y })
+        assertTrue(minutes.all { art.window(art.frame(it, BackdropMotion.Still)).picture === bright.picture })
     }
 
     @Test
     fun `in the haunted mansion bats, the ghost and lightning come only while lively`() {
-        val art = art(BackdropWorld.HauntedMansion, NightSky)
-        val bats = { motion: BackdropMotion ->
-            minutes.count { step ->
-                art
-                    .frame(
-                        step,
-                        motion,
-                    ).pictures
-                    .any { it.picture.width == BAT_WIDTH && it.picture.height == BAT_HEIGHT }
-            }
-        }
-        val ghosts = { motion: BackdropMotion ->
-            minutes.mapNotNull { step ->
-                art
-                    .frame(step, motion)
-                    .pictures
-                    .firstOrNull { it.picture.width == GHOST_WIDTH && it.picture.height == GHOST_HEIGHT }
-                    ?.x
-            }
-        }
-        val flashes = { motion: BackdropMotion ->
-            minutes.count { step -> art.frame(step, motion).pictures.any { it.after == HAUNTED_FAR } }
-        }
+        val art = haunted(NightSky)
+        val bats = { motion: BackdropMotion -> minutes.count { art.bats(art.frame(it, motion)).isNotEmpty() } }
+        val ghosts = { motion: BackdropMotion -> minutes.mapNotNull { art.ghost(art.frame(it, motion))?.x } }
+        val flashes = { motion: BackdropMotion -> minutes.count { flashing(art.frame(it, motion)) } }
         assertTrue(bats(BackdropMotion.Lively) > 0)
         assertTrue(ghosts(BackdropMotion.Lively).toSet().size > phone.width / 2)
         assertTrue(flashes(BackdropMotion.Lively) in 1 until minutes.count() / 50, "${flashes(BackdropMotion.Lively)}")
@@ -390,27 +393,74 @@ class BackdropTest {
             assertTrue(ghosts(motion).isEmpty(), "$motion")
             assertEquals(0, flashes(motion), "$motion")
         }
-        // No bats by day; the ghost still drifts by.
-        val day = art(BackdropWorld.HauntedMansion, DaySky)
-        assertTrue(
-            minutes.none { step ->
-                day.frame(step, BackdropMotion.Lively).pictures.any {
-                    it.picture.width == BAT_WIDTH && it.picture.height == BAT_HEIGHT
-                }
-            },
-        )
     }
 
     @Test
-    fun `the haunted mansion's lightning only makes things paler, and only for a moment`() {
-        val art = art(BackdropWorld.HauntedMansion, NightSky)
-        val flashing =
-            minutes.filter { step ->
-                art.frame(step, BackdropMotion.Lively).pictures.any {
-                    it.after ==
-                        HAUNTED_FAR
-                }
+    fun `by day nothing in the haunted mansion flashes or flickers, and no ghost or bats come out`() {
+        val art = haunted(DaySky)
+        val still = art.frame(0, BackdropMotion.Still).pictures
+        minutes.forEach { step ->
+            BackdropMotion.entries.forEach { motion ->
+                val frame = art.frame(step, motion)
+                assertFalse(flashing(frame), "$motion at $step")
+                assertTrue(frame.pictures.none { it.after == HAUNTED_FRONT }, "$motion at $step")
+                assertTrue(art.ghost(frame) == null && art.bats(frame).isEmpty(), "$motion at $step")
+                assertTrue(art.window(frame).picture === art.window(art.frame(0, BackdropMotion.Still)).picture)
+                assertEquals(still.size, frame.pictures.size, "$motion at $step")
             }
+        }
+    }
+
+    @Test
+    fun `the haunted mansion's bats flit each their own way, all over the sky above the roofs`() {
+        val art = haunted(NightSky)
+        val flights = minutes.map { art.bats(art.frame(it, BackdropMotion.Lively)) }.filter { it.size == BATS }
+        assertTrue(flights.isNotEmpty())
+        // Not in a line: their heights differ, and how far apart they are changes as they go.
+        assertTrue(flights.any { bats -> bats.map { it.y }.toSet().size == BATS })
+        assertTrue(flights.map { bats -> bats[1].x - bats[0].x }.toSet().size > BATS)
+        // They rise and dip over all their room, not skidding along its top or bottom.
+        val rows = minutes.flatMap { step -> art.bats(art.frame(step, BackdropMotion.Lively)).map { it.y } }
+        val lowest = rows.max()
+        val highest = rows.min()
+        assertTrue(lowest - highest > BATS * 2, "$highest to $lowest")
+        assertTrue(rows.count { it == lowest } < rows.size / 10, "${rows.count { it == lowest }} of ${rows.size}")
+        assertTrue(rows.count { it == highest } < rows.size / 10, "${rows.count { it == highest }} of ${rows.size}")
+        // Their wings flap through three looks; lit along their tops, they show against the night sky.
+        assertEquals(
+            3,
+            minutes
+                .flatMap { s ->
+                    art.bats(art.frame(s, BackdropMotion.Lively))
+                }.map { it.picture }
+                .toSet()
+                .size,
+        )
+        assertTrue(art.batLooks.all { it.colors.size == 2 })
+    }
+
+    @Test
+    fun `the haunted mansion's ghost leans the way it goes and trails a waving tail`() {
+        val art = haunted(NightSky)
+        val seen =
+            minutes.mapNotNull { step -> art.ghost(art.frame(step, BackdropMotion.Lively))?.let { step to it } }
+        assertTrue(seen.size > phone.width, "${seen.size}")
+        // Its tail waves: it takes several looks as it goes; going one way it is the other way round.
+        assertTrue(seen.map { it.second.picture }.toSet().size >= 3)
+        assertTrue(art.ghostLooks.size == art.ghostLooks.toSet().size)
+        // It moves on smoothly: never more than a pixel a step, bobbing a row at most.
+        seen.zipWithNext().forEach { (a, b) ->
+            if (b.first == a.first + 1) {
+                assertTrue(abs(b.second.x - a.second.x) <= 1, "at ${b.first}")
+                assertTrue(abs(b.second.y - a.second.y) <= 1, "at ${b.first}")
+            }
+        }
+    }
+
+    @Test
+    fun `the haunted mansion's lightning lights the mansion clearly, only for a moment, and a bolt only at night`() {
+        val art = haunted(NightSky)
+        val flashing = minutes.filter { flashing(art.frame(it, BackdropMotion.Lively)) }
         // A flash is a few steps: never a second in a row.
         var run = 1
         val longest =
@@ -420,17 +470,42 @@ class BackdropTest {
             }
         assertTrue(longest < STEPS_A_SECOND, "$longest")
         val step = flashing.first()
-        val dark = art.compose(art.frame(step - 1, BackdropMotion.Lively))
-        val lit = art.compose(art.frame(step, BackdropMotion.Lively))
+        val frame = art.frame(step, BackdropMotion.Lively)
+        // The same moment without the lightning: the flashes are as wide as the screen, the bolt over the far hills.
+        val unlit = frame.pictures.filter { it.after != HAUNTED_FAR && it.picture.width < phone.width }
+        val dark = art.compose(BackdropFrame(frame.shifts, unlit))
+        val lit = art.compose(frame)
         var paler = 0
+        var darker = 0
+        var gain = 0f
         dark.pixels.indices.forEach { i ->
             if (dark.pixels[i] != 0 && lit.pixels[i] != dark.pixels[i]) {
                 val before = Color(dark.pixels[i]).luminance()
                 val after = Color(lit.pixels[i]).luminance()
-                if (after > before) paler++
+                // At most as bright as text allows: what was so already stays about as bright.
+                if (after > before + EPSILON) {
+                    paler++
+                } else if (after < before - EPSILON) {
+                    darker++
+                }
+                gain += after - before
             }
         }
-        assertTrue(paler > phone.width * 10, "$paler")
+        assertEquals(0, darker)
+        assertTrue(paler > phone.width * 20, "$paler")
+        // Clearly: on average a good deal brighter, as bright as text allows at most.
+        assertTrue(gain / paler > 0.02f, "${gain / paler}")
+        // A bolt comes down behind the mansion now and then: on a dark night, not at dusk.
+        val bolt = { sky: List<Color> ->
+            val strikes = haunted(sky)
+            minutes.any { s ->
+                strikes.frame(s, BackdropMotion.Lively).pictures.any {
+                    it.after == HAUNTED_FAR && it.picture.width < phone.width
+                }
+            }
+        }
+        assertTrue(bolt(NightSky))
+        assertFalse(bolt(PixelBuddyColors.Sky))
     }
 
     @Test
@@ -442,8 +517,42 @@ class BackdropTest {
     }
 
     @Test
+    fun `the haunted mansion's drifting far hills come round the width without a seam`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
+            val art = haunted(NightSky, area)
+            val layer = art.layers.first { it.drift > 0 }.picture
+            val width = area.width
+            val shifted = { shift: Int ->
+                Picture(width, layer.height).also {
+                    it.draw(layer, shift, 0)
+                    if (shift != 0) it.draw(layer, shift - width, 0)
+                }
+            }
+            val start = shifted(0)
+            // Shifted by all but a column, the picture's right edge lies just left of its left edge, in sight.
+            val round = shifted(width - 1)
+            for (y in 0 until layer.height) {
+                assertEquals(start[width - 1, y], round[width - 2, y], "$area, row $y")
+                assertEquals(start[0, y], round[width - 1, y], "$area, row $y")
+            }
+            // The two columns either side of the seam differ no more than any two neighbours elsewhere do.
+            val differ = { picture: Picture, x: Int ->
+                (0 until picture.height).count {
+                    picture[x, it] !=
+                        picture[x + 1, it]
+                }
+            }
+            val elsewhere = (0 until width - 1).maxOf { differ(start, it) }
+            assertTrue(differ(round, width - 2) <= elsewhere, "$area: ${differ(round, width - 2)} > $elsewhere")
+            // And where it starts, its top comes on smoothly from where it ends.
+            val top = { x: Int -> (0 until layer.height).first { start[x, it] != 0 } }
+            assertTrue(abs(top(0) - top(width - 1)) <= 2, "$area: ${top(0)} and ${top(width - 1)}")
+        }
+    }
+
+    @Test
     fun `nothing moves in the haunted mansion's quiet bottom`() {
-        val art = art(BackdropWorld.HauntedMansion, NightSky)
+        val art = haunted(NightSky)
         val quiet = phone.height - phone.height * QUIET_PERCENT / 100
         val still = art.compose(art.frame(0, BackdropMotion.Still))
         minutes.forEach { step ->
@@ -455,17 +564,41 @@ class BackdropTest {
     }
 
     @Test
+    fun `the haunted mansion fits any size, all of it in the lower half, still and lively`() {
+        val widths = listOf(16, 30, 48, 60, 75, 89, 90, 137, 200, 297, 400)
+        val heights = listOf(35, 60, 65, 70, 75, 80, 85, 90, 97, 104, 137, 180, 200, 297, 300)
+        val firstRows = java.util.IdentityHashMap<Picture, Int>()
+        val firstRow = { picture: Picture ->
+            firstRows.getOrPut(picture) {
+                picture.pixels.indexOfFirst { it != 0 }.let { if (it < 0) picture.height else it / picture.width }
+            }
+        }
+        widths.forEach { width ->
+            heights.forEach { height ->
+                val area = BackdropArea(width, height)
+                run {
+                    val art = haunted(NightSky, area)
+                    val still = art.compose(art.frame(0, BackdropMotion.Still))
+                    val top = still.pixels.indexOfFirst { it != 0 } / width
+                    assertTrue(top > height / 2, "$area reaches row $top")
+                    for (step in 0L until SIZE_STEPS) {
+                        art.frame(step, BackdropMotion.Lively).pictures.forEach {
+                            val row = it.y + firstRow(it.picture)
+                            assertTrue(row > height / 2, "$area at $step: a picture reaches row $row")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun `the haunted mansion's candle is lit in the settings' swatches too`() {
         val candle = SkySprites.textSafe(Color(0xFFFFD27A)).toArgb()
         listOf(BackdropArea(16, 35), BackdropArea(48, 104), BackdropArea(400, 300)).forEach { area ->
-            val art = art(BackdropWorld.HauntedMansion, NightSky, area)
+            val art = haunted(NightSky, area)
             val still = art.compose(art.frame(0, BackdropMotion.Still))
             assertTrue(candle in still.colors, "$area")
-            val top =
-                minutes.step(7).minOf { step ->
-                    art.compose(art.frame(step, BackdropMotion.Lively)).pixels.indexOfFirst { it != 0 } / area.width
-                }
-            assertTrue(top > area.height / 2, "$area reaches row $top")
         }
     }
 
@@ -545,13 +678,10 @@ class BackdropTest {
         /** Enough steps to see a few strikes of lightning, a car pass each way and many puffs of smoke. */
         const val SIZE_STEPS = 2_400L
 
-        /** The haunted mansion's layers: the far hills and the hill with the mansion; its bats' and ghost's sizes. */
+        /** The haunted mansion's layers: the far hills, the hill with the mansion and the front; its bats. */
         const val HAUNTED_FAR = 0
-        const val HAUNTED_HILL = 1
-        const val BAT_WIDTH = 7
-        const val BAT_HEIGHT = 3
-        const val GHOST_WIDTH = 9
-        const val GHOST_HEIGHT = 10
+        const val HAUNTED_FRONT = 2
+        const val BATS = 3
         const val STEPS_A_SECOND = 8
 
         /** The bottom part of the screen kept quiet, for the app list. */
