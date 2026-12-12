@@ -271,5 +271,7 @@ internal object BackdropWorlds {
         when (world) {
             BackdropWorld.PirateIsland -> PirateIsland(area, tones)
             BackdropWorld.TentacleCartoon -> TentacleCartoon(area, tones)
+            BackdropWorld.NoirCity -> NoirCity(area, tones)
+            BackdropWorld.HauntedMansion -> HauntedMansion(area, tones)
         }
 }

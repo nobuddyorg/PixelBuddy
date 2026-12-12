@@ -110,11 +110,47 @@ class BackdropScreenshotTest {
         compose.onRoot().captureRoboImage("Backdrop_tentacle_cartoon_day.png")
     }
 
+    @Test
+    fun `noir city at dusk, still`() {
+        compose.setContent { World(BackdropScene(BackdropWorld.NoirCity)) }
+        compose.onRoot().captureRoboImage("Backdrop_noir_city.png")
+    }
+
+    @Test
+    fun `noir city at night, lively, with lightning and a car`() {
+        val step =
+            stepWith(BackdropWorld.NoirCity, BackdropMotion.Lively, NightSky) { frame ->
+                val bolt = frame.pictures.any { it.after == BackdropLayer.BEFORE_ALL }
+                // The car, besides the one lamp, on the street past the office.
+                val car =
+                    frame.pictures
+                        .filter { it.after == NOIR_STREET }
+                        .drop(1)
+                        .firstOrNull()
+                bolt && car != null && car.x in NOIR_CAR_FROM..NOIR_CAR_TO
+            }
+        compose.setContent {
+            World(BackdropScene(BackdropWorld.NoirCity, BackdropMotion.Lively), NightSky, step, scanlines = true)
+        }
+        compose.onRoot().captureRoboImage("Backdrop_noir_city_night.png")
+    }
+
+    @Test
+    fun `noir city by day`() {
+        compose.setContent { World(BackdropScene(BackdropWorld.NoirCity, BackdropMotion.Calm), DaySky, step = 3) }
+        compose.onRoot().captureRoboImage("Backdrop_noir_city_day.png")
+    }
+
     private companion object {
         const val TENTACLE = 32
 
         /** A tentacle curled right round leaves this many of its picture's top rows clear. */
         const val CURLED = 8
+
+        /** The noir city's street layer, and where its car is well in sight on this screen. */
+        const val NOIR_STREET = 1
+        const val NOIR_CAR_FROM = 50
+        const val NOIR_CAR_TO = 90
         val NightSky = listOf(Color(0xFF0B0E24), Color(0xFF1B2150), Color(0xFF2E3A7A), Color(0xFF4A5BA8))
         val DaySky = listOf(Color(0xFF14275C), Color(0xFF24508F), Color(0xFF3572A8), Color(0xFF4F8FBF))
     }

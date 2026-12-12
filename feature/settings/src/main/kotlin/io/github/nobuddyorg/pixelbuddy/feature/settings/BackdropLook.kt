@@ -15,6 +15,8 @@ val Backdrop.world: BackdropWorld?
             Backdrop.None -> null
             Backdrop.PirateIsland -> BackdropWorld.PirateIsland
             Backdrop.TentacleCartoon -> BackdropWorld.TentacleCartoon
+            Backdrop.NoirCity -> BackdropWorld.NoirCity
+            Backdrop.HauntedMansion -> BackdropWorld.HauntedMansion
         }
 
 /**

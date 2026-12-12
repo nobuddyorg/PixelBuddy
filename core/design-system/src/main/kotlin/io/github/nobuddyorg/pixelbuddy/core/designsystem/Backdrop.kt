@@ -37,6 +37,12 @@ enum class BackdropWorld {
 
     /** A crooked cartoon land in purple and green, where a tentacle peeks out now and then (#305). */
     TentacleCartoon,
+
+    /** Rooftops on a rainy night as in a detective adventure: an office window with blinds, a lamp, a neon sign (#306). */
+    NoirCity,
+
+    /** A mansion on a hill as in a horror adventure: bare trees, a crooked fence, gravestones and fog (#307). */
+    HauntedMansion,
 }
 
 /** How much moves in a world (#303): the moving sky's setting (#81) decides it, so one choice rules both. */
