@@ -339,6 +339,12 @@ enum class Backdrop {
 
     /** A sunken city as in an underwater level: pillars, arches, seaweed, light shafts, bubbles and fish (#311). */
     SunkenCity,
+
+    /** Dunes as in a desert level: a weathered pyramid, a sandstone relief, a big sun, heat haze and blowing sand (#312). */
+    Desert,
+
+    /** A road to the horizon as in a retro racer: a glowing grid, a striped sun, palms and mountains, tail lights (#313). */
+    SynthwaveHighway,
 }
 
 /** How often a sky that follows the sun changes a day. Stored in the settings: don't rename. */

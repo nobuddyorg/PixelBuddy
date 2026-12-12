@@ -331,6 +331,37 @@ class BackdropScreenshotTest {
         compose.onRoot().captureRoboImage("Backdrop_sunken_city_day.png")
     }
 
+    @Test
+    fun `desert at dusk, still`() {
+        compose.setContent { World(BackdropScene(BackdropWorld.Desert)) }
+        compose.onRoot().captureRoboImage("Backdrop_desert.png")
+    }
+
+    @Test
+    fun `desert at night, lively, with sand blowing off the crests`() {
+        val art =
+            BackdropWorlds.art(
+                BackdropWorld.Desert,
+                BackdropArea.of(274, 594),
+                BackdropTones(NightSky, dithering = true),
+            ) as Desert
+        // Several wisps of sand streaming off the near crests at once.
+        val step =
+            (0L until 100_000L).first { step ->
+                art.frame(step, BackdropMotion.Lively).pictures.count { it.picture in art.sandLooks } >= WISPS
+            }
+        compose.setContent {
+            World(BackdropScene(BackdropWorld.Desert, BackdropMotion.Lively), NightSky, step, scanlines = true)
+        }
+        compose.onRoot().captureRoboImage("Backdrop_desert_night.png")
+    }
+
+    @Test
+    fun `desert by day`() {
+        compose.setContent { World(BackdropScene(BackdropWorld.Desert, BackdropMotion.Calm), DaySky, step = 3) }
+        compose.onRoot().captureRoboImage("Backdrop_desert_day.png")
+    }
+
     private companion object {
         /** The tentacle cartoon's near hills, the tentacle comes up behind; how tall it is when it is well out. */
         const val TENTACLE_HILLS = 2
@@ -372,6 +403,9 @@ class BackdropScreenshotTest {
         const val SCHOOL_FROM = 40
         const val SCHOOL_TO = 60
         const val BUBBLES = 3
+
+        /** Enough wisps of sand in the air at once in the desert to see them blow. */
+        const val WISPS = 3
         val NightSky = listOf(Color(0xFF0B0E24), Color(0xFF1B2150), Color(0xFF2E3A7A), Color(0xFF4A5BA8))
         val DaySky = listOf(Color(0xFF14275C), Color(0xFF24508F), Color(0xFF3572A8), Color(0xFF4F8FBF))
     }

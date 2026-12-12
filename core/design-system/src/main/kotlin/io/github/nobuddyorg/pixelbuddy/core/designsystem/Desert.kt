@@ -1,0 +1,981 @@
+package io.github.nobuddyorg.pixelbuddy.core.designsystem
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import kotlin.math.PI
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/**
+ * The desert (#312): a sea of dunes under a wide sky. Far off on the horizon a group of three pyramids of different
+ * sizes, each with a lit face and a face in shadow, hazed and muted, standing on the far plain behind a low ridge of
+ * sand that hides their feet, a small camp with a fire at the foot of the nearest. In front of them the dunes recede
+ * in rows, each dune a sweeping crest with a sharp ridge line: its windward slope lit by the low sun on the left, its
+ * slip face in shadow, the edge between them curving down from the crest; the nearest dunes are big and rippled, the
+ * further rows lower and lost in the haze. The sand takes the hour's light: warm by day, orange and rose at dusk, cool
+ * silver-blue at night. Low over the horizon a big sun, half behind the far land: orange at dusk, pale by day, gone at
+ * night (the sky has its own moon). Our own drawing: no game's desert, no real monument.
+ *
+ * - Still: one picture.
+ * - Calm: the sun's glare breathes slowly; by day and at dusk the air over the horizon wavers with heat; the camp's
+ *   fire flickers at dusk and at night.
+ * - Lively: sand blows off the near dunes' crests in thin wisps, downwind to the right; the two middle rows of dunes
+ *   drift, the further one slower. The pyramids, their ridge and the near dunes stay put.
+ *
+ * Every picture is drawn once at construction; a frame only places them.
+ */
+internal class Desert(
+    area: BackdropArea,
+    private val tones: BackdropTones,
+) : WorldArt(area) {
+    private val width = area.width
+    private val height = area.height
+
+    // ---- Rows and sizes ----
+
+    /** The first row of the quiet bottom, plain sand for the app list. */
+    val quiet: Int = height - max(MIN_QUIET, (height * QUIET_SHARE).roundToInt())
+
+    /** The first row the world may use: just below the middle of the screen. */
+    private val top: Int = height / 2 + 1
+
+    /** The rows from [top] down to the quiet bottom. */
+    private val room: Int = max(1, quiet - top)
+
+    /** The scene keeps to [MAX_SCENE] columns in the middle of a wide screen; the dunes go on. */
+    private val sceneWide = min(width, MAX_SCENE)
+    private val sceneLeft = (width - sceneWide) / 2
+
+    /** The column [at] (0 to 1) across the scene. */
+    private fun across(at: Float): Int = sceneLeft + (at * sceneWide).roundToInt()
+
+    /** How big the sprites are drawn: 1 on a phone, smaller on a small screen. */
+    private val scale: Float = min(room / FULL_ROOM, sceneWide / FULL_WIDTH).coerceIn(MIN_SCALE, MAX_SCALE)
+
+    private fun sized(
+        value: Int,
+        least: Int = 1,
+    ): Int = max(least, (value * scale).roundToInt())
+
+    /** The smallest previews get two pyramids, the dunes and the fire only. */
+    private val tiny = sceneWide < TINY_WIDTH || room < TINY_ROOM
+
+    /** The far horizon: the far plain starts on it, the pyramids stand just behind it. */
+    val horizon: Int = top + max(2, (room * HORIZON_SHARE).roundToInt())
+
+    /** The foot of the low ridge of sand in front of the pyramids. */
+    private val ridgeBase = horizon + max(1, (room * RIDGE_SHARE).roundToInt())
+
+    /** The feet of the far row of dunes and of the middle row. */
+    private val backBase = max(ridgeBase + 2, horizon + (room * BACK_SHARE).roundToInt())
+    private val midBase = max(backBase + 2, horizon + (room * MID_SHARE).roundToInt())
+
+    /** The feet of the near dunes, the flat sand in front of them. */
+    val ground: Int = max(midBase + 1, quiet - max(1, (room * GROUND_SHARE).roundToInt()))
+
+    // ---- Colours ----
+
+    /** The light of the hour: the warm light of dusk or dawn; and the dark of night, with no sun. */
+    private val dusk = tones.warm && !tones.dark
+    private val sunUp = !tones.dark
+
+    /** Where the far scenery meets the sky, 0 to 1 down the screen. */
+    private val hazeAt = horizon.toFloat() / height
+
+    /** The hour's own tones of sand and stone: warm sand by day, orange and rose at dusk, silver-blue at night. */
+    private val hour: LongArray =
+        when {
+            tones.dark -> NIGHT_TONES
+            dusk -> DUSK_TONES
+            else -> DAY_TONES
+        }
+
+    /**
+     * What the distance hazes into: by day and at dusk the pale, sun-bleached sand of the far desert with only a little
+     * of the sky's colour at the horizon in it, so the distance grows paler and flatter, not blue; at night the sky's.
+     */
+    private val hazeColor: Color? =
+        if (!sunUp) {
+            null
+        } else {
+            val sky = Color(tones.glow(0xFF000000, hazeAt, 0f))
+            SkySprites.mix(Color(tones.scenery(BLEACHED)), sky, if (dusk) DUSK_HAZE_SKY else DAY_HAZE_SKY)
+        }
+
+    /**
+     * [argb] as the light makes it, darkened to [value] of that, hazed [haze] (0 near, 1 lost in it) into [hazeColor],
+     * its colour damped: what it has past [MUTE_FROM] saturation is mostly taken back towards grey, [keepShare] of it
+     * kept. The light is as bright as text allows, so the tones of one hue are told apart by [value].
+     */
+    private fun toned(
+        argb: Long,
+        haze: Float,
+        keepShare: Float,
+        value: Float = 1f,
+    ): Int {
+        val base = Color(tones.scenery(argb))
+        val lit = Color(base.red * value, base.green * value, base.blue * value)
+        val c =
+            when {
+                haze <= 0f -> lit.toArgb()
+                hazeColor == null -> tones.glow(lit.toArgb().toLong() and 0xFFFFFFFFL, hazeAt, 1 - haze)
+                else -> SkySprites.textSafe(SkySprites.mix(lit, hazeColor, haze)).toArgb()
+            }
+        val r = c shr 16 and 0xFF
+        val g = c shr 8 and 0xFF
+        val b = c and 0xFF
+        val high = maxOf(r, g, b)
+        val low = minOf(r, g, b)
+        val saturation = if (high == 0) 0f else (high - low).toFloat() / high
+        if (saturation <= MUTE_FROM) return c
+        val keep = (MUTE_FROM + (saturation - MUTE_FROM) * keepShare) / saturation
+        val grey = (r + g + b) / 3f
+        val damp = { v: Int -> (grey + (v - grey) * keep).roundToInt().coerceIn(0, 0xFF) }
+        return SkySprites.textSafe(Color(damp(r), damp(g), damp(b))).toArgb()
+    }
+
+    /**
+     * A row of dunes' tones: the bright rim of its crests and ridge lines, its windward slope in the low sun, its
+     * ripples, the darker sand of the troughs at its feet, its slip face in shadow, and the lighter shadow low on it.
+     */
+    private class Sand(
+        val rim: Int,
+        val lit: Int,
+        val ripple: Int,
+        val flat: Int,
+        val shade: Int,
+        val shadeLow: Int,
+    )
+
+    private fun sand(
+        haze: Float,
+        keepShare: Float,
+    ) = Sand(
+        toned(hour[LIGHT], haze, keepShare, RIM_VALUE),
+        toned(hour[LIGHT], haze, keepShare, LIT_VALUE),
+        toned(hour[LIGHT], haze, keepShare, RIPPLE_VALUE),
+        toned(hour[LIGHT], haze, keepShare, TROUGH_VALUE),
+        toned(hour[SHADOW], haze, keepShare, SHADE_VALUE),
+        toned(hour[SHADOW], haze, keepShare, SHADE_LOW_VALUE),
+    )
+
+    private val ridgeSand = sand(RIDGE_HAZE, FAR_KEEP)
+    private val backSand = sand(BACK_HAZE, FAR_KEEP)
+    private val midSand = sand(MID_HAZE, MID_KEEP)
+    private val nearSand = sand(0f, NEAR_KEEP)
+
+    /** The sand deep in the quiet bottom. */
+    private val sandDeep = toned(hour[DEEP], 0f, NEAR_KEEP)
+
+    /** The pyramids' stone, far off: the lit face, a course on it, the face in shadow. */
+    private val stoneLit = toned(hour[STONE_LIT], PYRAMID_HAZE, FAR_KEEP)
+    private val stoneCourse = toned(hour[STONE_COURSE], PYRAMID_HAZE, FAR_KEEP)
+    private val stoneShade = toned(hour[STONE_SHADE], PYRAMID_HAZE, FAR_KEEP)
+
+    /** The camp's tent, far off. */
+    private val tent = toned(TENT, RIDGE_HAZE, FAR_KEEP)
+
+    /** The camp's fire and its flame's tip; lit at dusk and at night. */
+    private val lamp = tones.lamp(LAMP, LAMP)
+    private val flame = tones.lamp(FLAME, FLAME)
+
+    /** The fire as it flickers, from dim to bright: the still one is the brightest. */
+    private val flickers = listOf(tones.lamp(LAMP_LOW, LAMP), tones.lamp(LAMP_MID, LAMP), lamp)
+
+    // ---- Noise ----
+
+    /** Smooth noise along [x], 0 to 1, from [cells] values round the width: it comes round without a seam. */
+    private fun loop(
+        x: Float,
+        cells: Int,
+        seed: Long,
+    ): Float {
+        val c = max(1, cells)
+        val pos = (x / width * c).mod(c.toFloat())
+        val i = pos.toInt().coerceIn(0, c - 1)
+        val f = pos - i
+        val a = hash(NOISE, seed, i.toLong()) / NOISE.toFloat()
+        val b = hash(NOISE, seed, ((i + 1) % c).toLong()) / NOISE.toFloat()
+        return a + (b - a) * f * f * (3 - 2 * f)
+    }
+
+    /** A number from 0 to 1 for [values]. */
+    private fun unit(vararg values: Long): Float = hash(NOISE, *values) / NOISE.toFloat()
+
+    // ---- The dunes ----
+
+    /**
+     * A dune: its crest at column [crest], [tall] rows over its foot on row [base]; its windward slope runs [wind]
+     * columns to the left, gentle and swelling, its slip face [lee] columns to the right, steep.
+     */
+    private class Dune(
+        val crest: Float,
+        val tall: Float,
+        val wind: Float,
+        val lee: Float,
+        val base: Int,
+    )
+
+    /** How high [dune] stands [dx] columns right of its crest, 0 to 1. */
+    private fun rise(
+        dune: Dune,
+        dx: Float,
+    ): Float =
+        when {
+            dx <= -dune.wind || dx >= dune.lee -> {
+                0f
+            }
+
+            dx <= 0f -> {
+                // Hollow at its foot, swelling up to the brink, and still rising there: the crest stays sharp.
+                val t = 1 + dx / dune.wind
+                val toe = t * t * (3 - 2 * t)
+                val swell = 1 - (1 - t) * (1 - t)
+                WIND_STRAIGHT * t + WIND_TOE * toe + (1 - WIND_STRAIGHT - WIND_TOE) * swell
+            }
+
+            else -> {
+                (1 - dx / dune.lee).pow(LEE_CURVE)
+            }
+        }
+
+    /**
+     * Where [dune]'s ridge line runs [f] of the way down it (0 at its crest's height, 1 at its foot), in columns right
+     * of its crest: from the crest it bows out a little over the windward slope, then sweeps down and away to the
+     * right, an S. Right of it the slip face lies in shadow.
+     */
+    private fun ridgeLine(
+        dune: Dune,
+        f: Float,
+    ): Float = dune.lee * SWEEP_LEE * f * f - dune.wind * SWEEP_WIND * sin(PI * f).toFloat() * (1 - f)
+
+    /**
+     * Draws [dune] into [out] over what is there, from its crest's line down to its foot: its windward slope lit with a
+     * bright rim along the crest and the ridge line, ripples on it where [rippled], its slip face in shadow, lighter
+     * low down, the two shadows blended by a dither where [blend]. Where [round], it comes round the width.
+     */
+    private fun drawDune(
+        out: Picture,
+        dune: Dune,
+        colors: Sand,
+        rippled: Boolean,
+        round: Boolean,
+        blend: Boolean,
+        seed: Long,
+    ) {
+        val from = floor(dune.crest - dune.wind).toInt()
+        val to = ceil(dune.crest + dune.lee).toInt()
+        for (column in from..to) {
+            val x = if (round) column.mod(width) else column
+            if (x !in 0 until width) continue
+            val dx = column + 0.5f - dune.crest
+            val rows = (dune.tall * rise(dune, dx)).roundToInt()
+            if (rows <= 0) continue
+            val crestTop = dune.base - rows
+            for (y in max(0, crestTop) until min(height, dune.base)) {
+                val d = y - crestTop
+                val f = ((y - dune.base + dune.tall) / dune.tall).coerceIn(0f, 1f)
+                val edge = ridgeLine(dune, f)
+                out[x, y] =
+                    when {
+                        dx > edge -> slipFace(colors, x, y, f, max(0f, dx) / dune.lee, blend)
+                        dx > edge - RIDGE_LIGHT -> colors.rim
+                        d == 0 -> colors.rim
+                        trough(f, x, y, blend) -> colors.flat
+                        rippled && ripple(x, d, seed) -> colors.ripple
+                        else -> colors.lit
+                    }
+            }
+        }
+    }
+
+    /**
+     * Whether a windward slope [f] (0 at the crest's height, 1 at the foot) down lies in the trough at its foot, out of
+     * the low sun: the lower part, blended into the lit slope by a dither where [blend] and the picture may be.
+     */
+    private fun trough(
+        f: Float,
+        x: Int,
+        y: Int,
+        blend: Boolean,
+    ): Boolean =
+        when {
+            f >= TROUGH_FROM + TROUGH_BLEND / 2 -> true
+            f < TROUGH_FROM - TROUGH_BLEND / 2 -> false
+            blend && tones.dithering -> (x + y) % 2 == 0
+            else -> f >= TROUGH_FROM
+        }
+
+    /**
+     * A slip face's shadow [f] (0 at the crest's height, 1 at the foot) down it, [out] (0 to 1) of the way from the
+     * crest to its end: darkest under the brink, lighter low down, where the sand round it lights it; the edge between
+     * curving up away from the crest, dithered where [blend] and the picture may be.
+     */
+    private fun slipFace(
+        colors: Sand,
+        x: Int,
+        y: Int,
+        f: Float,
+        out: Float,
+        blend: Boolean,
+    ): Int {
+        val edge = SHADE_LOW_FROM - SHADE_LOW_CURVE * out * out
+        return when {
+            f >= edge + SHADE_BLEND -> colors.shadeLow
+            f < edge -> colors.shade
+            blend && tones.dithering -> if ((x + y) % 2 == 0) colors.shadeLow else colors.shade
+            f >= edge + SHADE_BLEND / 2 -> colors.shadeLow
+            else -> colors.shade
+        }
+    }
+
+    /**
+     * A row of [count] dunes round the width, their feet on [base] or, every other one, a little further back: crests
+     * spread with a little jitter, heights between [least] and 1 of [tallest] but never over [ceiling], windward slopes
+     * as long as the room each has, slip faces short. The further back first, so the nearer ones overlap them.
+     */
+    private fun duneRow(
+        count: Int,
+        base: Int,
+        tallest: Float,
+        least: Float,
+        stagger: Float,
+        ceiling: Int,
+        seed: Long,
+    ): List<Dune> {
+        val n = max(1, count)
+        val gap = width.toFloat() / n
+        return List(n) { i ->
+            val k = i.toLong()
+            val crest = (i + CREST_FROM + unit(seed, k, 1) * CREST_JITTER) * gap
+            val back = if (i % 2 == 1) (stagger * (1 + unit(seed, k, 5)) / 2).roundToInt() else 0
+            val foot = max(ceiling + 1, base - back)
+            val tall = min(foot - ceiling.toFloat(), max(1f, tallest * (least + (1 - least) * unit(seed, k, 2))))
+            val wind = min(width * MAX_WIND_SHARE, gap * (WIND_FROM + WIND_SPREAD * unit(seed, k, 3)))
+            val lee = max(2f, min(wind * LEE_SHARE, tall * (LEE_TALL + LEE_TALL_SPREAD * unit(seed, k, 4))))
+            Dune(crest, tall, wind, lee, foot)
+        }.sortedBy { it.base }
+    }
+
+    /** Ripples on a slope: short wavy dashes that follow its line, [d] rows down from its top. */
+    private fun ripple(
+        x: Int,
+        d: Int,
+        seed: Long,
+    ): Boolean {
+        if (d < 2) return false
+        val wave = if (loop(x.toFloat(), max(1, width / RIPPLE_WAVE), seed) > 0.5f) 1 else 0
+        if ((d + wave) % RIPPLE_GAP != 0) return false
+        return hash(RIPPLE_DASH, x.toLong() / RIPPLE_RUN, d.toLong(), seed) != 0
+    }
+
+    /** Fills [out] with [color] from row [from] down. */
+    private fun plain(
+        out: Picture,
+        from: Int,
+        color: Int,
+    ) {
+        for (y in max(0, from) until height) for (x in 0 until width) out[x, y] = color
+    }
+
+    /** The first row of [out] in column [x] with anything in it. */
+    private fun topOf(
+        out: Picture,
+        x: Int,
+    ): Int = (0 until height).firstOrNull { out[x, it] != 0 } ?: height
+
+    /** [out] with nothing over [top]. */
+    private fun keepLow(out: Picture) {
+        for (y in 0 until min(top, height)) for (x in 0 until width) out[x, y] = 0
+    }
+
+    // ---- The pyramids, their ridge and the camp ----
+
+    /**
+     * A pyramid [tall] rows high: straight, even flanks a little steeper than a right angle, seen a little from the
+     * left, so its lit face on the left is the wider and the edge between its faces runs down right of its middle;
+     * faint courses on the lit face of a big one.
+     */
+    private fun pyramid(tall: Int): Picture {
+        val half = { r: Int -> floor((r + PYRAMID_APEX) * PYRAMID_SLOPE).toInt() }
+        val middle = half(tall - 1)
+        val out = Picture(middle * 2 + 1, tall)
+        for (r in 0 until tall) {
+            val edge = middle + floor(r * PYRAMID_LEAN).toInt()
+            for (x in middle - half(r)..middle + half(r)) {
+                val course =
+                    tall >= COURSED && r >= 2 && r % COURSE_EVERY == 0 &&
+                        hash(COURSE_GAPS, r.toLong(), x.toLong() / 2, 8) != 0
+                out[x, r] =
+                    when {
+                        x > edge -> stoneShade
+                        course -> stoneCourse
+                        else -> stoneLit
+                    }
+            }
+        }
+        return out
+    }
+
+    /** The pyramids from the furthest to the nearest: where across the scene, how tall, how far behind the horizon. */
+    private val group: List<Triple<Float, Int, Int>> =
+        if (tiny) {
+            listOf(Triple(BIG_AT, TINY_BIG, 1), Triple(SMALL_AT, TINY_SMALL, 1))
+        } else {
+            listOf(
+                Triple(MEDIUM_AT, sized(MEDIUM_TALL, 3), 1),
+                Triple(BIG_AT, sized(BIG_TALL, 4), 2),
+                Triple(SMALL_AT, sized(SMALL_TALL, 2), 2),
+            )
+        }.map { (at, tall, sink) -> Triple(at, max(1, min(tall, horizon + sink - top - 1)), sink) }
+
+    /** The pyramids, from the furthest to the nearest, and where each one's left column and top row lie. */
+    val pyramids: List<Picture> = group.map { (_, tall, _) -> pyramid(tall) }
+    val pyramidsAt: List<Pair<Int, Int>> =
+        group.mapIndexed { i, (at, _, sink) ->
+            val p = pyramids[i]
+            (across(at) - p.width / 2) to (horizon + sink - p.height)
+        }
+
+    /** The camp's fire: its column and the row of its embers, at the foot of the nearest pyramid. */
+    val campAt: Pair<Int, Int>
+
+    /**
+     * The far land, the whole height of the area: the far plain from the horizon, the pyramids standing on it, the low
+     * ridge of sand in front that hides their feet, and the camp on the ridge at the nearest pyramid's foot.
+     */
+    val farLand: Picture
+
+    init {
+        val out = Picture(width, height)
+        plain(out, horizon, ridgeSand.flat)
+        pyramids.forEachIndexed { i, p -> out.draw(p, pyramidsAt[i].first, pyramidsAt[i].second) }
+        // The ridge hides no more than the feet of the biggest pyramid.
+        val biggest = pyramids.maxOf { it.height }
+        val ridgeTall =
+            max(1f, min((ridgeBase - horizon) + max(1f, room * RIDGE_TALL), ridgeBase - horizon - 2 + biggest * FEET))
+        val ridgeRow =
+            duneRow(max(2, width / RIDGE_EVERY), ridgeBase, ridgeTall, RIDGE_LEAST, 0f, horizon - 2, FAR_SEED)
+        // A drift right in front of the biggest pyramid: it stands in the sand, not on it.
+        val drift =
+            Dune(
+                across(BIG_AT + DRIFT_AT).toFloat(),
+                ridgeTall,
+                sceneWide * DRIFT_WIND,
+                ridgeTall * DRIFT_LEE,
+                ridgeBase,
+            )
+        (ridgeRow + drift).forEach { drawDune(out, it, ridgeSand, false, true, false, FAR_SEED) }
+        // The camp, left of the nearest pyramid's foot: a tent and a fire on the sand.
+        val (nearestX, _) = pyramidsAt.last()
+        val fireX = (nearestX - CAMP_OFF).coerceIn(0, width - 1)
+        val fireY = topOf(out, fireX) - 1
+        campAt = fireX to fireY
+        if (!tiny) {
+            listOf(1, 2, 1).forEachIndexed { i, rows ->
+                val x = fireX - TENT_OFF + i
+                val foot = topOf(out, x)
+                for (k in 1..rows) out[x, foot - k] = tent
+            }
+        }
+        if (tones.night) {
+            out[fireX, fireY] = lamp
+            if (!tiny) out[fireX, fireY - 1] = flame
+        }
+        keepLow(out)
+        farLand = out
+    }
+
+    // ---- The far and middle dunes, which drift ----
+
+    /** The far row of dunes, the whole height of the area: low, hazy, never as high as the ridge's foot. */
+    val backLand: Picture =
+        Picture(width, height).also { out ->
+            val tallest = max(1f, min(room * BACK_TALL, (backBase - ridgeBase - 1).toFloat()))
+            val count = max(2, width / BACK_EVERY)
+            val dunes = duneRow(count, backBase, tallest, BACK_LEAST, tallest * STAGGER, ridgeBase, BACK_SEED)
+            plain(out, dunes.minOf { it.base }, backSand.flat)
+            dunes.forEach { drawDune(out, it, backSand, false, true, false, BACK_SEED) }
+            keepLow(out)
+        }
+
+    /** The middle row of dunes, the whole height of the area: bigger, overlapping the far row. */
+    val midLand: Picture =
+        Picture(width, height).also { out ->
+            val tallest = max(1f, room * MID_TALL)
+            val count = max(2, width / MID_EVERY)
+            val dunes = duneRow(count, midBase, tallest, MID_LEAST, tallest * STAGGER, horizon + 1, MID_SEED)
+            plain(out, dunes.minOf { it.base }, midSand.flat)
+            dunes.forEach { drawDune(out, it, midSand, false, true, false, MID_SEED) }
+            keepLow(out)
+        }
+
+    // ---- The near dunes ----
+
+    /** The two big near dunes, the second further back: their crests are where the sand blows off. */
+    private val nearDunes: List<Dune> =
+        run {
+            val tall = max(2f, room * NEAR_TALL)
+            val second = max(2f, room * NEAR_SECOND_TALL)
+            listOf(
+                Dune(
+                    across(NEAR_SECOND_AT).toFloat(),
+                    second,
+                    sceneWide * NEAR_SECOND_WIND,
+                    second * NEAR_LEE,
+                    ground - 1,
+                ),
+                Dune(across(NEAR_AT).toFloat(), tall, sceneWide * NEAR_WIND, tall * NEAR_LEE, ground),
+            )
+        }
+
+    /**
+     * The near sand, the whole height of the area: low dunes all across, the two big dunes rippled in front of them,
+     * flat sand at their feet, and the quiet bottom darkening down.
+     */
+    val nearLand: Picture
+
+    /** The near dunes' crests: where sand blows off them, a row over their top. */
+    val crests: List<Pair<Int, Int>>
+
+    init {
+        val out = Picture(width, height)
+        val flat =
+            IntArray(width) { x ->
+                ground - (loop(x.toFloat(), max(1, width / GROUND_WAVE), NEAR_SEED) * GROUND_SWELL).roundToInt()
+            }
+        for (x in 0 until width) for (y in flat[x] until height) out[x, y] = nearSand.flat
+        val low = max(1f, room * NEAR_LOW_TALL)
+        duneRow(max(2, width / NEAR_EVERY), ground, low, NEAR_LEAST, 0f, top, NEAR_SEED).forEach {
+            drawDune(out, it, nearSand, !tiny, true, true, NEAR_SEED)
+        }
+        nearDunes.forEach { drawDune(out, it, nearSand, !tiny, false, true, NEAR_SEED + 1) }
+        // Ripples on the flat sand, and the quiet bottom darkening down.
+        for (x in 0 until width) {
+            out.gradient(x, quiet, height, nearSand.flat, sandDeep, tones.dithering)
+            if (tiny) continue
+            for (y in ground + 1 until quiet) {
+                if (out[x, y] == nearSand.flat && ripple(x, y - ground + 1, NEAR_SEED + 2)) out[x, y] = nearSand.ripple
+            }
+        }
+        keepLow(out)
+        nearLand = out
+        crests =
+            nearDunes
+                .map { dune ->
+                    // The crest's last column at its top, the slip face just after it.
+                    val near = dune.crest.toInt()
+                    (near - 2..near + 2).filter { it in 0 until width }.minWith(
+                        compareBy<Int> { topOf(out, it) }.thenByDescending { it },
+                    )
+                }.filter { x -> x in CREST_MARGIN until width - CREST_MARGIN }
+                .map { x -> x to topOf(out, x) - 1 }
+                .filter { (_, y) -> y > top && y < quiet - 2 }
+    }
+
+    override val layers: List<BackdropLayer>
+
+    init {
+        val (farTop, far) = farLand.cropped()
+        val (backTop, back) = backLand.cropped()
+        val (midTop, mid) = midLand.cropped()
+        val (nearTop, near) = nearLand.cropped()
+        layers =
+            listOf(
+                BackdropLayer(farTop, far),
+                BackdropLayer(backTop, back, BACK_DRIFT),
+                BackdropLayer(midTop, mid, MID_DRIFT),
+                BackdropLayer(nearTop, near),
+            )
+    }
+
+    // ---- The sun ----
+
+    private val sunRadius = min(SUN_RADIUS, room * SUN_SHARE)
+    private val sunGlow = max(1f, sunRadius * GLOW_SHARE)
+    private val sunReach = ceil(sunRadius + sunGlow * (1 + GLARE_SWING)).toInt()
+    private val sunX = across(SUN_AT)
+    private val sunY = horizon - (sunRadius * SUN_HIGH).roundToInt()
+
+    /** How much of its own light the day's sun has over the sky's: under a grey sky a paler, greyer sun. */
+    private val daySunShare: Float =
+        run {
+            // The sky's own colour where the sun stands: none of the light mixed in.
+            val sky = tones.glow(SUN_DAY, sunY.toFloat() / height, 0f)
+            val high = maxOf(sky shr 16 and 0xFF, sky shr 8 and 0xFF, sky and 0xFF)
+            val low = minOf(sky shr 16 and 0xFF, sky shr 8 and 0xFF, sky and 0xFF)
+            val saturation = if (high == 0) 0f else (high - low).toFloat() / high
+            if (saturation < GREY_SKY) SUN_GREY_SHARE else SUN_DAY_SHARE
+        }
+
+    /** The sun's looks as its glare breathes, from the faintest to the strongest; none at night or when too small. */
+    val sunLooks: List<Picture> =
+        if (sunUp && sunRadius >= MIN_SUN && sunY - sunReach > top) List(GLARE_LOOKS) { sun(it) } else emptyList()
+
+    /** Where the sun's picture lies: its left column and top row. */
+    val sunAt: Pair<Int, Int> get() = (sunX - sunReach) to (sunY - sunReach)
+
+    /**
+     * The sun in its [look]: a flat disc as bright as text allows, its lower part redder at dusk, in a glow over the sky
+     * that reaches further and is a little stronger the stronger the look, dithered away into the sky further out.
+     */
+    private fun sun(look: Int): Picture {
+        val size = 2 * sunReach + 1
+        val out = Picture(size, size)
+        val share = (look - (GLARE_LOOKS - 1) / 2f) / ((GLARE_LOOKS - 1) / 2f)
+        val glow = sunGlow * (1 + GLARE_SWING * share)
+        val near = GLOW_NEAR * (1 + GLARE_STRENGTH * share)
+        val far = GLOW_FAR * (1 + GLARE_STRENGTH * share)
+        val discAt = sunY.toFloat() / height
+        val disc = if (dusk) tones.glow(SUN_DUSK, discAt, 1f) else tones.glow(SUN_DAY, discAt, daySunShare)
+        val discLow = if (dusk) tones.glow(SUN_DUSK_LOW, discAt, 1f) else disc
+        val light = if (dusk) SUN_DUSK_GLOW else SUN_DAY_GLOW
+        val glows = HashMap<Int, Int>()
+        for (y in 0 until size) {
+            val row = sunY - sunReach + y
+            for (x in 0 until size) {
+                val dx = x - sunReach.toFloat()
+                val dy = y - sunReach.toFloat()
+                val d = sqrt(dx * dx + dy * dy)
+                if (d <= sunRadius) {
+                    out[x, y] = if (dy > sunRadius * SUN_LOW_FROM) discLow else disc
+                } else if (d <= sunRadius + glow) {
+                    val close = (d - sunRadius) / glow < NEAR_GLOW
+                    // Further out, every other pixel of it: it fades into the sky.
+                    if (!close && tones.dithering && (x + y) % 2 == 1) continue
+                    val level = if (close) 1 else 0
+                    out[x, y] =
+                        glows.getOrPut(row * 2 + level) {
+                            tones.glow(light, row.toFloat() / height, if (close) near else far)
+                        }
+                }
+            }
+        }
+        return out
+    }
+
+    // ---- What moves ----
+
+    /** The rows the heat wavers in: just over the horizon, in the air behind the pyramids and the ridge. */
+    val shimmerRows: IntRange = (horizon - SHIMMER_ROWS)..(horizon - 1)
+
+    /**
+     * The heat's looks, by day and at dusk: thin streaks of the sky's light low over the horizon, as a mirage has them,
+     * wavering to and fro and breaking up a little from one look to the next. None at night.
+     */
+    val shimmerLooks: List<Picture> =
+        if (!sunUp || tiny) {
+            emptyList()
+        } else {
+            val color = tones.glow(SHIMMER, horizon.toFloat() / height, SHIMMER_SHARE)
+            val rows = shimmerRows.count()
+            val streaks = max(2, width / SHIMMER_EVERY)
+            List(SHIMMER_LOOKS) { look ->
+                Picture(width, rows).also { out ->
+                    repeat(streaks) { i ->
+                        val n = i.toLong()
+                        if (hash(SHIMMER_GAPS, n, look.toLong(), 23) == 0) return@repeat
+                        val phase = 2 * PI * look / SHIMMER_LOOKS + n
+                        val x0 = hash(width, n, 24) + (sin(phase) * SHIMMER_SWAY).roundToInt()
+                        val length = SHIMMER_LENGTH + hash(SHIMMER_LENGTH, n, 25) + (sin(phase * 2)).roundToInt()
+                        val row = hash(rows, n, 26)
+                        for (x in x0 until x0 + length) out[x.mod(width), row] = color
+                    }
+                }
+            }
+        }
+
+    /** The camp's fire as it flickers, from dim to bright; none by day. */
+    val campLooks: List<Picture> =
+        if (!tones.night) emptyList() else flickers.map { color -> Picture(1, 1).also { it.pixels.fill(color) } }
+
+    /** A wisp of blown sand as it streams off a crest: it lengthens, thins out and fades. */
+    val sandLooks: List<Picture> =
+        run {
+            val light = Color(tones.scenery(WISP_LIGHT))
+            val dust = { share: Float ->
+                SkySprites.textSafe(SkySprites.mix(Color(nearSand.rim), light, share)).toArgb()
+            }
+            val colors = mapOf('a' to dust(WISP_BRIGHT), 'b' to dust(WISP_FAINT))
+            listOf(
+                "a",
+                "ab",
+                "aab",
+                "aaab",
+                "aabbb",
+                "ab.abb",
+                "a.b.b.b",
+                "b.b..b",
+                "b..b",
+                "b",
+            ).map { picture(colors, it) }
+        }
+
+    override fun moving(
+        step: Long,
+        motion: BackdropMotion,
+    ): List<PlacedPicture> =
+        buildList {
+            val calm = motion != BackdropMotion.Still
+            val lively = motion == BackdropMotion.Lively
+            if (sunLooks.isNotEmpty()) {
+                val look = sunLooks[if (calm) glare(step) else GLARE_LOOKS / 2]
+                add(PlacedPicture(look, sunAt.first, sunAt.second, BackdropLayer.BEFORE_ALL))
+            }
+            if (calm && shimmerLooks.isNotEmpty()) {
+                val look = shimmerLooks[((step / SHIMMER_STEPS) % SHIMMER_LOOKS).toInt()]
+                add(PlacedPicture(look, 0, shimmerRows.first, BackdropLayer.BEFORE_ALL))
+            }
+            if (calm && campLooks.isNotEmpty()) {
+                add(PlacedPicture(campLooks[flicker(step)], campAt.first, campAt.second, FAR_LAYER))
+            }
+            if (lively) wisps(step)
+        }
+
+    /** The glare's look at [step]: it swells and fades slowly, a look at a time. */
+    private fun glare(step: Long): Int {
+        val wave = sin(2 * PI * step / GLARE_STEPS)
+        return ((wave + 1) / 2 * GLARE_LOOKS).toInt().coerceIn(0, GLARE_LOOKS - 1)
+    }
+
+    /** The fire at [step]: mostly bright, now and then dimmer for a moment. */
+    private fun flicker(step: Long): Int =
+        when (hash(FLICKER_ODDS, step / FLICKER_STEPS, 27)) {
+            0 -> 0
+            1, 2 -> 1
+            else -> flickers.size - 1
+        }
+
+    /** Sand blowing off the near crests, a few wisps at a time: each streams downwind, sinks a little and fades. */
+    private fun MutableList<PlacedPicture>.wisps(step: Long) {
+        if (crests.isEmpty()) return
+        repeat(WISPS) { i ->
+            val n = i.toLong()
+            val period = WISP_PERIOD + hash(WISP_PERIOD, n, 28)
+            val shifted = step + hash(period, n, 29)
+            val t = shifted % period
+            if (t >= WISP_LIFE) return@repeat
+            val (cx, cy) = crests[hash(crests.size, n, shifted / period, 30)]
+            val look = sandLooks[(t * sandLooks.size / WISP_LIFE).toInt()]
+            val along = (t / WISP_SLOW).toInt()
+            add(PlacedPicture(look, cx + 1 + along, cy + along / WISP_SINK, NEAR_LAYER))
+        }
+    }
+
+    private companion object {
+        const val QUIET_SHARE = 0.12f
+        const val MIN_QUIET = 3
+        const val NOISE = 1000
+
+        /** The scene's widest, and the room and width a phone has, at which the sprites are drawn full size. */
+        const val MAX_SCENE = 170
+        const val FULL_ROOM = 112f
+        const val FULL_WIDTH = 137f
+        const val MIN_SCALE = 0.3f
+        const val MAX_SCALE = 1.2f
+        const val TINY_WIDTH = 30
+        const val TINY_ROOM = 20
+
+        /** The rows, as shares of the room under the horizon: the ridge's foot, the far and middle rows', the ground. */
+        const val HORIZON_SHARE = 0.36f
+        const val RIDGE_SHARE = 0.035f
+        const val BACK_SHARE = 0.17f
+        const val MID_SHARE = 0.36f
+        const val GROUND_SHARE = 0.08f
+
+        /** The hour's hues: the sand in the light and in shadow, the stone's lit face, course and shadow, deep sand. */
+        const val LIGHT = 0
+        const val SHADOW = 1
+        const val STONE_LIT = 2
+        const val STONE_COURSE = 3
+        const val STONE_SHADE = 4
+        const val DEEP = 5
+        val DAY_TONES = longArrayOf(0xFFF0CC90, 0xFF9C7460, 0xFFE4C490, 0xFFCCAA7C, 0xFF8E6E60, 0xFFA88058)
+        val DUSK_TONES = longArrayOf(0xFFFFAC6C, 0xFF9C5068, 0xFFF4A474, 0xFFDC8C66, 0xFF8A4C66, 0xFFB06A50)
+        val NIGHT_TONES = longArrayOf(0xFFC4D0F0, 0xFF55608C, 0xFFB0BCDC, 0xFF9CA8CC, 0xFF505A84, 0xFF7A86AC)
+
+        /** How light each tone of the sand is, of its hue's: rim, lit slope, ripples, trough; shadow, lower shadow. */
+        const val RIM_VALUE = 1f
+        const val LIT_VALUE = 0.92f
+        const val RIPPLE_VALUE = 0.85f
+        const val TROUGH_VALUE = 0.8f
+        const val SHADE_VALUE = 0.78f
+        const val SHADE_LOW_VALUE = 0.95f
+
+        /** How far each row is lost in the haze, and how much colour each keeps. */
+        const val MUTE_FROM = 0.22f
+        const val FAR_KEEP = 0.3f
+        const val MID_KEEP = 0.45f
+        const val NEAR_KEEP = 0.6f
+        const val PYRAMID_HAZE = 0.5f
+        const val RIDGE_HAZE = 0.45f
+        const val BACK_HAZE = 0.36f
+        const val MID_HAZE = 0.2f
+
+        /** The pale, sun-bleached sand the distance hazes into, and how much of the sky's colour is in it. */
+        const val BLEACHED = 0xFFD8C4A0L
+        const val DAY_HAZE_SKY = 0.1f
+        const val DUSK_HAZE_SKY = 0.35f
+
+        /** The camp: its tent, its fire from dim to bright and its flame's tip. */
+        const val TENT = 0xFF5A4038L
+        const val LAMP = 0xFFFFE27AL
+        const val LAMP_MID = 0xFFF0C860L
+        const val LAMP_LOW = 0xFFD8A650L
+        const val FLAME = 0xFFF09040L
+
+        /** A dune's windward slope: its straight share, its hollow toe's, the rest a swell; its slip face's curve. */
+        const val WIND_STRAIGHT = 0.25f
+        const val WIND_TOE = 0.2f
+        const val LEE_CURVE = 2.2f
+
+        /** How a ridge line bows over the windward slope and sweeps out over the slip face; its lit edge's width. */
+        const val SWEEP_WIND = 0.12f
+        const val SWEEP_LEE = 0.3f
+        const val RIDGE_LIGHT = 1f
+
+        /** Where the lighter shadow starts down a slip face, higher further from the crest; how deep it is blended. */
+        const val SHADE_LOW_FROM = 0.6f
+        const val SHADE_LOW_CURVE = 0.3f
+        const val SHADE_BLEND = 0.12f
+
+        /** Where the trough starts down a windward slope, and how deep it is blended. */
+        const val TROUGH_FROM = 0.7f
+        const val TROUGH_BLEND = 0.12f
+
+        /** A row of dunes: crests spread with jitter, the windward slopes' and slip faces' lengths. */
+        const val CREST_FROM = 0.3f
+        const val CREST_JITTER = 0.4f
+        const val MAX_WIND_SHARE = 0.45f
+        const val WIND_FROM = 0.9f
+        const val WIND_SPREAD = 0.5f
+        const val LEE_SHARE = 0.5f
+        const val LEE_TALL = 2f
+        const val LEE_TALL_SPREAD = 0.8f
+        const val STAGGER = 0.45f
+
+        /** Ripples: rows apart, how their line waves, their dashes. */
+        const val RIPPLE_GAP = 3
+        const val RIPPLE_WAVE = 9
+        const val RIPPLE_RUN = 4
+        const val RIPPLE_DASH = 3
+
+        /** The pyramids: their flanks, the edge between their faces, their courses, and where each stands how tall. */
+        const val PYRAMID_SLOPE = 0.8f
+        const val PYRAMID_APEX = 0.6f
+        const val PYRAMID_LEAN = 0.3f
+        const val COURSED = 10
+        const val COURSE_EVERY = 3
+        const val COURSE_GAPS = 4
+        const val BIG_AT = 0.68f
+        const val BIG_TALL = 17
+        const val MEDIUM_AT = 0.83f
+        const val MEDIUM_TALL = 11
+        const val SMALL_AT = 0.55f
+        const val SMALL_TALL = 7
+        const val TINY_BIG = 3
+        const val TINY_SMALL = 2
+
+        /** The ridge in front of the pyramids, and the drift right in front of the biggest. */
+        const val RIDGE_EVERY = 28
+        const val RIDGE_TALL = 0.03f
+        const val RIDGE_LEAST = 0.45f
+        const val DRIFT_AT = 0.06f
+        const val DRIFT_WIND = 0.22f
+        const val DRIFT_LEE = 2.2f
+        const val FEET = 0.25f
+
+        /** The camp: how far left of the nearest pyramid its fire is, and its tent left of the fire. */
+        const val CAMP_OFF = 3
+        const val TENT_OFF = 4
+
+        /** The far and middle rows: how tall, how many, how they drift. */
+        const val BACK_TALL = 0.1f
+        const val BACK_EVERY = 34
+        const val BACK_LEAST = 0.4f
+        const val BACK_DRIFT = 28
+        const val MID_TALL = 0.15f
+        const val MID_EVERY = 44
+        const val MID_LEAST = 0.5f
+        const val MID_DRIFT = 14
+
+        /** The near dunes: the big one, the second one behind it, and the low ones all across. */
+        const val NEAR_TALL = 0.27f
+        const val NEAR_AT = 0.32f
+        const val NEAR_WIND = 0.4f
+        const val NEAR_LEE = 1.6f
+        const val NEAR_SECOND_TALL = 0.17f
+        const val NEAR_SECOND_AT = 0.82f
+        const val NEAR_SECOND_WIND = 0.3f
+        const val NEAR_LOW_TALL = 0.07f
+        const val NEAR_EVERY = 60
+        const val NEAR_LEAST = 0.5f
+        const val GROUND_WAVE = 20
+        const val GROUND_SWELL = 1.5f
+
+        const val FAR_SEED = 61L
+        const val BACK_SEED = 67L
+        const val MID_SEED = 73L
+        const val NEAR_SEED = 89L
+        const val CREST_MARGIN = 4
+
+        /** The sun: its size, where it stands, its colours and glow, its glare's looks and how slowly it breathes. */
+        const val SUN_RADIUS = 13f
+        const val SUN_SHARE = 0.11f
+        const val MIN_SUN = 3f
+        const val SUN_AT = 0.4f
+        const val SUN_HIGH = 0.45f
+        const val SUN_LOW_FROM = 0.25f
+        const val SUN_DUSK = 0xFFFF9C4CL
+        const val SUN_DUSK_LOW = 0xFFFF7044L
+        const val SUN_DUSK_GLOW = 0xFFFFA858L
+        const val SUN_DAY = 0xFFFFEAA8L
+        const val SUN_DAY_SHARE = 0.9f
+        const val SUN_GREY_SHARE = 0.55f
+        const val GREY_SKY = 0.25f
+        const val SUN_DAY_GLOW = 0xFFFFF0C0L
+        const val GLOW_SHARE = 0.4f
+        const val NEAR_GLOW = 0.45f
+        const val GLOW_NEAR = 0.4f
+        const val GLOW_FAR = 0.22f
+        const val GLARE_LOOKS = 5
+        const val GLARE_SWING = 0.3f
+        const val GLARE_STRENGTH = 0.25f
+        const val GLARE_STEPS = 240.0
+
+        /** The heat: its colour, rows, streaks, looks and how fast it wavers. */
+        const val SHIMMER = 0xFFFFF4E0L
+        const val SHIMMER_SHARE = 0.3f
+        const val SHIMMER_ROWS = 3
+        const val SHIMMER_EVERY = 9
+        const val SHIMMER_LOOKS = 6
+        const val SHIMMER_GAPS = 4
+        const val SHIMMER_SWAY = 1.5
+        const val SHIMMER_LENGTH = 3
+        const val SHIMMER_STEPS = 3
+
+        /** The fire's flicker. */
+        const val FLICKER_STEPS = 3
+        const val FLICKER_ODDS = 12
+
+        /** The wisps of sand: their colours, how many, how often, how long, how fast and how they sink. */
+        const val WISP_LIGHT = 0xFFF4E0BCL
+        const val WISP_BRIGHT = 0.5f
+        const val WISP_FAINT = 0.25f
+        const val WISPS = 4
+        const val WISP_PERIOD = 60
+        const val WISP_LIFE = 40
+        const val WISP_SLOW = 2
+        const val WISP_SINK = 6
+
+        /** The layers: the far land with the pyramids, the far row, the middle row, the near sand. */
+        const val FAR_LAYER = 0
+        const val NEAR_LAYER = 3
+    }
+}

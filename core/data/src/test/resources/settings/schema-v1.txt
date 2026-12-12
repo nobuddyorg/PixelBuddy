@@ -423,3 +423,5 @@ Backdrop.Forest
 Backdrop.Mine
 Backdrop.LavaCastle
 Backdrop.SunkenCity
+Backdrop.Desert
+Backdrop.SynthwaveHighway

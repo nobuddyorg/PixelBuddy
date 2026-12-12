@@ -1393,6 +1393,8 @@ private val Backdrop.label: Int
             Backdrop.Mine -> R.string.backdrop_mine
             Backdrop.LavaCastle -> R.string.backdrop_lava_castle
             Backdrop.SunkenCity -> R.string.backdrop_sunken_city
+            Backdrop.Desert -> R.string.backdrop_desert
+            Backdrop.SynthwaveHighway -> R.string.backdrop_synthwave_highway
         }
 
 /** The day's skies from night to night, as a preview of what following the sun looks like with these settings. */
