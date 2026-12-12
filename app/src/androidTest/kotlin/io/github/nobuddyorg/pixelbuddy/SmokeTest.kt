@@ -69,9 +69,9 @@ class SmokeTest {
         device.wait(Until.findObject(By.focused(true)), TIMEOUT_MS).text = "Sett"
         assertNotNull(device.wait(Until.findObject(By.desc("Settings")), TIMEOUT_MS), "no search result")
         // The keyboard and the results may still move: press where the result is once the screen is still, not
-        // where it was first found.
+        // where it was first found, and find it again if the search draws it anew.
         device.waitForIdle()
-        device.findObject(By.desc("Settings")).longClick()
+        assertTrue(device.longClickWhenShown(By.desc("Settings")), "the search doesn't show the Settings app")
         assertNotNull(device.wait(Until.findObject(By.textContains("App info")), TIMEOUT_MS), "the menu didn't open")
         device.pressBack()
         device.pressBack()

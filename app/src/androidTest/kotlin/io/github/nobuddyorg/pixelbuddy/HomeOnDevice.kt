@@ -8,6 +8,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -20,11 +21,19 @@ internal const val TIMEOUT_MS = 10_000L
  * changing, like the search narrowing as it is typed, may draw that row anew between finding and clicking it: then it is
  * found again, a few times at most.
  */
-internal fun UiDevice.clickWhenShown(selector: BySelector): Boolean {
+internal fun UiDevice.clickWhenShown(selector: BySelector): Boolean = whenShown(selector) { it.click() }
+
+/** Long-presses what [selector] finds once it shows, as [clickWhenShown] clicks it. */
+internal fun UiDevice.longClickWhenShown(selector: BySelector): Boolean = whenShown(selector) { it.longClick() }
+
+private fun UiDevice.whenShown(
+    selector: BySelector,
+    press: (UiObject2) -> Unit,
+): Boolean {
     repeat(STALE_TRIES) {
         val found = wait(Until.findObject(selector), TIMEOUT_MS) ?: return false
         try {
-            found.click()
+            press(found)
             return true
         } catch (_: StaleObjectException) {
             // Drawn anew: find it again.
