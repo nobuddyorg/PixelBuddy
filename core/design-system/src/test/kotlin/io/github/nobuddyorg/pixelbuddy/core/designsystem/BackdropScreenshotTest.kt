@@ -86,23 +86,23 @@ class BackdropScreenshotTest {
     }
 
     @Test
-    fun `tentacle cartoon at night, curled right over, with smoke`() {
+    fun `tentacle cartoon at night, bouncing up between the houses, with smoke`() {
         val art =
             BackdropWorlds.art(
                 BackdropWorld.TentacleCartoon,
                 BackdropArea.of(274, 594),
                 BackdropTones(NightSky, dithering = true),
             ) as TentacleCartoon
-        // Up out of the manhole, tall and curled right over, about as wide as it is tall, while the chimneys puff.
+        // Well up out of the knoll and curled over, while the chimneys puff.
         val step =
             (0L until 100_000L).first { step ->
                 val frame = art.frame(step, BackdropMotion.Lively)
                 val tentacle = frame.pictures.firstOrNull { it.picture in art.tentacleLooks }
                 tentacle != null &&
-                    tentacle.after == TENTACLE_FRONT &&
+                    tentacle.after == TENTACLE_HILLS &&
                     tentacle.picture.height >= TENTACLE_TALL &&
-                    tentacle.picture.width * 4 >= tentacle.picture.height * 3 &&
-                    frame.pictures.count { it.picture in art.smokeLooks } >= SMOKE_RINGS
+                    tentacle.picture.width * 2 >= tentacle.picture.height &&
+                    frame.pictures.count { it.picture in art.smokeLooks } >= SMOKE_PUFFS
             }
         compose.setContent {
             World(BackdropScene(BackdropWorld.TentacleCartoon, BackdropMotion.Lively), NightSky, step, scanlines = true)
@@ -256,12 +256,12 @@ class BackdropScreenshotTest {
     }
 
     private companion object {
-        /** The tentacle cartoon's square, with the manhole; how tall the tentacle is when it is well out of it. */
-        const val TENTACLE_FRONT = 2
-        const val TENTACLE_TALL = 40
+        /** The tentacle cartoon's near hills, the tentacle comes up behind; how tall it is when it is well out. */
+        const val TENTACLE_HILLS = 2
+        const val TENTACLE_TALL = 36
 
-        /** Enough smoke rings in the air to see them puff. */
-        const val SMOKE_RINGS = 4
+        /** Enough smoke puffs in the air to see them rise. */
+        const val SMOKE_PUFFS = 3
 
         /** The noir city's street layer, and where its car is well in sight on this screen. */
         const val NOIR_STREET = 1
