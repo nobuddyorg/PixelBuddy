@@ -3630,7 +3630,18 @@ class BackdropTest {
             BackdropMotion.entries.forEach { motion ->
                 val placed = minutes.step(SKY_EVERY).map { art.sun(art.frame(it, motion))!! }
                 assertEquals(1, placed.map { it.x to it.y }.toSet().size, "$sky, $motion")
-                assertTrue(placed.all { it.after == BackdropLayer.BEFORE_ALL && it.picture === sun }, "$sky, $motion")
+                assertTrue(placed.all { it.after == SYNTH_FAR && it.picture === sun }, "$sky, $motion")
+                // Its glow round it, behind the far ridge, right where it is.
+                val glows =
+                    minutes.step(SKY_EVERY).map { step ->
+                        art.frame(step, motion).pictures.single { it.picture in art.sunGlowLooks }
+                    }
+                assertTrue(
+                    glows.all {
+                        it.after == BackdropLayer.BEFORE_ALL && it.x == placed[0].x &&
+                            it.y == placed[0].y
+                    },
+                )
             }
             // Big: a good share of the width; a half disc, wider than tall.
             assertTrue(sun.width >= phone.width / SUN_WIDTH_SHARE, "$sky: ${sun.width}")
@@ -3809,28 +3820,80 @@ class BackdropTest {
     }
 
     @Test
-    fun `the highway's palms stand on the ground beside the road, smaller further off, in a few colours`() {
+    fun `the highway's far ridge never hides the sun, however it drifts`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137)).forEach { area ->
+            listOf(PixelBuddyColors.Sky, DaySky, MonoSky).forEach { sky ->
+                val art = highway(sky, area)
+                val sun = art.sunLooks.single()
+                val (sx, sy) = art.sunAt
+                // Every step of a whole round of the drift: each pixel of the disc and its bars shows, but where the
+                // near ridge or a palm stands in front of it.
+                val round = art.layers[SYNTH_FAR].drift.toLong() * area.width
+                (0L until round step art.layers[SYNTH_FAR].drift.toLong()).forEach { step ->
+                    val frame = art.frame(step, BackdropMotion.Lively)
+                    val shown = art.compose(frame)
+                    for (y in 0 until sun.height) {
+                        for (x in 0 until sun.width) {
+                            if (sun[x, y] == 0) continue
+                            val (wx, wy) = sx + x to sy + y
+                            val inFront = art.nearLand[wx, wy] != 0 || art.palmLand[wx, wy] != 0
+                            assertTrue(
+                                inFront || shown[wx, wy] == sun[x, y],
+                                "$area, $sky at $step: hidden at $wx, $wy",
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the highway's palms line the road, a few a side, smaller further off, full-crowned dark silhouettes`() {
         listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
             listOf(PixelBuddyColors.Sky, NightSky, DaySky).forEach { sky ->
                 val art = highway(sky, area)
-                assertTrue(art.palms.size >= MIN_PALMS, "$area: ${art.palms.size} palms")
-                // On both sides of the road.
-                assertTrue(art.palmFeet.any { it.first < art.vanish } && art.palmFeet.any { it.first > art.vanish })
+                // Two or three on either side of the road.
+                val sides = art.palmFeet.groupBy { it.first > art.vanish }
+                assertEquals(setOf(false, true), sides.keys, "$area")
+                sides.values.forEach { assertTrue(it.size in 2..MAX_PALMS_A_SIDE, "$area: ${it.size} a side") }
                 art.palms.forEachIndexed { i, palm ->
                     val (fx, fy) = art.palmFeet[i]
                     val (px, py) = art.palmsAt[i]
-                    // Its foot on the ground, its lowest pixel; off the road, over the quiet bottom.
+                    val d = fy - art.horizon
+                    // Its foot on the ground, its lowest pixel, over the quiet bottom.
                     assertTrue(fy in art.horizon + 1 until art.quiet, "$area, palm $i at $fy")
                     assertEquals(fy, py + palm.height - 1, "$area, palm $i")
                     assertTrue(palm[fx - px, palm.height - 1] != 0, "$area, palm $i: no foot")
                     assertTrue(art.nearLand[fx, fy + 1] != 0, "$area, palm $i floats")
-                    assertTrue(abs(fx - art.vanish) > art.roadHalf(fy - art.horizon) + 1, "$area, palm $i on the road")
-                    // A silhouette in two colours at most, all of a piece.
+                    // Just off the road's edge, as far out as the others for how far off it is: they line the road,
+                    // receding to the vanishing point.
+                    val off = abs(fx - art.vanish) - art.roadHalf(d)
+                    assertTrue(off in 1..max(2, d * ROADSIDE / 100), "$area, palm $i: $off off the road")
+                    val slope = abs(fx - art.vanish).toFloat() / d
+                    val (nx, ny) = art.palmFeet.last()
+                    val line = abs(nx - art.vanish).toFloat() / (ny - art.horizon)
+                    assertTrue(abs(slope - line) * d <= 1.5f, "$area, palm $i out of line: $slope, not $line")
+                    // One dark silhouette and a rim at most, all of a piece, darker than the sky behind its crown.
                     assertTrue(palm.colors.size <= 2, "$area, palm $i: ${palm.colors.size} colours")
                     assertTrue(connected(palm), "$area, palm $i is in pieces")
                     // Never too big: behind the list, under the sky.
                     assertTrue(palm.height <= (art.quiet - area.height / 2) / 2, "$area, palm $i: ${palm.height}")
                     assertTrue(py > area.height / 2, "$area, palm $i")
+                    if (palm.height < OUTLINED_PALM) return@forEachIndexed
+                    // A palm's outline: a slim trunk, at most two pixels at its foot, alone in the lower part (the
+                    // fronds droop but never reach the ground) and a full crown on top, much wider than the trunk.
+                    val rowWidth = { y: Int -> (0 until palm.width).count { palm[it, y] != 0 } }
+                    assertTrue(rowWidth(palm.height - 1) <= 2, "$area, palm $i: a trunk ${rowWidth(palm.height - 1)}")
+                    for (y in palm.height * 3 / 5 until palm.height) {
+                        assertTrue(rowWidth(y) <= 2, "$area, palm $i: something by the trunk at row $y")
+                    }
+                    val crown = (0 until palm.height / 3).maxOf(rowWidth)
+                    assertTrue(crown >= palm.height * CROWN_SHARE / 100, "$area, palm $i: a crown $crown wide")
+                    // Full, feathered fronds: the crown's rows are mostly filled, not a few thin lines.
+                    val crownRows = (0 until palm.height / 3)
+                    val filled = crownRows.sumOf(rowWidth)
+                    assertTrue(filled >= crownRows.count() * crown / 3, "$area, palm $i: a thin crown")
                 }
                 // The further off (the higher its foot), the smaller.
                 val byRow = art.palms.indices.sortedBy { art.palmFeet[it].second }
@@ -4243,7 +4306,12 @@ class BackdropTest {
         /** Its ridges' summits: how far either side nothing is higher, how many at least. */
         const val RIDGE_REACH = 2
         const val MIN_SUMMITS = 4
-        const val MIN_PALMS = 4
+
+        /** Its palms: how many a side at most, how far off the road (in hundredths of how far down), their outline. */
+        const val MAX_PALMS_A_SIDE = 3
+        const val ROADSIDE = 20
+        const val OUTLINED_PALM = 20
+        const val CROWN_SHARE = 60
 
         /** How muted it is, how many colours it has, how much of the ground its grid covers, its quiet bottom's colours. */
         const val SYNTH_SATURATION = 0.4

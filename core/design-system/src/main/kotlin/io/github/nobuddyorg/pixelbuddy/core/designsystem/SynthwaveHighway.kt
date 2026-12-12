@@ -17,8 +17,11 @@ import kotlin.math.sqrt
  * drive has it. The grid's lines run out from one vanishing point on the horizon, its rows closer and closer towards
  * it; the road is a darker band with glowing edges and dashes down its middle, to the same point. Low behind the
  * horizon a hazy ridge of mountains and a darker, nearer one with a thin glowing rim, both low in the middle where the
- * road meets the sky; behind them a big half sun, warm yellow at its top and magenta at its foot, its lower half cut
- * by gaps that widen downwards. Palm trees stand at the roadside, smaller and hazier the further off they are. The
+ * road meets the sky; between them a big half sun, setting behind the near ridge, warm yellow at its top and magenta
+ * at its foot, its lower half cut by gaps that widen downwards; the far ridge's haze lies behind it, so however that
+ * ridge drifts it never hides the sun. A few palms line the road on either side, just off its edge, receding to the
+ * vanishing point, smaller and hazier the further off they are: dark silhouettes, each a curved trunk and a full
+ * crown of feathered fronds. The
  * grid fades into the haze at the horizon and into the plain dark ground of the quiet bottom. The hour sets the light:
  * a glowing sun at dusk, a paler one under a day's sky, at night no sun (the sky has its own moon) and a dimmer grid.
  * Our own drawing: no game's road, car or art.
@@ -26,7 +29,7 @@ import kotlin.math.sqrt
  * - Still: one picture.
  * - Calm: the grid's rows and the road's dashes run slowly towards you, round and round without a seam.
  * - Lively: now and then a car's pair of tail lights passes along the road and recedes into the distance; the far
- *   ridge drifts. The sun, the near ridge, the ground and the palms stay put.
+ *   ridge drifts, behind the sun. The sun, the near ridge, the ground and the palms stay put.
  *
  * Every picture is drawn once at construction; a frame only places them.
  */
@@ -297,17 +300,55 @@ internal class SynthwaveHighway(
     // ---- The palms ----
 
     /**
-     * A palm [tall] rows high, leaning [lean] of its height away from the road ([side] -1 left of it, 1 right): a
-     * slender trunk curving up, thinning as it goes, and a crown of fronds that arch out and droop, thick at the crown
-     * and tapering, a ragged fringe of leaflets under them on a big palm. A silhouette in [body], its edges towards the light in [rim] on a big one. The picture,
-     * and where its foot is in it.
+     * One frond from [x], [y] out [way] (-1: left), [length] long: it sets off [rise] (radians) up from level and
+     * bends down by [bend] along its length, so it arches over and droops at its tip. Its spine tapers from [spine]
+     * wide; if [leafy], leaflets hang off its underside, every other one short, so its lower edge is toothed.
+     */
+    private fun frond(
+        canvas: Picture,
+        x: Float,
+        y: Float,
+        way: Int,
+        rise: Float,
+        bend: Float,
+        length: Float,
+        spine: Float,
+        leafy: Boolean,
+        body: Int,
+    ) {
+        val steps = max(FROND_STEPS, (length * 2).roundToInt())
+        var px = x
+        var py = y
+        for (i in 0..steps) {
+            val s = i.toFloat() / steps
+            val heading = rise - bend * s
+            if (i > 0) {
+                px += way * cos(heading) * length / steps
+                py -= sin(heading) * length / steps
+            }
+            val cx = px.roundToInt()
+            val cy = py.roundToInt()
+            val wide = max(1, (spine * (1 - s)).roundToInt())
+            for (j in 0 until wide) canvas[cx, cy + j] = body
+            if (!leafy || s < LEAF_FROM) continue
+            val leaf = (length * LEAF * sin(PI.toFloat() * min(1f, (s - LEAF_FROM) / (1 - LEAF_FROM)))).roundToInt()
+            val hang = if ((s * length).roundToInt() % 2 == 1) min(leaf, 1) else leaf
+            for (j in 1..hang) canvas[cx + way * ((j + 1) / 2), cy + wide - 1 + j] = body
+        }
+    }
+
+    /**
+     * A palm [tall] rows high, leaning [lean] of its height away from the road ([side] -1 left of it, 1 right): a slim
+     * trunk curving up, tapering, and on it a crown of eight fronds (four on a tiny far one, where more would blur), each a
+     * spine thick at the crown and tapering to its tip that arches out and droops, with short leaflets hanging off its
+     * underside on a near one, a saw-toothed feather; a small cluster of coconuts under the crown. One dark silhouette in [body].
+     * The picture, and where its foot is in it.
      */
     private fun palm(
         tall: Int,
         lean: Float,
         side: Int,
         body: Int,
-        rim: Int,
         seed: Long,
     ): Pair<Picture, Pair<Int, Int>> {
         val canvas = Picture(tall * 2 + PALM_MARGIN * 2, tall + PALM_MARGIN * 2)
@@ -324,42 +365,27 @@ internal class SynthwaveHighway(
         }
         val crownX = footX + leanBy
         val crownY = (footY - trunk).toFloat()
-        val thickest = tall * FROND_WIDE
-        val leafy = tall >= LEAFY_TALL
-        FRONDS.forEachIndexed { f, (angle, share, droop) ->
-            val jitter = (hash(JITTER * 2 + 1, seed, f.toLong()) - JITTER) * PI.toFloat() / HALF_TURN
-            val a = angle * PI.toFloat() / HALF_TURN + jitter
-            val length = tall * FROND * share
-            val steps = max(FROND_STEPS, (length * 2).roundToInt())
-            for (i in 0..steps) {
-                val s = i.toFloat() / steps
-                // Mirrored for a palm right of the road, so it leans out the same way.
-                val x = (crownX - side * cos(a) * length * s).roundToInt()
-                val y = (crownY - sin(a) * length * s + droop * length * s * s).roundToInt()
-                // Thick at the crown, tapering to a point; its leaflets a ragged fringe along its underside.
-                val wide = max(1, (thickest * (1 - s)).roundToInt())
-                val fringe = if (leafy && s > LEAF_FROM && (x + y) % 2 == 0) 1 else 0
-                for (j in 0 until wide + fringe) canvas[x, y + j] = body
+        val spine = max(1f, tall * SPINE_WIDE)
+        // The fronds, out to either side, the longest out where it leans: each rises from the crown, arches over and
+        // droops at its tip.
+        val fronds = if (tall >= FULL_CROWN) FRONDS else FRONDS.subList(1, FAR_FRONDS + 1)
+        var f = 0
+        for (way in listOf(side, -side)) {
+            val reach = if (way == side) 1f else INNER_FRONDS
+            for ((rise, bend, share) in fronds) {
+                val jitter = (hash(JITTER * 2 + 1, seed, (f++).toLong()) - JITTER) * PI.toFloat() / HALF_TURN
+                val up = rise * PI.toFloat() / HALF_TURN + jitter
+                val down = bend * PI.toFloat() / HALF_TURN
+                val length = tall * FROND * share * reach
+                frond(canvas, crownX, crownY, way, up, down, length, spine, tall >= LEAFY, body)
             }
         }
-        // The crown's heart, where the fronds meet.
-        val heart = max(0, (tall * HEART).roundToInt())
-        val heartX = crownX.roundToInt()
-        val heartY = crownY.roundToInt()
-        for (dy in -heart..heart) {
-            for (dx in -heart..heart) if (dx * dx + dy * dy <= heart * heart) canvas[heartX + dx, heartY + dy] = body
-        }
-        // The edges towards the light: the side facing the road and the sun, and the tops.
-        if (tall >= RIM_TALL) {
-            val shape = canvas.pixels.copyOf()
-            val at = { x: Int, y: Int ->
-                if (x in 0 until canvas.width && y in 0 until canvas.height) shape[y * canvas.width + x] else 0
-            }
-            for (y in 0 until canvas.height) {
-                for (x in 0 until canvas.width) {
-                    if (at(x, y) != 0 && (at(x - side, y) == 0 || at(x, y - 1) == 0)) canvas[x, y] = rim
-                }
-            }
+        // The coconuts, a small dark cluster just under the crown.
+        val nuts = max(0, (tall * NUTS).roundToInt())
+        val nutX = crownX.roundToInt()
+        val nutY = crownY.roundToInt() + nuts
+        for (dy in -nuts..nuts) {
+            for (dx in -nuts..nuts) if (dx * dx + dy * dy <= nuts * nuts) canvas[nutX + dx, nutY + dy] = body
         }
         // Cut down to what is drawn.
         var left = canvas.width
@@ -407,9 +433,10 @@ internal class SynthwaveHighway(
             spots.mapIndexed { i, (spot, d, tall) ->
                 val haze = PALM_HAZE * (1 - spot.depth)
                 val body = hazed(hour[PALM], haze)
-                val rim = lit(body, neon[RIM], glowShare * PALM_RIM)
-                val (picture, foot) = palm(tall, spot.lean, spot.side, body, rim, PALM_SEED + i)
-                val feet = (vanish + spot.side * out(spot.out, d)) to (horizon + d.roundToInt())
+                val (picture, foot) = palm(tall, spot.lean, spot.side, body, PALM_SEED + i)
+                // Just off the road's edge, even where it rounds to the road's own column.
+                val off = max(out(spot.out, d), roadHalf(d.roundToInt()) + 1)
+                val feet = (vanish + spot.side * off) to (horizon + d.roundToInt())
                 Triple(picture, feet, (feet.first - foot.first) to (feet.second - foot.second))
             }
         palms = drawn.map { it.first }
@@ -461,19 +488,23 @@ internal class SynthwaveHighway(
             }
         }
 
-    /** The sun's one look, by day and at dusk; none at night or where there is no room for it. */
-    val sunLooks: List<Picture> =
-        if (sunUp && sunRadius >= MIN_SUN && sunY - sunReach > top) listOf(sun()) else emptyList()
+    private val sunShows = sunUp && sunRadius >= MIN_SUN && sunY - sunReach > top
 
-    /** Where the sun's picture lies: its left column and top row. Its foot is the row over the horizon. */
+    /** The sun's disc, by day and at dusk; none at night or where there is no room for it. */
+    val sunLooks: List<Picture> = if (sunShows) listOf(sun(disc = true)) else emptyList()
+
+    /** The sun's glow round its disc over the sky, behind the far ridge; likewise. */
+    val sunGlowLooks: List<Picture> = if (sunShows) listOf(sun(disc = false)) else emptyList()
+
+    /** Where the sun's pictures lie: their left column and top row. Their foot is the row over the horizon. */
     val sunAt: Pair<Int, Int> get() = (vanish - sunReach) to (sunY - sunReach)
 
     /**
      * The sun: a half disc over the horizon, warm yellow at its top through orange to magenta at its foot, in bands
      * dithered into each other where the sky is; its lower half cut by [sunGaps]. Pale by day, the sky's colour mixed
-     * in. Round it a faint glow over the sky, a step every few rows, dithered away further out.
+     * in. Or, not the [disc], the faint glow round it over the sky, a step every few rows, dithered away further out.
      */
-    private fun sun(): Picture {
+    private fun sun(disc: Boolean): Picture {
         val size = 2 * sunReach + 1
         val first = sunY - sunReach
         val out = Picture(size, horizon - first)
@@ -490,10 +521,10 @@ internal class SynthwaveHighway(
                 val dy = row - sunY.toFloat()
                 val d = sqrt(dx * dx + dy * dy)
                 if (d <= sunRadius) {
-                    if (row in sunGaps) continue
+                    if (!disc || row in sunGaps) continue
                     val threshold = if (tones.dithering) (BAYER[row and 3][x and 3] + 0.5f) / BAYER_CELLS - 0.5f else 0f
                     out[x, y] = bands[Dither.bandIndex(t, threshold, bands.size)]
-                } else if (d <= sunRadius + sunGlow) {
+                } else if (!disc && d <= sunRadius + sunGlow) {
                     val close = (d - sunRadius) / sunGlow < NEAR_GLOW
                     if (!close && tones.dithering && (x + row) % 2 == 1) continue
                     val level = if (close) 1 else 0
@@ -573,7 +604,11 @@ internal class SynthwaveHighway(
     ): List<PlacedPicture> =
         buildList {
             val calm = motion != BackdropMotion.Still
-            sunLooks.firstOrNull()?.let { add(PlacedPicture(it, sunAt.first, sunAt.second, BackdropLayer.BEFORE_ALL)) }
+            // The glow behind the far ridge, the disc over it: however the ridge drifts, it never hides the sun.
+            sunGlowLooks.firstOrNull()?.let {
+                add(PlacedPicture(it, sunAt.first, sunAt.second, BackdropLayer.BEFORE_ALL))
+            }
+            sunLooks.firstOrNull()?.let { add(PlacedPicture(it, sunAt.first, sunAt.second, FAR_LAYER)) }
             val look = if (calm) ((step / LOOK_STEPS) % LOOKS).toInt() else 0
             add(PlacedPicture(groundLooks[look], 0, horizon, NEAR_LAYER))
             if (motion == BackdropMotion.Lively && !tiny) tailLights(step)
@@ -664,12 +699,11 @@ internal class SynthwaveHighway(
         const val NEAR_HAZE = 0.18f
         const val HORIZON_HAZE = 0.45f
         const val HAZE_SHARE = 0.06f
-        const val PALM_HAZE = 0.35f
+        const val PALM_HAZE = 0.5f
 
-        /** How much of the neon is on the far ridge's crest, the near one's rim and the palms' edges. */
+        /** How much of the neon is on the far ridge's crest and the near one's rim. */
         const val FAR_RIM = 0.4f
         const val NEAR_RIM = 1.2f
-        const val PALM_RIM = 0.6f
 
         /** The grid: the road's and a cell's slope out from the vanishing column, its rows, how it fades. */
         const val ROAD_SLOPE = 0.22f
@@ -741,47 +775,46 @@ internal class SynthwaveHighway(
         const val GAP_FROM = 1f
         const val GAP_TO = 2.6f
 
-        /** The palms: how tall for how far off, the smallest drawn, their trunks, fronds and leaflets. */
-        const val PALM_TALL = 0.7f
+        /** The palms: how tall for how far off, how far out, the smallest drawn, their trunks, fronds and leaflets. */
+        const val PALM_TALL = 0.9f
+        const val PALM_OUT = 0.34f
         const val MIN_PALM = 5
         const val PALM_MARGIN = 4
         const val PALM_SEED = 211L
-        const val TRUNK_SHARE = 0.8f
-        const val TRUNK_WIDE = 0.08f
-        const val TRUNK_TAPER = 0.45f
-        const val LEAFY_TALL = 20
-        const val LEAF_FROM = 0.25f
-        const val FROND_WIDE = 0.06f
-        const val HEART = 0.035f
-        const val RIM_TALL = 14
-        const val FROND = 0.5f
+        const val TRUNK_SHARE = 0.72f
+        const val TRUNK_WIDE = 0.04f
+        const val TRUNK_TAPER = 0.5f
+        const val SPINE_WIDE = 0.05f
+        const val LEAF = 0.14f
+        const val LEAF_FROM = 0.15f
+        const val INNER_FRONDS = 0.88f
+        const val FULL_CROWN = 12
+        const val FAR_FRONDS = 2
+        const val LEAFY = 22
+        const val NUTS = 0.04f
+        const val FROND = 0.55f
         const val FROND_STEPS = 4
-        const val JITTER = 6
+        const val JITTER = 5
         const val HALF_TURN = 180f
 
-        /** A left palm's fronds: their angle up from the road's side (degrees), their length's share, their droop. */
+        /** A palm's fronds to each side: how steeply they set off and how far they bend down (degrees), how long. */
         val FRONDS =
             listOf(
-                Triple(162f, 1f, 0.75f),
-                Triple(132f, 1.05f, 1f),
-                Triple(102f, 0.8f, 1f),
-                Triple(76f, 0.8f, 1f),
-                Triple(46f, 1f, 1f),
-                Triple(16f, 1f, 0.7f),
-                Triple(192f, 0.5f, 0.4f),
-                Triple(-12f, 0.45f, 0.4f),
+                Triple(85f, 70f, 0.55f),
+                Triple(55f, 110f, 1f),
+                Triple(20f, 90f, 0.9f),
+                Triple(-10f, 60f, 0.7f),
             )
 
-        /** The palms along the road, both sides, at uneven spacings. */
+        /** The palms along the road, three a side, just off its edge, at uneven spacings. */
         val PALMS =
             listOf(
-                PalmSpot(-1, 0.93f, 0.72f, 0.16f),
-                PalmSpot(-1, 0.52f, 0.66f, 0.2f),
-                PalmSpot(-1, 0.3f, 0.62f, 0.14f),
-                PalmSpot(-1, 0.18f, 0.6f, 0.18f),
-                PalmSpot(1, 0.74f, 0.7f, 0.18f),
-                PalmSpot(1, 0.41f, 0.64f, 0.15f),
-                PalmSpot(1, 0.24f, 0.6f, 0.2f),
+                PalmSpot(-1, 0.92f, PALM_OUT, 0.17f),
+                PalmSpot(-1, 0.42f, PALM_OUT, 0.2f),
+                PalmSpot(-1, 0.2f, PALM_OUT, 0.15f),
+                PalmSpot(1, 0.62f, PALM_OUT, 0.19f),
+                PalmSpot(1, 0.28f, PALM_OUT, 0.16f),
+                PalmSpot(1, 0.14f, PALM_OUT, 0.2f),
             )
 
         /** The car: how often, how far it comes into sight and how fast it recedes, its lane and width, its looks. */
@@ -803,6 +836,7 @@ internal class SynthwaveHighway(
         const val DIM = 2
 
         /** The layers: the far ridge, the near land with the road, the palms. */
+        const val FAR_LAYER = 0
         const val NEAR_LAYER = 1
     }
 }
