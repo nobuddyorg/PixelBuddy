@@ -124,7 +124,8 @@ fun Backdrop(
 /**
  * Draws a [WorldArt]'s frames, each of its pixels [BackdropArea.SCALE] sky pixels across and each sky pixel [block]
  * screen pixels. The layers are bitmaps made once in sky pixels, so the [scanline] darkens every other row of sky
- * pixels as [DitheredSky] does; the moving pictures once per picture and row parity.
+ * pixels as [DitheredSky] does; the moving pictures once per picture (and row parity, with scanlines), keeping only
+ * the [MAX_IMAGES] used last: a world with many poses doesn't hold a bitmap of each.
  */
 private class BackdropPainter(
     private val art: WorldArt,
@@ -132,7 +133,11 @@ private class BackdropPainter(
     private val scanline: Int?,
 ) {
     private val layers = art.layers.map { bitmap(it.picture, it.y) }
-    private val images = HashMap<Pair<Picture, Int>, ImageBitmap>()
+    private val images =
+        object : LinkedHashMap<Pair<Picture, Int>, ImageBitmap>(MAX_IMAGES, LOAD_FACTOR, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<Picture, Int>, ImageBitmap>?) =
+                size > MAX_IMAGES
+        }
 
     fun draw(
         scope: DrawScope,
@@ -154,7 +159,9 @@ private class BackdropPainter(
         after: Int,
     ) = frame.pictures.forEach { placed ->
         if (placed.after != after) return@forEach
-        val image = images.getOrPut(placed.picture to (placed.y and 1)) { bitmap(placed.picture, placed.y) }
+        // Without scanlines a picture looks the same on every row.
+        val parity = if (scanline != null) placed.y and 1 else 0
+        val image = images.getOrPut(placed.picture to parity) { bitmap(placed.picture, placed.y) }
         image(scope, image, placed.x, placed.y, placed.picture)
     }
 
@@ -187,6 +194,12 @@ private class BackdropPainter(
                 lined(picture[i % width / scale, row / scale], y * scale + row, scanline)
             }
         return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()
+    }
+
+    private companion object {
+        /** Enough for every moving picture of a frame or two, so a step never makes its bitmaps again. */
+        const val MAX_IMAGES = 96
+        const val LOAD_FACTOR = 0.75f
     }
 }
 
