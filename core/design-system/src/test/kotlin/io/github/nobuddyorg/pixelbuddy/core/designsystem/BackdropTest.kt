@@ -234,6 +234,23 @@ class BackdropTest {
     }
 
     @Test
+    fun `nothing on our own roof in the noir city stands in the street`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
+            val art = art(BackdropWorld.NoirCity, NightSky, area)
+            val front = art.layers[NOIR_FRONT]
+            val parapet = area.height - maxOf(3, Math.round(area.height * QUIET_PERCENT / 100f))
+            // Right of the office, whose wall stands at the left, the front layer is our parapet and nothing over it.
+            val office = (0 until area.width).first { x -> front.picture[x, parapet - 1 - front.y] == 0 }
+            // The office's cornice reaches a pixel past its wall.
+            for (x in office + 1 until area.width) {
+                for (y in 0 until front.picture.height) {
+                    if (front.picture[x, y] != 0) assertTrue(front.y + y >= parapet, "$area: at $x, ${front.y + y}")
+                }
+            }
+        }
+    }
+
+    @Test
     fun `the noir city fits any size, all of it in the lower half, still and lively`() {
         val widths = listOf(16, 30, 48, 60, 75, 89, 90, 137, 200, 297, 400)
         val heights = listOf(35, 60, 65, 70, 75, 80, 85, 90, 97, 104, 137, 180, 297, 300)
