@@ -1629,6 +1629,184 @@ class BackdropTest {
     }
 
     @Test
+    fun `the mine's rock is no wall, with no rows of ruled lines, and its crest is broken`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137)).forEach { area ->
+            skies.forEach { sky ->
+                val rock = mine(sky, area).rock
+                val tops = (0 until area.width).map { x -> (0 until area.height).first { rock[x, it] != 0 } }
+                val bottom = (0 until area.height).last { y -> (0 until area.width).any { rock[it, y] != 0 } }
+                // No ruled lines: no long run of pixels darker than those over and under them, as mortar or a
+                // stratum's edge drawn straight would be; nor a row mostly of the rock's darkest colour.
+                val darkest = rock.colors.minBy { Color(it).luminance() }
+                for (y in tops.min() + 1 until bottom) {
+                    var run = 0
+                    var longest = 0
+                    for (x in 0 until area.width) {
+                        val here = rock[x, y]
+                        val line =
+                            here != 0 && rock[x, y - 1] != 0 && rock[x, y + 1] != 0 &&
+                                Color(here).luminance() < Color(rock[x, y - 1]).luminance() &&
+                                Color(here).luminance() < Color(rock[x, y + 1]).luminance()
+                        run = if (line) run + 1 else 0
+                        longest = maxOf(longest, run)
+                    }
+                    assertTrue(longest <= MAX_ROCK_LINE, "$area, $sky: a line $longest long at row $y")
+                    val row = (0 until area.width).map { rock[it, y] }.filter { it != 0 }
+                    assertTrue(row.count { it == darkest } <= row.size * MAX_DARK_SHARE, "$area, $sky: row $y")
+                }
+                // The crest goes up and down: bumps and notches, no long level stretch, no regular steps.
+                val level =
+                    tops
+                        .zipWithNext()
+                        .fold(0 to 0) { (run, most), (a, b) ->
+                            if (a == b) (run + 1) to maxOf(most, run + 1) else 0 to most
+                        }.second
+                assertTrue(level < area.width / 10, "$area: level for $level columns")
+                val turns =
+                    tops.zipWithNext { a, b -> b - a }.filter { it != 0 }.zipWithNext().count { (a, b) ->
+                        a * b <
+                            0
+                    }
+                assertTrue(turns > area.width / 12, "$area: $turns")
+                // Under the sky, about two thirds of the way down the screen, with a saddle lower than its top.
+                val high = tops.sorted()[area.width / 10]
+                assertTrue(high in (area.height * CREST_FROM).toInt()..(area.height * CREST_TO).toInt(), "$area: $high")
+                assertTrue(tops.max() - high > (area.height - high) / 4, "$area: no saddle")
+            }
+        }
+    }
+
+    @Test
+    fun `the mine's mountains are ranges of uneven jagged summits, no pyramids`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137)).forEach { area ->
+            listOf(PixelBuddyColors.Sky, NightSky, DaySky).forEach { sky ->
+                val art = mine(sky, area)
+                art.layers.filter { it.drift > 0 }.forEachIndexed { i, layer ->
+                    val picture = layer.picture
+                    val width = area.width
+                    // The skyline round the width, higher up as a larger number.
+                    val skyline =
+                        (0 until width).map { x ->
+                            picture.height -
+                                (0 until picture.height).first { picture[x, it] != 0 }
+                        }
+                    val at = { x: Int -> skyline[x.mod(width)] }
+                    // Summits: the highest within a few columns either way, standing well over the land round them.
+                    val summits =
+                        (0 until width).filter { x ->
+                            (1..SUMMIT_REACH).all { at(x - it) < at(x) && at(x + it) <= at(x) } &&
+                                minOf(at(x - SUMMIT_REACH * 2), at(x + SUMMIT_REACH * 2)) < at(x) - 2
+                        }
+                    assertTrue(summits.size >= 2, "$area, $sky, range $i: ${summits.size} summits")
+                    assertTrue(summits.map(at).toSet().size >= 2, "$area, $sky, range $i: all as high")
+                    // Each flank its own: down to the left not as down to the right.
+                    summits.forEach { x ->
+                        val left = (1..FLANK).map { at(x) - at(x - it) }
+                        val right = (1..FLANK).map { at(x) - at(x + it) }
+                        assertTrue(left != right, "$area, $sky, range $i: a symmetric summit at $x")
+                    }
+                    val differ =
+                        summits.sumOf { x -> (1..FLANK).sumOf { abs((at(x) - at(x - it)) - (at(x) - at(x + it))) } }
+                    assertTrue(differ >= summits.size * FLANK / 2, "$area, $sky, range $i: $differ")
+                    // And no straight flanks: their steepness changes on the way down.
+                    summits.forEach { x ->
+                        val drops = (1..FLANK).map { at(x + it - 1) - at(x + it) }
+                        assertTrue(drops.toSet().size > 1, "$area, $sky, range $i: a ruled flank at $x")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the mine's far mountains are hazier and lighter than the near ones, with snow only up on their tops`() {
+        skies.forEach { sky ->
+            val art = mine(sky)
+            val light = { picture: Picture ->
+                picture.pixels
+                    .filter { it != 0 }
+                    .map { Color(it).luminance() }
+                    .average()
+            }
+            val far = light(art.layers[0].picture)
+            val near = light(art.layers[1].picture)
+            assertTrue(far > near, "$sky: $far, $near")
+        }
+        // Snow lies on the far tops and down their gullies, never as a cap over a whole range: on a moonlit night it
+        // is the brightest of them.
+        val picture = mine(NightSky).layers[0].picture
+        val snow = picture.colors.maxBy { Color(it).luminance() }
+        val snowy = (0 until picture.width).count { x -> (0 until picture.height).any { picture[x, it] == snow } }
+        assertTrue(snowy in 1 until picture.width / 3, "snow over $snowy columns")
+    }
+
+    @Test
+    fun `the mine's cart rolls into the tunnel behind the portal's post, never over it`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(48, 104)).forEach { area ->
+            listOf(PixelBuddyColors.Sky, NightSky).forEach { sky ->
+                val art = mine(sky, area)
+                val still = art.compose(art.frame(0, BackdropMotion.Still))
+                val parked = art.cart(art.frame(0, BackdropMotion.Still))!!
+                val rows = parked.y until parked.y + parked.picture.height
+                var behind = 0
+                (0L until CART_STEPS).forEach { step ->
+                    val frame = art.frame(step, BackdropMotion.Lively)
+                    val cart = art.cart(frame) ?: return@forEach
+                    if (cart.x + cart.picture.width <= art.jambColumns.first || cart.x > art.jambColumns.last) {
+                        return@forEach
+                    }
+                    behind++
+                    val shown = art.compose(frame)
+                    art.jambColumns.forEach { x ->
+                        rows.forEach { y -> assertEquals(still[x, y], shown[x, y], "$area, $sky at $step: $x, $y") }
+                    }
+                }
+                assertTrue(behind > 0, "$area, $sky")
+            }
+        }
+    }
+
+    @Test
+    fun `the mine lies back behind the list, muted and hazy, only its lights glowing`() {
+        val saturation = { argb: Int ->
+            val high = maxOf(argb shr 16 and 0xFF, argb shr 8 and 0xFF, argb and 0xFF)
+            val low = minOf(argb shr 16 and 0xFF, argb shr 8 and 0xFF, argb and 0xFF)
+            if (high == 0) 0f else (high - low).toFloat() / high
+        }
+        skies.forEach { sky ->
+            val art = mine(sky)
+            val scenery = art.layers.flatMap { layer -> layer.picture.pixels.filter { it != 0 } }
+            val all = scenery.map(saturation).average()
+            assertTrue(all < MINE_SATURATION, "$sky: $all")
+            val rock = art.rock.pixels.filter { it != 0 }
+            val muted = rock.map(saturation).average()
+            assertTrue(muted < ROCK_SATURATION, "$sky: the rock $muted")
+            // Soft: the rock's tones lie close together, and next to each other differ little: no busy pattern.
+            val lights = rock.map { Color(it).luminance().toDouble() }
+            val mean = lights.average()
+            val spread = kotlin.math.sqrt(lights.map { (it - mean) * (it - mean) }.average())
+            assertTrue(spread < ROCK_SPREAD, "$sky: $spread")
+            val picture = art.rock
+            val steps =
+                (0 until picture.height).flatMap { y ->
+                    (0 until picture.width - 1).mapNotNull { x ->
+                        if (picture[x, y] == 0 || picture[x + 1, y] == 0) {
+                            null
+                        } else {
+                            abs(Color(picture[x, y]).luminance() - Color(picture[x + 1, y]).luminance()).toDouble()
+                        }
+                    }
+                }
+            assertTrue(steps.average() < ROCK_BUSY, "$sky: ${steps.average()}")
+            // Nothing in the scenery is brighter than the lanterns' glass, at dusk and at night.
+            if (sky != DaySky && sky != MonoSky) {
+                val lantern = Color(MINE_LAMP_ARGB).luminance()
+                assertTrue(scenery.all { Color(it).luminance() <= lantern + EPSILON }, "$sky")
+            }
+        }
+    }
+
+    @Test
     fun `nothing in the mine's drifting peaks and ridge is dithered, so they come round without a seam`() {
         skies.forEach { sky ->
             val dithered = mine(sky, dithering = true)
@@ -1874,6 +2052,23 @@ class BackdropTest {
         const val MINE_LAMP = 0xFFFFCC66
         val MINE_LAMP_ARGB = SkySprites.textSafe(Color(MINE_LAMP)).toArgb()
         const val MIN_SPARK_RISE = 12
+
+        /** The longest ruled line the mine's rock may have; how much of a row its darkest colour may fill. */
+        const val MAX_ROCK_LINE = 12
+        const val MAX_DARK_SHARE = 0.3f
+
+        /** Where down the screen the mine's crest stands; how far a summit's flanks are compared. */
+        const val CREST_FROM = 0.58f
+        const val CREST_TO = 0.68f
+        const val SUMMIT_REACH = 3
+        const val FLANK = 6
+        const val CART_STEPS = 1_800L
+
+        /** How colourful the mine's scenery and its rock may be on average, and how far apart the rock's tones lie. */
+        const val MINE_SATURATION = 0.5
+        const val ROCK_SATURATION = 0.34
+        const val ROCK_SPREAD = 0.035
+        const val ROCK_BUSY = 0.006
         const val MINE_COMPOSE_EVERY = 97L
 
         /** The bottom part of the screen kept quiet, for the app list. */

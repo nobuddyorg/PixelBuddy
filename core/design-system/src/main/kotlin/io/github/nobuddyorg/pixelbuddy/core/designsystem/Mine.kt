@@ -15,9 +15,11 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * The mine (#309), as the cave levels of classic games have it, with a dwarven air: far off hazy peaks and a nearer
- * rocky ridge; in front a craggy rock face of tilted strata, broken into blocks and split by cracks, with a vein of
- * gold and a few gems in it and pines on its crags. A gate of dressed stone with a stepped top frames a timbered
+ * The mine (#309), as the cave levels of classic games have it, with a dwarven air: far off a hazy range of jagged
+ * mountains, snow on their highest tops and down their gullies, and a darker range nearer; in front a natural rock
+ * face, one mass lit from the upper left and falling into shadow, hazier up towards the sky, with a crest broken by
+ * notches and a saddle, a few broken strata, ledges, cracks, a vein of gold and a few gems in it, pines on its crags
+ * and boulders and scree at its foot. All of it muted, so it lies back behind the app list. A gate of dressed stone with a stepped top frames a timbered
  * portal with a burnt rune on a sign over it, its dark tunnel going deep into the rock; rails on sleepers run out of
  * it, and a mine cart heaped with ore and a glint of gems stands on them under a jib with a pulley and a bucket on a
  * rope. Lanterns hang from posts; a barrel with a pick leaning on it stands by the gate, and a small stone forge with
@@ -28,8 +30,8 @@ import kotlin.math.sqrt
  * - Still: one picture, the cart parked by the gate.
  * - Calm: the lanterns flicker softly and the forge's fire breathes, at dusk and at night only; sparks rise from the
  *   chimney, drift and fade (by day, when sparks would not show, puffs of smoke rise instead).
- * - Lively: more sparks; now and then the cart rolls back into the tunnel, comes out again and rolls on across, and
- *   later comes back to stand by the gate; the far peaks and the ridge drift.
+ * - Lively: more sparks; now and then the cart rolls back into the tunnel, in behind the portal's post, comes out
+ *   again and rolls on across, and later comes back to stand by the gate; the two ranges of mountains drift.
  *
  * Every picture is drawn once at construction; a frame only places them. Our own drawing: no game's or film's mine,
  * characters or art.
@@ -119,14 +121,8 @@ internal class Mine(
         haze: Float = NEAR,
     ): Int = tones.scenery(argb, haze)
 
-    private val outline = scenery(0xFF1A1418)
-    private val rockLit = moonlit(0xFF9E8E7E, 0xFF6A7898)
-    private val rockTop = moonlit(0xFF86786A, 0xFF2C3044)
-    private val rockLight = scenery(0xFF76695E)
-    private val rockBody = listOf(scenery(0xFF675A52), scenery(0xFF62564F))
-    private val rockLow = scenery(0xFF554A46)
-    private val rockShade = scenery(0xFF463C3C)
-    private val rockDark = scenery(0xFF2A2226)
+    private val outline = scenery(0xFF262024)
+    private val rockRim = moonlit(ROCK_RIM, 0xFF56607E)
     private val stone = scenery(0xFF7E766E)
     private val stoneLit = moonlit(0xFFA0968A, 0xFF7480A4)
     private val stoneTop = scenery(0xFF928A80)
@@ -171,12 +167,16 @@ internal class Mine(
     private val pine = scenery(0xFF2E4434)
     private val pineLit = moonlit(0xFF46603E, 0xFF3E4C66)
 
-    private val farPeak = scenery(0xFF5C5672, FAR)
-    private val farPeakLit = moonlit(0xFF706A88, 0xFF3E4668, FAR)
-    private val farSnow = moonlit(0xFF9C9AB4, 0xFF5E6890, FAR)
-    private val ridgeBody = scenery(0xFF4C4452, MIDDLE)
-    private val ridgeLit = moonlit(0xFF62586A, 0xFF3A4060, MIDDLE)
-    private val ridgeFir = scenery(0xFF2E3634, MIDDLE)
+    private val farLit = moonlit(0xFF8E8A9A, 0xFF4E5880, FAR_HAZE)
+    private val farHalf = moonlit(0xFF7E7A8C, 0xFF444C72, FAR_HAZE)
+    private val farShade = moonlit(0xFF6E6A7E, 0xFF3A4266, FAR_HAZE)
+    private val farFoot = moonlit(0xFF76727E, 0xFF40486A, FAR_HAZE + FOOT_HAZING)
+    private val farSnowLit = moonlit(0xFFC8C8D6, 0xFF7480A8, FAR_HAZE)
+    private val farSnowShade = moonlit(0xFFA2A4B8, 0xFF5A6690, FAR_HAZE)
+    private val nearLit = moonlit(0xFF686270, 0xFF3C4462, NEAR_HAZE)
+    private val nearHalf = moonlit(0xFF5A5664, 0xFF343B58, NEAR_HAZE)
+    private val nearShade = moonlit(0xFF4E4A58, 0xFF2C3250, NEAR_HAZE)
+    private val nearFoot = moonlit(0xFF56525C, 0xFF30364E, NEAR_HAZE + FOOT_HAZING)
 
     /** A lantern's glass from its brightest pixel to its dimmest; unlit by day. */
     private val lanternLight =
@@ -302,6 +302,50 @@ internal class Mine(
         return out
     }
 
+    // ---- Noise ----
+
+    /** Smooth noise along [x], 0 to 1, from [cells] values round the width: it comes round without a seam. */
+    private fun loop(
+        x: Float,
+        cells: Int,
+        seed: Long,
+    ): Float {
+        val c = max(1, cells)
+        val pos = (x / width * c).mod(c.toFloat())
+        val i = pos.toInt().coerceIn(0, c - 1)
+        val f = pos - i
+        val a = hash(NOISE, seed, i.toLong()) / NOISE.toFloat()
+        val b = hash(NOISE, seed, ((i + 1) % c).toLong()) / NOISE.toFloat()
+        return a + (b - a) * f * f * (3 - 2 * f)
+    }
+
+    /** Sharp-crested noise along [x], 0 to 1, round the width: its tops are peaks, each flank its own steepness. */
+    private fun ridged(
+        x: Float,
+        cells: Int,
+        seed: Long,
+    ): Float = 1f - abs(2 * loop(x, cells, seed) - 1)
+
+    /** Smooth noise over the rock at [x], [y], 0 to 1, from values [cw] × [ch] pixels apart. */
+    private fun field(
+        x: Float,
+        y: Float,
+        cw: Int,
+        ch: Int,
+        seed: Long,
+    ): Float {
+        val fx = x / cw + FIELD_OFFSET
+        val fy = y / ch + FIELD_OFFSET
+        val ix = fx.toInt()
+        val iy = fy.toInt()
+        val tx = (fx - ix).let { it * it * (3 - 2 * it) }
+        val ty = (fy - iy).let { it * it * (3 - 2 * it) }
+        val v = { a: Int, b: Int -> hash(NOISE, seed, a.toLong(), b.toLong()) / NOISE.toFloat() }
+        val upper = v(ix, iy) + (v(ix + 1, iy) - v(ix, iy)) * tx
+        val lower = v(ix, iy + 1) + (v(ix + 1, iy + 1) - v(ix, iy + 1)) * tx
+        return upper + (lower - upper) * ty
+    }
+
     // ---- The far layers ----
 
     /** [picture] into [out] with its top left at [x], [y], and again widths to the left and right: it comes round. */
@@ -315,279 +359,357 @@ internal class Mine(
         for (k in -WRAPS..WRAPS) out.draw(picture, at + k * width, y)
     }
 
+    /** The colours of a range of mountains: its lit, half-lit and shaded flanks, its snow, its hazy foot. */
+    private class Range(
+        val lit: Int,
+        val half: Int,
+        val shade: Int,
+        val foot: Int,
+        val snowLit: Int?,
+        val snowShade: Int?,
+    )
+
     /**
-     * A peak [tall] rows high and [half] wide each way: its slopes jagged, lit on its left and shaded on its right,
-     * snow on its top when it is tall enough.
+     * A range of mountains round the whole width, standing on [base] and [most] rows high at most: jagged summits of
+     * uneven heights with valleys between them, each flank its own steepness, shoulders and side ridges on them; lit
+     * from the left, so a shadow runs down from each summit and spur to the right. Snow, if [colors] has any, only on
+     * the highest tops and down the gullies under them.
      */
-    private fun peak(
-        tall: Int,
-        half: Int,
+    private fun range(
+        base: Int,
+        most: Int,
+        cells: Int,
         seed: Long,
-        snow: Int?,
+        cut: Float,
+        colors: Range,
     ): Picture {
-        val out = Picture(half * 2 + 1, tall)
-        val snowLine = tall / SNOW_SHARE
-        for (dx in -half..half) {
-            val slope = 1f - abs(dx).toFloat() / (half + 1)
-            val jag = if (abs(dx) > 1) hash(JAG, seed, (dx / 2).toLong()) - JAG / 2 else 0
-            val h = (tall * slope).roundToInt() + jag
-            for (y in max(0, tall - h) until tall) {
-                val fromTop = y - (tall - h)
-                out[dx + half, y] =
+        val out = Picture(width, height)
+        val broad =
+            FloatArray(width) { x ->
+                val at = x.toFloat()
+                RANGE_BIG * ridged(at, cells, seed) + RANGE_MID * ridged(at, cells * SHOULDERS, seed + 1) +
+                    RANGE_SMALL * ridged(at, cells * SPURS, seed + 4)
+            }
+        val rise =
+            FloatArray(width) { x ->
+                val all =
+                    broad[x] + RANGE_FINE * loop(x.toFloat(), cells * JAGS, seed + 2) +
+                        NICK * (loop(x.toFloat(), cells * NICKS, seed + 7) - 0.5f)
+                max(0f, all - cut) / (1 - cut)
+            }
+        val sky = IntArray(width) { x -> base - (most * rise[x]).roundToInt() }
+        // How the flank under column x faces the light: the land rising to the right faces it.
+        val slope = FloatArray(width) { x -> broad[(x + SLOPE_SPAN) % width] - broad[(x - SLOPE_SPAN).mod(width)] }
+        val snowLine = base - (most * SNOW_LINE).roundToInt()
+        val summit = base - (most * SUMMIT).roundToInt()
+        // Deep down the flanks the light and shade even out, in a ragged line.
+        val deep = { x: Int -> (most * FOOT_HAZE).roundToInt() + hash(FOOT_RAGGED, seed, x.toLong() / 2, 6) }
+        for (x in 0 until width) {
+            for (y in max(0, sky[x]) until floor) {
+                val d = y - sky[x]
+                // Below the crest a column takes the light of one up to its left: each summit's and each spur's
+                // shadow leans down to the right, how far by how steep the land is there.
+                val lean = (d * (SPUR_LEAN + SPUR_SWAY * loop(x.toFloat(), cells * SPURS, seed + 5))).toInt()
+                val s = slope[(x - lean).mod(width)]
+                val gully = loop(x + d * GULLY_LEAN, cells * GULLIES, seed + 3) > GULLY
+                val snowy =
+                    colors.snowLit != null &&
+                        y < snowLine &&
+                        ((d < 2 && sky[x] < summit) || (d >= 2 && gully && y < snowLine - hash(4, seed, x.toLong())))
+                out[x, y] =
                     when {
-                        snow != null && y < snowLine && fromTop < SNOW_DEPTH + hash(2, seed, dx.toLong(), 1) -> snow
-                        dx <= 0 -> farPeakLit
-                        else -> farPeak
+                        snowy && s > 0 -> colors.snowLit
+                        snowy -> colors.snowShade!!
+                        d > deep(x) -> colors.foot
+                        s > HALF_LIT -> colors.lit
+                        s > -HALF_LIT -> colors.half
+                        else -> colors.shade
                     }
             }
         }
         return out
     }
 
-    /** The far peaks' foot. */
+    /** The far mountains' foot. */
     private val peaksBase = floor - (room * PEAKS_BASE).roundToInt()
 
-    /** Far off, hazy peaks over the whole width, all coming round it, so they drift without a seam. */
-    private fun peaks(): Picture {
-        val out = Picture(width, height)
-        for (y in peaksBase until floor) for (x in 0 until width) out[x, y] = farPeak
-        if (tiny) return out
-        val gap = if (big) PEAK_GAP else SMALL_PEAK_GAP
-        val count = max(1, width / gap)
-        val most = peaksBase - top
-        repeat(count) { i ->
-            val n = i.toLong()
-            val tall = max(2, (most * (PEAK_LOW + hash(PEAK_SPREAD, n, 1) / PERCENT)).roundToInt())
-            val half = max(3, (tall * PEAK_WIDE).roundToInt() + hash(3, n, 2))
-            val p = peak(tall, half, n, if (tall > most * SNOWY) farSnow else null)
-            val x = i * width / count + hash(max(1, gap / 3), n, 3)
-            wrapped(out, p, x - half, peaksBase - p.height + 1)
-        }
-        return out
-    }
+    /** Far off, hazy mountains over the whole width, coming round it, so they drift without a seam. */
+    private fun peaks(): Picture =
+        range(
+            peaksBase,
+            ((peaksBase - top) * FAR_TALL).roundToInt(),
+            max(1, width / FAR_CELL),
+            FAR_SEED,
+            FAR_CUT,
+            Range(farLit, farHalf, farShade, farFoot, farSnowLit, farSnowShade),
+        )
 
-    /** A nearer rocky ridge, lower, rolling round the width in whole waves, a few firs on it. */
+    /** A nearer, darker range, lower, in front of the far one. */
     private fun ridge(): Picture {
-        val out = Picture(width, height)
-        val baseRow = floor - (room * RIDGE_BASE).roundToInt()
-        val waves = max(1, width / RIDGE_PERIOD)
-        val swell = if (big) RIDGE_SWELL else SMALL_RIDGE_SWELL
-        val crestOf =
-            IntArray(width) { x ->
-                val a = 2 * PI * x * waves / width
-                baseRow - swell - (sin(a) * swell + sin(3 * a + 1) * swell / 3).roundToInt()
-            }
-        for (x in 0 until width) {
-            for (y in crestOf[x] until floor) out[x, y] = ridgeBody
-            out[x, crestOf[x]] = ridgeLit
-        }
-        if (!tiny) {
-            val count = max(1, width / FIR_GAP)
-            repeat(count) { i ->
-                val n = i.toLong()
-                val x = i * width / count + hash(FIR_GAP / 2, n, 1)
-                val tall = (if (big) FIR_TALL else SMALL_FIR_TALL) + hash(FIR_SPREAD, n, 2)
-                val half = tall / 3
-                val fir = Picture(half * 2 + 1, tall)
-                for (y in 0 until tall) {
-                    val reach = (y + 1) * half / tall + if (y % 2 == 1) 0 else -1
-                    for (dx in -max(0, reach)..max(0, reach)) fir[half + dx, y] = ridgeFir
-                }
-                val foot = (0 until fir.width).maxOf { dx -> crestOf[(x - half + dx).mod(width)] }
-                wrapped(out, fir, x - half, foot - tall + 2)
-            }
-        }
-        return out
+        val base = floor - (room * RIDGE_BASE).roundToInt()
+        return range(
+            base,
+            ((base - top) * NEAR_TALL).roundToInt(),
+            max(1, width / NEAR_CELL),
+            NEAR_SEED,
+            NEAR_CUT,
+            Range(nearLit, nearHalf, nearShade, nearFoot, null, null),
+        )
     }
 
     // ---- The rock face ----
 
-    /** How high, in rows over the ground, the rock face stands at column [x], before its crags. */
-    private fun profile(x: Int): Float {
-        val u = (x - sceneLeft).toFloat() / sceneWide
-        val share =
-            when {
-                u < FACE_END -> {
-                    FACE_HIGH + (sin(u * FACE_WAVE) * FACE_SWELL).toFloat()
-                }
+    /** The rock's tones from lit to deep shade, in three hazes: at its foot, up its face, and at its top. */
+    private val rockRamps: List<List<Int>> = ROCK_HAZES.map { haze -> ROCK.map { scenery(it, haze) } }
 
-                u < SHOULDER_FROM -> {
-                    val t = (u - FACE_END) / (SHOULDER_FROM - FACE_END)
-                    FACE_HIGH + (sin(FACE_END * FACE_WAVE) * FACE_SWELL).toFloat() * (1 - t) +
-                        (SHOULDER_HIGH - FACE_HIGH) * t
-                }
+    /** The row the highest crag reaches; how tall the rock face stands there. */
+    private val highest = max(top + CREST_CLEAR, (height * CREST_HIGH).roundToInt())
+    private val faceTall = max(2, back - highest)
 
-                u < CRAG_FROM -> {
-                    SHOULDER_HIGH
+    /** The rock's shape across the scene: (where across, how much of [faceTall] it stands), wider screens beyond. */
+    private val shape: List<Pair<Float, Float>> =
+        run {
+            val beyond =
+                (1..SHAPES_BEYOND).map { k ->
+                    k * SHAPE_STEP to
+                        SHAPE_LOW + hash(SHAPE_SPREAD, k.toLong(), 1) / PERCENT
                 }
+            beyond.reversed().map { (u, h) -> SHAPE.first().first - u to h } + SHAPE +
+                beyond.map { (u, h) -> SHAPE.last().first + u to h }
+        }
 
-                u < CRAG_TO -> {
-                    SHOULDER_HIGH + (FAR_CRAG - SHOULDER_HIGH) * (u - CRAG_FROM) / (CRAG_TO - CRAG_FROM)
-                }
-
-                else -> {
-                    FAR_CRAG
-                }
-            }
-        return (back - top) * share
+    /** How much of [faceTall] the rock stands at [u] across the scene, eased between the shape's points. */
+    private fun shapeAt(u: Float): Float {
+        val after = shape.indexOfFirst { it.first > u }.coerceIn(1, shape.size - 1)
+        val (u0, h0) = shape[after - 1]
+        val (u1, h1) = shape[after]
+        val t = ((u - u0) / (u1 - u0)).coerceIn(0f, 1f)
+        return h0 + (h1 - h0) * t * t * (3 - 2 * t)
     }
 
     /**
-     * The rock face's top in each column, tall on the left and a lower shoulder on the right: blocky crags with
-     * flat or leaning tops, a narrow spire now and then, steep short drops between them.
+     * The rock face's top in each column: a tall mass on the left falling to a saddle and rising again on the right,
+     * its line broken by bumps, notches and a tooth or two, never ruled straight.
      */
     private val crest: IntArray =
         run {
-            val step = if (big) CRAG_STEP else SMALL_CRAG_STEP
-            val points = mutableListOf<Pair<Int, Float>>()
-            var x = -step * 3
-            var k = 0L
-            while (x < width + step * 3) {
-                val spire = hash(SPIRE_CHANCE, k, 3) == 0
-                val w = if (spire) SPIRE_WIDE + hash(2, k, 6) else step + hash(step, k, 1)
-                val jitter = (hash(CRAG_JITTERS, k, 2) - CRAG_JITTERS / 2) * room * CRAG_JITTER
-                val h = profile(x + w / 2) + jitter + if (spire) room * SPIRE else 0f
-                points += x to h
-                points += (x + w) to h + hash(3, k, 7) - 1
-                x += w + 1 + hash(2, k, 4)
-                k++
+            val out =
+                IntArray(width) { x ->
+                    val u = (x - sceneLeft).toFloat() / sceneWide
+                    val sway = (field(x.toFloat(), 0f, CREST_WAVE, 1, 1) - 0.5f) * 2 * CREST_SWAY
+                    val jag = hash(3, x.toLong() / 2, 2) - 1
+                    back - (faceTall * (shapeAt(u) + sway)).roundToInt() + if (tiny) 0 else jag
+                }
+            if (!tiny) {
+                // Notches cut into it, and here and there a tooth standing up.
+                var x = hash(NOTCH_EVERY, 3)
+                var k = 0L
+                while (x < width) {
+                    val wide = 1 + hash(NOTCH_WIDE, k, 4)
+                    val deep = if (hash(3, k, 5) == 0) -(1 + hash(TOOTH, k, 6)) else 2 + hash(NOTCH_DEEP, k, 7)
+                    for (c in x - wide..x + wide) {
+                        if (c in 0 until width) out[c] += deep * (wide + 1 - abs(c - x)) / (wide + 1)
+                    }
+                    x += NOTCH_EVERY / 2 + hash(NOTCH_EVERY, k, 8)
+                    k++
+                }
             }
-            val highest = top + if (tiny) 0 else CREST_CLEAR
-            IntArray(width) { c ->
-                val after = points.indexOfFirst { it.first > c }
-                val (x0, h0) = points[after - 1]
-                val (x1, h1) = points[after]
-                val h = h0 + (h1 - h0) * (c - x0) / (x1 - x0)
-                (back - h).roundToInt().coerceIn(highest, back - 2)
-            }
-        }
-
-    /** The strata's boundaries in tilted rows, from the ground up: band k lies from boundary k + 1 to k. */
-    private val bands: IntArray =
-        run {
-            val list = mutableListOf<Int>()
-            var t = floor + width / STRATA_SLOPE + sizes.band
-            var k = 0L
-            while (t > top - sizes.band * 2) {
-                list += t
-                t -= sizes.band + hash(sizes.bandSpread, k, 5)
-                k++
-            }
-            list += t
-            list.toIntArray()
-        }
-
-    /** Which band the tilted row [t] lies in, counting from the ground up. */
-    private fun bandOf(t: Int): Int {
-        var k = 0
-        while (k < bands.size - 2 && t < bands[k + 1]) k++
-        return k
-    }
-
-    /** How far the strata's lines step up or down at each column, a row at a time, so no ledge is ruled straight. */
-    private val wobble: IntArray =
-        run {
-            val out = IntArray(width)
-            var x = 0
-            var at = 0
-            var k = 0L
-            while (x < width) {
-                val run = WOBBLE_RUN + hash(WOBBLE_RUN, k, 10)
-                for (c in x until min(width, x + run)) out[c] = at
-                at = (at + hash(3, k, 11) - 1).coerceIn(-1, 1)
-                x += run
-                k++
-            }
+            for (x in 0 until width) out[x] = out[x].coerceIn(top + CREST_CLEAR, back - 2)
             out
         }
 
-    /** The tilted row of [x], [y]: the strata dip a row every [STRATA_SLOPE] columns to the left. */
-    private fun tilted(
-        x: Int,
-        y: Int,
-    ): Int = y + x / STRATA_SLOPE + wobble[x]
+    /** The rock's tone at each pixel, 0 lightest, while the face is drawn. */
+    private class Tones(
+        val width: Int,
+        val height: Int,
+    ) {
+        val levels = IntArray(width * height) { -1 }
 
-    /** Where each of the rock's buttresses starts, from the left: deep fissures part them. */
-    private val pillars: IntArray =
-        run {
-            val least = if (big) PILLAR else SMALL_PILLAR
-            val list = mutableListOf<Int>()
-            var x = -least - hash(least, 7)
-            var k = 0L
-            while (x < width + least) {
-                list += x
-                x += least + hash(least, k, 8)
-                k++
-            }
-            list += x
-            list.toIntArray()
+        operator fun get(
+            x: Int,
+            y: Int,
+        ): Int = if (x in 0 until width && y in 0 until height) levels[y * width + x] else -1
+
+        /** Darker by [by] (lighter if negative), where there is rock. */
+        fun shift(
+            x: Int,
+            y: Int,
+            by: Int,
+        ) {
+            val l = get(x, y)
+            if (l >= 0) levels[y * width + x] = (l + by).coerceIn(0, ROCK.size - 1)
         }
-
-    /** The fissure starting buttress [p] at row [y]: a column that jogs a pixel now and then as it runs down. */
-    private fun fissureX(
-        p: Int,
-        y: Int,
-    ): Int = pillars[p] + hash(2, p.toLong(), (y / FISSURE_JOG).toLong())
-
-    /** How far fissure [p] runs down from the crags. */
-    private fun fissureLong(p: Int): Int =
-        (room * (FISSURE_LONG + hash(FISSURE_SPREAD, p.toLong(), 9) / PERCENT)).roundToInt()
-
-    /** [argb] a step or two darker, at the rock's foot. */
-    private fun deeper(
-        argb: Int,
-        steps: Int,
-    ): Int {
-        val ramp = listOf(rockTop, rockLight, rockBody[0], rockLow, rockShade, rockDark)
-        val at = if (argb == rockBody[1]) 2 else ramp.indexOf(argb)
-        return if (at < 0) argb else ramp[min(ramp.size - 1, at + steps)]
     }
 
     /**
-     * The rock face: buttresses parted by deep fissures, each lit down its left and shaded down its right, across
-     * them ledges of tilted strata, each lit along its top and in shadow under the one over it; darker at its foot;
-     * the crags' edges catch the light.
+     * The rock face: one mass, lit from the upper left and falling into shadow towards its foot and the right, its
+     * planes and runnels in a few soft tones, hazier up towards the sky; a few broken strata dipping this way and
+     * that, ledges with a shadow under them, cracks; the crest catches the light; boulders and scree at its foot.
      */
     private fun rockFace(out: Picture) {
-        val foot = if (big) FOOT else SMALL_FOOT
-        var start = 0
+        val tones = Tones(width, height)
+        // Across the scene into shadow; beyond it, on a wide screen, back and forth again.
+        val along = { x: Int ->
+            val u = abs((x - sceneLeft).toFloat() / sceneWide).mod(2f)
+            if (u > 1) 2 - u else u
+        }
+        val grain = if (tiny) TINY_GRAIN else 1f
         for (x in 0 until width) {
-            while (pillars[start + 1] <= x) start++
             for (y in crest[x] until back) {
-                val p = if (x < fissureX(start, y)) start - 1 else start
-                val inPillar = x - fissureX(p, y)
-                val pillarWide = fissureX(p + 1, y) - fissureX(p, y)
-                val t = tilted(x, y)
-                val k = bandOf(t)
-                val bottom = bands[k] - 1
-                val topRow = bands[k + 1]
-                val below = y - crest[x]
-                val color =
-                    when {
-                        inPillar == 0 && below < fissureLong(p) -> rockDark
-                        t == bottom && hash(BEDDING_GAPS, (x / 4).toLong(), k.toLong()) != 0 -> rockDark
-                        t == topRow -> rockTop
-                        t == topRow + 1 && hash(LEDGE_LIPS, (x / 3).toLong(), k.toLong()) == 0 -> rockTop
-                        inPillar <= LIT_SIDE && below < fissureLong(p) -> rockLight
-                        inPillar >= pillarWide - SHADE_SIDE && below < fissureLong(p + 1) -> rockShade
-                        t >= bottom - LOW_ROWS -> rockLow
-                        hash(PITS, x.toLong(), y.toLong()) == 0 -> rockLow
-                        else -> rockBody[hash(2, p.toLong(), k.toLong())]
-                    }
-                val up = back - y
-                out[x, y] = if (up <= foot) deeper(color, if (up <= foot / 2) 2 else 1) else color
+                val v = (y - highest).toFloat() / faceTall
+                val fx = x.toFloat() * grain
+                val fy = y.toFloat() * grain
+                val light =
+                    LIGHT_TOP - LIGHT_DOWN * v - LIGHT_ACROSS * along(x) +
+                        MASSES * (field(fx, fy, MASS_WIDE, MASS_TALL, 11) - 0.5f) +
+                        RUNNELS * (field(fx + fy / RUNNEL_SLANT, fy, RUNNEL_WIDE, RUNNEL_TALL, 12) - 0.5f) +
+                        GRAIN * (field(fx, fy, GRAIN_WIDE, GRAIN_TALL, 13) - 0.5f) +
+                        if (y - crest[x] < TOP_LIT) EDGE_LIGHT else 0f
+                tones.levels[y * width + x] = LIGHTS.count { light < it }
             }
         }
-        // The crags' edges: their tops catch the light, as do the sides facing left; those facing right are shaded.
+        val vein = vein()
+        if (!tiny) {
+            strata(tones)
+            ledges(tones)
+            cracks(tones)
+            vein.forEach { (x, y, _) -> tones.shift(x, y, 2) }
+        }
+        // The crags' sides: those facing left catch the light, those facing right are in shadow.
         for (x in 0 until width) {
             val c = crest[x]
-            if (x > 0 && crest[x - 1] > c + 1) for (y in c until crest[x - 1]) out[x, y] = rockLit
-            if (x < width - 1 && crest[x + 1] > c + 1) for (y in c + 1 until crest[x + 1]) out[x, y] = rockShade
-            out[x, c] = rockLit
+            if (x > 0) for (y in c + 1 until crest[x - 1]) tones.shift(x, y, -2)
+            if (x < width - 1) for (y in c + 1 until crest[x + 1]) tones.shift(x, y, 1)
         }
-        cracks(out)
-        veins(out)
+        // The foot in the rock's own shadow, a ragged line.
+        val foot = if (big) FOOT else SMALL_FOOT
+        for (x in 0 until width) {
+            val from = back - foot - hash(3, x.toLong() / 3, 9)
+            for (y in max(crest[x] + 1, from) until back) if (tones[x, y] < ROCK.size - 2) tones.shift(x, y, 1)
+        }
+        for (x in 0 until width) {
+            for (y in crest[x] until back) {
+                val up =
+                    (y - highest).toFloat() / faceTall +
+                        (field(x.toFloat(), y.toFloat(), HAZE_WIDE, HAZE_TALL, 14) - 0.5f) * HAZE_RAGGED
+                val haze = HAZE_ROWS.count { up < it }
+                out[x, y] = rockRamps[haze][tones[x, y]]
+            }
+            // The crest's rim: lit along its top, against the sky.
+            out[x, crest[x]] = rockRim
+        }
+        scree(out)
+        gems(out, vein)
         greenery(out)
+    }
+
+    /** A few strata, broken off here and there, each dipping its own way and bending a little as it goes. */
+    private fun strata(tones: Tones) {
+        val count = max(2, width / STRATA_EVERY)
+        repeat(count) { i ->
+            val n = i.toLong()
+            var x = i * width / count + hash(STRATA_EVERY, n, 1) - STRATA_EVERY / 2
+            val long = STRATA_SHORT + hash(STRATA_LONG, n, 2)
+            var y = highest + faceTall / 5 + hash(max(1, faceTall * 3 / 5), n, 3).toFloat()
+            var dip = (hash(STRATA_DIPS, n, 4) - STRATA_DIPS / 2) / STRATA_DIP
+            repeat(long) { s ->
+                val row = y.roundToInt()
+                if (x in 0 until width && row > crest[x] + 2 && row < back - 3 &&
+                    hash(STRATA_GAPS, n, s.toLong()) != 0
+                ) {
+                    tones.shift(x, row, 1)
+                    if (hash(3, n, s.toLong(), 5) == 0) tones.shift(x, row - 1, -1)
+                }
+                if (s % STRATA_BEND == 0) dip += (hash(3, n, s.toLong(), 6) - 1) / STRATA_BENDING
+                y += dip
+                x++
+            }
+        }
+    }
+
+    /** Ledges: a lit lip and a shadow under it, deeper in the middle, the odd one overhanging. */
+    private fun ledges(tones: Tones) {
+        val count = max(1, width / LEDGE_EVERY)
+        repeat(count) { i ->
+            val n = i.toLong()
+            val x0 = i * width / count + hash(LEDGE_EVERY, n, 1)
+            val long = LEDGE_SHORT + hash(LEDGE_LONG, n, 2)
+            val y0 = highest + faceTall / 4 + hash(max(1, faceTall / 2), n, 3)
+            val dip = (hash(LEDGE_DIPS, n, 4) - LEDGE_DIPS / 2) / LEDGE_DIP
+            val deep = 1 + hash(if (big) 3 else 2, n, 5)
+            for (s in 0 until long) {
+                val x = x0 + s
+                val y = y0 + (s * dip).roundToInt()
+                if (x !in 0 until width || y <= crest[x] + 1 || y >= back - 3) continue
+                tones.shift(x, y, -2)
+                val shadow = min(deep, min(s, long - 1 - s) / 2 + 1)
+                for (d in 1..shadow) tones.shift(x, y + d, if (d == 1) 2 else 1)
+            }
+        }
+    }
+
+    /** Cracks running down from the crest, wandering, now and then forking; lit along their left edge. */
+    private fun cracks(tones: Tones) {
+        val count = max(1, width / CRACK_EVERY)
+        repeat(count) { i ->
+            val n = i.toLong()
+            var x = i * width / count + hash(CRACK_EVERY / 2, n, 1)
+            if (x !in 1 until width - 1) return@repeat
+            var y = crest[x] + 1
+            val length = (faceTall * (CRACK_LONG + hash(CRACK_SPREAD, n, 2) / PERCENT)).roundToInt()
+            for (s in 0 until length) {
+                if (y >= back - 2 || x !in 1 until width - 1) break
+                tones.shift(x, y, 2)
+                if (s % 2 == 0) tones.shift(x - 1, y, -1)
+                if (hash(CRACK_FORKS, n, s.toLong(), 3) == 0) {
+                    // A short fork off to one side.
+                    val side = if (hash(2, n, s.toLong(), 4) == 0) -1 else 1
+                    for (f in 1..FORK_LONG) tones.shift(x + side * f, y + f + f / 2, 1)
+                }
+                y++
+                if (hash(CRACK_WANDER, n, s.toLong()) == 0) x += if (hash(2, n, s.toLong(), 1) == 0) -1 else 1
+            }
+        }
+    }
+
+    /** Boulders at the rock's foot, lit on their upper left, and scree round them; none before the gate. */
+    private fun scree(out: Picture) {
+        if (tiny) return
+        val ramp = rockRamps[0]
+        for (x in 0 until width) {
+            if (x in gateLeft - 1..gateRight + 1) continue
+            val tall = hash(SCREE_TALL, x.toLong() / 2, 1)
+            for (d in 1..tall) {
+                if (hash(3, x.toLong(), d.toLong(), 2) !=
+                    0
+                ) {
+                    out[x, back - d] = ramp[3 + hash(3, x.toLong(), d.toLong(), 3)]
+                }
+            }
+        }
+        val every = if (big) BOULDER_EVERY else SMALL_BOULDER_EVERY
+        var x = hash(every, 4)
+        var k = 0L
+        while (x < width) {
+            val r = 1 + hash(if (big) BOULDER else SMALL_BOULDER, k, 5)
+            if (x + r + 1 < gateLeft - 1 || x - r - 1 > gateRight + 1) {
+                for (dy in -r..0) {
+                    for (dx in -r - 1..r + 1) {
+                        val e = dx * dx * r * r + dy * dy * (r + 1) * (r + 1)
+                        if (e > r * r * (r + 1) * (r + 1)) continue
+                        out[x + dx, back + dy] =
+                            when {
+                                dy == 0 -> ramp[6]
+                                dx + dy < -r -> ramp[1]
+                                dx - dy > r -> ramp[5]
+                                else -> ramp[3]
+                            }
+                    }
+                }
+            }
+            x += every / 2 + hash(every, k, 6)
+            k++
+        }
     }
 
     /** Tufts of grass on the crags' flat tops, and on a big screen a few small pines up there. */
@@ -595,7 +717,7 @@ internal class Mine(
         if (tiny) return
         for (x in 1 until width - 1) {
             val c = crest[x]
-            if (crest[x - 1] != c || crest[x + 1] != c || hash(TUFTS, x.toLong()) != 0) continue
+            if (crest[x - 1] != c || crest[x + 1] < c || hash(TUFTS, x.toLong()) != 0) continue
             out[x - 1, c] = grassLit
             out[x, c] = grassLit
             out[x + 1, c] = grass
@@ -619,53 +741,40 @@ internal class Mine(
         }
     }
 
-    /** Long cracks running down from the crags, lit along their left edge. */
-    private fun cracks(out: Picture) {
-        val count = max(1, width / CRACK_EVERY)
-        repeat(count) { i ->
-            val n = i.toLong()
-            var x = i * width / count + hash(CRACK_EVERY / 2, n, 1)
-            if (x !in 1 until width - 1) return@repeat
-            var y = crest[x] + 1
-            val length = (room * (CRACK_LONG + hash(CRACK_SPREAD, n, 2) / PERCENT)).roundToInt()
-            for (s in 0 until length) {
-                if (y >= back - 2 || inGate(x, y) || x !in 1 until width - 1) break
-                out[x, y] = rockDark
-                if (out[x - 1, y] != rockDark) out[x - 1, y] = rockTop
-                y++
-                if (hash(CRACK_WANDER, n, s.toLong()) == 0) x += if (hash(2, n, s.toLong(), 1) == 0) -1 else 1
-            }
+    /** Where the vein winds through the rock: its pixels, and whether each is a fleck of gold, a bright one. */
+    private fun vein(): List<Triple<Int, Int, Int>> {
+        if (tiny) return emptyList()
+        val x0 = across(VEIN_AT).coerceIn(0, width - 1)
+        val long = if (big) VEIN_LONG else SMALL_VEIN_LONG
+        val y0 = crest[x0] + (faceTall * VEIN_DOWN).roundToInt()
+        return (0 until long).mapNotNull { s ->
+            val x = x0 + s
+            val y = y0 + (s * VEIN_DIP).roundToInt() + (sin(s / VEIN_WAVE) * VEIN_SWING).roundToInt()
+            val kind =
+                when {
+                    hash(VEIN_FLECKS, s.toLong(), 1) == 0 -> 1
+                    hash(VEIN_FLECKS * 3, s.toLong(), 2) == 0 -> 2
+                    else -> 0
+                }
+            if (x !in 0 until width || y <= crest[x] + 1 || y >= back - 2 || inGate(x, y)) null else Triple(x, y, kind)
         }
     }
 
-    /** A thin vein of gold winding through the rock, and a few gems glinting in it. */
-    private fun veins(out: Picture) {
+    /** Flecks of gold in the vein, and a few gems glinting in the rock. */
+    private fun gems(
+        out: Picture,
+        vein: List<Triple<Int, Int, Int>>,
+    ) {
+        vein.forEach { (x, y, kind) -> if (kind > 0) out[x, y] = if (kind == 1) gold else goldLit }
         if (tiny) return
-        // Flecks of gold along one ledge's seam.
-        val x0 = across(VEIN_AT).coerceIn(0, width - 1)
-        val long = if (big) VEIN_LONG else SMALL_VEIN_LONG
-        val k = bandOf(tilted(x0, crest[x0] + (room * VEIN_DOWN).roundToInt()))
-        var x = x0
-        var n = 0L
-        while (x < x0 + long && x < width) {
-            val y = bands[k] - 2 - x / STRATA_SLOPE - wobble[x]
-            if (y > crest[x] + 1 && y < back - 2 && !inGate(x, y)) {
-                out[x, y] = gold
-                if (hash(2, n) == 0) out[x + 1, y] = gold
-                out[x, y - 1] = if (hash(3, n, 1) == 0) goldLit else out[x, y - 1]
-            }
-            x += VEIN_GAP + hash(VEIN_GAP, n, 2)
-            n++
-        }
         GEMS.forEach { (at, down, red) ->
             val x = across(at)
             if (x !in 1 until width - 2) return@forEach
-            val y = crest[x] + (room * down).roundToInt()
-            if (y >= back - 3 || inGate(x, y) || inGate(x + 1, y)) return@forEach
+            val y = crest[x] + (faceTall * down).roundToInt()
+            if (y >= back - 3 || y <= crest[x] + 1 || inGate(x, y) || inGate(x + 1, y)) return@forEach
             out[x, y] = if (red) ruby else gem
             out[x + 1, y] = if (red) ruby else gem
             out[x, y - 1] = if (red) rubyLit else gemLit
-            out[x + 1, y + 1] = rockDark
         }
     }
 
@@ -1289,10 +1398,13 @@ internal class Mine(
     private fun Picture.keptLow(): Picture =
         also { for (y in 0 until min(top, height)) for (x in 0 until width) this[x, y] = 0 }
 
+    /** The rock face alone, as it stands behind the gate and all the rest: for seeing that it is no wall. */
+    val rock: Picture = Picture(width, height).also { rockFace(it) }
+
     /** The front, its lights at their brightest but the surfaces round them not yet warmed. */
     private val unlit: Picture =
         Picture(width, height).also { out ->
-            rockFace(out)
+            out.draw(rock, 0, 0)
             ground(out)
             gate(out)
             jib(out)
@@ -1311,10 +1423,21 @@ internal class Mine(
 
     override val layers: List<BackdropLayer>
 
+    /** The columns of the portal's right post and the stone beside it: the cart rolls in behind them. */
+    val jambColumns: IntRange = mouthRight..gateRight
+
+    /** The post and the stone in those columns, as high as the cart, to lie over it as it rolls into the tunnel. */
+    private val jamb: Picture
+
     init {
         val (farTop, far) = peaks().keptLow().cropped()
         val (ridgeTop, near) = ridge().keptLow().cropped()
-        val (frontTop, front) = lit(unlit, IntArray(lights.size), 0, 0, width, height).cropped()
+        val whole = lit(unlit, IntArray(lights.size), 0, 0, width, height)
+        jamb = Picture(jambColumns.last - jambColumns.first + 1, max(1, rail - cartY))
+        for (y in 0 until jamb.height) {
+            for (x in 0 until jamb.width) jamb[x, y] = whole[jambColumns.first + x, cartY + y]
+        }
+        val (frontTop, front) = whole.cropped()
         layers =
             listOf(
                 BackdropLayer(farTop, far, FAR_DRIFT),
@@ -1494,6 +1617,12 @@ internal class Mine(
     private fun MutableList<PlacedPicture>.cart(x: Int?) {
         val look = x?.let { cartAt[it] } ?: return
         add(PlacedPicture(look, x, cartY, FRONT))
+        // Rolling into the tunnel, it goes in behind the portal's post.
+        if (x + look.width > jambColumns.first &&
+            x <= jambColumns.last
+        ) {
+            add(PlacedPicture(jamb, jambColumns.first, cartY, FRONT))
+        }
     }
 
     /** Sparks rising from the chimney, [count] at most at a time: each rises, drifts and fades out. */
@@ -1587,50 +1716,131 @@ internal class Mine(
         val FIRE_LEVELS = listOf(0.2, 0.6)
 
         const val WRAPS = 2
-        const val PEAKS_BASE = 0.42f
-        const val PEAK_GAP = 34
-        const val SMALL_PEAK_GAP = 22
-        const val PEAK_LOW = 0.45f
-        const val PEAK_SPREAD = 50
-        const val PEAK_WIDE = 0.9f
-        const val SNOWY = 0.75f
-        const val SNOW_SHARE = 3
-        const val SNOW_DEPTH = 2
-        const val JAG = 3
-        const val FAR_DRIFT = 32
+        const val NOISE = 1000
+        const val FIELD_OFFSET = 64f
 
-        const val RIDGE_BASE = 0.44f
-        const val RIDGE_PERIOD = 70
-        const val RIDGE_SWELL = 6
-        const val SMALL_RIDGE_SWELL = 3
-        const val FIR_GAP = 23
-        const val FIR_TALL = 7
-        const val SMALL_FIR_TALL = 4
-        const val FIR_SPREAD = 4
+        /** The mountains: sharp-crested noise in broad masses, shoulders on them and a jagged edge. */
+        const val RANGE_BIG = 0.56f
+        const val RANGE_MID = 0.26f
+        const val RANGE_SMALL = 0.12f
+        const val RANGE_FINE = 0.06f
+        const val FAR_CUT = 0.3f
+        const val NEAR_CUT = 0.05f
+        const val SHOULDERS = 3
+        const val SPURS = 7
+        const val JAGS = 17
+        const val NICKS = 47
+        const val NICK = 0.05f
+        const val SLOPE_SPAN = 2
+        const val SPUR_LEAN = 0.3f
+        const val SPUR_SWAY = 0.6f
+        const val HALF_LIT = 0.02f
+        const val GULLY_LEAN = 0.35f
+        const val GULLIES = 17
+        const val GULLY = 0.83f
+        const val SNOW_LINE = 0.7f
+        const val SUMMIT = 0.8f
+        const val FOOT_HAZE = 0.5f
+        const val FOOT_RAGGED = 4
+        const val FAR_HAZE = 0.44f
+        const val NEAR_HAZE = 0.28f
+        const val FOOT_HAZING = 0.12f
+        const val PEAKS_BASE = 0.42f
+        const val FAR_TALL = 0.95f
+        const val FAR_CELL = 70
+        const val FAR_SEED = 21L
+        const val FAR_DRIFT = 32
+        const val RIDGE_BASE = 0.38f
+        const val NEAR_TALL = 0.7f
+        const val NEAR_CELL = 38
+        const val NEAR_SEED = 31L
         const val RIDGE_DRIFT = 16
 
-        /** The rock face's height over the ground, a share of the room: the face, the shoulder, crags beyond. */
-        const val FACE_HIGH = 0.72f
-        const val FACE_END = 0.58f
-        const val FACE_WAVE = 9.0
-        const val FACE_SWELL = 0.05
-        const val SHOULDER_FROM = 0.72f
-        const val SHOULDER_HIGH = 0.4f
-        const val CRAG_FROM = 1.12f
-        const val CRAG_TO = 1.4f
-        const val FAR_CRAG = 0.62f
-        const val CRAG_STEP = 6
-        const val SMALL_CRAG_STEP = 4
-        const val CRAG_JITTERS = 7
-        const val CRAG_JITTER = 0.025f
-        const val SPIRE_CHANCE = 5
-        const val SPIRE = 0.07f
-        const val SPIRE_WIDE = 3
-        const val LEDGE_CHANCE = 3
+        /** The rock from its lightest tone to its darkest; the crest's rim. */
+        val ROCK =
+            listOf(0xFF9C948AL, 0xFF878077L, 0xFF746D66L, 0xFF645E59L, 0xFF55504DL, 0xFF484342L, 0xFF3B3738L)
+        const val ROCK_RIM = 0xFFA49C92L
+
+        /** The rock's haze at its foot, up its face and at its top; where up the face (0 at its top) each starts. */
+        val ROCK_HAZES = listOf(NEAR, 0.14f, 0.2f)
+        val HAZE_ROWS = listOf(0.62f, 0.3f)
+        const val HAZE_WIDE = 14
+        const val HAZE_TALL = 6
+        const val HAZE_RAGGED = 0.3f
+
+        /** The light on the rock: down the face and across it, its masses, runnels and grain; its tones' bounds. */
+        const val LIGHT_TOP = 0.74f
+        const val LIGHT_DOWN = 0.3f
+        const val LIGHT_ACROSS = 0.12f
+        const val MASSES = 0.3f
+        const val MASS_WIDE = 26
+        const val MASS_TALL = 17
+        const val RUNNELS = 0.18f
+        const val RUNNEL_WIDE = 5
+        const val RUNNEL_TALL = 15
+        const val RUNNEL_SLANT = 3f
+        const val GRAIN = 0.05f
+        const val GRAIN_WIDE = 3
+        const val GRAIN_TALL = 2
+        const val TINY_GRAIN = 2.5f
+        const val TOP_LIT = 2
+        const val EDGE_LIGHT = 0.1f
+        val LIGHTS = listOf(0.84f, 0.71f, 0.58f, 0.45f, 0.33f, 0.21f)
+
+        /** The rock's shape: its crest is at most this far down the screen; how much of its height it stands. */
+        const val CREST_HIGH = 0.64f
+        val SHAPE =
+            listOf(
+                -0.2f to 0.7f,
+                0.02f to 0.84f,
+                0.16f to 0.94f,
+                0.3f to 0.86f,
+                0.44f to 0.8f,
+                0.55f to 0.52f,
+                0.63f to 0.36f,
+                0.73f to 0.5f,
+                0.87f to 0.76f,
+                1.02f to 0.64f,
+                1.2f to 0.82f,
+            )
+        const val SHAPES_BEYOND = 6
+        const val SHAPE_STEP = 0.22f
+        const val SHAPE_LOW = 0.38f
+        const val SHAPE_SPREAD = 55
+        const val CREST_WAVE = 11
+        const val CREST_SWAY = 0.06f
+        const val NOTCH_EVERY = 22
+        const val NOTCH_WIDE = 3
+        const val NOTCH_DEEP = 4
+        const val TOOTH = 3
         const val CREST_CLEAR = 2
 
-        const val STRATA_SLOPE = 7
-        const val WOBBLE_RUN = 5
+        const val STRATA_EVERY = 45
+        const val STRATA_SHORT = 10
+        const val STRATA_LONG = 26
+        const val STRATA_DIPS = 9
+        const val STRATA_DIP = 12f
+        const val STRATA_GAPS = 4
+        const val STRATA_BEND = 5
+        const val STRATA_BENDING = 20f
+        const val LEDGE_EVERY = 55
+        const val LEDGE_SHORT = 7
+        const val LEDGE_LONG = 13
+        const val LEDGE_DIPS = 5
+        const val LEDGE_DIP = 10f
+        const val CRACK_EVERY = 29
+        const val CRACK_LONG = 0.18f
+        const val CRACK_SPREAD = 26
+        const val CRACK_WANDER = 3
+        const val CRACK_FORKS = 11
+        const val FORK_LONG = 3
+        const val FOOT = 5
+        const val SMALL_FOOT = 3
+        const val SCREE_TALL = 3
+        const val BOULDER_EVERY = 26
+        const val SMALL_BOULDER_EVERY = 18
+        const val BOULDER = 3
+        const val SMALL_BOULDER = 2
         const val TUFTS = 7
 
         /** Small pines up on the crags: where across, and how tall. */
@@ -1638,28 +1848,14 @@ internal class Mine(
         const val PINE_TALL = 9
         const val PINE_SPREAD = 5
         const val PINE_LEAST = 5
-        const val PILLAR = 17
-        const val SMALL_PILLAR = 9
-        const val FISSURE_JOG = 5
-        const val FOOT = 10
-        const val SMALL_FOOT = 4
-        const val FISSURE_LONG = 0.12f
-        const val FISSURE_SPREAD = 55
-        const val BEDDING_GAPS = 6
-        const val LEDGE_LIPS = 3
-        const val LIT_SIDE = 2
-        const val SHADE_SIDE = 2
-        const val LOW_ROWS = 2
-        const val PITS = 41
-        const val CRACK_EVERY = 31
-        const val CRACK_LONG = 0.18f
-        const val CRACK_SPREAD = 22
-        const val CRACK_WANDER = 3
-        const val VEIN_AT = 0.1f
-        const val VEIN_DOWN = 0.22f
-        const val VEIN_LONG = 30
+        const val VEIN_AT = 0.06f
+        const val VEIN_DOWN = 0.3f
+        const val VEIN_LONG = 26
         const val SMALL_VEIN_LONG = 12
-        const val VEIN_GAP = 3
+        const val VEIN_DIP = 0.12f
+        const val VEIN_WAVE = 4f
+        const val VEIN_SWING = 1.2
+        const val VEIN_FLECKS = 6
 
         /** The gems in the rock: where across, how far down from the crags, and whether red or teal. */
         val GEMS = listOf(Triple(0.08f, 0.45f, false), Triple(0.62f, 0.2f, true), Triple(0.86f, 0.12f, false))
