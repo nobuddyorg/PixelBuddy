@@ -174,6 +174,40 @@ class BackdropScreenshotTest {
         compose.onRoot().captureRoboImage("Backdrop_haunted_mansion_day.png")
     }
 
+    @Test
+    fun `forest at dusk, still`() {
+        compose.setContent { World(BackdropScene(BackdropWorld.Forest)) }
+        compose.onRoot().captureRoboImage("Backdrop_forest.png")
+    }
+
+    @Test
+    fun `forest at night, lively, with falling leaves and fireflies`() {
+        val art =
+            BackdropWorlds.art(
+                BackdropWorld.Forest,
+                BackdropArea.of(274, 594),
+                BackdropTones(NightSky, dithering = true),
+            ) as Forest
+        val step =
+            (0L until 100_000L).first { step ->
+                val frame = art.frame(step, BackdropMotion.Lively)
+                // Leaves well out of the canopy, and fireflies glowing.
+                val leaves = frame.pictures.count { it.picture in art.leafLooks && it.y in LEAVES_FROM..LEAVES_TO }
+                val fireflies = frame.pictures.count { it.picture in art.fireflyLooks.drop(2) }
+                leaves >= 2 && fireflies >= FIREFLIES
+            }
+        compose.setContent {
+            World(BackdropScene(BackdropWorld.Forest, BackdropMotion.Lively), NightSky, step, scanlines = true)
+        }
+        compose.onRoot().captureRoboImage("Backdrop_forest_night.png")
+    }
+
+    @Test
+    fun `forest by day`() {
+        compose.setContent { World(BackdropScene(BackdropWorld.Forest, BackdropMotion.Calm), DaySky, step = 3) }
+        compose.onRoot().captureRoboImage("Backdrop_forest_day.png")
+    }
+
     private companion object {
         const val TENTACLE = 32
 
@@ -193,6 +227,11 @@ class BackdropScreenshotTest {
         const val GHOST_FROM = 50
         const val GHOST_TO = 70
         const val BATS = 3
+
+        /** The rows where the forest's falling leaves are well out of the canopy on this screen; fireflies glowing. */
+        const val LEAVES_FROM = 190
+        const val LEAVES_TO = 240
+        const val FIREFLIES = 3
         val NightSky = listOf(Color(0xFF0B0E24), Color(0xFF1B2150), Color(0xFF2E3A7A), Color(0xFF4A5BA8))
         val DaySky = listOf(Color(0xFF14275C), Color(0xFF24508F), Color(0xFF3572A8), Color(0xFF4F8FBF))
     }
