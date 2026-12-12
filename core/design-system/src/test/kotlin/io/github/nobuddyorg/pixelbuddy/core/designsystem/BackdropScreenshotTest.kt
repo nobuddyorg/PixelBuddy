@@ -111,7 +111,7 @@ class BackdropScreenshotTest {
     }
 
     private companion object {
-        const val TENTACLE = 28
+        const val TENTACLE = 32
 
         /** A tentacle curled right round leaves this many of its picture's top rows clear. */
         const val CURLED = 8

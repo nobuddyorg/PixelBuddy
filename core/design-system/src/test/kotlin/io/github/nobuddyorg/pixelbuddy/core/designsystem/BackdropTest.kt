@@ -121,7 +121,8 @@ class BackdropTest {
     @Test
     fun `the tentacle peeks out, hides again and comes out elsewhere`() {
         val art = art(BackdropWorld.TentacleCartoon)
-        val tentacle = { step: Long -> art.frame(step, BackdropMotion.Calm).pictures.firstOrNull() }
+        // It comes up behind the houses: the one picture over the near hills.
+        val tentacle = { step: Long -> art.frame(step, BackdropMotion.Calm).pictures.firstOrNull { it.after == 1 } }
         val hidden = minutes.filter { tentacle(it) == null }
         assertTrue(hidden.isNotEmpty() && hidden.size < minutes.count(), "${hidden.size}")
         val spots = minutes.mapNotNull { tentacle(it)?.x }.toSet()
