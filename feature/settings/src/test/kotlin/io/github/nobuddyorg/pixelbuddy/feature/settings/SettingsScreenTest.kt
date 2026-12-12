@@ -17,6 +17,7 @@ import android.os.Process
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -126,6 +127,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.WorldSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.AppUsage
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.HomeWidgets
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetProvider
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropBuilds
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.LocalBackdropBuilds
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
@@ -3489,7 +3492,16 @@ class SettingsScreenTest {
     private fun showPage(
         page: SettingsPage,
         state: SettingsState = sampleState,
-    ) = compose.setContent { SettingsScreen(page, state, onAction = {}, zone = ZoneOffset.UTC) }
+    ) = setWorldsContent { SettingsScreen(page, state, onAction = {}, zone = ZoneOffset.UTC) }
+
+    /** [content] with the worlds over the sky (#303) built in their first frame, so the pictures show them. */
+    private fun setWorldsContent(content: @Composable () -> Unit) =
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalBackdropBuilds provides BackdropBuilds.Now,
+                content = content,
+            )
+        }
 
     // Accessibility (#15): every page's controls have a name for TalkBack and a 48 dp touch target.
 
@@ -3672,7 +3684,7 @@ class SettingsScreenTest {
                         ),
                     ),
             )
-        compose.setContent { SettingsScreen(page, state, onAction = {}, zone = ZoneOffset.UTC) }
+        setWorldsContent { SettingsScreen(page, state, onAction = {}, zone = ZoneOffset.UTC) }
         pages.forEach {
             page = it
             compose.waitForIdle()

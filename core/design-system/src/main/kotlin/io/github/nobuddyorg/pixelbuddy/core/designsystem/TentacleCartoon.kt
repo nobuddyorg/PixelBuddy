@@ -2,6 +2,8 @@ package io.github.nobuddyorg.pixelbuddy.core.designsystem
 
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropTones.Companion.FAR
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropTones.Companion.MIDDLE
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -151,7 +153,8 @@ internal class TentacleCartoon(
 
     // ---- Outlines ----
 
-    private val inks = HashMap<Int, Int>()
+    // The poses are drawn on more than one thread.
+    private val inks = ConcurrentHashMap<Int, Int>()
 
     /** The outline of a fill of [argb]: the same colour, much darker, but a dark fill's a little less, never black. */
     private fun ink(argb: Int): Int =
@@ -1117,9 +1120,10 @@ internal class TentacleCartoon(
         val tall: Int,
     )
 
+    private val drawn = AtomicInteger()
+
     /** How many of the tentacle's pictures are drawn so far: one for the still picture, more once it moves. */
-    var tentacleDrawn: Int = 0
-        private set
+    val tentacleDrawn: Int get() = drawn.get()
 
     /** Out of the ground beside the middle house, leaning back towards it with its tip curled over. */
     private val stillLook: Look = drawTentacle(Pose(STILL_LEAN, STILL_CURL, 0))
@@ -1133,9 +1137,20 @@ internal class TentacleCartoon(
         return wanted.associateWith(::drawTentacle)
     }
 
-    /** The calm and the lively poses: drawn the first time the tentacle peeks that way, never for a still world. */
+    /**
+     * The calm and the lively poses: drawn when the world is [prepare]d for them or else the first time the tentacle
+     * peeks that way, never for a still world.
+     */
     private val calmLooks: Map<Pose, Look> by lazy { posesOf(false) }
     private val livelyLooks: Map<Pose, Look> by lazy { posesOf(true) }
+
+    override fun prepare(motion: BackdropMotion) {
+        when (motion) {
+            BackdropMotion.Still -> Unit
+            BackdropMotion.Calm -> calmLooks
+            BackdropMotion.Lively -> livelyLooks
+        }
+    }
 
     /** The tentacle's pictures, every pose of it, still, calm and lively. */
     val tentacleLooks: List<Picture> by lazy {
@@ -1149,7 +1164,7 @@ internal class TentacleCartoon(
      * spine stamp it out; each pixel takes its shade from the one it is deepest in.
      */
     private fun drawTentacle(pose: Pose): Look {
-        tentacleDrawn++
+        drawn.incrementAndGet()
         val girth = 1 + pose.girth * (if (pose.girth < 0) STRETCH else SQUASH)
         val length = reach / girth
         val total = length + ROOT

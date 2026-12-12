@@ -9,7 +9,6 @@ import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.After
@@ -39,8 +38,7 @@ class MovingSkyBenchmark {
 
     @Before
     fun animationsOn() {
-        animations = device.executeShellCommand("settings get global $ANIMATOR_SCALE").trim()
-        device.executeShellCommand("settings put global $ANIMATOR_SCALE 1")
+        animations = device.animationsOn()
     }
 
     @After
@@ -48,10 +46,9 @@ class MovingSkyBenchmark {
         if (skyOn) {
             InstrumentationRegistry.getInstrumentation().context.startActivity(homeIntent())
             device.wait(Until.hasObject(By.textContains("SEARCH")), TIMEOUT_MS)
-            chooseMovingSky("Off")
+            device.chooseMovingSky("Off")
         }
-        val previous = animations.takeIf { it.toFloatOrNull() != null } ?: "1"
-        device.executeShellCommand("settings put global $ANIMATOR_SCALE $previous")
+        device.restoreAnimations(animations)
     }
 
     /** Measures [action] on home with the moving sky on and lively. */
@@ -65,7 +62,7 @@ class MovingSkyBenchmark {
                 pressHome()
                 startHome()
                 if (!skyOn) {
-                    chooseMovingSky("Lively")
+                    device.chooseMovingSky("Lively")
                     skyOn = true
                 }
             },
@@ -87,37 +84,12 @@ class MovingSkyBenchmark {
             device.waitForIdle()
         }
 
-    /** Sets the moving sky to [mode] in the settings, from home and back to it: a long press on empty space opens them. */
-    private fun chooseMovingSky(mode: String) {
-        val x = device.displayWidth * 3 / 5
-        val y = device.displayHeight * 4 / 5
-        device.swipe(x, y, x, y, LONG_PRESS_STEPS)
-        // The moving sky lives with the pixel world (#101).
-        checkNotNull(device.wait(Until.findObject(By.text("Pixel world")), TIMEOUT_MS)) {
-            "the settings didn't open"
-        }.click()
-        device.wait(Until.hasObject(By.text("Movement")), TIMEOUT_MS)
-        val choice =
-            device.findObject(By.text(mode))
-                ?: device.findObject(By.scrollable(true))?.scrollUntil(Direction.DOWN, Until.findObject(By.text(mode)))
-        checkNotNull(choice) { "no \"$mode\" for the moving sky in the settings" }.click()
-        device.waitForIdle()
-        // Back to the settings' first page, and home.
-        device.pressBack()
-        device.pressBack()
-        device.wait(Until.hasObject(By.textContains("SEARCH")), TIMEOUT_MS)
-    }
-
     private companion object {
         const val ITERATIONS = 5
         const val TIMEOUT_MS = 10_000L
-        const val ANIMATOR_SCALE = "animator_duration_scale"
 
         /** Five seconds of home: forty steps of the sky. */
         const val IDLE_MS = 5_000L
-
-        /** Swipe steps of about 5 ms each, standing still: a long press. */
-        const val LONG_PRESS_STEPS = 200
 
         /** Like [FrameBenchmark]'s drag: inside the rail, a 0.5 s drag over all letters. */
         const val EDGE_PX = 8

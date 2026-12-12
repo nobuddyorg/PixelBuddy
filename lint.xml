@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Shared Android Lint configuration for all modules (wired up in build-logic). -->
 <lint>
-    <!-- The theme's style local is the one CompositionLocal we allow, like MaterialTheme does. -->
+    <!-- The theme's style local, like MaterialTheme's, and the worlds' build switch for tests (#303), like
+         LocalInspectionMode: the CompositionLocals we allow. -->
     <issue id="ComposeCompositionLocalUsage">
-        <option name="allowed-composition-locals" value="LocalPixelBuddyStyle" />
+        <option name="allowed-composition-locals" value="LocalPixelBuddyStyle,LocalBackdropBuilds" />
     </issue>
 </lint>

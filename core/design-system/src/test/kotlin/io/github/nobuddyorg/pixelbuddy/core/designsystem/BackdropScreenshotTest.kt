@@ -3,6 +3,7 @@ package io.github.nobuddyorg.pixelbuddy.core.designsystem
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -30,16 +31,19 @@ class BackdropScreenshotTest {
         step: Long = 0,
         scanlines: Boolean = false,
     ) {
-        Box(Modifier.fillMaxSize()) {
-            DitheredSky(Modifier.fillMaxSize(), colors = colors, scanlines = scanlines)
-            Backdrop(
-                scene,
-                Modifier.fillMaxSize(),
-                paused = true,
-                colors = colors,
-                scanlines = scanlines,
-                startStep = step,
-            )
+        // Built in the first frame, so the picture has it.
+        CompositionLocalProvider(LocalBackdropBuilds provides BackdropBuilds.Now) {
+            Box(Modifier.fillMaxSize()) {
+                DitheredSky(Modifier.fillMaxSize(), colors = colors, scanlines = scanlines)
+                Backdrop(
+                    scene,
+                    Modifier.fillMaxSize(),
+                    paused = true,
+                    colors = colors,
+                    scanlines = scanlines,
+                    startStep = step,
+                )
+            }
         }
     }
 

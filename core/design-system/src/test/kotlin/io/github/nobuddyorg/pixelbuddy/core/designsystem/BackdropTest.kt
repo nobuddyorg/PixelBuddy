@@ -1167,6 +1167,36 @@ class BackdropTest {
     }
 
     @Test
+    fun `a tentacle cartoon prepared for its motion has drawn its poses, so no frame draws one`() {
+        val art = tentacle()
+        art.prepare(BackdropMotion.Still)
+        assertEquals(1, art.tentacleDrawn)
+        listOf(BackdropMotion.Calm, BackdropMotion.Lively).forEach { motion ->
+            art.prepare(motion)
+            val prepared = art.tentacleDrawn
+            assertTrue(prepared > 1, "$motion")
+            (0L until PEEK_STEPS).forEach { art.frame(it, motion) }
+            assertEquals(prepared, art.tentacleDrawn, "$motion")
+        }
+    }
+
+    @Test
+    fun `a haunted mansion prepared for a lively night has its lightning, other worlds need nothing`() {
+        val small = BackdropArea(PREPARED_WIDTH, PREPARED_HEIGHT)
+        val night = art(BackdropWorld.HauntedMansion, NightSky, small)
+        night.prepare(BackdropMotion.Lively)
+        // Every strike of a few minutes is drawn from what prepare made: the frames match an art never prepared.
+        val fresh = art(BackdropWorld.HauntedMansion, NightSky, small)
+        minutes.forEach { step ->
+            assertContentEquals(
+                fresh.compose(fresh.frame(step, BackdropMotion.Lively)).pixels,
+                night.compose(night.frame(step, BackdropMotion.Lively)).pixels,
+            )
+        }
+        worlds.forEach { world -> BackdropMotion.entries.forEach { art(world).prepare(it) } }
+    }
+
+    @Test
     fun `the village lies back behind the list, muted and outlined in its own colours, the tentacle the boldest`() {
         val saturation = { argb: Int ->
             val high = maxOf(red(argb), green(argb), blue(argb))
@@ -2222,6 +2252,8 @@ class BackdropTest {
 
         /** Long enough for the tentacle to peek a good many times, calm and lively. */
         const val PEEK_STEPS = 20_000L
+        const val PREPARED_WIDTH = 60
+        const val PREPARED_HEIGHT = 120
         const val FOOT_EVERY = 3L
         const val SKY_EVERY = 7L
         const val SMOKE_SLACK = 0.5
