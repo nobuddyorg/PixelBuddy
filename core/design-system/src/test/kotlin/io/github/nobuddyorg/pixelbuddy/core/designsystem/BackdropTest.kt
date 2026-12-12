@@ -1892,6 +1892,14 @@ class BackdropTest {
             val scenery = art.layers.flatMap { layer -> layer.picture.pixels.filter { it != 0 } }
             val all = scenery.map(saturation).average()
             assertTrue(all < MINE_SATURATION, "$sky: $all")
+            // The far range hazy, the sky only warming it a little: at dusk too it stays back.
+            val far =
+                art.layers[0]
+                    .picture.pixels
+                    .filter { it != 0 }
+                    .map(saturation)
+                    .average()
+            assertTrue(far < FAR_SATURATION, "$sky: the far range $far")
             val rock = art.rock.pixels.filter { it != 0 }
             val muted = rock.map(saturation).average()
             assertTrue(muted < ROCK_SATURATION, "$sky: the rock $muted")
@@ -2181,6 +2189,7 @@ class BackdropTest {
         /** How colourful the mine's scenery and its rock may be on average, and how far apart the rock's tones lie. */
         const val MINE_SATURATION = 0.5
         const val ROCK_SATURATION = 0.34
+        const val FAR_SATURATION = 0.42
         const val ROCK_SPREAD = 0.035
         const val ROCK_BUSY = 0.006
         const val MINE_COMPOSE_EVERY = 97L

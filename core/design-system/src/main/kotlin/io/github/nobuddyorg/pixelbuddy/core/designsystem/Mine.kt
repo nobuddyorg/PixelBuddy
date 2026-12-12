@@ -167,12 +167,32 @@ internal class Mine(
     private val pine = scenery(0xFF2E4434)
     private val pineLit = moonlit(0xFF46603E, 0xFF3E4C66)
 
-    private val farLit = moonlit(0xFF8E8A9A, 0xFF4E5880, FAR_HAZE)
-    private val farHalf = moonlit(0xFF7E7A8C, 0xFF444C72, FAR_HAZE)
-    private val farShade = moonlit(0xFF6E6A7E, 0xFF3A4266, FAR_HAZE)
-    private val farFoot = moonlit(0xFF76727E, 0xFF40486A, FAR_HAZE + FOOT_HAZING)
-    private val farSnowLit = moonlit(0xFFC8C8D6, 0xFF7480A8, FAR_HAZE)
-    private val farSnowShade = moonlit(0xFFA2A4B8, 0xFF5A6690, FAR_HAZE)
+    /**
+     * [argb] with its colour damped, for the far range: what the sky's haze gives it past [MUTE_FROM] saturation is
+     * mostly taken back towards grey, so a sunset only warms it a little, a blue sky only cools it a little, and it
+     * stays back.
+     */
+    private fun muted(argb: Int): Int {
+        val r = argb shr 16 and 0xFF
+        val g = argb shr 8 and 0xFF
+        val b = argb and 0xFF
+        val high = maxOf(r, g, b)
+        val low = minOf(r, g, b)
+        val saturation = if (high == 0) 0f else (high - low).toFloat() / high
+        if (saturation <= MUTE_FROM) return argb
+        val keep = (MUTE_FROM + (saturation - MUTE_FROM) * MUTE_KEEP) / saturation
+        val grey = (r + g + b) / 3f
+        val damp = { c: Int -> (grey + (c - grey) * keep).roundToInt().coerceIn(0, 0xFF) }
+        return SkySprites.textSafe(Color(damp(r), damp(g), damp(b))).toArgb()
+    }
+
+    private val farLit = muted(moonlit(0xFF8E8A9A, 0xFF4E5880, FAR_HAZE))
+    private val farHalf = muted(moonlit(0xFF7E7A8C, 0xFF444C72, FAR_HAZE))
+    private val farShade = muted(moonlit(0xFF6E6A7E, 0xFF3A4266, FAR_HAZE))
+    private val farFoot = muted(moonlit(0xFF76727E, 0xFF40486A, FAR_HAZE + FOOT_HAZING))
+    private val farSnowLit = muted(moonlit(0xFFC8C8D6, 0xFF7480A8, FAR_HAZE))
+    private val farSnowShade = muted(moonlit(0xFFA2A4B8, 0xFF5A6690, FAR_HAZE))
+
     private val nearLit = moonlit(0xFF686270, 0xFF3C4462, NEAR_HAZE)
     private val nearHalf = moonlit(0xFF5A5664, 0xFF343B58, NEAR_HAZE)
     private val nearShade = moonlit(0xFF4E4A58, 0xFF2C3250, NEAR_HAZE)
@@ -1743,6 +1763,10 @@ internal class Mine(
         const val FOOT_HAZE = 0.5f
         const val FOOT_RAGGED = 4
         const val FAR_HAZE = 0.44f
+
+        /** The far range keeps its colour up to this saturation, and this much of what the haze adds beyond it. */
+        const val MUTE_FROM = 0.3f
+        const val MUTE_KEEP = 0.2f
         const val NEAR_HAZE = 0.28f
         const val FOOT_HAZING = 0.12f
         const val PEAKS_BASE = 0.42f
