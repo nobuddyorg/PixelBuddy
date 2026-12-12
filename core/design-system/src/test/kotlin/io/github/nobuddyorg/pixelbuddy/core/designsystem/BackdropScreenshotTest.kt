@@ -86,22 +86,28 @@ class BackdropScreenshotTest {
     }
 
     @Test
-    fun `tentacle cartoon at night, waving, with smoke`() {
+    fun `tentacle cartoon at night, curled right over, with smoke`() {
+        val art =
+            BackdropWorlds.art(
+                BackdropWorld.TentacleCartoon,
+                BackdropArea.of(274, 594),
+                BackdropTones(NightSky, dithering = true),
+            ) as TentacleCartoon
+        // Up out of the manhole, tall and curled right over, about as wide as it is tall, while the chimneys puff.
         val step =
-            stepWith(BackdropWorld.TentacleCartoon, BackdropMotion.Lively, NightSky) { frame ->
-                frame.pictures.size >= 5 && curled(frame)
+            (0L until 100_000L).first { step ->
+                val frame = art.frame(step, BackdropMotion.Lively)
+                val tentacle = frame.pictures.firstOrNull { it.picture in art.tentacleLooks }
+                tentacle != null &&
+                    tentacle.after == TENTACLE_FRONT &&
+                    tentacle.picture.height >= TENTACLE_TALL &&
+                    tentacle.picture.width * 4 >= tentacle.picture.height * 3 &&
+                    frame.pictures.count { it.picture in art.smokeLooks } >= SMOKE_RINGS
             }
         compose.setContent {
             World(BackdropScene(BackdropWorld.TentacleCartoon, BackdropMotion.Lively), NightSky, step, scanlines = true)
         }
         compose.onRoot().captureRoboImage("Backdrop_tentacle_cartoon_night.png")
-    }
-
-    /** The tentacle is out with its tip curled right round: so far down that its top rows are clear. */
-    private fun curled(frame: BackdropFrame): Boolean {
-        val tentacle = frame.pictures.first().picture
-        return tentacle.width == TENTACLE &&
-            (0 until CURLED).all { y -> (0 until tentacle.width).all { tentacle[it, y] == 0 } }
     }
 
     @Test
@@ -209,10 +215,12 @@ class BackdropScreenshotTest {
     }
 
     private companion object {
-        const val TENTACLE = 32
+        /** The tentacle cartoon's square, with the manhole; how tall the tentacle is when it is well out of it. */
+        const val TENTACLE_FRONT = 2
+        const val TENTACLE_TALL = 50
 
-        /** A tentacle curled right round leaves this many of its picture's top rows clear. */
-        const val CURLED = 8
+        /** Enough smoke rings in the air to see them puff. */
+        const val SMOKE_RINGS = 4
 
         /** The noir city's street layer, and where its car is well in sight on this screen. */
         const val NOIR_STREET = 1

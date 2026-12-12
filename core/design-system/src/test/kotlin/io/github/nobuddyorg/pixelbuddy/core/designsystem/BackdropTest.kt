@@ -61,8 +61,9 @@ class BackdropTest {
     @Test
     fun `a world keeps to the lower part of the screen, below the clock and the favorites' first rows`() {
         worlds.forEach { world ->
+            val art = art(world)
             minutes.forEach { step ->
-                val shown = picture(world, step, BackdropMotion.Lively)
+                val shown = art.compose(art.frame(step, BackdropMotion.Lively))
                 val top = shown.pixels.indexOfFirst { it != 0 } / phone.width
                 assertTrue(top > phone.height / 2, "$world at $step reaches row $top")
             }
@@ -120,20 +121,6 @@ class BackdropTest {
             val lively = minutes.sumOf { art.frame(it, BackdropMotion.Lively).pictures.size }
             assertTrue(lively > calm, "$world: $lively, calm $calm")
         }
-    }
-
-    @Test
-    fun `the tentacle peeks out, hides again and comes out elsewhere`() {
-        val art = art(BackdropWorld.TentacleCartoon)
-        // It comes up behind the houses: the one picture over the near hills.
-        val tentacle = { step: Long -> art.frame(step, BackdropMotion.Calm).pictures.firstOrNull { it.after == 1 } }
-        val hidden = minutes.filter { tentacle(it) == null }
-        assertTrue(hidden.isNotEmpty() && hidden.size < minutes.count(), "${hidden.size}")
-        val spots = minutes.mapNotNull { tentacle(it)?.x }.toSet()
-        assertTrue(spots.size >= 2, "$spots")
-        // It rises: from a little out to all out.
-        val heights = minutes.mapNotNull { tentacle(it)?.y }.toSet()
-        assertTrue(heights.size > 5, "$heights")
     }
 
     @Test
@@ -915,6 +902,428 @@ class BackdropTest {
         }
     }
 
+    private fun tentacle(
+        sky: List<Color> = PixelBuddyColors.Sky,
+        area: BackdropArea = phone,
+        dithering: Boolean = true,
+    ) = art(BackdropWorld.TentacleCartoon, sky, area, dithering) as TentacleCartoon
+
+    /** Each tentacle cartoon's tentacle pictures, as a set: there are many of them. */
+    private val tentacleSets = java.util.IdentityHashMap<TentacleCartoon, Set<Picture>>()
+
+    /** The tentacle in [frame], if it is out. */
+    private fun TentacleCartoon.tentacle(frame: BackdropFrame): PlacedPicture? {
+        val looks = tentacleSets.getOrPut(this) { tentacleLooks.toHashSet() }
+        return frame.pictures.firstOrNull { it.picture in looks }
+    }
+
+    /** Where [placed]'s foot stands: the middle of its last row, and that row. */
+    private fun foot(placed: PlacedPicture): Pair<Int, Int> {
+        val picture = placed.picture
+        val row = picture.height - 1
+        val drawn = (0 until picture.width).filter { picture[it, row] != 0 }
+        return placed.x + (drawn.first() + drawn.last()) / 2 to placed.y + row
+    }
+
+    /** How wide [placed]'s foot is: its last row, drawn. */
+    private fun footWidth(placed: PlacedPicture) =
+        placed.picture.let { picture -> (0 until picture.width).count { picture[it, picture.height - 1] != 0 } }
+
+    /** The tentacle's peeks over [steps]: each a run of the steps it is out, with it as it is at each. */
+    private fun TentacleCartoon.peeks(
+        steps: LongRange,
+        motion: BackdropMotion,
+    ): List<List<PlacedPicture>> {
+        val peeks = mutableListOf<MutableList<PlacedPicture>>()
+        var out = false
+        steps.forEach { step ->
+            val placed = tentacle(frame(step, motion))
+            if (placed != null) {
+                if (!out) peeks += mutableListOf<PlacedPicture>()
+                peeks.last() += placed
+            }
+            out = placed != null
+        }
+        // The first and the last may be cut off by the range.
+        return peeks.drop(1).dropLast(1)
+    }
+
+    /** The washing on the tentacle cartoon's line in [frame]. */
+    private fun TentacleCartoon.washing(frame: BackdropFrame) =
+        frame.pictures.filter { placed -> washingLooks.any { placed.picture in it } }
+
+    private fun TentacleCartoon.looksOf(
+        frame: BackdropFrame,
+        looks: List<Picture>,
+    ) = frame.pictures.filter { it.picture in looks }
+
+    @Test
+    fun `the tentacle peeks out of the manhole and the alleys in turn, never from the same spot twice running`() {
+        val art = tentacle()
+        val peeks = art.peeks(0L until PEEK_STEPS, BackdropMotion.Calm)
+        assertTrue(peeks.size > 10, "${peeks.size} peeks")
+        // Each peek stays at its spot: its foot doesn't slide, and it comes up behind the same layer.
+        val spots =
+            peeks.map { peek ->
+                val feet = peek.map { foot(it) }
+                assertTrue(feet.all { (x, y) -> abs(x - feet[0].first) <= 1 && y == feet[0].second }, "$feet")
+                assertTrue(peek.all { it.after == peek[0].after })
+                Triple(feet[0].first, feet[0].second, peek[0].after)
+            }
+        // Spots a few pixels apart are one: the foot's middle moves a pixel with the pose.
+        val distinct = mutableListOf<Triple<Int, Int, Int>>()
+        val which =
+            spots.map { spot ->
+                distinct.indexOfFirst { abs(it.first - spot.first) <= 2 && it.second == spot.second }.takeIf { it >= 0 }
+                    ?: distinct.size.also { distinct += spot }
+            }
+        assertTrue(distinct.size >= 3, "$distinct")
+        which.zipWithNext().forEach { (a, b) -> assertTrue(a != b, "the same spot twice running: $which") }
+        // Every spot comes round again and again, in an order of its own each time.
+        assertTrue(
+            which
+                .groupingBy { it }
+                .eachCount()
+                .values
+                .all { it >= 2 },
+            "$which",
+        )
+        assertTrue(
+            which
+                .windowed(distinct.size)
+                .map { it }
+                .toSet()
+                .size > 2,
+            "$which",
+        )
+        // Up out of the manhole in front, and from behind the pavement in the alleys between the houses.
+        assertEquals(setOf(TENTACLE_TOWN, TENTACLE_FRONT), distinct.map { it.third }.toSet())
+        // All along the row of houses, not bunched up.
+        assertTrue(distinct.maxOf { it.first } - distinct.minOf { it.first } > phone.width / 3, "$distinct")
+    }
+
+    @Test
+    fun `the tentacle rises out of the ground smoothly, pose by pose, and ducks back the same way`() {
+        listOf(BackdropMotion.Calm, BackdropMotion.Lively).forEach { motion ->
+            val art = tentacle()
+            val peeks = art.peeks(0L until PEEK_STEPS, motion)
+            val tallest = peeks.flatten().maxOf { it.picture.height }
+            peeks.forEach { peek ->
+                // It comes up from a stub and goes back down to one: it never pops in or out tall.
+                assertTrue(peek.first().picture.height < tallest / 4, "$motion: ${peek.first().picture.height}")
+                assertTrue(peek.last().picture.height < tallest / 4, "$motion: ${peek.last().picture.height}")
+                // While calm, a pose at a time: its top moves a few rows a step at most.
+                if (motion == BackdropMotion.Calm) {
+                    peek.zipWithNext().forEach { (a, b) ->
+                        assertTrue(abs(a.y - b.y) <= CALM_RISE, "$motion: ${a.y} to ${b.y}")
+                    }
+                }
+                // And it holds no pose for long: it is always on the move.
+                assertTrue(peek.map { it.picture }.toSet().size > peek.size / 3, "$motion")
+            }
+        }
+    }
+
+    @Test
+    fun `lively, the tentacle is bolder, stretching taller and thinner and squashing fatter than calm`() {
+        val art = tentacle()
+        val calm = art.peeks(0L until PEEK_STEPS, BackdropMotion.Calm).flatten()
+        val lively = art.peeks(0L until PEEK_STEPS, BackdropMotion.Lively).flatten()
+        assertTrue(lively.maxOf { it.picture.height } > calm.maxOf { it.picture.height })
+        assertTrue(lively.maxOf { footWidth(it) } > calm.maxOf { footWidth(it) })
+        assertTrue(lively.minOf { footWidth(it) } < calm.minOf { footWidth(it) })
+        // It's out more of the time, too, and in more poses.
+        assertTrue(lively.size > calm.size, "${lively.size}, calm ${calm.size}")
+        assertTrue(lively.map { it.picture }.toSet().size > calm.map { it.picture }.toSet().size)
+        // And it stands tall: a good part of the room between the houses' feet and the middle of the screen.
+        assertTrue(lively.maxOf { it.picture.height } > phone.height / 5)
+    }
+
+    @Test
+    fun `still, the tentacle is up out of the manhole in a good pose`() {
+        val art = tentacle()
+        val still = art.frame(0, BackdropMotion.Still)
+        val up = art.tentacle(still)!!
+        assertEquals(TENTACLE_FRONT, up.after)
+        // All the way out: as tall as it stands at its tallest while calm.
+        val calm = art.peeks(0L until PEEK_STEPS, BackdropMotion.Calm).flatten()
+        assertTrue(up.picture.height >= calm.maxOf { it.picture.height } * 3 / 4, "${up.picture.height}")
+        // The manhole's lip goes over its foot, after it.
+        val lip = still.pictures.last()
+        assertTrue(lip !== up && lip.after == TENTACLE_FRONT)
+        assertTrue(foot(up).second in lip.y until lip.y + lip.picture.height)
+    }
+
+    @Test
+    fun `the tentacle's foot is always hidden, behind the pavement or in the manhole`() {
+        val art = tentacle()
+        BackdropMotion.entries.forEach { motion ->
+            (0L until PEEK_STEPS step FOOT_EVERY).forEach { step ->
+                val frame = art.frame(step, motion)
+                val up = art.tentacle(frame) ?: return@forEach
+                val without = BackdropFrame(frame.shifts, frame.pictures.filter { it !== up })
+                val shown = art.compose(frame)
+                val bare = art.compose(without)
+                val (_, row) = foot(up)
+                for (x in up.x until up.x + up.picture.width) {
+                    if (x in 0 until phone.width) assertEquals(bare[x, row], shown[x, row], "$motion at $step: $x")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the tentacle is a warm coral, never purple or green, under any sky`() {
+        skies.forEach { sky ->
+            val art = tentacle(sky)
+            art.tentacleLooks
+                .flatMap { it.colors }
+                .toSet()
+                .forEach { argb ->
+                    val r = argb shr 16 and 0xFF
+                    val g = argb shr 8 and 0xFF
+                    val b = argb and 0xFF
+                    // Its outline is dark and may be anything; its body is red before it is green or blue.
+                    if (Color(argb).luminance() > OUTLINE_LUMINANCE) {
+                        assertTrue(r > g && r > b, "$sky: ${Integer.toHexString(argb)}")
+                    }
+                }
+        }
+    }
+
+    @Test
+    fun `while calm the weathervane swings and the mailbox boings, while still neither moves`() {
+        val art = tentacle()
+        val calm = minutes.map { art.frame(it, BackdropMotion.Calm) }
+        val still = minutes.map { art.frame(it, BackdropMotion.Still) }
+        listOf(art.vaneLooks, art.mailboxLooks).forEach { looks ->
+            assertTrue(calm.all { art.looksOf(it, looks).size == 1 })
+            assertTrue(calm.map { art.looksOf(it, looks)[0].picture }.toSet().size >= 3)
+            assertEquals(1, still.map { art.looksOf(it, looks)[0].picture }.toSet().size)
+        }
+        // The vane swings gently, a look at a time; the mailbox mostly rests and boings now and then.
+        val turns = calm.map { art.vaneLooks.indexOf(art.looksOf(it, art.vaneLooks)[0].picture) }
+        turns.zipWithNext().forEach { (a, b) -> assertTrue(abs(a - b) <= 1, "$a to $b") }
+        val rest = still[0].let { art.looksOf(it, art.mailboxLooks)[0].picture }
+        val resting = calm.count { art.looksOf(it, art.mailboxLooks)[0].picture === rest }
+        assertTrue(resting > minutes.count() / 2, "$resting")
+        // The lamp and the washing keep still while calm.
+        assertEquals(1, calm.map { art.looksOf(it, art.lampLooks)[0].picture }.toSet().size)
+        assertTrue(
+            calm.all { frame ->
+                art.washing(frame).all { washed ->
+                    art.washingLooks.any {
+                        washed.picture ===
+                            it[0]
+                    }
+                }
+            },
+        )
+    }
+
+    @Test
+    fun `lively, the lamp sways, the washing flaps and the chimneys puff smoke rings that rise`() {
+        val art = tentacle()
+        val lively = minutes.map { art.frame(it, BackdropMotion.Lively) }
+        assertTrue(lively.map { art.looksOf(it, art.lampLooks)[0].picture }.toSet().size >= 3)
+        art.washingLooks.forEach { piece ->
+            assertEquals(
+                piece.size,
+                lively
+                    .flatMap { art.looksOf(it, piece) }
+                    .map { it.picture }
+                    .toSet()
+                    .size,
+            )
+        }
+        val rings = lively.map { art.looksOf(it, art.smokeLooks) }
+        assertTrue(rings.all { it.isNotEmpty() })
+        assertEquals(
+            art.smokeLooks.size,
+            rings
+                .flatten()
+                .map { it.picture }
+                .toSet()
+                .size,
+        )
+        // A ring rises as it grows: the bigger ones are higher.
+        val heights =
+            art.smokeLooks.map { look ->
+                rings
+                    .flatten()
+                    .filter { it.picture === look }
+                    .map { it.y }
+                    .average()
+            }
+        heights.zipWithNext().forEach { (a, b) -> assertTrue(b < a + SMOKE_SLACK, "$heights") }
+        listOf(BackdropMotion.Calm, BackdropMotion.Still).forEach { motion ->
+            assertTrue(minutes.all { art.looksOf(art.frame(it, motion), art.smokeLooks).isEmpty() }, "$motion")
+        }
+    }
+
+    @Test
+    fun `at night a crooked moon and twinkling stars come out over the roofs, and the windows are lit`() {
+        val art = tentacle(NightSky)
+        assertEquals(1, art.moonLooks.size)
+        val calm = minutes.map { art.frame(it, BackdropMotion.Calm) }
+        calm.forEach { frame ->
+            val sky = art.looksOf(frame, art.moonLooks + art.starLooks)
+            assertTrue(sky.size > 3 && sky.all { it.after == BackdropLayer.BEFORE_ALL })
+            assertTrue(sky.all { it.y > phone.height / 2 })
+        }
+        // The stars twinkle now and then while calm, never while still.
+        val stars = calm.flatMap { art.looksOf(it, art.starLooks) }
+        val twinkles = stars.count { it.picture === art.starLooks[1] }
+        assertTrue(twinkles in 1 until stars.size / 2, "$twinkles of ${stars.size}")
+        assertTrue(
+            minutes.all { step ->
+                art.looksOf(art.frame(step, BackdropMotion.Still), art.starLooks).all {
+                    it.picture ===
+                        art.starLooks[0]
+                }
+            },
+        )
+        val window = SkySprites.textSafe(Color(0xFFFFE27A)).toArgb()
+        assertTrue(window in art.layers[TENTACLE_TOWN].picture.colors)
+    }
+
+    @Test
+    fun `by day nothing in the tentacle cartoon is lit or twinkles, and no moon or stars come out`() {
+        val lamp = SkySprites.textSafe(Color(0xFFFFE27A)).toArgb()
+        val glow = SkySprites.textSafe(Color(0xFFF08A3A)).toArgb()
+        listOf(DaySky, MonoSky).forEach { sky ->
+            val art = tentacle(sky)
+            assertTrue(art.moonLooks.isEmpty() && art.starLooks.isEmpty(), "$sky")
+            assertTrue(art.layers.none { lamp in it.picture.colors || glow in it.picture.colors }, "$sky")
+            minutes.step(SKY_EVERY).forEach { step ->
+                BackdropMotion.entries.forEach { motion ->
+                    val frame = art.frame(step, motion)
+                    assertTrue(frame.pictures.none { it.after == BackdropLayer.BEFORE_ALL }, "$sky, $motion at $step")
+                    assertTrue(frame.pictures.none { lamp in it.picture.colors }, "$sky, $motion at $step")
+                }
+            }
+        }
+        // At dusk the windows are lit, but the moon and stars wait for the dark.
+        val dusk = tentacle()
+        assertTrue(dusk.moonLooks.isEmpty() && dusk.starLooks.isEmpty())
+        assertTrue(lamp in dusk.layers[TENTACLE_TOWN].picture.colors)
+    }
+
+    @Test
+    fun `nothing in the tentacle cartoon's drifting far roofs is dithered, so they come round without a seam`() {
+        skies.forEach { sky ->
+            val dithered = tentacle(sky, dithering = true)
+            val smooth = tentacle(sky, dithering = false)
+            val drifting = dithered.layers.indices.filter { dithered.layers[it].drift > 0 }
+            assertEquals(listOf(0), drifting, "$sky")
+            assertContentEquals(dithered.layers[0].picture.pixels, smooth.layers[0].picture.pixels, "$sky")
+        }
+    }
+
+    @Test
+    fun `the tentacle cartoon's drifting far roofs come round the width without a seam`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
+            listOf(NightSky, DaySky).forEach { sky ->
+                val art = tentacle(sky, area)
+                val layer = art.layers.first { it.drift > 0 }.picture
+                val width = area.width
+                val shifted = { shift: Int ->
+                    Picture(width, layer.height).also {
+                        it.draw(layer, shift, 0)
+                        if (shift != 0) it.draw(layer, shift - width, 0)
+                    }
+                }
+                val start = shifted(0)
+                // Shifted by all but a column, the picture's right edge lies just left of its left edge, in sight.
+                val round = shifted(width - 1)
+                for (y in 0 until layer.height) {
+                    assertEquals(start[width - 1, y], round[width - 2, y], "$area, row $y")
+                    assertEquals(start[0, y], round[width - 1, y], "$area, row $y")
+                }
+                // Nothing is cut off at the seam: about as few shapes start or end there as between any two columns.
+                val edges = { picture: Picture, x: Int ->
+                    (0 until picture.height).count { (picture[x, it] == 0) != (picture[x + 1, it] == 0) }
+                }
+                val elsewhere = (0 until width - 1).maxOf { edges(start, it) }
+                val seam = edges(round, width - 2)
+                assertTrue(seam <= elsewhere * SEAM_SLACK, "$area: $seam > $elsewhere")
+                // And the roofs' tops run on over the seam as they do anywhere else.
+                val top = { x: Int -> (0 until layer.height).firstOrNull { start[x, it] != 0 } ?: layer.height }
+                val steepest = (0 until width - 1).maxOf { abs(top(it) - top(it + 1)) }
+                assertTrue(abs(top(0) - top(width - 1)) <= steepest, "$area: ${top(0)} and ${top(width - 1)}")
+            }
+        }
+    }
+
+    @Test
+    fun `nothing moves in the tentacle cartoon's quiet bottom`() {
+        listOf(NightSky, DaySky).forEach { sky ->
+            val art = tentacle(sky)
+            val quiet = phone.height - phone.height * QUIET_PERCENT / 100
+            val still = art.compose(art.frame(0, BackdropMotion.Still))
+            BackdropMotion.entries.forEach { motion ->
+                minutes.forEach { step ->
+                    val shown = art.compose(art.frame(step, motion))
+                    for (y in quiet until phone.height) {
+                        for (x in 0 until phone.width) {
+                            assertEquals(still[x, y], shown[x, y], "$motion at $step: $x, $y")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the tentacle cartoon fits any size, all of it in the lower half, and the tentacle always peeks`() {
+        val widths = listOf(16, 30, 48, 60, 75, 89, 90, 137, 200, 297, 400)
+        val heights = listOf(35, 60, 65, 70, 75, 80, 85, 90, 97, 104, 137, 180, 200, 297, 300)
+        val firstRows = java.util.IdentityHashMap<Picture, Int>()
+        val firstRow = { picture: Picture ->
+            firstRows.getOrPut(picture) {
+                picture.pixels.indexOfFirst { it != 0 }.let { if (it < 0) picture.height else it / picture.width }
+            }
+        }
+        widths.forEach { width ->
+            heights.forEach { height ->
+                val area = BackdropArea(width, height)
+                listOf(NightSky, DaySky).forEach { sky ->
+                    val art = tentacle(sky, area)
+                    val frame = art.frame(0, BackdropMotion.Still)
+                    val still = art.compose(frame)
+                    val top = still.pixels.indexOfFirst { it != 0 } / width
+                    assertTrue(top > height / 2, "$area reaches row $top")
+                    // Not bare: the ground all across, and the tentacle up and in sight, its foot on the screen.
+                    assertEquals(width, (0 until width).count { x -> still[x, height - 1] != 0 }, "$area")
+                    val up = art.tentacle(frame)
+                    assertTrue(up != null && foot(up).first in 0 until width, "$area")
+                    assertTrue(up.picture.height > 3, "$area")
+                    val spots = mutableSetOf<Int>()
+                    for (step in 0L until SIZE_STEPS) {
+                        val lively = art.frame(step, BackdropMotion.Lively)
+                        lively.pictures.forEach {
+                            val row = it.y + firstRow(it.picture)
+                            assertTrue(row > height / 2, "$area at $step: a picture reaches row $row")
+                        }
+                        art.tentacle(lively)?.let { spots += foot(it).first }
+                    }
+                    // It comes out at more than one spot, at any size.
+                    assertTrue(spots.max() - spots.min() > 2, "$area: $spots")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the tentacle cartoon's windows are lit in the settings' swatches too`() {
+        val window = SkySprites.textSafe(Color(0xFFFFE27A)).toArgb()
+        listOf(BackdropArea(16, 35), BackdropArea(48, 104), BackdropArea(400, 300)).forEach { area ->
+            val art = tentacle(NightSky, area)
+            val still = art.compose(art.frame(0, BackdropMotion.Still))
+            assertTrue(window in still.colors, "$area")
+        }
+    }
+
     @Test
     fun `at night the windows and lanterns are lit, by day they aren't`() {
         worlds.forEach { world ->
@@ -996,6 +1405,22 @@ class BackdropTest {
         const val HAUNTED_FRONT = 2
         const val BATS = 3
         const val STEPS_A_SECOND = 8
+
+        /** The tentacle cartoon's layers the tentacle comes up behind: the houses, and the square with the manhole. */
+        const val TENTACLE_TOWN = 1
+        const val TENTACLE_FRONT = 2
+
+        /** Long enough for the tentacle to peek a good many times, calm and lively. */
+        const val PEEK_STEPS = 8_000L
+
+        /** How many rows the tentacle's top may move in a step while calm. */
+        const val CALM_RISE = 8
+        const val FOOT_EVERY = 3L
+        const val SKY_EVERY = 7L
+        const val SMOKE_SLACK = 0.5
+
+        /** The tentacle's outline is darker than this; its body brighter. */
+        const val OUTLINE_LUMINANCE = 0.02f
 
         /** The bottom part of the screen kept quiet, for the app list. */
         const val QUIET_PERCENT = 12
