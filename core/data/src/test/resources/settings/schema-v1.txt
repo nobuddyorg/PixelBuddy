@@ -417,3 +417,5 @@ Appearance.backdrop: Backdrop
 Backdrop.None
 Backdrop.PirateIsland
 Backdrop.TentacleCartoon
+Backdrop.NoirCity
+Backdrop.HauntedMansion

@@ -75,6 +75,16 @@ internal class Picture(
 }
 
 /**
+ * This picture cut down to its rows that have anything in them, and the first of those rows: for a layer drawn as high
+ * as the area, so the layer starts where its drawing does. An empty picture is cut down to its last row.
+ */
+internal fun Picture.cropped(): Pair<Int, Picture> {
+    val first = pixels.indexOfFirst { it != 0 }.let { if (it < 0) height - 1 else it / width }
+    val last = pixels.indexOfLast { it != 0 }.let { if (it < 0) height - 1 else it / width }
+    return first to Picture(width, last + 1 - first, pixels.copyOfRange(first * width, (last + 1) * width))
+}
+
+/**
  * A picture from [rows] of characters, each one a colour of [colors]; any other character is clear. All rows are as
  * wide as the first.
  */
@@ -271,5 +281,7 @@ internal object BackdropWorlds {
         when (world) {
             BackdropWorld.PirateIsland -> PirateIsland(area, tones)
             BackdropWorld.TentacleCartoon -> TentacleCartoon(area, tones)
+            BackdropWorld.NoirCity -> NoirCity(area, tones)
+            BackdropWorld.HauntedMansion -> HauntedMansion(area, tones)
         }
 }

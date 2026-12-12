@@ -368,7 +368,7 @@
     <string name="settings_search_empty">Keine Einstellung gefunden</string>
     <string name="settings_search_summary">Verknüpfungen, Kontakte, Web</string>
     <string name="keywords_appearance">Akzent, Farbe, Thema, Röhre, CRT</string>
-    <string name="keywords_wallpaper">Hintergrund, Wallpaper, Hintergrundbild des Telefons, animiertes Hintergrundbild, Sperrbildschirm, Verlauf, Sonnenaufgang, Sonnenuntergang, Nacht, Dämmerung, Bild, Foto, retro, verpixeln, Welt, Kulisse, Szene, Spiel, Pirat, Insel, Schiff, Tentakel, Cartoon</string>
+    <string name="keywords_wallpaper">Hintergrund, Wallpaper, Hintergrundbild des Telefons, animiertes Hintergrundbild, Sperrbildschirm, Verlauf, Sonnenaufgang, Sonnenuntergang, Nacht, Dämmerung, Bild, Foto, retro, verpixeln, Welt, Kulisse, Szene, Spiel, Pirat, Insel, Schiff, Tentakel, Cartoon, Noir, Detektiv, Stadt, Regen, Neon, Spuk, Villa, Geist, gruselig</string>
     <string name="keywords_clock">Zeit, Uhrzeit, 12 h, 24 h, analog, digital, schlank, Schrift, Akku, Wetter, Symbole, Größe, Alphabet, Buchstaben, zuletzt</string>
     <string name="keywords_icons">Pixel, Neon, 8-Bit, 16-Bit, Stil, Editor, Bild, Foto, Palette, Icons, Original, eigene Symbole, Symbolpaket, Icon-Pack</string>
     <string name="keywords_apps">ausblenden, einblenden, Reihenfolge, sortieren, umbenennen, Name, Arbeit</string>
@@ -769,6 +769,8 @@
     <string name="backdrop_none">Keine</string>
     <string name="backdrop_pirate_island">Pirateninsel</string>
     <string name="backdrop_tentacle_cartoon">Tentakel-Cartoon</string>
+    <string name="backdrop_noir_city">Noir-Stadt</string>
+    <string name="backdrop_haunted_mansion">Spukvilla</string>
     <string name="dithering_summary">Pixelstufen statt eines weichen Verlaufs</string>
     <string name="wallpaper_set">Als Hintergrundbild festlegen</string>
     <string name="wallpaper_explain">Nutzt diesen Himmel in der genauen Größe deines Bildschirms. Der Sperrbildschirm behält seine eigene Uhr.</string>

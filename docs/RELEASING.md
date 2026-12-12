@@ -179,5 +179,7 @@ acted on every library in the APK too, so R8's default is back (#245); with the 
 it in and brushing its teeth (#302) added only 1,592 bytes of content but took the APK to 3,803,540: the three
 uncompressed native libraries (`lib/*/libandroidx.graphics.path.so`) are stored page-aligned, and the padding before
 them moves by up to a page each as `classes.dex` grows, about 15 KB of it here. So the budget is now 3,900,000 bytes
-("under 3.9 MB" in the README), with room for that padding. Raise the budget only on purpose, in its own commit with
-the reason.
+("under 3.9 MB" in the README), with room for that padding. The retro worlds over the sky (#303) are drawn in code,
+about 25 KB of `classes.dex` each: the framework with the first two took the APK to 3,854,020 bytes, the noir city and
+the haunted mansion to 3,903,520. For all eleven worlds the budget is now 4,200,000 bytes ("under 4.2 MB" in the
+README). Raise the budget only on purpose, in its own commit with the reason.

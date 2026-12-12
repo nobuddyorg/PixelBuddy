@@ -321,6 +321,12 @@ enum class Backdrop {
 
     /** A crooked cartoon land where a tentacle peeks out (#305). */
     TentacleCartoon,
+
+    /** Rooftops on a rainy night with a detective's office window and a neon sign (#306). */
+    NoirCity,
+
+    /** A mansion on a hill with bare trees, gravestones and fog (#307). */
+    HauntedMansion,
 }
 
 /** How often a sky that follows the sun changes a day. Stored in the settings: don't rename. */

@@ -1387,6 +1387,8 @@ private val Backdrop.label: Int
             Backdrop.None -> R.string.backdrop_none
             Backdrop.PirateIsland -> R.string.backdrop_pirate_island
             Backdrop.TentacleCartoon -> R.string.backdrop_tentacle_cartoon
+            Backdrop.NoirCity -> R.string.backdrop_noir_city
+            Backdrop.HauntedMansion -> R.string.backdrop_haunted_mansion
         }
 
 /** The day's skies from night to night, as a preview of what following the sun looks like with these settings. */
