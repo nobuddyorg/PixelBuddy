@@ -17,6 +17,8 @@ val Backdrop.world: BackdropWorld?
             Backdrop.TentacleCartoon -> BackdropWorld.TentacleCartoon
             Backdrop.NoirCity -> BackdropWorld.NoirCity
             Backdrop.HauntedMansion -> BackdropWorld.HauntedMansion
+            Backdrop.Forest -> BackdropWorld.Forest
+            Backdrop.Mine -> BackdropWorld.Mine
         }
 
 /**

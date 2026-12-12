@@ -283,5 +283,7 @@ internal object BackdropWorlds {
             BackdropWorld.TentacleCartoon -> TentacleCartoon(area, tones)
             BackdropWorld.NoirCity -> NoirCity(area, tones)
             BackdropWorld.HauntedMansion -> HauntedMansion(area, tones)
+            BackdropWorld.Forest -> Forest(area, tones)
+            BackdropWorld.Mine -> Mine(area, tones)
         }
 }

@@ -43,6 +43,12 @@ enum class BackdropWorld {
 
     /** A mansion on a hill as in a horror adventure: bare trees, a crooked fence, gravestones and fog (#307). */
     HauntedMansion,
+
+    /** Layers of trees as in a jump-and-run's first level: vines, a big moon or the sun through the leaves (#308). */
+    Forest,
+
+    /** A rock face as in a cave level: a gate, rails with a mine cart, lanterns on posts and a forge (#309). */
+    Mine,
 }
 
 /** How much moves in a world (#303): the moving sky's setting (#81) decides it, so one choice rules both. */

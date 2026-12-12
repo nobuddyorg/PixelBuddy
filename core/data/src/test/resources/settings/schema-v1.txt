@@ -419,3 +419,5 @@ Backdrop.PirateIsland
 Backdrop.TentacleCartoon
 Backdrop.NoirCity
 Backdrop.HauntedMansion
+Backdrop.Forest
+Backdrop.Mine
