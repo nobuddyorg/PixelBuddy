@@ -727,124 +727,10 @@ class BackdropTest {
             assertTrue(minutes.all { art.leaves(art.frame(it, motion)).isEmpty() }, "$motion")
             assertTrue(minutes.all { step -> art.frame(step, motion).shifts.all { it == 0 } }, "$motion")
         }
-        // The firs drift slower than the big trees; the far wood, with the sun's light on it, and the front stay put.
+        // The far rows drift slowest, the front not at all.
         val drifts = art.layers.map { it.drift }
-        assertEquals(listOf(0, 0), listOf(drifts.first(), drifts.last()), "$drifts")
-        assertTrue(drifts[FOREST_FIRS] > drifts[FOREST_TREES] && drifts[FOREST_TREES] > 0, "$drifts")
-    }
-
-    @Test
-    fun `the forest's sun rays stay whole while the trees drift, the motes in them`() {
-        listOf(DaySky, PixelBuddyColors.Sky).forEach { sky ->
-            val art = forest(sky)
-            val sunlight = art.sunlight
-            assertTrue(sunlight.isNotEmpty(), "$sky")
-            // The sun's light lies on the far wood, which stays put, never on a drifting row.
-            art.layers.filter { it.drift > 0 }.forEach { layer ->
-                assertTrue(layer.picture.colors.none { it in sunlight }, "$sky")
-            }
-            // As the rows drift in front, every sunlit pixel in sight lies in its shaft: no ray breaks into pieces.
-            var lit = 0
-            minutes.step(SHAFT_EVERY).forEach { step ->
-                val frame = art.frame(step, BackdropMotion.Lively)
-                val shown = art.compose(frame)
-                for (y in 0 until phone.height) {
-                    for (x in 0 until phone.width) {
-                        if (shown[x, y] in sunlight) {
-                            assertTrue(art.inShaft(x, y), "$sky at $step: $x, $y")
-                            lit++
-                        }
-                    }
-                }
-                // The motes float in the rays, wherever the trees are.
-                art.motes(frame).forEach { mote -> assertTrue(art.inShaft(mote.x, mote.y), "$sky at $step") }
-            }
-            assertTrue(lit > 0, "$sky")
-        }
-        assertTrue(forest(NightSky).sunlight.isEmpty())
-    }
-
-    @Test
-    fun `the forest's moon stands in clear sky, and no drifting row of trees ever reaches up to it`() {
-        listOf(
-            phone,
-            BackdropArea(400, 300),
-            BackdropArea(297, 137),
-            BackdropArea(137, 97),
-            BackdropArea(75, 80),
-            BackdropArea(48, 104),
-        ).forEach { area ->
-            val art = forest(NightSky, area)
-            val moon = art.moon(art.frame(0, BackdropMotion.Calm))!!
-            val bottom = moon.y + (moon.picture.pixels.indexOfLast { it != 0 } / moon.picture.width)
-            // A drifting row is as wide as the screen, so at any shift its highest pixel is where it is at none.
-            art.layers.filter { it.drift > 0 }.forEach { layer ->
-                val highest = layer.y + layer.picture.pixels.indexOfFirst { it != 0 } / layer.picture.width
-                assertTrue(highest > bottom, "$area: a drifting row reaches row $highest, the moon down to $bottom")
-            }
-        }
-    }
-
-    @Test
-    fun `at night the moon catches only a few edges of the forest's crowns, no outline round every tree`() {
-        val art = forest(NightSky)
-        assertTrue(art.rimColors.isNotEmpty())
-        var edges = 0
-        var rims = 0
-        art.layers.forEach { layer ->
-            val picture = layer.picture
-            for (y in 0 until picture.height) {
-                for (x in 0 until picture.width) {
-                    if (picture[x, y] == 0) continue
-                    val edge =
-                        listOf(x - 1 to y, x + 1 to y, x to y - 1, x to y + 1).any { (a, b) ->
-                            picture[a, b] == 0
-                        }
-                    if (!edge) continue
-                    edges++
-                    if (picture[x, y] in art.rimColors) rims++
-                }
-            }
-        }
-        assertTrue(rims > 0)
-        assertTrue(rims.toFloat() / edges < MAX_RIM_SHARE, "$rims of $edges edges")
-        listOf(PixelBuddyColors.Sky, DaySky, MonoSky).forEach { assertTrue(forest(it).rimColors.isEmpty()) }
-    }
-
-    @Test
-    fun `the forest lies back behind the list, muted and soft, under any sky`() {
-        val saturation = { argb: Int ->
-            val high = maxOf(argb shr 16 and 0xFF, argb shr 8 and 0xFF, argb and 0xFF)
-            val low = minOf(argb shr 16 and 0xFF, argb shr 8 and 0xFF, argb and 0xFF)
-            if (high == 0) 0f else (high - low).toFloat() / high
-        }
-        skies.forEach { sky ->
-            val art = forest(sky)
-            val scenery = art.layers.flatMap { layer -> layer.picture.pixels.filter { it != 0 } }
-            val muted = scenery.map(saturation).average()
-            assertTrue(muted < FOREST_SATURATION, "$sky: $muted")
-            val lights = scenery.map { Color(it).luminance().toDouble() }
-            val mean = lights.average()
-            val spread = kotlin.math.sqrt(lights.map { (it - mean) * (it - mean) }.average())
-            assertTrue(spread < FOREST_SPREAD, "$sky: $spread")
-        }
-    }
-
-    @Test
-    fun `the forest's far wood has a rolling skyline with clearings, no flat line`() {
-        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137)).forEach { area ->
-            val far = forest(DaySky, area).layers.first().picture
-            val tops = (0 until far.width).map { x -> (0 until far.height).first { far[x, it] != 0 } }
-            assertTrue(tops.toSet().size >= MIN_SKYLINE_ROWS, "$area: ${tops.toSet().size}")
-            assertTrue(tops.max() - tops.min() >= MIN_SKYLINE_ROWS, "$area: ${tops.min()} to ${tops.max()}")
-            var run = 1
-            val longest =
-                tops.zipWithNext().maxOf { (a, b) ->
-                    run = if (a == b) run + 1 else 1
-                    run
-                }
-            assertTrue(longest < area.width / 4, "$area: $longest columns flat")
-        }
+        assertEquals(0, drifts.last())
+        drifts.dropLast(1).zipWithNext().forEach { (far, near) -> assertTrue(far > near && near > 0, "$drifts") }
     }
 
     @Test
@@ -2196,21 +2082,6 @@ class BackdropTest {
 
         /** The bottom part of the screen kept quiet, for the app list. */
         const val QUIET_PERCENT = 12
-
-        /** The forest's drifting rows: the firs and the big trees; every how many steps the rays are looked at. */
-        const val FOREST_FIRS = 1
-        const val FOREST_TREES = 2
-        const val SHAFT_EVERY = 61L
-
-        /** At most this share of the forest's edges catch the moon at night. */
-        const val MAX_RIM_SHARE = 0.12f
-
-        /** How colourful the forest's scenery may be on average, and how far apart its tones may lie. */
-        const val FOREST_SATURATION = 0.4
-        const val FOREST_SPREAD = 0.045
-
-        /** The far wood's skyline stands at this many rows at least, and rises and falls by as many. */
-        const val MIN_SKYLINE_ROWS = 8
 
         /** How many times as many edges a drifting layer may have at its seam as between any two columns elsewhere. */
         const val SEAM_SLACK = 1.25f

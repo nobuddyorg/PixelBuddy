@@ -3,6 +3,9 @@ package io.github.nobuddyorg.pixelbuddy.core.designsystem
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropTones.Companion.FAR
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropTones.Companion.MIDDLE
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropTones.Companion.NEAR
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -14,15 +17,13 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * The forest (#308), as the first level of a jump-and-run has it, with an elven air, lying back behind the app list:
- * muted and hazy, the farther the hazier. Far off a rolling wood of round treetops with clearings, fading into the haze
- * at its top; then a row of firs of all heights, then big round-crowned trees, and in front old trunks with flaring roots
- * and furrowed bark under a canopy that hangs vines; on the mossy ground mushrooms, ferns, a mossy stone and an old stone
- * arch with a lantern hanging in it. Only the lights glow: on a dark night a moon high in the clear sky between the
- * canopy's crowns, catching a few of their edges; by day the sun's rays slanting down over the far wood; at dusk the sun
- * sinking into the far wood's haze, its rays fanning out. Calm, fireflies drift and glow at dusk and at night, the moon's
- * halo breathes and by day motes of dust float down the rays; lively, leaves come loose from the canopy and tumble down,
- * and the firs and the big trees drift, the firs slower, while the far wood with the sun's light on it stays put.
+ * The forest (#308), as the first level of a jump-and-run has it, with an elven air: far off a hazy line of round
+ * treetops with a deeper wood below it, then a row of tall firs, then big round-crowned trees, and in front old trunks
+ * with flaring roots and furrowed bark under a canopy that hangs vines; on the mossy ground mushrooms, ferns, a mossy
+ * stone and an old stone arch with a lantern hanging in it and a rune on its keystone. On a dark night a big moon
+ * stands behind the trees and catches their edges; by day the sun's rays slant down through the far wood. Calm,
+ * fireflies drift and glow at dusk and at night, the moon's halo breathes and by day motes of dust float down the
+ * rays; lively, leaves come loose from the canopy and tumble down, and the rows of trees drift, the far ones slower.
  * Our own drawing: no game's or film's forest, characters or art.
  */
 internal class Forest(
@@ -67,54 +68,36 @@ internal class Forest(
 
     // ---- Colours ----
 
-    /**
-     * Each colour of the scenery with what it was before the light, the haze and the muting: the sun's light
-     * brightens these where it falls.
-     */
+    /** Each colour of the scenery with what it was before the light and the haze: by day the rays brighten these. */
     private val raws = HashMap<Int, Pair<Long, Float>>()
 
-    /**
-     * [argb] as the world's light makes it, [haze] far off, and muted: a little greyer, so the forest lies back behind
-     * the app list. On a dark night it is cooled and lifted a little towards the moon's blue, so the trees don't go
-     * black. Kept in [raws].
-     */
+    /** [argb] as the world's light makes it, [haze] far off: [BackdropTones.scenery], kept in [raws]. */
     private fun scenery(
         argb: Long,
-        haze: Float = FRONT_HAZE,
-    ): Int = shown(argb, haze).also { raws.putIfAbsent(it, argb to haze) }
+        haze: Float = NEAR,
+    ): Int = tones.scenery(argb, haze).also { raws.putIfAbsent(it, argb to haze) }
 
-    private fun shown(
-        argb: Long,
-        haze: Float,
-    ): Int {
-        val raw = if (tones.dark) mixed(argb, NIGHT_TINT, NIGHT_COOL) else argb
-        val lit = Color(tones.scenery(raw, haze))
-        val grey = lit.red * GREY_RED + lit.green * GREY_GREEN + lit.blue * GREY_BLUE
-        return SkySprites.textSafe(SkySprites.mix(lit, Color(grey, grey, grey), MUTE)).toArgb()
-    }
-
-    /** [argb], as the world's light already makes it, in [gain] of [light], if it is the scenery's. */
+    /** [argb], as the world's light already makes it, in [gain] of the sun's light, if it is the scenery's. */
     private fun sunlit(
         argb: Int,
         gain: Float,
-        light: Long,
-    ): Int? = raws[argb]?.let { (raw, haze) -> shown(mixed(raw, light, gain), haze) }
+    ): Int? = raws[argb]?.let { (raw, haze) -> tones.scenery(mixed(raw, SUN, gain), haze) }
 
     /**
-     * How much of the moon's light the crowns' edges catch on a dark night: all of it under a moonlit blue horizon,
-     * less under a black one, so that the rims stay faint on a scene gone nearly black.
+     * How much of the moon's light the edges catch on a dark night: all of it under a moonlit blue horizon, less under
+     * a black one, so that the rims don't draw a bright wire round a scene gone nearly black.
      */
     private val moonlight =
         (Color(tones.glow(0xFF000000, 1f, 0f)).luminance() / MOONLIT_HORIZON).coerceIn(LEAST_MOONLIGHT, 1f)
 
     /**
-     * [argb] as the world's light makes it, [haze] far off; on a dark night lit towards [moon], as the moon lights a
-     * crown's edge that faces it.
+     * [argb] as the world's light makes it, [haze] far off; on a dark night lit towards [moon], as the moon lights the
+     * edges that face it.
      */
     private fun moonlit(
         argb: Long,
         moon: Long,
-        haze: Float = FRONT_HAZE,
+        haze: Float = NEAR,
     ): Int =
         if (tones.dark) {
             SkySprites.textSafe(SkySprites.mix(Color(scenery(argb, haze)), Color(moon), moonlight)).toArgb()
@@ -122,36 +105,13 @@ internal class Forest(
             scenery(argb, haze)
         }
 
-    /**
-     * A layer's leaves: their colour, the edges the light catches by day, their shaded undersides, the brightest tips
-     * by day, and on a dark night here and there an edge that faces the moon.
-     */
+    /** A layer's leaves: their colour, the edges the light catches, their shaded undersides and the brightest tips. */
     private class Leaves(
         val body: Int,
         val lit: Int,
         val shade: Int,
         val tip: Int,
-        val rim: Int,
     )
-
-    /** Leaves of [body], [lit] and so on; at night unlit but for the moon's [rim] on the edges facing it. */
-    private fun leaves(
-        body: Long,
-        lit: Long,
-        shade: Long,
-        tip: Long,
-        rim: Long,
-        haze: Float,
-    ): Leaves {
-        val plain = scenery(body, haze)
-        return Leaves(
-            plain,
-            if (tones.dark) plain else scenery(lit, haze),
-            scenery(shade, haze),
-            if (tones.dark) plain else scenery(tip, haze),
-            moonlit(lit, rim, haze),
-        )
-    }
 
     /** A layer's bark: its colour, its lit edge, its shaded edge and its furrows. */
     private class Bark(
@@ -161,66 +121,85 @@ internal class Forest(
         val furrow: Int,
     )
 
-    private val firLeaves =
-        leaves(0xFF2E4C3C, 0xFF3E644C, 0xFF264232, 0xFF48704E, 0xFF2E4C3C, FIR_HAZE)
-    private val firBark = scenery(0xFF3A342E, FIR_HAZE)
-    private val firGround = scenery(0xFF2E4632, FIR_HAZE)
+    private val farTree = scenery(FAR_TREE, FAR)
+    private val farLit = moonlit(FAR_LIT, 0xFF3A4868, FAR)
+    private val farDeep = scenery(FAR_DEEP, FAR_DEEP_HAZE)
+    private val farDeepLit = moonlit(FAR_DEEP_LIT, 0xFF34405E, FAR_DEEP_HAZE)
 
-    private val treeLeaves =
-        leaves(0xFF2A4630, 0xFF3A603E, 0xFF203A28, 0xFF4A7446, 0xFF4A5A86, TREE_HAZE)
-    private val treeBark =
-        Bark(
-            scenery(0xFF3C302A, TREE_HAZE),
-            scenery(0xFF4C3E34, TREE_HAZE),
-            scenery(0xFF302622, TREE_HAZE),
-            scenery(0xFF2A221E, TREE_HAZE),
+    private val midLeaves =
+        Leaves(
+            scenery(0xFF2C4C3A, MIDDLE),
+            moonlit(0xFF40684C, 0xFF34426A, MIDDLE),
+            scenery(0xFF223E30, MIDDLE),
+            moonlit(0xFF4C7A54, 0xFF3A4A74, MIDDLE),
         )
-    private val treeGround = scenery(0xFF2A4028, TREE_HAZE)
-    private val treeVine = scenery(0xFF30562F, TREE_HAZE)
+    private val midBark = scenery(0xFF3A342E, MIDDLE)
+    private val midGround = scenery(0xFF2C4630, MIDDLE)
+    private val midGroundLit = moonlit(0xFF3A5A3A, 0xFF2E3A58, MIDDLE)
+
+    private val nearMidLeaves =
+        Leaves(
+            scenery(0xFF24422C, NEAR_MIDDLE),
+            moonlit(0xFF36603A, 0xFF303C60, NEAR_MIDDLE),
+            scenery(0xFF1A3222, NEAR_MIDDLE),
+            moonlit(0xFF4A7844, 0xFF36446E, NEAR_MIDDLE),
+        )
+    private val nearMidBark =
+        Bark(
+            scenery(0xFF382C26, NEAR_MIDDLE),
+            moonlit(0xFF504034, 0xFF363E5A, NEAR_MIDDLE),
+            scenery(0xFF2A221E, NEAR_MIDDLE),
+            scenery(0xFF241C18, NEAR_MIDDLE),
+        )
+    private val nearMidGround = scenery(0xFF263E26, NEAR_MIDDLE)
+    private val nearMidGroundLit = moonlit(0xFF36562E, 0xFF323E5E, NEAR_MIDDLE)
+    private val nearMidVine = scenery(0xFF2C562E, NEAR_MIDDLE)
 
     private val nearLeaves =
-        leaves(0xFF223C28, 0xFF325636, 0xFF1A3220, 0xFF426A3E, 0xFF52628E, FRONT_HAZE)
+        Leaves(
+            scenery(0xFF1C3824),
+            moonlit(0xFF2E5634, 0xFF3C4A78),
+            scenery(0xFF132A1A),
+            moonlit(0xFF44723C, 0xFF4E5E8E),
+        )
     private val nearBark =
         Bark(
-            scenery(0xFF3E322A),
-            scenery(0xFF4E4034),
-            scenery(0xFF30261F),
-            scenery(0xFF261E18),
+            scenery(0xFF3C2E26),
+            moonlit(0xFF5A4636, 0xFF464E6E),
+            scenery(0xFF2A201A),
+            scenery(0xFF1E1612),
         )
-    private val knot = scenery(0xFF221A15)
-    private val moss = scenery(0xFF3C5E32)
-    private val mossLit = scenery(0xFF4C7240)
-    private val mossShade = scenery(0xFF2E4828)
-    private val soil = scenery(0xFF30271E)
-    private val soilDark = scenery(0xFF241D17)
-    private val vine = scenery(0xFF30562E)
-    private val vineLeaf = scenery(0xFF406C38)
-    private val outline = scenery(0xFF262C22)
-    private val stone = scenery(0xFF6E746A)
-    private val stoneLit = scenery(0xFF84897E)
-    private val stoneShade = scenery(0xFF575C53)
-    private val rune = scenery(0xFF4E6466)
-    private val iron = scenery(0xFF302C26)
+    private val knot = scenery(0xFF140E0C)
+    private val moss = scenery(0xFF3A6430)
+    private val mossLit = moonlit(0xFF56843A, 0xFF44587C)
+    private val mossShade = scenery(0xFF2A4A24)
+    private val soil = scenery(0xFF2C2218)
+    private val soilDark = scenery(0xFF1C1610)
+    private val vine = scenery(0xFF2C582C)
+    private val vineLeaf = moonlit(0xFF467C36, 0xFF42587E)
+    private val outline = scenery(0xFF141A12)
+    private val stone = scenery(0xFF767E72)
+    private val stoneLit = moonlit(0xFF9AA294, 0xFF6E7CA2)
+    private val stoneShade = scenery(0xFF545A52)
+    private val rune = tones.lamp(0xFF8CF0F0, 0xFF545A52)
+    private val iron = scenery(0xFF2A2620)
     private val lantern = tones.lamp(LANTERN_LIGHT, 0xFF6A6A58)
     private val lanternWarm = tones.lamp(0xFFE0A040, 0xFF4E4E44)
-    private val cap = scenery(0xFF8A5040)
-    private val capLit = scenery(0xFFA4684E)
-    private val spot = scenery(0xFFB8B09C)
-    private val stem = scenery(0xFFB0A690)
-    private val stemShade = scenery(0xFF8E8674)
-    private val fern = scenery(0xFF386A36)
-    private val fernLit = scenery(0xFF4E8040)
+    private val cap = scenery(0xFFA04830)
+    private val capLit = moonlit(0xFFCC6E46, 0xFF7A6488)
+    private val spot = moonlit(0xFFE8DCC0, 0xFF8890B4)
+    private val stem = moonlit(0xFFD8CCB0, 0xFF6C7494)
+    private val stemShade = scenery(0xFFA89C84)
+    private val fern = scenery(0xFF367034)
+    private val fernLit = moonlit(0xFF5A9244, 0xFF44608A)
 
     // Falling leaves stay a pale gold under the moon, so they show against the blue-green wood.
-    private val leaf = moonlit(0xFFA49A48, 0xFF7A765A)
-    private val leafLit = moonlit(0xFFC4B868, 0xFF9C9672)
-    private val leafShade = moonlit(0xFF7E7436, 0xFF54503C)
+    private val leaf = moonlit(0xFFB4A43C, 0xFF7A765A)
+    private val leafLit = moonlit(0xFFE4D26C, 0xFF9C9672)
+    private val leafShade = moonlit(0xFF86762C, 0xFF54503C)
     private val fireflyCore = tones.lamp(0xFFF6FFB8, 0xFF000000)
     private val fireflyGlow = tones.lamp(0xFFB8E060, 0xFF000000)
     private val fireflyDim = tones.lamp(0xFF6A8A3A, 0xFF000000)
-
-    /** The moon's light on the crowns' edges facing it, on a dark night; none else. */
-    val rimColors: Set<Int> = if (tones.dark) setOf(treeLeaves.rim, nearLeaves.rim) else emptySet()
 
     // ---- Shapes ----
 
@@ -311,16 +290,12 @@ internal class Forest(
     }
 
     /**
-     * The outer edge of the leaves in [out]: by day along the top the light catches its tips, down the left it catches
-     * it a little less; its underside is in shade. On a dark night only a few short runs of the edges that face the
-     * moon catch its light: the top, and the side towards column [moon] where it is known; none where it doesn't
-     * [catch] the moon at all, low down.
+     * The outer edge of the leaves in [out]: along the top the light catches its tips, down the left it catches it a
+     * little less, and its underside is in shade.
      */
     private fun rim(
         out: Picture,
         leaves: Leaves,
-        moon: Int? = null,
-        catch: Boolean = true,
     ) {
         val filled = out.pixels.copyOf()
         val at = { x: Int, y: Int ->
@@ -329,16 +304,6 @@ internal class Forest(
         for (y in 0 until out.height) {
             for (x in 0 until out.width) {
                 if (!at(x, y)) continue
-                if (tones.dark) {
-                    val side = moon?.let { if (it > x) 1 else -1 }
-                    val facing = !at(x, y - 1) || (side != null && !at(x + side, y))
-                    if (catch && facing && hash(RIM_EVERY, x.toLong() / 2, y.toLong()) == 0) {
-                        out[x, y] = leaves.rim
-                    } else if (!at(x, y + 1)) {
-                        out[x, y] = leaves.shade
-                    }
-                    continue
-                }
                 when {
                     !at(x, y - 1) -> out[x, y] = leaves.tip
                     !at(x, y + 1) -> out[x, y] = leaves.shade
@@ -348,8 +313,8 @@ internal class Forest(
         }
     }
 
-    /** A bush about [radius] across each way with its [rim], too low to catch the moon: [leafy] in its own picture. */
-    private fun bush(
+    /** A leafy crown about [radius] across each way, with its [rim]: [leafy] in a picture of its own. */
+    private fun crown(
         radius: Int,
         seed: Long,
         leaves: Leaves,
@@ -357,7 +322,7 @@ internal class Forest(
         val size = (radius + MARGIN) * 2 + 1
         val out = Picture(size, size)
         leafy(out, size / 2, size / 2, radius, seed, leaves)
-        rim(out, leaves, catch = false)
+        rim(out, leaves)
         return out
     }
 
@@ -395,8 +360,7 @@ internal class Forest(
 
     /**
      * A fir [tall] rows from its tip to its foot, in the middle of the bottom row: tiers of boughs, each wider at its
-     * foot, widening down to a skirt over a short trunk; lit along its left by day, shaded on its right and under each
-     * tier. Each fir has its own number of tiers, each tier its own height, so no two firs' tiers line up.
+     * foot, widening down to a skirt over a short trunk; lit along its left, shaded on its right and under each tier.
      */
     private fun fir(
         tall: Int,
@@ -404,37 +368,28 @@ internal class Forest(
         leaves: Leaves,
         bark: Int,
     ): Picture {
-        val half = max(1, (tall * (FIR_WIDTH + hash(FIR_WIDTHS, seed, 7) / PERCENT)).roundToInt())
+        val half = max(1, (tall * FIR_WIDTH).roundToInt())
         val stem = max(1, tall / FIR_STEM)
         val boughs = tall - stem
-        // Tiers from the tip down, each a little taller than the one above, give or take.
-        val count = (FIR_TIERS - 1 + hash(3, seed, 8)).coerceAtMost(max(1, boughs / 2))
-        val weights = List(count) { k -> 1f + k * FIR_TIER_GROW + hash(FIR_TIER_JITTER, seed, k.toLong(), 9) / PERCENT }
-        val ends = weights.runningReduce { a, b -> a + b }.map { (it / weights.sum() * boughs).roundToInt() }
+        val tier = max(2, (boughs / FIR_TIERS.toFloat()).roundToInt().coerceAtMost(FIR_MAX_TIER))
         val out = Picture(half * 2 + 3, tall)
         val cx = half + 1
-        var start = 0
-        ends.forEach { end ->
-            val rows = max(1, end - start)
-            for (y in start until min(end, boughs)) {
-                val inTier = y - start
-                val foot = inTier == rows - 1
-                val cone = (y + 1f) / boughs * half
-                val reach = (cone * (FIR_TIER_TOP + (1 - FIR_TIER_TOP) * (inTier + 1f) / rows)).roundToInt()
-                val left = cx - reach - if (foot && hash(2, seed, y.toLong()) == 0) 1 else 0
-                val right = cx + reach + if (foot && hash(2, seed, y + 1L) == 0) 1 else 0
-                for (x in left..right) {
-                    out[x, y] =
-                        when {
-                            y == 0 -> leaves.tip
-                            foot && x <= left + 1 -> leaves.lit
-                            foot && x > cx - reach / 2 -> leaves.shade
-                            x > cx + reach / 3 -> leaves.shade
-                            else -> leaves.body
-                        }
-                }
+        for (y in 0 until boughs) {
+            val inTier = (y + tier - boughs % tier) % tier
+            val cone = (y + 1f) / boughs * half
+            val reach = (cone * (FIR_TIER_TOP + (1 - FIR_TIER_TOP) * (inTier + 1f) / tier)).roundToInt()
+            val left = cx - reach - if (inTier == tier - 1 && hash(2, seed, y.toLong()) == 0) 1 else 0
+            val right = cx + reach + if (inTier == tier - 1 && hash(2, seed, y + 1L) == 0) 1 else 0
+            for (x in left..right) {
+                out[x, y] =
+                    when {
+                        y == 0 -> leaves.tip
+                        inTier == tier - 1 && x <= left + 1 -> leaves.lit
+                        inTier == tier - 1 && x > cx - reach / 2 -> leaves.shade
+                        x > cx + reach / 3 -> leaves.shade
+                        else -> leaves.body
+                    }
             }
-            start = end
         }
         val thick = max(1, half / FIR_TRUNK)
         for (y in boughs until tall) for (x in cx - thick / 2..cx + (thick - 1) / 2) out[x, y] = bark
@@ -476,8 +431,8 @@ internal class Forest(
         val out = Picture(w, reach + tall + 1)
         val foliage = Picture(w, out.height)
         val cx = w / 2
-        trunk(out, cx, reach, out.height - 1, thick, treeBark, seed)
-        leafy(foliage, cx, reach, radius, seed, treeLeaves)
+        trunk(out, cx, reach, out.height - 1, thick, nearMidBark, seed)
+        leafy(foliage, cx, reach, radius, seed, nearMidLeaves)
         if (radius >= BOUGH_RADIUS) {
             repeat(BOUGHS) { b ->
                 val side = if ((hash(2, seed) + b) % 2 == 0) -1 else 1
@@ -488,19 +443,19 @@ internal class Forest(
                 for (k in 1..long) {
                     x += side
                     if (k % 2 == 0) y--
-                    out[x, y] = treeBark.body
-                    out[x, y - 1] = treeBark.lit
+                    out[x, y] = nearMidBark.body
+                    out[x, y - 1] = nearMidBark.lit
                 }
-                leafy(foliage, x, y - 1, max(2, radius / BOUGH_LEAVES), seed + b + 1, treeLeaves)
+                leafy(foliage, x, y - 1, max(2, radius / BOUGH_LEAVES), seed + b + 1, nearMidLeaves)
             }
         }
-        rim(foliage, treeLeaves)
+        rim(foliage, nearMidLeaves)
         out.draw(foliage, 0, 0)
         repeat(vines) { k ->
             val x = cx - radius / 2 + hash(max(1, radius), seed, k.toLong(), 3)
             val from = reach + (radius * FLAT).roundToInt()
             val length = radius / 2 + hash(max(1, radius), seed, k.toLong(), 4)
-            for (y in from until min(out.height - 2, from + length)) out[x, y] = treeVine
+            for (y in from until min(out.height - 2, from + length)) out[x, y] = nearMidVine
         }
         return out
     }
@@ -518,89 +473,40 @@ internal class Forest(
 
     // ---- Where things are ----
 
-    /**
-     * The moon's middle and radius, and its halo's width: high in the clear sky between the canopy's crowns. At dusk
-     * the sun sets behind the far wood below it.
-     */
+    /** The far treeline's foot, and the deeper wood's lower down. */
+    private val farBase = row(FAR_BASE)
+    private val deepBase = farBase + ((floor - farBase) * DEEP_SHARE).roundToInt()
+
+    /** The rows of trees' feet, farther ones higher up. */
+    private val midBase = floor - sized(MID_UP)
+    private val nearMidBase = floor - sized(NEAR_MID_UP)
+
+    /** The moon's middle and radius: in the canopy's gap, its foot behind the far treeline. */
     private val moonRadius = sized(MOON_RADIUS, 2)
     private val haloWidth = sized(HALO, 1)
     private val moonX = across(MOON_AT)
     private val moonY = top + moonRadius + haloWidth * 2
 
-    /** The first row below the moon and its halo: the drifting rows of trees keep below it, so it is never hidden. */
-    private val clear = moonY + moonRadius + haloWidth * 2 + 2
-
-    /** The far wood's foot, and the deeper wood's lower down. */
-    private val farBase = row(FAR_BASE)
-    private val deepBase = farBase + ((floor - farBase) * DEEP_SHARE).roundToInt()
-
-    /** The rows of trees' feet, farther ones higher up. */
-    private val firBase = floor - sized(FIR_UP)
-    private val treeBase = floor - sized(TREE_UP)
-
-    /**
-     * The far wood's skyline, column by column: rolling, higher here and lower there, with clearings where it drops
-     * low and no tree stands.
-     */
-    private val skyline: IntArray =
-        IntArray(width) { x ->
-            val rise = sized(FAR_RISE, 2)
-            farBase - (rolling(x) * rise).roundToInt()
-        }
-
-    /** A smooth rise and fall along the far wood, 0 to 1: two lengths of hills over each other. */
-    private fun rolling(x: Int): Float {
-        fun wave(
-            length: Int,
-            seed: Long,
-        ): Float {
-            val knot = x / length
-            val t = (x % length).toFloat() / length
-            val ease = (1 - cos(t * PI.toFloat())) / 2
-            val a = hash(PERCENT.toInt(), seed, knot.toLong()) / PERCENT
-            val b = hash(PERCENT.toInt(), seed, knot + 1L) / PERCENT
-            return a + (b - a) * ease
-        }
-        val long = sized(FAR_HILLS, FAR_LEAST_HILLS)
-        return (wave(long, 1) * (1 - FAR_RIPPLE) + wave(max(2, long / 3), 2) * FAR_RIPPLE).coerceIn(0f, 1f)
-    }
-
-    /** Whether the far wood has a clearing at column [x]: no tree on its skyline there. */
-    private fun clearing(x: Int): Boolean = rolling(x) < FAR_CLEARING
-
-    /**
-     * Where the sun's light falls on the far wood: for each pixel the step of its light, 0 the brightest, or -1. By
-     * day slanting rays from up on the left; at dusk the low sun's glow round where it sets behind the far wood, and
-     * warm rays fanning down from there. None at night, nor when tiny.
-     */
-    private val shafts: IntArray = IntArray(width * height) { -1 }
-
-    /** The light the sun brings: a pale noon's, or the warm light of dusk. */
-    private val sun = if (tones.warm) DUSK_SUN else SUN
-
-    /** A day's ray of sunlight: the column it starts from on its top row, and how wide it is. */
+    /** A ray of sunlight: the column it starts from on its top row, and how wide it is. */
     private class Ray(
         val x: Int,
         val wide: Int,
     )
 
-    /** The rows a day's rays fall over: from the far wood's highest top down to the big trees' ground. */
-    private val rayTop = skyline.min() - sized(DOME_MIN + DOME_SPREAD, 2)
-    private val rayBottom = treeBase
+    /** The rows the rays fall over: from the far treeline's tallest top down to the big trees' ground. */
+    private val rayTop = farBase - sized(FIR_MIN + FIR_SPREAD, 2)
+    private val rayBottom = nearMidBase
 
-    /** By day the rays, spread over the width with a little jitter; none at dusk, at night, or when tiny. */
+    /** By day the rays, evenly spread over the width with a little jitter; none at dusk, at night or when tiny. */
     private val rays: List<Ray> =
         if (tones.night || tiny || rayBottom - rayTop < RAY_MIN_ROWS) {
             emptyList()
         } else {
-            // Each ray wholly on the screen, from its top to its foot.
-            val wide = sized(RAY_WIDE + RAY_SPREAD, 2)
-            val span = width - (rayBottom - rayTop) / RAY_SLANT - wide
-            val count = if (span < 1) 0 else max(1, span / sized(RAY_GAP, RAY_LEAST_GAP))
+            val count = max(1, width / sized(RAY_GAP, RAY_LEAST_GAP))
             List(count) { i ->
                 val n = i.toLong()
                 Ray(
-                    i * span / count + hash(max(1, span / count / 2), n, 1),
+                    i * width / count + hash(max(1, width / count / 2), n, 1),
                     sized(RAY_WIDE + hash(RAY_SPREAD, n, 2), 2),
                 )
             }
@@ -612,222 +518,133 @@ internal class Forest(
         y: Int,
     ): Int = ray.x + (y - rayTop) / RAY_SLANT
 
-    /** At dusk the sun, low behind the far wood under the clear sky. */
-    private val sunX = moonX
-    private val sunY = skyline[sunX.coerceIn(0, width - 1)] + sized(SUN_DOWN)
-
-    init {
-        if (!tones.dark && !tiny) {
-            if (!tones.warm) {
-                rays.forEach { ray ->
-                    for (y in max(top, rayTop)..rayBottom) {
-                        val band = (y - rayTop) * RAY_BANDS / (rayBottom - rayTop)
-                        val x0 = rayX(ray, y)
-                        for (k in 0 until ray.wide) {
-                            val edge = if (k == 0 || k == ray.wide - 1) 1 else 0
-                            shine(x0 + k, y, RAY_FROM + min(RAY_BANDS - 1, band + edge))
-                        }
-                    }
-                }
-            } else {
-                val disc = sized(SUN_RADIUS, 2).toFloat()
-                val glow = sized(DUSK_GLOW, DUSK_LEAST_GLOW).toFloat()
-                for (y in top..floor) {
-                    for (x in 0 until width) {
-                        val dx = (x - sunX).toFloat()
-                        val dy = (y - sunY).toFloat()
-                        val far = sqrt(dx * dx + dy * dy)
-                        // The sun sinking into the haze, the glow round it in rings, then its rays fanning out.
-                        when {
-                            far <= disc -> {
-                                shine(x, y, 0)
-                            }
-
-                            far < glow -> {
-                                shine(x, y, 1 + ((far - disc) / (glow - disc) * DUSK_RINGS).toInt())
-                            }
-
-                            dy > 0 && DUSK_RAYS.any { abs(atan2(dx, dy) - it) < DUSK_RAY_WIDTH } -> {
-                                shine(x, y, 1 + DUSK_RINGS + ((far - glow) / (floor - sunY + 1) * DUSK_FADE).toInt())
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    /** Lets the sun's light fall on [x], [y] at step [gain] of [SUN_GAINS], unless a brighter one falls there already. */
-    private fun shine(
-        x: Int,
-        y: Int,
-        gain: Int,
-    ) {
-        if (x !in 0 until width || y !in 0 until height || gain >= SUN_GAINS.size) return
-        val i = y * width + x
-        if (shafts[i] < 0 || gain < shafts[i]) shafts[i] = gain
-    }
-
-    /** Whether the sun's light falls on [x], [y]: in a ray, or at dusk in the glow round the sun. */
-    fun inShaft(
-        x: Int,
-        y: Int,
-    ): Boolean = x in 0 until width && y in 0 until height && shafts[y * width + x] >= 0
-
-    /** The colours the sun's light makes of the far wood's, by colour and step. */
-    private val sunlitColours = HashMap<Long, Int>()
-
-    /** The colours only the sun's light makes, of the far wood's: found nowhere else in the scenery. */
-    val sunlight: Set<Int>
-
     // ---- The layers ----
 
     /**
-     * The far wood, which stays put: a rolling skyline of round treetops, with clearings, its top fading
-     * into the haze; a deeper row of treetops lower down, then one colour down to the ground. Where the sun's light
-     * falls it is brighter, in flat steps.
+     * The far wood: a hazy line of round treetops and a few firs, a deeper row of treetops lower down, then one colour
+     * down to the ground; by day the sun's rays brighten it in slanting shafts, strongest at the top. No dithering,
+     * and every shape comes round the width, so it drifts without a seam.
      */
     private fun farWood(): Picture {
-        // First the shapes, in codes: the wood and its lit edges, the deeper wood and its lit edges.
-        val mask = Picture(width, height)
-        for (x in 0 until width) for (y in skyline[x]..floor) mask[x, y] = BODY
+        val out = Picture(width, height)
+        for (y in farBase..floor) for (x in 0 until width) out[x, y] = farTree
         val gap = sized(FAR_GAP, 2)
         val count = max(1, width / gap)
+        val farLeaves = Leaves(farTree, farLit, farTree, farLit)
         repeat(count) { i ->
             val n = i.toLong()
             val x = i * width / count + hash(max(1, gap / 2), n, 1)
-            if (clearing(x.coerceIn(0, width - 1))) return@repeat
-            val big = 0.5f + rolling(x.coerceIn(0, width - 1))
-            val shape = dome(sized(((DOME_MIN + hash(DOME_SPREAD, n, 4)) * big).roundToInt(), 1), BODY, LIT)
-            mask.draw(shape, x - shape.width / 2, skyline[x.coerceIn(0, width - 1)] - shape.height + 2)
+            val shape =
+                if (hash(FIR_CHANCE, n, 2) == 0) {
+                    fir(sized(FIR_MIN + hash(FIR_SPREAD, n, 3), 2), n, farLeaves, farTree)
+                } else {
+                    dome(sized(DOME_MIN + hash(DOME_SPREAD, n, 4), 1), farTree, farLit)
+                }
+            wrapped(out, shape, x - shape.width / 2, farBase - shape.height + 1)
         }
         if (!tiny) {
             val deepGap = sized(DEEP_GAP, 3)
             val deep = max(1, width / deepGap)
             repeat(deep) { i ->
                 val n = i.toLong()
-                val dome = dome(sized(DEEP_MIN + hash(DEEP_SPREAD, n, 6), 2), DEEP, DEEP_LIT)
+                val dome = dome(sized(DEEP_MIN + hash(DEEP_SPREAD, n, 6), 2), farDeep, farDeepLit)
                 val x = i * width / deep + hash(max(1, deepGap / 2), n, 7)
-                mask.draw(dome, x - dome.width / 2, deepBase - dome.height + 1 + hash(DEEP_JITTER, n, 8))
+                wrapped(out, dome, x - dome.width / 2, deepBase - dome.height + 1)
             }
-            for (y in deepBase + 1..floor) for (x in 0 until width) mask[x, y] = DEEP
+            for (y in deepBase + 1..floor) for (x in 0 until width) out[x, y] = farDeep
         }
-        // Then the colours: the higher, the hazier, in a few flat steps up to the top.
-        val highest = (0 until mask.pixels.size).firstOrNull { mask.pixels[it] != 0 }?.let { it / width } ?: farBase
-        val steps = max(1, farBase - highest)
-        val haze = { y: Int ->
-            if (y >= farBase) farHaze else farHaze + FAR_FADE * ((farBase - y) * FAR_STEPS / steps + 1) / FAR_STEPS
-        }
-        val colours = HashMap<Pair<Int, Float>, Int>()
-        val out = Picture(width, height)
-        for (y in 0 until height) {
-            for (x in 0 until width) {
-                val code = mask[x, y]
-                if (code == 0) continue
-                val argb =
-                    when (code) {
-                        BODY -> colours.getOrPut(code to haze(y)) { farLeaves(haze(y)).body }
-                        LIT -> colours.getOrPut(code to haze(y)) { farLeaves(haze(y)).lit }
-                        DEEP -> colours.getOrPut(code to deepHaze) { scenery(FAR_DEEP, deepHaze) }
-                        else -> colours.getOrPut(code to deepHaze) { deepLit }
-                    }
-                val gain = shafts[y * width + x]
-                out[x, y] =
-                    if (gain < 0) {
-                        argb
-                    } else {
-                        sunlitColours.getOrPut((argb.toLong() shl GAIN_KEY) or gain.toLong()) {
-                            sunlit(argb, SUN_GAINS[gain], sun) ?: argb
-                        }
-                    }
-            }
-        }
+        shine(out)
         return out
     }
 
     /**
-     * How hazy the far wood is: at dusk a little less, as its haze would be as bright as text allows already, and the
-     * setting sun's glow wants room to lighten it.
+     * By day the sun's [rays] brighten [out]'s own pixels in slanting shafts: most at their top, less down to their
+     * foot and at their edges. In steps of flat colour, so a drifting layer has no dither in it.
      */
-    private val dusk = tones.warm && !tones.dark
-    private val farHaze = if (dusk) DUSK_FAR_HAZE else FAR_HAZE
-    private val deepHaze = if (dusk) DUSK_DEEP_HAZE else DEEP_HAZE
-    private val deepLit = scenery(if (tones.dark) FAR_DEEP else FAR_DEEP_LIT, deepHaze)
+    private fun shine(out: Picture) {
+        val shafts = HashMap<Long, Int?>()
+        rays.forEach { ray ->
+            for (y in rayTop until rayBottom) {
+                val band = (y - rayTop) * RAY_GAINS.size / (rayBottom - rayTop)
+                val x0 = rayX(ray, y)
+                for (k in 0 until ray.wide) {
+                    val x = (x0 + k).mod(width)
+                    val argb = out[x, y]
+                    if (argb == 0) continue
+                    val edge = if (k == 0 || k == ray.wide - 1) 1 else 0
+                    val gain = RAY_GAINS[min(RAY_GAINS.size - 1, band + edge)]
+                    val key = (argb.toLong() shl RAY_KEY) or (band * 2L + edge)
+                    shafts.getOrPut(key) { sunlit(argb, gain) }?.let { out[x, y] = it }
+                }
+            }
+        }
+    }
 
-    /** The far wood's leaves [haze] far off. */
-    private fun farLeaves(haze: Float) = leaves(FAR_TREE, FAR_LIT, FAR_TREE, FAR_LIT, FAR_TREE, haze)
-
-    /**
-     * A row of tall firs farther off on their own strip of ground, of all heights, their feet a little up and down,
-     * with gaps where the far wood shows through. Every shape comes round the width, with no dithering, so the row
-     * drifts without a seam; none reaches up to the moon.
-     */
+    /** A row of tall firs farther off, close together, on their own strip of ground. */
     private fun firs(): Picture {
         val out = Picture(width, height)
-        strip(out, firBase, firGround)
-        val gap = sized(FIR_GAP, TINY_FIR_GAP)
+        strip(out, midBase, midGround, midGroundLit)
+        val gap = sized(MID_GAP, TINY_MID_GAP)
         val count = max(1, width / gap)
-        val rise = max(3, firBase - clear)
+        val highest = row(MID_TOP)
         // The taller ones first, so the shorter ones stand in front.
-        val firs =
-            (0 until count)
-                .filter { hash(FIR_GAPS, it.toLong(), 1) != 0 }
-                .map { i ->
-                    val n = i.toLong()
-                    val foot = firBase + hash(FIR_FEET, n, 4)
-                    val tall = min((rise * (FIR_LEAST + hash(FIR_HEIGHTS, n, 2) / PERCENT)).roundToInt(), foot - clear)
-                    Triple(i, foot, max(3, tall))
-                }.sortedByDescending { it.third }
-        firs.forEach { (i, foot, tall) ->
+        (0 until count).sortedBy { hash(MID_SPREAD, it.toLong(), 2) }.reversed().forEach { i ->
             val n = i.toLong()
-            val fir = fir(tall, n + FIR_SEED, firLeaves, firBark)
+            val tall = midBase - highest - hash(max(1, sized(MID_SPREAD)), n, 2)
+            val fir = fir(max(3, tall), n + MID_SEED, midLeaves, midBark)
             val x = i * width / count + hash(max(1, gap / 3), n, 3)
-            wrapped(out, fir, x - fir.width / 2, foot - fir.height + 1)
+            wrapped(out, fir, x - fir.width / 2, midBase - fir.height + 1)
         }
+        shine(out)
         return out
     }
 
     /**
      * A row of big trees nearer: thick trunks up to wide crowns that hang a vine or two, bushes between them, on their
-     * own ground. None reaches up to the moon.
+     * own ground; one of the gaps between them in front of the moon.
      */
     private fun bigTrees(): Picture {
         val out = Picture(width, height)
-        strip(out, treeBase, treeGround)
+        strip(out, nearMidBase, nearMidGround, nearMidGroundLit)
         if (tiny) return out
-        val gap = sized(TREE_GAP, TREE_LEAST_GAP)
+        val gap = sized(NEAR_MID_GAP, NEAR_MID_LEAST_GAP)
         val count = max(1, width / gap)
-        val crownRow = row(TREE_CROWN)
+        val crownRow = row(NEAR_MID_CROWN)
         val bushGap = sized(BUSH_GAP, BUSH_LEAST_GAP)
         repeat(max(1, width / bushGap)) { i ->
             val n = i.toLong()
-            val bush = bush(sized(BUSH + hash(BUSH_SPREAD, n, 5), 2), n + BUSH_SEED, treeLeaves)
+            val bush = crown(sized(BUSH + hash(BUSH_SPREAD, n, 5), 2), n + BUSH_SEED, nearMidLeaves)
             val x = i * width / max(1, width / bushGap) + hash(max(1, bushGap / 2), n, 6)
-            wrapped(out, bush, x - bush.width / 2, treeBase + 1 - bush.height * 2 / 3)
+            wrapped(out, bush, x - bush.width / 2, nearMidBase + 1 - bush.height * 2 / 3)
         }
         repeat(count) { i ->
             val n = i.toLong()
-            val radius = sized(TREE_RADIUS + hash(TREE_SPREAD, n, 1), TREE_LEAST_RADIUS)
+            val radius = sized(NEAR_MID_RADIUS + hash(NEAR_MID_SPREAD, n, 1), NEAR_MID_LEAST_RADIUS)
             val reach = radius + MARGIN
+            // Never over the top row, however little room there is.
             val tall =
-                min(treeBase - crownRow + hash(sized(TREE_JITTER, 1), n, 2), treeBase - clear - reach)
+                min(nearMidBase - crownRow + hash(sized(NEAR_MID_JITTER, 1), n, 2), nearMidBase - top - reach)
                     .coerceAtLeast(1)
-            val tree = tree(radius, sized(TREE_TRUNK, 2), tall, n + TREE_SEED, VINES)
-            val x = width / count / 2 + i * width / count + hash(max(1, gap / 4), n, 3)
-            wrapped(out, tree, x - tree.width / 2, treeBase - tree.height + 1)
+            val tree = tree(radius, sized(NEAR_MID_TRUNK, 2), tall, n + NEAR_MID_SEED, VINES)
+            val x = moonX + width / count / 2 + i * width / count + hash(max(1, gap / 4), n, 3)
+            wrapped(out, tree, x - tree.width / 2, nearMidBase - tree.height + 1)
         }
         return out
     }
 
-    /** A strip of ground from [base] down, a tuft of grass standing up from it here and there. */
+    /** A strip of ground from [base] down, a tuft here and there along its top. */
     private fun strip(
         out: Picture,
         base: Int,
         ground: Int,
+        lit: Int,
     ) {
         for (x in 0 until width) {
             for (y in base..floor) out[x, y] = ground
-            if (hash(TUFTS, x.toLong(), base.toLong()) == 0) out[x, base - 1] = ground
+            if (hash(TUFTS, x.toLong(), base.toLong()) == 0) {
+                out[x, base - 1] = lit
+                out[x, base] = lit
+            }
         }
     }
 
@@ -899,7 +716,7 @@ internal class Forest(
         // The canopy's crowns are one mass of leaves: one edge round them all.
         val leaves = Picture(width, height)
         canopy.forEachIndexed { i, bough -> leafy(leaves, bough.x, bough.y, bough.radius, i + CANOPY_SEED, nearLeaves) }
-        rim(leaves, nearLeaves, moonX)
+        rim(leaves, nearLeaves)
         out.draw(leaves, 0, 0)
         vines(out)
         ferns(out)
@@ -1094,19 +911,15 @@ internal class Forest(
     override val layers: List<BackdropLayer>
 
     init {
-        val wood = farWood().keptLow()
-        val rows = listOf(firs().keptLow(), bigTrees().keptLow(), front().keptLow())
-        val elsewhere = rows.flatMap { it.colors } + wood.pixels.filterIndexed { i, _ -> shafts[i] < 0 }
-        sunlight = sunlitColours.values.toSet() - elsewhere.toSet()
-        val (farTop, far) = wood.cropped()
-        val (firsTop, firs) = rows[0].cropped()
-        val (treesTop, trees) = rows[1].cropped()
-        val (nearTop, near) = rows[2].cropped()
+        val (farTop, far) = farWood().keptLow().cropped()
+        val (midTop, mid) = firs().keptLow().cropped()
+        val (nearMidTop, nearMid) = bigTrees().keptLow().cropped()
+        val (nearTop, near) = front().keptLow().cropped()
         layers =
             listOf(
-                BackdropLayer(farTop, far),
-                BackdropLayer(firsTop, firs, FIR_DRIFT),
-                BackdropLayer(treesTop, trees, TREE_DRIFT),
+                BackdropLayer(farTop, far, FAR_DRIFT),
+                BackdropLayer(midTop, mid, MID_DRIFT),
+                BackdropLayer(nearMidTop, nearMid, NEAR_MID_DRIFT),
                 BackdropLayer(nearTop, near),
             )
     }
@@ -1179,7 +992,7 @@ internal class Forest(
     /** A mote of dust in a ray: just come into the light, lit, glinting. */
     val moteLooks: List<Picture> =
         listOf(mixed(FAR_TREE, SUN, MOTE_FAINT), SUN_DIM, SUN).map {
-            picture(mapOf('m' to tones.scenery(it, FAR_HAZE)), "m")
+            picture(mapOf('m' to tones.scenery(it, FAR)), "m")
         }
 
     override fun moving(
@@ -1193,7 +1006,7 @@ internal class Forest(
                 val look = moonLooks[if (calm) breath(step) else HALOS / 2]
                 add(PlacedPicture(look, moonX - look.width / 2, moonY - look.height / 2, BackdropLayer.BEFORE_ALL))
             }
-            if (calm) motes(step)
+            if (calm) motes(step, if (lively) (width - (step / MID_DRIFT % width).toInt()) % width else 0)
             if (lively && !tiny) leaves(step)
             if (calm && tones.night) fireflies(step)
         }
@@ -1205,12 +1018,14 @@ internal class Forest(
     }
 
     /**
-     * By day a few motes of dust float slowly down each ray over the far wood, glinting now and then, and go on down
-     * behind the trees.
+     * By day a few motes of dust float slowly down each ray, glinting now and then; they drift with the firs by
+     * [shift].
      */
-    private fun MutableList<PlacedPicture>.motes(step: Long) {
-        val moteTop = max(rayTop, skyline.min())
-        val rows = rayBottom - moteTop
+    private fun MutableList<PlacedPicture>.motes(
+        step: Long,
+        shift: Int,
+    ) {
+        val rows = rayBottom - rayTop
         rays.forEachIndexed { i, ray ->
             repeat(MOTES) { m ->
                 val n = (i * MOTES + m).toLong()
@@ -1218,17 +1033,17 @@ internal class Forest(
                 val t = (step + hash(period, n, 2)) % period
                 // Down to the big trees' ground, behind which it goes.
                 val fall = (t * (rows - RAY_FADE + 1) / period).toInt()
-                val y = moteTop + RAY_FADE + fall
+                val y = rayTop + RAY_FADE + fall
                 val inside = 1 + hash(max(1, ray.wide - 2), n, 3)
                 val sway = (sin(2 * PI * t / MOTE_SWAY + n) * (ray.wide / 2 - 1).coerceAtLeast(0)).roundToInt()
-                val x = rayX(ray, y) + (inside + sway).coerceIn(1, max(1, ray.wide - 2))
+                val x = (rayX(ray, y) + (inside + sway).coerceIn(1, max(1, ray.wide - 2)) + shift).mod(width)
                 val look =
                     when {
                         fall < MOTE_FAINT_ROWS -> 0
                         (t / MOTE_GLINT + n) % MOTE_GLINTS == 0L -> 2
                         else -> 1
                     }
-                add(PlacedPicture(moteLooks[look], x, y, FAR_LAYER))
+                add(PlacedPicture(moteLooks[look], x, y, MID_LAYER))
             }
         }
     }
@@ -1251,7 +1066,7 @@ internal class Forest(
             val sway = sin(2 * PI * t / LEAF_SWAY) * sized(LEAF_SWING, 2)
             val x = x0 + wind * (t / LEAF_DRIFT).toInt() + sway.roundToInt()
             val look = ((t / LEAF_TUMBLE) % leafLooks.size).toInt()
-            add(PlacedPicture(leafLooks[look], x, y, TREE_LAYER))
+            add(PlacedPicture(leafLooks[look], x, y, NEAR_MID_LAYER))
         }
     }
 
@@ -1272,7 +1087,7 @@ internal class Forest(
                 (high + hash(low - high, n, 4) + sin(wander * WANDER_Y + n) * FIREFLY_REACH)
                     .roundToInt()
                     .coerceIn(high, low)
-            add(PlacedPicture(fireflyLooks[glow], x.mod(width) - 1, y, if (i % 2 == 0) NEAR_LAYER else TREE_LAYER))
+            add(PlacedPicture(fireflyLooks[glow], x.mod(width) - 1, y, if (i % 2 == 0) NEAR_LAYER else NEAR_MID_LAYER))
         }
     }
 
@@ -1305,30 +1120,9 @@ internal class Forest(
         /** The scene keeps to this many columns in the middle of a wide screen. */
         const val MAX_SCENE = 180
 
+        const val NEAR_MIDDLE = 0.13f
         const val PERCENT = 100f
         const val PRIME = 31
-
-        /** How hazy each row of trees is, the far wood's top fading this much more in so many steps. */
-        const val FRONT_HAZE = 0.12f
-        const val TREE_HAZE = 0.2f
-        const val FIR_HAZE = 0.28f
-        const val FAR_HAZE = 0.52f
-        const val DEEP_HAZE = 0.44f
-        const val DUSK_FAR_HAZE = 0.3f
-        const val DUSK_DEEP_HAZE = 0.24f
-        const val FAR_FADE = 0.25f
-        const val FAR_STEPS = 3
-
-        /** The scenery's colours are this much greyer, to lie back behind the list; at night cooler and lifted. */
-        const val MUTE = 0.3f
-        const val GREY_RED = 0.299f
-        const val GREY_GREEN = 0.587f
-        const val GREY_BLUE = 0.114f
-        const val NIGHT_TINT = 0xFF6878A8L
-        const val NIGHT_COOL = 0.3f
-
-        /** At night one in this many short runs of a crown's edges facing the moon catches its light. */
-        const val RIM_EVERY = 3
 
         /** Circles of pixels are this much fuller than true ones, so they come out round. */
         const val ROUND = 0.8f
@@ -1359,55 +1153,35 @@ internal class Forest(
         const val FAR_LIT = 0xFF52786AL
         const val FAR_DEEP = 0xFF345446L
         const val FAR_DEEP_LIT = 0xFF446656L
+        const val FAR_DEEP_HAZE = 0.3f
         const val FAR_BASE = 0.42f
         const val DEEP_SHARE = 0.4f
-        const val DEEP_JITTER = 3
         const val FAR_GAP = 7
+        const val FIR_CHANCE = 4
+        const val FIR_MIN = 8
+        const val FIR_SPREAD = 7
         const val DOME_MIN = 4
         const val DOME_SPREAD = 4
         const val DEEP_GAP = 10
         const val DEEP_MIN = 4
         const val DEEP_SPREAD = 4
+        const val FAR_DRIFT = 32
 
-        /** The far wood's skyline rises this far over its foot, in hills about so long, a ripple over them. */
-        const val FAR_RISE = 22
-        const val FAR_HILLS = 34
-        const val FAR_LEAST_HILLS = 8
-        const val FAR_RIPPLE = 0.3f
-
-        /** Where the skyline is lower than this share of its rise, there is a clearing. */
-        const val FAR_CLEARING = 0.28f
-
-        /** The far wood's shapes in codes, before their colours: the wood and its lit edges, the deeper wood's. */
-        const val BODY = 1
-        const val LIT = 2
-        const val DEEP = 3
-        const val DEEP_LIT = 4
-
-        /** Firs are this wide for their height and up to so many hundredths more, their trunk this share of it. */
+        /** Firs are this wide for their height, their trunk this share of it. */
         const val FIR_WIDTH = 0.2f
-        const val FIR_WIDTHS = 6
         const val FIR_STEM = 20
         const val FIR_TRUNK = 3
-
-        /** A fir has this many tiers, give or take one; each lower one a little taller, give or take. */
         const val FIR_TIERS = 6
-        const val FIR_TIER_GROW = 0.15f
-        const val FIR_TIER_JITTER = 40
+        const val FIR_MAX_TIER = 9
 
         /** A tier's top is this share of its foot's width. */
         const val FIR_TIER_TOP = 0.55f
 
-        /** The sun's light by day and at dusk, and how much of it falls on the far wood, step by step. */
+        /** The sunlight in the rays, a little more of it at their top, less at their foot and their edges. */
         const val SUN = 0xFFE8F0B0L
         const val SUN_DIM = 0xFFB8C890L
-        const val DUSK_SUN = 0xFFFFB060L
-        val SUN_GAINS = listOf(0.8f, 0.5f, 0.34f, 0.22f, 0.14f, 0.08f)
-        const val GAIN_KEY = 8
-
-        /** A day's rays: in so many steps down, how far apart and how wide, slanting a column every so many rows. */
-        const val RAY_BANDS = 4
-        const val RAY_FROM = 2
+        val RAY_GAINS = listOf(0.34f, 0.24f, 0.15f, 0.08f)
+        const val RAY_KEY = 8
         const val RAY_MIN_ROWS = 8
         const val RAY_GAP = 46
         const val RAY_LEAST_GAP = 20
@@ -1416,39 +1190,25 @@ internal class Forest(
         const val RAY_SLANT = 2
         const val RAY_FADE = 2
 
-        /** At dusk the sun sets so far below the skyline; its glow, in rings, and its rays fanning out, fading. */
-        const val SUN_DOWN = 4
-        const val SUN_RADIUS = 5
-        const val DUSK_GLOW = 20
-        const val DUSK_LEAST_GLOW = 5
-        const val DUSK_RINGS = 2
-        val DUSK_RAYS = listOf(-1.0f, -0.45f, 0.15f, 0.7f)
-        const val DUSK_RAY_WIDTH = 0.06f
-        const val DUSK_FADE = 3
+        const val MID_UP = 4
+        const val MID_GAP = 15
+        const val MID_TOP = 0.2f
+        const val MID_SPREAD = 22
+        const val MID_SEED = 20L
+        const val MID_DRIFT = 16
+        const val TINY_MID_GAP = 5
 
-        /** The firs: their foot, how far apart, how many gaps, their feet up and down, how tall, how fast they drift. */
-        const val FIR_UP = 4
-        const val FIR_GAP = 13
-        const val TINY_FIR_GAP = 5
-        const val FIR_GAPS = 6
-        const val FIR_FEET = 3
-        const val FIR_LEAST = 0.5f
-        const val FIR_HEIGHTS = 50
-        const val FIR_SEED = 20L
-        const val FIR_DRIFT = 24
-
-        /** The big trees: their foot, how far apart, where their crowns are, how big, how fast they drift. */
-        const val TREE_UP = 2
-        const val TREE_GAP = 60
-        const val TREE_LEAST_GAP = 40
-        const val TREE_CROWN = 0.3f
-        const val TREE_RADIUS = 12
-        const val TREE_LEAST_RADIUS = 6
-        const val TREE_SPREAD = 3
-        const val TREE_JITTER = 10
-        const val TREE_TRUNK = 5
-        const val TREE_SEED = 40L
-        const val TREE_DRIFT = 10
+        const val NEAR_MID_UP = 2
+        const val NEAR_MID_GAP = 60
+        const val NEAR_MID_LEAST_GAP = 40
+        const val NEAR_MID_CROWN = 0.24f
+        const val NEAR_MID_RADIUS = 12
+        const val NEAR_MID_LEAST_RADIUS = 6
+        const val NEAR_MID_SPREAD = 3
+        const val NEAR_MID_JITTER = 14
+        const val NEAR_MID_TRUNK = 5
+        const val NEAR_MID_SEED = 40L
+        const val NEAR_MID_DRIFT = 8
         const val VINES = 2
 
         /** A big tree's boughs: how many, from how far down its trunk, how long and how leafy for its crown. */
@@ -1520,8 +1280,8 @@ internal class Forest(
         const val TINY_POST_AT = 0.7f
         const val LANTERN_LIGHT = 0xFFFFE27AL
 
-        const val MOON_RADIUS = 8
-        const val HALO = 2
+        const val MOON_RADIUS = 11
+        const val HALO = 3
         const val MOON_AT = 0.5f
         const val MOON = 0xFFF6F0DCL
 
@@ -1571,8 +1331,8 @@ internal class Forest(
         const val FIREFLY_REACH = 3.0
 
         /** The layers: the far wood, the firs, the big trees, the front. */
-        const val FAR_LAYER = 0
-        const val TREE_LAYER = 2
+        const val MID_LAYER = 1
+        const val NEAR_MID_LAYER = 2
         const val NEAR_LAYER = 3
 
         val LANTERN = listOf("..f..", ".fyf.", "fyyYf", "fyyYf", ".fYf.", "..f..")
