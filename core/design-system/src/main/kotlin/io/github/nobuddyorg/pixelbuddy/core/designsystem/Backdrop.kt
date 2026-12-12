@@ -35,7 +35,7 @@ enum class BackdropWorld {
     /** A bay at night as in a point-and-click adventure: palms, a tavern, a jetty with lanterns and a ship (#304). */
     PirateIsland,
 
-    /** A crooked cartoon town of rubbery houses, where a big tentacle peeks out now and then (#305). */
+    /** A crooked cartoon land at dusk: a low sun, streaky clouds, houses on a knoll; a tentacle peeks out (#305). */
     TentacleCartoon,
 
     /** Rooftops on a rainy night as in a detective adventure: an office window with blinds, a lamp, a neon sign (#306). */
