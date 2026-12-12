@@ -50,7 +50,7 @@ class BackdropScreenshotTest {
         colors: List<Color>,
         wanted: (BackdropFrame) -> Boolean,
     ): Long {
-        val art = BackdropWorlds.art(world, BackdropArea(274, 594), BackdropTones(colors, dithering = true))
+        val art = BackdropWorlds.art(world, BackdropArea.of(274, 594), BackdropTones(colors, dithering = true))
         return (0L until 100_000L).first { wanted(art.frame(it, motion)) }
     }
 
@@ -61,13 +61,14 @@ class BackdropScreenshotTest {
     }
 
     @Test
-    fun `pirate island at night with gulls`() {
-        val step =
-            stepWith(BackdropWorld.PirateIsland, BackdropMotion.Lively, NightSky) { frame ->
-                frame.pictures.count { it.y < frame.pictures.first().y - 20 && it.x in 40..200 } >= 3
-            }
+    fun `pirate island at night, lively`() {
         compose.setContent {
-            World(BackdropScene(BackdropWorld.PirateIsland, BackdropMotion.Lively), NightSky, step, scanlines = true)
+            World(
+                BackdropScene(BackdropWorld.PirateIsland, BackdropMotion.Lively),
+                NightSky,
+                step = 5,
+                scanlines = true,
+            )
         }
         compose.onRoot().captureRoboImage("Backdrop_pirate_island_night.png")
     }

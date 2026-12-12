@@ -172,7 +172,13 @@ internal class BackdropTones(
     /** How much daylight is on the world: 1 under a bright horizon, down to [MIN_LIGHT] at night. */
     val daylight: Float = (horizon.luminance() / DAY_LUMINANCE).coerceIn(MIN_LIGHT, 1f)
 
-    val night: Boolean = horizon.luminance() < NIGHT_LUMINANCE || horizon.red > horizon.blue + WARM
+    /** The horizon is dark: night, not the warm light of dusk. */
+    val dark: Boolean = horizon.luminance() < NIGHT_LUMINANCE
+
+    /** The horizon is warm: the light of dawn or dusk. */
+    val warm: Boolean = horizon.red > horizon.blue + WARM
+
+    val night: Boolean = dark || warm
 
     /** [argb] as the world's light and the haze [haze] (0 near, 1 lost in the horizon) make it. */
     fun scenery(
