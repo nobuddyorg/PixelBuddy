@@ -3400,6 +3400,459 @@ class BackdropTest {
         }
     }
 
+    private fun highway(
+        sky: List<Color> = PixelBuddyColors.Sky,
+        area: BackdropArea = phone,
+        dithering: Boolean = true,
+    ) = art(BackdropWorld.SynthwaveHighway, sky, area, dithering) as SynthwaveHighway
+
+    /** The highway's sun in [frame], if it is up. */
+    private fun SynthwaveHighway.sun(frame: BackdropFrame) = frame.pictures.firstOrNull { it.picture in sunLooks }
+
+    /** The highway's ground with the grid's rows and the road's dashes in [frame]. */
+    private fun SynthwaveHighway.ground(frame: BackdropFrame) = frame.pictures.first { it.picture in groundLooks }
+
+    /** A car's tail lights on the highway in [frame]. */
+    private fun SynthwaveHighway.lights(frame: BackdropFrame) = frame.pictures.filter { it.picture in lightLooks }
+
+    /** The rows of [look] with a grid row in them, outside the road, from the horizon down. */
+    private fun SynthwaveHighway.gridRows(look: Picture) = (0 until look.height).filter { look[0, it] != 0 }
+
+    /** The rows of [look] with a dash of the road's middle in them. */
+    private fun SynthwaveHighway.dashRows(look: Picture) = (0 until look.height).filter { look[vanish, it] != 0 }
+
+    @Test
+    fun `on the highway the grid's rows and the road's dashes run towards you while calm, round without a seam`() {
+        skies.forEach { sky ->
+            val art = highway(sky)
+            // Still: the first look, all the time.
+            minutes.step(SKY_EVERY).forEach { step ->
+                val ground = art.ground(art.frame(step, BackdropMotion.Still))
+                assertTrue(ground.picture === art.groundLooks[0], "$sky at $step")
+                assertEquals(0 to art.horizon, ground.x to ground.y)
+                assertEquals(SYNTH_NEAR, ground.after)
+            }
+            listOf(BackdropMotion.Calm, BackdropMotion.Lively).forEach { motion ->
+                // All the looks, one after the other, the last leading into the first again; slowly.
+                val looks = minutes.map { art.groundLooks.indexOf(art.ground(art.frame(it, motion)).picture) }
+                assertEquals(art.groundLooks.size, looks.toSet().size, "$sky, $motion")
+                looks.zipWithNext().forEach { (a, b) ->
+                    assertTrue(b == a || b == (a + 1) % art.groundLooks.size, "$sky, $motion: $a to $b")
+                }
+                val changes = looks.zipWithNext().count { (a, b) -> a != b }
+                assertTrue(changes <= minutes.count() / 2, "$sky, $motion: $changes changes")
+            }
+            // From one look to the next, and from the last to the first, every row of the grid and every dash in the
+            // nearer half of the ground comes a little nearer, never further off: towards you.
+            val looks = art.groundLooks
+            looks.indices.forEach { i ->
+                val now = looks[i]
+                val next = looks[(i + 1) % looks.size]
+                listOf(art.gridRows(now) to art.gridRows(next), art.dashRows(now) to art.dashRows(next))
+                    .forEach { (before, after) ->
+                        assertTrue(before != after, "$sky: look $i doesn't move")
+                        after.filter { it > now.height / 2 }.forEach { row ->
+                            assertTrue(before.any { row - it in 0..MAX_ROW_STEP }, "$sky: look $i, row $row")
+                        }
+                    }
+            }
+            // The grid's rows closer and closer towards the horizon; all of them over the quiet bottom.
+            val rows = art.gridRows(looks[0])
+            assertTrue(rows.size >= MIN_GRID_ROWS, "$sky: ${rows.size} rows")
+            val gaps = rows.zipWithNext { a, b -> b - a }
+            gaps.zipWithNext().forEach { (far, near) -> assertTrue(far <= near + 1, "$sky: $gaps") }
+            looks.forEach { assertTrue(art.horizon + it.height <= art.quiet) }
+        }
+    }
+
+    @Test
+    fun `the highway's road and grid run to one vanishing point on the horizon, under the sun`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
+            listOf(PixelBuddyColors.Sky, NightSky, DaySky).forEach { sky ->
+                val art = highway(sky, area, dithering = false)
+                val land = art.nearLand
+                // The ground and all on it mirror each other about the vanishing column, the rows of the grid and the
+                // dashes too (but for the dithering's pattern, left out here).
+                val pictures = listOf(land to art.horizon) + art.groundLooks.map { it to 0 }
+                pictures.forEach { (picture, from) ->
+                    for (y in from until picture.height) {
+                        for (o in 1..minOf(art.vanish, area.width - 1 - art.vanish)) {
+                            assertEquals(picture[art.vanish - o, y], picture[art.vanish + o, y], "$area at $o, $y")
+                        }
+                    }
+                }
+                // The road widens evenly downwards from a point on the horizon.
+                val widths = (art.horizon + 1 until area.height).map { art.roadHalf(it - art.horizon) }
+                assertEquals(0, art.roadHalf(0))
+                widths.zipWithNext().forEach { (a, b) -> assertTrue(b - a in 0..1, "$area: $widths") }
+                assertTrue(widths.last() >= 2, "$area")
+                // Every line of the grid runs to the vanishing point: where a row has a run of the grid's pixels, how
+                // far out its middle lies for how far down the row is, is the same for many rows, one value a line.
+                val grid = art.gridTones.filter { it != 0 }.toSet()
+                val slopes =
+                    (art.horizon + MIN_LINE_DOWN until art.quiet)
+                        .flatMap { y ->
+                            val d = (y - art.horizon).toFloat()
+                            (art.vanish until area.width)
+                                .filter { land[it, y] in grid && land[it - 1, y] !in grid }
+                                .map { x ->
+                                    val run = (x until area.width).takeWhile { land[it, y] in grid }
+                                    ((run.first() + run.last()) / 2f - art.vanish) / d to y
+                                }
+                        }.sortedBy { it.first }
+                val lines = mutableListOf(mutableListOf<Pair<Float, Int>>())
+                slopes.forEach { s ->
+                    val last = lines.last().lastOrNull()
+                    if (last != null && s.first - last.first > LINE_GAP) lines += mutableListOf<Pair<Float, Int>>()
+                    lines.last() += s
+                }
+                val deep = art.quiet - art.horizon >= MIN_LINE_DOWN * 2
+                if (deep) assertTrue(lines.size >= 2, "$area, $sky: ${lines.size} lines")
+                lines.filter { deep && it.isNotEmpty() }.forEach { line ->
+                    assertTrue(line.map { it.second }.toSet().size >= MIN_LINE_ROWS, "$area, $sky: a stray line $line")
+                }
+                // The sun stands right over the vanishing point, its foot on the horizon.
+                art.sun(art.frame(0, BackdropMotion.Still))?.let { sun ->
+                    assertEquals(art.vanish, sun.x + sun.picture.width / 2, "$area")
+                    assertEquals(art.horizon, sun.y + sun.picture.height, "$area")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the highway's sun is a big half disc, warm at its top, magenta at its foot, cut by widening gaps`() {
+        listOf(PixelBuddyColors.Sky, DaySky, MonoSky).forEach { sky ->
+            val art = highway(sky)
+            assertEquals(1, art.sunLooks.size, "$sky")
+            val sun = art.sunLooks.single()
+            // It stays put whatever moves, behind the ridges.
+            BackdropMotion.entries.forEach { motion ->
+                val placed = minutes.step(SKY_EVERY).map { art.sun(art.frame(it, motion))!! }
+                assertEquals(1, placed.map { it.x to it.y }.toSet().size, "$sky, $motion")
+                assertTrue(placed.all { it.after == BackdropLayer.BEFORE_ALL && it.picture === sun }, "$sky, $motion")
+            }
+            // Big: a good share of the width; a half disc, wider than tall.
+            assertTrue(sun.width >= phone.width / SUN_WIDTH_SHARE, "$sky: ${sun.width}")
+            assertTrue(sun.height < sun.width, "$sky")
+            // Down its middle: warm yellow at the top, magenta at the foot; the gaps only in its lower half, wider
+            // further down.
+            val middle = sun.width / 2
+            val column = (0 until sun.height).map { sun[middle, it] }
+            val disc = column.indexOfFirst { it != 0 && column.drop(column.indexOf(it)).take(3).all { c -> c != 0 } }
+            val topColor = column[disc + 1]
+            val footColor = column.last { it != 0 }
+            assertTrue(
+                red(topColor) > blue(topColor) && green(topColor) > blue(topColor),
+                Integer.toHexString(topColor),
+            )
+            assertTrue(blue(footColor) > blue(topColor) && green(footColor) < green(topColor), "$sky")
+            val gaps = (disc until sun.height).filter { column[it] == 0 }
+            assertTrue(gaps.size >= MIN_SUN_GAPS, "$sky: $gaps")
+            assertTrue(gaps.all { it > disc + (sun.height - disc) / 3 }, "$sky: $gaps")
+            val runs = mutableListOf<Int>()
+            gaps.forEachIndexed { i, row -> if (i > 0 && gaps[i - 1] == row - 1) runs[runs.size - 1]++ else runs += 1 }
+            runs.zipWithNext().forEach { (a, b) -> assertTrue(b >= a, "$sky: $runs") }
+            assertTrue(runs.last() > runs.first(), "$sky: $runs")
+            // A gap runs right across the disc, the sky showing through.
+            gaps.forEach { row ->
+                assertTrue((middle - sun.width / 4..middle + sun.width / 4).all { sun[it, row] == 0 }, "$sky at $row")
+            }
+            // Partly behind the ridges: most of it shows, not all.
+            val placed = art.sun(art.frame(0, BackdropMotion.Still))!!
+            val shown = art.compose(art.frame(0, BackdropMotion.Still))
+            val all = sun.pixels.count { it != 0 }
+            val seen =
+                (0 until sun.height).sumOf { y ->
+                    (0 until sun.width).count { x -> sun[x, y] != 0 && shown[placed.x + x, placed.y + y] == sun[x, y] }
+                }
+            assertTrue(seen in all / 2 until all, "$sky: $seen of $all")
+        }
+        // By day it is paler than at dusk.
+        val dusk = highway().sunLooks.single()
+        val day = highway(DaySky).sunLooks.single()
+        val colour = { p: Picture ->
+            p.pixels
+                .filter { it != 0 }
+                .map(::saturation)
+                .average()
+        }
+        assertTrue(colour(day) < colour(dusk), "${colour(day)} and ${colour(dusk)}")
+        // At night no sun: the sky has its own moon.
+        val night = highway(NightSky)
+        assertTrue(night.sunLooks.isEmpty())
+        BackdropMotion.entries.forEach { assertEquals(null, night.sun(night.frame(0, it))) }
+    }
+
+    @Test
+    fun `on the highway a car's tail lights pass now and then and recede into the distance, only while lively`() {
+        skies.forEach { sky ->
+            val art = highway(sky)
+            listOf(BackdropMotion.Still, BackdropMotion.Calm).forEach { motion ->
+                assertTrue(minutes.all { art.lights(art.frame(it, motion)).isEmpty() }, "$sky, $motion")
+            }
+            val seen = (0L until CAR_STEPS).map { art.lights(art.frame(it, BackdropMotion.Lively)) }
+            val shown = seen.count { it.isNotEmpty() }
+            assertTrue(shown in CAR_STEPS / 10 until CAR_STEPS * 7 / 10, "$sky: $shown")
+            seen.flatten().forEach {
+                // Small red lights on the road, under the palms, over the quiet bottom.
+                assertEquals(SYNTH_NEAR, it.after)
+                assertTrue(it.picture.width <= 2 && it.picture.height == 1, "$sky")
+                val argb = it.picture[0, 0]
+                assertTrue(red(argb) > green(argb) * 2 && red(argb) > blue(argb) * 2, Integer.toHexString(argb))
+                assertTrue(it.y > art.horizon && it.y < art.quiet, "$sky: at ${it.y}")
+                val d = it.y - art.horizon
+                assertTrue(abs(it.x - art.vanish) <= art.roadHalf(d) + 1, "$sky: off the road at ${it.x}, ${it.y}")
+            }
+            // Each pass: a pair of lights, right of the middle, drawing together and up towards the horizon.
+            var pass = mutableListOf<List<PlacedPicture>>()
+            val passes = mutableListOf<List<List<PlacedPicture>>>()
+            seen.forEach { lights ->
+                if (lights.isEmpty()) {
+                    if (pass.isNotEmpty()) passes += pass
+                    pass = mutableListOf()
+                } else {
+                    pass += lights
+                }
+            }
+            assertTrue(passes.size >= 2, "$sky: ${passes.size} passes")
+            passes.forEach { frames ->
+                val rows = frames.map { it.first().y }
+                // How far apart, between their inner edges.
+                val apart =
+                    frames.map { lights ->
+                        if (lights.size == 1) 0 else lights[1].x - lights[0].x - lights[0].picture.width
+                    }
+                assertTrue(frames.first().size == 2 && apart.first() >= MIN_LIGHTS_APART, "$sky: $apart")
+                rows.zipWithNext().forEach { (a, b) -> assertTrue(b <= a, "$sky: $rows") }
+                apart.zipWithNext().forEach { (a, b) -> assertTrue(b <= a, "$sky: $apart") }
+                assertTrue(rows.last() - art.horizon <= CAR_GONE_ROWS, "$sky: gone at ${rows.last()}")
+                assertTrue(frames.all { lights -> lights.all { it.y == lights[0].y } }, "$sky: level")
+                assertTrue(frames.all { lights -> lights.sumOf { it.x } >= art.vanish * lights.size }, "$sky: lane")
+            }
+        }
+    }
+
+    @Test
+    fun `the highway's far ridge drifts only while lively, without a seam, and the rest stays put`() {
+        skies.forEach { sky ->
+            val dithered = highway(sky, dithering = true)
+            val smooth = highway(sky, dithering = false)
+            val drifting = dithered.layers.indices.filter { dithered.layers[it].drift > 0 }
+            assertEquals(listOf(SYNTH_FAR), drifting)
+            assertContentEquals(dithered.layers[SYNTH_FAR].picture.pixels, smooth.layers[SYNTH_FAR].picture.pixels)
+            listOf(BackdropMotion.Still, BackdropMotion.Calm).forEach { motion ->
+                assertTrue(minutes.all { step -> dithered.frame(step, motion).shifts.all { it == 0 } }, "$motion")
+            }
+            val shifts = minutes.map { dithered.frame(it, BackdropMotion.Lively).shifts }
+            assertTrue(shifts.all { it[SYNTH_NEAR] == 0 && it[SYNTH_PALMS] == 0 }, "$sky")
+            assertTrue(shifts.map { it[SYNTH_FAR] }.toSet().size > 10, "$sky")
+        }
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
+            listOf(NightSky, DaySky).forEach { sky ->
+                val layer = highway(sky, area).layers[SYNTH_FAR].picture
+                val width = area.width
+                // Across the seam the crest steps no more than anywhere else, and no colour meets one it never does
+                // elsewhere.
+                val top = skyline(layer)
+                val steepest = (0 until width - 1).maxOf { abs(top[it] - top[it + 1]) }
+                assertTrue(abs(top[0] - top[width - 1]) <= steepest, "$area: ${top[0]} and ${top[width - 1]}")
+                val pairs =
+                    (0 until width - 1)
+                        .flatMap { x -> (0 until layer.height).map { layer[x, it] to layer[x + 1, it] } }
+                        .toSet()
+                val across = (0 until layer.height).map { layer[width - 1, it] to layer[0, it] }
+                assertTrue(pairs.containsAll(across), "$area: a colour breaks at the seam")
+            }
+        }
+    }
+
+    @Test
+    fun `the highway's mountains are uneven ridges, the far one paler, the near one rimmed, low round the road`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137)).forEach { area ->
+            skies.forEach { sky ->
+                val art = highway(sky, area)
+                listOf(art.farTall to true, art.nearTall to false).forEach { (tall, round) ->
+                    val at = { x: Int -> if (round) tall[x.mod(area.width)] else tall[x.coerceIn(0, area.width - 1)] }
+                    // Summits: higher than all within a few columns either side.
+                    val summits =
+                        (0 until area.width).filter { x ->
+                            (1..RIDGE_REACH).all { at(x - it) < at(x) && at(x + it) <= at(x) }
+                        }
+                    assertTrue(summits.size >= MIN_SUMMITS, "$area, $sky: ${summits.size} summits")
+                    // Of uneven heights, unevenly spaced: no row of pyramids.
+                    assertTrue(summits.map { at(it) }.toSet().size >= MIN_SUMMITS - 1, "$area, $sky")
+                    val spacings = summits.zipWithNext { a, b -> b - a }.toSet()
+                    assertTrue(spacings.size >= 2, "$area, $sky: $spacings")
+                    // Low round the road, high to either side.
+                    val middle = at(art.vanish)
+                    assertTrue(middle * 2 < tall.max(), "$area, $sky: $middle of ${tall.max()}")
+                }
+                // The near ridge lower than the far one, standing in front of it on the horizon.
+                assertTrue(art.nearTall.max() < art.farTall.max(), "$area")
+                // The far one paler, the near one darker with its crest a thin glowing line.
+                val light = { picture: Picture, tall: IntArray ->
+                    (0 until area.width)
+                        .filter { tall[it] > 2 }
+                        .map { Color(picture[it, art.horizon - 1]).luminance() }
+                        .average()
+                }
+                assertTrue(light(art.farLand, art.farTall) > light(art.nearLand, art.nearTall), "$area, $sky")
+                (0 until area.width).filter { art.nearTall[it] > 0 }.forEach { x ->
+                    assertEquals(art.nearRim, art.nearLand[x, art.horizon - art.nearTall[x]], "$area, $sky at $x")
+                }
+                val rim = Color(art.nearRim).luminance()
+                assertTrue(rim > light(art.nearLand, art.nearTall), "$area, $sky")
+                assertTrue(art.horizon - art.farTall.max() > area.height / 2, "$area")
+            }
+        }
+    }
+
+    @Test
+    fun `the highway's palms stand on the ground beside the road, smaller further off, in a few colours`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
+            listOf(PixelBuddyColors.Sky, NightSky, DaySky).forEach { sky ->
+                val art = highway(sky, area)
+                assertTrue(art.palms.size >= MIN_PALMS, "$area: ${art.palms.size} palms")
+                // On both sides of the road.
+                assertTrue(art.palmFeet.any { it.first < art.vanish } && art.palmFeet.any { it.first > art.vanish })
+                art.palms.forEachIndexed { i, palm ->
+                    val (fx, fy) = art.palmFeet[i]
+                    val (px, py) = art.palmsAt[i]
+                    // Its foot on the ground, its lowest pixel; off the road, over the quiet bottom.
+                    assertTrue(fy in art.horizon + 1 until art.quiet, "$area, palm $i at $fy")
+                    assertEquals(fy, py + palm.height - 1, "$area, palm $i")
+                    assertTrue(palm[fx - px, palm.height - 1] != 0, "$area, palm $i: no foot")
+                    assertTrue(art.nearLand[fx, fy + 1] != 0, "$area, palm $i floats")
+                    assertTrue(abs(fx - art.vanish) > art.roadHalf(fy - art.horizon) + 1, "$area, palm $i on the road")
+                    // A silhouette in two colours at most, all of a piece.
+                    assertTrue(palm.colors.size <= 2, "$area, palm $i: ${palm.colors.size} colours")
+                    assertTrue(connected(palm), "$area, palm $i is in pieces")
+                    // Never too big: behind the list, under the sky.
+                    assertTrue(palm.height <= (art.quiet - area.height / 2) / 2, "$area, palm $i: ${palm.height}")
+                    assertTrue(py > area.height / 2, "$area, palm $i")
+                }
+                // The further off (the higher its foot), the smaller.
+                val byRow = art.palms.indices.sortedBy { art.palmFeet[it].second }
+                byRow.zipWithNext().forEach { (far, near) ->
+                    assertTrue(art.palms[far].height <= art.palms[near].height, "$area, $sky")
+                }
+                assertTrue(art.palms[byRow.first()].height < art.palms[byRow.last()].height, "$area")
+            }
+        }
+    }
+
+    /** Whether all of [picture]'s pixels hang together, a pixel touching the next one at least at a corner. */
+    private fun connected(picture: Picture): Boolean {
+        val all = picture.pixels.indices.filter { picture.pixels[it] != 0 }
+        if (all.isEmpty()) return true
+        val seen = mutableSetOf(all.first())
+        val stack = ArrayDeque(listOf(all.first()))
+        while (stack.isNotEmpty()) {
+            val i = stack.removeLast()
+            val x = i % picture.width
+            val y = i / picture.width
+            for (dy in -1..1) {
+                for (dx in -1..1) {
+                    val nx = x + dx
+                    val ny = y + dy
+                    val j = ny * picture.width + nx
+                    if (picture[nx, ny] != 0 && seen.add(j)) stack.add(j)
+                }
+            }
+        }
+        return seen.size == all.size
+    }
+
+    @Test
+    fun `the highway lies back behind the list, muted, low and calm, only its neon, sun and lights glowing`() {
+        skies.forEach { sky ->
+            val art = highway(sky)
+            val still = art.compose(art.frame(0, BackdropMotion.Still))
+            val scenery = art.layers.flatMap { layer -> layer.picture.pixels.filter { it != 0 } }
+            val all = scenery.map(::saturation).average()
+            assertTrue(all < SYNTH_SATURATION, "$sky: $all")
+            assertTrue(still.colors.size <= MAX_SYNTH_COLOURS, "$sky: ${still.colors.size}")
+            // The grid restrained: its lines cover not a third of the ground, and are no brighter than the sun.
+            val grid = art.gridTones.filter { it != 0 }
+            val gridPixels = still.pixels.count { it in grid }
+            val ground = (art.horizon until art.quiet).sumOf { y -> (0 until phone.width).count { still[it, y] != 0 } }
+            assertTrue(gridPixels < ground * MAX_GRID_SHARE, "$sky: $gridPixels of $ground")
+            art.sunLooks.firstOrNull()?.let { sun ->
+                val brightest = sun.pixels.filter { it != 0 }.maxOf { Color(it).luminance() }
+                assertTrue(grid.all { Color(it).luminance() <= brightest }, "$sky")
+            }
+            // Low: the horizon well down the screen, a wide sky over it.
+            assertTrue(art.horizon > phone.height * MIN_HORIZON, "$sky: ${art.horizon}")
+        }
+        // At night the grid is dimmer than at dusk.
+        val light = { sky: List<Color> -> highway(sky).gridTones.last().let { Color(it).luminance() } }
+        assertTrue(
+            light(NightSky) < light(PixelBuddyColors.Sky),
+            "${light(NightSky)} and ${light(PixelBuddyColors.Sky)}",
+        )
+    }
+
+    @Test
+    fun `nothing moves in the highway's quiet bottom`() {
+        listOf(PixelBuddyColors.Sky, NightSky, DaySky).forEach { sky ->
+            val art = highway(sky)
+            val quiet = phone.height - phone.height * QUIET_PERCENT / 100
+            assertTrue(art.quiet <= quiet + 1, "$sky: ${art.quiet}")
+            val still = art.compose(art.frame(0, BackdropMotion.Still))
+            val quietPart = { picture: Picture ->
+                picture.pixels.copyOfRange(art.quiet * phone.width, picture.pixels.size)
+            }
+            // Plain ground: no grid there, only the road's darker band.
+            assertTrue(quietPart(still).toSet().size <= QUIET_COLOURS, "$sky")
+            minutes.step(3).forEach { step ->
+                listOf(BackdropMotion.Calm, BackdropMotion.Lively).forEach { motion ->
+                    val shown = art.compose(art.frame(step, motion))
+                    assertContentEquals(quietPart(still), quietPart(shown), "$sky, $motion at $step")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the highway fits any size, all of it in the lower half, still and lively`() {
+        val widths = listOf(16, 30, 48, 60, 90, 137, 200, 297, 400)
+        val heights = listOf(35, 60, 70, 85, 104, 137, 200, 300)
+        widths.forEach { width ->
+            heights.forEach { height ->
+                val area = BackdropArea(width, height)
+                listOf(NightSky, DaySky, PixelBuddyColors.Sky).forEach { sky ->
+                    val art = highway(sky, area)
+                    val still = art.compose(art.frame(0, BackdropMotion.Still))
+                    val top = still.pixels.indexOfFirst { it != 0 } / width
+                    assertTrue(top > height / 2, "$area reaches row $top")
+                    // Not bare: ground all across the bottom, the horizon over the quiet bottom.
+                    assertEquals(width, (0 until width).count { x -> still[x, height - 1] != 0 }, "$area")
+                    assertTrue(art.horizon < art.quiet, "$area")
+                    for (step in 0L until SIZE_STEPS step 5) {
+                        val frame = art.frame(step, BackdropMotion.Lively)
+                        frame.pictures.forEach {
+                            assertTrue(it.y > height / 2, "$area at $step: a picture reaches row ${it.y}")
+                        }
+                        if (step % MINE_COMPOSE_EVERY == 0L) art.compose(frame)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the highway's dashes are lit at dusk and at night, in the settings' swatches too, and painted by day`() {
+        listOf(BackdropArea(48, 104), BackdropArea(400, 300), phone).forEach { area ->
+            listOf(NightSky, PixelBuddyColors.Sky).forEach { sky ->
+                val art = highway(sky, area)
+                assertTrue(SYNTH_LAMP_ARGB in art.compose(art.frame(0, BackdropMotion.Still)).colors, "$area, $sky")
+            }
+            val day = highway(DaySky, area)
+            assertFalse(SYNTH_LAMP_ARGB in day.compose(day.frame(0, BackdropMotion.Still)).colors, "$area by day")
+        }
+    }
+
     @Test
     fun `at night the windows and lanterns are lit, by day they aren't`() {
         worlds.forEach { world ->
@@ -3650,6 +4103,41 @@ class BackdropTest {
         /** The desert's far horizon at least this far down the screen. */
         const val MIN_HORIZON = 0.6f
         val DESERT_LAMP_ARGB = SkySprites.textSafe(Color(0xFFFFE27A)).toArgb()
+
+        /** The synthwave highway's layers: the far ridge, the near land with the road, the palms. */
+        const val SYNTH_FAR = 0
+        const val SYNTH_NEAR = 1
+        const val SYNTH_PALMS = 2
+
+        /** How far a row of its grid comes at most from one look to the next; how many rows of it show at least. */
+        const val MAX_ROW_STEP = 3
+        const val MIN_GRID_ROWS = 5
+
+        /** How far down its grid's lines are measured from, how far apart they are at least, and over how many rows. */
+        const val MIN_LINE_DOWN = 20
+        const val LINE_GAP = 0.15f
+        const val MIN_LINE_ROWS = 4
+
+        /** Its sun at least this share of the width, with this many gap rows at least. */
+        const val SUN_WIDTH_SHARE = 4
+        const val MIN_SUN_GAPS = 4
+
+        /** Enough steps for a few cars; their lights this far apart at least when they come; gone this near the sky. */
+        const val CAR_STEPS = 4_000L
+        const val MIN_LIGHTS_APART = 6
+        const val CAR_GONE_ROWS = 3
+
+        /** Its ridges' summits: how far either side nothing is higher, how many at least. */
+        const val RIDGE_REACH = 2
+        const val MIN_SUMMITS = 4
+        const val MIN_PALMS = 4
+
+        /** How muted it is, how many colours it has, how much of the ground its grid covers, its quiet bottom's colours. */
+        const val SYNTH_SATURATION = 0.4
+        const val MAX_SYNTH_COLOURS = 64
+        const val MAX_GRID_SHARE = 0.3f
+        const val QUIET_COLOURS = 4
+        val SYNTH_LAMP_ARGB = SkySprites.textSafe(Color(0xFFFFE27A)).toArgb()
 
         /** The forest's drifting rows: the far wood and the firs; every how many steps its rays are looked at. */
         const val FOREST_FAR = 0

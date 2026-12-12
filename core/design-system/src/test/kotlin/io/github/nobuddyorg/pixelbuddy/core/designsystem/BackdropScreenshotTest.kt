@@ -362,7 +362,54 @@ class BackdropScreenshotTest {
         compose.onRoot().captureRoboImage("Backdrop_desert_day.png")
     }
 
+    @Test
+    fun `synthwave highway at dusk, still`() {
+        compose.setContent { World(BackdropScene(BackdropWorld.SynthwaveHighway)) }
+        compose.onRoot().captureRoboImage("Backdrop_synthwave_highway.png")
+    }
+
+    @Test
+    fun `synthwave highway at night, lively, with a car's tail lights receding and the grid on its way`() {
+        val art =
+            BackdropWorlds.art(
+                BackdropWorld.SynthwaveHighway,
+                BackdropArea.of(274, 594),
+                BackdropTones(NightSky, dithering = true),
+            ) as SynthwaveHighway
+        // The tail lights well up the road, still a pair, while the grid's rows are halfway between two looks' ends.
+        val step =
+            (0L until 100_000L).first { step ->
+                val frame = art.frame(step, BackdropMotion.Lively)
+                val lights = frame.pictures.filter { it.picture in art.lightLooks }
+                val ground = frame.pictures.first { it.picture in art.groundLooks }
+                lights.size == 2 &&
+                    lights[0].y - art.horizon in LIGHTS_FROM..LIGHTS_TO &&
+                    art.groundLooks.indexOf(ground.picture) == art.groundLooks.size / 2
+            }
+        compose.setContent {
+            World(
+                BackdropScene(BackdropWorld.SynthwaveHighway, BackdropMotion.Lively),
+                NightSky,
+                step,
+                scanlines = true,
+            )
+        }
+        compose.onRoot().captureRoboImage("Backdrop_synthwave_highway_night.png")
+    }
+
+    @Test
+    fun `synthwave highway by day`() {
+        compose.setContent {
+            World(BackdropScene(BackdropWorld.SynthwaveHighway, BackdropMotion.Calm), DaySky, step = 3)
+        }
+        compose.onRoot().captureRoboImage("Backdrop_synthwave_highway_day.png")
+    }
+
     private companion object {
+        /** How far below the horizon the highway's tail lights are, well up the road, still a pair. */
+        const val LIGHTS_FROM = 14
+        const val LIGHTS_TO = 24
+
         /** The tentacle cartoon's near hills, the tentacle comes up behind; how tall it is when it is well out. */
         const val TENTACLE_HILLS = 2
         const val TENTACLE_TALL = 36
