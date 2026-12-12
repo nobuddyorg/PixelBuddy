@@ -33,8 +33,9 @@ jobs:
   build:
     name: Build unsigned APK and AAB
     runs-on: ubuntu-latest
-    # The full CI check plus the release builds: about 27 minutes by late 2026, and over 30 on a slow runner.
-    timeout-minutes: 45
+    # The full CI check plus the release builds: 31 to 37 minutes in December 2026, and 45 on a slow runner, which
+    # cancelled v1.17.0's first run seconds after its build had passed.
+    timeout-minutes: 75
     permissions:
       contents: read
     outputs:
