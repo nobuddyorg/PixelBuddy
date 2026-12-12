@@ -8,6 +8,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * The noir city (#306), as the rainy rooftops of classic detective adventures have them: a far skyline of towers with
@@ -48,13 +49,17 @@ internal class NoirCity(
     private val farTower = tones.scenery(0xFF484C6C, FAR)
     private val farTowerBack = tones.scenery(0xFF5A5C7C, FAR_BACK)
     private val farWindow = tones.lamp(0xFF9C7A48, 0xFF484C6C)
-    private val farFlash = tones.lamp(0xFFA8A6D8, 0xFF7A7CA0)
-    private val boltLight = tones.lamp(0xFFDCD4FF, 0xFFB0B0D0)
+    private val cloud = tones.scenery(0xFF74748C, FAR)
+    private val cloudLit = tones.scenery(0xFF9090A8, FAR)
+    private val farFlash = tones.lamp(0xFF5E5C8C, 0xFF7A7CA0)
+    private val boltLight = tones.lamp(0xFFC8DCFF, 0xFFB0B0D0)
     private val wall = tones.scenery(0xFF3A3E56, MIDDLE)
     private val wallOther = tones.scenery(0xFF443C52, MIDDLE)
     private val wallLit = tones.scenery(0xFF54586E, MIDDLE)
     private val wallShade = tones.scenery(0xFF282A3C, MIDDLE)
     private val hotelWall = tones.scenery(0xFF4A3448, MIDDLE)
+    private val awning = tones.scenery(0xFF6E2A3C, MIDDLE)
+    private val awningLit = tones.scenery(0xFF9A4A58, MIDDLE)
     private val cornice = tones.scenery(0xFF666A82, MIDDLE)
     private val pane = tones.scenery(0xFF1E2034, MIDDLE)
     private val paneLit = tones.lamp(0xFFC89048, 0xFF1E2034)
@@ -69,6 +74,7 @@ internal class NoirCity(
     private val curb = tones.scenery(0xFF686672)
     private val asphalt = tones.scenery(0xFF22212B)
     private val asphaltSheen = tones.scenery(0xFF2E2D39)
+    private val lane = tones.scenery(0xFF5C5A64)
     private val pool = tones.lamp(0xFF7C6C52, 0xFF46444F)
     private val glint = tones.lamp(0xFF8A7252, 0xFF2E2D39)
     private val neonGlint = tones.lamp(0xFF7A2C4C, 0xFF2E2D39)
@@ -102,8 +108,8 @@ internal class NoirCity(
     private val beamFar = tones.lamp(0xFF4A4640, 0xFF22212B)
     private val rain = tones.lamp(0xFF5E6888, 0xFF9AA6C8)
     private val rainLit = tones.lamp(0xFFE0D0A8, 0xFF9AA6C8)
-    private val smoke = tones.scenery(0xFFB8B4C4, MIDDLE)
-    private val smokeShade = tones.scenery(0xFF8A8698, MIDDLE)
+    private val smoke = tones.lamp(0xFF76727E, 0xFFC4C0CC)
+    private val smokeShade = tones.lamp(0xFF5A5664, 0xFF9C98A8)
 
     // ---- Pictures, made once ----
 
@@ -279,10 +285,11 @@ internal class NoirCity(
         }
     private val lampTop = street - if (small) SMALL_LAMP else LAMP
 
-    /** The hotel's left column and width, if there is room for it and its sign. */
+    /** The hotel's left column, width and top row, if there is room for it and its sign, all in the lower half. */
     private val hotelWidth = sign.width + 3
+    private val hotelTop = max(street - midRise - HOTEL_TALLER, height / 2 + 1 + sign.height)
     private val hotelX: Int? =
-        if (tiny || width - officeWidth < hotelWidth + 2) {
+        if (tiny || width - officeWidth < hotelWidth + 2 || street - hotelTop < MIN_HOTEL) {
             null
         } else {
             val middle = officeWidth + ((width - officeWidth) * HOTEL_AT).roundToInt()
@@ -348,10 +355,20 @@ internal class NoirCity(
     private val flashed: Picture
 
     init {
-        val (farTop, far) = cropped(farSkyline())
-        flashed = Picture(far.width, far.height, IntArray(far.pixels.size) { if (far.pixels[it] != 0) farFlash else 0 })
-        val (streetTop, streetPicture) = cropped(streetScene())
-        val (frontTop, front) = cropped(foreground())
+        val clouds = cloudBank()
+        val (farTop, far) = farSkyline(clouds).cropped()
+        // The flash lights the clouds behind the towers, so the towers stand dark against it.
+        flashed =
+            Picture(
+                width,
+                far.height,
+                IntArray(far.pixels.size) { i ->
+                    val cloudy = clouds.pixels[farTop * width + i]
+                    if (cloudy != 0 && far.pixels[i] == cloudy) farFlash else 0
+                },
+            )
+        val (streetTop, streetPicture) = streetScene().cropped()
+        val (frontTop, front) = foreground().cropped()
         farY = farTop
         layers =
             listOf(
@@ -361,22 +378,43 @@ internal class NoirCity(
             )
     }
 
-    /** [full], a picture as high as the area, cut down to its rows that have anything in them, and its first row. */
-    private fun cropped(full: Picture): Pair<Int, Picture> {
-        val first = full.pixels.indexOfFirst { it != 0 }.let { if (it < 0) height - 1 else it / width }
-        val last = full.pixels.indexOfLast { it != 0 }.let { if (it < 0) height - 1 else it / width }
-        return first to Picture(width, last + 1 - first, full.pixels.copyOfRange(first * width, (last + 1) * width))
-    }
-
     // -- The far skyline --
+
+    /**
+     * A low bank of rain clouds behind the far skyline: round lumps side by side along it, their tops a little lit.
+     * Like the skyline it comes round the width without a seam.
+     */
+    private fun cloudBank(): Picture {
+        val out = Picture(width, height)
+        if (tiny) return out
+        val middle = street - (farRise * CLOUD_AT).roundToInt()
+        val most = max(2, (farRise * CLOUD_LUMP).roundToInt())
+        var x = 0
+        var i = 0
+        while (x < width) {
+            val r = most / 2 + hash(most / 2 + 1, i.toLong(), 21)
+            val low = middle + hash(max(1, r / 2), i.toLong(), 22)
+            for (dx in -2 * r..2 * r) {
+                val rise = (sqrt(1f - (dx / (2f * r + 1)).let { it * it }) * r).roundToInt()
+                for (y in max(low - rise, height / 2 + 1) until street) out[Math.floorMod(x + dx, width), y] = cloud
+            }
+            x += 2 * r + hash(r + 1, i.toLong(), 23)
+            i++
+        }
+        for (column in 0 until width) {
+            val top = (height / 2 + 1 until street).firstOrNull { out[column, it] != 0 } ?: continue
+            out[column, top] = cloudLit
+        }
+        return out
+    }
 
     /**
      * Towers far away, side by side in two hazy rows, some stepped back near the top, some with a spire or a mast;
      * at night a few of their tiny windows are lit. They come round the width without a seam, as they drift while
      * lively, so nothing in them is dithered.
      */
-    private fun farSkyline(): Picture {
-        val out = Picture(width, height)
+    private fun farSkyline(clouds: Picture): Picture {
+        val out = Picture(width, height, clouds.pixels.copyOf())
 
         fun put(
             x: Int,
@@ -450,7 +488,7 @@ internal class NoirCity(
             val hotel = hotelX
             if (hotel != null && x + MID_MIN_WIDTH > hotel && x < hotel + hotelWidth) {
                 // The hotel stands a little taller than the rest.
-                out.add(Building(hotel, hotelWidth, street - midRise - HOTEL_TALLER, hotelWall, true))
+                out.add(Building(hotel, hotelWidth, hotelTop, hotelWall, true))
                 x = hotel + hotelWidth + hash(2, i.toLong(), 7)
                 i++
                 continue
@@ -480,6 +518,8 @@ internal class NoirCity(
             for (y in street + 1 until street + SIDEWALK) out[x, y] = sidewalk
             out[x, street + SIDEWALK] = asphaltSheen
             for (y in street + SIDEWALK + 1 until parapet + 2) out[x, y] = asphalt
+            // The lane line down the middle of a wide enough road, in dashes.
+            if (road >= LANE_ROAD && x % LANE_DASH < LANE_DASH / 2) out[x, street + SIDEWALK + road / 2] = lane
         }
         if (tones.night) hotelX?.let { reflection(out, it + hotelWidth / 2, street + SIDEWALK, neonGlint, NEON_GLINT) }
         return out
@@ -515,7 +555,7 @@ internal class NoirCity(
         val lit = if (building.hotel) HOTEL_LIT else MID_LIT_LOW + hash(MID_LIT_SPREAD, i.toLong(), 20)
         val firstRow = building.top + if (small) 3 else 4
         val hasDoor = building.hotel && !small
-        val lastRow = street - if (hasDoor) HOTEL_DOOR + 2 else 3
+        val lastRow = street - if (hasDoor) HOTEL_DOOR + 3 else 3
         for (row in firstRow until lastRow step style.floor) {
             for (column in left + 2 until right - style.width step style.bay) {
                 val on = tones.night && hash(PERCENT.toInt(), column.toLong(), row.toLong(), 13) < lit
@@ -534,34 +574,30 @@ internal class NoirCity(
         }
         if (building.hotel) {
             out.draw(sign, left + (building.width - sign.width) / 2, building.top - sign.height)
-            if (hasDoor) hotelDoor(out, left + building.width / 2 - 2)
+            if (hasDoor) hotelDoor(out, left + (building.width - DOOR_WIDTH) / 2)
         } else {
             roofThings(out, building, i)
         }
     }
 
-    /** The hotel's double door at [door], lit at night under a little canopy. */
+    /**
+     * The hotel's way in at [door]: a lit glass door in the wall, a transom over it and a striped awning over that,
+     * reaching out a pixel each side and throwing its shadow on the wall.
+     */
     private fun hotelDoor(
         out: Picture,
         door: Int,
     ) {
-        for (x in door - 2..door + 5) {
-            out[x, street - HOTEL_DOOR - 1] = cornice
-            out[x, street - HOTEL_DOOR] = midIron
-        }
-        for (x in door until door + 4) {
-            for (y in street - HOTEL_DOOR + 1 until street) {
-                val glass = x == door + 1 || x == door + 2
+        val top = street - HOTEL_DOOR
+        val glassColor = if (tones.night) paneLit else pane
+        for (x in door until door + DOOR_WIDTH) {
+            for (y in top until street) {
                 out[x, y] =
-                    if (!glass) {
-                        midIron
-                    } else if (tones.night) {
-                        paneLit
-                    } else {
-                        pane
-                    }
+                    if (x == door + DOOR_WIDTH / 2 || y == top + 1) midIron else glassColor
             }
         }
+        for (x in door - 2..door + DOOR_WIDTH + 1) out[x, top - 2] = if ((x - door) % 2 == 0) awningLit else awning
+        for (x in door - 1..door + DOOR_WIDTH) out[x, top - 1] = wallShade
     }
 
     /** A building's roof: a small water tank, a chimney or an antenna, or nothing, as its number has it. */
@@ -753,7 +789,7 @@ internal class NoirCity(
             }
         }
         for (floor in 0 until FLOORS) {
-            val y = top + floor * FLOOR + 2
+            val y = top + floor * FLOOR + 1
             if (y + ESCAPE_WINDOW_HEIGHT > parapet) break
             plainWindow(out, ESCAPE_WINDOW_X, y, ESCAPE_WINDOW_WIDTH, ESCAPE_WINDOW_HEIGHT, floor == 1 && tones.night)
         }
@@ -797,12 +833,13 @@ internal class NoirCity(
     }
 
     /**
-     * The fire escape down the office's face by the narrow windows: a landing with a railing under each, stairs
-     * zigzagging from one down to the next and a drop ladder at the bottom.
+     * The fire escape down the office's face: a landing with a railing under each of the narrow windows, like a
+     * balcony; stairs zigzagging down the brick beside the windows from one landing to the next, and a drop ladder at
+     * the bottom.
      */
     private fun fireEscape(out: Picture) {
         val left = ESCAPE_X
-        val right = ESCAPE_X + ESCAPE_WIDTH - 1
+        val right = officeWidth - 2
         var landing = officeRoof + WINDOW_DOWN + ESCAPE_WINDOW_HEIGHT + 3
         var floor = 0
         while (landing < parapet) {
@@ -813,21 +850,22 @@ internal class NoirCity(
                 if ((x - left) % 2 == 0) for (y in landing - RAIL + 1 until landing) out[x, y] = iron
             }
             val next = landing + FLOOR
+            val fromRight = floor % 2 == 0
             if (next < parapet) {
-                // The stairs down to the next landing, from its one end to the other.
-                val fromRight = floor % 2 == 0
+                // The stairs down to the next landing, over the brick between the windows, one way then the other.
                 for (k in 2 until FLOOR) {
-                    val along = (k.toFloat() / FLOOR * (ESCAPE_WIDTH - 3)).roundToInt()
-                    val x = if (fromRight) right - 1 - along else left + 1 + along
+                    val along = (k.toFloat() / FLOOR * (STAIRS - 1)).roundToInt()
+                    val x = if (fromRight) left + STAIRS - along else left + 1 + along
                     out[x, landing + k] = iron
                     if (k % 2 == 0) out[x + if (fromRight) 1 else -1, landing + k] = ironLit
                 }
             } else {
-                // The drop ladder, hanging from the last landing.
+                // The drop ladder, hanging from the last landing at the stairs' foot.
+                val foot = if (fromRight) left + STAIRS - 2 else left + 1
                 for (y in landing + 2 until min(parapet, landing + LADDER)) {
-                    out[right - 3, y] = iron
-                    out[right - 1, y] = iron
-                    if (y % 2 == 0) out[right - 2, y] = iron
+                    out[foot, y] = iron
+                    out[foot + 2, y] = iron
+                    if (y % 2 == 0) out[foot + 1, y] = iron
                 }
             }
             landing = next
@@ -910,68 +948,87 @@ internal class NoirCity(
     /** A puff of smoke as it grows, round and lit on top, then thins out and breaks up. */
     private val puffs =
         listOf(
-            listOf("s"),
-            listOf("ss", "sS"),
-            listOf(".ss", "ssS", "SS."),
+            listOf(".s.", "ssS", ".S."),
             listOf(".ss.", "sssS", ".SS."),
-            listOf(".s.", "S.S", ".S."),
-            listOf("S.", ".S"),
+            listOf(".sss.", "sssss", "sssSS", ".SSS."),
+            listOf("..ss..", ".ssss.", "sssssS", "ssSSSS", ".SSSS."),
+            listOf("..sss..", ".sssss.", "sssssss", "sssSSSS", ".SSSSS.", "..SS..."),
+            listOf("..s.s..", ".sss.s.", "s.sss.s", ".SS.S.S", "..S.S.."),
+            listOf("...s...", ".s...s.", "..S..S.", "S...S.."),
         ).map { picture(mapOf('s' to smoke, 'S' to smokeShade), *it.toTypedArray()) }
+    private val puffHeight = puffs.maxOf { it.height }
 
-    private val drop = picture(mapOf('r' to rain), ".r", ".r", "r.", "r.")
-    private val dropLit = picture(mapOf('r' to rainLit), ".r", ".r", "r.", "r.")
+    /** How long a puff lives: as long as it may rise, its top in the lower half. */
+    private val puffLife = min(PUFF_LIFE, (chimneyTop - POT - puffHeight - height / 2 - 1) * PUFF_CLIMB)
+
+    private val drop = picture(mapOf('r' to rain), ".r", ".r", ".r", "r.", "r.", "r.")
+    private val dropLit = picture(mapOf('r' to rainLit), ".r", ".r", ".r", "r.", "r.", "r.")
     private val splash = picture(mapOf('r' to rain), "r.r")
 
-    /** The lightning bolts, a few jagged ones from high over the skyline down into its towers, behind them. */
-    private val boltTop = max(height / 2 + 2, farY - BOLT_RISE)
+    /**
+     * The lightning bolts, a few jagged ones from inside the clouds down into the far towers, in front of them and
+     * behind the buildings across the street: two pixels thick, long steep runs with a sharp sideways jog between them
+     * and a thin fork off the upper part.
+     */
+    private val boltTop =
+        max(height / 2 + 2, street - (farRise * (CLOUD_AT + CLOUD_LUMP / 2)).roundToInt())
     private val bolts =
         List(BOLTS) { n ->
-            val rows = max(1, farY + farRise / BOLT_DEPTH - boltTop)
+            val rows = max(1, street - midRise / 2 - boltTop)
             val out = Picture(BOLT_WIDTH, rows)
 
-            // A jagged stroke from column [start] on row [from], [length] rows: straight slanting runs with sharp
-            // kinks between them, one way then the other; its columns, row by row.
+            // A stroke [thick] pixels wide from column [start] on row [from], [length] rows, leaning [lean]; its
+            // columns, row by row.
             fun stroke(
                 start: Int,
                 from: Int,
                 length: Int,
-                salt: Long,
+                lean: Int,
+                thick: Int,
             ): IntArray {
+                val columns = IntArray(max(0, min(rows, from + length) - from))
                 var x = start
-                var dir = if (hash(2, n.toLong(), salt) == 0) -1 else 1
-                var run = 0
-                return IntArray(max(0, min(rows, from + length) - from)) { k ->
-                    val y = from + k
-                    if (run == 0) {
-                        // A kink: a little sideways jog, then a new run the other way.
-                        dir = -dir
-                        run = BOLT_RUN + hash(BOLT_RUN, n.toLong(), salt, y.toLong())
-                        repeat(hash(2, n.toLong(), salt, y.toLong(), 1) + 1) {
-                            x = (x - dir).coerceIn(0, BOLT_WIDTH - 1)
-                            out[x, y] = boltLight
-                        }
+                var y = from
+                var kink = 0
+                while (y - from < columns.size) {
+                    val run = BOLT_RUN + hash(BOLT_RUN, n.toLong(), from.toLong(), kink.toLong())
+                    for (k in 0 until run) {
+                        if (y - from >= columns.size) break
+                        for (t in 0 until thick) out[x + t, y] = boltLight
+                        columns[y - from] = x
+                        if (k % 2 == 1) x = (x + lean).coerceIn(0, BOLT_WIDTH - thick)
+                        y++
                     }
-                    out[x, y] = boltLight
-                    if (k % 2 == 1) x = (x + dir).coerceIn(0, BOLT_WIDTH - 1)
-                    run--
-                    x
+                    // The kink: a flat jog back the other way, on the run's last row.
+                    repeat(BOLT_JOG + hash(2, n.toLong(), from.toLong(), kink.toLong(), 1)) {
+                        x = (x - lean).coerceIn(0, BOLT_WIDTH - thick)
+                        for (t in 0 until thick) out[x + t, y - 1] = boltLight
+                    }
+                    kink++
                 }
+                return columns
             }
-            val main = stroke(BOLT_WIDTH / 2, 0, rows, 0)
-            // A short fork off its upper part.
-            if (main.size > rows / 3) stroke(main[rows / 3], rows / 3 + 1, BOLT_FORK, 1)
+            val lean = if (hash(2, n.toLong(), 1) == 0) -1 else 1
+            val main = stroke(BOLT_WIDTH / 2 - 1, 0, rows, lean, 2)
+            if (main.size >
+                rows / 3 + 1
+            ) {
+                stroke(main[rows / 3] + if (lean > 0) 0 else 1, rows / 3 + 1, BOLT_FORK, -lean, 1)
+            }
             out
         }
 
-    /** Where a bolt may come down: anywhere it is clear of the office and the hotel's sign. */
+    /** Where a bolt may come down: anywhere it is clear of the office, the hotel's sign and the chimney's smoke. */
     private val boltXs: List<Int> =
         (0..width - BOLT_WIDTH)
             .filter { x ->
-                x >= officeWidth && hotelX.let { it == null || x + BOLT_WIDTH < it || x > it + hotelWidth }
+                x >= officeWidth &&
+                    hotelX.let { it == null || x + BOLT_WIDTH < it || x > it + hotelWidth } &&
+                    (x + BOLT_WIDTH < chimneyX - SMOKE_REACH || x > chimneyX + chimneyWidth + SMOKE_REACH)
             }.ifEmpty { listOf(0) }
 
-    /** Where the rain falls: from a little over the roofs down to our parapet. */
-    private val rainTop = max(height / 2 + 1, layers.minOf { it.y } - RAIN_ABOVE)
+    /** Where the rain falls: from the clouds down to our parapet. */
+    private val rainTop = max(height / 2 + 1, layers.minOf { it.y })
     private val rainRows = parapet - rainTop
     private val drops = if (tiny) TINY_DROPS else max(MIN_DROPS, width * rainRows / RAIN_AREA)
 
@@ -996,9 +1053,9 @@ internal class NoirCity(
         buildList {
             val calm = motion != BackdropMotion.Still
             val lively = motion == BackdropMotion.Lively
-            if (lively) lightning(step)
+            if (lively && tones.night) lightning(step)
             lampXs.forEachIndexed { i, x ->
-                val low = calm && flickering(step, i)
+                val low = calm && tones.night && flickering(step, i)
                 add(PlacedPicture(lamps[if (low) 1 else 0], x - LAMP_WIDTH / 2, lampTop, STREET))
             }
             if (lively) car(step)
@@ -1018,25 +1075,25 @@ internal class NoirCity(
         return at in FLICKER.indices && FLICKER[at] == '0'
     }
 
-    /** Now and then lightning far off: the skyline lights up twice, the bolt behind it at night. */
+    /** Now and then lightning far off: the clouds behind the skyline light up twice, a bolt in front of them. */
     private fun MutableList<PlacedPicture>.lightning(step: Long) {
         val cycle = step / STRIKE_PERIOD
         val at = (step % STRIKE_PERIOD).toInt() - hash(STRIKE_PERIOD.toInt() - STRIKE.length, cycle)
         if (at !in STRIKE.indices || STRIKE[at] == '.') return
-        if (STRIKE[at] == 'B' && tones.dark) {
-            val x = boltXs[hash(boltXs.size, cycle, 1)]
-            add(PlacedPicture(bolts[hash(BOLTS, cycle, 2)], x, boltTop, BackdropLayer.BEFORE_ALL))
-        }
         val shift = (width - (step / FAR_DRIFT % width).toInt()) % width
         add(PlacedPicture(flashed, shift, farY, FAR_LAYER))
         if (shift != 0) add(PlacedPicture(flashed, shift - width, farY, FAR_LAYER))
+        if (STRIKE[at] == 'B' && tones.dark) {
+            val x = boltXs[hash(boltXs.size, cycle, 1)]
+            add(PlacedPicture(bolts[hash(BOLTS, cycle, 2)], x, boltTop, FAR_LAYER))
+        }
     }
 
     /** Now and then a car drives along the street, one way or the other, its headlights sweeping the road ahead. */
     private fun MutableList<PlacedPicture>.car(step: Long) {
         if (road < MIN_CAR_ROAD) return
         val cycle = step / CAR_PERIOD
-        val along = (step % CAR_PERIOD).toInt()
+        val along = (step % CAR_PERIOD).toInt() * CAR_SPEED
         val car = cars[0]
         if (along >= width + car.width) return
         val y = parapet - car.height
@@ -1047,40 +1104,42 @@ internal class NoirCity(
         }
     }
 
-    /** Puffs of smoke curling up from our chimney, swaying side to side as they rise and drift. */
+    /** Puffs of smoke curling up from our chimney one after another, swaying side to side as they rise and drift. */
     private fun MutableList<PlacedPicture>.smoke(step: Long) {
-        if (tiny) return
-        repeat((PUFF_LIFE + PUFF_EVERY - 1) / PUFF_EVERY) { n ->
+        if (tiny || puffLife < puffs.size) return
+        repeat((puffLife + PUFF_EVERY - 1) / PUFF_EVERY) { n ->
             val age = (step % PUFF_EVERY + n * PUFF_EVERY).toInt()
-            if (age >= PUFF_LIFE || age > step) return@repeat
-            val picture = puffs[age * puffs.size / PUFF_LIFE]
+            if (age >= puffLife || age > step) return@repeat
+            val picture = puffs[age * puffs.size / puffLife]
             val curl = (sin(2 * PI * age / PUFF_CURL) * (1 + age / PUFF_WIDEN)).roundToInt()
-            val x = chimneyX + 1 + age / PUFF_DRIFT + curl - picture.width / 2
+            val x = chimneyX + chimneyWidth / 2 + age / PUFF_DRIFT + curl - picture.width / 2
             val y = chimneyTop - POT - picture.height - age / PUFF_CLIMB
             add(PlacedPicture(picture, x, y, FRONT_LAYER))
         }
     }
 
-    /** Thin streaks of rain, falling slantwise, catching the light by the lamps; some splash on our parapet. */
+    /**
+     * Thin streaks of rain falling slantwise from the clouds right down to our parapet, catching the light by the lamps
+     * and the office window; they splash on the parapet. Each drop falls, waits a while out of sight, then falls again
+     * somewhere else.
+     */
     private fun MutableList<PlacedPicture>.rain(step: Long) {
-        if (rainRows < drop.height * 2) return
-        val span = rainRows + RAIN_PAUSE
+        val fall = rainRows - drop.height
+        if (fall < drop.height * 2) return
+        val span = fall + fall * RAIN_WAIT / PERCENT.toInt()
         repeat(drops) { k ->
             val t = step * FALL + hash(span, k.toLong())
             val cycle = t / span
             val along = (t % span).toInt()
-            val start = rainTop + hash(max(1, rainRows / 2), k.toLong(), cycle)
-            val lands = hash(LANDING, k.toLong(), cycle, 1) == 0
-            val end = if (lands) parapet - drop.height else start + RAIN_MIN + hash(rainRows, k.toLong(), cycle, 2)
-            val y = start + along
-            val x = hash(width + rainRows / SLANT, k.toLong(), cycle, 3) - along / SLANT
+            val x = hash(width + fall / SLANT, k.toLong(), cycle, 3) - along / SLANT
             when {
-                y <= min(end, parapet - drop.height) -> {
+                along <= fall -> {
+                    val y = rainTop + along
                     val lit = lights.any { x in it[0]..it[2] && y in it[1]..it[3] }
                     add(PlacedPicture(if (lit) dropLit else drop, x, y, FRONT_LAYER))
                 }
 
-                lands && y - end <= FALL && x > officeWidth -> {
+                along - fall <= FALL && x > officeWidth -> {
                     add(PlacedPicture(splash, x - 1, parapet - 1, FRONT_LAYER))
                 }
 
@@ -1127,6 +1186,8 @@ internal class NoirCity(
         const val FAR_FLOOR = 3
         const val FAR_LIT = 18
         const val FAR_DRIFT = 24
+        const val CLOUD_AT = 0.8f
+        const val CLOUD_LUMP = 0.25f
 
         const val BEHIND_OFFICE = 6
         const val MID_MIN_WIDTH = 12
@@ -1135,17 +1196,21 @@ internal class NoirCity(
         const val MID_HIGH = 45
         const val TINY_BUILDING = 6
         const val HOTEL_TALLER = 2
+        const val MIN_HOTEL = 5
         const val HOTEL_AT = 0.55f
         const val MID_LIT_LOW = 10
         const val MID_LIT_SPREAD = 20
         const val HOTEL_LIT = 45
-        const val HOTEL_DOOR = 4
+        const val HOTEL_DOOR = 5
+        const val DOOR_WIDTH = 5
         const val ROOF_KINDS = 4
         const val PROP_GAP = 110
         const val LOWER_CHIMNEY = 5
         const val ANTENNA_MIN = 6
         const val ANTENNA_SPREAD = 4
         const val NEON_GLINT = 7
+        const val LANE_ROAD = 6
+        const val LANE_DASH = 8
         const val STREAK_BREAKS = 4
 
         const val LETTER_WIDTH = 3
@@ -1169,11 +1234,11 @@ internal class NoirCity(
         const val PANE_WIDTH = 8
         const val FLOOR = 18
         const val FLOORS = 4
-        const val ESCAPE_X = 27
-        const val ESCAPE_WIDTH = 15
-        const val ESCAPE_WINDOW_X = 30
-        const val ESCAPE_WINDOW_WIDTH = 9
-        const val ESCAPE_WINDOW_HEIGHT = 12
+        const val ESCAPE_X = 25
+        const val STAIRS = 8
+        const val ESCAPE_WINDOW_X = 34
+        const val ESCAPE_WINDOW_WIDTH = 7
+        const val ESCAPE_WINDOW_HEIGHT = 11
         const val RAIL = 3
         const val LADDER = 8
         const val TANK_AT = 8
@@ -1234,36 +1299,34 @@ internal class NoirCity(
         const val STRIKE = "BB.F"
         const val BOLTS = 3
         const val BOLT_WIDTH = 11
-        const val BOLT_RUN = 4
+        const val BOLT_RUN = 6
+        const val BOLT_JOG = 2
         const val BOLT_FORK = 7
-
-        /** A bolt reaches this much of the far towers' height down into them, behind the nearer ones. */
-        const val BOLT_DEPTH = 3
-        const val BOLT_RISE = 30
+        const val SMOKE_REACH = 4
 
         const val CAR_PERIOD = 600L
+        const val CAR_SPEED = 3
         const val MIN_CAR_ROAD = 6
         const val BEAM = 15
         const val BEAM_SPREAD = 5
         const val GLARE = 3
         const val HEADLIGHT_ROW = 4
 
-        const val PUFF_LIFE = 48
-        const val PUFF_EVERY = 12
+        const val PUFF_LIFE = 56
+        const val PUFF_EVERY = 8
         const val PUFF_CURL = 24.0
         const val PUFF_WIDEN = 16
         const val PUFF_DRIFT = 8
         const val PUFF_CLIMB = 2
 
-        const val RAIN_ABOVE = 6
-        const val RAIN_AREA = 800
+        const val RAIN_AREA = 600
         const val MIN_DROPS = 3
         const val TINY_DROPS = 2
-        const val RAIN_PAUSE = 30
-        const val RAIN_MIN = 12
-        const val FALL = 3
-        const val SLANT = 4
-        const val LANDING = 3
+
+        /** After a drop lands it waits, out of sight, this share of its fall before it falls again. */
+        const val RAIN_WAIT = 50
+        const val FALL = 6
+        const val SLANT = 3
 
         /** The layers the moving pictures lie on. */
         const val FAR_LAYER = 0

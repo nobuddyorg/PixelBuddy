@@ -120,7 +120,7 @@ class BackdropScreenshotTest {
     fun `noir city at night, lively, with lightning and a car`() {
         val step =
             stepWith(BackdropWorld.NoirCity, BackdropMotion.Lively, NightSky) { frame ->
-                val bolt = frame.pictures.any { it.after == BackdropLayer.BEFORE_ALL }
+                val bolt = frame.pictures.any { it.after == NOIR_FAR && it.picture.width <= NOIR_BOLT_WIDTH }
                 // The car, besides the one lamp, on the street past the office.
                 val car =
                     frame.pictures
@@ -179,6 +179,10 @@ class BackdropScreenshotTest {
 
         /** The noir city's street layer, and where its car is well in sight on this screen. */
         const val NOIR_STREET = 1
+
+        /** The noir city's far skyline, which the lightning lights, and its bolts' width. */
+        const val NOIR_FAR = 0
+        const val NOIR_BOLT_WIDTH = 11
         const val NOIR_CAR_FROM = 50
         const val NOIR_CAR_TO = 90
 

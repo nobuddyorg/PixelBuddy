@@ -140,7 +140,7 @@ class BackdropTest {
         // The rain lies over everything: the pictures over the front layer.
         val rain = { step: Long -> art.frame(step, BackdropMotion.Calm).pictures.filter { it.after == NOIR_FRONT } }
         assertTrue(minutes.count { rain(it).isNotEmpty() } > minutes.count() * 9 / 10)
-        assertTrue(minutes.all { step -> rain(step).all { it.picture.width <= 3 && it.picture.height <= 4 } })
+        assertTrue(minutes.all { step -> rain(step).all { it.picture.width <= 3 && it.picture.height <= 6 } })
         // Sparse: no curtain over the app list.
         assertTrue(minutes.all { rain(it).size < MAX_DROPS }, "${minutes.maxOf { rain(it).size }}")
         val places = minutes.flatMap { step -> rain(step).map { it.x to it.y } }.toSet()
@@ -162,6 +162,18 @@ class BackdropTest {
         val low = minutes.count { lamp(it, BackdropMotion.Calm) !== bright }
         assertTrue(low in 1 until minutes.count() / 20, "$low")
         assertTrue(minutes.all { lamp(it, BackdropMotion.Still) === bright })
+    }
+
+    @Test
+    fun `by day no light in the noir city flickers and no lightning flashes`() {
+        val art = art(BackdropWorld.NoirCity, DaySky)
+        val still = art.frame(0, BackdropMotion.Still).pictures.filter { it.after == NOIR_STREET }
+        minutes.forEach { step ->
+            val calm = art.frame(step, BackdropMotion.Calm).pictures.filter { it.after == NOIR_STREET }
+            assertTrue(still.indices.all { calm[it].picture === still[it].picture }, "at $step")
+            val lively = art.frame(step, BackdropMotion.Lively).pictures
+            assertTrue(lively.none { it.after == BackdropLayer.BEFORE_ALL || it.after == NOIR_FAR }, "at $step")
+        }
     }
 
     @Test
@@ -200,6 +212,64 @@ class BackdropTest {
         val smooth = art(BackdropWorld.NoirCity, dithering = false)
         val drifting = dithered.layers.indexOfFirst { it.drift > 0 }
         assertContentEquals(dithered.layers[drifting].picture.pixels, smooth.layers[drifting].picture.pixels)
+    }
+
+    @Test
+    fun `the noir city's drifting skyline comes round the width without a seam`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137)).forEach { area ->
+            val art = art(BackdropWorld.NoirCity, NightSky, area)
+            val layer = art.layers.first { it.drift > 0 }.picture
+            val width = area.width
+            val shifted = { shift: Int ->
+                Picture(width, layer.height).also {
+                    it.draw(layer, shift, 0)
+                    if (shift != 0) it.draw(layer, shift - width, 0)
+                }
+            }
+            val start = shifted(0)
+            // Shifted by all but a column, the picture's right edge lies just left of its left edge, in sight.
+            val round = shifted(width - 1)
+            val bottom = layer.height - 1
+            assertEquals(start[width - 1, bottom], round[width - 2, bottom], "$area")
+            assertEquals(start[0, bottom], round[width - 1, bottom], "$area")
+            assertTrue(round[width - 2, bottom] != 0 && round[width - 1, bottom] != 0, "$area")
+            // The two columns either side of the seam differ no more than any two neighbours elsewhere do.
+            val differ = { picture: Picture, x: Int ->
+                (0 until picture.height).count {
+                    picture[x, it] !=
+                        picture[x + 1, it]
+                }
+            }
+            val elsewhere = (0 until width - 1).maxOf { differ(start, it) }
+            assertTrue(differ(round, width - 2) <= elsewhere, "$area: ${differ(round, width - 2)} > $elsewhere")
+        }
+    }
+
+    @Test
+    fun `the noir city fits any size, all of it in the lower half, still and lively`() {
+        val widths = listOf(16, 30, 48, 60, 75, 89, 90, 137, 200, 297, 400)
+        val heights = listOf(35, 60, 65, 70, 75, 80, 85, 90, 97, 104, 137, 180, 297, 300)
+        val firstRows = java.util.IdentityHashMap<Picture, Int>()
+        val firstRow = { picture: Picture ->
+            firstRows.getOrPut(picture) {
+                picture.pixels.indexOfFirst { it != 0 }.let { if (it < 0) picture.height else it / picture.width }
+            }
+        }
+        widths.forEach { width ->
+            heights.forEach { height ->
+                val area = BackdropArea(width, height)
+                val art = art(BackdropWorld.NoirCity, NightSky, area)
+                val still = art.compose(art.frame(0, BackdropMotion.Still))
+                val top = still.pixels.indexOfFirst { it != 0 } / width
+                assertTrue(top > height / 2, "$area reaches row $top")
+                for (step in 0L until SIZE_STEPS) {
+                    art.frame(step, BackdropMotion.Lively).pictures.forEach {
+                        val row = it.y + firstRow(it.picture)
+                        assertTrue(row > height / 2, "$area at $step: a picture reaches row $row")
+                    }
+                }
+            }
+        }
     }
 
     @Test
@@ -471,6 +541,9 @@ class BackdropTest {
         const val NOIR_STREET = 1
         const val NOIR_FRONT = 2
         const val MAX_DROPS = 30
+
+        /** Enough steps to see a few strikes of lightning, a car pass each way and many puffs of smoke. */
+        const val SIZE_STEPS = 2_400L
 
         /** The haunted mansion's layers: the far hills and the hill with the mansion; its bats' and ghost's sizes. */
         const val HAUNTED_FAR = 0
