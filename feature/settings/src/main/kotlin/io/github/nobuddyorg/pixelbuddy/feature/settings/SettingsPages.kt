@@ -13,8 +13,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -1303,6 +1306,29 @@ internal fun WallpaperPage(
             WallpaperTarget.entries.forEach { target ->
                 TextButton(stringResource(target.label), { onAction(SettingsAction.SetWallpaper(target)) })
             }
+            // Right under the buttons, where it was tapped: below the sync row it can be off screen.
+            val message =
+                when (status) {
+                    WallpaperStatus.Idle -> null
+                    WallpaperStatus.Working -> R.string.wallpaper_working
+                    WallpaperStatus.Done -> R.string.wallpaper_done
+                    WallpaperStatus.Failed -> R.string.wallpaper_failed
+                    WallpaperStatus.NotAllowed -> R.string.wallpaper_not_allowed
+                }
+            if (message != null) {
+                // Scrolled into view once it shows: on a long page it can be below the button just tapped.
+                val seen = remember { BringIntoViewRequester() }
+                LaunchedEffect(message) { seen.bringIntoView() }
+                BasicText(
+                    stringResource(message),
+                    style = BodyStyle,
+                    modifier =
+                        Modifier
+                            .padding(top = 8.dp)
+                            .bringIntoViewRequester(seen)
+                            .semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
         }
     }
     // While home shows the phone's wallpaper, the sky can't be kept on the home screen (#266): it would replace it.
@@ -1316,21 +1342,6 @@ internal fun WallpaperPage(
     )
     BasicText(stringResource(R.string.wallpaper_sync_summary), style = MutedStyle)
     if (phoneWallpaper) BasicText(stringResource(R.string.wallpaper_sync_phone_wallpaper), style = MutedStyle)
-    val message =
-        when (status) {
-            WallpaperStatus.Idle -> null
-            WallpaperStatus.Working -> R.string.wallpaper_working
-            WallpaperStatus.Done -> R.string.wallpaper_done
-            WallpaperStatus.Failed -> R.string.wallpaper_failed
-            WallpaperStatus.NotAllowed -> R.string.wallpaper_not_allowed
-        }
-    if (message != null) {
-        BasicText(
-            stringResource(message),
-            style = BodyStyle,
-            modifier = Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        )
-    }
 }
 
 /**
