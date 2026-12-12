@@ -2549,6 +2549,360 @@ class BackdropTest {
         }
     }
 
+    private fun sunken(
+        sky: List<Color> = PixelBuddyColors.Sky,
+        area: BackdropArea = phone,
+        dithering: Boolean = true,
+    ) = art(BackdropWorld.SunkenCity, sky, area, dithering) as SunkenCity
+
+    /** The bubbles rising in the sunken city in [frame]. */
+    private fun SunkenCity.bubbles(frame: BackdropFrame) = frame.pictures.filter { it.picture in bubbleLooks }
+
+    /** The sunken city's fish in [frame], the school's leader first. */
+    private fun SunkenCity.fish(frame: BackdropFrame) = frame.pictures.filter { it.picture in fishLooks }
+
+    /** The sunken city's water, with its shafts, in [frame]. */
+    private fun SunkenCity.water(frame: BackdropFrame) = frame.pictures.first { it.picture in shaftLooks }
+
+    /** The sunken city's seaweed in [frame], in the order of [SunkenCity.weedLooks]. */
+    private fun SunkenCity.weeds(frame: BackdropFrame) =
+        weedLooks.map { looks -> frame.pictures.first { it.picture in looks } }
+
+    @Test
+    fun `in the sunken city bubbles rise from cracks in the sand and pop under the surface, never while still`() {
+        skies.forEach { sky ->
+            val art = sunken(sky)
+            assertTrue(minutes.all { art.bubbles(art.frame(it, BackdropMotion.Still)).isEmpty() }, "$sky")
+            val calm = minutes.map { art.bubbles(art.frame(it, BackdropMotion.Calm)) }
+            val lively = minutes.map { art.bubbles(art.frame(it, BackdropMotion.Lively)) }
+            assertTrue(calm.count { it.isNotEmpty() } > minutes.count() / 2, "$sky: ${calm.count { it.isNotEmpty() }}")
+            assertTrue(lively.sumOf { it.size } > calm.sumOf { it.size } * 3 / 2, "$sky")
+            val bottom = { placed: PlacedPicture -> placed.y + placed.picture.height - 1 }
+            val look = { placed: PlacedPicture -> art.bubbleLooks.indexOf(placed.picture) }
+            listOf(calm, lively).forEach { seen ->
+                assertEquals(
+                    art.bubbleLooks.size,
+                    seen
+                        .flatten()
+                        .map { it.picture }
+                        .toSet()
+                        .size,
+                    "$sky",
+                )
+                // In the water, in front of the ruins: under the surface, over the sand, out of the quiet bottom.
+                seen.flatten().forEach {
+                    assertEquals(SUNKEN_NEAR, it.after, "$sky")
+                    assertTrue(it.y >= art.popRow && bottom(it) < art.quiet, "$sky: at ${it.y}")
+                    assertTrue(bottom(it) < art.floorTop[it.x.coerceIn(0, phone.width - 1)], "$sky: in the sand")
+                }
+                // Each comes up at a crack in the sand, rises a row a step at most, wobbles a little and grows, and
+                // pops only near the surface, far up from where it came.
+                val follows = { earlier: PlacedPicture, later: PlacedPicture ->
+                    abs(later.x - earlier.x) <= 1 && bottom(earlier) - bottom(later) in 0..1 &&
+                        look(later) - look(earlier) in 0..1
+                }
+                seen.zipWithNext().forEachIndexed { step, (before, now) ->
+                    now.filter { new -> before.none { follows(it, new) } }.forEach {
+                        assertEquals(0, look(it), "$sky at ${step + 1}: one comes from nowhere")
+                        assertTrue((it.x to it.y) in art.vents, "$sky at ${step + 1}: one comes up off a crack")
+                    }
+                    before.filter { old -> now.none { follows(old, it) } }.forEach {
+                        assertTrue(it.y <= art.popRow + 1, "$sky at ${step + 1}: one pops at row ${it.y}")
+                    }
+                }
+            }
+            // The cracks are open sand, nothing on them.
+            assertTrue(art.vents.size >= 2, "$sky")
+            art.vents.forEach { (x, y) ->
+                assertEquals(art.floorTop[x] - 1, y, "$sky")
+                assertEquals(0, art.ruins[x, y], "$sky: a crack under the ruins at $x")
+            }
+        }
+    }
+
+    @Test
+    fun `the sunken city's fish cross now and then, only while lively, small and behind the near ruins`() {
+        skies.forEach { sky ->
+            val art = sunken(sky)
+            listOf(BackdropMotion.Still, BackdropMotion.Calm).forEach { motion ->
+                assertTrue(minutes.all { art.fish(art.frame(it, motion)).isEmpty() }, "$sky, $motion")
+            }
+            val schools = minutes.map { art.fish(art.frame(it, BackdropMotion.Lively)) }
+            val shown = { school: List<PlacedPicture> ->
+                school.filter { it.x + it.picture.width > 0 && it.x < phone.width }
+            }
+            // Now and then: in sight a good while, out of it most of the time.
+            val inSight = schools.count { shown(it).isNotEmpty() }
+            assertTrue(inSight in phone.width until minutes.count() / 2, "$sky: $inSight")
+            // A small school of small fish, swimming with their tails flicking, behind the near ruins, in open water
+            // over the sand.
+            assertTrue(schools.maxOf { it.size } in MIN_SCHOOL..MAX_SCHOOL, "$sky")
+            val lowestSand = art.floorTop.min()
+            schools.flatten().forEach {
+                assertEquals(SUNKEN_MID, it.after, "$sky")
+                assertTrue(it.picture.width <= MAX_FISH_WIDE && it.picture.height <= MAX_FISH_TALL, "$sky")
+                assertTrue(it.y > art.surface && it.y + it.picture.height < lowestSand, "$sky: at ${it.y}")
+            }
+            // Smoothly: each fish a pixel a step at most either way; the school comes in and goes out at the sides.
+            schools.zipWithNext().forEach { (a, b) ->
+                if (a.isNotEmpty() && b.isNotEmpty()) {
+                    assertEquals(a.size, b.size, "$sky")
+                    a.zip(b).forEach { (f, g) -> assertTrue(abs(g.x - f.x) <= 1 && abs(g.y - f.y) <= 1, "$sky") }
+                }
+                if (a.isEmpty() && b.isNotEmpty()) assertTrue(shown(b).isEmpty(), "$sky: a school pops up")
+                if (a.isNotEmpty() && b.isEmpty()) assertTrue(shown(a).isEmpty(), "$sky: a school vanishes")
+            }
+        }
+        // Both ways in turn.
+        val art = sunken()
+        val ways = (0L until SUNKEN_STEPS).mapNotNull { art.fish(art.frame(it, BackdropMotion.Lively)).firstOrNull() }
+        assertEquals(art.fishLooks.size, ways.map { it.picture }.toSet().size)
+    }
+
+    @Test
+    fun `the sunken city's light shafts stay whole while the ruins drift, slanting down from the surface`() {
+        skies.forEach { sky ->
+            val art = sunken(sky)
+            val light = art.shaftLight
+            // Only the water has the shafts' light: no layer, so none drifts with one.
+            art.layers.forEach { layer -> assertFalse(light in layer.picture.colors, "$sky") }
+            (art.bubbleLooks + art.fishLooks + art.weedLooks.flatten()).forEach {
+                assertFalse(light in it.colors, "$sky")
+            }
+            val lit = { picture: Picture ->
+                (art.surface + 1 until phone.height).sumOf { y ->
+                    (0 until phone.width).count { picture[it, y] == light }
+                }
+            }
+            val still = art.compose(art.frame(0, BackdropMotion.Still))
+            assertTrue(lit(still) > phone.width, "$sky: ${lit(still)}")
+            minutes.step(SHAFT_EVERY).forEach { step ->
+                val frame = art.frame(step, BackdropMotion.Lively)
+                // The water lies under everything and stays put; as the layers drift, it sways as it does calm.
+                val water = art.water(frame)
+                assertEquals(BackdropLayer.BEFORE_ALL, water.after)
+                assertEquals(0, water.x)
+                assertTrue(water.picture === art.water(art.frame(step, BackdropMotion.Calm)).picture, "$sky at $step")
+                val look = art.shaftLooks.indexOf(water.picture)
+                val shown = art.compose(frame)
+                for (y in art.surface + 1 until phone.height) {
+                    for (x in 0 until phone.width) {
+                        if (shown[x, y] == light) assertTrue(art.inShaft(x, y, look), "$sky at $step: $x, $y")
+                    }
+                }
+                assertTrue(lit(shown) > lit(still) / 2, "$sky at $step")
+            }
+            // They slant down to the right from the surface, as the light comes from the upper left.
+            val top = art.surface + 2
+            val low = top + SHAFT_DROP
+            val inTop = (0 until phone.width).filter { art.inShaft(it, top, art.shaftLook(0, BackdropMotion.Still)) }
+            val inLow = (0 until phone.width).filter { art.inShaft(it, low, art.shaftLook(0, BackdropMotion.Still)) }
+            assertTrue(inTop.isNotEmpty() && inLow.isNotEmpty(), "$sky")
+            val overlap = { shift: Int -> inTop.count { it + shift in inLow } }
+            assertTrue(overlap(SHAFT_DROP / 3) > overlap(0), "$sky")
+        }
+        // Calm, they sway slowly to and fro, a look at a time; still, they hold still.
+        val art = sunken()
+        assertEquals(1, minutes.map { art.water(art.frame(it, BackdropMotion.Still)).picture }.toSet().size)
+        val looks = minutes.map { art.shaftLooks.indexOf(art.water(art.frame(it, BackdropMotion.Calm)).picture) }
+        assertTrue(looks.toSet().size >= 3, "$looks")
+        looks.zipWithNext().forEach { (a, b) -> assertTrue(abs(a - b) <= 1, "$a to $b") }
+        assertTrue(looks.zipWithNext().count { (a, b) -> a != b } < minutes.count() / STEPS_A_SECOND)
+    }
+
+    @Test
+    fun `the sunken city's pillars stand on the sand, its arches meet them, and nothing floats`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104), BackdropArea(16, 35))
+            .forEach { area ->
+                val art = sunken(NightSky, area)
+                val ruins = art.ruins
+                // Every pillar's base lies down in the sand.
+                assertTrue(art.pillarFeet.isNotEmpty(), "$area")
+                art.pillarFeet.forEach { (columns, foot) ->
+                    columns.forEach { x -> if (x in 0 until area.width) assertTrue(foot >= art.floorTop[x], "$area") }
+                }
+                // Every piece of the ruins, arches and lantern with the pillars they stand on, rests on the sand.
+                val seen = BooleanArray(area.width * area.height)
+                for (start in seen.indices) {
+                    if (seen[start] || ruins.pixels[start] == 0) continue
+                    var grounded = false
+                    val stack = ArrayDeque(listOf(start))
+                    seen[start] = true
+                    while (stack.isNotEmpty()) {
+                        val i = stack.removeLast()
+                        val x = i % area.width
+                        val y = i / area.width
+                        if (y >= art.floorTop[x] - 1) grounded = true
+                        listOf(x - 1 to y, x + 1 to y, x to y - 1, x to y + 1).forEach { (nx, ny) ->
+                            val j = ny * area.width + nx
+                            val inside = nx in 0 until area.width && ny in 0 until area.height
+                            if (inside && !seen[j] && ruins[nx, ny] != 0) {
+                                seen[j] = true
+                                stack.add(j)
+                            }
+                        }
+                    }
+                    assertTrue(grounded, "$area: a piece floats at ${start % area.width}, ${start / area.width}")
+                }
+                // The lantern stands on its stump.
+                val (lx, ly) = art.lanternAt
+                assertTrue(ruins[lx + 2, ly + LANTERN_TALL] != 0, "$area")
+                // The seaweed grows out of the sand, its root on the sand's top, however it sways.
+                val roots = art.weedRoots
+                assertTrue(roots.isNotEmpty(), "$area")
+                minutes.step(SKY_EVERY).forEach { step ->
+                    art.weeds(art.frame(step, BackdropMotion.Calm)).forEachIndexed { i, placed ->
+                        val (x, row) = roots[i]
+                        val picture = placed.picture
+                        assertEquals(row, placed.y + picture.height - 1, "$area")
+                        assertTrue(picture[x - placed.x, picture.height - 1] != 0, "$area: a seaweed off its root")
+                        assertEquals(SUNKEN_NEAR, placed.after)
+                    }
+                }
+            }
+    }
+
+    @Test
+    fun `the sunken city lies back behind the list, muted and hazed into the water, only its lights glowing`() {
+        skies.forEach { sky ->
+            val art = sunken(sky)
+            val scenery = art.layers.flatMap { layer -> layer.picture.pixels.filter { it != 0 } }
+            val all = scenery.map(::saturation).average()
+            assertTrue(all < SUNKEN_SATURATION, "$sky: $all")
+            val water = art.shaftLooks.flatMap { look -> look.pixels.filter { it != 0 } }
+            assertTrue(water.map(::saturation).average() < SUNKEN_WATER_SATURATION, "$sky: the water")
+            // The far ruins lost in the water more than the dunes, the dunes more than the near ruins.
+            val mean = { pixels: List<Int> ->
+                Triple(pixels.map(::red).average(), pixels.map(::green).average(), pixels.map(::blue).average())
+            }
+            val sea = mean(water)
+            val off = { pixels: List<Int> ->
+                val (r, g, b) = mean(pixels)
+                abs(r - sea.first) + abs(g - sea.second) + abs(b - sea.third)
+            }
+            val layer = { index: Int ->
+                art.layers[index]
+                    .picture.pixels
+                    .filter { it != 0 }
+            }
+            val far = off(layer(SUNKEN_FAR))
+            val mid = off(layer(SUNKEN_MID))
+            val near = off(layer(SUNKEN_NEAR))
+            assertTrue(far < mid && mid < near, "$sky: $far, $mid, $near")
+            // Few colours, and only a few pixels glow.
+            val shown = art.compose(art.frame(0, BackdropMotion.Still))
+            assertTrue(shown.colors.size <= MAX_SUNKEN_COLOURS, "$sky: ${shown.colors.size}")
+            val pixels = shown.pixels.filter { it != 0 }
+            assertTrue(pixels.count { saturation(it) > GLOW_SATURATION } < pixels.size * MAX_SUNKEN_GLOWING, "$sky")
+        }
+    }
+
+    @Test
+    fun `the sunken city's seaweed sways slowly while calm, and stands straight while still`() {
+        val art = sunken(DaySky)
+        val still = art.weeds(art.frame(0, BackdropMotion.Still)).map { it.picture }
+        minutes.step(SKY_EVERY).forEach { step ->
+            assertEquals(still, art.weeds(art.frame(step, BackdropMotion.Still)).map { it.picture })
+        }
+        art.weedLooks.forEachIndexed { i, looks ->
+            assertTrue(still[i] === looks[looks.size / 2])
+            val seen = minutes.map { looks.indexOf(art.weeds(art.frame(it, BackdropMotion.Calm))[i].picture) }
+            assertTrue(seen.toSet().size >= 3, "seaweed $i: $seen")
+            seen.zipWithNext().forEach { (a, b) -> assertTrue(abs(a - b) <= 1, "seaweed $i: $a to $b") }
+            assertTrue(seen.zipWithNext().count { (a, b) -> a != b } < minutes.count() / STEPS_A_SECOND, "seaweed $i")
+        }
+    }
+
+    @Test
+    fun `nothing in the sunken city's drifting layers is dithered, and they come round without a seam`() {
+        skies.forEach { sky ->
+            val dithered = sunken(sky, dithering = true)
+            val smooth = sunken(sky, dithering = false)
+            val drifting = dithered.layers.indices.filter { dithered.layers[it].drift > 0 }
+            assertEquals(listOf(SUNKEN_FAR, SUNKEN_MID), drifting)
+            drifting.forEach { layer ->
+                assertContentEquals(dithered.layers[layer].picture.pixels, smooth.layers[layer].picture.pixels)
+            }
+        }
+        val drifts = sunken().layers.map { it.drift }
+        assertTrue(drifts[SUNKEN_FAR] > drifts[SUNKEN_MID] && drifts[SUNKEN_MID] > 0 && drifts[SUNKEN_NEAR] == 0)
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
+            val art = sunken(NightSky, area)
+            art.layers.filter { it.drift > 0 }.forEach { drifting ->
+                val layer = drifting.picture
+                val width = area.width
+                // Across the seam the skyline steps no more than anywhere else, and no colour meets one it never does.
+                val top = { x: Int -> (0 until layer.height).firstOrNull { layer[x, it] != 0 } ?: layer.height }
+                val steepest = (0 until width - 1).maxOf { abs(top(it) - top(it + 1)) }
+                assertTrue(abs(top(0) - top(width - 1)) <= steepest, "$area: ${top(0)} and ${top(width - 1)}")
+                val pairs =
+                    (0 until width - 1).flatMap { x -> (0 until layer.height).map { layer[x, it] to layer[x + 1, it] } }
+                val across = (0 until layer.height).map { layer[width - 1, it] to layer[0, it] }
+                assertTrue(pairs.toSet().containsAll(across), "$area: a colour breaks at the seam")
+            }
+        }
+    }
+
+    @Test
+    fun `nothing moves in the sunken city's quiet bottom`() {
+        listOf(PixelBuddyColors.Sky, NightSky, DaySky).forEach { sky ->
+            val art = sunken(sky)
+            val quiet = phone.height - phone.height * QUIET_PERCENT / 100
+            assertTrue(art.quiet <= quiet + 1, "$sky: ${art.quiet}")
+            val still = art.compose(art.frame(0, BackdropMotion.Still))
+            minutes.step(3).forEach { step ->
+                listOf(BackdropMotion.Calm, BackdropMotion.Lively).forEach { motion ->
+                    val shown = art.compose(art.frame(step, motion))
+                    val quietPart = { picture: Picture ->
+                        picture.pixels.copyOfRange(art.quiet * phone.width, picture.pixels.size)
+                    }
+                    assertContentEquals(quietPart(still), quietPart(shown), "$sky, $motion at $step")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the sunken city fits any size, all of it in the lower half, still and lively`() {
+        val widths = listOf(16, 30, 48, 60, 90, 137, 200, 297, 400)
+        val heights = listOf(35, 60, 70, 85, 104, 137, 200, 300)
+        widths.forEach { width ->
+            heights.forEach { height ->
+                val area = BackdropArea(width, height)
+                listOf(NightSky, DaySky).forEach { sky ->
+                    val art = sunken(sky, area)
+                    val still = art.compose(art.frame(0, BackdropMotion.Still))
+                    val top = still.pixels.indexOfFirst { it != 0 } / width
+                    assertTrue(top > height / 2, "$area reaches row $top")
+                    // Not bare: the sand all across, the water over it and the lantern.
+                    assertEquals(width, (0 until width).count { x -> still[x, height - 1] != 0 }, "$area")
+                    assertTrue(art.floorTop.all { it > art.surface + 2 && it < art.quiet }, "$area")
+                    if (sky == NightSky) assertTrue(SUNKEN_LAMP_ARGB in still.colors, "$area")
+                    for (step in 0L until SIZE_STEPS step 5) {
+                        val frame = art.frame(step, BackdropMotion.Lively)
+                        frame.pictures.forEach {
+                            assertTrue(it.y > height / 2, "$area at $step: a picture reaches row ${it.y}")
+                        }
+                        if (step % MINE_COMPOSE_EVERY == 0L) art.compose(frame)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the sunken city's lantern is lit in the settings' swatches too, and at dusk`() {
+        listOf(BackdropArea(16, 35), BackdropArea(48, 104), BackdropArea(400, 300), phone).forEach { area ->
+            listOf(NightSky, PixelBuddyColors.Sky).forEach { sky ->
+                val art = sunken(sky, area)
+                val still = art.compose(art.frame(0, BackdropMotion.Still))
+                assertTrue(SUNKEN_LAMP_ARGB in still.colors, "$area, $sky")
+            }
+            val day = sunken(DaySky, area)
+            assertFalse(SUNKEN_LAMP_ARGB in day.compose(day.frame(0, BackdropMotion.Still)).colors, "$area by day")
+        }
+    }
+
     @Test
     fun `at night the windows and lanterns are lit, by day they aren't`() {
         worlds.forEach { world ->
@@ -2742,6 +3096,27 @@ class BackdropTest {
         /** The lake's rows at most, as a share of the screen's; the molten share of it at most. */
         const val MAX_LAKE_SHARE = 0.06f
         const val MAX_MOLTEN_SHARE = 0.45f
+
+        /** The sunken city's layers: the far ruins, the dunes and the near ruins with the sand. */
+        const val SUNKEN_FAR = 0
+        const val SUNKEN_MID = 1
+        const val SUNKEN_NEAR = 2
+
+        /** The sunken city's school of fish: how many, how big each; how far down its shafts are looked at. */
+        const val MIN_SCHOOL = 4
+        const val MAX_SCHOOL = 8
+        const val MAX_FISH_WIDE = 6
+        const val MAX_FISH_TALL = 3
+        const val SUNKEN_STEPS = 4_000L
+        const val SHAFT_DROP = 30
+        const val LANTERN_TALL = 5
+
+        /** How colourful the sunken city may be on average, how many colours it has, how much of it may glow. */
+        const val SUNKEN_SATURATION = 0.3
+        const val SUNKEN_WATER_SATURATION = 0.45
+        const val MAX_SUNKEN_COLOURS = 64
+        const val MAX_SUNKEN_GLOWING = 0.01f
+        val SUNKEN_LAMP_ARGB = SkySprites.textSafe(Color(0xFFFFE27A)).toArgb()
 
         /** The forest's drifting rows: the far wood and the firs; every how many steps its rays are looked at. */
         const val FOREST_FAR = 0
