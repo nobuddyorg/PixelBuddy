@@ -3388,6 +3388,106 @@ class BackdropTest {
         }
     }
 
+    /** The desert's worm and the trail it leaves in [frame]. */
+    private fun Desert.worm(frame: BackdropFrame) =
+        frame.pictures.filter { it.picture in wormLooks || it.picture in trailLooks }
+
+    @Test
+    fun `in the lively desert a worm now and then arcs out of the far sand, never while calm or still`() {
+        skies.forEach { sky ->
+            val art = desert(sky)
+            assertEquals(WORM_LOOKS, art.wormLooks.size, "$sky")
+            listOf(BackdropMotion.Still, BackdropMotion.Calm).forEach { motion ->
+                assertTrue(minutes.all { art.worm(art.frame(it, motion)).isEmpty() }, "$sky, $motion")
+            }
+            val seen = minutes.map { art.worm(art.frame(it, BackdropMotion.Lively)) }
+            val out = seen.map { placed -> placed.any { it.picture in art.wormLooks } }
+            // A rare event: out for a few seconds at a time, with half a minute to a minute between.
+            assertTrue(out.any { it } && out.count { it } < minutes.count() / WORM_RARE, "$sky: ${out.count { it }}")
+            val starts = out.indices.filter { out[it] && (it == 0 || !out[it - 1]) }
+            val ends = out.indices.filter { out[it] && (it == out.size - 1 || !out[it + 1]) }
+            assertTrue(starts.size >= 2, "$sky: ${starts.size} times")
+            starts.zip(ends).forEach { (from, to) ->
+                assertTrue(to - from + 1 in WORM_FEW_SECONDS, "$sky: out from $from to $to")
+            }
+            starts.zipWithNext().forEach { (a, b) -> assertTrue(b - a in WORM_BETWEEN, "$sky: at $a and $b") }
+            // It rises a look at a time and sinks again, and its humps stay two or three.
+            val looks = seen.map { placed -> placed.firstOrNull { it.picture in art.wormLooks }?.picture }
+            looks.map { it?.let(art.wormLooks::indexOf) }.zipWithNext().forEach { (a, b) ->
+                if (a != null && b != null) assertTrue(b - a in 0..1, "$sky: $a to $b")
+            }
+            val highest = art.wormLooks[art.wormLooks.size / 2]
+            val columns = (0 until highest.width).map { x -> (0 until highest.height).any { highest[x, it] != 0 } }
+            val humps = columns.indices.count { columns[it] && (it == 0 || !columns[it - 1]) }
+            assertTrue(humps in 2..3, "$sky: $humps humps")
+        }
+        // Tiny previews have none.
+        val tiny = desert(area = BackdropArea(16, 35))
+        assertTrue(tiny.wormLooks.isEmpty())
+        assertTrue(minutes.all { tiny.worm(tiny.frame(it, BackdropMotion.Lively)).isEmpty() })
+    }
+
+    @Test
+    fun `the desert's worm stays far off in the sand, clear of the pyramids and the camp, and muted`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137)).forEach { area ->
+            skies.forEach { sky ->
+                val art = desert(sky, area)
+                val placed = minutes.flatMap { art.worm(art.frame(it, BackdropMotion.Lively)) }
+                // A short landscape screen has no room for it; a phone and a tablet have.
+                if (area == BackdropArea(297, 137) && art.wormLooks.isEmpty()) return@forEach
+                assertTrue(placed.isNotEmpty(), "$area, $sky")
+                // Behind the near dunes: over the far row of dunes, under the middle row, which hides its lower body.
+                assertTrue(placed.all { it.after == DESERT_BACK }, "$area, $sky")
+                val pyramids =
+                    art.pyramids.indices.map { i ->
+                        val (px, py) = art.pyramidsAt[i]
+                        Rect(px, py, art.pyramids[i].width, art.pyramids[i].height)
+                    }
+                val (fireX, fireY) = art.campAt
+                val camp = Rect(fireX - CAMP_WIDE, fireY - CAMP_TALL, CAMP_WIDE * 2, CAMP_TALL + 1)
+                placed.forEach {
+                    val box = Rect(it.x, it.y, it.picture.width, it.picture.height)
+                    // In the dune band: under the horizon, over the near dunes' feet, just over the row it rises from.
+                    assertTrue(it.y > art.horizon + 2, "$area, $sky: at row ${it.y}")
+                    assertEquals(art.wormBase, it.y + it.picture.height, "$area, $sky")
+                    assertTrue(art.wormBase < art.ground, "$area, $sky")
+                    assertTrue(it.x >= 0 && it.x + it.picture.width <= area.width, "$area, $sky: at ${it.x}")
+                    (pyramids + camp).forEach { other -> assertFalse(box.meets(other), "$area, $sky: over $other") }
+                }
+                // Under the worm the sand it comes up from.
+                val highest = art.wormLooks[WORM_LOOKS / 2]
+                val out =
+                    minutes.first { step ->
+                        art.frame(step, BackdropMotion.Lively).pictures.any { it.picture === highest }
+                    }
+                val shown = art.compose(art.frame(out, BackdropMotion.Lively))
+                assertTrue((0 until area.width).all { shown[it, art.wormBase] != 0 }, "$area, $sky")
+                // Muted: as dark as text needs, no brighter than the far sand, little colour.
+                val colors = (art.wormLooks + art.trailLooks).flatMap { it.colors }.toSet()
+                val far =
+                    art.layers[DESERT_BACK]
+                        .picture.colors
+                        .maxOf { Color(it).luminance() }
+                colors.forEach {
+                    assertTrue(Color(it).luminance() <= TEXT_SAFE + EPSILON, "$area, $sky")
+                    assertTrue(Color(it).luminance() <= far + EPSILON, "$area, $sky: brighter than the sand")
+                    assertTrue(saturation(it) < DESERT_FAR_SATURATION, "$area, $sky: ${Integer.toHexString(it)}")
+                }
+            }
+        }
+    }
+
+    /** A box of [width] × [height] with its top left corner at [x], [y]. */
+    private data class Rect(
+        val x: Int,
+        val y: Int,
+        val width: Int,
+        val height: Int,
+    ) {
+        fun meets(other: Rect) =
+            x < other.x + other.width && other.x < x + width && y < other.y + other.height && other.y < y + height
+    }
+
     @Test
     fun `the desert camp's fire is lit in the settings' swatches too, and at dusk`() {
         listOf(BackdropArea(16, 35), BackdropArea(48, 104), BackdropArea(400, 300), phone).forEach { area ->
@@ -4093,6 +4193,19 @@ class BackdropTest {
 
         /** The camp's fire at most this far left of the nearest pyramid. */
         const val CAMP_REACH = 4
+
+        /** The desert's worm: its looks; out at most this share of the time, for a few seconds, this far apart. */
+        const val WORM_LOOKS = 10
+        const val WORM_RARE = 10
+        val WORM_FEW_SECONDS = 16..48
+        val WORM_BETWEEN = 200..560
+
+        /** The camp round its fire: the tent left of it. */
+        const val CAMP_WIDE = 5
+        const val CAMP_TALL = 2
+
+        /** As bright as anything under home's text may be. */
+        const val TEXT_SAFE = 0.15f
 
         /** How muted the desert is, its far rows more, how many colours it has and how few pixels glow. */
         const val DESERT_SATURATION = 0.38

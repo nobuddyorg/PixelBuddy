@@ -26,7 +26,9 @@ import kotlin.math.sqrt
  * - Calm: the sun's glare breathes slowly; by day and at dusk the air over the horizon wavers with heat; the camp's
  *   fire flickers at dusk and at night.
  * - Lively: sand blows off the near dunes' crests in thin wisps, downwind to the right; the two middle rows of dunes
- *   drift, the further one slower. The pyramids, their ridge and the near dunes stay put.
+ *   drift, the further one slower. The pyramids, their ridge and the near dunes stay put. Now and then, far off
+ *   behind the middle dunes, a bulge runs through the sand, a giant worm's dark, ridged back arcs out of it in a few
+ *   humps, spraying sand, and sinks again, its wake settling after it.
  *
  * Every picture is drawn once at construction; a frame only places them.
  */
@@ -717,6 +719,127 @@ internal class Desert(
             ).map { picture(colors, it) }
         }
 
+    // ---- The worm ----
+
+    /** The first row where the far row's sand lies all across, and the highest row the middle row reaches. */
+    private val backPlain = (0 until height).firstOrNull { y -> (0 until width).all { backLand[it, y] != 0 } } ?: height
+    private val midTop = (0 until height).firstOrNull { y -> (0 until width).any { midLand[it, y] != 0 } } ?: height
+
+    /**
+     * The row the worm comes up out of: in the far row's sand, a little under the middle row's highest crests, so
+     * they hide its lower body where they rise.
+     */
+    val wormBase: Int = max(backPlain, midTop) + WORM_SINK
+
+    private val wormLength = sized(WORM_LONG, 0)
+    private val wormRise = sized(WORM_RISE, 0)
+    private val wormThick = if (wormRise >= THICK_RISE) 2 else 1
+
+    /** The worm's tones, hazed like the far row: its lit spine, its body, its dark rings; the sand it throws up. */
+    private val wormSpine = toned(hour[LIGHT], WORM_HAZE, FAR_KEEP, SPINE_VALUE)
+    private val wormBody = toned(hour[SHADOW], WORM_HAZE, FAR_KEEP, BODY_VALUE)
+    private val wormDark = toned(hour[SHADOW], WORM_HAZE, FAR_KEEP, RING_VALUE)
+    private val wormSand = toned(hour[LIGHT], WORM_HAZE, FAR_KEEP, RIM_VALUE)
+    private val wormSandShade = toned(hour[SHADOW], WORM_HAZE, FAR_KEEP, SHADE_LOW_VALUE)
+
+    /** Whether there is room for the worm: not on a small screen, and all of it under the horizon. */
+    private val hasWorm =
+        !tiny && wormLength >= MIN_WORM && wormRise >= MIN_WORM_RISE &&
+            wormBase - wormRise - WORM_SPRAY - 1 > horizon + 2 && wormBase < ground - 1
+
+    /**
+     * The worm's looks as it comes up and sinks again: one long body under the sand arcing out of it in humps, the
+     * middle one the highest, its back in rings, a lit ridge along its spine, sand spraying off it as it rises. Its
+     * picture's last row lies just over [wormBase].
+     */
+    val wormLooks: List<Picture> = if (hasWorm) List(WORM_LOOKS) { worm(it) } else emptyList()
+
+    private fun worm(look: Int): Picture {
+        val tall = wormRise + WORM_SPRAY + 1
+        val out = Picture(wormLength, tall)
+        val up = sin(PI * (look + 0.5) / WORM_LOOKS).toFloat()
+        for (u in 0 until wormLength) {
+            val along = (u + 0.5f) / wormLength
+            val arc = sin(PI * WORM_HUMPS * along).toFloat()
+            val taper = HUMP_LOW + (1 - HUMP_LOW) * sin(PI * along).toFloat()
+            val rise = (wormRise * up * arc * taper).roundToInt()
+            if (rise < 1) continue
+            val back = tall - rise
+            val ring = (u / RING_WIDE) % 2 == 0
+            for (k in 0 until min(wormThick, rise)) {
+                out[u, back + k] =
+                    when {
+                        k == 0 -> if (ring) wormSpine else wormBody
+                        else -> if (ring) wormBody else wormDark
+                    }
+            }
+            // Sand spraying off its back as it rises.
+            if (look < WORM_LOOKS / 2 && hash(SPRAY_ODDS, u.toLong(), look.toLong(), 42) == 0) {
+                out[u, back - 1 - hash(WORM_SPRAY, u.toLong(), look.toLong(), 43)] = wormSand
+            }
+        }
+        return out
+    }
+
+    /**
+     * The trail the worm leaves in the sand: first the bulge that runs ahead of it, then its wake growing behind the
+     * bulge, the wake whole, and settling again, fainter and fainter.
+     */
+    val trailLooks: List<Picture> =
+        if (!hasWorm) {
+            emptyList()
+        } else {
+            val bulge = picture(mapOf('r' to wormSand, 'l' to wormBody, 's' to wormSandShade), "..rr...", ".rrlss.")
+            val wake = { length: Int, odds: Int ->
+                Picture(length, 1).also { out ->
+                    for (x in 0 until length) if (hash(odds, x.toLong() / 2, 44) == 0) out[x, 0] = wormSand
+                }
+            }
+            listOf(bulge) +
+                (1..WAKE_GROWS).map { wake(max(1, wormLength * it / WAKE_GROWS), 2) } +
+                listOf(wake(wormLength, 3), wake(wormLength, 5))
+        }
+
+    /**
+     * The worm at [step], while lively: every [WORM_PERIOD] steps or so, somewhere along the far row, a bulge runs
+     * through the sand, the worm arcs out of it and sinks again, and its wake settles. It keeps to the far row's sand as
+     * that drifts. Over the far row, under the middle one.
+     */
+    private fun MutableList<PlacedPicture>.worm(step: Long) {
+        if (wormLooks.isEmpty()) return
+        val cycle = step / WORM_PERIOD
+        val start = cycle * WORM_PERIOD + hash(WORM_SPREAD, cycle, 40)
+        val t = step - start
+        if (t !in 0L until WORM_EVENT) return
+        val room = max(1, width - wormLength - (WORM_BREACH / WORM_SLOW).toInt() - 2 * WORM_MARGIN)
+        val drift = (step / BACK_DRIFT - start / BACK_DRIFT).toInt()
+        val x0 = WORM_MARGIN + hash(room, cycle, 41) - drift
+        val wakeY = wormBase - 1
+        val bulge = trailLooks[0]
+        val whole = trailLooks[WAKE_GROWS]
+        when {
+            t < WORM_TRAIL -> {
+                val bulgeX = x0 + (t * (wormLength - bulge.width) / WORM_TRAIL).toInt()
+                // Its wake from where it set off, up to the bulge.
+                val wake = (WAKE_GROWS downTo 1).map { trailLooks[it] }.firstOrNull { it.width <= bulgeX - x0 + 1 }
+                if (wake != null) add(PlacedPicture(wake, x0, wakeY, BACK_LAYER))
+                add(PlacedPicture(bulge, bulgeX, wormBase - bulge.height, BACK_LAYER))
+            }
+
+            t < WORM_TRAIL + WORM_BREACH -> {
+                val into = t - WORM_TRAIL
+                val look = wormLooks[(into * WORM_LOOKS / WORM_BREACH).toInt()]
+                add(PlacedPicture(whole, x0, wakeY, BACK_LAYER))
+                add(PlacedPicture(look, x0 + (into / WORM_SLOW).toInt(), wormBase - look.height, BACK_LAYER))
+            }
+
+            else -> {
+                val settling = (t - WORM_TRAIL - WORM_BREACH) * 2 / WORM_SETTLE
+                add(PlacedPicture(trailLooks[WAKE_GROWS + 1 + settling.toInt()], x0, wakeY, BACK_LAYER))
+            }
+        }
+    }
+
     override fun moving(
         step: Long,
         motion: BackdropMotion,
@@ -735,6 +858,7 @@ internal class Desert(
             if (calm && campLooks.isNotEmpty()) {
                 add(PlacedPicture(campLooks[flicker(step)], campAt.first, campAt.second, FAR_LAYER))
             }
+            if (lively) worm(step)
             if (lively) wisps(step)
         }
 
@@ -974,8 +1098,45 @@ internal class Desert(
         const val WISP_SLOW = 2
         const val WISP_SINK = 6
 
+        /**
+         * The worm: how long, how high its humps rise and from how high its body is two rows thick, how many humps,
+         * how low the end ones, its rings, how far under the middle row's crests it comes up, how hazy, how light its
+         * spine, body and rings; its looks, its spray; the least it is drawn at.
+         */
+        const val WORM_LONG = 46
+        const val WORM_RISE = 4
+        const val THICK_RISE = 3
+        const val WORM_HUMPS = 5
+        const val HUMP_LOW = 0.55f
+        const val RING_WIDE = 2
+        const val WORM_SINK = 2
+        const val WORM_HAZE = 0.3f
+        const val SPINE_VALUE = 0.62f
+        const val BODY_VALUE = 0.6f
+        const val RING_VALUE = 0.42f
+        const val WORM_LOOKS = 10
+        const val WORM_SPRAY = 2
+        const val SPRAY_ODDS = 3
+        const val MIN_WORM = 16
+        const val MIN_WORM_RISE = 3
+
+        /**
+         * When the worm comes: a period, the spread of its start within it, how long the bulge runs, the worm is out
+         * and the wake settles, how slowly it moves on, how far from the edges, how the wake grows.
+         */
+        const val WORM_PERIOD = 360L
+        const val WORM_SPREAD = 120
+        const val WORM_TRAIL = 20L
+        const val WORM_BREACH = 32L
+        const val WORM_SETTLE = 12L
+        const val WORM_EVENT = WORM_TRAIL + WORM_BREACH + WORM_SETTLE
+        const val WORM_SLOW = 8L
+        const val WORM_MARGIN = 4
+        const val WAKE_GROWS = 3
+
         /** The layers: the far land with the pyramids, the far row, the middle row, the near sand. */
         const val FAR_LAYER = 0
+        const val BACK_LAYER = 1
         const val NEAR_LAYER = 3
     }
 }
