@@ -307,5 +307,7 @@ internal object BackdropWorlds {
             BackdropWorld.HauntedMansion -> HauntedMansion(area, tones)
             BackdropWorld.Forest -> Forest(area, tones)
             BackdropWorld.Mine -> Mine(area, tones)
+            BackdropWorld.LavaCastle -> LavaCastle(area, tones)
+            BackdropWorld.SunkenCity -> SunkenCity(area, tones)
         }
 }

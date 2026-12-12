@@ -2160,6 +2160,395 @@ class BackdropTest {
         }
     }
 
+    private fun lava(
+        sky: List<Color> = PixelBuddyColors.Sky,
+        area: BackdropArea = phone,
+        dithering: Boolean = true,
+    ) = art(BackdropWorld.LavaCastle, sky, area, dithering) as LavaCastle
+
+    /** The embers over the lava castle's lake in [frame]. */
+    private fun LavaCastle.embers(frame: BackdropFrame) = frame.pictures.filter { it.picture in emberLooks }
+
+    /** The lava castle's dragon in [frame], if it is in sight. */
+    private fun LavaCastle.dragon(frame: BackdropFrame) = frame.pictures.firstOrNull { it.picture in dragonLooks }
+
+    /** The lava castle's lake in [frame]. */
+    private fun LavaCastle.lava(frame: BackdropFrame) = frame.pictures.first { it.picture in lavaLooks }
+
+    /** The saturation of [argb]: 0 grey, 1 a pure colour. */
+    private fun saturation(argb: Int): Float {
+        val high = maxOf(red(argb), green(argb), blue(argb))
+        val low = minOf(red(argb), green(argb), blue(argb))
+        return if (high == 0) 0f else (high - low).toFloat() / high
+    }
+
+    @Test
+    fun `in the lava castle embers rise from the lake and fade while calm, more while lively, never while still`() {
+        skies.forEach { sky ->
+            val art = lava(sky)
+            assertTrue(minutes.all { art.embers(art.frame(it, BackdropMotion.Still)).isEmpty() }, "$sky")
+            val calm = minutes.map { art.embers(art.frame(it, BackdropMotion.Calm)) }
+            val lively = minutes.map { art.embers(art.frame(it, BackdropMotion.Lively)) }
+            assertTrue(calm.count { it.isNotEmpty() } > minutes.count() / 2, "$sky: ${calm.count { it.isNotEmpty() }}")
+            assertTrue(lively.sumOf { it.size } > calm.sumOf { it.size } * 3 / 2, "$sky")
+            val quiet = phone.height - phone.height * QUIET_PERCENT / 100
+            listOf(calm, lively).forEach { seen ->
+                assertEquals(
+                    art.emberLooks.size,
+                    seen
+                        .flatten()
+                        .map { it.picture }
+                        .toSet()
+                        .size,
+                    "$sky",
+                )
+                // Above the quiet bottom and below the clock; well up from the lake.
+                seen.flatten().forEach {
+                    assertTrue(it.y > phone.height / 2 && it.y + it.picture.height <= quiet, "$sky: at ${it.y}")
+                }
+                assertTrue(art.lake.first - seen.flatten().minOf { it.y } >= MIN_EMBER_RISE, "$sky")
+                // Steadily: each comes up at a vent on the lake, rises a row at most a step, sways a little and fades
+                // a look at a time, and goes out at its faintest, never mid-air.
+                val look = { placed: PlacedPicture -> art.emberLooks.indexOf(placed.picture) }
+                val faintest = art.emberLooks.size - 1
+                val follows = { earlier: PlacedPicture, later: PlacedPicture ->
+                    abs(later.x - earlier.x) <= 2 && earlier.y - later.y in 0..1 && look(later) - look(earlier) in 0..1
+                }
+                seen.zipWithNext().forEachIndexed { step, (before, now) ->
+                    now.filter { look(it) != 0 }.forEach { ember ->
+                        assertTrue(before.any { follows(it, ember) }, "$sky at ${step + 1}: one comes from nowhere")
+                    }
+                    now.filter { look(it) == 0 && before.none { b -> follows(b, it) } }.forEach {
+                        assertTrue((it.x to it.y) in art.vents, "$sky at ${step + 1}: one comes up off the lake")
+                    }
+                    before.filter { look(it) != faintest }.forEach { ember ->
+                        assertTrue(now.any { follows(ember, it) }, "$sky at ${step + 1}: one goes out bright")
+                    }
+                }
+            }
+            // The vents are lake in sight: in front of the crag, behind the rocks in front.
+            assertTrue(art.vents.isNotEmpty())
+            art.vents.forEach { (x, y) ->
+                assertTrue(y in art.lake, "$sky: a vent at row $y")
+                assertEquals(0, art.cragAndCastle[x, y], "$sky: a vent under the crag at $x, $y")
+                assertEquals(0, art.rocksInFront[x, y], "$sky: a vent under the rocks at $x, $y")
+            }
+        }
+    }
+
+    @Test
+    fun `the lava castle's dragon crosses far off now and then, only while lively, small and behind the near peaks`() {
+        skies.forEach { sky ->
+            val art = lava(sky)
+            listOf(BackdropMotion.Still, BackdropMotion.Calm).forEach { motion ->
+                assertTrue(minutes.all { art.dragon(art.frame(it, motion)) == null }, "$sky, $motion")
+            }
+            val flights = minutes.map { art.dragon(art.frame(it, BackdropMotion.Lively)) }
+            val seen = flights.filterNotNull()
+            // Now and then: in sight a good while, out of it most of the time.
+            assertTrue(seen.size in phone.width until minutes.count() / 2, "$sky: ${seen.size}")
+            assertTrue(seen.map { it.x }.toSet().size > phone.width / 2, "$sky")
+            // Small, far off: over the far peaks only, under the near ones and the castle, and above them all.
+            val near = art.layers[LAVA_NEAR]
+            val castleWidth = art.castlePicture.width
+            seen.forEach {
+                assertEquals(LAVA_FAR, it.after, "$sky")
+                assertTrue(it.picture.width <= castleWidth / 2 && it.picture.height <= MAX_DRAGON_TALL, "$sky")
+                assertTrue(it.y > phone.height / 2 && it.y + it.picture.height <= near.y, "$sky: at ${it.y}")
+            }
+            // It flaps its wings, and flies on smoothly, a pixel a step at most, rising and falling a little.
+            assertTrue(seen.map { it.picture }.toSet().size >= 3, "$sky")
+            flights.zipWithNext().forEach { (a, b) ->
+                if (a != null && b != null) {
+                    val centre = { p: PlacedPicture -> p.x + p.picture.width / 2 }
+                    assertTrue(abs(centre(b) - centre(a)) <= 1 && abs(b.y - a.y) <= 1, "$sky: ${a.x}, ${b.x}")
+                }
+                // It comes in and goes out at the sides, never pops up in the sky.
+                if (a == null && b != null) assertTrue(b.x + b.picture.width <= 0 || b.x >= phone.width, "$sky")
+            }
+        }
+    }
+
+    @Test
+    fun `the lava castle's peaks are ranges of uneven jagged summits, no pyramids, and so is its crag`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137)).forEach { area ->
+            listOf(PixelBuddyColors.Sky, NightSky, DaySky).forEach { sky ->
+                val art = lava(sky, area)
+                val drifting = art.layers.filter { it.drift > 0 }
+                assertEquals(2, drifting.size)
+                drifting.forEachIndexed { i, layer ->
+                    val picture = layer.picture
+                    val width = area.width
+                    // The skyline round the width, higher up as a larger number.
+                    val skyline =
+                        (0 until width).map { x ->
+                            picture.height - (0 until picture.height).first { picture[x, it] != 0 }
+                        }
+                    val at = { x: Int -> skyline[x.mod(width)] }
+                    val summits =
+                        (0 until width).filter { x ->
+                            (1..SUMMIT_REACH).all { at(x - it) < at(x) && at(x + it) <= at(x) } &&
+                                minOf(at(x - SUMMIT_REACH * 2), at(x + SUMMIT_REACH * 2)) < at(x) - 2
+                        }
+                    assertTrue(summits.size >= 2, "$area, $sky, range $i: ${summits.size} summits")
+                    assertTrue(summits.map(at).toSet().size >= 2, "$area, $sky, range $i: all as high")
+                    summits.forEach { x ->
+                        val left = (1..FLANK).map { at(x) - at(x - it) }
+                        val right = (1..FLANK).map { at(x) - at(x + it) }
+                        assertTrue(left != right, "$area, $sky, range $i: a symmetric summit at $x")
+                        val drops = (1..FLANK).map { at(x + it - 1) - at(x + it) }
+                        assertTrue(drops.toSet().size > 1, "$area, $sky, range $i: a ruled flank at $x")
+                    }
+                }
+                // The crag: a second spire on its shoulder, its flanks unlike each other and never ruled straight.
+                val crag = art.cragAndCastle
+                val (castleX, _) = art.castleAt
+                val castleEnd = castleX + art.castlePicture.width
+                val tops = (0 until area.width).map { x -> (0 until area.height).firstOrNull { crag[x, it] != 0 } }
+                val left = (castleX - 1 downTo 0).map { tops[it] }.takeWhile { it != null }.map { it!! }
+                val right = (castleEnd until area.width).map { tops[it] }.takeWhile { it != null }.map { it!! }
+                assertTrue(left.size >= FLANK && right.size >= FLANK, "$area")
+                val steps = { flank: List<Int> -> flank.zipWithNext { a, b -> b - a } }
+                assertTrue(steps(left) != steps(right), "$area: symmetric")
+                listOf(left, right).forEach { flank ->
+                    flank.windowed(FLANK).forEach { run ->
+                        assertTrue(run.zipWithNext { a, b -> b - a }.toSet().size > 1, "$area, $sky: a ruled flank")
+                    }
+                }
+                val spire = (1 until right.size - 1).any { right[it] < right[it - 1] && right[it] <= right[it + 1] }
+                assertTrue(spire, "$area, $sky: no second spire")
+            }
+        }
+    }
+
+    @Test
+    fun `the lava castle lies back behind the list, muted and hazy, only the lava, embers and windows glowing`() {
+        skies.forEach { sky ->
+            val art = lava(sky)
+            val scenery = art.layers.flatMap { layer -> layer.picture.pixels.filter { it != 0 } }
+            val all = scenery.map(::saturation).average()
+            assertTrue(all < LAVA_SATURATION, "$sky: $all")
+            // The far peaks hazy, lighter and greyer than the near ones: at dusk too they stay back.
+            val far =
+                art.layers[LAVA_FAR]
+                    .picture.pixels
+                    .filter { it != 0 }
+            val near =
+                art.layers[LAVA_NEAR]
+                    .picture.pixels
+                    .filter { it != 0 }
+            assertTrue(far.map(::saturation).average() < LAVA_FAR_SATURATION, "$sky: the far peaks")
+            val light = { pixels: List<Int> -> pixels.map { Color(it).luminance() }.average() }
+            assertTrue(light(far) > light(near), "$sky: ${light(far)}, ${light(near)}")
+            // Only a little of it glows: the colourful pixels are few, and at night the rock is far darker than
+            // the lava's hottest seams.
+            val colourful = scenery.count { saturation(it) > GLOW_SATURATION }
+            assertTrue(colourful < scenery.size * MAX_GLOWING_SHARE, "$sky: $colourful of ${scenery.size}")
+            if (sky == NightSky) {
+                val hottest = art.emberLooks[0].colors.maxOf { Color(it).luminance() }
+                assertTrue(light(scenery) < hottest * NIGHT_ROCK_SHARE, "$sky: ${light(scenery)}, $hottest")
+            }
+        }
+    }
+
+    @Test
+    fun `the lava castle's lake is a thin band over the quiet bottom, mostly crust, its glow pulsing slowly`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
+            skies.forEach { sky ->
+                val art = lava(sky, area)
+                val quiet = area.height - Math.round(area.height * QUIET_PERCENT / 100f)
+                assertTrue(art.lake.first > area.height / 2 && art.lake.last < quiet, "$area: ${art.lake}")
+                assertTrue(art.lake.count() <= area.height * MAX_LAKE_SHARE, "$area: ${art.lake.count()} rows")
+                val molten = art.emberLooks.flatMap { it.colors }.toSet()
+                art.lavaLooks.forEach { look ->
+                    assertEquals(art.lake.count(), look.height)
+                    assertTrue(look.pixels.count { it in molten } < look.pixels.size * MAX_MOLTEN_SHARE, "$area, $sky")
+                }
+                // The hotter looks have more molten seams.
+                val seams = art.lavaLooks.map { look -> look.pixels.count { it in molten } }
+                assertEquals(seams.sorted(), seams, "$area, $sky")
+                assertTrue(seams.last() > seams.first(), "$area, $sky")
+                // It lies on the lake's rows, in front of the near peaks and behind the crag; nothing else is molten.
+                val still = art.frame(0, BackdropMotion.Still)
+                assertEquals(art.lake.first, art.lava(still).y)
+                assertEquals(LAVA_NEAR, art.lava(still).after)
+                val shown = art.compose(still)
+                for (y in 0 until area.height) {
+                    for (x in 0 until area.width) {
+                        if (shown[x, y] in molten) assertTrue(y in art.lake, "$area, $sky: molten at $x, $y")
+                    }
+                }
+            }
+        }
+        val art = lava(NightSky)
+        val middle = art.lava(art.frame(0, BackdropMotion.Still)).picture
+        assertTrue(minutes.all { art.lava(art.frame(it, BackdropMotion.Still)).picture === middle })
+        listOf(BackdropMotion.Calm, BackdropMotion.Lively).forEach { motion ->
+            val looks = minutes.map { art.lavaLooks.indexOf(art.lava(art.frame(it, motion)).picture) }
+            assertEquals(art.lavaLooks.size, looks.toSet().size, "$motion")
+            looks.zipWithNext().forEach { (a, b) -> assertTrue(abs(a - b) <= 1, "$motion: $a to $b") }
+            // Slowly: a look lasts a second or more on average.
+            val changes = looks.zipWithNext().count { (a, b) -> a != b }
+            assertTrue(changes in 1 until minutes.count() / STEPS_A_SECOND, "$motion: $changes")
+        }
+    }
+
+    @Test
+    fun `the lava castle stands on its crag, which stands in the lake, and nothing floats`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104), BackdropArea(16, 35))
+            .forEach { area ->
+                val art = lava(NightSky, area)
+                val crag = art.cragAndCastle
+                val castle = art.castlePicture
+                val (castleX, castleY) = art.castleAt
+                assertTrue(castleY > area.height / 2, "$area")
+                // Under every column of the castle, right under its lowest stone, the crag's rock.
+                for (column in 0 until castle.width) {
+                    val lowest = (castle.height - 1 downTo 0).firstOrNull { castle[column, it] != 0 } ?: continue
+                    val x = castleX + column
+                    if (x !in 0 until area.width) continue
+                    assertTrue(crag[x, castleY + lowest + 1] != 0, "$area: the castle floats at column $column")
+                }
+                // The crag's every column reaches down into the lake, so the lava before its foot lies in front.
+                for (x in 0 until area.width) {
+                    val rows = (0 until area.height).filter { crag[x, it] != 0 }
+                    if (rows.isEmpty()) continue
+                    assertTrue(rows.last() in art.lake, "$area: the crag ends at ${rows.last()} in column $x")
+                    assertEquals(rows.last() - rows.first() + 1, rows.size, "$area: a hole in the crag at $x")
+                }
+                // The rocks in front reach the bottom in every column, with no holes.
+                for (x in 0 until area.width) {
+                    val rows = (0 until area.height).filter { art.rocksInFront[x, it] != 0 }
+                    assertEquals(area.height - 1, rows.last(), "$area: column $x")
+                    assertEquals(rows.last() - rows.first() + 1, rows.size, "$area: a hole in the rocks at $x")
+                }
+                // The embers rise over the crag but behind the rocks in front.
+                val lively = (0L until SIZE_STEPS step 7).flatMap { art.embers(art.frame(it, BackdropMotion.Lively)) }
+                assertTrue(lively.all { it.after == LAVA_CRAG }, "$area")
+            }
+    }
+
+    @Test
+    fun `nothing in the lava castle's drifting peaks is dithered, so they come round without a seam`() {
+        skies.forEach { sky ->
+            val dithered = lava(sky, dithering = true)
+            val smooth = lava(sky, dithering = false)
+            val drifting = dithered.layers.indices.filter { dithered.layers[it].drift > 0 }
+            assertEquals(listOf(LAVA_FAR, LAVA_NEAR), drifting)
+            drifting.forEach { layer ->
+                assertContentEquals(dithered.layers[layer].picture.pixels, smooth.layers[layer].picture.pixels)
+            }
+        }
+    }
+
+    @Test
+    fun `the lava castle's drifting peaks come round the width without a seam, and the crag stays put`() {
+        val drifts = lava().layers.map { it.drift }
+        assertEquals(listOf(0, 0), drifts.drop(2))
+        assertTrue(drifts[0] > drifts[1] && drifts[1] > 0, "$drifts")
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
+            listOf(NightSky, DaySky).forEach { sky ->
+                val art = lava(sky, area)
+                art.layers.filter { it.drift > 0 }.forEach { drifting ->
+                    val layer = drifting.picture
+                    val width = area.width
+                    val shifted = { shift: Int ->
+                        Picture(width, layer.height).also {
+                            it.draw(layer, shift, 0)
+                            if (shift != 0) it.draw(layer, shift - width, 0)
+                        }
+                    }
+                    val start = shifted(0)
+                    val round = shifted(width - 1)
+                    for (y in 0 until layer.height) {
+                        assertEquals(start[width - 1, y], round[width - 2, y], "$area, row $y")
+                        assertEquals(start[0, y], round[width - 1, y], "$area, row $y")
+                    }
+                    val edges = { picture: Picture, x: Int ->
+                        (0 until picture.height).count { (picture[x, it] == 0) != (picture[x + 1, it] == 0) }
+                    }
+                    val elsewhere = (0 until width - 1).maxOf { edges(start, it) }
+                    assertTrue(edges(round, width - 2) <= elsewhere * SEAM_SLACK, "$area")
+                    val top = { x: Int -> (0 until layer.height).firstOrNull { start[x, it] != 0 } ?: layer.height }
+                    val steepest = (0 until width - 1).maxOf { abs(top(it) - top(it + 1)) }
+                    assertTrue(abs(top(0) - top(width - 1)) <= steepest, "$area: ${top(0)} and ${top(width - 1)}")
+                    val pairs =
+                        (0 until width - 1).flatMap { x ->
+                            (0 until layer.height).map { start[x, it] to start[x + 1, it] }
+                        }
+                    val across = (0 until layer.height).map { start[width - 1, it] to start[0, it] }
+                    assertTrue(pairs.toSet().containsAll(across), "$area: a colour breaks at the seam")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `nothing moves in the lava castle's quiet bottom`() {
+        listOf(PixelBuddyColors.Sky, NightSky, DaySky).forEach { sky ->
+            val art = lava(sky)
+            val quiet = phone.height - phone.height * QUIET_PERCENT / 100
+            val still = art.compose(art.frame(0, BackdropMotion.Still))
+            minutes.step(3).forEach { step ->
+                listOf(BackdropMotion.Calm, BackdropMotion.Lively).forEach { motion ->
+                    val shown = art.compose(art.frame(step, motion))
+                    for (y in quiet until phone.height) {
+                        for (x in 0 until phone.width) {
+                            assertEquals(still[x, y], shown[x, y], "$sky, $motion at $step: $x, $y")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the lava castle fits any size, all of it in the lower half, still and lively`() {
+        val widths = listOf(16, 30, 48, 60, 75, 89, 90, 137, 200, 297, 400)
+        val heights = listOf(35, 60, 65, 70, 75, 80, 85, 90, 97, 104, 137, 180, 200, 297, 300)
+        val firstRows = java.util.IdentityHashMap<Picture, Int>()
+        val firstRow = { picture: Picture ->
+            firstRows.getOrPut(picture) {
+                picture.pixels.indexOfFirst { it != 0 }.let { if (it < 0) picture.height else it / picture.width }
+            }
+        }
+        widths.forEach { width ->
+            heights.forEach { height ->
+                val area = BackdropArea(width, height)
+                listOf(NightSky, DaySky).forEach { sky ->
+                    val art = lava(sky, area)
+                    val still = art.compose(art.frame(0, BackdropMotion.Still))
+                    val top = still.pixels.indexOfFirst { it != 0 } / width
+                    assertTrue(top > height / 2, "$area reaches row $top")
+                    // Not bare: the rocks in front all across, the lake and the crag.
+                    assertEquals(width, (0 until width).count { x -> still[x, height - 1] != 0 }, "$area")
+                    assertTrue(art.lake.count() >= 2, "$area")
+                    assertTrue(art.cragAndCastle.pixels.any { it != 0 }, "$area")
+                    if (sky == NightSky) assertTrue(LAVA_WINDOW_ARGB in still.colors, "$area")
+                    for (step in 0L until SIZE_STEPS step 3) {
+                        val frame = art.frame(step, BackdropMotion.Lively)
+                        frame.pictures.forEach {
+                            val row = it.y + firstRow(it.picture)
+                            assertTrue(row > height / 2, "$area at $step: a picture reaches row $row")
+                        }
+                        if (step % MINE_COMPOSE_EVERY == 0L) art.compose(frame)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the lava castle's windows are lit in the settings' swatches too, and at dusk`() {
+        listOf(BackdropArea(16, 35), BackdropArea(48, 104), BackdropArea(400, 300), phone).forEach { area ->
+            listOf(NightSky, PixelBuddyColors.Sky).forEach { sky ->
+                val art = lava(sky, area)
+                val still = art.compose(art.frame(0, BackdropMotion.Still))
+                assertTrue(LAVA_WINDOW_ARGB in still.colors, "$area, $sky")
+            }
+        }
+    }
+
     @Test
     fun `at night the windows and lanterns are lit, by day they aren't`() {
         worlds.forEach { world ->
@@ -2330,6 +2719,29 @@ class BackdropTest {
 
         /** The bottom part of the screen kept quiet, for the app list. */
         const val QUIET_PERCENT = 12
+
+        /** The lava castle's layers: the far peaks, the near peaks and the crag with the castle. */
+        const val LAVA_FAR = 0
+        const val LAVA_NEAR = 1
+        const val LAVA_CRAG = 2
+
+        /** How far its embers rise at least, how tall its dragon is at most, its lit windows' colour. */
+        const val MIN_EMBER_RISE = 10
+        const val MAX_DRAGON_TALL = 8
+        val LAVA_WINDOW_ARGB = SkySprites.textSafe(Color(0xFFFFE27A)).toArgb()
+
+        /** How colourful the lava castle's scenery and its far peaks may be on average; how much of it may glow. */
+        const val LAVA_SATURATION = 0.35
+        const val LAVA_FAR_SATURATION = 0.35
+        const val GLOW_SATURATION = 0.5f
+        const val MAX_GLOWING_SHARE = 0.08f
+
+        /** At night the rock is on average no brighter than this share of the lava's hottest seams. */
+        const val NIGHT_ROCK_SHARE = 0.5f
+
+        /** The lake's rows at most, as a share of the screen's; the molten share of it at most. */
+        const val MAX_LAKE_SHARE = 0.06f
+        const val MAX_MOLTEN_SHARE = 0.45f
 
         /** The forest's drifting rows: the far wood and the firs; every how many steps its rays are looked at. */
         const val FOREST_FAR = 0
