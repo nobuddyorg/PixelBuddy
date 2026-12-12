@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import org.junit.Test
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -60,8 +61,9 @@ class BackdropTest {
     @Test
     fun `a world keeps to the lower part of the screen, below the clock and the favorites' first rows`() {
         worlds.forEach { world ->
+            val art = art(world)
             minutes.forEach { step ->
-                val shown = picture(world, step, BackdropMotion.Lively)
+                val shown = art.compose(art.frame(step, BackdropMotion.Lively))
                 val top = shown.pixels.indexOfFirst { it != 0 } / phone.width
                 assertTrue(top > phone.height / 2, "$world at $step reaches row $top")
             }
@@ -119,20 +121,6 @@ class BackdropTest {
             val lively = minutes.sumOf { art.frame(it, BackdropMotion.Lively).pictures.size }
             assertTrue(lively > calm, "$world: $lively, calm $calm")
         }
-    }
-
-    @Test
-    fun `the tentacle peeks out, hides again and comes out elsewhere`() {
-        val art = art(BackdropWorld.TentacleCartoon)
-        // It comes up behind the houses: the one picture over the near hills.
-        val tentacle = { step: Long -> art.frame(step, BackdropMotion.Calm).pictures.firstOrNull { it.after == 1 } }
-        val hidden = minutes.filter { tentacle(it) == null }
-        assertTrue(hidden.isNotEmpty() && hidden.size < minutes.count(), "${hidden.size}")
-        val spots = minutes.mapNotNull { tentacle(it)?.x }.toSet()
-        assertTrue(spots.size >= 2, "$spots")
-        // It rises: from a little out to all out.
-        val heights = minutes.mapNotNull { tentacle(it)?.y }.toSet()
-        assertTrue(heights.size > 5, "$heights")
     }
 
     @Test
@@ -243,6 +231,23 @@ class BackdropTest {
             }
             val elsewhere = (0 until width - 1).maxOf { differ(start, it) }
             assertTrue(differ(round, width - 2) <= elsewhere, "$area: ${differ(round, width - 2)} > $elsewhere")
+        }
+    }
+
+    @Test
+    fun `nothing on our own roof in the noir city stands in the street`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
+            val art = art(BackdropWorld.NoirCity, NightSky, area)
+            val front = art.layers[NOIR_FRONT]
+            val parapet = area.height - maxOf(3, Math.round(area.height * QUIET_PERCENT / 100f))
+            // Right of the office, whose wall stands at the left, the front layer is our parapet and nothing over it.
+            val office = (0 until area.width).first { x -> front.picture[x, parapet - 1 - front.y] == 0 }
+            // The office's cornice reaches a pixel past its wall.
+            for (x in office + 1 until area.width) {
+                for (y in 0 until front.picture.height) {
+                    if (front.picture[x, y] != 0) assertTrue(front.y + y >= parapet, "$area: at $x, ${front.y + y}")
+                }
+            }
         }
     }
 
@@ -602,6 +607,1529 @@ class BackdropTest {
         }
     }
 
+    private fun forest(
+        sky: List<Color> = PixelBuddyColors.Sky,
+        area: BackdropArea = phone,
+        dithering: Boolean = true,
+    ) = art(BackdropWorld.Forest, sky, area, dithering) as Forest
+
+    /** The forest's moon in [frame], if it is up. */
+    private fun Forest.moon(frame: BackdropFrame) = frame.pictures.firstOrNull { it.picture in moonLooks }
+
+    /** The forest's fireflies in [frame]. */
+    private fun Forest.fireflies(frame: BackdropFrame) = frame.pictures.filter { it.picture in fireflyLooks }
+
+    /** The forest's falling leaves in [frame]. */
+    private fun Forest.leaves(frame: BackdropFrame) = frame.pictures.filter { it.picture in leafLooks }
+
+    /** The forest's motes of dust in [frame]. */
+    private fun Forest.motes(frame: BackdropFrame) = frame.pictures.filter { it.picture in moteLooks }
+
+    /** Whether one of these lies within [reach] columns of [placed], and [placed] the [rows] below it. */
+    private fun List<PlacedPicture>.near(
+        placed: PlacedPicture,
+        reach: Int,
+        rows: IntRange,
+    ) = any { abs(it.x - placed.x) <= reach && placed.y - it.y in rows }
+
+    @Test
+    fun `in the forest fireflies wander and glow at dusk and at night while calm, not while still`() {
+        listOf(PixelBuddyColors.Sky, NightSky).forEach { sky ->
+            val art = forest(sky)
+            val seen = minutes.map { art.fireflies(art.frame(it, BackdropMotion.Calm)) }
+            assertTrue(seen.count { it.isNotEmpty() } > minutes.count() / 2, "${seen.count { it.isNotEmpty() }}")
+            // They glow up and fade through all their looks, here and there between the trunks.
+            assertEquals(
+                art.fireflyLooks.size,
+                seen
+                    .flatten()
+                    .map { it.picture }
+                    .toSet()
+                    .size,
+            )
+            assertTrue(
+                seen
+                    .flatten()
+                    .map { it.x }
+                    .toSet()
+                    .size > phone.width / 3,
+            )
+            assertTrue(
+                seen
+                    .flatten()
+                    .map { it.y }
+                    .toSet()
+                    .size > 10,
+            )
+            // None pops up or goes out bright: each comes and goes as a faint speck and wanders a pixel at most.
+            seen.zipWithNext().forEachIndexed { step, (before, now) ->
+                now.filter { it.picture !== art.fireflyLooks[0] }.forEach {
+                    assertTrue(before.near(it, 1, -1..1), "$sky at ${step + 1}: one comes from nowhere")
+                }
+                before.filter { it.picture !== art.fireflyLooks[0] }.forEach {
+                    assertTrue(now.near(it, 1, -1..1), "$sky at ${step + 1}: one goes out bright")
+                }
+            }
+            assertTrue(minutes.all { art.fireflies(art.frame(it, BackdropMotion.Still)).isEmpty() })
+            assertTrue(minutes.any { art.fireflies(art.frame(it, BackdropMotion.Lively)).isNotEmpty() })
+        }
+    }
+
+    @Test
+    fun `in the forest the moon's halo breathes slowly while calm, on a dark night only`() {
+        val art = forest(NightSky)
+        assertTrue(art.moonLooks.size >= 3)
+        val still = art.moon(art.frame(0, BackdropMotion.Still))!!
+        assertEquals(BackdropLayer.BEFORE_ALL, still.after)
+        assertTrue(minutes.all { art.moon(art.frame(it, BackdropMotion.Still))!!.picture === still.picture })
+        val looks = minutes.map { art.moon(art.frame(it, BackdropMotion.Calm))!! }
+        assertEquals(art.moonLooks.size, looks.map { it.picture }.toSet().size)
+        assertTrue(looks.all { it.x == still.x && it.y == still.y })
+        // Softly: a look at a time, and it holds each for a while.
+        val breaths = looks.map { art.moonLooks.indexOf(it.picture) }
+        breaths.zipWithNext().forEach { (a, b) -> assertTrue(abs(a - b) <= 1, "$a to $b") }
+        assertTrue(breaths.zipWithNext().count { (a, b) -> a != b } < minutes.count() / 4)
+        // The disc stays as it is; the halo round it brightens.
+        val faint = art.moonLooks.first()
+        val bright = art.moonLooks.last()
+        val middle = faint.width / 2
+        assertEquals(faint[middle, middle], bright[middle, middle])
+        val light = { look: Picture -> look.pixels.sumOf { Color(it).luminance().toDouble() } }
+        assertTrue(light(bright) > light(faint))
+        listOf(PixelBuddyColors.Sky, DaySky, MonoSky).forEach { sky ->
+            val unlit = forest(sky)
+            assertTrue(unlit.moonLooks.isEmpty(), "$sky")
+            assertTrue(BackdropMotion.entries.all { unlit.moon(unlit.frame(0, it)) == null })
+        }
+    }
+
+    @Test
+    fun `in the forest leaves tumble down and the rows of trees drift, only while lively`() {
+        val art = forest()
+        val falling = minutes.map { art.leaves(art.frame(it, BackdropMotion.Lively)) }
+        assertTrue(falling.count { it.isNotEmpty() } > minutes.count() / 4, "${falling.count { it.isNotEmpty() }}")
+        // They tumble through their looks, down and sideways.
+        assertEquals(
+            art.leafLooks.size,
+            falling
+                .flatten()
+                .map { it.picture }
+                .toSet()
+                .size,
+        )
+        assertTrue(
+            falling
+                .flatten()
+                .map { it.x }
+                .toSet()
+                .size > phone.width / 3,
+        )
+        listOf(BackdropMotion.Calm, BackdropMotion.Still).forEach { motion ->
+            assertTrue(minutes.all { art.leaves(art.frame(it, motion)).isEmpty() }, "$motion")
+            assertTrue(minutes.all { step -> art.frame(step, motion).shifts.all { it == 0 } }, "$motion")
+        }
+        // The far wood drifts slower than the firs; the big trees, whose crowns would cross the moon, and the front
+        // not at all.
+        val drifts = art.layers.map { it.drift }
+        assertTrue(drifts[FOREST_FAR] > drifts[FOREST_FIRS] && drifts[FOREST_FIRS] > 0, "$drifts")
+        assertEquals(listOf(0, 0), drifts.drop(FOREST_FIRS + 1), "$drifts")
+    }
+
+    @Test
+    fun `the forest's sun rays stay whole while the trees drift, the motes in them`() {
+        val art = forest(DaySky)
+        val sunlight = art.sunlight
+        assertTrue(sunlight.isNotEmpty())
+        // The sun's light is on no row of trees itself, drifting or not: the rays are their own and stay put.
+        art.layers.forEach { layer -> assertTrue(layer.picture.colors.none { it in sunlight }) }
+        val lit = { frame: BackdropFrame ->
+            val shown = art.compose(frame)
+            (0 until phone.height).sumOf { y -> (0 until phone.width).count { x -> shown[x, y] in sunlight } }
+        }
+        val still = lit(art.frame(0, BackdropMotion.Still))
+        assertTrue(still > 0)
+        // As the rows drift through them, every sunlit pixel in sight lies in its ray: none breaks into pieces.
+        minutes.step(SHAFT_EVERY).forEach { step ->
+            val frame = art.frame(step, BackdropMotion.Lively)
+            val shown = art.compose(frame)
+            for (y in 0 until phone.height) {
+                for (x in 0 until phone.width) {
+                    if (shown[x, y] in sunlight) assertTrue(art.inShaft(x, y), "at $step: $x, $y")
+                }
+            }
+            // As much light as at rest, give or take what the drifting firs bring in front of the brighter far wood.
+            assertTrue(lit(frame) > still / 2, "at $step: ${lit(frame)} of $still")
+            // The motes float in the rays, wherever the trees are.
+            art.motes(frame).forEach { mote -> assertTrue(art.inShaft(mote.x, mote.y), "at $step") }
+        }
+        listOf(PixelBuddyColors.Sky, NightSky).forEach { assertTrue(forest(it).sunlight.isEmpty(), "$it") }
+    }
+
+    @Test
+    fun `no crown ever crosses the forest's moon, and no drifting row reaches above its foot`() {
+        listOf(
+            phone,
+            BackdropArea(400, 300),
+            BackdropArea(297, 137),
+            BackdropArea(137, 97),
+            BackdropArea(90, 200),
+            BackdropArea(75, 80),
+            BackdropArea(48, 104),
+        ).forEach { area ->
+            val art = forest(NightSky, area)
+            val moon = art.moon(art.frame(0, BackdropMotion.Calm))!!
+            val middle = moon.y + moon.picture.height / 2
+            art.layers.forEach { layer ->
+                val picture = layer.picture
+                if (layer.drift > 0) {
+                    // A drifting row comes round the whole width, so at some shift its highest pixel is under the
+                    // moon's middle: it must stay below it, at the moon's foot behind the trees.
+                    val highest = layer.y + picture.pixels.indexOfFirst { it != 0 } / picture.width
+                    assertTrue(highest > middle, "$area: a drifting row reaches row $highest, over $middle")
+                } else {
+                    // A still one leaves the moon clear where it stands.
+                    for (y in 0 until moon.picture.height) {
+                        for (x in 0 until moon.picture.width) {
+                            if (moon.picture[x, y] == 0) continue
+                            val covered = picture[moon.x + x, moon.y + y - layer.y] != 0
+                            assertFalse(covered, "$area: a still row covers the moon at ${moon.x + x}, ${moon.y + y}")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the forest's leaves come loose hidden in the canopy and land behind the moss`() {
+        val art = forest()
+        val frames = minutes.map { art.frame(it, BackdropMotion.Lively) }
+        val hidden = { frame: BackdropFrame, leaf: PlacedPicture ->
+            val without = BackdropFrame(frame.shifts, frame.pictures.filter { it !== leaf })
+            assertContentEquals(art.compose(without).pixels, art.compose(frame).pixels)
+        }
+        var comings = 0
+        var goings = 0
+        frames.zipWithNext().forEach { (before, now) ->
+            val earlier = art.leaves(before)
+            val later = art.leaves(now)
+            // A leaf falls a row at most a step, a little sideways: one that wasn't there just now has come loose.
+            later.filter { !earlier.near(it, 2, 0..1) }.forEach {
+                hidden(now, it)
+                comings++
+            }
+            earlier.filter { leaf -> later.none { abs(it.x - leaf.x) <= 2 && it.y - leaf.y in 0..1 } }.forEach {
+                hidden(before, it)
+                goings++
+            }
+        }
+        assertTrue(comings > 0 && goings > 0, "$comings, $goings")
+    }
+
+    @Test
+    fun `by day nothing in the forest glows or flickers, no moon or fireflies, and the lantern is out`() {
+        val art = forest(DaySky)
+        val lantern = SkySprites.textSafe(Color(0xFFFFE27A)).toArgb()
+        assertTrue(art.layers.none { lantern in it.picture.colors })
+        minutes.forEach { step ->
+            BackdropMotion.entries.forEach { motion ->
+                val frame = art.frame(step, motion)
+                assertTrue(art.moon(frame) == null && art.fireflies(frame).isEmpty(), "$motion at $step")
+            }
+        }
+    }
+
+    @Test
+    fun `by day motes of dust float down the forest's sun rays while calm, never at dusk or at night`() {
+        val art = forest(DaySky)
+        val frames = minutes.map { art.frame(it, BackdropMotion.Calm) }
+        val motes = frames.map { art.motes(it) }
+        assertTrue(motes.all { it.isNotEmpty() })
+        assertEquals(
+            art.moteLooks.size,
+            motes
+                .flatten()
+                .map { it.picture }
+                .toSet()
+                .size,
+        )
+        // Slowly, a row at most a step: one comes faintly into the light and goes behind the big trees' ground.
+        var comings = 0
+        var goings = 0
+        minutes.drop(1).forEach { step ->
+            val before = motes[(step - 1).toInt()]
+            val now = motes[step.toInt()]
+            now.filter { !before.near(it, 2, 0..1) }.forEach {
+                assertTrue(it.picture === art.moteLooks.first(), "at $step")
+                comings++
+            }
+            before.filter { mote -> now.none { abs(it.x - mote.x) <= 2 && it.y - mote.y in 0..1 } }.forEach { mote ->
+                val frame = frames[(step - 1).toInt()]
+                val without = BackdropFrame(frame.shifts, frame.pictures.filter { it !== mote })
+                assertContentEquals(art.compose(without).pixels, art.compose(frame).pixels, "at $step")
+                goings++
+            }
+        }
+        assertTrue(comings > 0 && goings > 0, "$comings, $goings")
+        assertTrue(minutes.all { art.motes(art.frame(it, BackdropMotion.Still)).isEmpty() })
+        listOf(PixelBuddyColors.Sky, NightSky).forEach { sky ->
+            val dark = forest(sky)
+            assertTrue(minutes.all { dark.motes(dark.frame(it, BackdropMotion.Calm)).isEmpty() }, "$sky")
+        }
+    }
+
+    @Test
+    fun `nothing in the forest's drifting rows of trees is dithered, so they come round without a seam`() {
+        skies.forEach { sky ->
+            val dithered = forest(sky, dithering = true)
+            val smooth = forest(sky, dithering = false)
+            dithered.layers.indices.filter { dithered.layers[it].drift > 0 }.forEach { layer ->
+                assertContentEquals(dithered.layers[layer].picture.pixels, smooth.layers[layer].picture.pixels)
+            }
+        }
+    }
+
+    @Test
+    fun `the forest's drifting rows of trees come round the width without a seam`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
+            listOf(NightSky, DaySky).forEach { sky ->
+                val art = forest(sky, area)
+                art.layers.filter { it.drift > 0 }.forEach { drifting ->
+                    val layer = drifting.picture
+                    val width = area.width
+                    val shifted = { shift: Int ->
+                        Picture(width, layer.height).also {
+                            it.draw(layer, shift, 0)
+                            if (shift != 0) it.draw(layer, shift - width, 0)
+                        }
+                    }
+                    val start = shifted(0)
+                    // Shifted by all but a column, the picture's right edge lies just left of its left edge.
+                    val round = shifted(width - 1)
+                    for (y in 0 until layer.height) {
+                        assertEquals(start[width - 1, y], round[width - 2, y], "$area, row $y")
+                        assertEquals(start[0, y], round[width - 1, y], "$area, row $y")
+                    }
+                    // Nothing is cut off at the seam: about as few shapes start or end between its two columns as
+                    // between any two elsewhere. (A tree may happen to stand at it: its trunk's and crown's edges
+                    // are no cut, but may fall together there.)
+                    val edges = { picture: Picture, x: Int ->
+                        (0 until picture.height).count { (picture[x, it] == 0) != (picture[x + 1, it] == 0) }
+                    }
+                    val elsewhere = (0 until width - 1).maxOf { edges(start, it) }
+                    val seam = edges(round, width - 2)
+                    assertTrue(seam <= elsewhere * SEAM_SLACK, "$area: $seam > $elsewhere")
+                    // And the treetops run on over the seam as they do anywhere else.
+                    val top = { x: Int -> (0 until layer.height).firstOrNull { start[x, it] != 0 } ?: layer.height }
+                    val steepest = (0 until width - 1).maxOf { abs(top(it) - top(it + 1)) }
+                    assertTrue(abs(top(0) - top(width - 1)) <= steepest, "$area: ${top(0)} and ${top(width - 1)}")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `nothing moves in the forest's quiet bottom`() {
+        listOf(NightSky, DaySky).forEach { sky ->
+            val art = forest(sky)
+            val quiet = phone.height - phone.height * QUIET_PERCENT / 100
+            val still = art.compose(art.frame(0, BackdropMotion.Still))
+            minutes.forEach { step ->
+                val shown = art.compose(art.frame(step, BackdropMotion.Lively))
+                for (y in quiet until phone.height) {
+                    for (x in 0 until phone.width) assertEquals(still[x, y], shown[x, y], "at $step: $x, $y")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the forest fits any size, all of it in the lower half, still and lively`() {
+        val widths = listOf(16, 30, 48, 60, 75, 89, 90, 137, 200, 297, 400)
+        val heights = listOf(35, 60, 65, 70, 75, 80, 85, 90, 97, 104, 137, 180, 200, 297, 300)
+        val firstRows = java.util.IdentityHashMap<Picture, Int>()
+        val firstRow = { picture: Picture ->
+            firstRows.getOrPut(picture) {
+                picture.pixels.indexOfFirst { it != 0 }.let { if (it < 0) picture.height else it / picture.width }
+            }
+        }
+        widths.forEach { width ->
+            heights.forEach { height ->
+                val area = BackdropArea(width, height)
+                listOf(NightSky, DaySky).forEach { sky ->
+                    val art = forest(sky, area)
+                    val still = art.compose(art.frame(0, BackdropMotion.Still))
+                    val top = still.pixels.indexOfFirst { it != 0 } / width
+                    assertTrue(top > height / 2, "$area reaches row $top")
+                    // Not bare: the ground and the trees all across.
+                    val ground = (0 until width).count { x -> still[x, height - 1] != 0 }
+                    assertEquals(width, ground, "$area")
+                    for (step in 0L until SIZE_STEPS) {
+                        art.frame(step, BackdropMotion.Lively).pictures.forEach {
+                            val row = it.y + firstRow(it.picture)
+                            assertTrue(row > height / 2, "$area at $step: a picture reaches row $row")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the forest's lantern is lit in the settings' swatches too`() {
+        val lantern = SkySprites.textSafe(Color(0xFFFFE27A)).toArgb()
+        listOf(BackdropArea(16, 35), BackdropArea(48, 104), BackdropArea(400, 300)).forEach { area ->
+            val art = forest(NightSky, area)
+            val still = art.compose(art.frame(0, BackdropMotion.Still))
+            assertTrue(lantern in still.colors, "$area")
+        }
+    }
+
+    private fun tentacle(
+        sky: List<Color> = PixelBuddyColors.Sky,
+        area: BackdropArea = phone,
+        dithering: Boolean = true,
+    ) = art(BackdropWorld.TentacleCartoon, sky, area, dithering) as TentacleCartoon
+
+    /** Each tentacle cartoon's tentacle pictures, as a set: there are many of them. */
+    private val tentacleSets = java.util.IdentityHashMap<TentacleCartoon, Set<Picture>>()
+
+    /** The tentacle in [frame], if it is out. */
+    private fun TentacleCartoon.tentacle(frame: BackdropFrame): PlacedPicture? {
+        val looks = tentacleSets.getOrPut(this) { tentacleLooks.toHashSet() }
+        return frame.pictures.firstOrNull { it.picture in looks }
+    }
+
+    /** Where [placed]'s foot stands: the middle of its last row, and that row. */
+    private fun foot(placed: PlacedPicture): Pair<Int, Int> {
+        val picture = placed.picture
+        val row = picture.height - 1
+        val drawn = (0 until picture.width).filter { picture[it, row] != 0 }
+        return placed.x + (drawn.first() + drawn.last()) / 2 to placed.y + row
+    }
+
+    /** How wide [placed]'s foot is: its last row, drawn. */
+    private fun footWidth(placed: PlacedPicture) =
+        placed.picture.let { picture -> (0 until picture.width).count { picture[it, picture.height - 1] != 0 } }
+
+    /** How many rows of the tentacle [placed] stand out over the knoll at its foot. */
+    private fun TentacleCartoon.out(placed: PlacedPicture) = max(0, ground(foot(placed).first) - placed.y)
+
+    /** The tentacle's peeks over [steps]: each a run of the steps it is out, with it as it is at each. */
+    private fun TentacleCartoon.peeks(
+        steps: LongRange,
+        motion: BackdropMotion,
+    ): List<List<PlacedPicture>> {
+        val peeks = mutableListOf<MutableList<PlacedPicture>>()
+        var out = false
+        steps.forEach { step ->
+            val placed = tentacle(frame(step, motion))
+            if (placed != null) {
+                if (!out) peeks += mutableListOf<PlacedPicture>()
+                peeks.last() += placed
+            }
+            out = placed != null
+        }
+        // The first and the last may be cut off by the range.
+        return peeks.drop(1).dropLast(1)
+    }
+
+    /** The washing on the tentacle cartoon's line in [frame]. */
+    private fun TentacleCartoon.washing(frame: BackdropFrame) =
+        frame.pictures.filter { placed -> washingLooks.any { placed.picture in it } }
+
+    private fun TentacleCartoon.looksOf(
+        frame: BackdropFrame,
+        looks: List<Picture>,
+    ) = frame.pictures.filter { it.picture in looks }
+
+    /** The topmost drawn row of [layer] at column [x], on the screen; the screen's height where it has none. */
+    private fun topOf(
+        layer: BackdropLayer,
+        x: Int,
+    ) = (0 until layer.picture.height).firstOrNull { layer.picture[x, it] != 0 }?.let { it + layer.y } ?: phone.height
+
+    private fun red(argb: Int) = argb shr 16 and 0xFF
+
+    private fun green(argb: Int) = argb shr 8 and 0xFF
+
+    private fun blue(argb: Int) = argb and 0xFF
+
+    @Test
+    fun `the tentacle peeks out of the knoll between the houses in turn, never from the same spot twice running`() {
+        val art = tentacle()
+        val peeks = art.peeks(0L until PEEK_STEPS, BackdropMotion.Calm)
+        assertTrue(peeks.size > 10, "${peeks.size} peeks")
+        // Each peek stays at its spot: its foot doesn't slide, and it comes up behind the houses and the knoll.
+        val spots =
+            peeks.map { peek ->
+                val feet = peek.map { foot(it).first }
+                assertTrue(feet.all { abs(it - feet[0]) <= 1 }, "$feet")
+                assertTrue(peek.all { it.after == TENTACLE_HILLS })
+                feet[0]
+            }
+        // Spots a few pixels apart are one: the foot's middle moves a pixel with the pose.
+        val distinct = mutableListOf<Int>()
+        val which =
+            spots.map { spot ->
+                distinct.indexOfFirst { abs(it - spot) <= 2 }.takeIf { it >= 0 }
+                    ?: distinct.size.also { distinct += spot }
+            }
+        assertTrue(distinct.size >= 3, "$distinct")
+        which.zipWithNext().forEach { (a, b) -> assertTrue(a != b, "the same spot twice running: $which") }
+        // Every spot comes round again and again, in an order of its own each time.
+        assertTrue(
+            which
+                .groupingBy { it }
+                .eachCount()
+                .values
+                .all { it >= 2 },
+            "$which",
+        )
+        assertTrue(which.windowed(distinct.size).toSet().size > 2, "$which")
+        // All along the row of houses, not bunched up.
+        assertTrue(distinct.max() - distinct.min() > phone.width / 3, "$distinct")
+    }
+
+    @Test
+    fun `the tentacle shoots up out of the knoll and ducks back, never popping in or out`() {
+        listOf(BackdropMotion.Calm, BackdropMotion.Lively).forEach { motion ->
+            val art = tentacle()
+            val peeks = art.peeks(0L until PEEK_STEPS, motion)
+            val tallest = peeks.flatten().maxOf { art.out(it) }
+            peeks.forEach { peek ->
+                // It comes up from a stub and goes back down to one.
+                assertTrue(art.out(peek.first()) < tallest / 3, "$motion: ${art.out(peek.first())} of $tallest")
+                assertTrue(art.out(peek.last()) < tallest / 4, "$motion: ${art.out(peek.last())} of $tallest")
+                // While calm, smoothly: its top moves a part of its height a step at most.
+                if (motion == BackdropMotion.Calm) {
+                    peek.zipWithNext().forEach { (a, b) ->
+                        assertTrue(abs(a.y - b.y) <= tallest / 3, "$motion: ${a.y} to ${b.y}")
+                    }
+                }
+                // And it holds still for a moment at most: it is always on the move, if only bobbing.
+                var held = 0
+                var longest = 0
+                peek.zipWithNext().forEach { (a, b) ->
+                    held = if (a.picture === b.picture && a.y == b.y) held + 1 else 0
+                    longest = max(longest, held)
+                }
+                assertTrue(longest < MAX_HOLD, "$motion: held $longest steps")
+            }
+        }
+    }
+
+    @Test
+    fun `the tentacle stretches as it shoots up and squashes as it lands, lively more than calm`() {
+        val art = tentacle()
+        val calm = art.peeks(0L until PEEK_STEPS, BackdropMotion.Calm)
+        val lively = art.peeks(0L until PEEK_STEPS, BackdropMotion.Lively)
+        // Thin while it shoots up, fat as it lands: its foot narrower early on than just after it is up.
+        (calm + lively).forEach { peek ->
+            assertTrue(footWidth(peek[2]) < peek.maxOf { footWidth(it) }, "${peek.map { footWidth(it) }}")
+        }
+        val calmFlat = calm.flatten()
+        val livelyFlat = lively.flatten()
+        assertTrue(livelyFlat.maxOf { it.picture.height } > calmFlat.maxOf { it.picture.height })
+        assertTrue(livelyFlat.maxOf { footWidth(it) } > calmFlat.maxOf { footWidth(it) })
+        assertTrue(livelyFlat.minOf { footWidth(it) } < calmFlat.minOf { footWidth(it) })
+        // It's out more of the time, too, and in more poses.
+        assertTrue(livelyFlat.size > calmFlat.size, "${livelyFlat.size}, calm ${calmFlat.size}")
+        assertTrue(livelyFlat.map { it.picture }.toSet().size > calmFlat.map { it.picture }.toSet().size)
+    }
+
+    @Test
+    fun `the tentacle peeks only now and then, and most of the time the village is quiet`() {
+        val art = tentacle()
+        val shares =
+            listOf(BackdropMotion.Calm, BackdropMotion.Lively).map { motion ->
+                (0L until PEEK_STEPS).count { art.tentacle(art.frame(it, motion)) != null }.toDouble() / PEEK_STEPS
+            }
+        assertTrue(shares[0] in CALM_LEAST..CALM_OUT, "calm: out ${shares[0]} of the time")
+        assertTrue(shares[1] in shares[0]..LIVELY_OUT, "lively: out ${shares[1]} of the time")
+    }
+
+    @Test
+    fun `a still tentacle cartoon draws one tentacle picture, calm and lively draw their poses when they first peek`() {
+        val art = tentacle()
+        minutes.forEach { art.frame(it, BackdropMotion.Still) }
+        art.compose(art.frame(0, BackdropMotion.Still))
+        assertEquals(1, art.tentacleDrawn)
+        // Calm, its calm poses, once: a good many, for smooth peeks, but not many more.
+        (0L until PEEK_STEPS).forEach { art.frame(it, BackdropMotion.Calm) }
+        val calm = art.tentacleDrawn
+        assertTrue(calm in MIN_CALM_POSES..MAX_CALM_POSES, "$calm")
+        (0L until PEEK_STEPS).forEach { art.frame(it, BackdropMotion.Calm) }
+        assertEquals(calm, art.tentacleDrawn)
+        (0L until PEEK_STEPS).forEach { art.frame(it, BackdropMotion.Lively) }
+        assertTrue(art.tentacleDrawn in calm + 1..MAX_POSES, "${art.tentacleDrawn}")
+        assertEquals(art.tentacleDrawn, art.tentacleLooks.size)
+    }
+
+    @Test
+    fun `the village lies back behind the list, muted and outlined in its own colours, the tentacle the boldest`() {
+        val saturation = { argb: Int ->
+            val high = maxOf(red(argb), green(argb), blue(argb))
+            val low = minOf(red(argb), green(argb), blue(argb))
+            if (high == 0) 0f else (high - low).toFloat() / high
+        }
+        val chroma = { argb: Int ->
+            maxOf(red(argb), green(argb), blue(argb)) - minOf(red(argb), green(argb), blue(argb))
+        }
+        skies.forEach { sky ->
+            val art = tentacle(sky)
+            val town = art.layers[TENTACLE_TOWN].picture
+            // Its lit windows are meant to catch the eye: the rest of it.
+            val lit = setOf(0xFFFFE27A, 0xFFF0A048).map { SkySprites.textSafe(Color(it)).toArgb() }
+            val houses = town.pixels.filter { it != 0 && it !in lit }
+            val tentacle = art.tentacleLooks.flatMap { look -> look.pixels.filter { it != 0 } }
+            assertTrue(houses.map(saturation).average() < HOUSE_SATURATION, "$sky: ${houses.map(saturation).average()}")
+            val muted = houses.map(chroma).average() / tentacle.map(chroma).average()
+            assertTrue(muted < HOUSE_CHROMA, "$sky: the houses are $muted as colourful as the tentacle")
+            // The outlines on top of the roofs, chimneys and the tree: darker shades of their own fills, each its fill
+            // with every channel darkened alike, never one ink, and none near black.
+            val fills = town.colors
+            val outlines =
+                (0 until town.width).mapNotNull { x ->
+                    (0 until town.height).firstOrNull { town[x, it] != 0 }?.let { town[x, it] }
+                }
+            val shades = outlines.filter { ink -> fills.any { isShade(ink, it) } }
+            assertTrue(shades.size >= outlines.size * SHADE_SHARE, "$sky: ${shades.size} of ${outlines.size}")
+            assertTrue(shades.toSet().size >= OUTLINE_COLOURS, "$sky: ${shades.toSet()}")
+            outlines.forEach {
+                assertTrue(red(it) + green(it) + blue(it) >= MIN_OUTLINE, "$sky: ${Integer.toHexString(it)}")
+            }
+        }
+    }
+
+    /** Whether [ink] is [fill] darkened, every channel alike, by a factor between [INK] and [MAX_INK]. */
+    private fun isShade(
+        ink: Int,
+        fill: Int,
+    ): Boolean {
+        val channels = listOf(::red, ::green, ::blue)
+        val brightest = channels.maxBy { it(fill) }
+        if (ink == fill || brightest(fill) == 0) return false
+        val factor = brightest(ink).toFloat() / brightest(fill)
+        return factor in INK - INK_SLACK / brightest(fill)..MAX_INK + INK_SLACK / brightest(fill) &&
+            channels.all { abs(it(fill) * factor - it(ink)) <= INK_SLACK }
+    }
+
+    @Test
+    fun `still, the tentacle is all out of the knoll beside the middle house, curled over`() {
+        val art = tentacle()
+        val still = art.frame(0, BackdropMotion.Still)
+        val up = art.tentacle(still)!!
+        assertEquals(TENTACLE_HILLS, up.after)
+        // All the way out: about as tall as it stands most of the time while calm.
+        val calm = art.peeks(0L until PEEK_STEPS, BackdropMotion.Calm).flatten().map { art.out(it) }
+        val usual =
+            calm
+                .groupingBy { it }
+                .eachCount()
+                .maxBy { it.value }
+                .key
+        assertTrue(art.out(up) >= usual * 3 / 4, "${art.out(up)}, calm mostly $usual")
+        assertTrue(foot(up).first in phone.width / 2 until phone.width * 4 / 5, "${foot(up)}")
+        // Curled over: its tip hangs out a few columns past its foot.
+        val picture = up.picture
+        val footFrom = (0 until picture.width).first { picture[it, picture.height - 1] != 0 }
+        val leftmost = (0 until picture.width).first { x -> (0 until picture.height).any { picture[x, it] != 0 } }
+        assertTrue(leftmost <= footFrom - CURL_OVER, "tip from $leftmost, foot from $footFrom")
+    }
+
+    @Test
+    fun `the tentacle's foot is always hidden behind the knoll`() {
+        val art = tentacle()
+        listOf(
+            BackdropMotion.Still to (0L..0L),
+            BackdropMotion.Calm to (0L until PEEK_STEPS),
+            BackdropMotion.Lively to (0L until PEEK_STEPS),
+        ).forEach { (motion, steps) ->
+            (steps step FOOT_EVERY).forEach { step ->
+                val frame = art.frame(step, motion)
+                val up = art.tentacle(frame) ?: return@forEach
+                val without = BackdropFrame(frame.shifts, frame.pictures.filter { it !== up })
+                val shown = art.compose(frame)
+                val bare = art.compose(without)
+                val (_, row) = foot(up)
+                for (x in up.x until up.x + up.picture.width) {
+                    if (x in 0 until phone.width) assertEquals(bare[x, row], shown[x, row], "$motion at $step: $x")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the tentacle is a warm coral, never purple, green or yellow, and has no face, under any sky`() {
+        skies.forEach { sky ->
+            val art = tentacle(sky)
+            art.tentacleLooks
+                .flatMap { it.colors }
+                .toSet()
+                .forEach { argb ->
+                    // All of it, its outline and its suckers too: red before green or blue, and no yellow.
+                    val r = red(argb)
+                    assertTrue(r > green(argb) && r > blue(argb), "$sky: ${Integer.toHexString(argb)}")
+                    assertTrue(green(argb) < r * NOT_YELLOW, "$sky: ${Integer.toHexString(argb)}")
+                }
+            // Its colours are its body's, belly's, suckers' and their outlines': nothing like eyes or a mouth.
+            assertTrue(
+                art.tentacleLooks
+                    .flatMap { it.colors }
+                    .toSet()
+                    .size <= TENTACLE_COLOURS,
+                "$sky",
+            )
+        }
+    }
+
+    @Test
+    fun `the washing sways while calm and flaps while lively, and the chimneys puff smoke only while lively`() {
+        val art = tentacle()
+        val still = minutes.map { art.frame(it, BackdropMotion.Still) }
+        val calm = minutes.map { art.frame(it, BackdropMotion.Calm) }
+        val lively = minutes.map { art.frame(it, BackdropMotion.Lively) }
+        assertEquals(3, art.washingLooks.size)
+        art.washingLooks.forEach { piece ->
+            val looks = { frames: List<BackdropFrame> ->
+                frames.flatMap { art.looksOf(it, piece) }.map { it.picture }.toSet()
+            }
+            assertEquals(setOf(piece[0]), looks(still))
+            assertTrue(looks(calm).size >= 2)
+            assertEquals(piece.toSet(), looks(lively))
+        }
+        assertTrue(calm.all { art.washing(it).size == 3 })
+        val puffs = lively.map { art.looksOf(it, art.smokeLooks) }
+        assertTrue(puffs.all { it.isNotEmpty() })
+        assertEquals(art.smokeLooks.toSet(), puffs.flatten().map { it.picture }.toSet())
+        // A puff rises as it grows: the later ones are higher.
+        val heights =
+            art.smokeLooks.map { look ->
+                puffs
+                    .flatten()
+                    .filter { it.picture === look }
+                    .map { it.y }
+                    .average()
+            }
+        heights.zipWithNext().forEach { (a, b) -> assertTrue(b < a + SMOKE_SLACK, "$heights") }
+        (still + calm).forEach { frame -> assertTrue(art.looksOf(frame, art.smokeLooks).isEmpty()) }
+    }
+
+    @Test
+    fun `at dusk a low sun glows just above the far hills, behind the streaks of cloud`() {
+        val art = tentacle()
+        assertEquals(1, art.sunLooks.size)
+        val sun = art.sunLooks[0]
+        val placed =
+            BackdropMotion.entries.flatMap { motion ->
+                listOf(0L, 77L, 1_000L).map { step -> art.looksOf(art.frame(step, motion), art.sunLooks).single() }
+            }
+        // Behind everything, in one place: the clouds and the hills drift in front of it.
+        assertTrue(placed.all { it.after == BackdropLayer.BEFORE_ALL && it.x == placed[0].x && it.y == placed[0].y })
+        val (x, y) = placed[0].x to placed[0].y
+        assertTrue(y > phone.height / 2, "$y")
+        // Low over the far hills: its middle above them, its foot close over them.
+        val middle = x + sun.width / 2
+        val far = topOf(art.layers[TENTACLE_FAR], middle)
+        assertTrue(y + sun.height / 2 < far, "sun $y to ${y + sun.height}, hills $far")
+        assertTrue(y + sun.height >= far - SUN_GAP, "sun $y to ${y + sun.height}, hills $far")
+        // A warm disc in a glow, brighter than the sky round its top.
+        val disc = sun[sun.width / 2, sun.height / 2]
+        assertTrue(red(disc) > 2 * blue(disc) && red(disc) > green(disc), Integer.toHexString(disc))
+        assertTrue(sun.colors.size >= SUN_COLOURS, "${sun.colors.size}")
+        val stops = PixelBuddyColors.Sky.map { it.toArgb() }.toIntArray()
+        val sky = Color(Dither.interpolate(stops, y.toFloat() / phone.height))
+        assertTrue(Color(disc).luminance() > sky.luminance(), "${Color(disc).luminance()}, sky ${sky.luminance()}")
+        // A streak of cloud crosses it.
+        val clouds = art.layers[TENTACLE_CLOUDS]
+        assertTrue(
+            (0 until sun.height).any { row ->
+                (0 until sun.width).any { column ->
+                    sun[column, row] != 0 && clouds.picture[x + column, y + row - clouds.y] != 0
+                }
+            },
+        )
+        // By day and at night no sun, nothing behind the layers at all.
+        listOf(DaySky, NightSky, MonoSky).forEach { other ->
+            val day = tentacle(other)
+            assertTrue(day.sunLooks.isEmpty(), "$other")
+            assertTrue(
+                BackdropMotion.entries.all { motion ->
+                    day.frame(0, motion).pictures.none { it.after == BackdropLayer.BEFORE_ALL }
+                },
+            )
+        }
+    }
+
+    @Test
+    fun `long streaks of cloud lie low over the horizon, lit from below at dusk, pale by day and dark at night`() {
+        skies.forEach { sky ->
+            val art = tentacle(sky)
+            val clouds = art.layers[TENTACLE_CLOUDS]
+            val picture = clouds.picture
+            assertTrue(clouds.drift > art.layers[TENTACLE_FAR].drift, "$sky: they drift slower than the hills")
+            // Low over the far hills, in the lower half.
+            assertTrue(clouds.y > phone.height / 2 && clouds.y + picture.height < art.horizon, "$sky")
+            // Long and thin: runs of a quarter of the width along a row, few rows in any column.
+            val longest =
+                (0 until picture.height).maxOf { row ->
+                    var run = 0
+                    var most = 0
+                    for (column in 0 until picture.width) {
+                        run = if (picture[column, row] != 0) run + 1 else 0
+                        most = max(most, run)
+                    }
+                    most
+                }
+            assertTrue(longest >= phone.width / 4, "$sky: $longest")
+            // Each streak's columns, top to bottom: a few rows deep at most.
+            val runs =
+                (0 until picture.width).flatMap { column ->
+                    val rows = (0 until picture.height).filter { picture[column, it] != 0 }
+                    rows
+                        .fold(mutableListOf<MutableList<Int>>()) { runs, row ->
+                            if (runs.isEmpty() || runs.last().last() != row - 1) {
+                                runs += mutableListOf(row)
+                            } else {
+                                runs.last() += row
+                            }
+                            runs
+                        }.map { run -> column to run }
+                }
+            val deepest = runs.maxOf { it.second.size }
+            assertTrue(deepest <= MAX_CLOUD_ROWS, "$sky: $deepest rows")
+            val streaks =
+                runs
+                    .filter { it.second.size >= 3 }
+                    .map { (column, run) -> picture[column, run.first()] to picture[column, run.last()] }
+            assertTrue(streaks.isNotEmpty(), "$sky")
+            val stops = sky.map { it.toArgb() }.toIntArray()
+            when (sky) {
+                // At dusk lit from below by the sun: warm underneath, cool on top.
+                PixelBuddyColors.Sky -> {
+                    streaks.forEach { (top, under) ->
+                        assertTrue(
+                            red(under) - blue(under) > red(top) - blue(top),
+                            "${Integer.toHexString(top)}, ${Integer.toHexString(under)}",
+                        )
+                    }
+                }
+
+                // At night darker than the sky they lie on, but for a faint moonlit rim on top.
+                NightSky -> {
+                    val behind = { row: Int ->
+                        Color(Dither.interpolate(stops, (clouds.y + row).toFloat() / phone.height)).luminance()
+                    }
+                    runs.forEach { (column, run) ->
+                        val under = picture[column, run.last()]
+                        assertTrue(Color(under).luminance() < behind(run.last()), "$column, ${run.last()}")
+                    }
+                    val drawn = runs.flatMap { (column, run) -> run.map { column to it } }
+                    val darker = drawn.count { (column, row) -> Color(picture[column, row]).luminance() < behind(row) }
+                    assertTrue(darker > drawn.size * 2 / 3, "$darker of ${drawn.size}")
+                }
+
+                // By day pale, and lit from above: whiter on top, and no darker.
+                else -> {
+                    val saturation = { argb: Int ->
+                        val high = maxOf(red(argb), green(argb), blue(argb))
+                        if (high == 0) 0f else (high - minOf(red(argb), green(argb), blue(argb))).toFloat() / high
+                    }
+                    streaks.forEach { (top, under) ->
+                        val shown = "$sky: ${Integer.toHexString(top)}, ${Integer.toHexString(under)}"
+                        assertTrue(saturation(top) <= saturation(under) + PALE_SLACK, shown)
+                        assertTrue(Color(top).luminance() >= Color(under).luminance() - PALE_SLACK, shown)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a big round knoll bulges up under the houses, like a little planet's horizon`() {
+        listOf(phone, BackdropArea(160, 300), BackdropArea(200, 150), BackdropArea(48, 104)).forEach { area ->
+            val art = tentacle(area = area)
+            val ground = (0 until area.width).map { art.ground(it) }
+            // Highest in the middle, falling away to both sides.
+            val top = ground.indexOf(ground.min())
+            assertTrue(abs(top + ground.lastIndexOf(ground.min()) - area.width) < area.width / 4, "$area: $top")
+            assertTrue(ground.first() - ground.min() >= MIN_KNOLL * area.height / phone.height, "$area: $ground")
+            assertTrue(ground.last() - ground.min() >= MIN_KNOLL * area.height / phone.height, "$area: $ground")
+            // Round all over: no dip, no bump, no kink.
+            for (x in KNOLL_SPAN until area.width - KNOLL_SPAN) {
+                assertTrue(2 * ground[x] <= ground[x - KNOLL_SPAN] + ground[x + KNOLL_SPAN] + 1, "$area at $x: $ground")
+            }
+        }
+    }
+
+    @Test
+    fun `chunky bushes and a boulder stand at the knoll's edges`() {
+        skies.forEach { sky ->
+            val art = tentacle(sky)
+            val meadow = art.layers[TENTACLE_MEADOW]
+            // Something stands up off the knoll at both edges.
+            listOf(0 until EDGE, phone.width - EDGE until phone.width).forEach { columns ->
+                assertTrue(
+                    columns.any { x ->
+                        (meadow.y until art.ground(x) - EDGE).any { meadow.picture[x, it - meadow.y] != 0 }
+                    },
+                    "$sky: $columns",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `nothing in the tentacle cartoon's drifting clouds and far hills is dithered, so they have no seam`() {
+        skies.forEach { sky ->
+            val dithered = tentacle(sky, dithering = true)
+            val smooth = tentacle(sky, dithering = false)
+            assertEquals(listOf(0, 1, 2), dithered.layers.indices.filter { dithered.layers[it].drift > 0 }, "$sky")
+            listOf(TENTACLE_CLOUDS, TENTACLE_FAR).forEach { layer ->
+                assertContentEquals(dithered.layers[layer].picture.pixels, smooth.layers[layer].picture.pixels, "$sky")
+            }
+        }
+    }
+
+    @Test
+    fun `the tentacle cartoon's drifting layers come round the width without a seam`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
+            listOf(NightSky, DaySky, PixelBuddyColors.Sky).forEach { sky ->
+                val art = tentacle(sky, area)
+                art.layers.filter { it.drift > 0 }.forEach { drifting ->
+                    val layer = drifting.picture
+                    val width = area.width
+                    val shifted = { shift: Int ->
+                        Picture(width, layer.height).also {
+                            it.draw(layer, shift, 0)
+                            if (shift != 0) it.draw(layer, shift - width, 0)
+                        }
+                    }
+                    val start = shifted(0)
+                    // Shifted by all but a column, the picture's right edge lies just left of its left edge, in sight.
+                    val round = shifted(width - 1)
+                    for (y in 0 until layer.height) {
+                        assertEquals(start[width - 1, y], round[width - 2, y], "$area, row $y")
+                        assertEquals(start[0, y], round[width - 1, y], "$area, row $y")
+                    }
+                    // Nothing is cut off at the seam: about as few shapes start or end there as anywhere else.
+                    val edges = { picture: Picture, x: Int ->
+                        (0 until picture.height).count { (picture[x, it] == 0) != (picture[x + 1, it] == 0) }
+                    }
+                    val elsewhere = (0 until width - 1).maxOf { edges(start, it) }
+                    val seam = edges(round, width - 2)
+                    assertTrue(seam <= elsewhere * SEAM_SLACK, "$area: $seam > $elsewhere")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `nothing moves in the tentacle cartoon's quiet bottom`() {
+        listOf(NightSky, DaySky, PixelBuddyColors.Sky).forEach { sky ->
+            val art = tentacle(sky)
+            val quiet = phone.height - phone.height * QUIET_PERCENT / 100
+            val still = art.compose(art.frame(0, BackdropMotion.Still))
+            BackdropMotion.entries.forEach { motion ->
+                minutes.forEach { step ->
+                    val shown = art.compose(art.frame(step, motion))
+                    for (y in quiet until phone.height) {
+                        for (x in 0 until phone.width) {
+                            assertEquals(still[x, y], shown[x, y], "$motion at $step: $x, $y")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the tentacle cartoon fits any size, all of it in the lower half, and the tentacle always peeks`() {
+        val widths = listOf(16, 30, 48, 60, 75, 89, 90, 137, 200, 297, 400)
+        val heights = listOf(35, 60, 65, 70, 75, 80, 85, 90, 97, 104, 137, 180, 200, 297, 300)
+        val firstRows = java.util.IdentityHashMap<Picture, Int>()
+        val firstRow = { picture: Picture ->
+            firstRows.getOrPut(picture) {
+                picture.pixels.indexOfFirst { it != 0 }.let { if (it < 0) picture.height else it / picture.width }
+            }
+        }
+        widths.forEach { width ->
+            heights.forEach { height ->
+                val area = BackdropArea(width, height)
+                listOf(NightSky, PixelBuddyColors.Sky).forEach { sky ->
+                    val art = tentacle(sky, area)
+                    val frame = art.frame(0, BackdropMotion.Still)
+                    val still = art.compose(frame)
+                    val top = still.pixels.indexOfFirst { it != 0 } / width
+                    assertTrue(top > height / 2, "$area reaches row $top")
+                    // Not bare: the ground all across, and the tentacle up and in sight, its foot on the screen.
+                    assertEquals(width, (0 until width).count { x -> still[x, height - 1] != 0 }, "$area")
+                    val up = art.tentacle(frame)
+                    assertTrue(up != null && foot(up).first in 0 until width, "$area")
+                    assertTrue(art.out(up) >= if (height < TINY) 2 else 4, "$area: ${art.out(up)} out")
+                    val spots = mutableSetOf<Int>()
+                    for (step in 0L until SIZE_STEPS) {
+                        val lively = art.frame(step, BackdropMotion.Lively)
+                        lively.pictures.forEach {
+                            val row = it.y + firstRow(it.picture)
+                            assertTrue(row > height / 2, "$area at $step: a picture reaches row $row")
+                        }
+                        art.tentacle(lively)?.let { spots += foot(it).first }
+                    }
+                    // It comes out at more than one spot, at any size.
+                    assertTrue(spots.max() - spots.min() > 2, "$area: $spots")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `by day nothing in the tentacle cartoon is lit, and at dusk the windows are`() {
+        val lamp = SkySprites.textSafe(Color(0xFFFFE27A)).toArgb()
+        listOf(DaySky, MonoSky).forEach { sky ->
+            val art = tentacle(sky)
+            assertTrue(art.layers.none { lamp in it.picture.colors }, "$sky")
+            BackdropMotion.entries.forEach { motion ->
+                minutes.step(SKY_EVERY).forEach { step ->
+                    assertTrue(art.frame(step, motion).pictures.none { lamp in it.picture.colors }, "$sky, $motion")
+                }
+            }
+        }
+        assertTrue(lamp in tentacle().layers[TENTACLE_TOWN].picture.colors)
+        assertTrue(lamp in tentacle(NightSky).layers[TENTACLE_TOWN].picture.colors)
+    }
+
+    @Test
+    fun `the tentacle cartoon's windows are lit in the settings' swatches too`() {
+        val window = SkySprites.textSafe(Color(0xFFFFE27A)).toArgb()
+        listOf(BackdropArea(16, 35), BackdropArea(48, 104), BackdropArea(400, 300)).forEach { area ->
+            val art = tentacle(NightSky, area)
+            val still = art.compose(art.frame(0, BackdropMotion.Still))
+            assertTrue(window in still.colors, "$area")
+        }
+    }
+
+    private fun mine(
+        sky: List<Color> = PixelBuddyColors.Sky,
+        area: BackdropArea = phone,
+        dithering: Boolean = true,
+    ) = art(BackdropWorld.Mine, sky, area, dithering) as Mine
+
+    /** The mine's lanterns in [frame], left to right. */
+    private fun Mine.lanterns(frame: BackdropFrame) =
+        frame.pictures.filter { it.picture in lanternLooks }.sortedBy { it.x }
+
+    /** The mine's forge's fire in [frame]. */
+    private fun Mine.fire(frame: BackdropFrame) = frame.pictures.first { it.picture in forgeLooks }
+
+    /** The sparks over the mine's forge in [frame]. */
+    private fun Mine.sparks(frame: BackdropFrame) = frame.pictures.filter { it.picture in sparkLooks }
+
+    /** The puffs of smoke over the mine's forge in [frame]. */
+    private fun Mine.smoke(frame: BackdropFrame) = frame.pictures.filter { it.picture in smokeLooks }
+
+    /** The mine's cart in [frame], if it is in sight. */
+    private fun Mine.cart(frame: BackdropFrame) = frame.pictures.firstOrNull { it.picture in cartLooks }
+
+    @Test
+    fun `in the mine the lanterns and the forge flicker softly at dusk and at night while calm, not while still`() {
+        listOf(PixelBuddyColors.Sky, NightSky).forEach { sky ->
+            val art = mine(sky)
+            val still = art.frame(0, BackdropMotion.Still)
+            val posts = art.lanterns(still)
+            assertTrue(posts.size >= 2, "$sky: ${posts.size}")
+            // Each light has its looks, brightest first; still, each burns at its brightest.
+            val levels = art.lanternLooks.size / posts.size
+            assertTrue(levels >= 3, "$levels")
+            assertEquals(levels, art.forgeLooks.size)
+            val level = { placed: PlacedPicture -> art.lanternLooks.indexOf(placed.picture) % levels }
+            minutes.forEach { step ->
+                val frame = art.frame(step, BackdropMotion.Still)
+                assertTrue(art.lanterns(frame).all { level(it) == 0 }, "$sky at $step")
+                assertTrue(art.fire(frame).picture === art.forgeLooks[0], "$sky at $step")
+            }
+            listOf(BackdropMotion.Calm, BackdropMotion.Lively).forEach { motion ->
+                val frames = minutes.map { art.frame(it, motion) }
+                // Every lantern stays where it hangs and goes through all its looks, a look at a time, now and then.
+                posts.indices.forEach { i ->
+                    val looks = frames.map { art.lanterns(it)[i] }
+                    assertTrue(looks.all { it.x == posts[i].x && it.y == posts[i].y }, "$sky, $motion")
+                    val burning = looks.map(level)
+                    assertEquals(levels, burning.toSet().size, "$sky, $motion, lantern $i")
+                    burning.zipWithNext().forEach { (a, b) -> assertTrue(abs(a - b) <= 1, "$sky, $motion: $a to $b") }
+                    assertTrue(burning.count { it == 0 } > minutes.count() / 3, "$sky, $motion: mostly bright")
+                    assertTrue(burning.zipWithNext().count { (a, b) -> a != b } < minutes.count() / 4)
+                }
+                // The lanterns flicker each in its own time.
+                val first = frames.map { level(art.lanterns(it)[0]) }
+                val second = frames.map { level(art.lanterns(it)[1]) }
+                assertTrue(first != second, "$sky, $motion")
+                // The forge's fire breathes the same way, a little livelier.
+                val fire = frames.map { art.forgeLooks.indexOf(art.fire(it).picture) }
+                assertEquals(art.forgeLooks.size, fire.toSet().size, "$sky, $motion")
+                fire.zipWithNext().forEach { (a, b) -> assertTrue(abs(a - b) <= 1, "$sky, $motion: fire $a to $b") }
+                assertTrue(fire.zipWithNext().count { (a, b) -> a != b } < minutes.count() / 3)
+            }
+        }
+    }
+
+    @Test
+    fun `by day nothing in the mine is lit or flickers and no sparks fly, the forge only smokes`() {
+        val art = mine(DaySky)
+        val lights =
+            listOf(MINE_LAMP, 0xFFFFC070, 0xFFFFE6A0).map { SkySprites.textSafe(Color(it)).toArgb() }
+        assertTrue(art.layers.none { layer -> lights.any { it in layer.picture.colors } })
+        assertTrue(art.sparkLooks.isEmpty())
+        // One look for each light: nothing to flicker.
+        val posts = art.lanterns(art.frame(0, BackdropMotion.Still))
+        assertEquals(posts.size, art.lanternLooks.size)
+        assertEquals(1, art.forgeLooks.size)
+        minutes.forEach { step ->
+            BackdropMotion.entries.forEach { motion ->
+                val frame = art.frame(step, motion)
+                val colors = frame.pictures.flatMap { it.picture.colors }.toSet()
+                assertTrue(lights.none { it in colors }, "$motion at $step")
+                assertTrue(art.sparks(frame).isEmpty(), "$motion at $step")
+            }
+        }
+    }
+
+    @Test
+    fun `in the mine sparks rise from the forge's chimney at dusk and at night while calm, more while lively`() {
+        listOf(PixelBuddyColors.Sky, NightSky).forEach { sky ->
+            val art = mine(sky)
+            assertTrue(art.smokeLooks.isEmpty())
+            val calm = minutes.map { art.sparks(art.frame(it, BackdropMotion.Calm)) }
+            val lively = minutes.map { art.sparks(art.frame(it, BackdropMotion.Lively)) }
+            assertTrue(calm.count { it.isNotEmpty() } > minutes.count() / 2, "$sky: ${calm.count { it.isNotEmpty() }}")
+            assertTrue(lively.sumOf { it.size } > calm.sumOf { it.size } * 3 / 2, "$sky")
+            assertTrue(minutes.all { art.sparks(art.frame(it, BackdropMotion.Still)).isEmpty() }, "$sky")
+            listOf(calm, lively).forEach { seen ->
+                // They fade through all their looks over the forge, rising well up the rock.
+                assertEquals(
+                    art.sparkLooks.size,
+                    seen
+                        .flatten()
+                        .map { it.picture }
+                        .toSet()
+                        .size,
+                    "$sky",
+                )
+                val fire = art.fire(art.frame(0, BackdropMotion.Still))
+                val chimney = seen.flatten().filter { it.picture === art.sparkLooks[0] }.maxOf { it.y }
+                assertTrue(seen.flatten().all { it.y <= chimney && abs(it.x - fire.x - fire.picture.width / 2) < 20 })
+                assertTrue(chimney - seen.flatten().minOf { it.y } >= MIN_SPARK_RISE, "$sky")
+                // Steadily: each comes out of the chimney bright, rises a row at most a step, drifts a little and
+                // fades a look at a time, and goes out at its faintest, never mid-air.
+                val look = { placed: PlacedPicture -> art.sparkLooks.indexOf(placed.picture) }
+                val faintest = art.sparkLooks.size - 1
+                seen.zipWithNext().forEachIndexed { step, (before, now) ->
+                    val follows = { earlier: PlacedPicture, later: PlacedPicture ->
+                        abs(later.x - earlier.x) <= 2 && earlier.y - later.y in 0..1 &&
+                            look(later) - look(earlier) in 0..1
+                    }
+                    now.filter { look(it) != 0 }.forEach { spark ->
+                        assertTrue(before.any { follows(it, spark) }, "$sky at ${step + 1}: one comes from nowhere")
+                    }
+                    now.filter { look(it) == 0 && before.none { b -> follows(b, it) } }.forEach {
+                        assertEquals(chimney, it.y, "$sky at ${step + 1}: one comes out of the rock")
+                    }
+                    before.filter { look(it) != faintest }.forEach { spark ->
+                        assertTrue(now.any { follows(spark, it) }, "$sky at ${step + 1}: one goes out bright")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `by day puffs of smoke rise from the mine's forge while calm, more while lively, never at dusk or at night`() {
+        val art = mine(DaySky)
+        val calm = minutes.map { art.smoke(art.frame(it, BackdropMotion.Calm)) }
+        val lively = minutes.map { art.smoke(art.frame(it, BackdropMotion.Lively)) }
+        assertTrue(calm.count { it.isNotEmpty() } > minutes.count() / 2)
+        assertTrue(lively.sumOf { it.size } > calm.sumOf { it.size })
+        assertEquals(
+            art.smokeLooks.size,
+            calm
+                .flatten()
+                .map { it.picture }
+                .toSet()
+                .size,
+        )
+        assertTrue(minutes.all { art.smoke(art.frame(it, BackdropMotion.Still)).isEmpty() })
+        // Slowly: a row at most a step, and a puff grows from small.
+        calm.zipWithNext().forEachIndexed { step, (before, now) ->
+            now.filter { it.picture !== art.smokeLooks[0] }.forEach { puff ->
+                assertTrue(
+                    before.any { abs(it.x - puff.x) <= 2 && abs(it.y - puff.y) <= 2 },
+                    "at ${step + 1}: a puff comes from nowhere",
+                )
+            }
+        }
+        listOf(PixelBuddyColors.Sky, NightSky).forEach { sky ->
+            val dark = mine(sky)
+            assertTrue(minutes.all { dark.smoke(dark.frame(it, BackdropMotion.Lively)).isEmpty() }, "$sky")
+        }
+    }
+
+    @Test
+    fun `in the mine the cart rolls into the tunnel, out and across and back, only while lively and smoothly`() {
+        skies.forEach { sky ->
+            val art = mine(sky)
+            val parked = art.cart(art.frame(0, BackdropMotion.Still))!!
+            listOf(BackdropMotion.Still, BackdropMotion.Calm).forEach { motion ->
+                minutes.forEach { step ->
+                    val cart = art.cart(art.frame(step, motion))
+                    assertTrue(cart?.picture === parked.picture && cart.x == parked.x && cart.y == parked.y, "$motion")
+                }
+            }
+            val carts = minutes.map { art.cart(art.frame(it, BackdropMotion.Lively)) }
+            assertTrue(carts.filterNotNull().all { it.y == parked.y }, "$sky: on the rails")
+            val xs = carts.filterNotNull().map { it.x }.toSet()
+            assertTrue(xs.size > phone.width / 4 && xs.max() - xs.min() > phone.width / 2, "$sky: ${xs.size}")
+            // It rolls up to the tunnel's back wall, darker in there, and right out of sight on the right.
+            val deepest = carts.filterNotNull().minBy { it.x }
+            assertTrue(deepest.x < parked.x - parked.picture.width, "$sky")
+            val light = { look: Picture -> look.pixels.sumOf { Color(it).luminance().toDouble() } }
+            assertTrue(light(deepest.picture) < light(parked.picture), "$sky")
+            assertTrue(carts.any { it == null }, "$sky")
+            assertTrue(xs.max() >= phone.width - 1, "$sky")
+            // Never faster than 3 pixels a step, gathering and losing speed a pixel a step: no jumps or jolts.
+            var speeds = 0
+            carts.windowed(3).forEach { (a, b, c) ->
+                if (a != null && b != null) {
+                    assertTrue(abs(b.x - a.x) <= 3, "$sky: ${a.x} to ${b.x}")
+                    if (c != null) assertTrue(abs((c.x - b.x) - (b.x - a.x)) <= 1, "$sky: ${a.x}, ${b.x}, ${c.x}")
+                    if (abs(b.x - a.x) >= 2) speeds++
+                }
+                // Out of sight, it went off the right edge and comes back there.
+                if (a != null && b == null) assertTrue(a.x >= phone.width - 3, "$sky: gone at ${a.x}")
+                if (a == null && b != null) assertTrue(b.x >= phone.width - 3, "$sky: back at ${b.x}")
+            }
+            assertTrue(speeds > 0, "$sky")
+            // It stands a good while by the gate and in the tunnel's mouth.
+            assertTrue(carts.count { it?.x == parked.x } > minutes.count() / 5, "$sky")
+            assertTrue(carts.count { it?.x == deepest.x } > 30, "$sky")
+        }
+    }
+
+    @Test
+    fun `the mine's rock is no wall, with no rows of ruled lines, and its crest is broken`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137)).forEach { area ->
+            skies.forEach { sky ->
+                val rock = mine(sky, area).rock
+                val tops = (0 until area.width).map { x -> (0 until area.height).first { rock[x, it] != 0 } }
+                val bottom = (0 until area.height).last { y -> (0 until area.width).any { rock[it, y] != 0 } }
+                // No ruled lines: no long run of pixels darker than those over and under them, as mortar or a
+                // stratum's edge drawn straight would be; nor a row mostly of the rock's darkest colour.
+                val darkest = rock.colors.minBy { Color(it).luminance() }
+                for (y in tops.min() + 1 until bottom) {
+                    var run = 0
+                    var longest = 0
+                    for (x in 0 until area.width) {
+                        val here = rock[x, y]
+                        val line =
+                            here != 0 && rock[x, y - 1] != 0 && rock[x, y + 1] != 0 &&
+                                Color(here).luminance() < Color(rock[x, y - 1]).luminance() &&
+                                Color(here).luminance() < Color(rock[x, y + 1]).luminance()
+                        run = if (line) run + 1 else 0
+                        longest = maxOf(longest, run)
+                    }
+                    assertTrue(longest <= MAX_ROCK_LINE, "$area, $sky: a line $longest long at row $y")
+                    val row = (0 until area.width).map { rock[it, y] }.filter { it != 0 }
+                    assertTrue(row.count { it == darkest } <= row.size * MAX_DARK_SHARE, "$area, $sky: row $y")
+                }
+                // The crest goes up and down: bumps and notches, no long level stretch, no regular steps.
+                val level =
+                    tops
+                        .zipWithNext()
+                        .fold(0 to 0) { (run, most), (a, b) ->
+                            if (a == b) (run + 1) to maxOf(most, run + 1) else 0 to most
+                        }.second
+                assertTrue(level < area.width / 10, "$area: level for $level columns")
+                val turns =
+                    tops.zipWithNext { a, b -> b - a }.filter { it != 0 }.zipWithNext().count { (a, b) ->
+                        a * b <
+                            0
+                    }
+                assertTrue(turns > area.width / 12, "$area: $turns")
+                // Under the sky, about two thirds of the way down the screen, with a saddle lower than its top.
+                val high = tops.sorted()[area.width / 10]
+                assertTrue(high in (area.height * CREST_FROM).toInt()..(area.height * CREST_TO).toInt(), "$area: $high")
+                assertTrue(tops.max() - high > (area.height - high) / 4, "$area: no saddle")
+            }
+        }
+    }
+
+    @Test
+    fun `the mine's mountains are ranges of uneven jagged summits, no pyramids`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137)).forEach { area ->
+            listOf(PixelBuddyColors.Sky, NightSky, DaySky).forEach { sky ->
+                val art = mine(sky, area)
+                art.layers.filter { it.drift > 0 }.forEachIndexed { i, layer ->
+                    val picture = layer.picture
+                    val width = area.width
+                    // The skyline round the width, higher up as a larger number.
+                    val skyline =
+                        (0 until width).map { x ->
+                            picture.height -
+                                (0 until picture.height).first { picture[x, it] != 0 }
+                        }
+                    val at = { x: Int -> skyline[x.mod(width)] }
+                    // Summits: the highest within a few columns either way, standing well over the land round them.
+                    val summits =
+                        (0 until width).filter { x ->
+                            (1..SUMMIT_REACH).all { at(x - it) < at(x) && at(x + it) <= at(x) } &&
+                                minOf(at(x - SUMMIT_REACH * 2), at(x + SUMMIT_REACH * 2)) < at(x) - 2
+                        }
+                    assertTrue(summits.size >= 2, "$area, $sky, range $i: ${summits.size} summits")
+                    assertTrue(summits.map(at).toSet().size >= 2, "$area, $sky, range $i: all as high")
+                    // Each flank its own: down to the left not as down to the right.
+                    summits.forEach { x ->
+                        val left = (1..FLANK).map { at(x) - at(x - it) }
+                        val right = (1..FLANK).map { at(x) - at(x + it) }
+                        assertTrue(left != right, "$area, $sky, range $i: a symmetric summit at $x")
+                    }
+                    val differ =
+                        summits.sumOf { x -> (1..FLANK).sumOf { abs((at(x) - at(x - it)) - (at(x) - at(x + it))) } }
+                    assertTrue(differ >= summits.size * FLANK / 2, "$area, $sky, range $i: $differ")
+                    // And no straight flanks: their steepness changes on the way down.
+                    summits.forEach { x ->
+                        val drops = (1..FLANK).map { at(x + it - 1) - at(x + it) }
+                        assertTrue(drops.toSet().size > 1, "$area, $sky, range $i: a ruled flank at $x")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the mine's far mountains are hazier and lighter than the near ones, with snow only up on their tops`() {
+        skies.forEach { sky ->
+            val art = mine(sky)
+            val light = { picture: Picture ->
+                picture.pixels
+                    .filter { it != 0 }
+                    .map { Color(it).luminance() }
+                    .average()
+            }
+            val far = light(art.layers[0].picture)
+            val near = light(art.layers[1].picture)
+            assertTrue(far > near, "$sky: $far, $near")
+        }
+        // Snow lies on the far tops and down their gullies, never as a cap over a whole range: on a moonlit night it
+        // is the brightest of them.
+        val picture = mine(NightSky).layers[0].picture
+        val snow = picture.colors.maxBy { Color(it).luminance() }
+        val snowy = (0 until picture.width).count { x -> (0 until picture.height).any { picture[x, it] == snow } }
+        assertTrue(snowy in 1 until picture.width / 3, "snow over $snowy columns")
+    }
+
+    @Test
+    fun `the mine's cart rolls into the tunnel behind the portal's post, never over it`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(48, 104)).forEach { area ->
+            listOf(PixelBuddyColors.Sky, NightSky).forEach { sky ->
+                val art = mine(sky, area)
+                val still = art.compose(art.frame(0, BackdropMotion.Still))
+                val parked = art.cart(art.frame(0, BackdropMotion.Still))!!
+                val rows = parked.y until parked.y + parked.picture.height
+                var behind = 0
+                (0L until CART_STEPS).forEach { step ->
+                    val frame = art.frame(step, BackdropMotion.Lively)
+                    val cart = art.cart(frame) ?: return@forEach
+                    if (cart.x + cart.picture.width <= art.jambColumns.first || cart.x > art.jambColumns.last) {
+                        return@forEach
+                    }
+                    behind++
+                    val shown = art.compose(frame)
+                    art.jambColumns.forEach { x ->
+                        rows.forEach { y -> assertEquals(still[x, y], shown[x, y], "$area, $sky at $step: $x, $y") }
+                    }
+                }
+                assertTrue(behind > 0, "$area, $sky")
+            }
+        }
+    }
+
+    @Test
+    fun `the mine lies back behind the list, muted and hazy, only its lights glowing`() {
+        val saturation = { argb: Int ->
+            val high = maxOf(argb shr 16 and 0xFF, argb shr 8 and 0xFF, argb and 0xFF)
+            val low = minOf(argb shr 16 and 0xFF, argb shr 8 and 0xFF, argb and 0xFF)
+            if (high == 0) 0f else (high - low).toFloat() / high
+        }
+        skies.forEach { sky ->
+            val art = mine(sky)
+            val scenery = art.layers.flatMap { layer -> layer.picture.pixels.filter { it != 0 } }
+            val all = scenery.map(saturation).average()
+            assertTrue(all < MINE_SATURATION, "$sky: $all")
+            // The far range hazy, the sky only warming it a little: at dusk too it stays back.
+            val far =
+                art.layers[0]
+                    .picture.pixels
+                    .filter { it != 0 }
+                    .map(saturation)
+                    .average()
+            assertTrue(far < FAR_SATURATION, "$sky: the far range $far")
+            val rock = art.rock.pixels.filter { it != 0 }
+            val muted = rock.map(saturation).average()
+            assertTrue(muted < ROCK_SATURATION, "$sky: the rock $muted")
+            // Soft: the rock's tones lie close together, and next to each other differ little: no busy pattern.
+            val lights = rock.map { Color(it).luminance().toDouble() }
+            val mean = lights.average()
+            val spread = kotlin.math.sqrt(lights.map { (it - mean) * (it - mean) }.average())
+            assertTrue(spread < ROCK_SPREAD, "$sky: $spread")
+            val picture = art.rock
+            val steps =
+                (0 until picture.height).flatMap { y ->
+                    (0 until picture.width - 1).mapNotNull { x ->
+                        if (picture[x, y] == 0 || picture[x + 1, y] == 0) {
+                            null
+                        } else {
+                            abs(Color(picture[x, y]).luminance() - Color(picture[x + 1, y]).luminance()).toDouble()
+                        }
+                    }
+                }
+            assertTrue(steps.average() < ROCK_BUSY, "$sky: ${steps.average()}")
+            // Nothing in the scenery is brighter than the lanterns' glass, at dusk and at night.
+            if (sky != DaySky && sky != MonoSky) {
+                val lantern = Color(MINE_LAMP_ARGB).luminance()
+                assertTrue(scenery.all { Color(it).luminance() <= lantern + EPSILON }, "$sky")
+            }
+        }
+    }
+
+    @Test
+    fun `nothing in the mine's drifting peaks and ridge is dithered, so they come round without a seam`() {
+        skies.forEach { sky ->
+            val dithered = mine(sky, dithering = true)
+            val smooth = mine(sky, dithering = false)
+            assertEquals(2, dithered.layers.count { it.drift > 0 })
+            dithered.layers.indices.filter { dithered.layers[it].drift > 0 }.forEach { layer ->
+                assertContentEquals(dithered.layers[layer].picture.pixels, smooth.layers[layer].picture.pixels)
+            }
+        }
+    }
+
+    @Test
+    fun `the mine's drifting peaks and ridge come round the width without a seam, and the rock stays put`() {
+        val drifts = mine().layers.map { it.drift }
+        assertEquals(0, drifts.last())
+        drifts.dropLast(1).zipWithNext().forEach { (far, near) -> assertTrue(far > near && near > 0, "$drifts") }
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
+            listOf(NightSky, DaySky).forEach { sky ->
+                val art = mine(sky, area)
+                art.layers.filter { it.drift > 0 }.forEach { drifting ->
+                    val layer = drifting.picture
+                    val width = area.width
+                    val shifted = { shift: Int ->
+                        Picture(width, layer.height).also {
+                            it.draw(layer, shift, 0)
+                            if (shift != 0) it.draw(layer, shift - width, 0)
+                        }
+                    }
+                    val start = shifted(0)
+                    // Shifted by all but a column, the picture's right edge lies just left of its left edge.
+                    val round = shifted(width - 1)
+                    for (y in 0 until layer.height) {
+                        assertEquals(start[width - 1, y], round[width - 2, y], "$area, row $y")
+                        assertEquals(start[0, y], round[width - 1, y], "$area, row $y")
+                    }
+                    // Nothing is cut off at the seam.
+                    val edges = { picture: Picture, x: Int ->
+                        (0 until picture.height).count { (picture[x, it] == 0) != (picture[x + 1, it] == 0) }
+                    }
+                    val elsewhere = (0 until width - 1).maxOf { edges(start, it) }
+                    val seam = edges(round, width - 2)
+                    assertTrue(seam <= elsewhere * SEAM_SLACK, "$area: $seam > $elsewhere")
+                    // The skyline runs on over the seam as it does anywhere else.
+                    val top = { x: Int -> (0 until layer.height).firstOrNull { start[x, it] != 0 } ?: layer.height }
+                    val steepest = (0 until width - 1).maxOf { abs(top(it) - top(it + 1)) }
+                    assertTrue(abs(top(0) - top(width - 1)) <= steepest, "$area: ${top(0)} and ${top(width - 1)}")
+                    // And the colours across the seam are ones found side by side elsewhere.
+                    val pairs =
+                        (0 until width - 1).flatMap { x ->
+                            (0 until layer.height).map {
+                                start[x, it] to
+                                    start[x + 1, it]
+                            }
+                        }
+                    val across = (0 until layer.height).map { start[width - 1, it] to start[0, it] }
+                    assertTrue(pairs.toSet().containsAll(across), "$area: a colour breaks at the seam")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `nothing moves in the mine's quiet bottom`() {
+        listOf(PixelBuddyColors.Sky, NightSky, DaySky).forEach { sky ->
+            val art = mine(sky)
+            val quiet = phone.height - phone.height * QUIET_PERCENT / 100
+            val still = art.compose(art.frame(0, BackdropMotion.Still))
+            minutes.forEach { step ->
+                listOf(BackdropMotion.Calm, BackdropMotion.Lively).forEach { motion ->
+                    val shown = art.compose(art.frame(step, motion))
+                    for (y in quiet until phone.height) {
+                        for (x in 0 until phone.width) {
+                            assertEquals(still[x, y], shown[x, y], "$sky, $motion at $step: $x, $y")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the mine fits any size, all of it in the lower half, still and lively`() {
+        val widths = listOf(16, 30, 48, 60, 75, 89, 90, 137, 200, 297, 400)
+        val heights = listOf(35, 60, 65, 70, 75, 80, 85, 90, 97, 104, 137, 180, 200, 297, 300)
+        val firstRows = java.util.IdentityHashMap<Picture, Int>()
+        val firstRow = { picture: Picture ->
+            firstRows.getOrPut(picture) {
+                picture.pixels.indexOfFirst { it != 0 }.let { if (it < 0) picture.height else it / picture.width }
+            }
+        }
+        widths.forEach { width ->
+            heights.forEach { height ->
+                val area = BackdropArea(width, height)
+                listOf(NightSky, DaySky).forEach { sky ->
+                    val art = mine(sky, area)
+                    val still = art.compose(art.frame(0, BackdropMotion.Still))
+                    val top = still.pixels.indexOfFirst { it != 0 } / width
+                    assertTrue(top > height / 2, "$area reaches row $top")
+                    // Not bare: the ground all across, and the rock over most of it.
+                    assertEquals(width, (0 until width).count { x -> still[x, height - 1] != 0 }, "$area")
+                    val rock = height - height * QUIET_PERCENT / 100 - 4
+                    assertTrue((0 until width).count { x -> still[x, rock] != 0 } > width * 3 / 4, "$area")
+                    // Lit at night by a lantern at least, whatever the size.
+                    if (sky == NightSky) assertTrue(MINE_LAMP_ARGB in still.colors, "$area")
+                    for (step in 0L until SIZE_STEPS) {
+                        val frame = art.frame(step, BackdropMotion.Lively)
+                        frame.pictures.forEach {
+                            val row = it.y + firstRow(it.picture)
+                            assertTrue(row > height / 2, "$area at $step: a picture reaches row $row")
+                        }
+                        if (step % MINE_COMPOSE_EVERY == 0L) art.compose(frame)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the mine's lanterns are lit in the settings' swatches too, and at dusk`() {
+        listOf(BackdropArea(16, 35), BackdropArea(48, 104), BackdropArea(400, 300), phone).forEach { area ->
+            listOf(NightSky, PixelBuddyColors.Sky).forEach { sky ->
+                val art = mine(sky, area)
+                val still = art.compose(art.frame(0, BackdropMotion.Still))
+                assertTrue(MINE_LAMP_ARGB in still.colors, "$area, $sky")
+            }
+        }
+    }
+
     @Test
     fun `at night the windows and lanterns are lit, by day they aren't`() {
         worlds.forEach { world ->
@@ -614,6 +2142,7 @@ class BackdropTest {
                             BackdropWorld.PirateIsland -> 0xFFFFB24C
                             BackdropWorld.NoirCity -> 0xFFFFC870
                             BackdropWorld.HauntedMansion -> 0xFFFFD27A
+                            BackdropWorld.Mine -> MINE_LAMP
                             else -> 0xFFFFE27A
                         },
                     ),
@@ -684,8 +2213,99 @@ class BackdropTest {
         const val BATS = 3
         const val STEPS_A_SECOND = 8
 
+        /** The tentacle cartoon's layers: the clouds, the far hills, the near hills, the village and the knoll. */
+        const val TENTACLE_CLOUDS = 0
+        const val TENTACLE_FAR = 1
+        const val TENTACLE_HILLS = 2
+        const val TENTACLE_TOWN = 3
+        const val TENTACLE_MEADOW = 4
+
+        /** Long enough for the tentacle to peek a good many times, calm and lively. */
+        const val PEEK_STEPS = 20_000L
+        const val FOOT_EVERY = 3L
+        const val SKY_EVERY = 7L
+        const val SMOKE_SLACK = 0.5
+
+        /** The outlines are their fills' colours this much darker, give or take rounding; never near black. */
+        const val INK = 0.62f
+        const val INK_SLACK = 1.5f
+        const val SHADE_SHARE = 0.8
+        const val MAX_INK = 0.85f
+        const val MIN_OUTLINE = 48
+        const val OUTLINE_COLOURS = 4
+
+        /** The houses' mean saturation stays under this, and their colour under this share of the tentacle's. */
+        const val HOUSE_SATURATION = 0.58
+        const val HOUSE_CHROMA = 0.7
+
+        /** The share of the time the tentacle is out, calm and lively. */
+        const val CALM_LEAST = 0.1
+        const val CALM_OUT = 0.2
+        const val LIVELY_OUT = 0.4
+
+        /** How many tentacle pictures there are for the calm peeks, and for them all. */
+        const val MIN_CALM_POSES = 24
+        const val MAX_CALM_POSES = 150
+        const val MAX_POSES = 300
+
+        /** The tentacle's green stays under this share of its red; it has no more colours than these. */
+        const val NOT_YELLOW = 0.75f
+        const val TENTACLE_COLOURS = 12
+
+        /** How close over the far hills the sun's foot is, and how many colours its disc and glow have at least. */
+        const val SUN_GAP = 3
+        const val SUN_COLOURS = 4
+        const val MAX_CLOUD_ROWS = 8
+        const val PALE_SLACK = 0.01f
+
+        /** How high the knoll rises at least on a phone, over how many columns it is round; the edges' width. */
+        const val MIN_KNOLL = 8
+        const val KNOLL_SPAN = 4
+        const val EDGE = 6
+
+        /** How many columns the still tentacle's tip hangs out past its foot. */
+        const val CURL_OVER = 3
+
+        /** Below this height the tentacle has room for no more than a curl of its tip. */
+        const val TINY = 60
+
+        /** How many steps running the tentacle may hold quite still while it is out. */
+        const val MAX_HOLD = 24
+
+        /** The mine's lanterns' light; how far its sparks rise at least; every how many steps a size is drawn. */
+        const val MINE_LAMP = 0xFFFFCC66
+        val MINE_LAMP_ARGB = SkySprites.textSafe(Color(MINE_LAMP)).toArgb()
+        const val MIN_SPARK_RISE = 12
+
+        /** The longest ruled line the mine's rock may have; how much of a row its darkest colour may fill. */
+        const val MAX_ROCK_LINE = 12
+        const val MAX_DARK_SHARE = 0.3f
+
+        /** Where down the screen the mine's crest stands; how far a summit's flanks are compared. */
+        const val CREST_FROM = 0.58f
+        const val CREST_TO = 0.68f
+        const val SUMMIT_REACH = 3
+        const val FLANK = 6
+        const val CART_STEPS = 1_800L
+
+        /** How colourful the mine's scenery and its rock may be on average, and how far apart the rock's tones lie. */
+        const val MINE_SATURATION = 0.5
+        const val ROCK_SATURATION = 0.34
+        const val FAR_SATURATION = 0.42
+        const val ROCK_SPREAD = 0.035
+        const val ROCK_BUSY = 0.006
+        const val MINE_COMPOSE_EVERY = 97L
+
         /** The bottom part of the screen kept quiet, for the app list. */
         const val QUIET_PERCENT = 12
+
+        /** The forest's drifting rows: the far wood and the firs; every how many steps its rays are looked at. */
+        const val FOREST_FAR = 0
+        const val FOREST_FIRS = 1
+        const val SHAFT_EVERY = 61L
+
+        /** How many times as many edges a drifting layer may have at its seam as between any two columns elsewhere. */
+        const val SEAM_SLACK = 1.25f
         val NightSky = listOf(Color(0xFF0B0E24), Color(0xFF1B2150), Color(0xFF2E3A7A), Color(0xFF4A5BA8))
         val DaySky = listOf(Color(0xFF14275C), Color(0xFF24508F), Color(0xFF3572A8), Color(0xFF4F8FBF))
         val MonoSky = listOf(Color(0xFF101014), Color(0xFF26262E), Color(0xFF44444F), Color(0xFF6A6A78))

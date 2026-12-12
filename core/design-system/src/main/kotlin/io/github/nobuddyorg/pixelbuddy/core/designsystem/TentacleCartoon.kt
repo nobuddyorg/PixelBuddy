@@ -4,10 +4,8 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropTones.Companion
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropTones.Companion.MIDDLE
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
-import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -17,14 +15,18 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * The tentacle cartoon (#305), as the crooked lands of cartoon adventures have them: gumdrop hills far away with a
- * little crooked tower on one, rolling purple hills with round trees, and in front three leaning houses with floppy
- * roofs, bent chimneys and washing on a line, on a green knoll with a path winding down to us, a crooked fence, a
- * mailbox and a street lamp. A coral-pink tentacle, outlined in dark, with pale suckers along its inner side, rises
- * from the ground between the houses. Calm, it peeks out now and then, bobs, looks about and hides again, somewhere
- * else each time, and the washing sways in the breeze; lively, it also waves the curl of its tip, smoke puffs from the
- * chimneys, the breeze blows harder and the hills drift. Our own drawing: the tentacle has no face, and nothing is
- * taken from a game.
+ * The tentacle cartoon (#305), as the crooked lands of hand-drawn cartoon adventures have them, low under a big sky:
+ * at dusk a low sun glows over gumdrop hills far away, long jagged streaks of cloud lit from below lie across it, and
+ * a little crooked tower stands on the highest hill. Nearer, rolling purple hills with round trees, and in front a big
+ * round knoll bulging up like a little planet, with three leaning houses on it under floppy roofs and bent chimneys,
+ * washing on a line, a path winding down over it to us, a crooked fence, a mailbox, a street lamp, and chunky round
+ * bushes and a boulder at its edges. By day the streaks are pale and there is no sun; at night they are dark.
+ *
+ * A coral-pink tentacle, outlined in a darker coral, with darker suckers along its inner side, peeks out of the ground
+ * between the houses now and then: calm, it shoots up stretched thin, lands squashed, looks about and ducks away,
+ * rarely and somewhere else each time, while the washing sways; lively, it comes out more often, bounces and waves the
+ * curl of its tip, smoke puffs from the chimneys and the clouds and hills drift. Everything is outlined in a darker
+ * shade of its own colour, never in black. Our own drawing: the tentacle has no face, and nothing is taken from a game.
  */
 internal class TentacleCartoon(
     area: BackdropArea,
@@ -40,13 +42,19 @@ internal class TentacleCartoon(
     /** A small screen, such as the settings' previews: one little house, no fence or lamp. */
     private val small = width < SMALL_WIDTH || land < SMALL_LAND
 
-    /** The meadow's first row where it is flat; it swells into a knoll under the houses. */
+    /** The meadow's first row at the knoll's foot. */
     private val meadowBase = height - max(MIN_MEADOW, (land * MEADOW_SHARE).roundToInt())
+
+    /** The first row anything may reach: below the middle of the screen. */
+    private val highest = height / 2 + 1
+
+    /** The light of the hour: the warm light of dusk or dawn, with the sun low under the clouds. */
+    private val dusk = tones.warm && !tones.dark
 
     // ---- Colours ----
 
     private val farHill = tones.scenery(0xFF7A5AA8, FAR)
-    private val farHillLit = tones.scenery(0xFF9C7CC8, FAR)
+    private val farHillLit = if (dusk) tones.scenery(0xFFB07AA8, FAR) else tones.scenery(0xFF9C7CC8, FAR)
     private val farHouse = tones.scenery(0xFF4E3876, FAR)
     private val farWindow = tones.lamp(0xFFE0A050, 0xFF4E3876)
     private val hillBands =
@@ -57,13 +65,12 @@ internal class TentacleCartoon(
             tones.scenery(0xFF392561, MIDDLE),
         )
     private val hillRim = tones.scenery(0xFF775DA2, MIDDLE)
-    private val outline = tones.scenery(0xFF1C1230)
-    private val grassRim = tones.scenery(0xFF4D7038)
+    private val grassRim = tones.scenery(0xFF55783C)
     private val grassBands =
         listOf(
-            tones.scenery(0xFF376030),
-            tones.scenery(0xFF2C5428),
-            tones.scenery(0xFF234723),
+            tones.scenery(0xFF3A6532),
+            tones.scenery(0xFF2E5729),
+            tones.scenery(0xFF244A24),
             tones.scenery(0xFF1C3A1F),
         )
     private val tuft = tones.scenery(0xFF4D7038)
@@ -77,6 +84,12 @@ internal class TentacleCartoon(
     private val leaf = tones.scenery(0xFF2D5836)
     private val leafLit = tones.scenery(0xFF4C7A40)
     private val leafDark = tones.scenery(0xFF16301F)
+    private val bush = tones.scenery(0xFF2F5C34)
+    private val bushLit = tones.scenery(0xFF4F8044)
+    private val bushShade = tones.scenery(0xFF1F4228)
+    private val stone = tones.scenery(0xFF6E6684)
+    private val stoneLit = tones.scenery(0xFF8C84A0)
+    private val stoneShade = tones.scenery(0xFF4C4562)
     private val window = tones.lamp(0xFFFFE27A, 0xFF2A2042)
     private val windowGlow = tones.lamp(0xFFF0A048, 0xFF3A2C58)
     private val glint = tones.scenery(0xFF6A6090)
@@ -85,16 +98,16 @@ internal class TentacleCartoon(
     private val lampLight = tones.lamp(0xFFFFE27A, 0xFF6A6090)
     private val metal = tones.scenery(0xFF3A3050)
     private val grassLamp = tones.lamp(0xFF2C3618, 0xFF376030)
-    private val mail = tones.scenery(0xFF4C8AB0)
-    private val mailFlag = tones.scenery(0xFFE04848)
+    private val mail = tones.scenery(0xFF4C7A9C)
+    private val mailFlag = tones.scenery(0xFFC84848)
 
-    // The tentacle: coral pink, rosier in the shade, with a paler salmon belly and pale suckers.
-    private val body = tones.scenery(0xFFA5495D)
-    private val bodyLit = tones.scenery(0xFFB9626B)
-    private val bodyShade = tones.scenery(0xFF7C2945)
-    private val belly = tones.scenery(0xFF9B6056)
-    private val sucker = tones.scenery(0xFF948476)
-    private val suckerRim = tones.scenery(0xFF7F3043)
+    // The tentacle: coral pink, rosier in the shade, with a paler salmon belly and darker coral suckers.
+    private val body = tones.scenery(0xFFA5495D, CLEAR)
+    private val bodyLit = tones.scenery(0xFFB9626B, CLEAR)
+    private val bodyShade = tones.scenery(0xFF7C2945, CLEAR)
+    private val belly = tones.scenery(0xFF9B6056, CLEAR)
+    private val sucker = tones.scenery(0xFF83384A, CLEAR)
+    private val suckerRim = tones.scenery(0xFF6A2238, CLEAR)
     private val smoke = tones.scenery(0xFFDCCCF4, MIDDLE)
     private val smokeShade = tones.scenery(0xFFA898CC, MIDDLE)
 
@@ -136,14 +149,70 @@ internal class TentacleCartoon(
             ),
         )
 
+    // ---- Outlines ----
+
+    private val inks = HashMap<Int, Int>()
+
+    /** The outline of a fill of [argb]: the same colour, much darker, but a dark fill's a little less, never black. */
+    private fun ink(argb: Int): Int =
+        inks.getOrPut(argb) {
+            val weight = (argb shr 16 and 0xFF) + (argb shr 8 and 0xFF) + (argb and 0xFF)
+            val darker = if (weight == 0) INK else (MIN_INK / weight).coerceIn(INK, MAX_INK)
+
+            fun channel(shift: Int) = ((argb shr shift and 0xFF) * darker).roundToInt() shl shift
+            (0xFF shl 24) or channel(16) or channel(8) or channel(0)
+        }
+
+    /**
+     * A line round everything drawn in [out], each pixel of it in the darker shade ([ink]) of the darkest fill it
+     * touches: cartoon shapes, and the tentacle, are outlined in their own colours.
+     */
+    private fun outlined(out: Picture) {
+        val filled = out.pixels.copyOf()
+
+        fun at(
+            x: Int,
+            y: Int,
+        ) = if (x in 0 until out.width && y in 0 until out.height) filled[y * out.width + x] else 0
+
+        fun weight(argb: Int) = (argb shr 16 and 0xFF) + (argb shr 8 and 0xFF) + (argb and 0xFF)
+        for (y in 0 until out.height) {
+            for (x in 0 until out.width) {
+                if (at(x, y) != 0) continue
+                // The darkest fill it touches, but none so dark that its shade would be black: then the lightest.
+                var darkest = 0
+                var lightest = 0
+                for (argb in intArrayOf(at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1))) {
+                    if (argb == 0) continue
+                    if (weight(argb) >= MIN_INKED && (darkest == 0 || weight(argb) < weight(darkest))) darkest = argb
+                    if (lightest == 0 || weight(argb) > weight(lightest)) lightest = argb
+                }
+                if (darkest == 0) darkest = lightest
+                if (darkest != 0) out[x, y] = ink(darkest)
+            }
+        }
+    }
+
     // ---- The ground ----
 
-    /** The meadow's first row at column [x]: a knoll in the middle, gentle waves elsewhere. */
-    private fun ground(x: Int): Int {
-        val d = (x.toFloat() / width - KNOLL_AT) / KNOLL_HALF
-        val knoll = min(KNOLL, land * KNOLL_SHARE) * exp(-d * d)
-        val waves = min(GROUND_WAVE, land * WAVE_SHARE) * sin(2 * PI * GROUND_WAVES * x / width)
-        return meadowBase - (knoll + waves).roundToInt()
+    /** The knoll: its half width across the village, and how high it bulges in the middle. */
+    private val knollHalf = min(width, MAX_VILLAGE) * KNOLL_HALF
+    private val knollRise = min(KNOLL_RISE, land * KNOLL_SHARE)
+
+    /**
+     * The meadow's first row at column [x]: a big round knoll bulging up in the middle like a little planet's horizon,
+     * smoothly round over its whole width; beyond its foot, on a wide screen, gentle waves.
+     */
+    fun ground(x: Int): Int {
+        val d = (x + HALF - width / 2f) / knollHalf
+        val bulge = knollRise * (1 - d * d)
+        val waves =
+            if (abs(d) <= 1) {
+                0f
+            } else {
+                min(GROUND_WAVE, land * WAVE_SHARE) * sin(2 * PI.toFloat() * (abs(d) - 1) * WAVES_PER_HALF)
+            }
+        return (meadowBase + knollRise * KNOLL_SINK - max(0f, bulge) - waves).roundToInt()
     }
 
     // ---- The houses ----
@@ -172,8 +241,8 @@ internal class TentacleCartoon(
 
     /**
      * A crooked house of [shape] in [paint]: walls that lean and bulge, a pointed roof whose tip bends over, a bent
-     * chimney, windows lit at night and a round-topped door, all in a dark outline. It stands with its door's sill
-     * on the meadow's rim, its walls reaching on down wherever the meadow dips under them.
+     * chimney, windows lit at night and a round-topped door, all outlined in darker shades of their own colours. It
+     * stands with its door's sill on the knoll, its walls reaching on down wherever the knoll falls away under them.
      */
     private fun house(
         shape: HouseShape,
@@ -181,7 +250,8 @@ internal class TentacleCartoon(
     ): House {
         val margin = 2 + abs(shape.lean) + abs(shape.tipLean) + shape.overhang
         val pictureWidth = shape.width + 2 * margin
-        val top = shape.chimneyRise + 1
+        // A row over the chimney's cap for its outline.
+        val top = shape.chimneyRise + 2
         val wallTop = top + shape.roof
         val middle = pictureWidth / 2f
 
@@ -203,7 +273,7 @@ internal class TentacleCartoon(
         val x = across(shape.at) - pictureWidth / 2
         val doorway = x + doorX until x + doorX + DOOR_WIDTH
         val sill = doorway.minOf { ground(it) }
-        val lowest = (x + margin until x + margin + shape.width).maxOf { ground(it) }
+        val lowest = (x + margin - 1..x + margin + shape.width).maxOf { ground(it) }
         val walls = shape.walls + max(0, lowest - sill)
         val out = Picture(pictureWidth, wallTop + walls + 1)
 
@@ -244,13 +314,13 @@ internal class TentacleCartoon(
                 out[right, top + q + 1] = paint.roofShade
             }
         }
-        // The chimney: up out of a slope, bent where the shape says, with a wider cap.
+        // The chimney: up out of a slope, bent this way and that as the shape says, with a wider cap.
         val chimneyFoot = (ridge + (shape.width / 2f) * shape.chimneyAt).roundToInt()
         val chimneyBase = top + (shape.roof * CHIMNEY_ROOF).roundToInt()
         var cx = chimneyFoot
         val wide = shape.width >= WIDE_CHIMNEY
         val chimney = if (wide) 3 else 2
-        for (y in chimneyBase downTo if (wide) 2 else 1) {
+        for (y in chimneyBase downTo if (wide) 3 else 2) {
             val up = chimneyBase - y
             cx = chimneyFoot + shape.chimneyBend.getOrElse(up * shape.chimneyBend.size / max(1, chimneyBase)) { 0 }
             out[cx, y] = paint.wallLit
@@ -258,8 +328,8 @@ internal class TentacleCartoon(
             out[cx + chimney - 1, y] = paint.wallShade
         }
         for (column in cx - 1..cx + chimney) {
-            out[column, 0] = paint.roofLit
-            if (wide) out[column, 1] = if (column < cx + 2) paint.roof else paint.roofShade
+            out[column, 1] = paint.roofLit
+            if (wide) out[column, 2] = if (column < cx + 2) paint.roof else paint.roofShade
         }
         // A bobble on the tip, or the tip flopping over the way it leans; over the chimney, so it always shows.
         val flop = if (shape.tipLean < 0) -1 else 1
@@ -281,11 +351,11 @@ internal class TentacleCartoon(
                 line.forEachIndexed { c, char -> if (char == 'b') out[bx + c, wallTop + row + r] = paint.wallShade }
             }
         }
-        // Windows, upright in the leaning walls.
+        // Windows, upright in the leaning walls, framed in the wall's own dark.
         shape.windows.forEachIndexed { i, (across, down, kind) ->
             val row = (shape.walls * down).roundToInt()
             val wx = column(row, across) - kind.width / 2
-            out.draw(windowPicture(kind), wx, wallTop + row)
+            out.draw(windowPicture(kind, ink(paint.wallShade)), wx, wallTop + row)
             if (i == shape.flowerBox) out.draw(flowerBox, wx - 1, wallTop + row + kind.rows.size - 1)
         }
         // The door, round on top, with a knob.
@@ -299,7 +369,7 @@ internal class TentacleCartoon(
         outlined(out)
         // The door's last row on the row above the meadow's rim.
         val y = sill + 1 - wallTop - shape.walls
-        return House(out, x, y, x + cx, y, x + margin, x + margin + shape.width, doorway)
+        return House(out, x, y, x + cx, y + 1, x + margin, x + margin + shape.width, doorway)
     }
 
     /** The house for a small screen: a few pixels, drawn by hand, its top flopping over; too small for an outline. */
@@ -323,26 +393,8 @@ internal class TentacleCartoon(
         out.draw(drawn, 1, 1)
         val at = (width * LITTLE_HOUSE_AT).roundToInt()
         val x = at - out.width / 2
-        val y = ground(at) - out.height + 1
+        val y = (x + 1 until x + out.width - 1).maxOf { ground(it) } - out.height + 1
         return House(out, x, y, x + LITTLE_CHIMNEY, y + 1, x + 1, x + out.width - 1, IntRange.EMPTY)
-    }
-
-    /** A dark line round everything drawn in [out]: cartoon houses, and the tentacle, have one. */
-    private fun outlined(out: Picture) {
-        val filled = out.pixels.copyOf()
-
-        fun isFilled(
-            x: Int,
-            y: Int,
-        ) = x in 0 until out.width && y in 0 until out.height && filled[y * out.width + x] != 0
-        for (y in 0 until out.height) {
-            for (x in 0 until out.width) {
-                if (isFilled(x, y)) continue
-                if (isFilled(x - 1, y) || isFilled(x + 1, y) || isFilled(x, y - 1) || isFilled(x, y + 1)) {
-                    out[x, y] = outline
-                }
-            }
-        }
     }
 
     /** A box of flowers under a window. */
@@ -354,22 +406,165 @@ internal class TentacleCartoon(
                 "wwwwww",
             )
 
-    /** A window of [kind]: warm light in a dark frame at night, dark glass with a glint by day. */
-    private fun windowPicture(kind: WindowKind): Picture {
-        val colors = mapOf('o' to outline, 'y' to window, 'g' to windowGlow, 'i' to glint)
+    /** A window of [kind] in a [frame]: warm light at night, dark glass with a glint by day. */
+    private fun windowPicture(
+        kind: WindowKind,
+        frame: Int,
+    ): Picture {
+        val colors = mapOf('o' to frame, 'y' to window, 'g' to windowGlow, 'i' to glint)
         val rows = kind.rows.toMutableList()
         if (!tones.night) rows[1] = rows[1].replaceFirst('y', 'i')
         return picture(colors, *rows.toTypedArray())
     }
 
+    // ---- The sky's own: the low sun and the streaks of cloud ----
+
+    /** The sun's radius, and its middle: low over the far hills, left of the middle, never above half the screen. */
+    private val sunRadius = min(SUN_RADIUS, land * SUN_SHARE)
+    private val sunGlow = max(1f, sunRadius * GLOW_SHARE)
+    private val sunReach = ceil(sunRadius + sunGlow).toInt()
+    private val sunX = (width * SUN_AT).roundToInt()
+    private val sunY = horizon - (land * SUN_HIGH).roundToInt()
+
+    /** At dusk the low sun with its glow, which the clouds and hills go over; by day and at night none. */
+    val sunLooks: List<Picture> =
+        if (dusk && sunRadius >= MIN_SUN && sunY - sunReach >= highest) listOf(sun()) else emptyList()
+
+    /**
+     * The sun: a flat disc as bright as text allows, its lower part redder, in a soft glow that warms the sky round it,
+     * strong close to it and dithered away into the sky further out.
+     */
+    private fun sun(): Picture {
+        val size = 2 * sunReach + 1
+        val out = Picture(size, size)
+        val top = textSafe(SUN_TOP)
+        val low = textSafe(SUN_LOW)
+        val glows = HashMap<Int, Int>()
+        for (y in 0 until size) {
+            val row = sunY - sunReach + y
+            for (x in 0 until size) {
+                val dx = x - sunReach.toFloat()
+                val dy = y - sunReach.toFloat()
+                val d = sqrt(dx * dx + dy * dy)
+                if (d <= sunRadius) {
+                    out[x, y] = if (dy > sunRadius * SUN_LOW_FROM) low else top
+                } else if (d <= sunRadius + sunGlow) {
+                    val near = (d - sunRadius) / sunGlow < NEAR_GLOW
+                    // Further out, every other pixel of it: it fades into the sky.
+                    if (!near && tones.dithering && (x + y) % 2 == 1) continue
+                    val level = if (near) 1 else 0
+                    out[x, y] =
+                        glows.getOrPut(row * 2 + level) {
+                            tones.glow(SUN_GLOW, row.toFloat() / height, if (near) GLOW_NEAR else GLOW_FAR)
+                        }
+                }
+            }
+        }
+        return out
+    }
+
+    private fun textSafe(argb: Long): Int = tones.glow(argb, 1f, 1f)
+
+    /** A streak of cloud's colours: its top, its middle, the band low in it and its underside. */
+    private class CloudTones(
+        val top: Int,
+        val middle: Int,
+        val lower: Int,
+        val under: Int,
+    )
+
+    /**
+     * The clouds' colours on [row], as the sky lights them there: at dusk purple on top, magenta, then pink and orange
+     * underneath where the sun lights them from below; at night darker than the sky, a faint light on their tops; by
+     * day pale, lit from above.
+     */
+    private fun cloudTones(row: Int): CloudTones {
+        val at = row.toFloat() / height
+        return when {
+            dusk -> {
+                CloudTones(
+                    tones.glow(CLOUD_PURPLE, at, DUSK_TOP),
+                    tones.glow(CLOUD_MAGENTA, at, DUSK_MIDDLE),
+                    tones.glow(CLOUD_PINK, at, DUSK_LOWER),
+                    tones.glow(CLOUD_LIT, at, DUSK_UNDER),
+                )
+            }
+
+            tones.dark -> {
+                CloudTones(
+                    tones.glow(CLOUD_MOONLIT, at, NIGHT_TOP),
+                    tones.glow(CLOUD_DARK, at, NIGHT_MIDDLE),
+                    tones.glow(CLOUD_DARK, at, NIGHT_LOWER),
+                    tones.glow(CLOUD_DARK, at, NIGHT_UNDER),
+                )
+            }
+
+            else -> {
+                CloudTones(
+                    tones.glow(CLOUD_WHITE, at, DAY_TOP),
+                    tones.glow(CLOUD_WHITE, at, DAY_MIDDLE),
+                    tones.glow(CLOUD_WHITE, at, DAY_LOWER),
+                    tones.glow(CLOUD_GREY, at, DAY_UNDER),
+                )
+            }
+        }
+    }
+
+    /**
+     * Long streaks of cloud low over the horizon, as the cartoons paint a sunset: flat underneath, lumpy on top, a
+     * blunt head tapering into a long tail that breaks up into wisps. They come round the width as they drift, and
+     * none is dithered, so no seam shows.
+     */
+    private fun clouds(): Picture {
+        val out = Picture(width, height)
+        STREAKS.forEachIndexed { i, streak ->
+            val thick = max(MIN_THICK, (streak.thick * min(1f, land / FULL_LAND)).roundToInt())
+            val base = horizon - (land * streak.high).roundToInt()
+            // A small screen has room for every other one.
+            if (base - thick - 1 < highest || (small && i % 2 == 0)) return@forEachIndexed
+            val colors = cloudTones(base - thick / 2)
+            val length = max(MIN_STREAK, (width * streak.length).roundToInt())
+            val start = (width * streak.at).roundToInt()
+            // Every other streak blows the other way: its head on the right, its tail on the left.
+            val toLeft = i % 2 == 1
+            for (k in 0 until length) {
+                val t = (if (toLeft) length - 1 - k else k) / (length - 1f)
+                val head = min(1f, t / HEAD).pow(HEAD_ROUND)
+                val tail = (1 - t).pow(TAIL_THIN)
+                val lumps = 1 + LUMPS * sin(2 * PI.toFloat() * k / LUMP_WIDTH + i * LUMP_PHASE)
+                val tall = (thick * head * tail * lumps + TAIL_KEEP).toInt()
+                val x = Math.floorMod(start + k, width)
+                val bottom = base + (streak.slant * (k.toFloat() / length - HALF)).roundToInt()
+                for (j in 0 until tall) {
+                    out[x, bottom - j] =
+                        when {
+                            j == 0 && tall > 1 -> colors.under
+                            j == 1 && tall > 3 -> colors.lower
+                            j == tall - 1 && tall > 2 -> colors.top
+                            else -> colors.middle
+                        }
+                }
+            }
+            // Its tail breaks up into broken wisps.
+            val wisp = (length * WISP_SHARE).roundToInt()
+            val end = if (toLeft) start else start + length - 1
+            val row = base + (streak.slant * (if (toLeft) -HALF else HALF)).roundToInt()
+            for (k in 1..wisp) {
+                if (k % WISP_GAP == WISP_GAP - 1 || hash(WISP_BREAKS, i.toLong(), k.toLong()) == 0) continue
+                out[Math.floorMod(end + if (toLeft) -k else k, width), row] = colors.middle
+            }
+        }
+        return out
+    }
+
     // ---- The layers ----
 
     /** How high the far and the near hills rise over the horizon: less over a little land, so they stay hills. */
-    private val farRise = min(FAR_RISE, land / 2)
+    private val farRise = min(FAR_RISE, min(land / 2, horizon - highest))
     private val nearRise = min(NEAR_RISE, land / 4)
 
     /** Room over the far hills for the little tower on the highest. */
-    private val towerRoom = if (small) 0 else FAR_HOUSE.size
+    private val towerRoom = if (small || horizon - farRise - FAR_HOUSE.size < highest) 0 else FAR_HOUSE.size
 
     /** Room over the near hills for the trees on their tops. */
     private val treeRoom = if (small) 0 else hillTreeTall.height
@@ -378,6 +573,9 @@ internal class TentacleCartoon(
 
     /** The rows at the bottom kept quiet, for the app list over them: no flowers, tufts or pebbles. */
     private val quiet = height - (height * QUIET_SHARE).roundToInt()
+
+    /** Where the bush on the left stands, partly off the screen. */
+    private val leftBush = (width * LEFT_BUSH_AT).roundToInt()
 
     /** The laundry line from the first house to the second, if there is room: its ends and its row at them. */
     private val line: Triple<Int, Int, Int>? =
@@ -422,6 +620,9 @@ internal class TentacleCartoon(
             }
         } ?: emptyList()
 
+    /** The washing's pictures, piece by piece, from hanging still to blown furthest. */
+    val washingLooks: List<List<Picture>> = washing.map { it.blown }
+
     /** [cloth] pegged by its top row, its rows further down blown further aside, its hem [by] pixels. */
     private fun blownBy(
         cloth: Picture,
@@ -437,6 +638,7 @@ internal class TentacleCartoon(
 
     override val layers: List<BackdropLayer> =
         listOf(
+            clouds().cropped().let { (top, picture) -> BackdropLayer(top, picture, CLOUD_DRIFT) },
             BackdropLayer(horizon - farRise - towerRoom, farHills(), FAR_DRIFT),
             BackdropLayer(horizon - nearRise - treeRoom, nearHills(), NEAR_DRIFT),
             BackdropLayer(villageTop, village()),
@@ -455,17 +657,20 @@ internal class TentacleCartoon(
             if (d >= 1) 0f else rise * bump.top * (1 - d.pow(bump.round))
         }
 
-    /** Round gumdrop hills far away, wide enough that their outlines curve smoothly, hazy, lit along their left shoulders; a little crooked tower on the highest. */
+    /**
+     * Round gumdrop hills far away, wide enough that their outlines curve smoothly, hazy, their tops lit (at dusk all
+     * along, against the low sun); a little crooked tower on the highest.
+     */
     private fun farHills(): Picture {
         val out = Picture(width, height - horizon + farRise + towerRoom)
         val tops = IntArray(width + 1) { towerRoom + farRise - bumps(it, FAR_BUMPS, farRise - 2).roundToInt() }
         for (x in 0 until width) {
             for (y in tops[x] until out.height) out[x, y] = farHill
-            // Lit where the hill rises to the right: its left shoulder, facing the light.
-            if (tops[x + 1] <= tops[x]) out[x, tops[x]] = farHillLit
+            // Lit where the hill rises to the right: its left shoulder, facing the light; at dusk its whole rim.
+            if (dusk || tops[x + 1] <= tops[x]) out[x, tops[x]] = farHillLit
             if (tops[x + 1] < tops[x] - 1) out[x, tops[x] + 1] = farHillLit
         }
-        if (!small) {
+        if (towerRoom > 0) {
             val x = (width * FAR_HOUSE_AT).roundToInt()
             val house = picture(mapOf('h' to farHouse, 'y' to farWindow), *FAR_HOUSE.toTypedArray())
             out.draw(house, x - house.width / 2, tops[x] - house.height + FAR_HOUSE_SINK)
@@ -547,7 +752,7 @@ internal class TentacleCartoon(
                 "..t.",
             )
 
-    /** The houses, a curly tree beside them and the laundry line, on the meadow. */
+    /** The houses, a curly tree beside them and the laundry line, on the knoll. */
     private fun village(): Picture {
         val out = Picture(width, height - villageTop)
         if (!small) {
@@ -560,35 +765,42 @@ internal class TentacleCartoon(
         return out
     }
 
-    /** A tall thin tree with a round crown and a spiral in it. */
-    private fun curlyTree(): Picture =
-        picture(
-            mapOf('H' to leafLit, 'L' to leaf, 'l' to leafDark, 't' to woodDark),
-            "..HHLLL..",
-            ".HLLllLL.",
-            "HLLlLLlLl",
-            "HLlLHlLll",
-            "LLlLLLlLl",
-            ".LLllllL.",
-            "..lLLll..",
-            "....t....",
-            "....t....",
-            "...t.....",
-            "...t.....",
-            "...t.....",
-            "....t....",
-            "....t....",
-            "....t....",
-            "...tt....",
-        )
+    /** A tall thin tree with a round crown and a spiral in it, outlined in its own dark green. */
+    private fun curlyTree(): Picture {
+        val drawn =
+            picture(
+                mapOf('H' to leafLit, 'L' to leaf, 'l' to leafDark, 't' to woodDark),
+                "..HHLLL..",
+                ".HLLllLL.",
+                "HLLlLLlLl",
+                "HLlLHlLll",
+                "LLlLLLlLl",
+                ".LLllllL.",
+                "..lLLll..",
+                "....t....",
+                "....t....",
+                "...t.....",
+                "...t.....",
+                "...t.....",
+                "....t....",
+                "....t....",
+                "....t....",
+                "...tt....",
+            )
+        val out = Picture(drawn.width + 2, drawn.height + 1)
+        out.draw(drawn, 1, 1)
+        outlined(out)
+        return out
+    }
 
-    /** Where the meadow's picture starts: high enough for the lamp post. */
-    private fun meadowTop(): Int = (0 until width).minOf { ground(it) } - if (small) 2 else LAMP_POST.size
+    /** Where the meadow's picture starts: high enough for the lamp post and the bushes at the edges. */
+    private fun meadowTop(): Int =
+        (0 until width).minOf { ground(it) } - if (small) BUSH_ROOM_SMALL else max(LAMP_POST.size, BUSH_ROOM)
 
     /**
-     * The meadow: a light rim along its wavy edge, flat bands darkening towards us with narrow dithered seams, a
+     * The knoll: a light rim along its round top, flat bands darkening towards us with narrow dithered seams, a
      * winding path down from the middle house's door, tufts and a few flowers near the houses, a crooked fence, a
-     * mailbox, a street lamp and a curly bush; its bottom kept quiet.
+     * mailbox, a street lamp, and chunky bushes and a boulder at the edges; its bottom kept quiet.
      */
     private fun meadow(): Picture {
         val top = meadowTop()
@@ -603,12 +815,14 @@ internal class TentacleCartoon(
         if (!small) {
             winding(out, top)
             tufts(out, top)
+            edges(out, top)
             fence(out, top)
             lampPost(out, top)
             mailbox(out, top)
-            val bush = spiralBush(BUSH_RADIUS)
-            val x = houses[2].right + BUSH_GAP
-            out.draw(bush, x - bush.width / 2, ground(x) + BUSH_SINK - bush.height - top)
+        } else if (width >= MIN_BUSH_WIDTH) {
+            val little = clump(LITTLE_BUSH, bush, bushLit, bushShade)
+            val x = width - little.width / 2
+            out.draw(little, x - little.width / 2, ground(x) + 1 - little.height - top)
         }
         return out
     }
@@ -629,6 +843,7 @@ internal class TentacleCartoon(
             // Lower down it goes over into its shade, so the bottom stays quiet.
             val into = y - quiet
             for (x in left..right) {
+                if (y < ground(x)) continue
                 val shaded =
                     when {
                         into < 0 -> x == right || (x == left && y % 2 == 0)
@@ -644,7 +859,7 @@ internal class TentacleCartoon(
         }
     }
 
-    /** Little tufts along the meadow's edge and just under it, and a few flowers; none in front of a door. */
+    /** Little tufts along the knoll's edge and just under it, and a few flowers; none in front of a door. */
     private fun tufts(
         out: Picture,
         top: Int,
@@ -684,13 +899,91 @@ internal class TentacleCartoon(
         }
     }
 
-    /** A crooked fence on the left, its posts leaning this way and that, its rails sagging. */
+    /** A round lump of a bush or a boulder: its middle, from the clump's foot in the middle, and its radius. */
+    private class Lump(
+        val x: Float,
+        val y: Float,
+        val r: Float,
+    )
+
+    /**
+     * A chunky clump of round [lumps], as cartoons draw bushes and boulders: each lump lit on its top left and
+     * shaded low on its right, so every one bulges on its own, all of it outlined in a darker [shade] of itself.
+     */
+    private fun clump(
+        lumps: List<Lump>,
+        fill: Int,
+        lit: Int,
+        shade: Int,
+    ): Picture {
+        val left = floor(lumps.minOf { it.x - it.r }).toInt() - 1
+        val right = ceil(lumps.maxOf { it.x + it.r }).toInt() + 1
+        val up = floor(lumps.minOf { it.y - it.r }).toInt() - 1
+        val out = Picture(right - left + 1, -up + 1)
+        for (py in 0 until out.height) {
+            for (px in 0 until out.width) {
+                val x = px + left + HALF
+                val y = py + up + HALF
+                // The lump the pixel lies deepest in shades it.
+                var best: Lump? = null
+                var depth = 0f
+                for (lump in lumps) {
+                    val inside = lump.r - sqrt((x - lump.x).pow(2) + (y - lump.y).pow(2))
+                    if (inside > depth) {
+                        depth = inside
+                        best = lump
+                    }
+                }
+                val lump = best ?: continue
+                val nx = (x - lump.x) / lump.r
+                val ny = (y - lump.y) / lump.r
+                val light = -nx * LIGHT_X - ny * LIGHT_Y
+                out[px, py] =
+                    when {
+                        light > CLUMP_LIT && depth < lump.r * CLUMP_RIM -> lit
+                        light < CLUMP_SHADE -> shade
+                        else -> fill
+                    }
+            }
+        }
+        outlined(out)
+        return out
+    }
+
+    /** The bushes and the boulder at the knoll's edges, standing on it with their feet sunk in the grass. */
+    private fun edges(
+        out: Picture,
+        top: Int,
+    ) {
+        fun footOf(
+            picture: Picture,
+            x: Int,
+        ) = (max(0, x - picture.width / 2)..min(width - 1, x + picture.width / 2)).maxOf { ground(it) } + CLUMP_SINK
+
+        fun place(
+            picture: Picture,
+            x: Int,
+            foot: Int = footOf(picture, x),
+        ) = out.draw(picture, x - picture.width / 2, foot - picture.height + 1 - top)
+        // On the left a bush at the fence's end; in the corner on the right a boulder, a bush behind it.
+        place(clump(LEFT_BUSH, bush, bushLit, bushShade), leftBush)
+        val boulder = clump(BOULDER, stone, stoneLit, stoneShade)
+        val bx = width - (width * BOULDER_IN).roundToInt()
+        val boulderFoot = footOf(boulder, bx)
+        place(clump(RIGHT_BUSH, bush, bushLit, bushShade), width - 1, boulderFoot - BEHIND)
+        place(boulder, bx, boulderFoot)
+        // A crack across the boulder's face.
+        val crackY = boulderFoot - boulder.height / 2 - top
+        CRACK.forEachIndexed { i, dy -> out[bx - CRACK.size / 2 + i, crackY + dy] = stoneShade }
+    }
+
+    /** A crooked fence on the left, from the bush, its posts leaning this way and that, its rails sagging. */
     private fun fence(
         out: Picture,
         top: Int,
     ) {
         val end = houses[0].right - 2
-        val posts = (max(FENCE_FROM, end - MAX_FENCE) until end step FENCE_GAP).toList()
+        val posts = (max(leftBush + FENCE_FROM, end - MAX_FENCE) until end step FENCE_GAP).toList()
         val base = { x: Int -> ground(x) + FENCE_DOWN }
         posts.zipWithNext().forEach { (a, b) ->
             for (x in a + 1 until b) {
@@ -729,41 +1022,17 @@ internal class TentacleCartoon(
         out.draw(post, x - LAMP_STEM, foot - post.height + 1 - top)
     }
 
-    /**
-     * A round bush with a curl in it, as cartoon gardens have them: [radius] wide each way, flattened, lit on its top
-     * left, a darker spiral line winding into its middle.
-     */
-    private fun spiralBush(radius: Int): Picture {
-        val rows = (radius * BUSH_SQUASH).roundToInt() * 2 + 1
-        val out = Picture(radius * 2 + 1, rows)
-        val middle = rows / 2
-        for (y in 0 until rows) {
-            for (x in 0 until out.width) {
-                val dx = (x - radius).toFloat()
-                val dy = (y - middle) / BUSH_SQUASH
-                val d = sqrt(dx * dx + dy * dy)
-                if (d > radius + EDGE) continue
-                val turn = (atan2(dy, dx) + PI.toFloat()) / (2 * PI.toFloat())
-                val along = (d / SPIRAL_GAP - turn + 1) % 1f
-                out[x, y] =
-                    when {
-                        d > radius - 1 && dx + dy < -radius * BUSH_LIT -> leafLit
-                        d > radius - 1 && dx + dy > radius * BUSH_SHADE -> leafDark
-                        d < radius - 1.5f && along < SPIRAL_LINE -> leafDark
-                        else -> leaf
-                    }
-            }
-        }
-        return out
-    }
-
-    /** A leaning mailbox by the path, its flag up. */
+    /** A leaning mailbox by the path, its flag up, on a post sunk in the knoll. */
     private fun mailbox(
         out: Picture,
         top: Int,
     ) {
         val x = across(MAILBOX_AT)
-        val box = picture(mapOf('m' to mail, 'o' to outline, 'f' to mailFlag, 'w' to woodDark), *MAILBOX.toTypedArray())
+        val box =
+            picture(
+                mapOf('m' to mail, 'o' to ink(mail), 'f' to mailFlag, 'w' to woodDark),
+                *MAILBOX.toTypedArray(),
+            )
         out.draw(box, x, ground(x) + MAILBOX_DOWN - box.height - top)
     }
 
@@ -796,8 +1065,19 @@ internal class TentacleCartoon(
 
     // ---- The tentacle ----
 
-    /** How long the tentacle is when all out: shorter where there is less room. */
-    private val reach = (land * REACH_SHARE).roundToInt().coerceIn(MIN_REACH, MAX_REACH)
+    /** The lowest the knoll's rim lies under [x] and the columns round it: the tentacle's foot is hidden all across. */
+    private fun under(x: Int): Int = (x - footSpan..x + footSpan).maxOf { ground(it) }
+
+    /** How far to each side of the tentacle's foot the knoll hides it: on a tiny screen less, so it shows at all. */
+    private val footSpan = min(FOOT_SPAN, max(1, width / FOOT_SPANS))
+
+    /** How long the tentacle is when all out: shorter where there is less room, never up past half the screen. */
+    private val reach =
+        (land * REACH_SHARE)
+            .roundToInt()
+            .coerceIn(MIN_REACH, MAX_REACH)
+            .coerceAtMost(((houses.minOf { ground(it.left) } - highest) * (1 - 2 * STRETCH)).toInt() - OVERSHOOT - 2)
+            .coerceAtLeast(MIN_ROOM)
 
     /** Where the tentacle comes up, at column [x], and which way it leans there ([lean], -1 to 1). */
     private class Spot(
@@ -805,7 +1085,10 @@ internal class TentacleCartoon(
         val lean: Int,
     )
 
-    /** Out of the ground between the houses and beside the last one, never from behind a roof; the first for the still. */
+    /**
+     * Out of the ground between the houses, and from behind the boulder beside the last one; never from behind a roof.
+     * The first for the still picture.
+     */
     private val spots: List<Spot> =
         if (small) {
             listOf(Spot(houses[0].right + 2, -1), Spot(houses[0].left - 2, 1))
@@ -817,35 +1100,60 @@ internal class TentacleCartoon(
             )
         }.map { Spot(it.x.coerceIn(SPOT_MARGIN, width - 1 - SPOT_MARGIN), it.lean) }
 
-    /** A pose: its [lean] in quarters (-8 to 8, right positive) and its tip curled [curl] in halves (the sign its side). */
+    /**
+     * A pose: its [lean] in quarters (-8 to 8, right positive), its tip curled [curl] in halves (the sign its side),
+     * and its [girth] (-2 stretched long and thin to 2 squashed short and fat).
+     */
     private data class Pose(
         val lean: Int,
         val curl: Int,
+        val girth: Int,
     )
 
-    /** Out of the ground beside the middle house, leaning back towards it with its tip curled over. */
-    private val stillPose = Pose(STILL_LEAN, STILL_CURL)
+    /** A pose drawn: its [picture], the column of its foot in it, and how many rows of it stand out of the ground. */
+    private class Look(
+        val picture: Picture,
+        val foot: Int,
+        val tall: Int,
+    )
 
-    /** Every pose the tentacle takes, drawn once for this area, so no step has to draw one. */
-    private val poses: Map<Pose, Picture> =
-        buildSet {
-            add(stillPose)
-            listOf(false, true).forEach { lively ->
-                spots.map { it.lean }.distinct().forEach { lean ->
-                    for (along in 0 until shown(lively)) add(poseAt(along, lean, lively))
-                }
-            }
-        }.associateWith(::drawTentacle)
+    /** How many of the tentacle's pictures are drawn so far: one for the still picture, more once it moves. */
+    var tentacleDrawn: Int = 0
+        private set
+
+    /** Out of the ground beside the middle house, leaning back towards it with its tip curled over. */
+    private val stillLook: Look = drawTentacle(Pose(STILL_LEAN, STILL_CURL, 0))
+
+    /** Every pose of a calm or ([lively]) lively peek, each drawn once, so no step has to draw one. */
+    private fun posesOf(lively: Boolean): Map<Pose, Look> {
+        val wanted = LinkedHashSet<Pose>()
+        spots.map { it.lean }.distinct().forEach { lean ->
+            for (along in 0 until shown(lively)) wanted += poseAt(along, lean, lively)
+        }
+        return wanted.associateWith(::drawTentacle)
+    }
+
+    /** The calm and the lively poses: drawn the first time the tentacle peeks that way, never for a still world. */
+    private val calmLooks: Map<Pose, Look> by lazy { posesOf(false) }
+    private val livelyLooks: Map<Pose, Look> by lazy { posesOf(true) }
+
+    /** The tentacle's pictures, every pose of it, still, calm and lively. */
+    val tentacleLooks: List<Picture> by lazy {
+        (listOf(stillLook) + calmLooks.values + livelyLooks.values).map { it.picture }
+    }
 
     /**
      * The tentacle in [pose], drawn along a curved spine from its root to its tip: thick at the foot, thin at the
-     * tip, coral on its back, lit on the left, with a paler belly and pale suckers on the side its tip curls to, all
-     * in a dark outline. Discs along the spine stamp it out; each pixel takes its shade from the one it is deepest in.
+     * tip, coral on its back, lit on the left, with a paler belly and darker suckers on the side its tip curls to, all
+     * outlined in a darker coral. Stretched it is longer and thinner, squashed shorter and fatter. Discs along the
+     * spine stamp it out; each pixel takes its shade from the one it is deepest in.
      */
-    private fun drawTentacle(pose: Pose): Picture {
-        val out = Picture(TENTACLE_WIDTH, reach + ROOT + 1)
-        val samples = (reach + ROOT) * SAMPLES_PER_ROW
-        val length = (reach + ROOT).toFloat()
+    private fun drawTentacle(pose: Pose): Look {
+        tentacleDrawn++
+        val girth = 1 + pose.girth * (if (pose.girth < 0) STRETCH else SQUASH)
+        val length = reach / girth
+        val total = length + ROOT
+        val samples = max(2, (total * SAMPLES_PER_ROW).roundToInt())
         val lean = pose.lean / QUARTERS
         val bend = lean * LEAN_BEND
         val sway = lean * LEAN_SWAY
@@ -855,10 +1163,10 @@ internal class TentacleCartoon(
         val dx = FloatArray(samples + 1)
         val dy = FloatArray(samples + 1)
         val rs = FloatArray(samples + 1)
-        var x = TENTACLE_WIDTH / 2f
-        var y = out.height.toFloat()
+        var x = 0f
+        var y = 0f
         var angle = 0f
-        val footRadius = (reach * FOOT_SHARE).coerceIn(MIN_FOOT, MAX_FOOT)
+        val footRadius = (reach * FOOT_SHARE).coerceIn(MIN_FOOT, MAX_FOOT) * girth
         for (i in 0..samples) {
             val t = i.toFloat() / samples
             val curling = if (t > CURL_FROM) 3 * (t - CURL_FROM).pow(2) / (1 - CURL_FROM).pow(3) else 0f
@@ -869,18 +1177,25 @@ internal class TentacleCartoon(
             dx[i] = sin(angle)
             dy[i] = -cos(angle)
             rs[i] = TIP_RADIUS + (footRadius - TIP_RADIUS) * (1 - t).pow(TAPER_POWER)
-            x += dx[i] * length / samples
-            y += dy[i] * length / samples
+            x += dx[i] * total / samples
+            y += dy[i] * total / samples
         }
+        // The picture round it, a pixel to spare for the outline; its bottom is the root's.
+        val left = floor((0..samples).minOf { xs[it] - rs[it] }).toInt() - 1
+        val right = ceil((0..samples).maxOf { xs[it] + rs[it] }).toInt() + 1
+        val up = floor((0..samples).minOf { ys[it] - rs[it] }).toInt() - 1
+        val out = Picture(right - left + 1, -up)
         // Stamp the discs: each pixel keeps the sample it lies deepest inside.
         val deepest = FloatArray(out.width * out.height)
         val owner = IntArray(out.width * out.height) { -1 }
         for (i in 0..samples) {
             val r = rs[i]
-            for (py in max(0, floor(ys[i] - r).toInt())..min(out.height - 1, ceil(ys[i] + r).toInt())) {
-                for (px in max(0, floor(xs[i] - r).toInt())..min(out.width - 1, ceil(xs[i] + r).toInt())) {
-                    val ox = px + 0.5f - xs[i]
-                    val oy = py + 0.5f - ys[i]
+            val cx = xs[i] - left
+            val cy = ys[i] - up
+            for (py in max(0, floor(cy - r).toInt())..min(out.height - 1, ceil(cy + r).toInt())) {
+                for (px in max(0, floor(cx - r).toInt())..min(out.width - 1, ceil(cx + r).toInt())) {
+                    val ox = px + HALF - cx
+                    val oy = py + HALF - cy
                     val depth = sqrt(ox * ox + oy * oy) - r
                     val p = py * out.width + px
                     if (depth < deepest[p]) {
@@ -895,8 +1210,8 @@ internal class TentacleCartoon(
         for (p in owner.indices) {
             val i = owner[p]
             if (i < 0) continue
-            val nx = (p % out.width + 0.5f - xs[i]) / max(rs[i], MIN_NORMAL)
-            val ny = (p / out.width + 0.5f - ys[i]) / max(rs[i], MIN_NORMAL)
+            val nx = (p % out.width + HALF - (xs[i] - left)) / max(rs[i], MIN_NORMAL)
+            val ny = (p / out.width + HALF - (ys[i] - up)) / max(rs[i], MIN_NORMAL)
             val side = (dx[i] * ny - dy[i] * nx) * bellySide
             val light = -nx * LIGHT_X - ny * LIGHT_Y
             out.pixels[p] =
@@ -907,17 +1222,16 @@ internal class TentacleCartoon(
                     else -> body
                 }
         }
-        // Suckers down the belly, one every few rows while there is room: a pale dot in a darker cup.
+        // Suckers down the belly, one every few rows while there is room: a darker dot with a darker lip under it.
         var i = ROOT * SAMPLES_PER_ROW
         while (i <= samples * SUCKERS_TO) {
             if (rs[i] >= MIN_SUCKER) {
                 val nx = -dy[i] * bellySide
                 val ny = dx[i] * bellySide
                 val into = rs[i] * SUCKER_AT
-                val sx = (xs[i] + nx * into).toInt()
-                val sy = (ys[i] + ny * into).toInt()
+                val sx = (xs[i] - left + nx * into).toInt()
+                val sy = (ys[i] - up + ny * into).toInt()
                 out[sx, sy] = sucker
-                // The shade of its cup's lower lip; a big one is two pixels wide.
                 out[sx, sy + 1] = suckerRim
                 if (rs[i] >= BIG_SUCKER) {
                     val inwards = sx + if (nx > 0) -1 else 1
@@ -928,11 +1242,16 @@ internal class TentacleCartoon(
             i += SUCKER_SPACING * SAMPLES_PER_ROW
         }
         outlined(out)
-        return out
+        return Look(out, -left, length.roundToInt())
     }
 
-    /** How long a peek lasts, out of its period: the rest of it, the tentacle hides. */
-    private fun shown(lively: Boolean): Int = if (lively) LIVELY_PERIOD - LIVELY_HIDDEN else CALM_PERIOD - CALM_HIDDEN
+    /** How long a peek lasts, and how long one comes after the last: calm, it is rarer. */
+    private fun shown(lively: Boolean): Int = if (lively) LIVELY_SHOWN else CALM_SHOWN
+
+    private fun period(lively: Boolean): Int = if (lively) LIVELY_PERIOD else CALM_PERIOD
+
+    /** How many steps it takes to come up: lively, it shoots up quicker. */
+    private fun rise(lively: Boolean): Int = if (lively) LIVELY_RISE else CALM_RISE
 
     /** A lean (-2 to 2) and a curl (in turns of [CURL_TURN], the sign its side) on the way to a pose. */
     private class Aim(
@@ -967,7 +1286,7 @@ internal class TentacleCartoon(
             val index = if (lively) k / 2 else k
             return Aim((lean + LOOK[index % LOOK.size]).coerceIn(-2, 2).toFloat(), side * LOOK_CURL)
         }
-        val held = along - RISE
+        val held = along - rise(lively)
         var aim =
             if (held < 0) {
                 rest
@@ -978,7 +1297,27 @@ internal class TentacleCartoon(
             }
         val sinking = along - (shown(lively) - SINK)
         if (sinking >= 0) aim = aim.towards(rest, ease((sinking + 1f) / SINK))
-        return Pose((aim.lean * QUARTERS).roundToInt(), (aim.curl * HALVES).roundToInt())
+        return Pose((aim.lean * QUARTERS).roundToInt(), (aim.curl * HALVES).roundToInt(), girthAt(along, lively))
+    }
+
+    /**
+     * How stretched (below 0) or squashed (above) the tentacle is [along] a peek: it shoots up stretched thin, lands
+     * squashed, crouches before it ducks away and stretches again going down. Lively, all of it more so, and it
+     * bounces while it is out.
+     */
+    private fun girthAt(
+        along: Int,
+        lively: Boolean,
+    ): Int {
+        val entry = if (lively) LIVELY_ENTRY else CALM_ENTRY
+        val exit = if (lively) LIVELY_EXIT else CALM_EXIT
+        val left = shown(lively) - 1 - along
+        return when {
+            along < entry.size -> entry[along]
+            left < exit.size -> exit[left]
+            lively -> BOUNCE_GIRTH[(along - entry.size) / BOB_STEPS % BOUNCE_GIRTH.size]
+            else -> 0
+        }
     }
 
     /** [t] (clamped to 0 to 1) eased in and out. */
@@ -987,28 +1326,31 @@ internal class TentacleCartoon(
         return c * c * (3 - 2 * c)
     }
 
-    /** How many rows of the tentacle are out [along] a peek: up with a little bounce, a bob now and then, down. */
+    /** How much of a [tall] tentacle is out [along] a peek, in rows: up with a little bounce, a bob now and then, down. */
     private fun outAt(
         along: Int,
+        tall: Int,
         lively: Boolean,
     ): Int {
         val shown = shown(lively)
+        val rise = rise(lively)
         return when {
-            along < RISE -> {
-                val t = (along + 1).toFloat() / RISE - 1
+            along < rise -> {
+                val t = (along + HALF) / rise - 1
+                val bounce = if (lively) LIVELY_BOUNCE else CALM_BOUNCE
                 // Eased out with an overshoot: up, a little too far, and back; never so far its root shows.
-                min(reach + OVERSHOOT, (reach * (1 + (BOUNCE + 1) * t * t * t + BOUNCE * t * t)).roundToInt())
+                min(tall + OVERSHOOT, (tall * (1 + (bounce + 1) * t * t * t + bounce * t * t)).roundToInt())
             }
 
             along >= shown - SINK -> {
                 val t = (shown - along).toFloat() / SINK
-                (reach * t * t).roundToInt()
+                (tall * t * t).roundToInt()
             }
 
             else -> {
-                reach + if ((along - RISE) / BOB_STEPS % 2 == 1) 1 else 0
+                tall + if (!lively && (along - rise) / BOB_STEPS % 2 == 1) 1 else 0
             }
-        }
+        }.coerceAtLeast(0)
     }
 
     /**
@@ -1041,19 +1383,20 @@ internal class TentacleCartoon(
         step: Long,
         lively: Boolean,
     ): PlacedPicture? {
-        val period = if (lively) LIVELY_PERIOD else CALM_PERIOD
+        val period = period(lively)
         val along = (step % period).toInt()
         if (along >= shown(lively)) return null
         val spot = spotOf(step / period)
-        return placed(poses.getValue(poseAt(along, spot.lean, lively)), spot.x, outAt(along, lively))
+        val look = (if (lively) livelyLooks else calmLooks).getValue(poseAt(along, spot.lean, lively))
+        return placed(look, spot.x, outAt(along, look.tall, lively))
     }
 
-    /** [picture] with its foot at column [x], [out] rows of it above the meadow there. */
+    /** [look] with its foot at column [x], [out] rows of it above the ground there; the rest hidden behind the knoll. */
     private fun placed(
-        picture: Picture,
+        look: Look,
         x: Int,
         out: Int,
-    ) = PlacedPicture(picture, x - picture.width / 2, ground(x) - out, HILLS_LAYER)
+    ) = PlacedPicture(look.picture, x - look.foot, under(x) + ROOT + look.tall - out - look.picture.height + 1, HILLS)
 
     /** How far the breeze blows the washing at [step], piece [i] a beat after the last: gently, or (lively) more. */
     private fun blow(
@@ -1072,22 +1415,23 @@ internal class TentacleCartoon(
         motion: BackdropMotion,
     ): List<PlacedPicture> =
         buildList {
+            sunLooks.forEach { add(PlacedPicture(it, sunX - sunReach, sunY - sunReach, BackdropLayer.BEFORE_ALL)) }
             if (motion == BackdropMotion.Still) {
                 // The world's picture: the tentacle all out of the ground beside the middle house, curled over.
-                add(placed(poses.getValue(stillPose), spots[0].x, reach))
-                washing.forEach { add(PlacedPicture(it.blown[0], it.x, it.y, VILLAGE_LAYER)) }
+                add(placed(stillLook, spots[0].x, stillLook.tall))
+                washing.forEach { add(PlacedPicture(it.blown[0], it.x, it.y, VILLAGE)) }
                 return@buildList
             }
             val lively = motion == BackdropMotion.Lively
             peeking(step, lively)?.let(::add)
             washing.forEachIndexed { i, piece ->
-                add(PlacedPicture(piece.blown[blow(step, i, lively)], piece.x, piece.y, VILLAGE_LAYER))
+                add(PlacedPicture(piece.blown[blow(step, i, lively)], piece.x, piece.y, VILLAGE))
             }
             if (lively) smoke(step)
         }
 
     /** A puff of smoke as it grows, round and lit on top, then thins out and breaks up. */
-    private val puffs =
+    val smokeLooks: List<Picture> =
         listOf(
             listOf("ss", "sS"),
             listOf(".ss", "ssS", "SS."),
@@ -1103,11 +1447,11 @@ internal class TentacleCartoon(
             repeat((PUFF_LIFE + PUFF_EVERY - 1) / PUFF_EVERY) { n ->
                 val age = (since % PUFF_EVERY + n * PUFF_EVERY).toInt()
                 if (age >= PUFF_LIFE || age > since) return@repeat
-                val picture = puffs[age * puffs.size / PUFF_LIFE]
+                val picture = smokeLooks[age * smokeLooks.size / PUFF_LIFE]
                 val sway = if (age / PUFF_SWAY % 2 == 1) 1 else 0
                 val x = house.chimneyX + 1 + age / PUFF_DRIFT + sway - picture.width / 2
-                val y = house.chimneyY - picture.height - age / PUFF_CLIMB
-                add(PlacedPicture(picture, x, y, VILLAGE_LAYER))
+                val y = max(highest, house.chimneyY - picture.height - age / PUFF_CLIMB)
+                add(PlacedPicture(picture, x, y, VILLAGE))
             }
         }
     }
@@ -1118,6 +1462,19 @@ internal class TentacleCartoon(
         val half: Float,
         val top: Float,
         val round: Float,
+    )
+
+    /**
+     * A streak of cloud: where it starts across the width, how far above the horizon its underside lies (in parts of
+     * the land's height), how long it is (in parts of the width), how thick in the middle, and how far it slants down
+     * to the right.
+     */
+    private class Streak(
+        val at: Float,
+        val high: Float,
+        val length: Float,
+        val thick: Int,
+        val slant: Float,
     )
 
     /** A window's look: rows of its frame ('o'), its light ('y') and the warmer glow low in it ('g'). */
@@ -1162,6 +1519,7 @@ internal class TentacleCartoon(
 
     private companion object {
         const val LAND_SHARE = 0.24f
+        const val HALF = 0.5f
 
         /** The widest the village spreads, and its fence. */
         const val MAX_VILLAGE = 180
@@ -1171,13 +1529,94 @@ internal class TentacleCartoon(
         const val SMALL_LAND = 40
         const val MEADOW_SHARE = 0.38f
         const val MIN_MEADOW = 5
-        const val KNOLL = 4f
-        const val KNOLL_SHARE = 0.06f
+
+        /** The knoll: a bit wider than the village, as high as this, its foot this far (of its height) below the meadow. */
+        const val KNOLL_HALF = 0.6f
+        const val KNOLL_RISE = 16f
+        const val KNOLL_SHARE = 0.22f
+        const val KNOLL_SINK = 0.25f
         const val WAVE_SHARE = 0.017f
-        const val KNOLL_AT = 0.5f
-        const val KNOLL_HALF = 0.3f
         const val GROUND_WAVE = 1.2f
-        const val GROUND_WAVES = 3
+        const val WAVES_PER_HALF = 1.5f
+
+        /** Everything is outlined in its own colour this much darker. */
+        const val INK = 0.62f
+
+        /** No haze on the tentacle: it is the one bold thing in the village. */
+        const val CLEAR = 0f
+
+        /** The least an outline's channels add up to, so it is never black, and the least it darkens a dark fill. */
+        const val MIN_INK = 80f
+        const val MAX_INK = 0.85f
+
+        /** The darkest fill (its channels summed) whose shade outlines it; darker ones take a lighter fill's. */
+        const val MIN_INKED = 170
+
+        /** The low sun: its radius, as big as a share of the land allows, how far across and how high over it. */
+        const val SUN_RADIUS = 12f
+        const val SUN_SHARE = 0.17f
+        const val MIN_SUN = 3.5f
+        const val SUN_AT = 0.37f
+        const val SUN_HIGH = 0.64f
+
+        /** Its lower part, from this far down from its middle, is redder; its glow, and how strong near it and further. */
+        const val SUN_LOW_FROM = 0.3f
+        const val GLOW_SHARE = 0.4f
+        const val NEAR_GLOW = 0.45f
+        const val GLOW_NEAR = 0.45f
+        const val GLOW_FAR = 0.25f
+        const val SUN_TOP = 0xFFFF9848L
+        const val SUN_LOW = 0xFFFF6440L
+        const val SUN_GLOW = 0xFFFFA050L
+
+        /** The clouds' colours: how much of each is mixed into the sky they lie on, at dusk, at night and by day. */
+        const val CLOUD_PURPLE = 0xFF26143EL
+        const val CLOUD_MAGENTA = 0xFF5A2068L
+        const val CLOUD_PINK = 0xFFC8508AL
+        const val CLOUD_LIT = 0xFFFFA048L
+        const val CLOUD_MOONLIT = 0xFF98A4D8L
+        const val CLOUD_DARK = 0xFF0A0A1CL
+        const val CLOUD_WHITE = 0xFFF4F6FFL
+        const val CLOUD_GREY = 0xFF5A72A0L
+        const val DUSK_TOP = 0.55f
+        const val DUSK_MIDDLE = 0.5f
+        const val DUSK_LOWER = 0.6f
+        const val DUSK_UNDER = 0.85f
+        const val NIGHT_TOP = 0.15f
+        const val NIGHT_MIDDLE = 0.3f
+        const val NIGHT_LOWER = 0.36f
+        const val NIGHT_UNDER = 0.42f
+        const val DAY_TOP = 0.35f
+        const val DAY_MIDDLE = 0.22f
+        const val DAY_LOWER = 0.16f
+        const val DAY_UNDER = 0.3f
+
+        /**
+         * The streaks are this thick only over this much land, and at least this thick; how long and round their head
+         * is, how thin their tail, how lumpy their top, how much of their tail breaks up into wisps.
+         */
+        const val FULL_LAND = 60f
+        const val MIN_THICK = 2
+        const val MIN_STREAK = 6
+        const val HEAD = 0.12f
+        const val HEAD_ROUND = 0.5f
+        const val TAIL_THIN = 0.7f
+        const val TAIL_KEEP = 0.6f
+        const val LUMPS = 0.22f
+        const val LUMP_WIDTH = 11f
+        const val LUMP_PHASE = 1.7f
+        const val WISP_SHARE = 0.25f
+        const val WISP_GAP = 5
+        const val WISP_BREAKS = 4
+        val STREAKS =
+            listOf(
+                Streak(at = 0.56f, high = 1f, length = 0.34f, thick = 2, slant = 0f),
+                Streak(at = 0.02f, high = 0.86f, length = 0.5f, thick = 5, slant = -1f),
+                Streak(at = 0.47f, high = 0.72f, length = 0.56f, thick = 7, slant = 1f),
+                Streak(at = 0.1f, high = 0.56f, length = 0.5f, thick = 6, slant = 0f),
+                Streak(at = 0.6f, high = 0.44f, length = 0.48f, thick = 5, slant = 1f),
+            )
+        const val CLOUD_DRIFT = 28
 
         const val FAR_RISE = 30
         const val NEAR_RISE = 16
@@ -1190,7 +1629,6 @@ internal class TentacleCartoon(
         const val BAYER_SIZE = 4
         const val BAYER_CELLS = 16f
         val BAYER = Dither.bayerMatrix(BAYER_SIZE)
-        const val HALF = 0.5f
 
         val FAR_BUMPS =
             listOf(
@@ -1251,9 +1689,9 @@ internal class TentacleCartoon(
                     tipLean = -6,
                     bulge = 1f,
                     overhang = 3,
-                    chimneyRise = 7,
+                    chimneyRise = 9,
                     chimneyAt = 0.45f,
-                    chimneyBend = listOf(0, 0, 1, 1, 2, 2, 1),
+                    chimneyBend = listOf(0, 0, 1, 2, 2, 1, 0, -1, -1),
                     windows =
                         listOf(
                             Triple(0.3f, 0.08f, WindowKind.Tall),
@@ -1273,13 +1711,13 @@ internal class TentacleCartoon(
                     tipLean = 7,
                     bulge = 1.5f,
                     overhang = 3,
-                    chimneyRise = 5,
+                    chimneyRise = 6,
                     chimneyAt = -0.5f,
-                    chimneyBend = listOf(0, 0, 0, -1, -1, 0),
+                    chimneyBend = listOf(0, 0, -1, -1, -2, -1),
                     windows =
                         listOf(
-                            Triple(0.2f, 0.12f, WindowKind.Round),
-                            Triple(0.8f, 0.3f, WindowKind.Square),
+                            Triple(0.2f, 0.06f, WindowKind.Round),
+                            Triple(0.8f, 0.34f, WindowKind.Square),
                         ),
                     door = 0.5f,
                     bobble = true,
@@ -1295,9 +1733,9 @@ internal class TentacleCartoon(
                     tipLean = -5,
                     bulge = 0.5f,
                     overhang = 2,
-                    chimneyRise = 6,
+                    chimneyRise = 8,
                     chimneyAt = 0.45f,
-                    chimneyBend = listOf(0, 0, 0, 1, 1, 1, 0, 0),
+                    chimneyBend = listOf(0, 0, 1, 1, 2, 1, 1, 0, 0),
                     windows =
                         listOf(
                             Triple(0.5f, 0.1f, WindowKind.Moon),
@@ -1352,21 +1790,30 @@ internal class TentacleCartoon(
 
         /** How far down the meadow's bands begin, in parts of the meadow's height. */
         val MEADOW_BANDS = listOf(0.2f, 0.45f, 0.75f)
-        const val BUSH_RADIUS = 4
-        const val BUSH_GAP = 4
-        const val BUSH_SQUASH = 0.7f
-        const val BUSH_SINK = 2
-        const val EDGE = 0.3f
 
-        /** How far round a bush its lit rim (top left) and its shaded one (bottom right) reach. */
-        const val BUSH_LIT = 0.5f
-        const val BUSH_SHADE = 0.3f
-        const val SPIRAL_GAP = 3f
-        const val SPIRAL_LINE = 0.3f
+        /** The bushes and the boulder: their lumps, where they stand, how deep in the grass; their light and shade. */
+        val LEFT_BUSH = listOf(Lump(-4f, -4f, 4.5f), Lump(2f, -6f, 5.5f), Lump(7f, -3.5f, 4f))
+        val RIGHT_BUSH = listOf(Lump(-5f, -4f, 4.5f), Lump(1f, -7f, 6f), Lump(6f, -4f, 4.5f), Lump(-1f, -2.5f, 3f))
+        val BOULDER = listOf(Lump(-3f, -4f, 4.5f), Lump(2.5f, -5f, 5f), Lump(5f, -2.5f, 3f))
+        val LITTLE_BUSH = listOf(Lump(-1.5f, -2f, 2f), Lump(1.5f, -2.5f, 2.5f))
+        val CRACK = listOf(0, 0, 1, 1, 2)
+        const val LEFT_BUSH_AT = 0.03f
+
+        /** How far behind the boulder the bush in the corner stands. */
+        const val BEHIND = 3
+        const val BOULDER_IN = 0.075f
+        const val CLUMP_SINK = 2
+        const val CLUMP_LIT = 0.35f
+        const val CLUMP_RIM = 0.45f
+        const val CLUMP_SHADE = -0.35f
+        const val BUSH_ROOM = 16
+        const val BUSH_ROOM_SMALL = 5
+        const val MIN_BUSH_WIDTH = 30
+
         const val TUFT_SPACE = 8
         const val FLOWER_SPACE = 20
         const val PEBBLES = 4
-        const val FENCE_FROM = 2
+        const val FENCE_FROM = 7
         const val FENCE_GAP = 5
         const val FENCE_POST = 7
         val RAILS = listOf(2, 5)
@@ -1411,13 +1858,18 @@ internal class TentacleCartoon(
                 "...w..",
             )
 
-        const val TENTACLE_WIDTH = 32
-
         /** Rows of the tentacle under the meadow when it is all out: its root never shows. */
         const val ROOT = 5
 
+        /** The tentacle's shortest, on the tiniest screen; its foot is hidden within a sixteenth of the width. */
+        const val MIN_ROOM = 3
+        const val FOOT_SPANS = 16
+
         /** The most it rises past all out as it bounces up: less than [ROOT], so its root stays under. */
         const val OVERSHOOT = 3
+
+        /** Columns each side of its spot that its foot may cover. */
+        const val FOOT_SPAN = 6
         const val SAMPLES_PER_ROW = 3
         const val QUARTERS = 4f
         const val HALVES = 2f
@@ -1445,6 +1897,10 @@ internal class TentacleCartoon(
         const val MIN_REACH = 9
         const val MAX_REACH = 40
 
+        /** How much thinner and longer a step of stretch makes it, and how much fatter and shorter one of squash. */
+        const val STRETCH = 0.14f
+        const val SQUASH = 0.12f
+
         /** Where it may come up beside the last house, in columns from its walls. */
         const val RIGHT_OF_HOUSE = 5
         const val SPOT_MARGIN = 2
@@ -1454,17 +1910,29 @@ internal class TentacleCartoon(
         const val STILL_LEAN = -3
         const val STILL_CURL = -5
 
-        const val CALM_PERIOD = 240
-        const val LIVELY_PERIOD = 160
-
-        /** How long it stays hidden after each peek: calm, it is rarer. */
-        const val CALM_HIDDEN = 90
-        const val LIVELY_HIDDEN = 40
-        const val RISE = 10
+        /** How long a peek lasts, and how often one comes: calm, it is out about a sixth of the time. */
+        const val CALM_SHOWN = 110
+        const val CALM_PERIOD = 720
+        const val LIVELY_SHOWN = 140
+        const val LIVELY_PERIOD = 380
+        const val CALM_RISE = 14
+        const val LIVELY_RISE = 10
         const val SINK = 8
-        const val BOUNCE = 1.6f
+
+        /** How far it overshoots as it comes up, calm and lively. */
+        const val CALM_BOUNCE = 1.2f
+        const val LIVELY_BOUNCE = 1.6f
         const val BOB_STEPS = 7
         const val LOOK_STEPS = 16
+
+        /** Its girth as it comes up, step by step, and as it goes down, from its last step back. */
+        val CALM_ENTRY = listOf(-1, -1, -1, -1, -1, -1, -1, -1, -1, 0, 1, 1, 1, 1, 0)
+        val LIVELY_ENTRY = listOf(-2, -2, -2, -2, -2, -1, 0, 1, 2, 2, 2, 1, 0)
+        val CALM_EXIT = listOf(-1, -1, -1, -1, -1, -1, -1, 0, 1, 1, 1, 1, 0)
+        val LIVELY_EXIT = listOf(-2, -2, -2, -2, -2, -2, -1, 0, 1, 2, 2, 2, 1, 0)
+
+        /** Lively, its girth bob by bob: a little squash and stretch as it bounces. */
+        val BOUNCE_GIRTH = listOf(0, 1, 0, -1)
 
         /** How many steps a look takes to turn into the next. */
         const val TURN_STEPS = 7
@@ -1485,8 +1953,8 @@ internal class TentacleCartoon(
         const val PUFF_CLIMB = 3
         const val PUFF_SWAY = 5
 
-        /** The tentacle rises behind the houses: over the hills, under the houses and the meadow. */
-        const val HILLS_LAYER = 1
-        const val VILLAGE_LAYER = 2
+        /** The tentacle rises behind the houses: over the near hills, under the houses and the knoll. */
+        const val HILLS = 2
+        const val VILLAGE = 3
     }
 }

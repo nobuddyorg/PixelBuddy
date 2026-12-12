@@ -15,10 +15,10 @@ import kotlin.math.sqrt
  * tiny lit windows, a row of buildings across the street with water tanks, chimneys and antennas on their roofs and a
  * neon HOTEL sign on the hotel, a street lamp on the wet sidewalk, and in front, on the left, a brick office building
  * with a water tank and an antenna on its roof, a fire escape down its face and a top-floor office window whose
- * venetian blinds stripe its warm light, someone's shadow on them; our own roof's plain parapet runs along the bottom
- * with a chimney. Calm, a thin rain falls and the street lamp flickers now and then; lively, lightning flashes far off
- * over the skyline, smoke curls from the chimney, now and then a car's headlights sweep along the street and the
- * skyline drifts. Our own drawing: no game's or film's characters, places or art.
+ * venetian blinds stripe its warm light, someone's shadow on them; our own roof's plain parapet runs along the bottom.
+ * Calm, a thin rain falls and the street lamp flickers now and then; lively, lightning flashes far off over the
+ * skyline, smoke curls from a chimney across the street, now and then a car's headlights sweep along the street and
+ * the skyline drifts. Our own drawing: no game's or film's characters, places or art.
  */
 internal class NoirCity(
     area: BackdropArea,
@@ -81,6 +81,9 @@ internal class NoirCity(
     private val brick = tones.scenery(0xFF4A322F)
     private val brickLit = tones.scenery(0xFF5E423C)
     private val brickShade = tones.scenery(0xFF2E201E)
+    private val midBrick = tones.scenery(0xFF56382F, MIDDLE)
+    private val midBrickLit = tones.scenery(0xFF6A4A3E, MIDDLE)
+    private val midBrickShade = tones.scenery(0xFF34241F, MIDDLE)
     private val stone = tones.scenery(0xFF6A6672)
     private val stoneLit = tones.scenery(0xFF8C8894)
     private val stoneShade = tones.scenery(0xFF45424E)
@@ -95,7 +98,7 @@ internal class NoirCity(
     private val woodLit = tones.scenery(0xFF7A6248)
     private val tar = tones.scenery(0xFF3A3642)
     private val tarLit = tones.scenery(0xFF56505E)
-    private val parapetWall = tones.scenery(0xFF2C2A34)
+    private val parapetWall = tones.scenery(0xFF34323E, PARAPET_HAZE)
     private val lampLight = tones.lamp(0xFFFFE8B0, 0xFF4C4A58)
     private val lampLow = tones.lamp(0xFF7A6040, 0xFF3A3846)
     private val lampCore = tones.lamp(0xFFFFF6E0, 0xFF4C4A58)
@@ -186,20 +189,6 @@ internal class NoirCity(
             ".k.k...k.k.",
             ".k..k.k..k.",
             ".k...k...k.",
-        )
-
-    /** The hut over a stairway onto our roof: a door, a small bulb over it lit at night. */
-    private val hut =
-        picture(
-            mapOf('c' to stoneLit, 's' to stoneShade, 't' to tar, 'T' to tarLit, 'd' to iron, 'b' to lampLight),
-            "cccccccccccc",
-            ".ssssssssss.",
-            ".Tttbttttts.",
-            ".Ttdddtttts.",
-            ".Ttdddtttts.",
-            ".Ttdddtttts.",
-            ".Ttdddtttts.",
-            ".Ttdddtttts.",
         )
 
     /** The office's water tank on a small screen. */
@@ -296,23 +285,6 @@ internal class NoirCity(
             (middle - hotelWidth / 2).coerceIn(officeWidth + 1, width - hotelWidth - 1)
         }
 
-    /** Our own roof's chimney, where the smoke curls from: its left column, width and top row. */
-    private val chimneyX =
-        width -
-            when {
-                tiny -> TINY_CHIMNEY_FROM_RIGHT
-                small -> SMALL_CHIMNEY_FROM_RIGHT
-                else -> CHIMNEY_FROM_RIGHT
-            }
-    private val chimneyWidth = if (small) SMALL_CHIMNEY_WIDTH else CHIMNEY_WIDTH
-    private val chimneyTop =
-        parapet -
-            when {
-                tiny -> TINY_CHIMNEY
-                small -> SMALL_CHIMNEY
-                else -> CHIMNEY
-            }
-
     /** A building across the street: its columns, top row, wall colour and whether it is the hotel. */
     private class Building(
         val x: Int,
@@ -323,6 +295,27 @@ internal class NoirCity(
     )
 
     private val buildings: List<Building> = buildings()
+
+    /**
+     * The building across the street whose brick chimney smokes: the one nearest [STACK_AT] of the way across that is
+     * not the hotel, is wide enough and stands all in sight; none on the smallest screens.
+     */
+    private val stackBuilding: Int? =
+        if (tiny) {
+            null
+        } else {
+            buildings.indices
+                .filter { b ->
+                    val it = buildings[b]
+                    !it.hotel && it.width >= STACK_WIDTH + 4 && it.x >= officeWidth && it.x + it.width <= width - 2
+                }.minByOrNull { abs(buildings[it].x + buildings[it].width / 2 - width * STACK_AT) }
+        }
+    private val stackWidth = if (small) SMALL_STACK_WIDTH else STACK_WIDTH
+
+    /** The chimney's left column, and the row its smoke comes out at: over its pots. */
+    private val stackX: Int = stackBuilding?.let { buildings[it].x + buildings[it].width - stackWidth - 2 } ?: 0
+    private val stackTop: Int = stackBuilding?.let { buildings[it].top - if (small) SMALL_STACK else STACK } ?: 0
+    private val smokeFrom = stackTop - if (small) 0 else POT
 
     /** What stands on each building's roof, never the same on two side by side: 0 to [ROOF_KINDS] - 1. */
     private val roofKinds: IntArray =
@@ -572,11 +565,19 @@ internal class NoirCity(
                 }
             }
         }
-        if (building.hotel) {
-            out.draw(sign, left + (building.width - sign.width) / 2, building.top - sign.height)
-            if (hasDoor) hotelDoor(out, left + (building.width - DOOR_WIDTH) / 2)
-        } else {
-            roofThings(out, building, i)
+        when {
+            building.hotel -> {
+                out.draw(sign, left + (building.width - sign.width) / 2, building.top - sign.height)
+                if (hasDoor) hotelDoor(out, left + (building.width - DOOR_WIDTH) / 2)
+            }
+
+            i == stackBuilding -> {
+                stack(out, building.top)
+            }
+
+            else -> {
+                roofThings(out, building, i)
+            }
         }
     }
 
@@ -598,6 +599,32 @@ internal class NoirCity(
         }
         for (x in door - 2..door + DOOR_WIDTH + 1) out[x, top - 2] = if ((x - door) % 2 == 0) awningLit else awning
         for (x in door - 1..door + DOOR_WIDTH) out[x, top - 1] = wallShade
+    }
+
+    /**
+     * The smoking chimney on a roof across the street, its foot on the roof behind the cornice at row [roof]: brick in
+     * courses under a stone cap, and two pots on a big screen.
+     */
+    private fun stack(
+        out: Picture,
+        roof: Int,
+    ) {
+        val right = stackX + stackWidth - 1
+        for (y in stackTop until roof) {
+            for (x in stackX..right) {
+                out[x, y] =
+                    when {
+                        x == right -> midBrickShade
+                        (y - stackTop) % CHIMNEY_COURSE == CHIMNEY_COURSE - 1 -> midBrickShade
+                        x == stackX -> midBrickLit
+                        else -> midBrick
+                    }
+            }
+        }
+        for (x in stackX - 1..right + 1) out[x, stackTop] = cornice
+        if (!small) {
+            listOf(stackX + 1, right - 1).forEach { x -> for (y in smokeFrom until stackTop) out[x, y] = midIron }
+        }
     }
 
     /** A building's roof: a small water tank, a chimney or an antenna, or nothing, as its number has it. */
@@ -656,7 +683,7 @@ internal class NoirCity(
 
     // -- In front --
 
-    /** The office building on the left, our own roof's parapet along the bottom with its chimney. */
+    /** The office building on the left, our own roof's plain parapet along the bottom. */
     private fun foreground(): Picture {
         val out = Picture(width, height)
         // The parapet: a lit coping, then the plain wall.
@@ -665,50 +692,8 @@ internal class NoirCity(
             out[x, parapet + 1] = stoneShade
             for (y in parapet + 2 until height) out[x, y] = parapetWall
         }
-        chimney(out, chimneyX, chimneyTop)
-        // On a wide screen, more on our roof further left: a stairway's hut, another chimney.
-        var x = chimneyX - PROP_GAP
-        var n = 0
-        while (x > officeWidth + PROP_GAP / 2) {
-            if (n % 2 == 0) out.draw(hut, x, parapet - hut.height) else chimney(out, x, chimneyTop + LOWER_CHIMNEY)
-            x -= PROP_GAP
-            n++
-        }
         office(out)
         return out
-    }
-
-    /** A brick chimney at [left] from row [top] down to our parapet, with a stone cap and two pots. */
-    private fun chimney(
-        out: Picture,
-        left: Int,
-        top: Int,
-    ) {
-        val w = if (tiny) 2 else chimneyWidth
-        for (y in top until parapet) {
-            val course = (y - top) / CHIMNEY_COURSE
-            for (x in left until left + w) {
-                out[x, y] =
-                    when {
-                        x == left + w - 1 -> brickShade
-                        (y - top) % CHIMNEY_COURSE == 0 -> brickShade
-                        (x - left + course * 2) % CHIMNEY_BOND == 0 -> brickShade
-                        x == left -> brickLit
-                        else -> brick
-                    }
-            }
-        }
-        if (tiny) return
-        for (x in left - 1..left + w) {
-            out[x, top] = stoneLit
-            out[x, top + 1] = stoneShade
-        }
-        listOf(left + 1, left + w - 3).forEach { x ->
-            for (y in top - POT until top) {
-                out[x, y] = tarLit
-                out[x + 1, y] = tar
-            }
-        }
     }
 
     /** The office's roof antenna standing on row [foot]: a mast with crossbars, shorter ones higher up. */
@@ -959,7 +944,7 @@ internal class NoirCity(
     private val puffHeight = puffs.maxOf { it.height }
 
     /** How long a puff lives: as long as it may rise, its top in the lower half. */
-    private val puffLife = min(PUFF_LIFE, (chimneyTop - POT - puffHeight - height / 2 - 1) * PUFF_CLIMB)
+    private val puffLife = min(PUFF_LIFE, (smokeFrom - puffHeight - height / 2 - 1) * PUFF_CLIMB)
 
     private val drop = picture(mapOf('r' to rain), ".r", ".r", ".r", "r.", "r.", "r.")
     private val dropLit = picture(mapOf('r' to rainLit), ".r", ".r", ".r", "r.", "r.", "r.")
@@ -1024,7 +1009,10 @@ internal class NoirCity(
             .filter { x ->
                 x >= officeWidth &&
                     hotelX.let { it == null || x + BOLT_WIDTH < it || x > it + hotelWidth } &&
-                    (x + BOLT_WIDTH < chimneyX - SMOKE_REACH || x > chimneyX + chimneyWidth + SMOKE_REACH)
+                    (
+                        stackBuilding == null || x + BOLT_WIDTH < stackX - SMOKE_REACH ||
+                            x > stackX + stackWidth + SMOKE_REACH
+                    )
             }.ifEmpty { listOf(0) }
 
     /** Where the rain falls: from the clouds down to our parapet. */
@@ -1104,17 +1092,17 @@ internal class NoirCity(
         }
     }
 
-    /** Puffs of smoke curling up from our chimney one after another, swaying side to side as they rise and drift. */
+    /** Puffs of smoke curling up from the chimney across the street, swaying side to side as they rise and drift. */
     private fun MutableList<PlacedPicture>.smoke(step: Long) {
-        if (tiny || puffLife < puffs.size) return
+        if (stackBuilding == null || puffLife < puffs.size) return
         repeat((puffLife + PUFF_EVERY - 1) / PUFF_EVERY) { n ->
             val age = (step % PUFF_EVERY + n * PUFF_EVERY).toInt()
             if (age >= puffLife || age > step) return@repeat
             val picture = puffs[age * puffs.size / puffLife]
             val curl = (sin(2 * PI * age / PUFF_CURL) * (1 + age / PUFF_WIDEN)).roundToInt()
-            val x = chimneyX + chimneyWidth / 2 + age / PUFF_DRIFT + curl - picture.width / 2
-            val y = chimneyTop - POT - picture.height - age / PUFF_CLIMB
-            add(PlacedPicture(picture, x, y, FRONT_LAYER))
+            val x = stackX + stackWidth / 2 + age / PUFF_DRIFT + curl - picture.width / 2
+            val y = smokeFrom - picture.height - age / PUFF_CLIMB
+            add(PlacedPicture(picture, x, y, STREET))
         }
     }
 
@@ -1155,6 +1143,9 @@ internal class NoirCity(
         const val SMALL_HEIGHT = 180
 
         const val QUIET_SHARE = 0.12f
+
+        /** Our parapet's plain wall lies a little in the horizon's haze, so it stays behind the app list. */
+        const val PARAPET_HAZE = 0.14f
         const val MIN_QUIET = 3
         const val ROAD_SHARE = 0.03f
         const val ROAD = 9
@@ -1204,8 +1195,6 @@ internal class NoirCity(
         const val HOTEL_DOOR = 5
         const val DOOR_WIDTH = 5
         const val ROOF_KINDS = 4
-        const val PROP_GAP = 110
-        const val LOWER_CHIMNEY = 5
         const val ANTENNA_MIN = 6
         const val ANTENNA_SPREAD = 4
         const val NEON_GLINT = 7
@@ -1262,16 +1251,12 @@ internal class NoirCity(
             )
         const val FIGURE_X = 9
 
-        const val CHIMNEY_FROM_RIGHT = 17
-        const val SMALL_CHIMNEY_FROM_RIGHT = 7
-        const val TINY_CHIMNEY_FROM_RIGHT = 4
-        const val CHIMNEY = 18
-        const val SMALL_CHIMNEY = 9
-        const val TINY_CHIMNEY = 3
-        const val CHIMNEY_WIDTH = 8
-        const val SMALL_CHIMNEY_WIDTH = 5
+        const val STACK_AT = 0.85f
+        const val STACK = 10
+        const val SMALL_STACK = 5
+        const val STACK_WIDTH = 5
+        const val SMALL_STACK_WIDTH = 3
         const val CHIMNEY_COURSE = 3
-        const val CHIMNEY_BOND = 4
         const val POT = 2
         const val ANTENNA = 16
 

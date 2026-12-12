@@ -35,7 +35,7 @@ enum class BackdropWorld {
     /** A bay at night as in a point-and-click adventure: palms, a tavern, a jetty with lanterns and a ship (#304). */
     PirateIsland,
 
-    /** A crooked cartoon land in purple and green, where a tentacle peeks out now and then (#305). */
+    /** A crooked cartoon land at dusk: a low sun, streaky clouds, houses on a knoll; a tentacle peeks out (#305). */
     TentacleCartoon,
 
     /** Rooftops on a rainy night as in a detective adventure: an office window with blinds, a lamp, a neon sign (#306). */
@@ -43,6 +43,12 @@ enum class BackdropWorld {
 
     /** A mansion on a hill as in a horror adventure: bare trees, a crooked fence, gravestones and fog (#307). */
     HauntedMansion,
+
+    /** Layers of trees as in a jump-and-run's first level: vines, a big moon or the sun through the leaves (#308). */
+    Forest,
+
+    /** A rock face as in a cave level: a gate, rails with a mine cart, lanterns on posts and a forge (#309). */
+    Mine,
 }
 
 /** How much moves in a world (#303): the moving sky's setting (#81) decides it, so one choice rules both. */
@@ -118,7 +124,8 @@ fun Backdrop(
 /**
  * Draws a [WorldArt]'s frames, each of its pixels [BackdropArea.SCALE] sky pixels across and each sky pixel [block]
  * screen pixels. The layers are bitmaps made once in sky pixels, so the [scanline] darkens every other row of sky
- * pixels as [DitheredSky] does; the moving pictures once per picture and row parity.
+ * pixels as [DitheredSky] does; the moving pictures once per picture (and row parity, with scanlines), keeping only
+ * the [MAX_IMAGES] used last: a world with many poses doesn't hold a bitmap of each.
  */
 private class BackdropPainter(
     private val art: WorldArt,
@@ -126,7 +133,11 @@ private class BackdropPainter(
     private val scanline: Int?,
 ) {
     private val layers = art.layers.map { bitmap(it.picture, it.y) }
-    private val images = HashMap<Pair<Picture, Int>, ImageBitmap>()
+    private val images =
+        object : LinkedHashMap<Pair<Picture, Int>, ImageBitmap>(MAX_IMAGES, LOAD_FACTOR, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<Picture, Int>, ImageBitmap>?) =
+                size > MAX_IMAGES
+        }
 
     fun draw(
         scope: DrawScope,
@@ -148,7 +159,9 @@ private class BackdropPainter(
         after: Int,
     ) = frame.pictures.forEach { placed ->
         if (placed.after != after) return@forEach
-        val image = images.getOrPut(placed.picture to (placed.y and 1)) { bitmap(placed.picture, placed.y) }
+        // Without scanlines a picture looks the same on every row.
+        val parity = if (scanline != null) placed.y and 1 else 0
+        val image = images.getOrPut(placed.picture to parity) { bitmap(placed.picture, placed.y) }
         image(scope, image, placed.x, placed.y, placed.picture)
     }
 
@@ -181,6 +194,12 @@ private class BackdropPainter(
                 lined(picture[i % width / scale, row / scale], y * scale + row, scanline)
             }
         return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()
+    }
+
+    private companion object {
+        /** Enough for every moving picture of a frame or two, so a step never makes its bitmaps again. */
+        const val MAX_IMAGES = 96
+        const val LOAD_FACTOR = 0.75f
     }
 }
 

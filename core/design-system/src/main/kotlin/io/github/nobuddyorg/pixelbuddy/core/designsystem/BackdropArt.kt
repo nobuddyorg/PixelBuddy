@@ -207,6 +207,22 @@ internal class BackdropTones(
         unlit: Long,
     ): Int = if (night) SkySprites.textSafe(Color(argb)).toArgb() else scenery(unlit)
 
+    private val skyStops = stops.map { it.toArgb() }.toIntArray()
+
+    /**
+     * A light's glow over the sky [at] (0 at the top of the screen, 1 at the bottom): [amount] of the light [argb] over
+     * the sky's own colour there (0: just the sky), as bright as text allows. For a halo round a moon: it lightens the
+     * sky it lies on, whatever its colours.
+     */
+    fun glow(
+        argb: Long,
+        at: Float,
+        amount: Float,
+    ): Int {
+        val sky = Color(Dither.interpolate(skyStops, at))
+        return SkySprites.textSafe(SkySprites.mix(sky, Color(argb), amount)).toArgb()
+    }
+
     companion object {
         /** A horizon this bright is full day. */
         const val DAY_LUMINANCE: Float = 0.3f
@@ -283,5 +299,7 @@ internal object BackdropWorlds {
             BackdropWorld.TentacleCartoon -> TentacleCartoon(area, tones)
             BackdropWorld.NoirCity -> NoirCity(area, tones)
             BackdropWorld.HauntedMansion -> HauntedMansion(area, tones)
+            BackdropWorld.Forest -> Forest(area, tones)
+            BackdropWorld.Mine -> Mine(area, tones)
         }
 }
