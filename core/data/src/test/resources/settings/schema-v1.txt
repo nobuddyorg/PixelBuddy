@@ -421,3 +421,5 @@ Backdrop.NoirCity
 Backdrop.HauntedMansion
 Backdrop.Forest
 Backdrop.Mine
+Backdrop.LavaCastle
+Backdrop.SunkenCity

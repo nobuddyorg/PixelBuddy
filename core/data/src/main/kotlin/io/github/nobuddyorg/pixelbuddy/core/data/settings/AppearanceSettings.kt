@@ -333,6 +333,12 @@ enum class Backdrop {
 
     /** A rock face as in a cave level: a gate, rails with a mine cart, lanterns on posts and a forge (#309). */
     Mine,
+
+    /** A castle ruin as in a last level: jagged peaks over a glowing lava lake, embers and a far dragon (#310). */
+    LavaCastle,
+
+    /** A sunken city as in an underwater level: pillars, arches, seaweed, light shafts, bubbles and fish (#311). */
+    SunkenCity,
 }
 
 /** How often a sky that follows the sun changes a day. Stored in the settings: don't rename. */
