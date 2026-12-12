@@ -125,6 +125,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TemperatureUnit
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.data.world.FindKind
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropScene
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropWorld
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSkyState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetAnimation
@@ -284,6 +286,7 @@ class HomeScreenTest {
         onHideMedia: () -> Unit = {},
         movingSky: SkyScene? = null,
         movingSkyState: MovingSkyState = MovingSkyState(),
+        backdrop: BackdropScene? = null,
         railLetterSp: Float = DEFAULT_LETTER_SP,
         railOnlyLettersWithApps: Boolean = false,
         mostUsed: List<LauncherApp>? = null,
@@ -302,7 +305,7 @@ class HomeScreenTest {
         SideEffect { composeView = view }
         // The moving sky (#81) comes with the theme, like on the phone.
         CompositionLocalProvider(LocalLayoutDirection provides (direction ?: LocalLayoutDirection.current)) {
-            PixelBuddyTheme(PixelBuddyStyle(movingSky = movingSky, roundCorners = roundCorners)) {
+            PixelBuddyTheme(PixelBuddyStyle(movingSky = movingSky, backdrop = backdrop, roundCorners = roundCorners)) {
                 HomeScreen(
                     home = HomeApps(favorites, apps, hidden),
                     onAppClick = { app, _ -> onAppClick(app) },
@@ -4788,6 +4791,25 @@ class HomeScreenTest {
         compose.mainClock.advanceTimeBy(6_000)
 
         compose.onRoot().captureRoboImage("HomeScreen_moving_sky_rainbow.png")
+    }
+
+    @Test
+    fun `screenshot a world over the sky behind the favorites (#303)`() {
+        show(favorites = favorites, backdrop = BackdropScene(BackdropWorld.PirateIsland), withHeader = true)
+
+        compose.onRoot().captureRoboImage("HomeScreen_backdrop_pirate_island.png")
+    }
+
+    @Test
+    fun `screenshot the tentacle cartoon on home at night, with the moving sky (#303)`() {
+        show(
+            favorites = favorites,
+            movingSky = night,
+            movingSkyState = MovingSkyState(initialStep = 600),
+            backdrop = BackdropScene(BackdropWorld.TentacleCartoon),
+        )
+
+        compose.onRoot().captureRoboImage("HomeScreen_backdrop_tentacle_cartoon.png")
     }
 
     @Test

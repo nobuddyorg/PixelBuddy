@@ -1,0 +1,37 @@
+package io.github.nobuddyorg.pixelbuddy.feature.settings
+
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Backdrop
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkyMode
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySpeed
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropMotion
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropScene
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropWorld
+
+/** The world [Backdrop] draws in the design system (#303); null for none. */
+val Backdrop.world: BackdropWorld?
+    get() =
+        when (this) {
+            Backdrop.None -> null
+            Backdrop.PirateIsland -> BackdropWorld.PirateIsland
+            Backdrop.TentacleCartoon -> BackdropWorld.TentacleCartoon
+        }
+
+/**
+ * The world over the sky as home draws it (#303), or null without one. It moves as the moving sky does (#81): still
+ * while that is off or the pixel world ([worldOn], #101) that holds it is, else calm or lively at its speed.
+ */
+fun Appearance.backdropScene(worldOn: Boolean): BackdropScene? =
+    backdrop.world?.let { world ->
+        BackdropScene(
+            world = world,
+            motion =
+                when {
+                    !worldOn -> BackdropMotion.Still
+                    movingSky.mode == MovingSkyMode.Off -> BackdropMotion.Still
+                    movingSky.mode == MovingSkyMode.Calm -> BackdropMotion.Calm
+                    else -> BackdropMotion.Lively
+                },
+            slow = movingSky.speed == MovingSkySpeed.Slow,
+        )
+    }

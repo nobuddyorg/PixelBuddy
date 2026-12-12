@@ -413,3 +413,7 @@ FavoriteShortcut.label: String
 FavoriteShortcut.position: Int
 BackgroundPicture.phoneWallpaper: Boolean
 IconStyleSetting.iconPack: String?
+Appearance.backdrop: Backdrop
+Backdrop.None
+Backdrop.PirateIsland
+Backdrop.TentacleCartoon

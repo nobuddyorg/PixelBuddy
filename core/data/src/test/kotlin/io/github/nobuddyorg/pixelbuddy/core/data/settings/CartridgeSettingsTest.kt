@@ -37,6 +37,7 @@ class CartridgeSettingsTest {
             darkNights = true,
             dithering = false,
             movingSky = MovingSkySettings(mode = MovingSkyMode.Lively),
+            backdrop = Backdrop.PirateIsland,
             font = AppFont.Phone,
             clockStyle = ClockStyle.Analog,
             symbols = SymbolStyle.Smooth,

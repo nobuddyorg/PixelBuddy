@@ -13,8 +13,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -46,6 +49,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.notifications.NotificationAcces
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Accent
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AppFont
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Backdrop
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.BackgroundPicture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.BackgroundSource
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CalendarSettings
@@ -77,6 +81,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.WidgetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.allowedWith
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.SkyPhase
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetProvider
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropScene
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.ClockFace
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.DitheredSky
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.HomeBackground
@@ -91,6 +96,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.math.roundToInt
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.Backdrop as BackdropView
 
 internal typealias Update = ((Settings) -> Settings) -> Unit
 
@@ -1192,6 +1198,7 @@ internal val wallpaperEntry: SettingsEntry =
                 R.string.background_title,
                 R.string.background_retro,
                 R.string.sky_title,
+                R.string.backdrop_title,
                 R.string.sky_follows_sun,
                 R.string.sky_dark_nights,
                 R.string.sky_steps,
@@ -1282,21 +1289,45 @@ internal fun WallpaperPage(
         checked = appearance.dithering,
         onChange = { on -> update.appearance { it.copy(dithering = on) } },
     )
+    BackdropSection(appearance, update)
 
     SectionHeader(stringResource(R.string.wallpaper_set))
     Row {
-        // The wallpaper exactly as it will look: sky, dithering and scanlines from the theme.
-        DitheredSky(
-            modifier =
-                Modifier
-                    .size(width = 96.dp, height = 200.dp)
-                    .clipRound(PixelShapes.large)
-                    .border(2.dp, PixelBuddyColors.TextMuted, PixelShapes.large),
+        // The wallpaper exactly as it will look: sky, its world, dithering and scanlines from the theme.
+        SkyPreview(
+            appearance.backdrop,
+            Modifier
+                .size(width = 96.dp, height = 200.dp)
+                .clipRound(PixelShapes.large)
+                .border(2.dp, PixelBuddyColors.TextMuted, PixelShapes.large),
         )
         Column(Modifier.padding(start = 16.dp).widthIn(max = 240.dp)) {
             BasicText(stringResource(R.string.wallpaper_explain), style = MutedStyle)
             WallpaperTarget.entries.forEach { target ->
                 TextButton(stringResource(target.label), { onAction(SettingsAction.SetWallpaper(target)) })
+            }
+            // Right under the buttons, where it was tapped: below the sync row it can be off screen.
+            val message =
+                when (status) {
+                    WallpaperStatus.Idle -> null
+                    WallpaperStatus.Working -> R.string.wallpaper_working
+                    WallpaperStatus.Done -> R.string.wallpaper_done
+                    WallpaperStatus.Failed -> R.string.wallpaper_failed
+                    WallpaperStatus.NotAllowed -> R.string.wallpaper_not_allowed
+                }
+            if (message != null) {
+                // Scrolled into view once it shows: on a long page it can be below the button just tapped.
+                val seen = remember { BringIntoViewRequester() }
+                LaunchedEffect(message) { seen.bringIntoView() }
+                BasicText(
+                    stringResource(message),
+                    style = BodyStyle,
+                    modifier =
+                        Modifier
+                            .padding(top = 8.dp)
+                            .bringIntoViewRequester(seen)
+                            .semantics { liveRegion = LiveRegionMode.Polite },
+                )
             }
         }
     }
@@ -1311,22 +1342,52 @@ internal fun WallpaperPage(
     )
     BasicText(stringResource(R.string.wallpaper_sync_summary), style = MutedStyle)
     if (phoneWallpaper) BasicText(stringResource(R.string.wallpaper_sync_phone_wallpaper), style = MutedStyle)
-    val message =
-        when (status) {
-            WallpaperStatus.Idle -> null
-            WallpaperStatus.Working -> R.string.wallpaper_working
-            WallpaperStatus.Done -> R.string.wallpaper_done
-            WallpaperStatus.Failed -> R.string.wallpaper_failed
-            WallpaperStatus.NotAllowed -> R.string.wallpaper_not_allowed
-        }
-    if (message != null) {
-        BasicText(
-            stringResource(message),
-            style = BodyStyle,
-            modifier = Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        )
+}
+
+/**
+ * The retro worlds over the sky (#303): none, or one of them, each shown still over the sky as it is now. They move
+ * as the moving sky does, which the text says; with a picture or the phone's wallpaper on home, they only show with
+ * the sky on the wallpaper.
+ */
+@Composable
+private fun BackdropSection(
+    appearance: Appearance,
+    update: Update,
+) {
+    SectionHeader(stringResource(R.string.backdrop_title))
+    BasicText(stringResource(R.string.backdrop_explain), style = MutedStyle)
+    if (appearance.background.source != BackgroundSource.Sky) {
+        BasicText(stringResource(R.string.backdrop_with_picture), style = MutedStyle)
+    }
+    SwatchRow(
+        options = Backdrop.entries,
+        selected = appearance.backdrop,
+        color = { Color.Transparent },
+        label = { stringResource(it.label) },
+        onSelect = { backdrop -> update.appearance { it.copy(backdrop = backdrop) } },
+        swatch = { backdrop -> SkyPreview(backdrop, Modifier.size(width = 48.dp, height = 104.dp)) },
+    )
+}
+
+/** The sky as the theme has it with [backdrop]'s world still over it, for the previews. */
+@Composable
+private fun SkyPreview(
+    backdrop: Backdrop,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier) {
+        DitheredSky(Modifier.matchParentSize())
+        backdrop.world?.let { world -> BackdropView(BackdropScene(world), Modifier.matchParentSize()) }
     }
 }
+
+private val Backdrop.label: Int
+    get() =
+        when (this) {
+            Backdrop.None -> R.string.backdrop_none
+            Backdrop.PirateIsland -> R.string.backdrop_pirate_island
+            Backdrop.TentacleCartoon -> R.string.backdrop_tentacle_cartoon
+        }
 
 /** The day's skies from night to night, as a preview of what following the sun looks like with these settings. */
 @Composable

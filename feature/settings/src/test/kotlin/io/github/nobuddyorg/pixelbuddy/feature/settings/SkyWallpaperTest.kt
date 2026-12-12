@@ -6,6 +6,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WallpaperSync
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropMotion
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropScene
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropWorld
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,6 +40,23 @@ class SkyWallpaperTest {
         assertTrue(SkyWallpaper.syncIfChanged(app, night, WallpaperTarget.Both))
         assertTrue(SkyWallpaper.syncIfChanged(app, night.copy(scanlines = !night.scanlines), WallpaperTarget.Both))
         assertTrue(SkyWallpaper.syncIfChanged(app, night, WallpaperTarget.Home))
+    }
+
+    @Test
+    fun `a world over the sky sets the wallpaper again, its motion doesn't (#303)`() {
+        val pirate = dusk.copy(backdrop = BackdropScene(BackdropWorld.PirateIsland, BackdropMotion.Lively))
+        assertTrue(SkyWallpaper.syncIfChanged(app, dusk, WallpaperTarget.Lock))
+
+        assertTrue(SkyWallpaper.syncIfChanged(app, pirate, WallpaperTarget.Lock))
+        // The wallpaper is its still picture: how it moves on home changes nothing there.
+        assertFalse(
+            SkyWallpaper.syncIfChanged(
+                app,
+                pirate.copy(backdrop = BackdropScene(BackdropWorld.PirateIsland)),
+                WallpaperTarget.Lock,
+            ),
+        )
+        assertTrue(SkyWallpaper.syncIfChanged(app, pirate.copy(backdrop = null), WallpaperTarget.Lock))
     }
 
     @Test

@@ -108,6 +108,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutlineShape
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.LimitState
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.Backdrop
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.HomeBackground
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSky
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSkyState
@@ -734,20 +735,26 @@ fun HomeScreen(
                 },
     ) {
         HomeBackground(Modifier.fillMaxSize())
+        // Still while something covers the sky: the search (also while a pull shows it), the list of all apps, a
+        // menu, the rename dialog, the pause before an app opens.
+        val skyPaused = view != HomeView.Favorites || pulling || menuRow != null || renaming != null || covered
         PixelBuddyTheme.style.movingSky?.let { theme ->
             // Changes every few minutes at most, so the sky's input stays the same in between.
             val scene = remember(theme, skyHabit) { if (skyHabit != null) theme.copy(habit = skyHabit) else theme }
             MovingSky(
                 scene = scene,
                 modifier = Modifier.fillMaxSize(),
-                // Still while something covers the sky: the search (also while a pull shows it), the list of all
-                // apps, a menu, the rename dialog, the pause before an app opens.
-                paused = view != HomeView.Favorites || pulling || menuRow != null || renaming != null || covered,
+                paused = skyPaused,
                 topInset = barsTop,
                 // The moon stays in the strip above the header, where there is no text.
                 moonBand = layout.headerTop,
                 state = movingSkyState,
             )
+        }
+        // The world over the sky (#303), in front of the moving sky; not over a picture or the phone's wallpaper.
+        val skyStyle = PixelBuddyTheme.style
+        skyStyle.backdrop?.takeIf { skyStyle.background == null }?.let { backdrop ->
+            Backdrop(backdrop, Modifier.fillMaxSize(), paused = skyPaused)
         }
         // The search's backdrop rises behind home in blocks; home fades out while the search fades in, mirrored, both
         // following the pull and then the rise. Read while drawing only, so a pull doesn't recompose home.

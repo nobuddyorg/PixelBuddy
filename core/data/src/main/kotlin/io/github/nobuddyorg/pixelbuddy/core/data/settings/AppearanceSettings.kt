@@ -74,6 +74,11 @@ data class Appearance(
     val font: AppFont = AppFont.Pixel,
     /** A picture of your own instead of the sky on home, as it is or made retro; none until chosen. */
     val background: BackgroundPicture = BackgroundPicture(),
+    /**
+     * A retro world over the sky (#303), moving as the moving sky does; none until chosen. Part of the sky: on home
+     * while it shows the sky, and on the wallpaper.
+     */
+    val backdrop: Backdrop = Backdrop.None,
     /** How home's big clock looks: pixel digits, slim digits in the phone's font, or analog. */
     val clockStyle: ClockStyle = ClockStyle.Pixel,
     /** How home's battery and weather symbols look: whole pixels or smooth. */
@@ -300,6 +305,22 @@ data class HomeLook(
         const val HEADER_TOP_DP: Int = 32
         const val HEADER_BOTTOM_DP: Int = 16
     }
+}
+
+/**
+ * The retro worlds over the sky (#303), each inspired by the levels of a classic game genre, none a copy of a game.
+ * Stored in the settings by name: don't rename. A world a newer version adds reads as [None] here.
+ */
+@Serializable
+enum class Backdrop {
+    /** Only the sky and its gradient, as before. */
+    None,
+
+    /** A bay at night with palms, a tavern, a jetty and a ship (#304). */
+    PirateIsland,
+
+    /** A crooked cartoon land where a tentacle peeks out (#305). */
+    TentacleCartoon,
 }
 
 /** How often a sky that follows the sun changes a day. Stored in the settings: don't rename. */

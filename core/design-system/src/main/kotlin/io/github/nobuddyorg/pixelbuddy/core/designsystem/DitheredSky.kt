@@ -83,7 +83,10 @@ object SkyImage {
     /** One sky pixel in screen pixels, at least 1. */
     fun blockPx(pixelSizePx: Float): Int = max(1, pixelSizePx.roundToInt())
 
-    /** Renders [width] × [height] screen pixels, e.g. a wallpaper at the exact screen size. */
+    /**
+     * Renders [width] × [height] screen pixels, e.g. a wallpaper at the exact screen size, with the still picture of
+     * the [backdrop] world over the sky if there is one (#303).
+     */
     fun render(
         width: Int,
         height: Int,
@@ -91,16 +94,20 @@ object SkyImage {
         colors: List<Color>,
         dithering: Boolean,
         scanlines: Boolean,
+        backdrop: BackdropWorld? = null,
     ): Bitmap {
+        val block = blockPx(PixelSize.value * density)
+        val scanline = if (scanlines) Scanline.toArgb() else null
         val pixels =
             Dither.skyPixels(
                 width = width,
                 height = height,
-                block = blockPx(PixelSize.value * density),
+                block = block,
                 stops = colors.map { it.toArgb() }.toIntArray(),
                 dithered = dithering,
-                scanline = if (scanlines) Scanline.toArgb() else null,
+                scanline = scanline,
             )
+        if (backdrop != null) BackdropImage.paint(pixels, width, height, block, backdrop, colors, dithering, scanline)
         return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
     }
 }

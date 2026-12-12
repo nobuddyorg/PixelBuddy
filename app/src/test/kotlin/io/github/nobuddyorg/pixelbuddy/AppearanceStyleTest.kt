@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.luminance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Accent
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AdvancedLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Backdrop
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.BackgroundPicture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkyMode
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySettings
@@ -19,6 +20,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.WorldSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.GeoPoint
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.MoonPhase
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.SkyPhase
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropMotion
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropScene
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropWorld
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyScene
@@ -27,6 +31,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyTime
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyWeather
 import io.github.nobuddyorg.pixelbuddy.core.weather.Coordinates
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherReport
+import io.github.nobuddyorg.pixelbuddy.feature.settings.world
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
@@ -62,6 +67,41 @@ class AppearanceStyleTest {
         assertEquals(Color(0xFF0B0E24), style.sky.first())
         assertEquals(false, style.dithering)
         assertEquals(1.2f, style.textScale)
+    }
+
+    @Test
+    fun `a world over the sky moves as the moving sky does, while the pixel world is on (#303)`() {
+        val pirate = Appearance(backdrop = Backdrop.PirateIsland)
+        val calm = pirate.copy(movingSky = MovingSkySettings(MovingSkyMode.Calm, MovingSkySpeed.Slow))
+        val lively = pirate.copy(movingSky = MovingSkySettings(MovingSkyMode.Lively))
+
+        assertNull(Appearance().toStyle(worldOn = true).backdrop)
+        assertEquals(BackdropScene(BackdropWorld.PirateIsland), pirate.toStyle(worldOn = true).backdrop)
+        assertEquals(
+            BackdropScene(BackdropWorld.PirateIsland, BackdropMotion.Calm, slow = true),
+            calm.toStyle(worldOn = true).backdrop,
+        )
+        assertEquals(BackdropMotion.Lively, lively.toStyle(worldOn = true).backdrop?.motion)
+        // The pixel world off (or not read yet) holds everything on home still, the world too.
+        assertEquals(BackdropMotion.Still, lively.toStyle(worldOn = false).backdrop?.motion)
+        assertEquals(
+            BackdropWorld.TentacleCartoon,
+            Appearance(backdrop = Backdrop.TentacleCartoon).toStyle().backdrop?.world,
+        )
+    }
+
+    @Test
+    fun `every world has its look in the design system`() {
+        Backdrop.entries.forEach { backdrop ->
+            assertEquals(backdrop == Backdrop.None, backdrop.world == null, "$backdrop")
+        }
+        assertEquals(
+            Backdrop.entries.size - 1,
+            Backdrop.entries
+                .mapNotNull { it.world }
+                .toSet()
+                .size,
+        )
     }
 
     @Test
