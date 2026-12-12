@@ -258,7 +258,7 @@ class BackdropScreenshotTest {
     private companion object {
         /** The tentacle cartoon's square, with the manhole; how tall the tentacle is when it is well out of it. */
         const val TENTACLE_FRONT = 2
-        const val TENTACLE_TALL = 50
+        const val TENTACLE_TALL = 40
 
         /** Enough smoke rings in the air to see them puff. */
         const val SMOKE_RINGS = 4

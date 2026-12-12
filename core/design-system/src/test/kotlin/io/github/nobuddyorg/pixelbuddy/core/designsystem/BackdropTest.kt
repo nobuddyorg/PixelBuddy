@@ -1056,6 +1056,83 @@ class BackdropTest {
     }
 
     @Test
+    fun `the tentacle peeks only now and then, a surprise, and most of the time the town is quiet`() {
+        val art = tentacle()
+        mapOf(BackdropMotion.Calm to CALM_OUT, BackdropMotion.Lively to LIVELY_OUT).forEach { (motion, most) ->
+            val out = (0L until PEEK_STEPS).count { art.tentacle(art.frame(it, motion)) != null }
+            assertTrue(out in 1 until (PEEK_STEPS * most).toInt(), "$motion: out $out of $PEEK_STEPS")
+        }
+    }
+
+    @Test
+    fun `lively, the tentacle peeks boldly out of the alleys too, from behind the pavement`() {
+        val art = tentacle()
+        val peeks = art.peeks(0L until PEEK_STEPS, BackdropMotion.Lively)
+        val alleys = peeks.filter { peek -> peek.all { it.after == TENTACLE_TOWN } }
+        assertTrue(alleys.size > peeks.size / 3, "${alleys.size} of ${peeks.size}")
+        // As tall, as stretched and as squashed as anywhere.
+        val tallest = peeks.flatten().maxOf { it.picture.height }
+        alleys.forEach { peek -> assertTrue(peek.maxOf { it.picture.height } >= tallest * 3 / 4) }
+        // Its foot behind the pavement's top edge, between two houses: no house's wall is in front of it.
+        alleys.flatten().forEach { placed ->
+            val (x, row) = foot(placed)
+            val town = art.layers[TENTACLE_TOWN]
+            assertEquals(0, town.picture[x, row - 2 - town.y], "at $x")
+        }
+    }
+
+    @Test
+    fun `a still tentacle cartoon draws one tentacle picture, calm and lively draw their poses when they first peek`() {
+        val art = tentacle()
+        minutes.forEach { art.frame(it, BackdropMotion.Still) }
+        art.compose(art.frame(0, BackdropMotion.Still))
+        assertEquals(1, art.tentacleDrawn)
+        // Calm, its calm poses, once: a good many, for smooth peeks, but not many more.
+        (0L until PEEK_STEPS).forEach { art.frame(it, BackdropMotion.Calm) }
+        val calm = art.tentacleDrawn
+        assertTrue(calm in MIN_CALM_POSES..MAX_CALM_POSES, "$calm")
+        (0L until PEEK_STEPS).forEach { art.frame(it, BackdropMotion.Calm) }
+        assertEquals(calm, art.tentacleDrawn)
+        (0L until PEEK_STEPS).forEach { art.frame(it, BackdropMotion.Lively) }
+        assertTrue(art.tentacleDrawn in calm + 1..MAX_POSES, "${art.tentacleDrawn}")
+        assertEquals(art.tentacleDrawn, art.tentacleLooks.size)
+    }
+
+    @Test
+    fun `the town lies back behind the list, muted and outlined softly in its own colours, the tentacle the boldest`() {
+        val saturation = { argb: Int ->
+            val high = maxOf(argb shr 16 and 0xFF, argb shr 8 and 0xFF, argb and 0xFF)
+            val low = minOf(argb shr 16 and 0xFF, argb shr 8 and 0xFF, argb and 0xFF)
+            if (high == 0) 0f else (high - low).toFloat() / high
+        }
+        val chroma = { argb: Int ->
+            maxOf(argb shr 16 and 0xFF, argb shr 8 and 0xFF, argb and 0xFF) -
+                minOf(argb shr 16 and 0xFF, argb shr 8 and 0xFF, argb and 0xFF)
+        }
+        skies.forEach { sky ->
+            val art = tentacle(sky)
+            val town = art.layers[TENTACLE_TOWN].picture
+            val houses = town.pixels.filter { it != 0 }
+            val tentacle = art.tentacleLooks.flatMap { look -> look.pixels.filter { it != 0 } }
+            assertTrue(houses.map(saturation).average() < HOUSE_SATURATION, "$sky: ${houses.map(saturation).average()}")
+            val muted = houses.map(chroma).average() / tentacle.map(chroma).average()
+            assertTrue(muted < HOUSE_CHROMA, "$sky: the houses are $muted as colourful as the tentacle")
+            // The houses' outlines, on top of their roofs: in their own colours, none near black.
+            val outlines =
+                (0 until town.width).mapNotNull { x ->
+                    (0 until town.height).firstOrNull { town[x, it] != 0 }?.let { town[x, it] }
+                }
+            assertTrue(outlines.toSet().size >= OUTLINE_COLOURS, "$sky: ${outlines.toSet().size}")
+            outlines.forEach {
+                assertTrue(
+                    Color(it).luminance() > OUTLINE_LUMINANCE,
+                    "$sky: ${Integer.toHexString(it)}",
+                )
+            }
+        }
+    }
+
+    @Test
     fun `still, the tentacle is up out of the manhole in a good pose`() {
         val art = tentacle()
         val still = art.frame(0, BackdropMotion.Still)
@@ -1073,8 +1150,12 @@ class BackdropTest {
     @Test
     fun `the tentacle's foot is always hidden, behind the pavement or in the manhole`() {
         val art = tentacle()
-        BackdropMotion.entries.forEach { motion ->
-            (0L until PEEK_STEPS step FOOT_EVERY).forEach { step ->
+        listOf(
+            BackdropMotion.Still to (0L..0L),
+            BackdropMotion.Calm to (0L until PEEK_STEPS),
+            BackdropMotion.Lively to (0L until PEEK_STEPS),
+        ).forEach { (motion, steps) ->
+            (steps step FOOT_EVERY).forEach { step ->
                 val frame = art.frame(step, motion)
                 val up = art.tentacle(frame) ?: return@forEach
                 val without = BackdropFrame(frame.shifts, frame.pictures.filter { it !== up })
@@ -1314,17 +1395,19 @@ class BackdropTest {
                     val up = art.tentacle(frame)
                     assertTrue(up != null && foot(up).first in 0 until width, "$area")
                     assertTrue(up.picture.height > 3, "$area")
-                    val spots = mutableSetOf<Int>()
+                    val spots = mutableSetOf<Pair<Int, Int>>()
                     for (step in 0L until SIZE_STEPS) {
                         val lively = art.frame(step, BackdropMotion.Lively)
                         lively.pictures.forEach {
                             val row = it.y + firstRow(it.picture)
                             assertTrue(row > height / 2, "$area at $step: a picture reaches row $row")
                         }
-                        art.tentacle(lively)?.let { spots += foot(it).first }
+                        art.tentacle(lively)?.let { spots += foot(it) }
                     }
                     // It comes out at more than one spot, at any size.
-                    assertTrue(spots.max() - spots.min() > 2, "$area: $spots")
+                    // (A spot in the square may lie just in front of an alley's: it is lower.)
+                    val apart = spots.any { (x, y) -> spots.any { abs(it.first - x) > 2 || it.second != y } }
+                    assertTrue(apart, "$area: $spots")
                 }
             }
         }
@@ -1762,7 +1845,7 @@ class BackdropTest {
         const val TENTACLE_FRONT = 2
 
         /** Long enough for the tentacle to peek a good many times, calm and lively. */
-        const val PEEK_STEPS = 8_000L
+        const val PEEK_STEPS = 20_000L
 
         /** How many rows the tentacle's top may move in a step while calm. */
         const val CALM_RISE = 8
@@ -1770,8 +1853,22 @@ class BackdropTest {
         const val SKY_EVERY = 7L
         const val SMOKE_SLACK = 0.5
 
-        /** The tentacle's outline is darker than this; its body brighter. */
-        const val OUTLINE_LUMINANCE = 0.02f
+        /** The tentacle's outline and the houses' are brighter than this: not near black, as the old ink was. */
+        const val OUTLINE_LUMINANCE = 0.014f
+        const val OUTLINE_COLOURS = 4
+
+        /** The houses' mean saturation stays under this, and their colour under this share of the tentacle's. */
+        const val HOUSE_SATURATION = 0.58
+        const val HOUSE_CHROMA = 0.7
+
+        /** The tentacle is out less than this share of the time, calm and lively. */
+        const val CALM_OUT = 0.2
+        const val LIVELY_OUT = 0.4
+
+        /** At most this many tentacle pictures for the calm peeks, and for them all. */
+        const val MIN_CALM_POSES = 60
+        const val MAX_CALM_POSES = 250
+        const val MAX_POSES = 500
 
         /** The mine's lanterns' light; how far its sparks rise at least; every how many steps a size is drawn. */
         const val MINE_LAMP = 0xFFFFCC66
