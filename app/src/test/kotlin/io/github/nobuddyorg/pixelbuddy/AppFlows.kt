@@ -8,6 +8,7 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
 import android.net.Uri
+import android.os.Looper
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
@@ -34,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
@@ -72,6 +74,28 @@ class FlowApp : PixelBuddyApp() {
                     }
                 },
         )
+
+    /**
+     * Robolectric ends each test here, while Android still runs: the app's background work stops first and is waited
+     * for, so none of it runs on into the next test, where Android is torn down. An icon still loading from a style's
+     * prewarm would fail there and fail that test instead.
+     */
+    override fun onTerminate() {
+        val work = container.appScope.coroutineContext.job
+        work.cancel()
+        // Called on the main thread: it keeps running what the work waits for there while waiting.
+        val until = System.currentTimeMillis() + TERMINATE_MILLIS
+        while (!work.isCompleted && System.currentTimeMillis() < until) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(TERMINATE_POLL_MILLIS)
+        }
+        super.onTerminate()
+    }
+
+    private companion object {
+        const val TERMINATE_MILLIS = 10_000L
+        const val TERMINATE_POLL_MILLIS = 5L
+    }
 }
 
 /** Plain synthetic icons: the flows look at what home shows, not at the icons (no brand icons in tests). */
