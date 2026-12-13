@@ -9,7 +9,7 @@ app's median cold start on the same emulator (in seconds), so a slow runner does
 times are noisy: few frames, software rendering), so only a clear regression fails. Every test needs an entry there,
 null to only report it, and every entry a test (#172): a budget under a misspelt or renamed name would never apply.
 The tests named "ManyApps" (#261) run on a home with 300 synthetic apps, those named "World" with a world over the
-sky (#303); their budgets stay null until two CI runs have measured them, like the others were set.
+sky (#303); the ManyApps budgets stay null until two CI runs have measured them, like the others were set.
 
 Usage: scripts/check-frames.py <directory with *-benchmarkData.json> <file from scripts/reference-startup.sh>
 """
