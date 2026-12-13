@@ -440,3 +440,4 @@ PetKind.Penguin
 PetKind.Hamster
 PetKind.Crab
 PetKind.Octopus
+Backdrop.ArabianNights

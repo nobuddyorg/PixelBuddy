@@ -79,6 +79,9 @@ enum class BackdropWorld {
 
     /** Deep space as in a space shooter: layers of stars, a ringed planet, asteroids, a nebula and a passing saucer (#314). */
     Space,
+
+    /** A walled city of the old tales: houses, a palace with onion domes, lanterns and a genie's lamp (#328). */
+    ArabianNights,
 }
 
 /** How much moves in a world (#303): the moving sky's setting (#81) decides it, so one choice rules both. */

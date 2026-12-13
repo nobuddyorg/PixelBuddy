@@ -440,6 +440,71 @@ class BackdropScreenshotTest {
         compose.onRoot().captureRoboImage("Backdrop_space_day.png")
     }
 
+    @Test
+    fun `arabian nights at dusk, still`() {
+        compose.setContent { World(BackdropScene(BackdropWorld.ArabianNights)) }
+        compose.onRoot().captureRoboImage("Backdrop_arabian_nights.png")
+    }
+
+    @Test
+    fun `arabian nights at night, lively, the genie risen from its lamp and the flying carpet over the city`() {
+        val art =
+            BackdropWorlds.art(
+                BackdropWorld.ArabianNights,
+                BackdropArea.of(274, 594),
+                BackdropTones(NightSky, dithering = true),
+            ) as ArabianNights
+        // The genie hovering over its lamp, all of it formed, while the carpet passes over the city on the right.
+        val hovering = art.genieLooks.takeLast(GENIE_HOVERS)
+        val carpets = art.carpetLooks + art.carpetLooksBack
+        val step =
+            (0L until 100_000L).first { step ->
+                val pictures = art.frame(step, BackdropMotion.Lively).pictures
+                pictures.any { it.picture in hovering } &&
+                    pictures.any { it.picture in carpets && it.x in CARPET_FROM..CARPET_TO }
+            }
+        compose.setContent {
+            World(BackdropScene(BackdropWorld.ArabianNights, BackdropMotion.Lively), NightSky, step, scanlines = true)
+        }
+        compose.onRoot().captureRoboImage("Backdrop_arabian_nights_night.png")
+    }
+
+    @Test
+    fun `arabian nights by day, lively, with birds crossing and a puff from the oil lamp`() {
+        val art =
+            BackdropWorlds.art(
+                BackdropWorld.ArabianNights,
+                BackdropArea.of(274, 594),
+                BackdropTones(DaySky, dithering = true),
+            ) as ArabianNights
+        val step =
+            (0L until 100_000L).first { step ->
+                val pictures = art.frame(step, BackdropMotion.Lively).pictures
+                pictures.any { it.picture in art.flockLooks && it.x in FLOCK_FROM..FLOCK_TO } &&
+                    pictures.any { it.picture === art.puffLooks[2] }
+            }
+        compose.setContent { World(BackdropScene(BackdropWorld.ArabianNights, BackdropMotion.Lively), DaySky, step) }
+        compose.onRoot().captureRoboImage("Backdrop_arabian_nights_day.png")
+    }
+
+    @Test
+    fun `arabian nights by day, lively, the genie hovering over its lamp`() {
+        val art =
+            BackdropWorlds.art(
+                BackdropWorld.ArabianNights,
+                BackdropArea.of(274, 594),
+                BackdropTones(DaySky, dithering = true),
+            ) as ArabianNights
+        // By day the genie is smoke and cloth in daylight: his outline and billows must still read over the terrace.
+        val hovering = art.genieLooks.takeLast(GENIE_HOVERS)
+        val step =
+            (0L until 100_000L).first { step ->
+                art.frame(step, BackdropMotion.Lively).pictures.any { it.picture in hovering }
+            }
+        compose.setContent { World(BackdropScene(BackdropWorld.ArabianNights, BackdropMotion.Lively), DaySky, step) }
+        compose.onRoot().captureRoboImage("Backdrop_arabian_nights_day_genie.png")
+    }
+
     private companion object {
         /** How far below the horizon the highway's tail lights are, well up the road, still a pair. */
         const val LIGHTS_FROM = 14
@@ -489,6 +554,13 @@ class BackdropScreenshotTest {
         /** Where space's saucer is well in sight on this screen, left of the planet. */
         const val SAUCER_FROM = 20
         const val SAUCER_TO = 60
+
+        /** Where arabian nights' carpet is in sight over the city right of its genie, its flock over the city. */
+        const val CARPET_FROM = 75
+        const val CARPET_TO = 105
+        const val GENIE_HOVERS = 3
+        const val FLOCK_FROM = 60
+        const val FLOCK_TO = 110
 
         /** Enough wisps of sand in the air in the desert to see them blow, while the worm is out. */
         const val WORM_WISPS = 2
