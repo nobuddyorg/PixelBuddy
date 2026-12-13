@@ -424,6 +424,30 @@ class ComponentsScreenshotTest {
     @Test
     fun `the slime's frames (#323)`() = petFrames(PetLook.Slime, "PixelPet_slime.png")
 
+    @Test
+    fun `the baby dragon's frames (#325)`() = petFrames(PetLook.BabyDragon, "PixelPet_baby_dragon.png")
+
+    @Test
+    fun `the ghost's frames (#325)`() = petFrames(PetLook.Ghost, "PixelPet_ghost.png")
+
+    @Test
+    fun `the owl's frames (#325)`() = petFrames(PetLook.Owl, "PixelPet_owl.png")
+
+    @Test
+    fun `the frog's frames (#325)`() = petFrames(PetLook.Frog, "PixelPet_frog.png")
+
+    @Test
+    fun `the penguin's frames (#325)`() = petFrames(PetLook.Penguin, "PixelPet_penguin.png")
+
+    @Test
+    fun `the hamster's frames (#325)`() = petFrames(PetLook.Hamster, "PixelPet_hamster.png")
+
+    @Test
+    fun `the crab's frames (#325)`() = petFrames(PetLook.Crab, "PixelPet_crab.png")
+
+    @Test
+    fun `the octopus's frames (#325)`() = petFrames(PetLook.Octopus, "PixelPet_octopus.png")
+
     /** Every frame of [look], in Ember and Snow, the two that come closest to a sky: the outline keeps them apart. */
     private fun petFrames(
         look: PetLook,
@@ -470,6 +494,39 @@ class ComponentsScreenshotTest {
     @Test
     @Config(qualifiers = PROPS_SCREEN)
     fun `what a care brings, with the slime (#323)`() = petProps(PetLook.Slime, "PixelPet_slime_props.png")
+
+    @Test
+    @Config(qualifiers = PROPS_SCREEN)
+    fun `what a care brings, with the baby dragon (#325)`() =
+        petProps(PetLook.BabyDragon, "PixelPet_baby_dragon_props.png")
+
+    @Test
+    @Config(qualifiers = PROPS_SCREEN)
+    fun `what a care brings, with the ghost (#325)`() = petProps(PetLook.Ghost, "PixelPet_ghost_props.png")
+
+    @Test
+    @Config(qualifiers = PROPS_SCREEN)
+    fun `what a care brings, with the owl (#325)`() = petProps(PetLook.Owl, "PixelPet_owl_props.png")
+
+    @Test
+    @Config(qualifiers = PROPS_SCREEN)
+    fun `what a care brings, with the frog (#325)`() = petProps(PetLook.Frog, "PixelPet_frog_props.png")
+
+    @Test
+    @Config(qualifiers = PROPS_SCREEN)
+    fun `what a care brings, with the penguin (#325)`() = petProps(PetLook.Penguin, "PixelPet_penguin_props.png")
+
+    @Test
+    @Config(qualifiers = PROPS_SCREEN)
+    fun `what a care brings, with the hamster (#325)`() = petProps(PetLook.Hamster, "PixelPet_hamster_props.png")
+
+    @Test
+    @Config(qualifiers = PROPS_SCREEN)
+    fun `what a care brings, with the crab (#325)`() = petProps(PetLook.Crab, "PixelPet_crab_props.png")
+
+    @Test
+    @Config(qualifiers = PROPS_SCREEN)
+    fun `what a care brings, with the octopus (#325)`() = petProps(PetLook.Octopus, "PixelPet_octopus_props.png")
 
     /** [look] with what each care brings, as its script places it. */
     private fun petProps(

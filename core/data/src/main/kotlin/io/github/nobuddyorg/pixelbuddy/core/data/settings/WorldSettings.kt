@@ -194,8 +194,8 @@ enum class PetScale(
 }
 
 /**
- * What kind of pet it is (#323), each its own little silhouette with the same face and moods: a fixed choice, the
- * critter until another is chosen. Stored by name.
+ * What kind of pet it is (#323, #325), each its own little silhouette with the same face and moods: a fixed choice,
+ * the critter until another is chosen. Stored by name.
  */
 @Serializable
 enum class PetKind {
@@ -204,6 +204,14 @@ enum class PetKind {
     Bunny,
     Robot,
     Slime,
+    BabyDragon,
+    Ghost,
+    Owl,
+    Frog,
+    Penguin,
+    Hamster,
+    Crab,
+    Octopus,
 }
 
 /** The pet's colours, ARGB: its [body] and a lighter [shade] for the belly and the ears. Stored by name. */
