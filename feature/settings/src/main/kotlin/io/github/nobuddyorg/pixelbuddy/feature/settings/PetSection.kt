@@ -35,12 +35,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetKind
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSkin
 import io.github.nobuddyorg.pixelbuddy.core.data.world.FindKind
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetAnimation
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetFrame
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetLook
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetMood
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelFieldFrame
@@ -52,8 +54,8 @@ import kotlinx.coroutines.flow.collectLatest
 
 /**
  * The pixel pet (#94), a section of the pixel world's page, after the moving sky: off until chosen, then its moods as
- * a picture, its colour and its name, and what it does and never does. While the sky can react to the day
- * ([dayOffered]), it says that the pet follows the day too. [change] edits the stored pet.
+ * a picture, its kind (#323), its colour and its name, and what it does and never does. While the sky can react to
+ * the day ([dayOffered]), it says that the pet follows the day too. [change] edits the stored pet.
  */
 @Composable
 internal fun PetSection(
@@ -76,7 +78,20 @@ internal fun PetSection(
             onChange = { on -> change { it.copy(enabled = on) } },
         )
         if (!pet.enabled) return@Column
-        PetMoodPreview(PetColors(pet.skin.body, pet.skin.shade))
+        val colors = PetColors(pet.skin.body, pet.skin.shade)
+        PetMoodPreview(colors, pet.kind.look)
+        // Each kind in the colour chosen, each colour on the kind chosen (#323).
+        BasicText(stringResource(R.string.pet_kind), style = BodyStyle, modifier = Modifier.padding(top = 8.dp))
+        SwatchRow(
+            options = PetKind.entries,
+            selected = pet.kind,
+            color = { Color(pet.skin.body) },
+            label = { stringResource(it.label) },
+            onSelect = { kind -> change { it.copy(kind = kind) } },
+            swatch = { kind ->
+                PixelPet(frame = { PetFrame.Rest }, colors = colors, size = SwatchSize, look = kind.look)
+            },
+        )
         BasicText(stringResource(R.string.pet_colour), style = BodyStyle, modifier = Modifier.padding(top = 8.dp))
         SwatchRow(
             options = PetSkin.entries,
@@ -85,7 +100,12 @@ internal fun PetSection(
             label = { stringResource(it.label) },
             onSelect = { skin -> change { it.copy(skin = skin) } },
             swatch = { skin ->
-                PixelPet(frame = { PetFrame.Rest }, colors = PetColors(skin.body, skin.shade), size = SwatchSize)
+                PixelPet(
+                    frame = { PetFrame.Rest },
+                    colors = PetColors(skin.body, skin.shade),
+                    size = SwatchSize,
+                    look = pet.kind.look,
+                )
             },
         )
         BasicText(stringResource(R.string.pet_name), style = BodyStyle, modifier = Modifier.padding(top = 8.dp))
@@ -154,7 +174,10 @@ internal fun PetSection(
  * font. Only a picture for TalkBack: the toggle's text says what it does.
  */
 @Composable
-private fun PetMoodPreview(colors: PetColors) {
+private fun PetMoodPreview(
+    colors: PetColors,
+    look: PetLook,
+) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -169,7 +192,7 @@ private fun PetMoodPreview(colors: PetColors) {
         ).forEach { (mood, label) ->
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(min = MoodWidth)) {
                 val frame = PetAnimation.rest(mood)
-                PixelPet(frame = { frame }, colors = colors)
+                PixelPet(frame = { frame }, colors = colors, look = look)
                 BasicText(stringResource(label), style = MutedStyle, modifier = Modifier.padding(top = 4.dp))
             }
         }
@@ -217,6 +240,19 @@ private fun PetNameField(
         },
     )
 }
+
+private val PetKind.label: Int
+    get() =
+        when (this) {
+            PetKind.Critter -> R.string.pet_kind_critter
+            PetKind.Pup -> R.string.pet_kind_pup
+            PetKind.Bunny -> R.string.pet_kind_bunny
+            PetKind.Robot -> R.string.pet_kind_robot
+            PetKind.Slime -> R.string.pet_kind_slime
+        }
+
+/** How [this] kind is drawn (#323): the design system's look of the same name. */
+internal val PetKind.look: PetLook get() = PetLook.valueOf(name)
 
 private val PetSkin.label: Int
     get() =
