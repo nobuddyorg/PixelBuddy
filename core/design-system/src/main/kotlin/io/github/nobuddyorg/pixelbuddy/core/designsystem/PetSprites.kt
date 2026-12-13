@@ -123,6 +123,9 @@ enum class PetProp {
     /** The ball as it lands: squashed flat and wide for a moment. */
     BallFlat,
 
+    /** The ball as it carries it in its mouth, so it comes to the mouth of every kind (#323). */
+    BallHeld,
+
     /** A treat: a drumstick as it drops and lies by its side, the meat up and the bone sticking out below. */
     Drumstick,
 
@@ -185,11 +188,13 @@ enum class PetProp {
 /**
  * [prop] with its top left pixel [x] of the pet's pixels right of the picture's left edge and [y] below its top; both
  * may lie outside the picture. Like the picture, it turns around with the pet: right is the way the pet looks.
+ * [onHead], it lies on the critter's head or goes there, so on a kind whose head is lower it is lower too (#323).
  */
 data class PetPropAt(
     val prop: PetProp,
     val x: Int,
     val y: Int,
+    val onHead: Boolean = false,
 )
 
 /**
@@ -226,8 +231,18 @@ object PetSprites {
     private const val EYES = 7
     private val EYE_COLUMNS = listOf(3, 9)
 
-    /** How a kind steps along: on its paws, hopping, or squishing and stretching. */
-    private enum class Gait { Paws, Hops, Squishes }
+    /**
+     * How a kind steps along: on its paws, hopping (up two rows, then down in a crouch), or squishing and stretching;
+     * and how many rows lower than at rest its head is in [PetFrame.Walk] ([walk]) and [PetFrame.WalkStep] ([step]).
+     */
+    private enum class Gait(
+        val walk: Int,
+        val step: Int,
+    ) {
+        Paws(0, 0),
+        Hops(-2, 1),
+        Squishes(1, -1),
+    }
 
     /** [rows] written in from row [y] and column [x]: a space keeps what is there. */
     private class Patch(
@@ -240,8 +255,9 @@ object PetSprites {
      * What makes a kind (#323): its picture at [rest], its face [face] rows lower than the critter's (the bunny's, under
      * its long ears); the rows from row 2 down as it lets its ears down, asleep and tired ([earsDown]); how it steps
      * ([gait]) and, on its paws, which pixels of the bottom row tuck up for the left and the right paw ([paws]); the
-     * colour around its mouth ([muzzle]); and what changes with happy eyes ([wag]) and for a moment while it snacks on a
-     * bolt ([blink]), if anything.
+     * colour around its mouth ([muzzle]); what changes with happy eyes ([wag]) and for a moment while it snacks on a
+     * bolt ([blink]), if anything; and how many rows lower than on the critter what lies on its head sits ([head]), and
+     * the foam over its ears ([foam]).
      */
     private class PetBody(
         val rest: List<String>,
@@ -252,6 +268,8 @@ object PetSprites {
         val muzzle: Char = 'b',
         val wag: Patch? = null,
         val blink: Patch? = null,
+        val head: Int = 0,
+        val foam: Int = head,
     )
 
     /** A small cat-like critter with square ears and a curled tail (#94). */
@@ -281,8 +299,8 @@ object PetSprites {
         )
 
     /**
-     * A pup (#323): a round head with floppy ears hanging at its sides, a light snout around its nose and a short tail
-     * that wags up with happy eyes.
+     * A pup (#323): a round head with floppy ears hanging from its crown at its sides, a light snout around its nose
+     * and a short tail that wags up with happy eyes.
      */
     private val PUP =
         PetBody(
@@ -290,8 +308,8 @@ object PetSprites {
                 listOf(
                     "................",
                     "................",
-                    "..oooooooooo....",
-                    ".obbbbbbbbbbo...",
+                    "....oooooo......",
+                    ".ooobbbbbbooo...",
                     "ossobbbbbbosso..",
                     "ossobbbbbbosso..",
                     "osobbbbbbbboso..",
@@ -306,15 +324,15 @@ object PetSprites {
                     "..obooooooboo...",
                 ),
             // The head a row lower, the ears shorter.
-            earsDown = listOf("................", "..oooooooooo....", ".oobbbbbbbboo..."),
+            earsDown = listOf("................", "....oooooo......", ".ooobbbbbbooo..."),
             muzzle = 's',
             wag = Patch(10, 12, ".o..", "oso.", "obo."),
         )
 
     /**
      * A bunny (#323): two long ears, one bent at its tip, over a round head a row lower than the critter's, a squat
-     * body with big feet and a puff of a tail at its lower back. Tired, its ears droop to its sides; it hops instead of
-     * walking.
+     * body with big feet and a puff of a tail at its lower back. Tired, its ears bend over, the tips hanging at its
+     * sides; it hops instead of walking.
      */
     private val BUNNY =
         PetBody(
@@ -332,20 +350,22 @@ object PetSprites {
                     ".obeebbbbeebo...",
                     ".obbbbbbbbbbo...",
                     "..obbbeebbbo....",
-                    ".obssssssssboo..",
-                    ".obssssssssbsso.",
+                    ".obbssssssbboo..",
+                    ".obbssssssbbsso.",
                     ".obbssssssbbsso.",
                     "..obboooobbooo..",
                 ),
             face = 1,
+            // Bent over, the tips hanging at its sides.
             earsDown =
                 listOf(
                     "................",
-                    "................",
-                    "................",
-                    ".ooo......ooo...",
-                    "obssoooooossbo..",
+                    ".ooooo..ooooo...",
+                    "obbbso..osbbbo..",
+                    "obobso..osbobo..",
+                    ".oobsoooosboo...",
                 ),
+            foam = 2,
             gait = Gait.Hops,
             paws = listOf(Patch(SIZE - 1, 3, "oo"), Patch(SIZE - 1, 9, "oo")),
         )
@@ -370,19 +390,21 @@ object PetSprites {
                     ".obeebbbbeebo...",
                     ".obbbbbbbbbbo...",
                     ".osbbbeebbbso...",
-                    "..obbbbbbbbo....",
-                    "...oooooooo.....",
+                    ".obbbbbbbbbbo...",
+                    "..oooooooooo....",
                     ".oobssssssboo...",
                     "obobsbbbbsbobo..",
                     ".ooboooooobooo..",
                 ),
             earsDown = listOf("................", "......oo........", ".....osso......."),
             blink = Patch(3, 6, "ss"),
+            foam = 1,
         )
 
     /**
-     * A slime (#323): a round blob, wider at the bottom, without ears or paws, with a shine down its side. It squishes
-     * and stretches instead of stepping; tired and asleep it sags a little.
+     * A slime (#323): a round blob, wider at the bottom, without ears or paws, with a gloss and a shine down its side,
+     * its top a row lower than the critter's ears. It squishes and stretches instead of stepping; tired and asleep it
+     * sags a little.
      */
     private val SLIME =
         PetBody(
@@ -392,7 +414,7 @@ object PetSprites {
                     "................",
                     "................",
                     "....oooooo......",
-                    "...osbbbbbo.....",
+                    "...owbbbbbo.....",
                     "..osbbbbbbbo....",
                     ".obbbbbbbbbbo...",
                     ".obwebbbbwebo...",
@@ -405,8 +427,9 @@ object PetSprites {
                     ".osbbbbbbbbbo...",
                     "..oooooooooo....",
                 ),
-            earsDown = listOf("................", "................", "...oooooooo.....", "..osbbbbbbbo...."),
+            earsDown = listOf("................", "................", "...oooooooo.....", "..owbbbbbbbo...."),
             gait = Gait.Squishes,
+            head = 1,
         )
 
     private val BODIES: Map<PetLook, PetBody> =
@@ -603,6 +626,7 @@ object PetSprites {
             PetProp.BallHalf to listOf("..oo..", ".ozzo.", "ommmmo", "ommmmo", ".ozzo.", "..oo.."),
             PetProp.BallThreeQuarters to listOf("..oo..", ".omzo.", "ommzzo", "ozzmmo", ".ozmo.", "..oo.."),
             PetProp.BallFlat to listOf(".oooooo.", "ozzmmzzo", "ozzmmzzo", ".oooooo."),
+            PetProp.BallHeld to listOf("..oo..", ".ommo.", "ozmmzo", "ozmmzo", ".ommo.", "..oo.."),
             PetProp.Drumstick to
                 listOf("..oooo.", ".ommmmo", ".ommmmo", ".ommmmo", "..ommmo", ".ozooo.", "ozzo...", ".oo...."),
             PetProp.DrumstickHeld to listOf(".oooo....", "ommmmooo.", "ommmmzzzo", "ommmmooo.", ".oooo...."),
@@ -682,17 +706,43 @@ object PetSprites {
     fun faceDrop(look: PetLook): Int = BODIES.getValue(look).face
 
     /**
-     * How many rows lower than its script places it [prop] is drawn with [look] (#323): what it eats, drinks and
-     * brushes its teeth with comes to its mouth, also where its face is lower.
+     * How many rows lower than its script places it [at] is drawn with [look] in [frame] (#323): what it eats, drinks,
+     * carries and brushes its teeth with comes to its mouth, also where its face is lower or its head bobs as it hops
+     * or squishes along; the foam and what lies on its head sit on its head, also where that is lower.
      */
     fun propDrop(
         look: PetLook,
-        prop: PetProp,
-    ): Int = if (prop in AT_MOUTH) faceDrop(look) else 0
+        frame: PetFrame,
+        at: PetPropAt,
+    ): Int {
+        val body = BODIES.getValue(look)
+        val bob =
+            when (frame) {
+                PetFrame.Walk -> body.gait.walk
+                PetFrame.WalkStep -> body.gait.step
+                else -> 0
+            }
+        return when {
+            at.prop in AT_MOUTH -> body.face + bob
+            at.prop in FOAM -> body.foam
+            at.onHead -> body.head
+            else -> 0
+        }
+    }
 
     /** What a care brings to its mouth. */
     private val AT_MOUTH =
-        setOf(PetProp.DrumstickHeld, PetProp.DrumstickBitten, PetProp.Toothbrush, PetProp.Froth, PetProp.Glass)
+        setOf(
+            PetProp.DrumstickHeld,
+            PetProp.DrumstickBitten,
+            PetProp.BallHeld,
+            PetProp.Toothbrush,
+            PetProp.Froth,
+            PetProp.Glass,
+        )
+
+    /** The foam over its ears. */
+    private val FOAM = setOf(PetProp.Foam, PetProp.FoamOther, PetProp.FoamLittle)
 
     /** The heart a hello shows in the bubble above the pet, `X` for a pixel. */
     val HEART: List<String> =

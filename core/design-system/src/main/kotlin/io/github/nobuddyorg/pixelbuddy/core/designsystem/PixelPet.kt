@@ -51,7 +51,7 @@ fun Density.petPixel(size: Dp = PetSize): Int = max(1, (size.toPx() / PetSprites
  * and high. [frame] is read while drawing only, in a layer of its own: a new frame redraws these few pixels and
  * recomposes nothing. So is [mirrored]: then it faces left, turned about the middle of the critter, so it stays where
  * it stands and only its tail swaps sides. [props] are the things a care brings, a ball or a brush, drawn over it
- * where each is (what comes to its mouth lower on a kind whose face is lower, [PetSprites.propDrop]); they turn
+ * where each is (at its mouth and on its head wherever those are on its kind, [PetSprites.propDrop]); they turn
  * around with it and may lie outside its picture, which takes no room for them. Only a picture: TalkBack learns what
  * it is from the caller.
  */
@@ -84,7 +84,7 @@ fun PixelPet(
                             drawRect(run.color, Offset(run.x * pixel, run.y * pixel), Size(run.length * pixel, pixel))
                         }
                         props().forEach { at ->
-                            val y = at.y + PetSprites.propDrop(look, at.prop)
+                            val y = at.y + PetSprites.propDrop(look, shown, at)
                             propRuns.getOrPut(at.prop) { petRuns(PetSprites.rows(at.prop), colors) }.forEach { run ->
                                 drawRect(
                                     run.color,

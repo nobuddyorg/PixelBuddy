@@ -379,7 +379,8 @@ class PetAnimationTest {
 
     private val balls = setOf(PetProp.Ball, PetProp.BallQuarter, PetProp.BallHalf, PetProp.BallThreeQuarters)
 
-    private fun PetStep.ball() = props.singleOrNull { it.prop in balls || it.prop == PetProp.BallFlat }
+    private fun PetStep.ball() =
+        props.singleOrNull { it.prop in balls || it.prop == PetProp.BallFlat || it.prop == PetProp.BallHeld }
 
     @Test
     fun `fed a drumstick drops by its side - it takes it to its mouth, bites and chews, twice, down to the bone`() {
@@ -468,6 +469,8 @@ class PetAnimationTest {
         assertTrue(strokes.all { it.size >= 4 && it == it.sorted() && it.toSet().size == it.size }, "$strokes")
         assertTrue(brushing.all { it.frame == PetFrame.Purr || it.frame == PetFrame.Happy })
         assertTrue(brushing.none { it.heart })
+        // On its head, wherever that is on its kind (#323).
+        assertTrue(brushing.all { it.props.single().onHead })
         // Brushed, it twinkles, with its heart; the last picture is only happy.
         val after = script.drop(brushing.size)
         assertTrue(after.all { it.heart })
@@ -507,6 +510,14 @@ class PetAnimationTest {
         val back = moves.drop(PetAnimation.DASH)
         assertTrue(back.all { it.move == -1 && it.millis == PetAnimation.TROT_MILLIS })
         assertEquals(1, back.map { it.ball() }.toSet().size)
+        // Held in its mouth, so it is at the mouth of every kind (#323), and nowhere else.
+        assertEquals(PetProp.BallHeld, back.first().ball()!!.prop)
+        assertTrue(
+            script.filter { it.has(PetProp.BallHeld) }.all {
+                it.frame in
+                    setOf(PetFrame.Walk, PetFrame.WalkStep, PetFrame.Look)
+            },
+        )
         assertTrue(back.first().ball()!!.x in 0 until PetSprites.SIZE)
         // It drops it by its side, facing the way it ran, hops, and kicks it away with a paw up.
         val home = script.takeLastWhile { it.move == 0 }
@@ -571,6 +582,8 @@ class PetAnimationTest {
         assertTrue(landings.size >= 6, "$landings")
         assertTrue(landings.all { script[it].frame == PetFrame.Purr })
         assertTrue(script.count { it.frame == PetFrame.LookAbove } > landings.size)
+        // On its head all along, wherever that is on its kind (#323), until it is gone.
+        assertTrue(script.mapNotNull { it.ball() }.all { it.onHead })
         // Lively, it hops and flicks it up again, twice, and jumps as it heads it away.
         assertEquals(3, script.count { it.frame == PetFrame.Hop })
         val calm = PetAnimation.care(PetCare.Play, PetMood.Resting, motion = true, from = 0, reach = 40)
