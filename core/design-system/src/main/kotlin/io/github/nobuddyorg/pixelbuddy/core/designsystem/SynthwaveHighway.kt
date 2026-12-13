@@ -18,8 +18,8 @@ import kotlin.math.sqrt
  * it; the road is a darker band with glowing edges and dashes down its middle, to the same point. Low behind the
  * horizon a hazy ridge of mountains and a darker, nearer one with a thin glowing rim, both low in the middle where the
  * road meets the sky; between them a big half sun, setting behind the near ridge, warm yellow at its top and magenta
- * at its foot, its lower half cut by gaps that widen downwards; the far ridge's haze lies behind it, so however that
- * ridge drifts it never hides the sun. A few palms line the road on either side, just off its edge, receding to the
+ * at its foot, its lower half cut by gaps that widen downwards; the far ridge's haze lies behind it, so that ridge
+ * never hides the sun. A few palms line the road on either side, just off its edge, receding to the
  * vanishing point, smaller and hazier the further off they are: dark silhouettes, each a curved trunk and a full
  * crown of feathered fronds. The
  * grid fades into the haze at the horizon and into the plain dark ground of the quiet bottom. The hour sets the light:
@@ -28,8 +28,9 @@ import kotlin.math.sqrt
  *
  * - Still: one picture.
  * - Calm: the grid's rows and the road's dashes run slowly towards you, round and round without a seam.
- * - Lively: now and then a car's pair of tail lights passes along the road and recedes into the distance; the far
- *   ridge drifts, behind the sun. The sun, the near ridge, the ground and the palms stay put.
+ * - Lively: now and then a car's pair of tail lights passes along the road and recedes into the distance, and now
+ *   and then an oncoming car's headlights come up the left lane out of the distance. The sun, the ridges, the ground
+ *   and the palms stay put.
  *
  * Every picture is drawn once at construction; a frame only places them.
  */
@@ -148,6 +149,10 @@ internal class SynthwaveHighway(
     /** A car's tail lights, bright and dim: their own light, by day and by night. */
     private val tailLight = SkySprites.textSafe(Color(TAIL_LIGHT)).toArgb()
     private val tailDim = SkySprites.textSafe(Color(TAIL_DIM)).toArgb()
+
+    /** An oncoming car's headlights, bright and dim. */
+    private val headLight = SkySprites.textSafe(Color(HEAD_LIGHT)).toArgb()
+    private val headDim = SkySprites.textSafe(Color(HEAD_DIM)).toArgb()
 
     // ---- Noise ----
 
@@ -457,7 +462,7 @@ internal class SynthwaveHighway(
         val (palmTop, palm) = palmLand.cropped()
         layers =
             listOf(
-                BackdropLayer(farTop, far, FAR_DRIFT),
+                BackdropLayer(farTop, far),
                 BackdropLayer(nearTop, near),
                 BackdropLayer(palmTop, palm),
             )
@@ -595,6 +600,14 @@ internal class SynthwaveHighway(
             Picture(1, 1).also { it.pixels.fill(tailDim) },
         )
 
+    /** A headlight near (two pixels wide), further off, and far off or just about gone (dim). */
+    val headLooks: List<Picture> =
+        listOf(
+            Picture(2, 1).also { it.pixels.fill(headLight) },
+            Picture(1, 1).also { it.pixels.fill(headLight) },
+            Picture(1, 1).also { it.pixels.fill(headDim) },
+        )
+
     /** How far below the horizon a car comes into sight. */
     private val carFrom = span * CAR_FROM
 
@@ -604,14 +617,17 @@ internal class SynthwaveHighway(
     ): List<PlacedPicture> =
         buildList {
             val calm = motion != BackdropMotion.Still
-            // The glow behind the far ridge, the disc over it: however the ridge drifts, it never hides the sun.
+            // The glow behind the far ridge, the disc over it: the ridge never hides the sun.
             sunGlowLooks.firstOrNull()?.let {
                 add(PlacedPicture(it, sunAt.first, sunAt.second, BackdropLayer.BEFORE_ALL))
             }
             sunLooks.firstOrNull()?.let { add(PlacedPicture(it, sunAt.first, sunAt.second, FAR_LAYER)) }
             val look = if (calm) ((step / LOOK_STEPS) % LOOKS).toInt() else 0
             add(PlacedPicture(groundLooks[look], 0, horizon, NEAR_LAYER))
-            if (motion == BackdropMotion.Lively && !tiny) tailLights(step)
+            if (motion == BackdropMotion.Lively && !tiny) {
+                tailLights(step)
+                headlights(step)
+            }
         }
 
     /**
@@ -624,17 +640,42 @@ internal class SynthwaveHighway(
         if (t < 0) return
         val d = carFrom / (1 + t * CAR_SPEED)
         if (d < CAR_GONE) return
+        lights(d, t < CAR_FADE || d < CAR_DIM, 1, lightLooks)
+    }
+
+    /** How many steps an oncoming car is in sight: as long as one going away. */
+    private val oncomingSteps = ((carFrom / CAR_GONE - 1) / CAR_SPEED).toLong()
+
+    /**
+     * Now and then a car comes the other way in the left lane: its headlights come into sight far off as one dim
+     * light, part and speed up as it nears, and are gone about where a car going away comes into sight.
+     */
+    private fun MutableList<PlacedPicture>.headlights(step: Long) {
+        val cycle = step / ONCOMING_PERIOD
+        val t = step % ONCOMING_PERIOD - hash(ONCOMING_DELAY, cycle, ONCOMING_SEED)
+        if (t !in 0..oncomingSteps) return
+        val left = oncomingSteps - t
+        val d = carFrom / (1 + left * CAR_SPEED)
+        lights(d, left < CAR_FADE || d < CAR_DIM, -1, headLooks)
+    }
+
+    /** A car's pair of lights [d] rows below the horizon in the lane on [side] (1 right, -1 left), as [looks]. */
+    private fun MutableList<PlacedPicture>.lights(
+        d: Float,
+        dim: Boolean,
+        side: Int,
+        looks: List<Picture>,
+    ) {
         val y = horizon + d.roundToInt()
-        val middle = vanish + out(ROAD_SLOPE * LANE, d)
+        val middle = vanish + side * out(ROAD_SLOPE * LANE, d)
         val half = out(ROAD_SLOPE * CAR_WIDE / 2, d)
-        val dim = t < CAR_FADE || d < CAR_DIM
         if (half < 1) {
-            add(PlacedPicture(lightLooks[if (dim) DIM else SMALL], middle, y, NEAR_LAYER))
+            add(PlacedPicture(looks[if (dim) DIM else SMALL], middle, y, NEAR_LAYER))
             return
         }
         val big = !dim && d >= CAR_BIG
         val look =
-            lightLooks[
+            looks[
                 if (dim) {
                     DIM
                 } else if (big) {
@@ -731,13 +772,12 @@ internal class SynthwaveHighway(
         const val DASH_WIDE = 0.018f
         const val MIN_DASH_GAP = 1.2f
 
-        /** The ridges: how tall, how low in the middle, their valleys' floor, their cells, seeds and drift. */
+        /** The ridges: how tall, how low in the middle, their valleys' floor, their cells and seeds. */
         const val FAR_TALL = 0.24f
         const val FAR_LOW = 0.18f
         const val FAR_FLOOR = 0.25f
         const val FAR_CELL = 34
         const val FAR_SEED = 131L
-        const val FAR_DRIFT = 32
         const val NEAR_TALL = 0.14f
         const val NEAR_LOW = 0.12f
         const val NEAR_FLOOR = 0.2f
@@ -831,6 +871,13 @@ internal class SynthwaveHighway(
         const val CAR_WIDE = 0.55f
         const val TAIL_LIGHT = 0xFFFF2E44L
         const val TAIL_DIM = 0xFFA02838L
+
+        /** The oncoming car: how often, its own seed, its headlights' looks. */
+        const val ONCOMING_PERIOD = 760L
+        const val ONCOMING_DELAY = 300
+        const val ONCOMING_SEED = 53L
+        const val HEAD_LIGHT = 0xFFFFF0C8L
+        const val HEAD_DIM = 0xFFA89C7CL
         const val BIG = 0
         const val SMALL = 1
         const val DIM = 2

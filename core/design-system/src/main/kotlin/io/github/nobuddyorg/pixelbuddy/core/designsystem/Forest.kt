@@ -23,9 +23,8 @@ import kotlin.math.sqrt
  * stone and an old stone arch with a lantern hanging in it and a rune on its keystone. On a dark night a big moon
  * stands behind the trees and catches their edges; by day the sun's rays slant down through the far wood and the firs.
  * Calm, fireflies drift and glow at dusk and at night, the moon's halo breathes and by day motes of dust float down
- * the rays; lively, leaves come loose from the canopy and tumble down, and the far wood and the firs drift, the far
- * wood slower. The sun's rays and their motes stay where they are while the trees drift through them, and the big
- * trees keep still, so their crowns never cross the moon.
+ * the rays; lively, leaves come loose from the canopy and tumble down. The trees stand still, so the sun's rays
+ * keep their place on them and the big trees' crowns never cross the moon.
  * Our own drawing: no game's or film's forest, characters or art.
  */
 internal class Forest(
@@ -524,7 +523,7 @@ internal class Forest(
 
     /**
      * The far wood: a hazy line of round treetops and a few firs, a deeper row of treetops lower down, then one colour
-     * down to the ground. No dithering, and every shape comes round the width, so it drifts without a seam.
+     * down to the ground. No dithering, and every shape comes round the width without a seam.
      */
     private fun farWood(): Picture {
         val out = Picture(width, height)
@@ -582,26 +581,11 @@ internal class Forest(
         }
     }
 
-    /** The sunbeams last made, and how far the far wood and the firs had drifted for them. */
-    private class Beams(
-        val far: Int,
-        val firs: Int,
-        val picture: Picture,
-    )
-
-    private var beams: Beams? = null
-
     /**
-     * The sun's rays over the far wood and the firs as they stand, the far wood drifted by [far] and the firs by
-     * [firs]: only the pixels the light brightens, from [rayTop] down, drawn over the firs. The rays themselves stay
-     * put while the trees drift through them, so they never break into pieces; made again only when a row has moved.
+     * The sun's rays over the far wood and the firs: only the pixels the light brightens, from [rayTop] down, drawn
+     * over the firs. The trees stand still, so they are made once, the first time a frame shows them.
      */
-    @Synchronized
-    private fun sunbeams(
-        far: Int,
-        firs: Int,
-    ): Picture {
-        beams?.let { if (it.far == far && it.firs == firs) return it.picture }
+    private val sunbeams: Picture by lazy {
         val rows = rayBottom - rayTop
         val farWood = layers[FAR_LAYER]
         val firRow = layers[MID_LAYER]
@@ -609,16 +593,14 @@ internal class Forest(
             Picture(width, rows).also { out ->
                 for (y in 0 until rows) {
                     for (x in 0 until width) {
-                        val fir = firRow.picture[(x - firs).mod(width), rayTop + y - firRow.y]
-                        out[x, y] = if (fir != 0) fir else farWood.picture[(x - far).mod(width), rayTop + y - farWood.y]
+                        val fir = firRow.picture[x, rayTop + y - firRow.y]
+                        out[x, y] = if (fir != 0) fir else farWood.picture[x, rayTop + y - farWood.y]
                     }
                 }
             }
         val lit = Picture(width, rows, under.pixels.copyOf()).also { shine(it) }
         val brightened = IntArray(lit.pixels.size) { if (lit.pixels[it] != under.pixels[it]) lit.pixels[it] else 0 }
-        val picture = Picture(width, rows, brightened)
-        beams = Beams(far, firs, picture)
-        return picture
+        Picture(width, rows, brightened)
     }
 
     /** Whether [x], [y] lies in one of the sun's [rays], from their top down to the big trees' ground. */
@@ -647,7 +629,7 @@ internal class Forest(
 
     /**
      * A row of big trees nearer: thick trunks up to wide crowns that hang a vine or two, bushes between them, on their
-     * own ground; one of the gaps between them in front of the moon. It doesn't drift, so the gap stays there.
+     * own ground; one of the gaps between them in front of the moon.
      */
     private fun bigTrees(): Picture {
         val out = Picture(width, height)
@@ -988,9 +970,8 @@ internal class Forest(
         val (nearTop, near) = front().keptLow().cropped()
         layers =
             listOf(
-                BackdropLayer(farTop, far, FAR_DRIFT),
-                BackdropLayer(midTop, mid, MID_DRIFT),
-                // The big trees keep still: their crowns stand clear of the moon, and would cross it drifting.
+                BackdropLayer(farTop, far),
+                BackdropLayer(midTop, mid),
                 BackdropLayer(nearMidTop, nearMid),
                 BackdropLayer(nearTop, near),
             )
@@ -1090,23 +1071,12 @@ internal class Forest(
                 add(PlacedPicture(look, moonX - look.width / 2, moonY - look.height / 2, BackdropLayer.BEFORE_ALL))
             }
             if (rays.isNotEmpty()) {
-                val beams = sunbeams(drifted(FAR_LAYER, step, lively), drifted(MID_LAYER, step, lively))
-                add(PlacedPicture(beams, 0, rayTop, MID_LAYER))
+                add(PlacedPicture(sunbeams, 0, rayTop, MID_LAYER))
             }
             if (calm) motes(step)
             if (lively && !tiny) leaves(step)
             if (calm && tones.night) fireflies(step)
         }
-
-    /** How far the layer at [index] has drifted to the right at [step], as [frame] drifts it while [lively]. */
-    private fun drifted(
-        index: Int,
-        step: Long,
-        lively: Boolean,
-    ): Int {
-        val drift = layers[index].drift
-        return if (!lively || drift <= 0) 0 else (width - (step / drift % width).toInt()) % width
-    }
 
     /** How bright the moon's halo is at [step]: up and down again slowly, a look at a time. */
     private fun breath(step: Long): Int {
@@ -1114,7 +1084,7 @@ internal class Forest(
         return (wave * (HALOS - 1)).roundToInt()
     }
 
-    /** By day a few motes of dust float slowly down each ray, glinting now and then, staying in it as trees drift. */
+    /** By day a few motes of dust float slowly down each ray, glinting now and then. */
     private fun MutableList<PlacedPicture>.motes(step: Long) {
         val rows = rayBottom - rayTop
         rays.forEachIndexed { i, ray ->
@@ -1256,7 +1226,6 @@ internal class Forest(
         const val DEEP_GAP = 10
         const val DEEP_MIN = 4
         const val DEEP_SPREAD = 4
-        const val FAR_DRIFT = 32
 
         /** Firs are this wide for their height, their trunk this share of it. */
         const val FIR_WIDTH = 0.2f
@@ -1286,7 +1255,6 @@ internal class Forest(
         const val MID_TOP = 0.2f
         const val MID_SPREAD = 22
         const val MID_SEED = 20L
-        const val MID_DRIFT = 16
         const val TINY_MID_GAP = 5
 
         const val NEAR_MID_UP = 2

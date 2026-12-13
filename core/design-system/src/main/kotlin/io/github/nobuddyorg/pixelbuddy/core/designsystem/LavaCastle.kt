@@ -23,8 +23,8 @@ import kotlin.math.sqrt
  *
  * - Still: one picture.
  * - Calm: the lava's glow pulses slowly; embers rise from the lake on the heat, sway and fade.
- * - Lively: more embers; the two ranges of peaks drift, the far one slower; now and then a dragon crosses far off, a
- *   small silhouette flapping its wings, behind the near peaks and the castle.
+ * - Lively: more embers; now and then a dragon crosses far off, a small silhouette flapping its wings, behind the
+ *   near peaks and the castle. The peaks stand still.
  *
  * Every picture is drawn once at construction; a frame only places them. Our own drawing: no game's castle, dragon,
  * characters or art.
@@ -224,7 +224,7 @@ internal class LavaCastle(
      * A range of peaks round the whole width, standing on [base] and [most] rows high at most: jagged summits of
      * uneven heights, each flank its own steepness, shoulders and spurs on them; lit from the left, so a shadow runs
      * down from each summit to the right. Its valleys keep [floorShare] of its height. Its foot is warm with the
-     * lake's glow, in ragged steps: no dithering, so it comes round the width without a seam as it drifts.
+     * lake's glow, in ragged steps: no dithering, so it comes round the width without a seam.
      */
     private fun range(
         base: Int,
@@ -608,8 +608,8 @@ internal class LavaCastle(
         val (frontTop, front) = rocksInFront.cropped()
         layers =
             listOf(
-                BackdropLayer(farTop, far, FAR_DRIFT),
-                BackdropLayer(nearTop, near, NEAR_DRIFT),
+                BackdropLayer(farTop, far),
+                BackdropLayer(nearTop, near),
                 BackdropLayer(cragTop, crag),
                 BackdropLayer(frontTop, front),
             )
@@ -812,7 +812,7 @@ internal class LavaCastle(
 
         const val WINDOW_LIGHT = 0xFFFFE27AL
 
-        /** The ranges: how tall, their cells, the share of their height their valleys keep, their seeds and drift. */
+        /** The ranges: how tall, their cells, the share of their height their valleys keep, and their seeds. */
         const val FAR_TALL = 0.5f
         const val NEAR_TALL = 0.28f
         const val FAR_CELL = 40
@@ -821,8 +821,6 @@ internal class LavaCastle(
         const val NEAR_FLOOR = 0.25f
         const val FAR_SEED = 31L
         const val NEAR_SEED = 47L
-        const val FAR_DRIFT = 24
-        const val NEAR_DRIFT = 12
         const val RANGE_BIG = 0.62f
         const val RANGE_MID = 0.26f
         const val RANGE_SMALL = 0.12f

@@ -17,8 +17,8 @@ import kotlin.math.sqrt
  * with a water tank and an antenna on its roof, a fire escape down its face and a top-floor office window whose
  * venetian blinds stripe its warm light, someone's shadow on them; our own roof's plain parapet runs along the bottom.
  * Calm, a thin rain falls and the street lamp flickers now and then; lively, lightning flashes far off over the
- * skyline, smoke curls from a chimney across the street, now and then a car's headlights sweep along the street and
- * the skyline drifts. Our own drawing: no game's or film's characters, places or art.
+ * skyline, smoke curls from a chimney across the street and now and then a car's headlights sweep along the street.
+ * The skyline stands still. Our own drawing: no game's or film's characters, places or art.
  */
 internal class NoirCity(
     area: BackdropArea,
@@ -365,7 +365,7 @@ internal class NoirCity(
         farY = farTop
         layers =
             listOf(
-                BackdropLayer(farTop, far, FAR_DRIFT),
+                BackdropLayer(farTop, far),
                 BackdropLayer(streetTop, streetPicture),
                 BackdropLayer(frontTop, front),
             )
@@ -403,8 +403,8 @@ internal class NoirCity(
 
     /**
      * Towers far away, side by side in two hazy rows, some stepped back near the top, some with a spire or a mast;
-     * at night a few of their tiny windows are lit. They come round the width without a seam, as they drift while
-     * lively, so nothing in them is dithered.
+     * at night a few of their tiny windows are lit. They come round the width without a seam, so nothing in them
+     * is dithered.
      */
     private fun farSkyline(clouds: Picture): Picture {
         val out = Picture(width, height, clouds.pixels.copyOf())
@@ -1068,9 +1068,7 @@ internal class NoirCity(
         val cycle = step / STRIKE_PERIOD
         val at = (step % STRIKE_PERIOD).toInt() - hash(STRIKE_PERIOD.toInt() - STRIKE.length, cycle)
         if (at !in STRIKE.indices || STRIKE[at] == '.') return
-        val shift = (width - (step / FAR_DRIFT % width).toInt()) % width
-        add(PlacedPicture(flashed, shift, farY, FAR_LAYER))
-        if (shift != 0) add(PlacedPicture(flashed, shift - width, farY, FAR_LAYER))
+        add(PlacedPicture(flashed, 0, farY, FAR_LAYER))
         if (STRIKE[at] == 'B' && tones.dark) {
             val x = boltXs[hash(boltXs.size, cycle, 1)]
             add(PlacedPicture(bolts[hash(BOLTS, cycle, 2)], x, boltTop, FAR_LAYER))
@@ -1176,7 +1174,6 @@ internal class NoirCity(
         const val MAST = 4
         const val FAR_FLOOR = 3
         const val FAR_LIT = 18
-        const val FAR_DRIFT = 24
         const val CLOUD_AT = 0.8f
         const val CLOUD_LUMP = 0.25f
 

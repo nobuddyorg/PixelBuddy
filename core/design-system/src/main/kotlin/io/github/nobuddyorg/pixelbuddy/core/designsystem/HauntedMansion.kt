@@ -1,6 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.core.designsystem
 
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropTones.Companion.FAR
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropTones.Companion.MIDDLE
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropTones.Companion.NEAR
 import kotlin.math.PI
 import kotlin.math.abs
@@ -17,8 +18,9 @@ import kotlin.math.sin
  * behind a crooked iron fence with an open gate where the path comes down. On a dark night an unseen moon catches the
  * roofs' edges, the hill's rim, the stones and the fence. Calm, thin wisps of mist drift over the slope and the candle
  * flickers; lively, bats flit over the roofs at dusk and at night, now and then lightning lights up the mansion and the
- * hill, a little ghost drifts by trailing its wispy tail, and the far hills drift. Our own drawing: the mansion, the
- * ghost and all the rest are no game's or film's.
+ * hill and a little ghost drifts by trailing its wispy tail; by day now and then a few crows fly across far off,
+ * behind the hill. The hills stand still. Our own drawing: the mansion, the ghost and all the rest are no game's or
+ * film's.
  */
 internal class HauntedMansion(
     area: BackdropArea,
@@ -89,6 +91,7 @@ internal class HauntedMansion(
     private val ghostShade = tones.lamp(0xFF9CA4D0, 0xFF9498B0)
     private val bat = tones.scenery(0xFF121016)
     private val batEdge = moonlit(0xFF2A2630, 0xFF4C5272)
+    private val crow = tones.scenery(0xFF141218, MIDDLE)
 
     /** A lightning bolt: pale, cold and no brighter than text allows. */
     private val boltLight = tones.lamp(0xFFD8E0FF, 0xFFC8CCE4)
@@ -350,7 +353,7 @@ internal class HauntedMansion(
         farY = farTop
         layers =
             listOf(
-                BackdropLayer(farTop, far, FAR_DRIFT),
+                BackdropLayer(farTop, far),
                 BackdropLayer(hillTop, hill),
                 BackdropLayer(frontTop, front),
             )
@@ -358,7 +361,7 @@ internal class HauntedMansion(
 
     /**
      * Hazy hills far off, lit along their tops, with a dead forest on them: little bare trees here and there. No
-     * dithering, and every shape comes round the width, so they drift without a seam.
+     * dithering, and every shape comes round the width without a seam.
      */
     private fun farHills(): Picture {
         val out = Picture(width, height)
@@ -796,6 +799,9 @@ internal class HauntedMansion(
     /** A bat in three looks as it flaps: wings up, out and down; lit along their tops by the moon. */
     val batLooks: List<Picture> = BAT_LOOKS.map { picture(mapOf('b' to bat, 'l' to batEdge), *it.toTypedArray()) }
 
+    /** A crow far off in three looks as it flaps: wings up, out and down; a plain dark shape. */
+    val crowLooks: List<Picture> = CROW_LOOKS.map { picture(mapOf('b' to crow), *it.toTypedArray()) }
+
     /** The ghost going right, leaning into its way, its wispy tail waving behind in three looks; going left mirrored. */
     private val ghostsRight: List<Picture> =
         GHOST_TAILS.map { tail ->
@@ -830,6 +836,7 @@ internal class HauntedMansion(
                 add(PlacedPicture(wisp.picture, x.toInt(), wisp.y, HILL))
             }
             if (lively && tones.night && !tiny) bats(step)
+            if (lively && !tones.night && !tiny) crows(step)
         }
 
     /** Now and then lightning: the mansion and the hill light up, twice, and a bolt comes down behind on a dark night. */
@@ -838,10 +845,7 @@ internal class HauntedMansion(
         val at = (step % STRIKE_PERIOD).toInt() - hash(STRIKE_PERIOD.toInt() - STRIKE.length, cycle)
         if (at !in STRIKE.indices || STRIKE[at] == '.') return
         val lit = flashes[if (STRIKE[at] == '1') 0 else 1]
-        val shift = (width - (step / FAR_DRIFT % width).toInt()) % width
-        val (top, far) = lit[FAR_LAYER]
-        add(PlacedPicture(far, shift, top, FAR_LAYER))
-        if (shift != 0) add(PlacedPicture(far, shift - width, top, FAR_LAYER))
+        lit[FAR_LAYER].let { (top, far) -> add(PlacedPicture(far, 0, top, FAR_LAYER)) }
         if (STRIKE[at] == 'B' && tones.dark && boltXs.isNotEmpty()) {
             add(PlacedPicture(bolts[hash(BOLTS, cycle, 1)], boltXs[hash(boltXs.size, cycle, 2)], boltTop, FAR_LAYER))
         }
@@ -855,6 +859,12 @@ internal class HauntedMansion(
         max(
             BAT_PERIOD,
             (width + BAT_MARGIN * 2 + BAT_FLOCK.maxOf { it[0] }) * BAT_SPEED * 2L / BAT_FLOCK.minOf { it[1] },
+        )
+
+    private val crowPeriod =
+        max(
+            CROW_PERIOD,
+            (width + CROW_MARGIN * 2 + CROW_FLOCK.maxOf { it.first }) * CROW_SLOW.toLong(),
         )
 
     /** The ghost's row: floating over the slope above the graveyard. */
@@ -901,6 +911,27 @@ internal class HauntedMansion(
             val y = level + rising.roundToInt() + jitter
             val wings = BAT_FLAPS[((step + i * BAT_PHASE) / flap % BAT_FLAPS.size).toInt()]
             add(PlacedPicture(batLooks[wings], x, y, FRONT))
+        }
+    }
+
+    /**
+     * By day, now and then a few crows fly across far off, one way or the other, flapping, rising and falling a
+     * little: about as high as the mansion's roofs, behind it and the trees.
+     */
+    private fun MutableList<PlacedPicture>.crows(step: Long) {
+        val cycle = step / crowPeriod
+        val along = ((step % crowPeriod) / CROW_SLOW).toInt()
+        val look = crowLooks[0]
+        val high = height / 2 + 2
+        val level = max(high + CROW_BOB - CROW_FLOCK.minOf { it.second }, (high + houseY - look.height) / 2)
+        val leftToRight = cycle % 2 == 0L
+        CROW_FLOCK.forEachIndexed { i, (behind, down) ->
+            val travelled = along - behind
+            val x = if (leftToRight) travelled - CROW_MARGIN else width + CROW_MARGIN - travelled - look.width
+            if (x < -look.width || x > width) return@forEachIndexed
+            val bob = sin(2 * PI * (step + i * CROW_PHASE) / CROW_BOB_STEPS) * CROW_BOB
+            val wings = CROW_FLAPS[((step / CROW_FLAP + i) % CROW_FLAPS.size).toInt()]
+            add(PlacedPicture(crowLooks[wings], x, level + down + bob.roundToInt(), FAR_LAYER))
         }
     }
 
@@ -1040,7 +1071,6 @@ internal class HauntedMansion(
         const val FAR_TREE_GAP = 9
         const val SMALL_FAR_TREE_GAP = 8
         const val FAR_TREE_JITTER = 5
-        const val FAR_DRIFT = 20
 
         const val LOOKS = 4
         const val FLICKER_SLOW = 2.0
@@ -1123,6 +1153,25 @@ internal class HauntedMansion(
 
         /** The wings' looks in a flap: up, out, down, out. */
         val BAT_FLAPS = listOf(0, 1, 2, 1)
+
+        /** The crows: how often they come, from how far beyond the edge, a pixel every how many steps. */
+        const val CROW_PERIOD = 900L
+        const val CROW_MARGIN = 12
+        const val CROW_SLOW = 2
+        const val CROW_PHASE = 9
+        const val CROW_BOB = 1
+        const val CROW_BOB_STEPS = 40
+        const val CROW_FLAP = 3
+
+        /** Each crow: how far behind the first it flies, and how much lower. */
+        val CROW_FLOCK = listOf(0 to 0, 10 to 3, 17 to -2)
+        val CROW_FLAPS = listOf(0, 1, 2, 1)
+        val CROW_LOOKS =
+            listOf(
+                listOf("b.....b", ".b...b.", "..bbb..", "......."),
+                listOf(".......", "bb...bb", "..bbb..", "......."),
+                listOf(".......", ".......", ".bbbbb.", "b.....b"),
+            )
 
         /** The layers: the far hills, the hill with the mansion, the front. */
         const val FAR_LAYER = 0

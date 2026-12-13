@@ -25,10 +25,10 @@ import kotlin.math.sqrt
  * - Still: one picture.
  * - Calm: the sun's glare breathes slowly; by day and at dusk the air over the horizon wavers with heat; the camp's
  *   fire flickers at dusk and at night.
- * - Lively: sand blows off the near dunes' crests in thin wisps, downwind to the right; the two middle rows of dunes
- *   drift, the further one slower. The pyramids, their ridge and the near dunes stay put. Now and then, far off
- *   behind the middle dunes, a bulge runs through the sand, a giant worm's dark, ridged back arcs out of it in a few
- *   humps, spraying sand, and sinks again, its wake settling after it.
+ * - Lively: sand blows off the near dunes' crests in thin wisps, downwind to the right. The dunes, the pyramids and
+ *   their ridge stay put. Now and then, far off behind the middle dunes, a bulge runs through the sand, a giant
+ *   worm's dark, ridged back arcs out of it in a few humps, spraying sand, and sinks again, its wake settling after
+ *   it.
  *
  * Every picture is drawn once at construction; a frame only places them.
  */
@@ -494,7 +494,7 @@ internal class Desert(
         farLand = out
     }
 
-    // ---- The far and middle dunes, which drift ----
+    // ---- The far and middle dunes ----
 
     /** The far row of dunes, the whole height of the area: low, hazy, never as high as the ridge's foot. */
     val backLand: Picture =
@@ -591,8 +591,8 @@ internal class Desert(
         layers =
             listOf(
                 BackdropLayer(farTop, far),
-                BackdropLayer(backTop, back, BACK_DRIFT),
-                BackdropLayer(midTop, mid, MID_DRIFT),
+                BackdropLayer(backTop, back),
+                BackdropLayer(midTop, mid),
                 BackdropLayer(nearTop, near),
             )
     }
@@ -802,8 +802,8 @@ internal class Desert(
 
     /**
      * The worm at [step], while lively: every [WORM_PERIOD] steps or so, somewhere along the far row, a bulge runs
-     * through the sand, the worm arcs out of it and sinks again, and its wake settles. It keeps to the far row's sand as
-     * that drifts. Over the far row, under the middle one.
+     * through the sand, the worm arcs out of it and sinks again, and its wake settles. Over the far row, under the
+     * middle one.
      */
     private fun MutableList<PlacedPicture>.worm(step: Long) {
         if (wormLooks.isEmpty()) return
@@ -812,8 +812,7 @@ internal class Desert(
         val t = step - start
         if (t !in 0L until WORM_EVENT) return
         val room = max(1, width - wormLength - (WORM_BREACH / WORM_SLOW).toInt() - 2 * WORM_MARGIN)
-        val drift = (step / BACK_DRIFT - start / BACK_DRIFT).toInt()
-        val x0 = WORM_MARGIN + hash(room, cycle, 41) - drift
+        val x0 = WORM_MARGIN + hash(room, cycle, 41)
         val wakeY = wormBase - 1
         val bulge = trailLooks[0]
         val whole = trailLooks[WAKE_GROWS]
@@ -1019,15 +1018,13 @@ internal class Desert(
         const val CAMP_OFF = 3
         const val TENT_OFF = 4
 
-        /** The far and middle rows: how tall, how many, how they drift. */
+        /** The far and middle rows: how tall, how many. */
         const val BACK_TALL = 0.1f
         const val BACK_EVERY = 34
         const val BACK_LEAST = 0.4f
-        const val BACK_DRIFT = 28
         const val MID_TALL = 0.15f
         const val MID_EVERY = 44
         const val MID_LEAST = 0.5f
-        const val MID_DRIFT = 14
 
         /** The near dunes: the big one, the second one behind it, and the low ones all across. */
         const val NEAR_TALL = 0.27f

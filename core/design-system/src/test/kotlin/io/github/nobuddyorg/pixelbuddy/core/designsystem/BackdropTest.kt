@@ -99,17 +99,26 @@ class BackdropTest {
     }
 
     @Test
-    fun `lively, its far layers drift, the near ones faster, and come round again`() {
+    fun `lively, no world's land drifts, only the clouds and space's far stars do, and they come round again`() {
+        val sky =
+            mapOf(
+                BackdropWorld.PirateIsland to listOf(PIRATE_CLOUDS),
+                BackdropWorld.TentacleCartoon to listOf(TENTACLE_CLOUDS),
+                BackdropWorld.Space to listOf(SPACE_STARS),
+            )
         worlds.forEach { world ->
             val art = art(world)
-            val drifting = art.layers.indices.filter { art.layers[it].drift > 0 }
-            assertTrue(drifting.isNotEmpty(), "$world")
-            drifting.forEach { layer ->
+            val drifting = sky[world].orEmpty()
+            assertEquals(drifting, art.layers.indices.filter { art.layers[it].drift > 0 }, "$world")
+            art.layers.indices.forEach { layer ->
                 val shifts = minutes.map { art.frame(it, BackdropMotion.Lively).shifts[layer] }
-                assertTrue(shifts.toSet().size > 10, "$world, layer $layer")
-                assertTrue(shifts.all { it in 0 until phone.width }, "$world, layer $layer")
+                if (layer in drifting) {
+                    assertTrue(shifts.toSet().size > 10, "$world, layer $layer")
+                    assertTrue(shifts.all { it in 0 until phone.width }, "$world, layer $layer")
+                } else {
+                    assertTrue(shifts.all { it == 0 }, "$world, layer $layer stands still")
+                }
             }
-            assertTrue(art.layers.any { it.drift == 0 }, "$world keeps its foreground")
         }
     }
 
@@ -193,45 +202,6 @@ class BackdropTest {
         }
         assertTrue(flashes(BackdropMotion.Lively) in 1 until minutes.count() / 50, "${flashes(BackdropMotion.Lively)}")
         assertEquals(0, flashes(BackdropMotion.Calm))
-    }
-
-    @Test
-    fun `nothing in the noir city's drifting skyline is dithered, so it comes round without a seam`() {
-        val dithered = art(BackdropWorld.NoirCity, dithering = true)
-        val smooth = art(BackdropWorld.NoirCity, dithering = false)
-        val drifting = dithered.layers.indexOfFirst { it.drift > 0 }
-        assertContentEquals(dithered.layers[drifting].picture.pixels, smooth.layers[drifting].picture.pixels)
-    }
-
-    @Test
-    fun `the noir city's drifting skyline comes round the width without a seam`() {
-        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137)).forEach { area ->
-            val art = art(BackdropWorld.NoirCity, NightSky, area)
-            val layer = art.layers.first { it.drift > 0 }.picture
-            val width = area.width
-            val shifted = { shift: Int ->
-                Picture(width, layer.height).also {
-                    it.draw(layer, shift, 0)
-                    if (shift != 0) it.draw(layer, shift - width, 0)
-                }
-            }
-            val start = shifted(0)
-            // Shifted by all but a column, the picture's right edge lies just left of its left edge, in sight.
-            val round = shifted(width - 1)
-            val bottom = layer.height - 1
-            assertEquals(start[width - 1, bottom], round[width - 2, bottom], "$area")
-            assertEquals(start[0, bottom], round[width - 1, bottom], "$area")
-            assertTrue(round[width - 2, bottom] != 0 && round[width - 1, bottom] != 0, "$area")
-            // The two columns either side of the seam differ no more than any two neighbours elsewhere do.
-            val differ = { picture: Picture, x: Int ->
-                (0 until picture.height).count {
-                    picture[x, it] !=
-                        picture[x + 1, it]
-                }
-            }
-            val elsewhere = (0 until width - 1).maxOf { differ(start, it) }
-            assertTrue(differ(round, width - 2) <= elsewhere, "$area: ${differ(round, width - 2)} > $elsewhere")
-        }
     }
 
     @Test
@@ -327,8 +297,12 @@ class BackdropTest {
     /** The haunted mansion's candle window in [frame]. */
     private fun HauntedMansion.window(frame: BackdropFrame) = frame.pictures.first { it.picture in windowLooks }
 
-    /** Whether lightning lights the haunted mansion in [frame]: a flash over its far hills. */
-    private fun flashing(frame: BackdropFrame) = frame.pictures.any { it.after == HAUNTED_FAR }
+    /** The haunted mansion's crows in [frame]. */
+    private fun HauntedMansion.crows(frame: BackdropFrame) = frame.pictures.filter { it.picture in crowLooks }
+
+    /** Whether lightning lights the haunted mansion in [frame]: a flash over its far hills, as wide as the screen. */
+    private fun flashing(frame: BackdropFrame) =
+        frame.pictures.any { it.after == HAUNTED_FAR && it.picture.width >= phone.width }
 
     @Test
     fun `in the haunted mansion thin wisps of mist drift over the slope while calm, not while still`() {
@@ -411,8 +385,54 @@ class BackdropTest {
                 assertTrue(frame.pictures.none { it.after == HAUNTED_FRONT }, "$motion at $step")
                 assertTrue(art.ghost(frame) == null && art.bats(frame).isEmpty(), "$motion at $step")
                 assertTrue(art.window(frame).picture === art.window(art.frame(0, BackdropMotion.Still)).picture)
-                assertEquals(still.size, frame.pictures.size, "$motion at $step")
+                // Nothing else comes, but the crows while lively.
+                assertEquals(still.size, frame.pictures.count { it.picture !in art.crowLooks }, "$motion at $step")
             }
+        }
+    }
+
+    @Test
+    fun `by day now and then a few crows fly across the haunted mansion's far hills, only while lively`() {
+        val art = haunted(DaySky)
+        listOf(BackdropMotion.Still, BackdropMotion.Calm).forEach { motion ->
+            assertTrue(minutes.all { art.crows(art.frame(it, motion)).isEmpty() }, "$motion")
+        }
+        val seen = minutes.map { art.crows(art.frame(it, BackdropMotion.Lively)) }
+        // Now and then: in sight a good while, out of it some of the time.
+        val shown = seen.count { it.isNotEmpty() }
+        assertTrue(shown in phone.width until minutes.count() * 9 / 10, "$shown")
+        assertTrue(seen.any { it.size == CROWS })
+        assertTrue(
+            seen
+                .flatten()
+                .map { it.x }
+                .toSet()
+                .size > phone.width / 2,
+        )
+        seen.flatten().forEach {
+            // Far off: over the far hills, behind the hill and the mansion, in the lower half; small and dark.
+            assertEquals(HAUNTED_FAR, it.after)
+            assertTrue(it.y > phone.height / 2, "at ${it.y}")
+            assertTrue(it.picture.width <= MAX_CROW_WIDE && it.picture.colors.size == 1)
+        }
+        // They flap through three looks and come in and go out at the sides, never pop up in the sky.
+        assertEquals(
+            3,
+            seen
+                .flatten()
+                .map { it.picture }
+                .toSet()
+                .size,
+        )
+        seen.zipWithNext().forEach { (a, b) ->
+            if (a.isEmpty() && b.isNotEmpty()) {
+                assertTrue(b.all { it.x + it.picture.width <= 0 || it.x >= phone.width }, "${b.map { it.x }}")
+            }
+        }
+        // At dusk and at night no crows: the bats are out then.
+        listOf(NightSky, PixelBuddyColors.Sky).forEach { sky ->
+            val dark = haunted(sky)
+            assertTrue(minutes.all { dark.crows(dark.frame(it, BackdropMotion.Lively)).isEmpty() }, "$sky")
         }
     }
 
@@ -511,48 +531,6 @@ class BackdropTest {
         }
         assertTrue(bolt(NightSky))
         assertFalse(bolt(PixelBuddyColors.Sky))
-    }
-
-    @Test
-    fun `nothing in the haunted mansion's drifting far hills is dithered, so they come round without a seam`() {
-        val dithered = art(BackdropWorld.HauntedMansion, dithering = true)
-        val smooth = art(BackdropWorld.HauntedMansion, dithering = false)
-        val drifting = dithered.layers.indexOfFirst { it.drift > 0 }
-        assertContentEquals(dithered.layers[drifting].picture.pixels, smooth.layers[drifting].picture.pixels)
-    }
-
-    @Test
-    fun `the haunted mansion's drifting far hills come round the width without a seam`() {
-        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
-            val art = haunted(NightSky, area)
-            val layer = art.layers.first { it.drift > 0 }.picture
-            val width = area.width
-            val shifted = { shift: Int ->
-                Picture(width, layer.height).also {
-                    it.draw(layer, shift, 0)
-                    if (shift != 0) it.draw(layer, shift - width, 0)
-                }
-            }
-            val start = shifted(0)
-            // Shifted by all but a column, the picture's right edge lies just left of its left edge, in sight.
-            val round = shifted(width - 1)
-            for (y in 0 until layer.height) {
-                assertEquals(start[width - 1, y], round[width - 2, y], "$area, row $y")
-                assertEquals(start[0, y], round[width - 1, y], "$area, row $y")
-            }
-            // The two columns either side of the seam differ no more than any two neighbours elsewhere do.
-            val differ = { picture: Picture, x: Int ->
-                (0 until picture.height).count {
-                    picture[x, it] !=
-                        picture[x + 1, it]
-                }
-            }
-            val elsewhere = (0 until width - 1).maxOf { differ(start, it) }
-            assertTrue(differ(round, width - 2) <= elsewhere, "$area: ${differ(round, width - 2)} > $elsewhere")
-            // And where it starts, its top comes on smoothly from where it ends.
-            val top = { x: Int -> (0 until layer.height).first { start[x, it] != 0 } }
-            assertTrue(abs(top(0) - top(width - 1)) <= 2, "$area: ${top(0)} and ${top(width - 1)}")
-        }
     }
 
     @Test
@@ -704,7 +682,7 @@ class BackdropTest {
     }
 
     @Test
-    fun `in the forest leaves tumble down and the rows of trees drift, only while lively`() {
+    fun `in the forest leaves tumble down only while lively, and the trees stand still`() {
         val art = forest()
         val falling = minutes.map { art.leaves(art.frame(it, BackdropMotion.Lively)) }
         assertTrue(falling.count { it.isNotEmpty() } > minutes.count() / 4, "${falling.count { it.isNotEmpty() }}")
@@ -726,21 +704,20 @@ class BackdropTest {
         )
         listOf(BackdropMotion.Calm, BackdropMotion.Still).forEach { motion ->
             assertTrue(minutes.all { art.leaves(art.frame(it, motion)).isEmpty() }, "$motion")
+        }
+        // No row of trees drifts, lively or not.
+        assertTrue(art.layers.all { it.drift == 0 })
+        BackdropMotion.entries.forEach { motion ->
             assertTrue(minutes.all { step -> art.frame(step, motion).shifts.all { it == 0 } }, "$motion")
         }
-        // The far wood drifts slower than the firs; the big trees, whose crowns would cross the moon, and the front
-        // not at all.
-        val drifts = art.layers.map { it.drift }
-        assertTrue(drifts[FOREST_FAR] > drifts[FOREST_FIRS] && drifts[FOREST_FIRS] > 0, "$drifts")
-        assertEquals(listOf(0, 0), drifts.drop(FOREST_FIRS + 1), "$drifts")
     }
 
     @Test
-    fun `the forest's sun rays stay whole while the trees drift, the motes in them`() {
+    fun `the forest's sun rays stay whole, the motes in them`() {
         val art = forest(DaySky)
         val sunlight = art.sunlight
         assertTrue(sunlight.isNotEmpty())
-        // The sun's light is on no row of trees itself, drifting or not: the rays are their own and stay put.
+        // The sun's light is on no row of trees itself: the rays are their own and stay put.
         art.layers.forEach { layer -> assertTrue(layer.picture.colors.none { it in sunlight }) }
         val lit = { frame: BackdropFrame ->
             val shown = art.compose(frame)
@@ -748,7 +725,7 @@ class BackdropTest {
         }
         val still = lit(art.frame(0, BackdropMotion.Still))
         assertTrue(still > 0)
-        // As the rows drift through them, every sunlit pixel in sight lies in its ray: none breaks into pieces.
+        // Lively, with leaves falling, every sunlit pixel in sight lies in its ray: none breaks into pieces.
         minutes.step(SHAFT_EVERY).forEach { step ->
             val frame = art.frame(step, BackdropMotion.Lively)
             val shown = art.compose(frame)
@@ -757,16 +734,16 @@ class BackdropTest {
                     if (shown[x, y] in sunlight) assertTrue(art.inShaft(x, y), "at $step: $x, $y")
                 }
             }
-            // As much light as at rest, give or take what the drifting firs bring in front of the brighter far wood.
-            assertTrue(lit(frame) > still / 2, "at $step: ${lit(frame)} of $still")
-            // The motes float in the rays, wherever the trees are.
+            // As much light as at rest, give or take what the leaves and the motes cover.
+            assertTrue(lit(frame) > still * 3 / 4, "at $step: ${lit(frame)} of $still")
+            // The motes float in the rays.
             art.motes(frame).forEach { mote -> assertTrue(art.inShaft(mote.x, mote.y), "at $step") }
         }
         listOf(PixelBuddyColors.Sky, NightSky).forEach { assertTrue(forest(it).sunlight.isEmpty(), "$it") }
     }
 
     @Test
-    fun `no crown ever crosses the forest's moon, and no drifting row reaches above its foot`() {
+    fun `no crown ever crosses the forest's moon`() {
         listOf(
             phone,
             BackdropArea(400, 300),
@@ -779,20 +756,20 @@ class BackdropTest {
             val art = forest(NightSky, area)
             val moon = art.moon(art.frame(0, BackdropMotion.Calm))!!
             val middle = moon.y + moon.picture.height / 2
-            art.layers.forEach { layer ->
+            art.layers.forEachIndexed { index, layer ->
+                assertEquals(0, layer.drift, "$area")
                 val picture = layer.picture
-                if (layer.drift > 0) {
-                    // A drifting row comes round the whole width, so at some shift its highest pixel is under the
-                    // moon's middle: it must stay below it, at the moon's foot behind the trees.
+                if (index <= FOREST_FIRS) {
+                    // The moon's foot sinks behind the far wood and the firs, which reach nowhere over its middle.
                     val highest = layer.y + picture.pixels.indexOfFirst { it != 0 } / picture.width
-                    assertTrue(highest > middle, "$area: a drifting row reaches row $highest, over $middle")
+                    assertTrue(highest > middle, "$area: a row of trees reaches row $highest, over $middle")
                 } else {
-                    // A still one leaves the moon clear where it stands.
+                    // The big trees and the front leave the moon clear.
                     for (y in 0 until moon.picture.height) {
                         for (x in 0 until moon.picture.width) {
                             if (moon.picture[x, y] == 0) continue
                             val covered = picture[moon.x + x, moon.y + y - layer.y] != 0
-                            assertFalse(covered, "$area: a still row covers the moon at ${moon.x + x}, ${moon.y + y}")
+                            assertFalse(covered, "$area: a row covers the moon at ${moon.x + x}, ${moon.y + y}")
                         }
                     }
                 }
@@ -875,56 +852,6 @@ class BackdropTest {
         listOf(PixelBuddyColors.Sky, NightSky).forEach { sky ->
             val dark = forest(sky)
             assertTrue(minutes.all { dark.motes(dark.frame(it, BackdropMotion.Calm)).isEmpty() }, "$sky")
-        }
-    }
-
-    @Test
-    fun `nothing in the forest's drifting rows of trees is dithered, so they come round without a seam`() {
-        skies.forEach { sky ->
-            val dithered = forest(sky, dithering = true)
-            val smooth = forest(sky, dithering = false)
-            dithered.layers.indices.filter { dithered.layers[it].drift > 0 }.forEach { layer ->
-                assertContentEquals(dithered.layers[layer].picture.pixels, smooth.layers[layer].picture.pixels)
-            }
-        }
-    }
-
-    @Test
-    fun `the forest's drifting rows of trees come round the width without a seam`() {
-        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
-            listOf(NightSky, DaySky).forEach { sky ->
-                val art = forest(sky, area)
-                art.layers.filter { it.drift > 0 }.forEach { drifting ->
-                    val layer = drifting.picture
-                    val width = area.width
-                    val shifted = { shift: Int ->
-                        Picture(width, layer.height).also {
-                            it.draw(layer, shift, 0)
-                            if (shift != 0) it.draw(layer, shift - width, 0)
-                        }
-                    }
-                    val start = shifted(0)
-                    // Shifted by all but a column, the picture's right edge lies just left of its left edge.
-                    val round = shifted(width - 1)
-                    for (y in 0 until layer.height) {
-                        assertEquals(start[width - 1, y], round[width - 2, y], "$area, row $y")
-                        assertEquals(start[0, y], round[width - 1, y], "$area, row $y")
-                    }
-                    // Nothing is cut off at the seam: about as few shapes start or end between its two columns as
-                    // between any two elsewhere. (A tree may happen to stand at it: its trunk's and crown's edges
-                    // are no cut, but may fall together there.)
-                    val edges = { picture: Picture, x: Int ->
-                        (0 until picture.height).count { (picture[x, it] == 0) != (picture[x + 1, it] == 0) }
-                    }
-                    val elsewhere = (0 until width - 1).maxOf { edges(start, it) }
-                    val seam = edges(round, width - 2)
-                    assertTrue(seam <= elsewhere * SEAM_SLACK, "$area: $seam > $elsewhere")
-                    // And the treetops run on over the seam as they do anywhere else.
-                    val top = { x: Int -> (0 until layer.height).firstOrNull { start[x, it] != 0 } ?: layer.height }
-                    val steepest = (0 until width - 1).maxOf { abs(top(it) - top(it + 1)) }
-                    assertTrue(abs(top(0) - top(width - 1)) <= steepest, "$area: ${top(0)} and ${top(width - 1)}")
-                }
-            }
         }
     }
 
@@ -1355,7 +1282,7 @@ class BackdropTest {
             BackdropMotion.entries.flatMap { motion ->
                 listOf(0L, 77L, 1_000L).map { step -> art.looksOf(art.frame(step, motion), art.sunLooks).single() }
             }
-        // Behind everything, in one place: the clouds and the hills drift in front of it.
+        // Behind everything, in one place: the clouds drift in front of it, before the hills.
         assertTrue(placed.all { it.after == BackdropLayer.BEFORE_ALL && it.x == placed[0].x && it.y == placed[0].y })
         val (x, y) = placed[0].x to placed[0].y
         assertTrue(y > phone.height / 2, "$y")
@@ -1398,7 +1325,7 @@ class BackdropTest {
             val art = tentacle(sky)
             val clouds = art.layers[TENTACLE_CLOUDS]
             val picture = clouds.picture
-            assertTrue(clouds.drift > art.layers[TENTACLE_FAR].drift, "$sky: they drift slower than the hills")
+            assertTrue(clouds.drift > 0 && art.layers[TENTACLE_FAR].drift == 0, "$sky: they drift, the hills not")
             // Low over the far hills, in the lower half.
             assertTrue(clouds.y > phone.height / 2 && clouds.y + picture.height < art.horizon, "$sky")
             // Long and thin: runs of a quarter of the width along a row, few rows in any column.
@@ -1511,19 +1438,19 @@ class BackdropTest {
     }
 
     @Test
-    fun `nothing in the tentacle cartoon's drifting clouds and far hills is dithered, so they have no seam`() {
+    fun `nothing in the tentacle cartoon's drifting clouds is dithered, so they have no seam`() {
         skies.forEach { sky ->
             val dithered = tentacle(sky, dithering = true)
             val smooth = tentacle(sky, dithering = false)
-            assertEquals(listOf(0, 1, 2), dithered.layers.indices.filter { dithered.layers[it].drift > 0 }, "$sky")
-            listOf(TENTACLE_CLOUDS, TENTACLE_FAR).forEach { layer ->
-                assertContentEquals(dithered.layers[layer].picture.pixels, smooth.layers[layer].picture.pixels, "$sky")
-            }
+            val drifting = dithered.layers.indices.filter { dithered.layers[it].drift > 0 }
+            assertEquals(listOf(TENTACLE_CLOUDS), drifting, "$sky")
+            val layer = TENTACLE_CLOUDS
+            assertContentEquals(dithered.layers[layer].picture.pixels, smooth.layers[layer].picture.pixels, "$sky")
         }
     }
 
     @Test
-    fun `the tentacle cartoon's drifting layers come round the width without a seam`() {
+    fun `the tentacle cartoon's drifting clouds come round the width without a seam`() {
         listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
             listOf(NightSky, DaySky, PixelBuddyColors.Sky).forEach { sky ->
                 val art = tentacle(sky, area)
@@ -1898,7 +1825,8 @@ class BackdropTest {
         listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137)).forEach { area ->
             listOf(PixelBuddyColors.Sky, NightSky, DaySky).forEach { sky ->
                 val art = mine(sky, area)
-                art.layers.filter { it.drift > 0 }.forEachIndexed { i, layer ->
+                // The far range and the ridge, the first two layers.
+                art.layers.take(2).forEachIndexed { i, layer ->
                     val picture = layer.picture
                     val width = area.width
                     // The skyline round the width, higher up as a larger number.
@@ -2027,68 +1955,6 @@ class BackdropTest {
             if (sky != DaySky && sky != MonoSky) {
                 val lantern = Color(MINE_LAMP_ARGB).luminance()
                 assertTrue(scenery.all { Color(it).luminance() <= lantern + EPSILON }, "$sky")
-            }
-        }
-    }
-
-    @Test
-    fun `nothing in the mine's drifting peaks and ridge is dithered, so they come round without a seam`() {
-        skies.forEach { sky ->
-            val dithered = mine(sky, dithering = true)
-            val smooth = mine(sky, dithering = false)
-            assertEquals(2, dithered.layers.count { it.drift > 0 })
-            dithered.layers.indices.filter { dithered.layers[it].drift > 0 }.forEach { layer ->
-                assertContentEquals(dithered.layers[layer].picture.pixels, smooth.layers[layer].picture.pixels)
-            }
-        }
-    }
-
-    @Test
-    fun `the mine's drifting peaks and ridge come round the width without a seam, and the rock stays put`() {
-        val drifts = mine().layers.map { it.drift }
-        assertEquals(0, drifts.last())
-        drifts.dropLast(1).zipWithNext().forEach { (far, near) -> assertTrue(far > near && near > 0, "$drifts") }
-        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
-            listOf(NightSky, DaySky).forEach { sky ->
-                val art = mine(sky, area)
-                art.layers.filter { it.drift > 0 }.forEach { drifting ->
-                    val layer = drifting.picture
-                    val width = area.width
-                    val shifted = { shift: Int ->
-                        Picture(width, layer.height).also {
-                            it.draw(layer, shift, 0)
-                            if (shift != 0) it.draw(layer, shift - width, 0)
-                        }
-                    }
-                    val start = shifted(0)
-                    // Shifted by all but a column, the picture's right edge lies just left of its left edge.
-                    val round = shifted(width - 1)
-                    for (y in 0 until layer.height) {
-                        assertEquals(start[width - 1, y], round[width - 2, y], "$area, row $y")
-                        assertEquals(start[0, y], round[width - 1, y], "$area, row $y")
-                    }
-                    // Nothing is cut off at the seam.
-                    val edges = { picture: Picture, x: Int ->
-                        (0 until picture.height).count { (picture[x, it] == 0) != (picture[x + 1, it] == 0) }
-                    }
-                    val elsewhere = (0 until width - 1).maxOf { edges(start, it) }
-                    val seam = edges(round, width - 2)
-                    assertTrue(seam <= elsewhere * SEAM_SLACK, "$area: $seam > $elsewhere")
-                    // The skyline runs on over the seam as it does anywhere else.
-                    val top = { x: Int -> (0 until layer.height).firstOrNull { start[x, it] != 0 } ?: layer.height }
-                    val steepest = (0 until width - 1).maxOf { abs(top(it) - top(it + 1)) }
-                    assertTrue(abs(top(0) - top(width - 1)) <= steepest, "$area: ${top(0)} and ${top(width - 1)}")
-                    // And the colours across the seam are ones found side by side elsewhere.
-                    val pairs =
-                        (0 until width - 1).flatMap { x ->
-                            (0 until layer.height).map {
-                                start[x, it] to
-                                    start[x + 1, it]
-                            }
-                        }
-                    val across = (0 until layer.height).map { start[width - 1, it] to start[0, it] }
-                    assertTrue(pairs.toSet().containsAll(across), "$area: a colour breaks at the seam")
-                }
             }
         }
     }
@@ -2274,9 +2140,7 @@ class BackdropTest {
         listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137)).forEach { area ->
             listOf(PixelBuddyColors.Sky, NightSky, DaySky).forEach { sky ->
                 val art = lava(sky, area)
-                val drifting = art.layers.filter { it.drift > 0 }
-                assertEquals(2, drifting.size)
-                drifting.forEachIndexed { i, layer ->
+                listOf(art.layers[LAVA_FAR], art.layers[LAVA_NEAR]).forEachIndexed { i, layer ->
                     val picture = layer.picture
                     val width = area.width
                     // The skyline round the width, higher up as a larger number.
@@ -2426,61 +2290,6 @@ class BackdropTest {
                 val lively = (0L until SIZE_STEPS step 7).flatMap { art.embers(art.frame(it, BackdropMotion.Lively)) }
                 assertTrue(lively.all { it.after == LAVA_CRAG }, "$area")
             }
-    }
-
-    @Test
-    fun `nothing in the lava castle's drifting peaks is dithered, so they come round without a seam`() {
-        skies.forEach { sky ->
-            val dithered = lava(sky, dithering = true)
-            val smooth = lava(sky, dithering = false)
-            val drifting = dithered.layers.indices.filter { dithered.layers[it].drift > 0 }
-            assertEquals(listOf(LAVA_FAR, LAVA_NEAR), drifting)
-            drifting.forEach { layer ->
-                assertContentEquals(dithered.layers[layer].picture.pixels, smooth.layers[layer].picture.pixels)
-            }
-        }
-    }
-
-    @Test
-    fun `the lava castle's drifting peaks come round the width without a seam, and the crag stays put`() {
-        val drifts = lava().layers.map { it.drift }
-        assertEquals(listOf(0, 0), drifts.drop(2))
-        assertTrue(drifts[0] > drifts[1] && drifts[1] > 0, "$drifts")
-        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
-            listOf(NightSky, DaySky).forEach { sky ->
-                val art = lava(sky, area)
-                art.layers.filter { it.drift > 0 }.forEach { drifting ->
-                    val layer = drifting.picture
-                    val width = area.width
-                    val shifted = { shift: Int ->
-                        Picture(width, layer.height).also {
-                            it.draw(layer, shift, 0)
-                            if (shift != 0) it.draw(layer, shift - width, 0)
-                        }
-                    }
-                    val start = shifted(0)
-                    val round = shifted(width - 1)
-                    for (y in 0 until layer.height) {
-                        assertEquals(start[width - 1, y], round[width - 2, y], "$area, row $y")
-                        assertEquals(start[0, y], round[width - 1, y], "$area, row $y")
-                    }
-                    val edges = { picture: Picture, x: Int ->
-                        (0 until picture.height).count { (picture[x, it] == 0) != (picture[x + 1, it] == 0) }
-                    }
-                    val elsewhere = (0 until width - 1).maxOf { edges(start, it) }
-                    assertTrue(edges(round, width - 2) <= elsewhere * SEAM_SLACK, "$area")
-                    val top = { x: Int -> (0 until layer.height).firstOrNull { start[x, it] != 0 } ?: layer.height }
-                    val steepest = (0 until width - 1).maxOf { abs(top(it) - top(it + 1)) }
-                    assertTrue(abs(top(0) - top(width - 1)) <= steepest, "$area: ${top(0)} and ${top(width - 1)}")
-                    val pairs =
-                        (0 until width - 1).flatMap { x ->
-                            (0 until layer.height).map { start[x, it] to start[x + 1, it] }
-                        }
-                    val across = (0 until layer.height).map { start[width - 1, it] to start[0, it] }
-                    assertTrue(pairs.toSet().containsAll(across), "$area: a colour breaks at the seam")
-                }
-            }
-        }
     }
 
     @Test
@@ -2660,11 +2469,11 @@ class BackdropTest {
     }
 
     @Test
-    fun `the sunken city's light shafts stay whole while the ruins drift, slanting down from the surface`() {
+    fun `the sunken city's light shafts stay whole, slanting down from the surface`() {
         skies.forEach { sky ->
             val art = sunken(sky)
             val light = art.shaftLight
-            // Only the water has the shafts' light: no layer, so none drifts with one.
+            // Only the water has the shafts' light, no layer.
             art.layers.forEach { layer -> assertFalse(light in layer.picture.colors, "$sky") }
             (art.bubbleLooks + art.fishLooks + art.weedLooks.flatten()).forEach {
                 assertFalse(light in it.colors, "$sky")
@@ -2678,7 +2487,7 @@ class BackdropTest {
             assertTrue(lit(still) > phone.width, "$sky: ${lit(still)}")
             minutes.step(SHAFT_EVERY).forEach { step ->
                 val frame = art.frame(step, BackdropMotion.Lively)
-                // The water lies under everything and stays put; as the layers drift, it sways as it does calm.
+                // The water lies under everything and stays put; lively, it sways as it does calm.
                 val water = art.water(frame)
                 assertEquals(BackdropLayer.BEFORE_ALL, water.after)
                 assertEquals(0, water.x)
@@ -2810,36 +2619,6 @@ class BackdropTest {
             assertTrue(seen.toSet().size >= 3, "seaweed $i: $seen")
             seen.zipWithNext().forEach { (a, b) -> assertTrue(abs(a - b) <= 1, "seaweed $i: $a to $b") }
             assertTrue(seen.zipWithNext().count { (a, b) -> a != b } < minutes.count() / STEPS_A_SECOND, "seaweed $i")
-        }
-    }
-
-    @Test
-    fun `nothing in the sunken city's drifting layers is dithered, and they come round without a seam`() {
-        skies.forEach { sky ->
-            val dithered = sunken(sky, dithering = true)
-            val smooth = sunken(sky, dithering = false)
-            val drifting = dithered.layers.indices.filter { dithered.layers[it].drift > 0 }
-            assertEquals(listOf(SUNKEN_FAR, SUNKEN_MID), drifting)
-            drifting.forEach { layer ->
-                assertContentEquals(dithered.layers[layer].picture.pixels, smooth.layers[layer].picture.pixels)
-            }
-        }
-        val drifts = sunken().layers.map { it.drift }
-        assertTrue(drifts[SUNKEN_FAR] > drifts[SUNKEN_MID] && drifts[SUNKEN_MID] > 0 && drifts[SUNKEN_NEAR] == 0)
-        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
-            val art = sunken(NightSky, area)
-            art.layers.filter { it.drift > 0 }.forEach { drifting ->
-                val layer = drifting.picture
-                val width = area.width
-                // Across the seam the skyline steps no more than anywhere else, and no colour meets one it never does.
-                val top = { x: Int -> (0 until layer.height).firstOrNull { layer[x, it] != 0 } ?: layer.height }
-                val steepest = (0 until width - 1).maxOf { abs(top(it) - top(it + 1)) }
-                assertTrue(abs(top(0) - top(width - 1)) <= steepest, "$area: ${top(0)} and ${top(width - 1)}")
-                val pairs =
-                    (0 until width - 1).flatMap { x -> (0 until layer.height).map { layer[x, it] to layer[x + 1, it] } }
-                val across = (0 until layer.height).map { layer[width - 1, it] to layer[0, it] }
-                assertTrue(pairs.toSet().containsAll(across), "$area: a colour breaks at the seam")
-            }
         }
     }
 
@@ -3059,56 +2838,6 @@ class BackdropTest {
     }
 
     @Test
-    fun `the desert's middle dunes drift only while lively, the far ones slower, without a seam`() {
-        skies.forEach { sky ->
-            val dithered = desert(sky, dithering = true)
-            val smooth = desert(sky, dithering = false)
-            val drifting = dithered.layers.indices.filter { dithered.layers[it].drift > 0 }
-            assertEquals(listOf(DESERT_BACK, DESERT_MID), drifting)
-            drifting.forEach { layer ->
-                assertContentEquals(dithered.layers[layer].picture.pixels, smooth.layers[layer].picture.pixels)
-            }
-            listOf(BackdropMotion.Still, BackdropMotion.Calm).forEach { motion ->
-                assertTrue(minutes.all { step -> dithered.frame(step, motion).shifts.all { it == 0 } }, "$motion")
-            }
-            // The pyramids and the near dunes stay put while lively.
-            assertTrue(
-                minutes.all { step ->
-                    dithered
-                        .frame(
-                            step,
-                            BackdropMotion.Lively,
-                        ).shifts
-                        .let { it[DESERT_FAR] == 0 && it[DESERT_NEAR] == 0 }
-                },
-            )
-        }
-        val drifts = desert().layers.map { it.drift }
-        assertTrue(drifts[DESERT_BACK] > drifts[DESERT_MID] && drifts[DESERT_MID] > 0, "$drifts")
-        assertTrue(drifts[DESERT_FAR] == 0 && drifts[DESERT_NEAR] == 0, "$drifts")
-        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
-            listOf(NightSky, DaySky).forEach { sky ->
-                val art = desert(sky, area)
-                art.layers.filter { it.drift > 0 }.forEach { drifting ->
-                    val layer = drifting.picture
-                    val width = area.width
-                    // Across the seam the skyline steps no more than anywhere else, and no colour meets one it never
-                    // does elsewhere.
-                    val top = skyline(layer)
-                    val steepest = (0 until width - 1).maxOf { abs(top[it] - top[it + 1]) }
-                    assertTrue(abs(top[0] - top[width - 1]) <= steepest, "$area: ${top[0]} and ${top[width - 1]}")
-                    val pairs =
-                        (0 until width - 1)
-                            .flatMap { x -> (0 until layer.height).map { layer[x, it] to layer[x + 1, it] } }
-                            .toSet()
-                    val across = (0 until layer.height).map { layer[width - 1, it] to layer[0, it] }
-                    assertTrue(pairs.containsAll(across), "$area: a colour breaks at the seam")
-                }
-            }
-        }
-    }
-
-    @Test
     fun `the desert's dunes have sharp crests, a gentle lit windward slope and a steep slip face in shadow`() {
         listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137)).forEach { area ->
             listOf(PixelBuddyColors.Sky, NightSky, DaySky).forEach { sky ->
@@ -3183,8 +2912,7 @@ class BackdropTest {
                             }
                         }
                     }
-                    // In the far land, which never drifts; none of their stone in the rows of dunes before them.
-                    assertEquals(0, art.layers[DESERT_FAR].drift)
+                    // In the far land; none of their stone in the rows of dunes before them.
                     listOf(DESERT_BACK, DESERT_MID, DESERT_NEAR).forEach { layer ->
                         assertTrue(
                             art.layers[layer]
@@ -3206,7 +2934,7 @@ class BackdropTest {
                         }
                     assertTrue(shown in all / 2..all, "$area, $sky: $shown of $all show")
                     if (!small) assertTrue(shown < all, "$area, $sky: the biggest stands on the ridge")
-                    // The rows of dunes before them never rise over more than their feet, however they drift.
+                    // The rows of dunes before them never rise over more than their feet, in any column.
                     val feet = art.pyramidsAt.indices.minOf { art.pyramidsAt[it].second + art.pyramids[it].height / 2 }
                     listOf(art.backLand, art.midLand, art.nearLand).forEach { land ->
                         assertTrue(skyline(land).all { it > feet }, "$area, $sky")
@@ -3515,6 +3243,9 @@ class BackdropTest {
     /** A car's tail lights on the highway in [frame]. */
     private fun SynthwaveHighway.lights(frame: BackdropFrame) = frame.pictures.filter { it.picture in lightLooks }
 
+    /** An oncoming car's headlights on the highway in [frame]. */
+    private fun SynthwaveHighway.headlights(frame: BackdropFrame) = frame.pictures.filter { it.picture in headLooks }
+
     /** The rows of [look] with a grid row in them, outside the road, from the horizon down. */
     private fun SynthwaveHighway.gridRows(look: Picture) = (0 until look.height).filter { look[0, it] != 0 }
 
@@ -3745,35 +3476,49 @@ class BackdropTest {
     }
 
     @Test
-    fun `the highway's far ridge drifts only while lively, without a seam, and the rest stays put`() {
+    fun `on the highway an oncoming car's headlights come up the left lane now and then, only while lively`() {
         skies.forEach { sky ->
-            val dithered = highway(sky, dithering = true)
-            val smooth = highway(sky, dithering = false)
-            val drifting = dithered.layers.indices.filter { dithered.layers[it].drift > 0 }
-            assertEquals(listOf(SYNTH_FAR), drifting)
-            assertContentEquals(dithered.layers[SYNTH_FAR].picture.pixels, smooth.layers[SYNTH_FAR].picture.pixels)
+            val art = highway(sky)
             listOf(BackdropMotion.Still, BackdropMotion.Calm).forEach { motion ->
-                assertTrue(minutes.all { step -> dithered.frame(step, motion).shifts.all { it == 0 } }, "$motion")
+                assertTrue(minutes.all { art.headlights(art.frame(it, motion)).isEmpty() }, "$sky, $motion")
             }
-            val shifts = minutes.map { dithered.frame(it, BackdropMotion.Lively).shifts }
-            assertTrue(shifts.all { it[SYNTH_NEAR] == 0 && it[SYNTH_PALMS] == 0 }, "$sky")
-            assertTrue(shifts.map { it[SYNTH_FAR] }.toSet().size > 10, "$sky")
-        }
-        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
-            listOf(NightSky, DaySky).forEach { sky ->
-                val layer = highway(sky, area).layers[SYNTH_FAR].picture
-                val width = area.width
-                // Across the seam the crest steps no more than anywhere else, and no colour meets one it never does
-                // elsewhere.
-                val top = skyline(layer)
-                val steepest = (0 until width - 1).maxOf { abs(top[it] - top[it + 1]) }
-                assertTrue(abs(top[0] - top[width - 1]) <= steepest, "$area: ${top[0]} and ${top[width - 1]}")
-                val pairs =
-                    (0 until width - 1)
-                        .flatMap { x -> (0 until layer.height).map { layer[x, it] to layer[x + 1, it] } }
-                        .toSet()
-                val across = (0 until layer.height).map { layer[width - 1, it] to layer[0, it] }
-                assertTrue(pairs.containsAll(across), "$area: a colour breaks at the seam")
+            val seen = (0L until CAR_STEPS).map { art.headlights(art.frame(it, BackdropMotion.Lively)) }
+            val shown = seen.count { it.isNotEmpty() }
+            assertTrue(shown in CAR_STEPS / 10 until CAR_STEPS * 7 / 10, "$sky: $shown")
+            seen.flatten().forEach {
+                // Small pale lights on the road, under the palms, over the quiet bottom.
+                assertEquals(SYNTH_NEAR, it.after)
+                assertTrue(it.picture.width <= 2 && it.picture.height == 1, "$sky")
+                val argb = it.picture[0, 0]
+                assertTrue(blue(argb) * 2 > red(argb) && green(argb) * 2 > red(argb), Integer.toHexString(argb))
+                assertTrue(it.y > art.horizon && it.y < art.quiet, "$sky: at ${it.y}")
+                val d = it.y - art.horizon
+                assertTrue(abs(it.x - art.vanish) <= art.roadHalf(d) + 1, "$sky: off the road at ${it.x}, ${it.y}")
+            }
+            // Each pass: one dim light far off, then a pair left of the middle, parting and coming down towards us.
+            var pass = mutableListOf<List<PlacedPicture>>()
+            val passes = mutableListOf<List<List<PlacedPicture>>>()
+            seen.forEach { lights ->
+                if (lights.isEmpty()) {
+                    if (pass.isNotEmpty()) passes += pass
+                    pass = mutableListOf()
+                } else {
+                    pass += lights
+                }
+            }
+            assertTrue(passes.size >= 2, "$sky: ${passes.size} passes")
+            passes.forEach { frames ->
+                val rows = frames.map { it.first().y }
+                val apart =
+                    frames.map { lights ->
+                        if (lights.size == 1) 0 else lights[1].x - lights[0].x - lights[0].picture.width
+                    }
+                assertTrue(rows.first() - art.horizon <= CAR_GONE_ROWS, "$sky: comes at ${rows.first()}")
+                assertTrue(frames.last().size == 2 && apart.last() >= MIN_LIGHTS_APART, "$sky: $apart")
+                rows.zipWithNext().forEach { (a, b) -> assertTrue(b >= a, "$sky: $rows") }
+                apart.zipWithNext().forEach { (a, b) -> assertTrue(b >= a, "$sky: $apart") }
+                assertTrue(frames.all { lights -> lights.all { it.y == lights[0].y } }, "$sky: level")
+                assertTrue(frames.all { lights -> lights.sumOf { it.x } <= art.vanish * lights.size }, "$sky: lane")
             }
         }
     }
@@ -3820,16 +3565,14 @@ class BackdropTest {
     }
 
     @Test
-    fun `the highway's far ridge never hides the sun, however it drifts`() {
+    fun `the highway's far ridge never hides the sun`() {
         listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137)).forEach { area ->
             listOf(PixelBuddyColors.Sky, DaySky, MonoSky).forEach { sky ->
                 val art = highway(sky, area)
                 val sun = art.sunLooks.single()
                 val (sx, sy) = art.sunAt
-                // Every step of a whole round of the drift: each pixel of the disc and its bars shows, but where the
-                // near ridge or a palm stands in front of it.
-                val round = art.layers[SYNTH_FAR].drift.toLong() * area.width
-                (0L until round step art.layers[SYNTH_FAR].drift.toLong()).forEach { step ->
+                // Each pixel of the disc and its bars shows, but where the near ridge or a palm stands in front of it.
+                minutes.step(SHAFT_EVERY).forEach { step ->
                     val frame = art.frame(step, BackdropMotion.Lively)
                     val shown = art.compose(frame)
                     for (y in 0 until sun.height) {
@@ -4568,6 +4311,98 @@ class BackdropTest {
         }
     }
 
+    private fun pirate(sky: List<Color> = PixelBuddyColors.Sky) = art(BackdropWorld.PirateIsland, sky) as PirateIsland
+
+    /** The pirate island's skiff in [frame], if it is out. */
+    private fun PirateIsland.skiff(frame: BackdropFrame) = frame.pictures.firstOrNull { it.picture in skiffLooks }
+
+    @Test
+    fun `the pirate island's ripples stand still, whatever the motion`() {
+        skies.forEach { sky ->
+            val art = pirate(sky)
+            BackdropMotion.entries.forEach { motion ->
+                minutes.forEach { step ->
+                    val ripples = art.frame(step, motion).pictures.single { it.picture === art.rippling }
+                    assertEquals(0 to art.horizon, ripples.x to ripples.y, "$sky, $motion at $step")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `by day the sun's glitter lies on the pirate island's water as one pale path, shimmering while calm`() {
+        val art = pirate(DaySky)
+        val sea = art.layers[PIRATE_SEA]
+        val looks = art.paths
+        val left =
+            art
+                .frame(0, BackdropMotion.Still)
+                .pictures
+                .single { it.picture === looks[0] }
+                .x
+        assertEquals(looks.size, looks.map { it.pixels.contentHashCode() }.toSet().size, "each look its own")
+        looks.forEach { look ->
+            val lit = (0 until look.height).filter { y -> (0 until look.width).any { look[it, y] != 0 } }
+            // Dashes on every other row, down past half the sea: one path, not scattered dots.
+            assertTrue(lit.all { it % 2 == 1 }, "$lit")
+            assertTrue(lit.size >= look.height / 5 && lit.last() >= look.height / 2, "$lit of ${look.height}")
+            val dashes =
+                lit.sumOf { y ->
+                    (0 until look.width).count { x -> look[x, y] != 0 && (x == 0 || look[x - 1, y] == 0) }
+                }
+            assertTrue(dashes >= lit.size, "$dashes dashes on ${lit.size} rows")
+            // Widening towards the shore.
+            val span = { y: Int -> (0 until look.width).filter { look[it, y] != 0 }.let { it.max() - it.min() + 1 } }
+            assertTrue(span(lit.last()) > span(lit.first()), "${span(lit.first())} to ${span(lit.last())}")
+            // Pale daylight, a touch of blue, lighter than the sea it lies on.
+            look.colors.forEach { argb ->
+                assertTrue(blue(argb) >= red(argb) && red(argb) > blue(argb) * 2 / 3, Integer.toHexString(argb))
+            }
+            lit.forEach { y ->
+                (0 until look.width).filter { look[it, y] != 0 }.forEach { x ->
+                    val water = Color(sea.picture[left + x, art.horizon + y - sea.y]).luminance()
+                    assertTrue(Color(look[x, y]).luminance() > water + EPSILON, "at $x, $y")
+                }
+            }
+        }
+        // Calm, it shimmers through its looks in one place; still, it keeps the first.
+        val placed = minutes.map { s -> art.frame(s, BackdropMotion.Calm).pictures.single { it.picture in looks } }
+        assertEquals(looks.size, placed.map { it.picture }.toSet().size)
+        assertEquals(1, placed.map { it.x to it.y }.toSet().size)
+        assertTrue(minutes.all { s -> art.frame(s, BackdropMotion.Still).pictures.any { it.picture === looks[0] } })
+    }
+
+    @Test
+    fun `on a dark night a skiff is rowed across the pirate island's bay now and then, only while lively`() {
+        val art = pirate(NightSky)
+        listOf(BackdropMotion.Still, BackdropMotion.Calm).forEach { motion ->
+            assertTrue(minutes.all { art.skiff(art.frame(it, motion)) == null }, "$motion")
+        }
+        val seen = (0L until SKIFF_STEPS).map { art.skiff(art.frame(it, BackdropMotion.Lively)) }
+        val placed = seen.filterNotNull()
+        // Now and then: in sight a good while, out of it some of the time.
+        assertTrue(placed.size in SKIFF_STEPS / 4 until SKIFF_STEPS * 9 / 10, "${placed.size}")
+        // Out on the bay, under the ship on the sea, in the lower half.
+        placed.forEach {
+            assertEquals(PIRATE_SEA, it.after)
+            assertTrue(it.y > phone.height / 2 && it.y + it.picture.height > art.horizon, "at ${it.y}")
+        }
+        // Slowly, a pixel a step at most, both ways; it comes in and goes out at the sides, rowing as it goes.
+        seen.zipWithNext().forEach { (a, b) ->
+            if (a != null && b != null) assertTrue(abs(b.x - a.x) <= 1 && a.y == b.y, "${a.x}, ${b.x}")
+            if (a == null && b != null) assertTrue(b.x + b.picture.width <= 0 || b.x >= phone.width, "${b.x}")
+        }
+        assertTrue(placed.map { it.picture }.toSet().size >= 4, "both ways, rowing")
+        // Its lantern is lit.
+        val lantern = SkySprites.textSafe(Color(0xFFFFB24C)).toArgb()
+        assertTrue(art.skiffLooks.all { lantern in it.colors })
+        // Never by day or at dusk: the gulls fly then.
+        listOf(DaySky, PixelBuddyColors.Sky).forEach { sky ->
+            val lit = pirate(sky)
+            assertTrue((0L until SKIFF_STEPS).all { lit.skiff(lit.frame(it, BackdropMotion.Lively)) == null }, "$sky")
+        }
+    }
+
     @Test
     fun `smooth, the gradients have no dithered pattern`() {
         val dithered = art(BackdropWorld.PirateIsland, dithering = true).layers[1].picture
@@ -4615,7 +4450,14 @@ class BackdropTest {
         const val HAUNTED_FAR = 0
         const val HAUNTED_FRONT = 2
         const val BATS = 3
+        const val CROWS = 3
+        const val MAX_CROW_WIDE = 9
         const val STEPS_A_SECOND = 8
+
+        /** The pirate island's layers: the sea, the second, and its clouds, the third; long enough for two skiffs. */
+        const val PIRATE_SEA = 1
+        const val PIRATE_CLOUDS = 2
+        const val SKIFF_STEPS = 4_000L
 
         /** The tentacle cartoon's layers: the clouds, the far hills, the near hills, the village and the knoll. */
         const val TENTACLE_CLOUDS = 0
@@ -4801,7 +4643,6 @@ class BackdropTest {
         /** The synthwave highway's layers: the far ridge, the near land with the road, the palms. */
         const val SYNTH_FAR = 0
         const val SYNTH_NEAR = 1
-        const val SYNTH_PALMS = 2
 
         /** How far a row of its grid comes at most from one look to the next; how many rows of it show at least. */
         const val MAX_ROW_STEP = 3
@@ -4894,8 +4735,7 @@ class BackdropTest {
         const val DITHER_LESS = 4
         val SPACE_LAMP_ARGB = SkySprites.textSafe(Color(0xFFFFE27A)).toArgb()
 
-        /** The forest's drifting rows: the far wood and the firs; every how many steps its rays are looked at. */
-        const val FOREST_FAR = 0
+        /** The forest's firs, the second layer; every how many steps its rays (and the like) are looked at. */
         const val FOREST_FIRS = 1
         const val SHAFT_EVERY = 61L
 

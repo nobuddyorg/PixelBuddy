@@ -31,7 +31,7 @@ import kotlin.math.sqrt
  * - Calm: the lanterns flicker softly and the forge's fire breathes, at dusk and at night only; sparks rise from the
  *   chimney, drift and fade (by day, when sparks would not show, puffs of smoke rise instead).
  * - Lively: more sparks; now and then the cart rolls back into the tunnel, in behind the portal's post, comes out
- *   again and rolls on across, and later comes back to stand by the gate; the two ranges of mountains drift.
+ *   again and rolls on across, and later comes back to stand by the gate. The mountains stand still.
  *
  * Every picture is drawn once at construction; a frame only places them. Our own drawing: no game's or film's mine,
  * characters or art.
@@ -453,7 +453,7 @@ internal class Mine(
     /** The far mountains' foot. */
     private val peaksBase = floor - (room * PEAKS_BASE).roundToInt()
 
-    /** Far off, hazy mountains over the whole width, coming round it, so they drift without a seam. */
+    /** Far off, hazy mountains over the whole width, coming round it without a seam. */
     private fun peaks(): Picture =
         range(
             peaksBase,
@@ -1460,8 +1460,8 @@ internal class Mine(
         val (frontTop, front) = whole.cropped()
         layers =
             listOf(
-                BackdropLayer(farTop, far, FAR_DRIFT),
-                BackdropLayer(ridgeTop, near, RIDGE_DRIFT),
+                BackdropLayer(farTop, far),
+                BackdropLayer(ridgeTop, near),
                 BackdropLayer(frontTop, front),
             )
     }
@@ -1773,12 +1773,10 @@ internal class Mine(
         const val FAR_TALL = 0.95f
         const val FAR_CELL = 70
         const val FAR_SEED = 21L
-        const val FAR_DRIFT = 32
         const val RIDGE_BASE = 0.38f
         const val NEAR_TALL = 0.7f
         const val NEAR_CELL = 38
         const val NEAR_SEED = 31L
-        const val RIDGE_DRIFT = 16
 
         /** The rock from its lightest tone to its darkest; the crest's rim. */
         val ROCK =

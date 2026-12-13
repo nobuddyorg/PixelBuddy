@@ -89,7 +89,7 @@ enum class BackdropMotion {
     /** The world's own small motions. */
     Calm,
 
-    /** Its extras too, and its far layers drift like a side-scroller's. */
+    /** Its extras too, and its sky layers, such as clouds and stars, drift. */
     Lively,
 }
 
