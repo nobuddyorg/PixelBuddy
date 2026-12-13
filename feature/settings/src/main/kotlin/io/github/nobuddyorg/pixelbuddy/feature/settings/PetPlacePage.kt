@@ -146,6 +146,7 @@ private fun PetPlacePreview(pet: PetSettings) {
             colors = PetColors(pet.skin.body, pet.skin.shade),
             mirrored = { pet.side == PetSide.End },
             size = size,
+            look = pet.kind.look,
             modifier =
                 Modifier
                     .align(Alignment.BottomStart)

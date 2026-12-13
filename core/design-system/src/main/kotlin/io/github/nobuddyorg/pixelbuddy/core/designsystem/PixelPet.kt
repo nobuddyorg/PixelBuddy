@@ -47,10 +47,11 @@ val PetSize: Dp = 48.dp
 fun Density.petPixel(size: Dp = PetSize): Int = max(1, (size.toPx() / PetSprites.SIZE).toInt())
 
 /**
- * The pet (#94) as [PetSprites] draws it, in whole physical pixels and at most [size] wide and high. [frame] is read
- * while drawing only, in a layer of its own: a new frame redraws these few pixels and recomposes nothing. So is
- * [mirrored]: then it faces left, turned about the middle of the critter, so it stays where it stands and only its
- * tail swaps sides. [props] are the things a care brings, a ball or a brush, drawn over it where each is; they turn
+ * The pet (#94) as [PetSprites] draws it, of the kind [look] (#323), in whole physical pixels and at most [size] wide
+ * and high. [frame] is read while drawing only, in a layer of its own: a new frame redraws these few pixels and
+ * recomposes nothing. So is [mirrored]: then it faces left, turned about the middle of the critter, so it stays where
+ * it stands and only its tail swaps sides. [props] are the things a care brings, a ball or a brush, drawn over it
+ * where each is (what comes to its mouth lower on a kind whose face is lower, [PetSprites.propDrop]); they turn
  * around with it and may lie outside its picture, which takes no room for them. Only a picture: TalkBack learns what
  * it is from the caller.
  */
@@ -62,6 +63,7 @@ fun PixelPet(
     size: Dp = PetSize,
     mirrored: () -> Boolean = { false },
     props: () -> List<PetPropAt> = { emptyList() },
+    look: PetLook = PetLook.Critter,
 ) {
     val density = LocalDensity.current
     val cell = density.petPixel(size)
@@ -78,14 +80,15 @@ fun PixelPet(
                     val shown = frame()
                     val flip = if (mirrored()) -1f else 1f
                     scale(flip, 1f, pivot = Offset(CRITTER_MIDDLE * pixel, 0f)) {
-                        runs.getOrPut(shown) { petRuns(PetSprites.rows(shown), colors) }.forEach { run ->
+                        runs.getOrPut(shown) { petRuns(PetSprites.rows(look, shown), colors) }.forEach { run ->
                             drawRect(run.color, Offset(run.x * pixel, run.y * pixel), Size(run.length * pixel, pixel))
                         }
                         props().forEach { at ->
+                            val y = at.y + PetSprites.propDrop(look, at.prop)
                             propRuns.getOrPut(at.prop) { petRuns(PetSprites.rows(at.prop), colors) }.forEach { run ->
                                 drawRect(
                                     run.color,
-                                    Offset((at.x + run.x) * pixel, (at.y + run.y) * pixel),
+                                    Offset((at.x + run.x) * pixel, (y + run.y) * pixel),
                                     Size(run.length * pixel, pixel),
                                 )
                             }
@@ -96,7 +99,7 @@ fun PixelPet(
     )
 }
 
-/** The middle of the critter, between its columns 1 and 12, which a mirrored pet turns about. */
+/** The middle of the critter, between its columns 1 and 12, which a mirrored pet turns about; every kind's too. */
 private const val CRITTER_MIDDLE = 7f
 
 /** [length] pixels of [color] from column [x] in row [y]. */

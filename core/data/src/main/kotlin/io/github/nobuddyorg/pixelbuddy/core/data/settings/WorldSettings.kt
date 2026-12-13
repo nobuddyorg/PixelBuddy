@@ -75,6 +75,8 @@ data class WorldSettings(
 data class PetSettings(
     val enabled: Boolean = false,
     val skin: PetSkin = PetSkin.Ember,
+    /** What kind of pet it is (#323): the critter as always, or a pup, a bunny, a robot or a slime. */
+    val kind: PetKind = PetKind.Critter,
     /** Shown in a bubble when the pet is tapped and read out by TalkBack; empty for none. */
     val name: String = "",
     /**
@@ -189,6 +191,19 @@ enum class PetScale(
     Small(36),
     Normal(48),
     Large(72),
+}
+
+/**
+ * What kind of pet it is (#323), each its own little silhouette with the same face and moods: a fixed choice, the
+ * critter until another is chosen. Stored by name.
+ */
+@Serializable
+enum class PetKind {
+    Critter,
+    Pup,
+    Bunny,
+    Robot,
+    Slime,
 }
 
 /** The pet's colours, ARGB: its [body] and a lighter [shade] for the belly and the ears. Stored by name. */

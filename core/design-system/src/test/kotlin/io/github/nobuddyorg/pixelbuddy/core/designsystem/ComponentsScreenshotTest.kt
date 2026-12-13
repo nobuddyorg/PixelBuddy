@@ -410,8 +410,25 @@ class ComponentsScreenshotTest {
     }
 
     @Test
-    fun `the pixel pet's frames, on a dark and on the orange sky (#94)`() {
-        // Ember and Snow, the two that come closest to a sky: the outline keeps them apart.
+    fun `the pixel pet's frames, on a dark and on the orange sky (#94)`() = petFrames(PetLook.Critter, "PixelPet.png")
+
+    @Test
+    fun `the pup's frames (#323)`() = petFrames(PetLook.Pup, "PixelPet_pup.png")
+
+    @Test
+    fun `the bunny's frames (#323)`() = petFrames(PetLook.Bunny, "PixelPet_bunny.png")
+
+    @Test
+    fun `the robot's frames (#323)`() = petFrames(PetLook.Robot, "PixelPet_robot.png")
+
+    @Test
+    fun `the slime's frames (#323)`() = petFrames(PetLook.Slime, "PixelPet_slime.png")
+
+    /** Every frame of [look], in Ember and Snow, the two that come closest to a sky: the outline keeps them apart. */
+    private fun petFrames(
+        look: PetLook,
+        name: String,
+    ) {
         val ember = PetColors(Color(0xFFFF8A3D), Color(0xFFFFC27A))
         val snow = PetColors(Color(0xFFF2EEFF), Color(0xFFB4ADCF))
         compose.setContent {
@@ -421,18 +438,39 @@ class ComponentsScreenshotTest {
                         Column(Modifier.background(sky).padding(4.dp)) {
                             PetFrame.entries.chunked(PET_FRAMES_PER_ROW).forEach { frames ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    frames.forEach { frame -> PixelPet(frame = { frame }, colors = colors) }
+                                    frames.forEach { frame ->
+                                        PixelPet(frame = { frame }, colors = colors, look = look)
+                                    }
                                 }
                             }
                         }
                     }
             }
         }
-        compose.onRoot().captureRoboImage("PixelPet.png")
+        compose.onRoot().captureRoboImage(name)
     }
 
     @Test
-    fun `what a care brings with the pet - treat, brush, ball and bath, on a dark and on the orange sky`() {
+    fun `what a care brings with the pet - treat, brush, ball and bath, on a dark and on the orange sky`() =
+        petProps(PetLook.Critter, "PixelPet_props.png")
+
+    @Test
+    fun `what a care brings, with the pup (#323)`() = petProps(PetLook.Pup, "PixelPet_pup_props.png")
+
+    @Test
+    fun `what a care brings, with the bunny (#323)`() = petProps(PetLook.Bunny, "PixelPet_bunny_props.png")
+
+    @Test
+    fun `what a care brings, with the robot (#323)`() = petProps(PetLook.Robot, "PixelPet_robot_props.png")
+
+    @Test
+    fun `what a care brings, with the slime (#323)`() = petProps(PetLook.Slime, "PixelPet_slime_props.png")
+
+    /** [look] with what each care brings, as its script places it. */
+    private fun petProps(
+        look: PetLook,
+        name: String,
+    ) {
         val ember = PetColors(Color(0xFFFF8A3D), Color(0xFFFFC27A))
         val snow = PetColors(Color(0xFFF2EEFF), Color(0xFFB4ADCF))
         // Each as its script places it: by its side, at its mouth, by its cheek, over its ears, in front, on its head.
@@ -484,7 +522,7 @@ class ComponentsScreenshotTest {
                                     modifier = Modifier.padding(top = 36.dp),
                                 ) {
                                     row.forEach { (frame, props) ->
-                                        PixelPet(frame = { frame }, colors = colors, props = { props })
+                                        PixelPet(frame = { frame }, colors = colors, props = { props }, look = look)
                                     }
                                 }
                             }
@@ -492,7 +530,7 @@ class ComponentsScreenshotTest {
                     }
             }
         }
-        compose.onRoot().captureRoboImage("PixelPet_props.png")
+        compose.onRoot().captureRoboImage(name)
     }
 
     @Test
