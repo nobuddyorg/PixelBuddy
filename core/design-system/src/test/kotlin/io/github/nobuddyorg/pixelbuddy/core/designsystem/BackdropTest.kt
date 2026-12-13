@@ -4551,10 +4551,26 @@ class BackdropTest {
                 .toSet()
                 .size == art.coinLooks.size,
         )
-        // The critter and the hero look both ways: their looks going one way are those going the other, mirrored.
+        // The critter and the hero look both ways: going the other way their shapes are mirrored, but still lit from
+        // the left, their lit edge on the left.
         listOf(art.critterLooks, art.heroLooks).forEach { looks ->
             val half = looks.size / 2
-            (0 until half).forEach { i -> assertContentEquals(looks[i].mirrored().pixels, looks[half + i].pixels) }
+            (0 until half).forEach { i ->
+                val mirrored = looks[i].mirrored()
+                val turned = looks[half + i]
+                assertContentEquals(mirrored.pixels.map { it != 0 }, turned.pixels.map { it != 0 })
+                assertEquals(looks[i].colors, turned.colors)
+                // Where they differ from a plain mirror, the lit tone lies further left than the mirror has it.
+                val changed = turned.pixels.indices.filter { turned.pixels[it] != mirrored.pixels[it] }
+                val lit = changed.map { turned.pixels[it] }.maxBy { Color(it).luminance() }
+                val litAt = { p: Picture ->
+                    p.pixels.indices
+                        .filter { p.pixels[it] == lit }
+                        .map { it % p.width }
+                        .average()
+                }
+                assertTrue(litAt(turned) < litAt(mirrored), "lit from the left")
+            }
         }
     }
 
@@ -4697,7 +4713,7 @@ class BackdropTest {
             if (hero == null) return@forEach
             // On the ground, or in the air under the golden block, never higher than the block's foot.
             assertTrue(hero.y + hero.picture.height - 1 <= art.ground, "${hero.y}")
-            assertTrue(hero.y >= rest + art.goldBlock.height, "${hero.y}")
+            assertTrue(hero.y >= art.block(frames[i]).y + art.goldBlock.height - 1, "${hero.y}")
             if (hero.y + hero.picture.height - 1 < art.ground) {
                 assertTrue(centre!! in art.goldAt.first until art.goldAt.first + art.goldBlock.width, "$centre")
             }
@@ -4711,13 +4727,18 @@ class BackdropTest {
             if (i < heroes.lastIndex && heroes[i + 1] == null) assertTrue(art.door(frames[i]) != null, "back in")
         }
         assertTrue(outings >= 2, "$outings")
-        // It bumps the block: its top right under the block's foot as the coin comes out.
+        // It bumps the block: its top on the block's foot as the coin comes out, riding the bump up with it.
         val bumps = frames.indices.filter { it > 0 && art.coin(frames[it]) != null && art.coin(frames[it - 1]) == null }
         assertTrue(bumps.size >= 2, "$bumps")
         bumps.forEach { i ->
-            assertEquals(rest + art.goldBlock.height, heroes[i]!!.y)
+            (i until i + BUMP_STEPS).forEach { at ->
+                val block = art.block(frames[at])
+                assertTrue(block.y < rest, "the block bumps up")
+                assertEquals(block.y + art.goldBlock.height - 1, heroes[at]!!.y)
+            }
         }
-        // Standing and striding both ways; jumping only going right, towards the block.
+        // Standing and striding both ways; jumping only going right, towards the block. The critter keeps away then.
+        assertTrue(frames.indices.none { heroes[it] != null && art.critter(frames[it]) != null })
         assertEquals(
             art.heroLooks.size - 1,
             heroes
@@ -4758,6 +4779,28 @@ class BackdropTest {
             if (a != null && b == null) assertTrue(a.x >= phone.width - 1, "${a.x}")
         }
         assertEquals(art.critterLooks.toSet(), placed.map { it.picture }.toSet())
+    }
+
+    @Test
+    fun `on a wide screen mushroom land's rare events still run their whole course, never starting over midway`() {
+        val art = mushroom(DaySky, BackdropArea(WIDE_WIDTH, phone.height))
+        assertTrue(art.hasHero && art.hasLedge)
+        val frames = (0L until WIDE_STEPS).map { art.frame(it, BackdropMotion.Lively) }
+        val critters = frames.map { art.critter(it)?.x }
+        val heroes = frames.map { art.hero(it)?.x }
+        val birds = frames.map { art.birds(it).map { b -> b.x } }
+        frames.indices.drop(1).forEach { i ->
+            // A pixel a step at most; the critter leaves at the right edge, the birds out of sight.
+            val (c0, c1) = critters[i - 1] to critters[i]
+            if (c0 != null && c1 != null) assertTrue(abs(c1 - c0) <= 1, "critter at $i: $c0, $c1")
+            if (c0 != null && c1 == null) assertTrue(c0 >= WIDE_WIDTH - 1, "critter gone at $c0")
+            val (h0, h1) = heroes[i - 1] to heroes[i]
+            if (h0 != null && h1 != null) assertTrue(abs(h1 - h0) <= 1, "hero at $i: $h0, $h1")
+            val (b0, b1) = birds[i - 1] to birds[i]
+            if (b0.isNotEmpty() && b1.isNotEmpty()) assertTrue(abs(b1.min() - b0.min()) <= 1, "birds at $i")
+            if (b0.isNotEmpty() && b1.isEmpty()) assertTrue(b0.all { it < 0 || it >= WIDE_WIDTH }, "birds gone at $b0")
+        }
+        assertTrue(critters.any { it != null } && heroes.any { it != null } && birds.any { it.isNotEmpty() })
     }
 
     @Test
@@ -4806,6 +4849,12 @@ class BackdropTest {
             assertTrue(quiet.toSet().size <= MAX_QUIET_COLOURS, "$sky: ${quiet.toSet().size}")
             val scenery = art.layers.flatMap { layer -> layer.picture.pixels.filter { it != 0 } }
             assertTrue(scenery.map(::saturation).average() < MUSHROOM_SATURATION, "$sky")
+            // Behind the app list, the middle band of the screen, few colours.
+            val band =
+                (phone.height * BAND_FROM / 100 until phone.height * BAND_TO / 100).flatMap { y ->
+                    (0 until phone.width).map { still[it, y] }.filter { it != 0 }
+                }
+            assertTrue(band.toSet().size <= MAX_MUSHROOM_BAND_COLOURS, "$sky: ${band.toSet().size}")
             BackdropMotion.entries.forEach { motion ->
                 minutes.step(SKY_EVERY).forEach { step ->
                     val shown = art.compose(art.frame(step, motion))
@@ -5165,6 +5214,18 @@ class BackdropTest {
         const val MIN_FIREFLY_SPOTS = 20
         const val MIN_COIN_RISE = 4
 
+        /** How many steps the golden block bumps up, mushroom land's hero riding it. */
+        const val BUMP_STEPS = 3
+
+        /** A wide screen, and long enough there for each of mushroom land's rare events to come. */
+        const val WIDE_WIDTH = 300
+        const val WIDE_STEPS = 12_000L
+
+        /** At most this many colours in mushroom land's band behind the app list. */
+        const val MAX_MUSHROOM_BAND_COLOURS = 140
+        const val BAND_FROM = 55
+        const val BAND_TO = 86
+
         /** A small screen: mushroom land has no room for its hero there, just the coin. */
         const val SMALL_WIDTH = 75
         const val SMALL_HEIGHT = 137
@@ -5175,7 +5236,7 @@ class BackdropTest {
         /** Mushroom land's quiet bottom: how light on average and how many colours at most; how muted all of it. */
         const val MAX_QUIET_LIGHT = 0.05
         const val MAX_QUIET_COLOURS = 10
-        const val MUSHROOM_SATURATION = 0.55
+        const val MUSHROOM_SATURATION = 0.50
         val MUSHROOM_LAMP_ARGB = SkySprites.textSafe(Color(0xFFFFE27A)).toArgb()
 
         /** How many times as many edges a drifting layer may have at its seam as between any two columns elsewhere. */

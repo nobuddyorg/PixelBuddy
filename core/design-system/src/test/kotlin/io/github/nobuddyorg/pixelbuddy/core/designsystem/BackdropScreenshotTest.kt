@@ -461,14 +461,12 @@ class BackdropScreenshotTest {
     }
 
     @Test
-    fun `mushroom land by day, lively, the hero bumping the golden block, a coin up over it and birds crossing`() {
+    fun `mushroom land by day, lively, the hero bumping the golden block from below as the coin pops out`() {
         val step =
             mushroomStep(DaySky) { frame ->
-                val coinUp = goldAt.second - 1
-                val heroUp = ground - HERO_UP
-                frame.pictures.any { it.picture in coinLooks && it.y + it.picture.height < coinUp } &&
-                    frame.pictures.any { it.picture in heroLooks && it.y + it.picture.height < heroUp } &&
-                    frame.pictures.count { it.picture in birdLooks && it.x in BIRDS_FROM..BIRDS_TO } == BIRDS
+                val block = frame.pictures.single { it.picture === goldBlock }
+                frame.pictures.any { it.picture in heroLooks && it.y == block.y + goldBlock.height - 1 } &&
+                    frame.pictures.any { it.picture in coinLooks && it.y < goldAt.second - COIN_OUT }
             }
         compose.setContent { World(BackdropScene(BackdropWorld.MushroomLand, BackdropMotion.Lively), DaySky, step) }
         compose.onRoot().captureRoboImage("Backdrop_mushroom_land_day.png")
@@ -538,19 +536,14 @@ class BackdropScreenshotTest {
         const val SAUCER_FROM = 20
         const val SAUCER_TO = 60
 
-        /** Where mushroom land's critter is well along its ledge; fireflies out; its birds all in sight. */
+        /** Where mushroom land's critter is well along its ledge; how far its coin is out over the golden block. */
         const val CRITTER_IN = 6
         const val CRITTER_TO = 124
-        const val BIRDS_FROM = 30
-        const val BIRDS_TO = 110
-        const val BIRDS = 3
+        const val COIN_OUT = 4
 
         /** This screen in sky pixels, as the backdrop sizes it. */
         const val SCREEN_WIDTH = 270
         const val SCREEN_HEIGHT = 585
-
-        /** How high mushroom land's hero is well up in its jump. */
-        const val HERO_UP = 8
 
         /** Enough wisps of sand in the air in the desert to see them blow, while the worm is out. */
         const val WORM_WISPS = 2

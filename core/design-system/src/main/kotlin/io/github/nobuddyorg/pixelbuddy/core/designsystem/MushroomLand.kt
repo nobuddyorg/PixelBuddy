@@ -13,13 +13,12 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Mushroom land (#327), as the bright levels of side-scrolling platformers have it: puffy outlined clouds over far
- * round hills, a small castle of towers with pointed roofs on the farthest of them, then rolling green hills with round
- * tops, and in front giant spotted toadstools of different heights and colours, a toadstool cottage with a round door,
- * round windows and a smoking chimney, floating brick blocks with a golden one among them and a brick ledge running in
- * from the right, and grass with tufts and flowers along the front over the earth of the quiet bottom. Everything is
- * lit from the upper left and outlined in a darker shade of its own colour. Our own drawing: no game's characters,
- * items, castles or art.
+ * Mushroom land (#327), as the bright levels of side-scrolling platformers have it: puffy clouds over far round
+ * hills, a small castle of towers with pointed roofs on the farthest of them, then rolling green hills with round tops,
+ * and in front giant spotted toadstools of different heights and colours, a toadstool cottage with a round door, round
+ * windows and a smoking chimney, a golden block floating alone and a ledge of mossy stones running in from the right,
+ * and grass with tufts and flowers along the front over the earth of the quiet bottom. Everything is lit from the upper
+ * left and outlined in a darker shade of its own colour. Our own drawing: no game's characters, items, castles or art.
  *
  * - Still: one picture, the chimney's smoke at one moment.
  * - Calm: the flowers sway, the chimney smokes, now and then a sparkle glints on the golden block, and from dusk
@@ -104,21 +103,23 @@ internal class MushroomLand(
 
     /** The clouds: white, at dusk pink and lit warm by the low sun. */
     private val cloudPaint = paint(if (tones.warm && !tones.dark) DUSK_CLOUD else CLOUD, CLOUD_HAZE)
-    private val farPaint = paint(FAR_HILL, FAR_HAZE)
+
+    /** The far haze: thinner at dusk, so the far hills keep their green in the warm light. */
+    private val farHaze = if (tones.warm && !tones.dark) DUSK_FAR_HAZE else FAR_HAZE
+    private val farPaint = paint(FAR_HILL, farHaze)
     private val farMist = tone(FAR_HILL[1], MIST_HAZE)
-    private val castleStone = paint(CASTLE_STONE, FAR_HAZE)
-    private val castleRoof = paint(CASTLE_ROOF, FAR_HAZE)
+    private val castleStone = paint(CASTLE_STONE, farHaze)
+    private val castleRoof = paint(CASTLE_ROOF, farHaze)
     private val castleWindow = tones.lamp(LAMP, CASTLE_STONE[3])
-    private val flag = tone(FLAG, FAR_HAZE)
+    private val flag = tone(FLAG, farHaze)
     private val hillPaints = listOf(paint(BACK_HILL, MIDDLE), paint(HILL, HILL_HAZE))
     private val grass = paint(GRASS)
-    private val bushPaint = paint(BUSH)
     private val soil = SOIL.map { tone(it) }
     private val pebble = paint(PEBBLE)
     private val stem = paint(STEM)
     private val gill = tone(GILL)
     private val gillLit = tone(GILL_LIT)
-    private val brick = paint(BRICK)
+    private val stone = paint(STONE)
     private val mortar = tone(MORTAR)
     private val gold = paint(GOLD)
     private val gem = paint(GEM)
@@ -142,7 +143,14 @@ internal class MushroomLand(
         val spotShade: Int,
     )
 
-    private fun cap(colors: LongArray): Cap = Cap(paint(colors), lit(colors[4]), tone(colors[5]))
+    private fun cap(colors: LongArray): Cap =
+        Cap(paint(colors), lit(mixed(colors[4], colors[2])), tone(mixed(colors[5], colors[3])))
+
+    /** [spot] mixed [SPOT_MIX] of the way towards the cap's [body], so the spots lie quiet on it. */
+    private fun mixed(
+        spot: Long,
+        body: Long,
+    ): Long = SkySprites.mix(Color(spot), Color(body), SPOT_MIX).toArgb().toLong() and 0xFFFFFFFFL
 
     private val redCap = cap(RED_CAP)
 
@@ -359,12 +367,17 @@ internal class MushroomLand(
 
     // ---- The cottage ----
 
-    /** Where the cottage's chimney's top is, in the cottage's picture; where its door's foot is, and its rows. */
-    private var chimneyAt = 0 to 0
-    private var doorAt = 0 to 0
-    private var doorRows = SMALL_DOOR
+    /**
+     * The cottage's picture; where its chimney's top is in it, and its door's foot, and the door's rows.
+     */
+    private class Cottage(
+        val picture: Picture,
+        val chimney: Pair<Int, Int>,
+        val door: Pair<Int, Int>,
+        val doorRows: Array<String>,
+    )
 
-    /** A little lantern on the wall by the door, lit at night. */
+    /** A little lantern on the wall by the door, there only when it is lit. */
     private val lantern: Picture =
         picture(mapOf('d' to scaled(wood.shade, INK), 'y' to window, 'g' to windowGlow), ".d.", "dyd", "dgd", ".d.")
 
@@ -373,9 +386,13 @@ internal class MushroomLand(
      * round attic window in it; under it a fat cream wall with a round-topped door, a round window with a box of
      * flowers. Its windows are lit at night. Outlined.
      */
-    val cottage: Picture = cottage()
+    private val built: Cottage = cottage()
+    val cottage: Picture = built.picture
 
-    private fun cottage(): Picture {
+    private fun cottage(): Cottage {
+        var chimneyAt = 0 to 0
+        var doorAt = 0 to 0
+        var doorRows = SMALL_DOOR
         val capWide = sized(COTTAGE_CAP_WIDE, TINY_CAP_WIDE)
         val capHigh = sized(COTTAGE_CAP_HIGH, TINY_CAP_HIGH)
         val wallWide = sized(COTTAGE_WALL_WIDE, TINY_WALL_WIDE)
@@ -405,7 +422,7 @@ internal class MushroomLand(
             doorRows = if (full) DOOR else SMALL_DOOR
             doorAt = doorX to foot - 1
             door(out, doorX, foot - 1, doorRows)
-            if (full) out.draw(lantern, doorX + LANTERN_AFTER, foot - LANTERN_UP)
+            if (full && tones.night) out.draw(lantern, doorX + LANTERN_AFTER, foot - LANTERN_UP)
             val r = if (full) WINDOW_R else SMALL_WINDOW_R
             roundWindow(out, cx - wallWide * WINDOW_AT, wallTop + wallHigh * WINDOW_DOWN, r, box = full)
         } else {
@@ -441,7 +458,7 @@ internal class MushroomLand(
         if (!tiny && capHigh >= COTTAGE_CAP_HIGH / 2 + 2) {
             roundWindow(out, cx - capWide * ATTIC_AT, capFoot - capHigh * ATTIC_UP, ATTIC_R, box = false)
         }
-        return out.outlined()
+        return Cottage(out.outlined(), chimneyAt, doorAt, doorRows)
     }
 
     /** A round-topped door of planks with a brass knob, framed in dark wood, its foot on [foot] round [x]. */
@@ -498,15 +515,14 @@ internal class MushroomLand(
     private val cottageY = ground - cottage.height + 1
 
     /** The chimney's top on the screen, where the smoke comes out. */
-    private val chimney = cottageX + chimneyAt.first to cottageY + chimneyAt.second
+    private val chimney = cottageX + built.chimney.first to cottageY + built.chimney.second
 
     private val blockSize = if (small) SMALL_BLOCK else BLOCK
 
-    /** The floating blocks: a brick, the golden block and a brick; and the ledge from the right edge. */
+    /** The golden block floating alone; and the stone ledge from the right edge. */
     private val blocksY = ground - sized(BLOCKS_UP, blockSize * 2)
-    private val blocksX = across(BLOCKS_AT) - blockSize * 3 / 2
     private val hasBlocks = !tiny && blocksY - blockSize > top + COIN_HIGH / 2
-    val goldAt: Pair<Int, Int> = blocksX + blockSize to blocksY
+    val goldAt: Pair<Int, Int> = across(BLOCKS_AT) - blockSize / 2 to blocksY
     val ledgeY: Int = ground - sized(LEDGE_UP, blockSize * 3)
     val ledgeX: Int = across(LEDGE_AT)
     val hasLedge: Boolean =
@@ -514,7 +530,7 @@ internal class MushroomLand(
 
     // ---- The pictures ----
 
-    /** The golden block: a gold frame with rivets in its corners and a cut gem in the middle. Outlined. */
+    /** The golden block: a bevelled gold frame with a glint in its corner and a cut gem in the middle. Outlined. */
     val goldBlock: Picture = goldBlock(blockSize)
 
     private fun goldBlock(size: Int): Picture {
@@ -526,7 +542,7 @@ internal class MushroomLand(
                     when {
                         y == 1 || x == 1 -> gold.lit
                         y == size || x == size -> gold.shade
-                        (x == 2 || x == size - 1) && (y == 2 || y == size - 1) -> gold.shine
+                        x == 2 && y == 2 -> gold.shine
                         else -> gold.body
                     }
             }
@@ -544,34 +560,37 @@ internal class MushroomLand(
         return out.outlined()
     }
 
-    /** A brick block [size] across: two courses of bricks, each lit along its top and left. Not outlined. */
-    private fun bricks(
+    /**
+     * Mossy stones [wide] across and [size] high in two courses: stones of uneven length, each lit along its top and
+     * left, set in dark mortar. Not outlined.
+     */
+    private fun stones(
         out: Picture,
         x0: Int,
         y0: Int,
-        blocks: Int,
+        wide: Int,
         size: Int,
     ) {
-        val course = size / 2
-        for (y in y0 until y0 + size) {
-            val row = (y - y0) % course
-            val offset = if ((y - y0) / course % 2 == 0) 0 else size / 2
-            for (x in x0 until x0 + blocks * size) {
-                val col = (x - x0 + offset) % size
-                out[x, y] =
-                    when {
-                        row == course - 1 || col == size - 1 -> mortar
-                        row == 0 || col == 0 -> brick.lit
-                        col == size - 2 || row == course - 2 -> brick.shade
-                        else -> brick.body
+        listOf(0 until size / 2, size / 2 until size).forEachIndexed { course, rows ->
+            var start = -hash(STONE_LONGEST, course.toLong(), STONE_SEED)
+            var n = 0L
+            while (start < wide) {
+                val end = start + STONE_SHORTEST + hash(STONE_LONGEST - STONE_SHORTEST + 1, course.toLong(), n++)
+                for (col in max(0, start) until min(wide, end)) {
+                    for (row in rows) {
+                        out[x0 + col, y0 + row] =
+                            when {
+                                row == rows.last || col == end - 1 -> mortar
+                                row == rows.first || col == start -> stone.lit
+                                row == rows.last - 1 || col == end - 2 -> stone.shade
+                                else -> stone.body
+                            }
                     }
+                }
+                start = end
             }
         }
     }
-
-    /** A floating brick block, outlined. */
-    private val brickBlock: Picture =
-        Picture(blockSize + 2, blockSize + 2).also { bricks(it, 1, 1, 1, blockSize) }.outlined()
 
     /** A puffy cloud of [bumps] (centre across 0 to 1, radius), lit on its upper left, shaded underneath. Outlined. */
     private fun cloud(bumps: List<Pair<Float, Float>>): Picture {
@@ -597,7 +616,7 @@ internal class MushroomLand(
         for (x in 0 until out.width) {
             for (y in base + 1 until out.height) out[x, y] = 0
         }
-        return out.outlined()
+        return out
     }
 
     private val clouds = CLOUDS.map { cloud(it) }
@@ -700,10 +719,11 @@ internal class MushroomLand(
                 's' to scaled(farPaint.shade, TREE_SHADE),
                 't' to scaled(farPaint.shade, INK),
             ),
-            "..l..",
             ".lbb.",
+            "lbbbb",
             "lbbbs",
             ".bss.",
+            "..t..",
             "..t..",
         )
 
@@ -746,7 +766,7 @@ internal class MushroomLand(
         val out = Picture(width, height)
         HILLS.forEachIndexed { row, hills ->
             hills.forEach { (at, r, up) ->
-                val hill = hill(sized(r.toInt(), 3), sized(up, 2), hillPaints[row]).outlined()
+                val hill = hill(sized(r.toInt(), 3), sized(up, 2), hillPaints[row])
                 repeats(at).forEach { cx -> out.draw(hill, cx - hill.width / 2, ground - hill.height + 2) }
             }
         }
@@ -772,27 +792,13 @@ internal class MushroomLand(
                 )
         }
 
-    /** A round bush of three puffs, lit on its upper left. Outlined. */
-    private val bush: Picture =
-        Picture(BUSH_WIDE, BUSH_HIGH)
-            .also { out ->
-                BUSH_PUFFS.forEach { (at, r) ->
-                    val cx = 1 + at * (BUSH_WIDE - 2)
-                    val cy = BUSH_HIGH - 1 - r
-                    disc(out, cx, cy, r) { x, y -> bushPaint.at(light((x + 0.5f - cx) / r, (cy - y - 0.5f) / r), x, y) }
-                }
-                for (x in 0 until BUSH_WIDE) out[x, BUSH_HIGH - 1] = 0
-            }.outlined()
-
-    /** The scene: toadstools, the cottage, the floating bricks and the ledge, then the grass and the earth. */
+    /** The scene: toadstools, the stone ledge and the cottage, then the grass and the earth. */
     private fun sceneLayer(): Picture {
         val out = Picture(width, height)
-        if (!tiny) BUSHES.forEach { at -> out.draw(bush, across(at) - bush.width / 2, ground - bush.height + 2) }
         toadstools.forEach { (x, picture) -> out.draw(picture, x - picture.width / 2, ground - picture.height + 2) }
         if (hasLedge) {
-            val blocks = (width - ledgeX + blockSize - 1) / blockSize
             val ledge = Picture(width - ledgeX + 2, blockSize + TURF + 2)
-            bricks(ledge, 1, 1 + TURF, blocks, blockSize)
+            stones(ledge, 1, 1 + TURF, ledge.width - 2, blockSize)
             // A turf of grass along its top, hanging over its edge in tufts.
             for (x in 1 until ledge.width) {
                 ledge[x, 1] = if (hash(TURF_TUFTS, x.toLong()) == 0) grass.lit else grass.body
@@ -802,10 +808,6 @@ internal class MushroomLand(
             out.draw(ledge.outlined(), ledgeX - 1, ledgeY - TURF - 1)
         }
         out.draw(cottage, cottageX, cottageY)
-        if (hasBlocks) {
-            out.draw(brickBlock, blocksX - 1, blocksY - 1)
-            out.draw(brickBlock, blocksX + blockSize * 2 - 1, blocksY - 1)
-        }
         groundRows(out)
         return out
     }
@@ -948,76 +950,122 @@ internal class MushroomLand(
         }
 
     /**
+     * [looks] as [draw] draws their rows facing one way, then the other: each row mirrored and [lit] and [shade]
+     * swapped, so the light still comes from the upper left.
+     */
+    private fun facingBoth(
+        looks: List<List<String>>,
+        lit: Char,
+        shade: Char,
+        draw: (List<String>) -> Picture,
+    ): List<Picture> {
+        val swap = { c: Char ->
+            if (c == lit) {
+                shade
+            } else if (c == shade) {
+                lit
+            } else {
+                c
+            }
+        }
+        val turned = looks.map { rows -> rows.map { row -> row.reversed().map(swap).joinToString("") } }
+        return (looks + turned).map(draw)
+    }
+
+    /**
      * The critter that hops along the ledge: a round cream puff with a green sprout on its head, small dark eyes and
-     * pink cheeks, crouching to hop and stretched in the air; going left, mirrored going right. Outlined.
+     * pink cheeks, crouching to hop and stretched in the air; going left, then going right. Outlined.
      */
     val critterLooks: List<Picture> =
-        listOf(CRITTER_SIT, CRITTER_HOP)
-            .map { rows ->
-                picture(
-                    mapOf(
-                        'g' to grass.lit,
-                        'G' to grass.body,
-                        'b' to tone(CRITTER[0]),
-                        'B' to tone(CRITTER[1]),
-                        'e' to tone(CRITTER[2]),
-                        'c' to tone(CRITTER[3]),
-                        'h' to lit(CRITTER[4]),
-                    ),
-                    *rows.toTypedArray(),
-                ).padded().outlined()
-            }.let { left -> left + left.map { it.mirrored() } }
+        facingBoth(listOf(CRITTER_SIT, CRITTER_HOP), 'h', 'B') { rows ->
+            picture(
+                mapOf(
+                    'g' to grass.lit,
+                    'G' to grass.body,
+                    'b' to tone(CRITTER[0]),
+                    'B' to tone(CRITTER[1]),
+                    'e' to tone(CRITTER[2]),
+                    'c' to tone(CRITTER[3]),
+                    'h' to lit(CRITTER[4]),
+                ),
+                *rows.toTypedArray(),
+            ).padded().outlined()
+        }
 
     /**
      * The little hero of the surprise: a round adventurer in a slate-blue hooded cloak with a mustard scarf and a pack
-     * on its back; standing, striding and jumping with a fist up; going right, mirrored going left. Outlined.
+     * on its back; standing, striding and jumping hood first with its arms out; going right, then going left. Outlined.
      */
     val heroLooks: List<Picture> =
-        listOf(HERO_STAND, HERO_WALK, HERO_JUMP)
-            .map { rows ->
-                picture(
-                    mapOf(
-                        'h' to lit(HERO_HOOD[0]),
-                        'o' to tone(HERO_HOOD[1]),
-                        'O' to tone(HERO_HOOD[2]),
-                        'f' to lit(HERO_FACE),
-                        'e' to tone(CRITTER[2]),
-                        's' to tone(HERO_SCARF[0]),
-                        'S' to tone(HERO_SCARF[1]),
-                        'c' to tone(CRITTER[3]),
-                        'p' to tone(WOOD[1]),
-                        'P' to tone(WOOD[2]),
-                        'b' to tone(HERO_BOOT),
-                    ),
-                    *rows.toTypedArray(),
-                ).padded().outlined()
-            }.let { right -> right + right.map { it.mirrored() } }
+        facingBoth(listOf(HERO_STAND, HERO_WALK, HERO_JUMP), 'h', 'O') { rows ->
+            picture(
+                mapOf(
+                    'h' to lit(HERO_HOOD[0]),
+                    'o' to tone(HERO_HOOD[1]),
+                    'O' to tone(HERO_HOOD[2]),
+                    'f' to lit(HERO_FACE),
+                    'e' to tone(CRITTER[2]),
+                    's' to tone(HERO_SCARF[0]),
+                    'S' to tone(HERO_SCARF[1]),
+                    'c' to tone(CRITTER[3]),
+                    'p' to tone(WOOD[1]),
+                    'P' to tone(WOOD[2]),
+                    'b' to tone(HERO_BOOT),
+                ),
+                *rows.toTypedArray(),
+            ).padded().outlined()
+        }
 
     /** The cottage's door standing open, dark inside; lit at night. */
     val openDoor: Picture =
-        picture(mapOf('f' to wood.shade, 'L' to doorway, 'w' to doorway, 'd' to doorway, 'k' to doorway), *doorRows)
+        picture(
+            mapOf('f' to wood.shade, 'L' to doorway, 'w' to doorway, 'd' to doorway, 'k' to doorway),
+            *built.doorRows,
+        )
 
     /** How many hops the critter takes along the ledge, and how long it is out; how long the birds take to cross. */
     private val critterHops = (width - ledgeX) / HOP
     private val critterSteps = critterHops * HOP_STEPS * 2 + CRITTER_REST
     private val birdSteps = (width + BIRD_MARGIN * 2) * BIRD_SLOW.toInt()
 
+    /**
+     * Each rare event's period, long enough on a wide screen for it to finish before the next can start; the birds,
+     * slow to cross a wide screen, out at most half the time.
+     */
+    private val birdPeriod = max(BIRD_PERIOD, birdSteps * 2L)
+    private val critterPeriod = max(CRITTER_PERIOD, critterSteps + BIRD_MARGIN * 4L)
+
     /** Where the hero comes out of the door and where it stands under the golden block, the rows it jumps. */
-    private val doorX = cottageX + doorAt.first
+    private val doorX = cottageX + built.door.first
     private val underBlock = goldAt.first + blockSize / 2
-    private val heroJump = ground - heroLooks[0].height + 1 - (goldAt.second + blockSize + 1)
+    private val heroJump = ground - heroLooks[0].height + 1 - (goldAt.second + blockSize)
     val hasHero: Boolean = hasBlocks && !small && heroJump >= HERO_LEAST_JUMP && underBlock > doorX + DOOR_CLEAR
 
     /** How long the hero's surprise lasts: out of the door, to the block, the jump, watching the coin, and back in. */
     private val walk = underBlock - doorX
     private val surpriseSteps =
         if (hasHero) HERO_OPEN * 2 + walk * 2 + HERO_WAIT + HERO_ARC.size + HERO_WATCH else COIN_STEPS
+    private val surprisePeriod = max(SURPRISE_PERIOD, surpriseSteps + BIRD_MARGIN * 4L)
+
+    /** How far into the surprise [step] is: negative or past its end when there is none. */
+    private fun surpriseAge(step: Long): Long = step - startOf(step, surprisePeriod, surpriseSteps, SURPRISE_SEED)
+
+    /** Whether an event from [start] for [length] steps keeps clear of the surprise, the critter staying in then. */
+    private fun clearOfSurprise(
+        start: Long,
+        length: Int,
+    ): Boolean =
+        !hasBlocks ||
+            listOf(start, start + length).none { step ->
+                val surprise = step - surpriseAge(step)
+                start < surprise + surpriseSteps && surprise < start + length
+            }
 
     /** A bird with its wings up and down. */
     val birdLooks: List<Picture> =
         listOf(
             picture(mapOf('b' to bird), "b...b", ".b.b.", "..b.."),
-            picture(mapOf('b' to bird), ".....", "bbbbb", "b.b.b"),
+            picture(mapOf('b' to bird), ".....", ".bbb.", "b...b"),
         )
 
     /** A firefly: a bright dot in its glow, and the dot alone as it dims. */
@@ -1034,10 +1082,10 @@ internal class MushroomLand(
         buildList {
             val calm = motion != BackdropMotion.Still
             val lively = motion == BackdropMotion.Lively
-            if (lively && !tones.dark && !tiny) birds(step, startOf(step, BIRD_PERIOD, birdSteps, BIRD_SEED))
+            if (lively && !tones.dark && !tiny) birds(step, startOf(step, birdPeriod, birdSteps, BIRD_SEED))
             if (!tiny) smoke(if (calm) step else SMOKE_STILL)
             if (hasBlocks) {
-                val age = if (lively) step - startOf(step, SURPRISE_PERIOD, surpriseSteps, SURPRISE_SEED) else -1
+                val age = if (lively) surpriseAge(step) else -1
                 val coinAge = if (hasHero) age - (HERO_OPEN + walk + HERO_WAIT + HERO_HIT) else age
                 val bump = if (coinAge in BLOCK_BUMP.indices) BLOCK_BUMP[coinAge.toInt()] else 0
                 coin(coinAge)
@@ -1045,7 +1093,10 @@ internal class MushroomLand(
                 if (calm) sparkle(step)
                 if (hasHero) hero(age)
             }
-            if (lively && hasLedge) critter(step - startOf(step, CRITTER_PERIOD, critterSteps, CRITTER_SEED))
+            if (lively && hasLedge) {
+                val start = startOf(step, critterPeriod, critterSteps, CRITTER_SEED)
+                if (clearOfSurprise(start, critterSteps)) critter(step - start)
+            }
             flowerSpots.forEach { (x, i) ->
                 val looks = flowerLooks[i % flowerLooks.size]
                 val look = if (calm) SWAY[((step / SWAY_STEPS + i) % SWAY.size).toInt()] else 0
@@ -1109,11 +1160,13 @@ internal class MushroomLand(
                 else -> underBlock - home to (if (home / HERO_STRIDE % 2 == 0) 1 else 0) + heroLooks.size / 2
             }
         if (abs(x - doorX) < DOOR_CLEAR) {
-            val foot = cottageY + doorAt.second
+            val foot = cottageY + built.door.second
             add(PlacedPicture(openDoor, doorX - openDoor.width / 2, foot - openDoor.height + 1, SCENE))
         }
         if (look < 0) return
-        val up = if (a - jumpAt in HERO_ARC.indices) (HERO_ARC[a - jumpAt] * heroJump).roundToInt() else 0
+        val hit = a - jumpAt - HERO_HIT
+        val bump = if (hit in BLOCK_BUMP.indices) BLOCK_BUMP[hit] else 0
+        val up = if (a - jumpAt in HERO_ARC.indices) (HERO_ARC[a - jumpAt] * heroJump).roundToInt() + bump else 0
         val picture = heroLooks[look]
         add(PlacedPicture(picture, x - picture.width / 2, ground - picture.height + 1 - up, SCENE))
     }
@@ -1170,7 +1223,7 @@ internal class MushroomLand(
         start: Long,
     ) {
         if (step - start !in 0 until birdSteps) return
-        val cycle = start / BIRD_PERIOD
+        val cycle = start / birdPeriod
         val along = ((step - start) / BIRD_SLOW).toInt()
         val leftToRight = cycle % 2 == 0L
         val lead = if (leftToRight) along - BIRD_MARGIN else width + BIRD_MARGIN - along
@@ -1246,6 +1299,7 @@ internal class MushroomLand(
         const val SHINE_FLAT = 2.5f
         const val SPOT_SHADE_AT = -0.2f
         const val SPOT_EDGE = 0.7f
+        const val SPOT_MIX = 0.4f
         const val SPOT_LEAST = 0.8f
         const val FIBRES = 9
         const val FIBRE = 3
@@ -1313,12 +1367,12 @@ internal class MushroomLand(
         val TOADSTOOLS =
             listOf(
                 Toadstool(
-                    0.1f,
+                    0.03f,
                     1,
                     26,
                     11,
                     6,
-                    46,
+                    32,
                     listOf(Spot(-0.55f, 0.5f, 2.2f), Spot(0.05f, 0.78f, 2f), Spot(0.55f, 0.4f, 2.4f)),
                     ring = true,
                 ),
@@ -1342,7 +1396,6 @@ internal class MushroomLand(
                     listOf(Spot(-0.4f, 0.6f, 1.8f), Spot(0.35f, 0.5f, 2f)),
                 ),
                 Toadstool(0.52f, 0, 9, 5, 3, 5, listOf(Spot(-0.3f, 0.5f, 1f))),
-                Toadstool(0.97f, 0, 8, 4, 2, 4, listOf(Spot(0.2f, 0.5f, 1f))),
             )
         const val SMALL_TOADSTOOLS = 3
 
@@ -1358,7 +1411,7 @@ internal class MushroomLand(
         const val TREE_SHADE = 0.82f
 
         /** Where the far hills have trees, across from their middles (-1 to 1), hill by hill. */
-        val FAR_TREES = listOf(listOf(-0.5f, 0.3f), listOf(0.45f), listOf(), listOf(-0.35f, 0.55f))
+        val FAR_TREES = listOf(listOf(-0.5f), listOf(0.45f), listOf(), listOf(0.55f))
         const val CASTLE_SINK = 3
         const val MIST_FROM = 0.5f
         const val MIST_DITHER = 0.8f
@@ -1374,12 +1427,6 @@ internal class MushroomLand(
             )
         const val HILL_DEEPEN = 0.5f
 
-        /** The bushes behind the toadstools: across the scene; their size and their puffs (across 0 to 1, radius). */
-        val BUSHES = listOf(0.2f, 0.75f)
-        const val BUSH_WIDE = 22
-        const val BUSH_HIGH = 11
-        val BUSH_PUFFS = listOf(0.15f to 4f, 0.5f to 5.5f, 0.85f to 4f)
-
         const val BLOCK = 8
         const val SMALL_BLOCK = 6
         const val BLOCKS_AT = 0.71f
@@ -1391,10 +1438,13 @@ internal class MushroomLand(
         const val TURF_TUFTS = 3
         const val TURF_DRIPS = 4
         const val GEM_SHARE = 0.28f
+        const val STONE_SHORTEST = 4
+        const val STONE_LONGEST = 8
+        const val STONE_SEED = 7L
 
         const val CLOUD_WIDE = 20f
         const val CLOUD_ROWS = 22
-        const val CLOUD_SPACE = 34
+        const val CLOUD_SPACE = 56
         const val CLOUD_JITTER = 12
         const val CLOUD_DRIFT = 24
         const val CLOUD_LIT = 0.45f
@@ -1418,7 +1468,7 @@ internal class MushroomLand(
 
         const val FLOWER_WIDE = 3
         const val FLOWER_HIGH = 7
-        const val FLOWER_SPACE = 20
+        const val FLOWER_SPACE = 26
         const val FLOWER_JITTER = 6
         const val FLOWER_CLEAR = 8
         const val SWAY_STEPS = 6L
@@ -1442,7 +1492,7 @@ internal class MushroomLand(
         const val SPARK_STEPS = 2
         val SPARK_GLINT = intArrayOf(0, 1, 2, 1, 0)
 
-        const val SURPRISE_PERIOD = 960L
+        const val SURPRISE_PERIOD = 2_400L
         const val SURPRISE_SEED = 41L
         const val COIN_STEPS = 16
         const val COIN_HIGH = 14
@@ -1467,7 +1517,7 @@ internal class MushroomLand(
                 "....G..",
                 ".hbbbb.",
                 "hbbbbbB",
-                "beb.ebB",
+                "bebbebB",
                 "bcbbbcB",
                 ".BBBBB.",
             )
@@ -1491,10 +1541,10 @@ internal class MushroomLand(
         const val DOOR_CLEAR = 8
 
         /**
-         * How high the hero is through its jump, as a share of the way up to the block, which it hits at [HERO_HIT]; it
-         * springs up quick and floats down slower, watching the coin.
+         * How high the hero is through its jump, as a share of the way up to the block, which it hits at [HERO_HIT] and
+         * rides up as it bumps; it springs up quick and floats down slower, watching the coin.
          */
-        val HERO_ARC = floatArrayOf(0f, 0.44f, 0.75f, 0.94f, 1f, 0.98f, 0.92f, 0.82f, 0.68f, 0.5f, 0.28f, 0f)
+        val HERO_ARC = floatArrayOf(0f, 0.44f, 0.75f, 0.94f, 1f, 1f, 1f, 0.9f, 0.74f, 0.52f, 0.28f, 0f)
         const val HERO_HIT = 4
         val HERO_STAND =
             listOf(
@@ -1514,12 +1564,12 @@ internal class MushroomLand(
         val HERO_JUMP =
             listOf(
                 "...hho...",
-                "..hoooO.f",
-                ".hooffffo",
-                ".hoffeffo",
-                ".hofffcfo",
-                "..OssssSo",
-                ".pooooOO.",
+                "..hoooO..",
+                ".hooffff.",
+                ".hoffeff.",
+                ".hofffcf.",
+                ".oOssssSo",
+                "opooooOOo",
                 "ppoooooO.",
                 ".PooooOO.",
                 "..bb.bb..",
@@ -1556,14 +1606,14 @@ internal class MushroomLand(
         const val CLOUD_HAZE = 0.3f
         val FAR_HILL = longArrayOf(0xFF9AD8B4, 0xFF7CC4A4, 0xFF62AA94, 0xFF4E9084)
         const val FAR_HAZE = 0.3f
+        const val DUSK_FAR_HAZE = 0.24f
         const val MIST_HAZE = 0.62f
         val CASTLE_STONE = longArrayOf(0xFFD0C8D8, 0xFFC4BCD0, 0xFF9E96B4, 0xFF7C7498)
         val CASTLE_ROOF = longArrayOf(0xFF6A8CE0, 0xFF5A7CD0, 0xFF4A62B0, 0xFF3A4C90)
         const val FLAG = 0xFFF0B83C
         val BACK_HILL = longArrayOf(0xFF64B060, 0xFF58A458, 0xFF448C4C, 0xFF347440)
         val HILL = longArrayOf(0xFF5CAC4C, 0xFF50A048, 0xFF3C8840, 0xFF2C6E38)
-        const val HILL_HAZE = 0.12f
-        val BUSH = longArrayOf(0xFF58A850, 0xFF46944A, 0xFF34783E, 0xFF245E32)
+        const val HILL_HAZE = 0.22f
         val GRASS = longArrayOf(0xFF74C04C, 0xFF62B044, 0xFF48943A, 0xFF2E6E2E)
         val SOIL = listOf(0xFF6E4428, 0xFF52321E, 0xFF3C2416, 0xFF2C1A10, 0xFF1E120C)
         val PEBBLE = longArrayOf(0xFFB08458, 0xFFA07A50, 0xFF805C3C, 0xFF5C4028)
@@ -1575,8 +1625,8 @@ internal class MushroomLand(
         val GOLD_CAP = longArrayOf(0xFFF0C070, 0xFFE09830, 0xFFC07820, 0xFF8A5214, 0xFFD8CCA8, 0xFFA89870)
         val PINK_CAP = longArrayOf(0xFFF0A0C8, 0xFFD45C9C, 0xFFB04080, 0xFF7E2C60, 0xFFD8C4D0, 0xFFA890A4)
         val CAPS = listOf(RED_CAP, TEAL_CAP, GOLD_CAP, PINK_CAP)
-        val BRICK = longArrayOf(0xFFD8865C, 0xFFC46C48, 0xFFA65438, 0xFF7C3A28)
-        const val MORTAR = 0xFF56281C
+        val STONE = longArrayOf(0xFFAEB69C, 0xFF9AA28A, 0xFF7E866E, 0xFF5E6652)
+        const val MORTAR = 0xFF3C4234
         val GOLD = longArrayOf(0xFFF8D878, 0xFFE8B040, 0xFFC88C24, 0xFF8E5C14)
         val GEM = longArrayOf(0xFFB8F8F0, 0xFF60D8D0, 0xFF30A8B0, 0xFF1C7080)
         val WALL = longArrayOf(0xFFD0C4A8, 0xFFC0B498, 0xFFA49880, 0xFF7E7262)
