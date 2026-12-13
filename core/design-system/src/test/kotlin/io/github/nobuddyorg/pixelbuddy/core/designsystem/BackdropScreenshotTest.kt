@@ -407,6 +407,39 @@ class BackdropScreenshotTest {
         compose.onRoot().captureRoboImage("Backdrop_synthwave_highway_day.png")
     }
 
+    @Test
+    fun `space at dusk, still`() {
+        compose.setContent { World(BackdropScene(BackdropWorld.Space)) }
+        compose.onRoot().captureRoboImage("Backdrop_space.png")
+    }
+
+    @Test
+    fun `space at night, lively, with the saucer crossing and a shooting star`() {
+        val art =
+            BackdropWorlds.art(
+                BackdropWorld.Space,
+                BackdropArea.of(274, 594),
+                BackdropTones(NightSky, dithering = true),
+            ) as Space
+        // The saucer well in sight left of the planet while a shooting star streaks, whole with its tail.
+        val step =
+            (0L until 100_000L).first { step ->
+                val pictures = art.frame(step, BackdropMotion.Lively).pictures
+                pictures.any { it.picture in art.saucerLooks && it.x in SAUCER_FROM..SAUCER_TO } &&
+                    pictures.any { it.picture === art.shootLooks[1] }
+            }
+        compose.setContent {
+            World(BackdropScene(BackdropWorld.Space, BackdropMotion.Lively), NightSky, step, scanlines = true)
+        }
+        compose.onRoot().captureRoboImage("Backdrop_space_night.png")
+    }
+
+    @Test
+    fun `space by day`() {
+        compose.setContent { World(BackdropScene(BackdropWorld.Space, BackdropMotion.Calm), DaySky, step = 3) }
+        compose.onRoot().captureRoboImage("Backdrop_space_day.png")
+    }
+
     private companion object {
         /** How far below the horizon the highway's tail lights are, well up the road, still a pair. */
         const val LIGHTS_FROM = 14
@@ -452,6 +485,10 @@ class BackdropScreenshotTest {
         const val SCHOOL_FROM = 40
         const val SCHOOL_TO = 60
         const val BUBBLES = 3
+
+        /** Where space's saucer is well in sight on this screen, left of the planet. */
+        const val SAUCER_FROM = 20
+        const val SAUCER_TO = 60
 
         /** Enough wisps of sand in the air in the desert to see them blow, while the worm is out. */
         const val WORM_WISPS = 2

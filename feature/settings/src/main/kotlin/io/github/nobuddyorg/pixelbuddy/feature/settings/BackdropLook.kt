@@ -23,6 +23,7 @@ val Backdrop.world: BackdropWorld?
             Backdrop.SunkenCity -> BackdropWorld.SunkenCity
             Backdrop.Desert -> BackdropWorld.Desert
             Backdrop.SynthwaveHighway -> BackdropWorld.SynthwaveHighway
+            Backdrop.Space -> BackdropWorld.Space
         }
 
 /**

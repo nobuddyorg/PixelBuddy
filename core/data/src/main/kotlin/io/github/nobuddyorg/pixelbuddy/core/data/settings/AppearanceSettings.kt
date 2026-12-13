@@ -345,6 +345,9 @@ enum class Backdrop {
 
     /** A road to the horizon as in a retro racer: a glowing grid, a striped sun, palms and mountains, tail lights (#313). */
     SynthwaveHighway,
+
+    /** Deep space as in a space shooter: layers of stars, a ringed planet, asteroids, a nebula and a passing saucer (#314). */
+    Space,
 }
 
 /** How often a sky that follows the sun changes a day. Stored in the settings: don't rename. */
