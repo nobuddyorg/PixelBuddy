@@ -82,6 +82,7 @@ enum class BackdropWorld {
 
     /** A walled city of the old tales: houses, a palace with onion domes, lanterns and a genie's lamp (#328). */
     ArabianNights,
+
     /** A mushroom land as in a bright platformer: round hills, giant spotted toadstools, a golden block (#327). */
     MushroomLand,
 }
