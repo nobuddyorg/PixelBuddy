@@ -1,6 +1,6 @@
-PixelBuddy macht deinen Startbildschirm zum Retro-Spielbildschirm in Pixel-Art: große Pixeluhr, Akku als Lebensbalken, gerasterter Abendhimmel, jedes App-Icon neu, in Pixeln oder als Neonlinien. Auf Wunsch wird er eine Pixelwelt, die stiller wird, je weniger du das Telefon nutzt.
+PixelBuddy macht deinen Startbildschirm zum Retro-Spielbildschirm in Pixel-Art: große Pixeluhr, Akku als Lebensbalken, gerasterter Abendhimmel, jedes App-Icon neu, in Pixeln oder als Neonlinien. Auf Wunsch wird er eine Pixelwelt mit Haustier und Retro-Szene, die stiller wird, je weniger du das Telefon nutzt.
 
-PixelBuddy ist ein Launcher: Wähle ihn nach der Installation als Startbildschirm-App. Apps, Benachrichtigungen und Sperrbildschirm bleiben; du kannst jederzeit zurück.
+PixelBuddy ist ein Launcher: Wähle ihn nach der Installation als Start-App. Apps, Benachrichtigungen und Sperrbildschirm bleiben; du kannst jederzeit zurück.
 
 STARTBILDSCHIRM
 • Große Pixeluhr, Datum, Akku als Lebensbalken und auf Wunsch das Wetter
@@ -10,8 +10,6 @@ STARTBILDSCHIRM
 
 SUCHE
 • Nach oben wischen und tippen: findet Apps, Verknüpfungen, Gruppen, Einstellungen und, wenn erlaubt, Kontakte
-• Verzeiht fehlende Akzente, findet Wortanfänge und Initialen
-• Nichts gefunden? Dann im Web suchen
 
 PIXEL-ICONS
 • Jedes Icon verpixelt in einer von fünf Vorlagen oder als leuchtende Neonlinien
@@ -21,12 +19,12 @@ DEIN LOOK
 • Akzentfarben, sechs Himmelsverläufe oder ein Himmel, der der Sonne folgt
 • Dithering, CRT-Scanlines, Größe von Uhr, Text und Icons
 • Der Himmel als Hintergrund, auch auf dem Sperrbildschirm
-• Für Bastler: genaue Größen und Abstände, Textfarben, lesbar auf jedem Himmel
 
 EINE RUHIGE PIXELWELT, AUF WUNSCH
 • Ein bewegter Himmel: Wolken, Sterne, der echte Mond, Vögel, ein seltenes UFO, Wetter und Jahreszeiten
+• Eine Retro-Welt hinter deinen Apps: Pirateninsel, Spukvilla, Mine, Lavaburg, Weltraum und mehr, mit seltenen Überraschungen
 • Dein Tag am Himmel: Wolken ziehen auf, wenn du das Telefon nutzt, und verziehen sich, wenn du es weglegst. Nach ruhigem Abend kommen Sterne; eine Gewitterwolke warnt vor einem nahen Zeitlimit.
-• Ein Pixel-Haustier an der Suche: schläft, wenn es ruhig ist, nascht beim Laden, grüßt beim Antippen, mag Leckerlis, Bälle und Baden
+• Ein Pixel-Haustier an der Suche, eins von 13, vom Kerlchen bis zu Drachenbaby, Gespenst oder Krabbe: schläft, wenn es ruhig ist, nascht beim Laden, grüßt beim Antippen, mag Leckerlis, Bälle und Baden
 • Zahlen nur, wenn du auf den Himmel tippst. Ein Schalter macht die ganze Welt aus.
 
 EXTRAS, ALLE AUS, BIS DU SIE EINSCHALTEST
@@ -34,7 +32,7 @@ EXTRAS, ALLE AUS, BIS DU SIE EINSCHALTEST
 • Musiksteuerung, dein nächster Termin und ein Widget auf dem Startbildschirm
 • Gesten: Doppeltippen sperrt, seitliches Wischen öffnet eine App nach Wahl
 • Kurz warten und durchatmen, bevor gewählte Apps starten
-• Tägliche Zeitlimits für die Apps, die du wählst
+• Tägliche Zeitlimits für gewählte Apps
 • Fokusmodus: pausiert ablenkende Apps eine Weile oder nach Zeitplan, mit Pixel-Countdown
 • Cartridges: gespeicherte Setups, eingelegt am Slot, per NFC-Tag, im WLAN oder an einem Ort. Den genauen Standort erfragt PixelBuddy erst für ein WLAN oder einen Ort und liest ihn nur bei sichtbarem Startbildschirm.
 
@@ -50,6 +48,6 @@ Manche Extras brauchen einen Zugriff, den nur Androids Einstellungen geben. Pixe
 • Zeitlimits und der Himmel zu deinem Tag: der Zugriff auf Nutzungsdaten, nur um zu lesen, wann und wie lange Apps offen waren und wann entsperrt wurde.
 
 KOSTENLOS UND OPEN SOURCE
-PixelBuddy ist kostenlos und Open Source (MIT-Lizenz): github.com/nobuddyorg/PixelBuddy. Es gibt nichts freizuschalten. Gefällt es dir, spendier unter Einstellungen → Über einen Kaffee über Google Play; er schaltet nichts frei.
+PixelBuddy ist kostenlos und Open Source (MIT-Lizenz): github.com/nobuddyorg/PixelBuddy. Gefällt es dir, spendier unter Einstellungen → Über einen Kaffee über Google Play; er schaltet nichts frei.
 
 Auf Deutsch und Englisch. Braucht Android 10 oder neuer.
