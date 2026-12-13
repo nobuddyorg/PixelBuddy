@@ -445,8 +445,8 @@ object PetSprites {
         )
 
     /**
-     * A baby dragon (#325): two little horns and a spike between them, small wings at its sides and a tail
-     * with a spade at its tip. Walking, it flaps its wings; chewing on a bolt, it puffs a little cloud of smoke.
+     * A baby dragon (#325): two horns with two spikes between them, bat wings raised at its sides and a tail
+     * with an arrow at its tip. Walking, it flaps its wings; stomping in a huff, it puffs a little cloud of smoke.
      */
     private val BABY_DRAGON =
         PetBody(
@@ -454,42 +454,45 @@ object PetSprites {
                 listOf(
                     "................",
                     "................",
-                    "..o........o....",
-                    ".oso..oo..oso...",
+                    ".o..........o...",
+                    "oso..o..o..oso..",
                     ".osooooooooso...",
                     ".obbbbbbbbbbo...",
                     ".obbbbbbbbbbo...",
                     ".obwebbbbwebo...",
-                    ".obeebbbbeebo...",
-                    ".obbbbbbbbbbo...",
-                    ".oobbbeebbboo...",
-                    "osoobssssbooso..",
-                    "ossobssssbosso..",
-                    ".oobbssssbbooo..",
-                    "..obbbbbbbbbbso.",
-                    "..obooooobooooo.",
+                    "oobeebbbbeeboo..",
+                    "osobbbbbbbboso..",
+                    "oosobbeebbosoo..",
+                    "osssobssbossso..",
+                    "ooooobssboooooo.",
+                    "o.o.obssbo.o.oso",
+                    "...obbbbbbo..oso",
+                    "...oboooobooooo.",
                 ),
             // Its horns down to its sides.
             earsDown =
                 listOf(
                     "................",
-                    ".ooo..oo..ooo...",
+                    "oo...o..o...oo..",
                     "osooooooooooso..",
                 ),
-            paws = listOf(Patch(15, 3, "o"), Patch(15, 9, "o")),
+            paws = listOf(Patch(15, 4, "o"), Patch(15, 9, "o")),
             head = 1,
             foam = 0,
             quirks =
                 mapOf(
                     PetFrame.Walk to
-                        listOf(Patch(10, 0, "oso", "oss", ".oo", " .o"), Patch(10, 11, "oso", "sso", "oo.")),
-                    PetFrame.ChewOther to listOf(Patch(4, 13, ".zz", "zzz", ".z.")),
+                        listOf(
+                            Patch(8, 0, ".", "ooo", "osso", "   ", " sss", "oooo", "o.o"),
+                            Patch(8, 10, "   .", " ooo", "osso", "    ", "sss ", "oooo", " o"),
+                        ),
+                    PetFrame.StompOther to listOf(Patch(6, 13, " zz", "zzz", " z ")),
                 ),
         )
 
     /**
      * A ghost (#325): a round sheet with stubby arms and a wavy hem instead of feet, a wisp trailing to its side.
-     * Floating along, its hem wavers.
+     * Floating along, its hem wavers from side to side.
      */
     private val GHOST =
         PetBody(
@@ -521,14 +524,13 @@ object PetSprites {
                 ),
             paws =
                 listOf(
-                    Patch(14, 1, "obbobbbbobbssso", ".oo.oooo.ooooo."),
-                    Patch(14, 1, "obbbbobbobbsbo.", ".oooo.oo.oooo.."),
+                    Patch(14, 1, "obbobbobbbbsso", ".oo.oo.ooooooo"),
+                    Patch(14, 1, "obbbbobbobbsso", ".oooo.oo.ooooo"),
                 ),
         )
 
     /**
-     * An owl (#325): ear tufts, a V of feathers between its eyes, a beak, folded wings and little talons. It
-     * winks with one eye.
+     * An owl (#325): ear tufts, a V of feathers over its eyes, a light chest, folded wings and little talons.
      */
     private val OWL =
         PetBody(
@@ -538,9 +540,9 @@ object PetSprites {
                     "................",
                     ".o..........o...",
                     ".oo........oo...",
-                    ".obooooooooobo..",
-                    ".obbbebbebbbo...",
-                    ".obbbbeebbbbo...",
+                    ".oboooooooobo...",
+                    ".obbbsbbsbbbo...",
+                    ".obbbbssbbbbo...",
                     ".obwebbbbwebo...",
                     ".obeebbbbeebo...",
                     ".obbbbssbbbbo...",
@@ -549,7 +551,7 @@ object PetSprites {
                     ".osssbbbbssso...",
                     ".ossbsbbsbsso...",
                     "..osbbbbbbso....",
-                    "...oeooooeo.....",
+                    "...osooooso.....",
                 ),
             // Its tufts down.
             earsDown =
@@ -562,10 +564,6 @@ object PetSprites {
             muzzle = 's',
             head = 2,
             foam = 0,
-            quirks =
-                mapOf(
-                    PetFrame.Blink to listOf(Patch(7, 9, "we", "ee")),
-                ),
         )
 
     /**
@@ -579,18 +577,18 @@ object PetSprites {
                     "................",
                     "................",
                     "................",
-                    "..oooo..oooo....",
+                    "..ooo....ooo....",
+                    ".obbbo..obbbo...",
                     ".obbbboobbbbo...",
-                    ".obbbbbbbbbbo...",
                     ".obbbbbbbbbbo...",
                     ".obwebbbbwebo...",
                     ".obeebbbbeebo...",
-                    ".oebbbbbbbbeo...",
+                    ".obbbebbebbbo...",
                     ".obbbbeebbbbo...",
-                    "obbbbsssbbbbbo..",
-                    "obbsssssssbbbo..",
-                    "obsbsssssbsbbo..",
-                    "osbbbbbbbbbsbo..",
+                    "obbbbssssbbbbo..",
+                    "obbbssssssbbbo..",
+                    "obsbbssssbbsbo..",
+                    "osbbbbbbbbbbso..",
                     ".oboooooooobo...",
                 ),
             // Its eyes down in its head.
@@ -606,13 +604,13 @@ object PetSprites {
             foam = 0,
             quirks =
                 mapOf(
-                    PetFrame.Happy to listOf(Patch(11, 5, "owwo", "owwo", " oo ")),
+                    PetFrame.Happy to listOf(Patch(11, 4, "swwwws", " swws ")),
                 ),
         )
 
     /**
-     * A penguin (#325): a round head with a beak, a light belly up to its face, flippers at its sides and broad
-     * feet it waddles on.
+     * A penguin (#325): a dark back and sides, a light stripe from between its eyes down to its light belly,
+     * flippers at its sides and broad feet. Walking, it waddles, a flipper up on one side and then the other.
      */
     private val PENGUIN =
         PetBody(
@@ -624,16 +622,16 @@ object PetSprites {
                     "....oooooo......",
                     "...obbbbbbo.....",
                     "..obbbbbbbbo....",
-                    ".obbbbbbbbbbo...",
-                    ".obwebbbbwebo...",
-                    ".obeebbbbeebo...",
                     ".obbbbssbbbbo...",
+                    ".obwebssbwebo...",
+                    ".obeebssbeebo...",
+                    ".obsssbbsssbo...",
                     ".obssseesssbo...",
                     "oobssssssssboo..",
-                    "obossssssssobo..",
-                    "oboossssssoobo..",
-                    ".oossssssssoo...",
-                    "..ossoooossoo...",
+                    "obobssssssbobo..",
+                    "obobssssssbobo..",
+                    ".oobssssssboo...",
+                    "..obboooobbo....",
                 ),
             // Its head a row flatter.
             earsDown =
@@ -645,11 +643,15 @@ object PetSprites {
             paws = listOf(Patch(15, 3, "oo"), Patch(15, 9, "oo")),
             muzzle = 's',
             head = 1,
+            quirks =
+                mapOf(
+                    PetFrame.Walk to listOf(Patch(11, 0, "obo", "obo", "ooo")),
+                    PetFrame.WalkStep to listOf(Patch(11, 11, "obo", "obo", "ooo")),
+                ),
         )
 
     /**
-     * A hamster (#325): small round ears, plump cheeks and a round body with tiny feet. Snacking, its cheeks
-     * bulge.
+     * A hamster (#325): tiny ears, plump cheeks and a round body with little feet. Snacking, its cheeks bulge.
      */
     private val HAMSTER =
         PetBody(
@@ -657,27 +659,27 @@ object PetSprites {
                 listOf(
                     "................",
                     "................",
+                    "................",
                     "..oo......oo....",
-                    ".osso....osso...",
-                    ".ossoooooosso...",
+                    ".osooooooooso...",
                     ".obbbbbbbbbbo...",
                     ".obbbbbbbbbbo...",
                     ".obwebbbbwebo...",
                     ".obeebbbbeebo...",
-                    "obsbbbbbbbbsbo..",
+                    "obssbbbbbbssbo..",
                     ".ossbbeebbsso...",
+                    ".obbssssssbbo...",
                     ".obssssssssbo...",
-                    ".obbssssssbbo...",
-                    ".obbssssssbbo...",
-                    "..obbbbbbbbo....",
+                    ".obssssssssbo...",
+                    "..obssssssbo....",
                     "...oboooobo.....",
                 ),
-            // Its ears folded down.
+            // Its ears tucked away.
             earsDown =
                 listOf(
                     "................",
-                    ".ooo......ooo...",
-                    ".ossoooooossbo..",
+                    "................",
+                    ".oooooooooooo...",
                 ),
             paws = listOf(Patch(15, 4, "o"), Patch(15, 9, "o")),
             head = 1,
@@ -685,7 +687,7 @@ object PetSprites {
             // Its cheeks out to both sides as it chews.
             quirks =
                 listOf(PetFrame.Chew, PetFrame.ChewOther, PetFrame.Munch).associateWith {
-                    listOf(Patch(9, 0, "obs", "oss", "obs"), Patch(9, 11, "sbo", "sso", "sbo"))
+                    listOf(Patch(10, 0, "oss"), Patch(11, 0, "oss"), Patch(10, 11, "sso"), Patch(11, 11, "sso"))
                 },
         )
 
@@ -725,7 +727,7 @@ object PetSprites {
             paws =
                 listOf(
                     Patch(13, 0, "o.oooooooooo.o", "..o.o....o.o.o", ".o.o....o.o..."),
-                    Patch(13, 0, "o.oooooooooo.o", "o.o.o....o.o..", "o.o.o....o.o.o"),
+                    Patch(13, 0, "o.oooooooooo.o", "o.o.o....o.o..", "...o.o....o.o."),
                 ),
             foam = 1,
             quirks =
@@ -736,7 +738,7 @@ object PetSprites {
         )
 
     /**
-     * An octopus (#325): a round head with a few spots and four curling arms below, which ripple as it goes.
+     * An octopus (#325): a round head with a few spots and three curling arms below, which ripple as it goes.
      */
     private val OCTOPUS =
         PetBody(
@@ -772,7 +774,6 @@ object PetSprites {
                     Patch(13, 0, "obbo.obbo.obbo", "obo.obbo...obo", ".o...oo.....o."),
                 ),
         )
-
     private val BODIES: Map<PetLook, PetBody> =
         mapOf(
             PetLook.Critter to CRITTER,
