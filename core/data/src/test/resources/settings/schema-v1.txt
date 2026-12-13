@@ -432,3 +432,4 @@ PetKind.Pup
 PetKind.Bunny
 PetKind.Robot
 PetKind.Slime
+Backdrop.ArabianNights
