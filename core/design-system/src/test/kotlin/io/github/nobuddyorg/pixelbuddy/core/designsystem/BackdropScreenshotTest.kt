@@ -487,6 +487,24 @@ class BackdropScreenshotTest {
         compose.onRoot().captureRoboImage("Backdrop_arabian_nights_day.png")
     }
 
+    @Test
+    fun `arabian nights by day, lively, the genie hovering over its lamp`() {
+        val art =
+            BackdropWorlds.art(
+                BackdropWorld.ArabianNights,
+                BackdropArea.of(274, 594),
+                BackdropTones(DaySky, dithering = true),
+            ) as ArabianNights
+        // By day the genie is smoke and cloth in daylight: his outline and billows must still read over the terrace.
+        val hovering = art.genieLooks.takeLast(GENIE_HOVERS)
+        val step =
+            (0L until 100_000L).first { step ->
+                art.frame(step, BackdropMotion.Lively).pictures.any { it.picture in hovering }
+            }
+        compose.setContent { World(BackdropScene(BackdropWorld.ArabianNights, BackdropMotion.Lively), DaySky, step) }
+        compose.onRoot().captureRoboImage("Backdrop_arabian_nights_day_genie.png")
+    }
+
     private companion object {
         /** How far below the horizon the highway's tail lights are, well up the road, still a pair. */
         const val LIGHTS_FROM = 14

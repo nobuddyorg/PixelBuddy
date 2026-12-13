@@ -349,7 +349,7 @@ enum class Backdrop {
     /** Deep space as in a space shooter: layers of stars, a ringed planet, asteroids, a nebula and a passing saucer (#314). */
     Space,
 
-    /** A walled city of the old tales at night: houses, a palace with onion domes, lanterns on a terrace (#328). */
+    /** A walled city of the old tales: houses, a palace with onion domes, lanterns and a genie's lamp (#328). */
     ArabianNights,
 }
 

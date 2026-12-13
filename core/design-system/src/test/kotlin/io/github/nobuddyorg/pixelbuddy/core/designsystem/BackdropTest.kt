@@ -4517,21 +4517,119 @@ class BackdropTest {
     }
 
     @Test
-    fun `at dusk and at night a crescent moon and stars stand over arabian nights, by day neither`() {
-        listOf(NightSky, PixelBuddyColors.Sky).forEach { sky ->
-            val art = arabian(sky)
-            val (mx, my) = art.moonAt
-            val sky0 = art.skyLand
-            // A crescent: lit on its left, its middle bitten away.
-            assertTrue(sky0[mx - MOON_LEFT, my] != 0, "$sky")
-            assertEquals(0, sky0[mx, my], "$sky")
-            assertTrue(my - MOON_REACH > phone.height / 2, "$sky")
+    fun `at dusk a crescent moon and stars stand over arabian nights, by night stars only, by day neither`() {
+        // At dusk a crescent, lit on its left, its middle bitten away, low over the city, clear of the minarets.
+        val dusk = arabian()
+        val (mx, my) = dusk.moonAt
+        assertTrue(dusk.skyLand[mx - MOON_LEFT, my] != 0)
+        assertEquals(0, dusk.skyLand[mx, my])
+        assertTrue(my - MOON_REACH > dusk.top && my + MOON_REACH < dusk.wallTop, "$my")
+        val palace = dusk.palace
+        for (y in my - MOON_REACH..my + MOON_REACH) {
+            for (x in mx - MOON_REACH..mx + MOON_REACH) assertEquals(0, palace[x, y], "the moon behind the palace")
         }
+        // By night the moving sky shows the real moon: here only the stars, more of them than at dusk.
+        val night = arabian(NightSky)
+        val moonPart = { art: ArabianNights ->
+            (my - MOON_REACH..my + MOON_REACH).sumOf { y ->
+                (mx - MOON_REACH..mx + MOON_REACH).count { art.skyLand[it, y] != 0 }
+            }
+        }
+        assertTrue(moonPart(night) <= 2, "${moonPart(night)}")
         val stars = { sky: List<Color> -> arabian(sky).let { it.skyLand.pixels.count { c -> c != 0 } } }
-        assertTrue(stars(NightSky) > stars(PixelBuddyColors.Sky))
+        assertTrue(stars(NightSky) > stars(PixelBuddyColors.Sky) - moonPart(dusk))
         val day = arabian(DaySky)
         assertTrue(day.skyLand.pixels.all { it == 0 })
         assertTrue(day.twinkleLooks.isEmpty())
+    }
+
+    @Test
+    fun `arabian nights' stars gather low over the land and thin out upwards, few where the list is`() {
+        val art = arabian(NightSky)
+        val sky = art.skyLand
+        val twinkles = art.twinkleLooks[0]
+        val third = (art.wallTop - art.top) / 3
+        val stars = { from: Int ->
+            (from until from + third).sumOf { y ->
+                (0 until phone.width).count { x ->
+                    sky[x, y] != 0 || twinkles[x, y - art.twinkleAt] != 0
+                }
+            }
+        }
+        val high = stars(art.top)
+        val middle = stars(art.top + third)
+        val low = stars(art.top + 2 * third)
+        assertTrue(high < middle && middle < low, "$high, $middle, $low")
+        assertTrue(high * STARS_THINNER <= low, "$high, $low")
+    }
+
+    @Test
+    fun `arabian nights' domes carry a gold bulb and a plain spike, nothing across it`() {
+        skies.forEach { sky ->
+            val art = arabian(sky)
+            val palace = art.palace
+            val point = art.domePoint
+            // The bulb: three wide, on the two rows over the dome's point.
+            for (y in point - 2 until point) {
+                assertTrue((-1..1).all { palace[art.palaceX + it, y] != 0 }, "$sky: bulb at $y")
+            }
+            // Over it only the spike: nothing left or right of the pole, up to its tip.
+            val tip = (0 until point - 2).first { palace[art.palaceX, it] != 0 }
+            assertTrue(tip < point - 2, "$sky")
+            for (y in tip until point - 2) {
+                assertTrue(palace[art.palaceX, y] != 0, "$sky: spike at $y")
+                assertEquals(0, palace[art.palaceX - 1, y], "$sky: left of the pole at $y")
+                assertEquals(0, palace[art.palaceX + 1, y], "$sky: right of the pole at $y")
+            }
+        }
+    }
+
+    @Test
+    fun `on a small screen arabian nights' lamp still stands on the parapet, but no genie comes out`() {
+        val small = BackdropArea(SMALL_WIDE, SMALL_HIGH)
+        listOf(NightSky, DaySky).forEach { sky ->
+            val art = arabian(sky, small)
+            val still = art.compose(art.frame(0, BackdropMotion.Still))
+            val (lampX, lampY) = art.oilLampAt
+            val lamp = art.oilLamp
+            assertTrue(lamp.width < art.genieWide && lamp.pixels.count { it != 0 } >= MINI_LAMP_PIXELS, "$sky")
+            for (y in 0 until lamp.height) {
+                for (x in 0 until lamp.width) {
+                    if (lamp[x, y] != 0) assertEquals(lamp[x, y], still[lampX + x, lampY + y], "$sky")
+                }
+            }
+            assertTrue(lampY > small.height / 2 && lampY + lamp.height <= art.floor, "$sky")
+            assertTrue(art.genieLooks.isEmpty() && art.glintLooks.isEmpty(), "$sky")
+        }
+    }
+
+    @Test
+    fun `arabian nights' genie rises in front of the lantern string, the lanterns and the awning`() {
+        val art = arabian(NightSky)
+        val step =
+            (0L until GENIE_STEPS).first { s ->
+                art.placed(art.frame(s, BackdropMotion.Lively), art.genieLooks.takeLast(GENIE_HOVERS)) != null
+            }
+        val pictures = art.frame(step, BackdropMotion.Lively).pictures
+        val genie = pictures.indexOfFirst { it.picture in art.genieLooks }
+        val lanterns = pictures.indexOfFirst { it.picture in art.lanternLooks }
+        val fringe = pictures.indexOfFirst { it.picture in art.fringeLooks }
+        assertTrue(lanterns in 0 until genie && fringe in 0 until genie, "$lanterns, $fringe, $genie")
+        assertEquals(ARABIAN_NEAR, pictures[genie].after)
+        // The rope, on the terrace's layer, lies under it: where the genie is, its pixels show.
+        val shown = art.compose(art.frame(step, BackdropMotion.Lively))
+        val placed = pictures[genie]
+        var covered = 0
+        for (y in 0 until placed.picture.height) {
+            for (x in 0 until placed.picture.width) {
+                val c = placed.picture[x, y]
+                if (c != 0) {
+                    assertEquals(c, shown[placed.x + x, placed.y + y])
+                    covered++
+                }
+            }
+        }
+        assertTrue(covered > 0)
     }
 
     @Test
@@ -4726,7 +4824,8 @@ class BackdropTest {
                     assertTrue(it.y >= lampY - GLINT_REACH && it.y + it.picture.height <= lampY + lamp.height, "$sky")
                 } else {
                     assertTrue(tipX in it.x until it.x + it.picture.width, "$sky: ${it.x}")
-                    assertEquals(tipY, it.y + it.picture.height - 1, "$sky")
+                    // Its tail on the spout, while it hovers bobbing a pixel at most.
+                    assertTrue(tipY - (it.y + it.picture.height - 1) in 0..1, "$sky")
                     assertTrue(it.y > phone.height / 2, "$sky: ${it.y}")
                 }
             }
@@ -5168,11 +5267,16 @@ class BackdropTest {
         const val GENIE_LEAST = 24
         const val GENIE_MOST = 80
         const val GLINT_REACH = 3
+        const val GENIE_HOVERS = 3
+        const val STARS_THINNER = 2
+        const val SMALL_WIDE = 297
+        const val SMALL_HIGH = 137
+        const val MINI_LAMP_PIXELS = 25
         const val MAX_CARPET_WIDE = 16
         const val MAX_CARPET_TALL = 10
 
         /** How many colours it has at most, and how much of it glows. */
-        const val MAX_ARABIAN_COLOURS = 112
+        const val MAX_ARABIAN_COLOURS = 80
         const val MAX_ARABIAN_GLOWING = 0.01f
         val ARABIAN_LAMP_ARGB = SkySprites.textSafe(Color(0xFFFFE27A)).toArgb()
 

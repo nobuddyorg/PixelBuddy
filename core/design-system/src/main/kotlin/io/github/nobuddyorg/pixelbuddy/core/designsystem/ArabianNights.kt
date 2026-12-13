@@ -18,17 +18,19 @@ import kotlin.math.sqrt
  * walled city of sand-coloured houses with flat roofs, arched windows and carved wooden oriels, a palace with onion
  * domes and two slim minarets over it, and dunes beyond the city wall. On the terrace a palm, a market stall under a
  * striped awning, a string of lanterns, a brazier and, on the parapet, the oil lamp of the tale: brass, with a long
- * spout and a curled handle. The light comes from the left; at dusk and at night the windows and lanterns are lit,
- * and a crescent moon and stars stand over the domes. Our own drawing from the public-domain tales: no film's or
- * game's characters, genie, palace or skyline.
+ * spout and a curled handle. The light comes from the left; at dusk and at night the windows, the lanterns and the
+ * lamp's wick are lit, stars come out low over the land, and at dusk a crescent moon stands over the city (by night
+ * the moving sky shows the real moon). Its shades lie close together, closest by night, so it stays quiet behind
+ * the list. Our own drawing from the public-domain tales: no film's or game's characters, genie, palace or skyline.
  *
  * - Still: one picture.
  * - Calm: smoke rises from the brazier and the awning's fringe stirs in gusts; at dusk and at night the lanterns
  *   flicker and the stars twinkle.
  * - Lively: now and then a flying carpet glides across the sky, a puff of smoke rises from the oil lamp, and birds
- *   (by night bats) cross. Rarely the lamp glints, and smoke pours from its spout and swirls up into its genie, a
- *   figure of golden light over a tail of violet smoke, turbaned, arms crossed, a sash at the waist; it hovers a
- *   moment, then is smoke again, drawn back into the spout. The land stands still.
+ *   (by night bats) cross. Rarely the lamp glints, and smoke billows from its spout and swirls up into its genie, a
+ *   figure of golden light over a tail of violet smoke, turbaned, a sash at the waist, its arms open and palms up;
+ *   it hovers a few seconds, bobbing, in front of the lanterns, then is smoke again, drawn back into the spout. The
+ *   land stands still.
  *
  * Every picture is drawn once at construction; a frame only places them.
  */
@@ -71,7 +73,7 @@ internal class ArabianNights(
     /** The top of the city wall, the foot of the palace, the top of our parapet and the terrace floor. */
     val wallTop: Int = down(WALL_AT)
     private val wallBase = wallTop + sized(WALL_TALL, 2)
-    val palaceBase: Int = down(PALACE_AT)
+    val palaceBase: Int = down(if (tiny) TINY_PALACE_AT else PALACE_AT)
     val parapet: Int = down(PARAPET_AT)
     val floor: Int = min(quiet - 1, parapet + sized(PARAPET_TALL, 2))
 
@@ -86,6 +88,14 @@ internal class ArabianNights(
     private val hazeColor: Color =
         sky(wallTop.toFloat() / height).let { sky ->
             if (tones.dark) sky else SkySprites.mix(Color(tones.scenery(DUST)), sky, if (dusk) DUSK_DUST else DAY_DUST)
+        }
+
+    /** How far apart the shades of a material lie: least by night. */
+    private val contrast =
+        when {
+            tones.dark -> NIGHT_CONTRAST
+            dusk -> DUSK_CONTRAST
+            else -> DAY_CONTRAST
         }
 
     /**
@@ -106,14 +116,16 @@ internal class ArabianNights(
         }
 
     /**
-     * [argb] as the hour lights it, darkened to [value] of that and hazed [haze] into the distance: the lighter tones
+     * [argb] as the hour lights it, darkened to [shade] of that and hazed [haze] into the distance: the lighter tones
      * catch the light's tint, the darker ones the shadows'.
      */
     private fun tone(
         argb: Long,
-        value: Float = 1f,
+        shade: Float = 1f,
         haze: Float = 0f,
     ): Int {
+        // By night and at dusk the shades lie closer together: the scene goes quiet behind the list.
+        val value = MID_VALUE + (shade - MID_VALUE) * contrast
         val base = Color(tones.scenery(argb))
         val (tint, amount) = if (value >= MID_VALUE) lightTint else shadeTint
         val tinted = SkySprites.mix(base, tint, amount * min(1f, abs(value - MID_VALUE) / (1 - MID_VALUE)))
@@ -143,12 +155,12 @@ internal class ArabianNights(
 
     private val wallFar = tones(SAND, WALL_HAZE)
     private val duneFar = tones(DUNE, DUNE_HAZE)
+    private val duneNear = tones(DUNE, DUNE_HAZE * NEAR_DUNE_HAZE)
     private val plaster = tones(PLASTER, PALACE_HAZE)
     private val tile = tones(TILE, PALACE_HAZE)
     private val gold = tones(GOLD, PALACE_HAZE)
-    private val houseBack = HOUSES.map { tones(it, BACK_HAZE) }
+    private val houseBack = listOf(tones(HOUSES[0], BACK_HAZE))
     private val houseFront = HOUSES.map { tones(it, FRONT_HAZE) }
-    private val lattice = tones(WOOD, FRONT_HAZE)
     private val terrace = tones(TERRACE, 0f)
     private val floorTones = tones(FLOOR, 0f)
     private val leaf = tones(LEAF, 0f)
@@ -157,7 +169,6 @@ internal class ArabianNights(
     private val linen = tones(LINEN, 0f)
     private val wood = tones(WOOD, 0f)
     private val brass = tones(BRASS, 0f)
-    private val clay = tones(CLAY, 0f)
     private val fruit = tone(FRUIT)
     private val rope = tone(WOOD, DARK)
 
@@ -165,10 +176,11 @@ internal class ArabianNights(
     private val lamp = tones.lamp(LAMP, WINDOW)
     private val lampWarm = tones.lamp(LAMP_WARM, WINDOW)
     private val lampDim = tones.lamp(LAMP_DIM, WINDOW)
+
+    /** The front houses' unlit windows, all one shade. */
+    private val windowDark = houseFront[0].dark
     private val windowFar = if (tones.night) lampWarm else tone(WINDOW, 1f, PALACE_HAZE)
-    private val windowDark = tone(WINDOW, 1f, FRONT_HAZE)
     private val flame = tones.lamp(FLAME, BRASS)
-    private val glow = if (tones.night) tones.lamp(GLOW, WINDOW) else 0
     private val glowDim = if (tones.night) tones.lamp(GLOW_DIM, WINDOW) else 0
 
     // ---- Noise and dithering ----
@@ -277,11 +289,15 @@ internal class ArabianNights(
         }
         val band = (half * FOOT).roundToInt()
         for (dx in -band..band) this[cx + dx, foot - 1] = if (dx > band / 3) gold.shade else gold.plain
-        for (k in 0 until finial) this[cx, foot - tall - 1 - k] = if (k == finial / 2) gold.lit else gold.plain
-        if (finial >= FINIAL_BALL) {
-            this[cx - 1, foot - tall - 1 - finial / 2] = gold.plain
-            this[cx + 1, foot - tall - 1 - finial / 2] = gold.shade
+        // The finial: on a big dome a gold bulb at its foot and a plain spike over it, else a short spike.
+        val point = foot - tall - 1
+        val bulb = if (finial >= FINIAL_BALL) 2 else 0
+        for (k in 0 until bulb) {
+            this[cx - 1, point - k] = gold.lit
+            this[cx, point - k] = gold.plain
+            this[cx + 1, point - k] = gold.shade
         }
+        for (k in bulb until finial) this[cx, point - k] = gold.plain
     }
 
     private fun meridian(n: Float): Int = floor((n.coerceIn(-1f, 1f) + 1) * RIBS / 2).toInt()
@@ -328,7 +344,7 @@ internal class ArabianNights(
                         x == x1 -> plaster.dark
                         x > x1 - side -> plaster.shade
                         row == y -> plaster.lit
-                        row == y + 2 && scale >= FRIEZE_SCALE -> if ((x - x0) % 2 == 0) tile.plain else gold.plain
+                        row == y + 2 && scale >= FRIEZE_SCALE -> tile.plain
                         row == y + 1 || row == y + 3 -> plaster.shade
                         else -> plaster.plain
                     }
@@ -388,12 +404,12 @@ internal class ArabianNights(
         if (thick) {
             var y = capFoot + SLIT_EVERY / 2
             while (y < palaceBase - SLIT_EVERY / 2) {
-                this[cx - 1, y] = windowFar
-                this[cx - 1, y + 1] = windowFar
+                this[cx - 1, y] = plaster.shade
+                this[cx - 1, y + 1] = plaster.shade
                 y += SLIT_EVERY
             }
         }
-        dome(cx + (if (thick) 0 else 0), capFoot, if (thick) 3 else 1, capTall, tile, false, finial)
+        dome(cx, capFoot, if (thick) 3 else 1, capTall, tile, false, finial)
         if (thick) this[cx - 1, capFoot] = plaster.lit
     }
 
@@ -401,6 +417,12 @@ internal class ArabianNights(
 
     /** Whether the stars and the moon show: at night and in the warm light of dusk and dawn. */
     private val starry = tones.night
+
+    /** Where in the sky the stars take their light from: all of them alike, so few colours. */
+    private val starAt = wallTop.toFloat() / height
+
+    /** Whether the crescent shows: at dusk, when the moving sky shows no moon of its own. */
+    private val moony = dusk && !tiny
 
     /** The crescent moon's middle and radius. */
     private val moonR = sized(MOON_R, 2)
@@ -418,18 +440,22 @@ internal class ArabianNights(
         if (starry && !tiny) {
             val count = width * (if (tones.dark) STARS else DUSK_STARS) / FULL_WIDTH.toInt()
             val low = max(top + 2, wallTop - sized(STAR_LOW))
-            repeat(max(1, count)) { i ->
+            val many = max(1, count)
+            repeat(many) { i ->
                 val n = i.toLong()
-                // More of them higher up, where the sky is darker.
-                val y = top + 1 + (unit(n, 3).pow(STAR_BIAS) * (low - top - 1)).toInt()
+                // More of them low over the land, few high up where the list's text is: each star
+                // keeps its own slice of the curve, so the thinning holds on any width.
+                val u = (i + unit(n, 3)) / many
+                val y = low - (u.pow(STAR_BIAS) * (low - top - 1)).toInt()
                 stars += hash(width, n, 4) to y
             }
         }
         twinklers = stars.filterIndexed { i, _ -> i % TWINKLE_EVERY == 0 }
         stars.forEachIndexed { i, (x, y) ->
-            if (i % TWINKLE_EVERY != 0) out[x, y] = star(y, if (hash(3, i.toLong(), 5) == 0) STAR_BRIGHT else STAR_DIM)
+            if (i % TWINKLE_EVERY != 0) out[x, y] = star(if (hash(3, i.toLong(), 5) == 0) STAR_BRIGHT else STAR_DIM)
         }
-        if (starry) {
+        // The crescent only at dusk: by night home's sky shows the real moon in its real phase.
+        if (moony) {
             val (mx, my) = moonAt
             val at = my.toFloat() / height
             val light = tones.glow(MOON, at, MOON_SHARE)
@@ -454,10 +480,7 @@ internal class ArabianNights(
         skyLand = out
     }
 
-    private fun star(
-        y: Int,
-        share: Float,
-    ): Int = tones.glow(STAR, y.toFloat() / height, share)
+    private fun star(share: Float): Int = tones.glow(STAR, starAt, share)
 
     /** The twinkling stars' looks: steady first, then two with some of them flaring into small crosses or fading. */
     val twinkleLooks: List<Picture> =
@@ -474,7 +497,6 @@ internal class ArabianNights(
                         val fade = look > 0 && !flare && hash(3, i.toLong(), look.toLong()) == 0
                         out[x, r] =
                             star(
-                                y,
                                 if (fade) {
                                     STAR_FADE
                                 } else if (flare) {
@@ -484,7 +506,7 @@ internal class ArabianNights(
                                 },
                             )
                         if (flare) {
-                            val arm = star(y, STAR_DIM)
+                            val arm = star(STAR_DIM)
                             out[x - 1, r] = arm
                             out[x + 1, r] = arm
                             out[x, r - 1] = arm
@@ -494,7 +516,9 @@ internal class ArabianNights(
                 }
             }
         }
-    private val twinkleTop = (twinklers.minOfOrNull { it.second } ?: 0) - 1
+
+    /** The row the twinkling stars' looks start on. */
+    val twinkleAt: Int = (twinklers.minOfOrNull { it.second } ?: 0) - 1
 
     // ---- The far land: the dunes beyond the city wall, and the wall ----
 
@@ -502,7 +526,7 @@ internal class ArabianNights(
         Picture(width, height).also { out ->
             // Two rows of dunes, the further paler: rounded crests, lit on the left, in shadow on the right.
             listOf(DUNE_FAR_TALL, DUNE_NEAR_TALL).forEachIndexed { row, tall ->
-                val colors = duneFar
+                val colors = if (row == 0) duneFar else duneNear
                 val rise = sized(tall, 2)
                 val cell = max(4, sized(DUNE_CELL - row * DUNE_CELL / 3))
                 val ridge = { x: Float -> wallTop - row - smooth(x, cell, 11L + row).pow(DUNE_SHARP) * rise }
@@ -517,7 +541,7 @@ internal class ArabianNights(
                                 }
 
                                 slope > DUNE_LEE -> {
-                                    if (dither(x, y, (slope - DUNE_LEE) * DUNE_SHADE)) colors.shade else colors.plain
+                                    colors.shade
                                 }
 
                                 else -> {
@@ -528,20 +552,18 @@ internal class ArabianNights(
                 }
             }
             // The wall: merlons on its walk, a lit coping, a face darkening to its foot; towers now and then.
-            val merlon = if (scale >= MERLON_SCALE) 2 else 1
+            val merlon = if (scale >= MERLON_SCALE) 3 else 1
             for (x in 0 until width) {
                 // The wall's face goes on down behind the houses, so no sky shows between them.
                 for (y in wallTop until floor) {
                     out[x, y] =
                         when {
                             y == wallTop -> wallFar.lit
-                            y == wallTop + 1 || y >= wallBase - 1 -> wallFar.shade
+                            y >= wallBase - 1 -> wallFar.shade
                             else -> wallFar.plain
                         }
                 }
-                if ((x / merlon) % 2 == 0) {
-                    out[x, wallTop - 1] = if ((x / merlon) % 4 == 0 || merlon == 1) wallFar.lit else wallFar.plain
-                }
+                if ((x / merlon) % 2 == 0) out[x, wallTop - 1] = wallFar.lit
             }
             val towerW = sized(TOWER_WIDE, 3)
             val towerUp = sized(TOWER_UP, 2)
@@ -573,13 +595,30 @@ internal class ArabianNights(
     // ---- The palace ----
 
     /** The palace's middle. */
-    val palaceX: Int = across(PALACE_X)
+    val palaceX: Int = across(if (tiny) 0.5f else PALACE_X)
+
+    /** The great dome: how tall, and the row of its point. */
+    private val domeTall = if (tiny) TINY_DOME_TALL else sized(DOME_TALL)
+    val domePoint: Int =
+        if (tiny) {
+            palaceBase - TINY_HALL - TINY_DOME_TALL
+        } else {
+            palaceBase - sized(MAIN_TALL) - sized(DRUM_TALL) - domeTall
+        }
+
+    /** How wide the genie is. */
+    val genieWide: Int = GENIE_WIDE
 
     /** Where the palace's gate stands, and how wide it is. */
     private val gateW = sized(GATE_WIDE, 3) or 1
 
     val palace: Picture =
         Picture(width, height).also { out ->
+            if (tiny) {
+                out.tinyPalace()
+                out.keepLow()
+                return@also
+            }
             val mainHalf = sized(MAIN_HALF)
             val mainTop = palaceBase - sized(MAIN_TALL)
             val wingTop = palaceBase - sized(WING_TALL)
@@ -653,13 +692,27 @@ internal class ArabianNights(
                 palaceX,
                 mainTop - drumTall,
                 sized(DOME_HALF),
-                sized(DOME_TALL),
+                domeTall,
                 tile,
                 scale >= RIB_SCALE,
                 sized(DOME_FINIAL, 2),
             )
             out.keepLow()
         }
+
+    /** The palace in the smallest previews: a low hall with its gate, the great dome over it, two slim minarets. */
+    private fun Picture.tinyPalace() {
+        val hallTop = palaceBase - TINY_HALL
+        block(palaceX - TINY_HALF, palaceX + TINY_HALF, hallTop, 0, 1)
+        this[palaceX, palaceBase - 1] = if (tones.night) lamp else plaster.ink
+        dome(palaceX, hallTop, TINY_DOME_HALF, TINY_DOME_TALL, tile, false, 1)
+        listOf(-1, 1).forEach { side ->
+            val mx = palaceX + side * TINY_MINARET_OFF
+            val face = if (side < 0) plaster.lit else plaster.shade
+            for (y in palaceBase - TINY_MINARET until palaceBase) this[mx, y] = face
+            this[mx, palaceBase - TINY_MINARET - 1] = tile.plain
+        }
+    }
 
     // ---- The city ----
 
@@ -681,10 +734,8 @@ internal class ArabianNights(
             for (row in y until floor) {
                 this[x, row] =
                     when {
-                        x == x0 + w - 1 && front -> colors.dark
                         x >= x0 + w - side -> if (row == y) colors.plain else colors.shade
                         row == y -> colors.lit
-                        row == y + 1 -> colors.shade
                         else -> colors.plain
                     }
             }
@@ -692,7 +743,7 @@ internal class ArabianNights(
         // The parapet: a low lip round the flat roof, or a row of small merlons.
         when (hash(3, seed, 1)) {
             0 -> {
-                for (x in x0 until x0 + w - side step 2) this[x, y - 1] = colors.lit
+                for (x in x0 until x0 + w - side) this[x, y - 1] = colors.lit
             }
 
             1 -> {
@@ -700,12 +751,11 @@ internal class ArabianNights(
                 this[x0 + w - side - 1, y - 1] = colors.plain
             }
         }
-        if (front && hash(3, seed, 2) == 0) for (x in x0 + 1 until x0 + w - side step 3) this[x, y + 2] = colors.ink
         // The windows: arched, in a grid; at night some are lit.
         val ww = if (front && scale >= WIDE_WINDOW_SCALE) 2 else 1
         val wh = if (front) sized(4, 2) else sized(3, 2)
-        val stepX = ww + sized(if (front) 4 else 3, 2)
-        val stepY = wh + sized(4, 2)
+        val stepX = ww + sized(if (front) 5 else 4, 2)
+        val stepY = wh + sized(5, 2)
         val inner = w - side - 2
         val cols = max(0, (inner + stepX - ww) / stepX)
         val oriel = front && w >= ORIEL_HOUSE && scale >= WIDE_WINDOW_SCALE && hash(2, seed, 7) == 0
@@ -717,10 +767,10 @@ internal class ArabianNights(
                 for (c in 0 until cols) {
                     if (oriel && k == 0) continue
                     val lit = tones.night && hash(LIT_ODDS, seed, k.toLong(), c.toLong()) < LIT_SHARE
-                    if (hash(5, seed, k.toLong(), c.toLong(), 3) == 0) continue
+                    if (hash(3, seed, k.toLong(), c.toLong(), 3) == 0) continue
                     val wx = left + c * stepX
-                    arch(wx, row, ww, wh, if (lit) (if ((k + c) % 3 == 0) lamp else lampWarm) else windowDark)
-                    if (front) this[wx + ww, row + 1] = colors.shade
+                    val glass = if (front) windowDark else colors.shade
+                    arch(wx, row, ww, wh, if (lit) (if ((k + c) % 3 == 0) lamp else lampWarm) else glass)
                 }
                 row += stepY
                 k++
@@ -737,16 +787,16 @@ internal class ArabianNights(
                     val screen = inside && dx % 2 == 1
                     this[ox + dx, oy + dy] =
                         when {
-                            dy == 0 -> lattice.lit
-                            screen -> if (tones.night && hash(2, seed, 8) == 0) lampDim else lattice.dark
-                            dx == ow - 1 -> lattice.shade
-                            else -> lattice.plain
+                            dy == 0 -> wood.lit
+                            screen -> if (tones.night && hash(2, seed, 8) == 0) lampDim else wood.dark
+                            dx == ow - 1 -> wood.shade
+                            else -> wood.plain
                         }
                 }
-                this[ox + dx, oy + ORIEL_TALL] = colors.dark
+                this[ox + dx, oy + ORIEL_TALL] = windowDark
             }
-            this[ox, oy + ORIEL_TALL] = lattice.shade
-            this[ox + ow - 1, oy + ORIEL_TALL] = lattice.shade
+            this[ox, oy + ORIEL_TALL] = wood.shade
+            this[ox + ow - 1, oy + ORIEL_TALL] = wood.shade
         }
         // On the roof now and then: a small dome, or a wind tower with a dark vent.
         when {
@@ -787,7 +837,8 @@ internal class ArabianNights(
 
     val city: Picture =
         Picture(width, height).also { out ->
-            listOf(false, true).forEach { front ->
+            // In the smallest previews only a few houses at the sides, so the palace shows whole.
+            (if (tiny) listOf(true) else listOf(false, true)).forEach { front ->
                 val colors = if (front) houseFront else houseBack
                 val rowTop = if (front) down(FRONT_AT) else down(BACK_AT)
                 val vary = sized(if (front) FRONT_VARY else BACK_VARY)
@@ -798,8 +849,10 @@ internal class ArabianNights(
                     val w = sized(HOUSE_MIN + hash(HOUSE_SPREAD, seed, 9), 3)
                     // The houses before the palace's gate keep low, so it shows.
                     val nearGate = !front && abs(x + w / 2 - palaceX) < sized(GATE_CLEAR)
-                    val y = rowTop + hash(vary + 1, seed, 10) + (if (nearGate) sized(GATE_DROP) else 0)
-                    out.house(x, w, y, colors[hash(colors.size, seed, 11)], seed, front)
+                    val rise = rowTop + hash(vary + 1, seed, 10)
+                    val y = if (nearGate) max(rise, palaceBase + 1) else rise
+                    val hidesPalace = tiny && x + w > palaceX - TINY_CLEAR && x <= palaceX + TINY_CLEAR
+                    if (!hidesPalace) out.house(x, w, y, colors[hash(colors.size, seed, 11)], seed, front)
                     // Now and then a narrow alley between two houses.
                     x += w + (if (front && hash(4, seed, 12) == 0) 1 else 0)
                     i++
@@ -824,7 +877,7 @@ internal class ArabianNights(
         colors: Tones,
         dates: Boolean,
     ) {
-        if (dates) for ((ox, oy) in DATES) this[cx + ox, cy + oy] = if (ox < 0) clay.plain else clay.shade
+        if (dates) for ((ox, oy) in DATES) this[cx + ox, cy + oy] = if (ox < 0) bark.plain else bark.dark
         FRONDS.forEach { (angle, length) ->
             val len = reach * length
             val a = angle * PI.toFloat() / 180
@@ -842,7 +895,7 @@ internal class ArabianNights(
                 if (k % 2 == 0) {
                     for (h in 1..hang) {
                         val lx = px + (if (dx < 0) -h / 2 else h / 2)
-                        if (this[lx, py + h] == 0) this[lx, py + h] = if (h == hang) colors.dark else colors.shade
+                        if (this[lx, py + h] == 0) this[lx, py + h] = colors.shade
                     }
                     if (hang >= 2 && dy < 0.3f) {
                         this[px - (if (dx < 0) -1 else 1), py - 1] = if (leftward) colors.plain else colors.shade
@@ -856,7 +909,7 @@ internal class ArabianNights(
                     }
             }
         }
-        this[cx, cy] = colors.dark
+        this[cx, cy] = colors.shade
     }
 
     /** Where the palm on the terrace stands and where its crown is. */
@@ -883,15 +936,17 @@ internal class ArabianNights(
 
     /** Where the brazier stands, and the tip of the oil lamp's spout, the lamp standing on the parapet. */
     val brazierAt: Pair<Int, Int> = across(BRAZIER_X) to floor + sized(BRAZIER_DOWN)
-    val lampAt: Pair<Int, Int> = across(LAMP_X) to parapet - OIL_LAMP.size + LAMP_TIP.second
-    val oilLampAt: Pair<Int, Int> = lampAt.first - LAMP_TIP.first to lampAt.second - LAMP_TIP.second
+    private val lampRows = if (small) MINI_LAMP else OIL_LAMP
+    private val lampTip = if (small) MINI_TIP else LAMP_TIP
+    val lampAt: Pair<Int, Int> = across(LAMP_X) to parapet - lampRows.size + lampTip.second
+    val oilLampAt: Pair<Int, Int> = lampAt.first - lampTip.first to lampAt.second - lampTip.second
 
     /** A ware on the stall: a jar, a basket of fruit, a brass plate, a rolled rug. */
     private fun ware(kind: Int): Picture =
         when (kind) {
             0 -> {
                 picture(
-                    mapOf('l' to clay.lit, 'p' to clay.plain, 's' to clay.shade, 'k' to clay.ink),
+                    mapOf('l' to brass.lit, 'p' to brass.plain, 's' to brass.shade, 'k' to wood.shade),
                     ".pk.",
                     "lpps",
                     "lpps",
@@ -936,25 +991,28 @@ internal class ArabianNights(
             ".k.....k.",
         )
 
-    /** The oil lamp of the tale: a brass lamp with a long spout and a curled handle, its wick lit at night. */
+    /**
+     * The oil lamp of the tale: a brass lamp with a long spout and a curled handle, a small one on a small screen; at
+     * dusk and at night its wick is lit and lights its own brass.
+     */
     val oilLamp: Picture =
         picture(
             mapOf(
                 'f' to if (tones.night) lamp else 0,
-                'o' to gold.lit,
-                'l' to brass.lit,
+                'o' to if (tones.night) lampWarm else gold.lit,
+                'l' to if (tones.night) tones.lamp(LAMP_DIM, BRASS) else brass.lit,
                 'p' to brass.plain,
                 's' to brass.shade,
                 'd' to brass.dark,
                 'k' to brass.ink,
             ),
-            *OIL_LAMP.toTypedArray(),
+            *lampRows.toTypedArray(),
         )
 
     val nearLand: Picture =
         Picture(width, height).also { out ->
             // The floor: rows of tiles that widen towards us, then the quiet bottom darkening down.
-            val joint = tone(FLOOR, JOINT)
+            val joint = floorTones.shade
             for (x in 0 until width) {
                 for (y in floor until quiet) {
                     val d = y - floor
@@ -970,7 +1028,6 @@ internal class ArabianNights(
                     out[x, y] =
                         when (y) {
                             parapet -> terrace.lit
-                            parapet + 1 -> terrace.shade
                             floor - 1 -> terrace.dark
                             else -> terrace.plain
                         }
@@ -983,13 +1040,11 @@ internal class ArabianNights(
                 var x = every / 2
                 while (x < width - 2) {
                     out.arch(x, parapet + 3, 3, panelTall, terrace.shade)
-                    out.fill(x, parapet + 4, 1, panelTall - 1, terrace.dark)
-                    out[x + 1, parapet + 3] = terrace.dark
                     x += every
                 }
             }
             if (!tiny) props(out)
-            palmTree(out)
+            if (!tiny) palmTree(out)
             out.keepLow()
         }
 
@@ -1003,17 +1058,17 @@ internal class ArabianNights(
             val x = palmX + (sized(PALM_LEAN) * t * t).roundToInt()
             val y = foot - r
             val thick = if (t < TRUNK_THIN && !small) 3 else 2
-            // The stubs of old fronds: a scale pattern, offset row by row.
-            val scar = (r + 1) % 3
+            // The stubs of old fronds: a dark ring now and then on its shaded side.
+            val scar = r % TRUNK_RING == 0
             for (k in 0 until thick) {
                 out[x + k, y] =
                     when {
-                        k == thick - 1 -> if (scar == 0) bark.dark else bark.shade
-                        k == 0 -> if (scar == 0) bark.plain else bark.lit
-                        else -> if (scar == 1) bark.shade else bark.plain
+                        k == thick - 1 -> if (scar) bark.dark else bark.shade
+                        k == 0 -> bark.lit
+                        else -> bark.plain
                     }
             }
-            out[x + thick, y] = bark.ink
+            out[x + thick, y] = bark.dark
         }
         out.crown(cx + 1, cy, sized(FROND_REACH, 4), leaf, !small)
     }
@@ -1028,10 +1083,9 @@ internal class ArabianNights(
                 out[x, y] =
                     when {
                         y < awningFront + 2 -> cloth.ink
-                        y < counterTop -> if ((x - awningX) % sized(STRIPE * 2, 2) == 0) cloth.ink else cloth.dark
+                        y < counterTop -> cloth.dark
                         y == counterTop -> wood.lit
                         y == counterTop + 1 -> wood.shade
-                        (x - awningX) / max(2, sized(STRIPE)) % 2 == 0 -> linen.shade
                         else -> cloth.shade
                     }
             }
@@ -1063,20 +1117,9 @@ internal class ArabianNights(
             out[awningX + 2, y] = wood.ink
             if (awningEnd < width) out[awningEnd - 1, y] = wood.ink
         }
-        // A brass lamp hanging in the stall, lit at dusk and at night.
-        val hx = awningX + sized(STALL_LAMP)
-        if (!small && hx < width - 2) {
-            val lit = if (tones.night) lampWarm else brass.dark
-            out[hx, awningFront + 2] = rope
-            for (dx in -1..1) out[hx + dx, awningFront + 3] = if (dx < 1) brass.lit else brass.shade
-            for (dx in -1..1) out[hx + dx, awningFront + 4] = if (dx < 1) lit else brass.shade
-            out[hx, awningFront + 5] = brass.shade
-            if (tones.night) for (dx in listOf(-2, 2)) out[hx + dx, awningFront + 4] = glowDim
-        }
         // The rope from the palm to the awning's pole.
         if (!small) for (x in stringFrom.first..stringTo.first) out[x, stringY(x)] = rope
-        if (small) return
-        out.draw(brazier, brazierAt.first - brazier.width / 2, brazierAt.second - brazier.height + 1)
+        if (!small) out.draw(brazier, brazierAt.first - brazier.width / 2, brazierAt.second - brazier.height + 1)
         out.draw(oilLamp, oilLampAt.first, oilLampAt.second)
     }
 
@@ -1124,18 +1167,16 @@ internal class ArabianNights(
         val glassTall = if (big) 3 else 2
         val mid = y + 3 + glassTall / 2
         if (tones.night && level > 0) {
-            val reach = if (level == 2) GLOW_REACH else GLOW_REACH - 1
+            // A soft round glow in the air about it, smaller while it burns low.
+            val reach = GLOW_REACH - 2 - (2 - level)
             for (dy in -reach..reach) {
                 for (dx in -reach..reach) {
-                    val d = sqrt((dx * dx + dy * dy).toFloat())
-                    if (d <= reach && (d <= reach - 1.5f || (dx + dy) % 2 == 0)) {
-                        out[x + dx, mid + dy] = if (d <= reach - 1.5f && level == 2) glow else glowDim
-                    }
+                    if (dx * dx + dy * dy <= reach * reach + 1) out[x + dx, mid + dy] = glowDim
                 }
             }
         }
         val glass = if (tones.night) listOf(lampDim, lampWarm, lampWarm)[level] else tone(GLASSES[i % GLASSES.size])
-        val glassSide = if (tones.night) lampDim else tone(GLASSES[i % GLASSES.size], SHADE)
+        val glassSide = if (tones.night) lampDim else brass.shade
         val heart = if (tones.night && level == 2) lamp else glass
         out[x, y] = rope
         out[x, y + 1] = brass.plain
@@ -1153,7 +1194,7 @@ internal class ArabianNights(
         }
         for (dx in -half..half) out[x + dx, y + 3 + glassTall] = if (dx == half) brass.shade else brass.plain
         out[x, y + 4 + glassTall] = brass.shade
-        out[x, y + 5 + glassTall] = if (big) cloth.plain else 0
+        out[x, y + 5 + glassTall] = if (big) brass.shade else 0
     }
 
     /** The awning's fringe as it stirs: scallops along its front edge, the still look first. */
@@ -1208,7 +1249,8 @@ internal class ArabianNights(
                         for (dy in -3..3) {
                             for (dx in -3..3) {
                                 if (dx * dx + dy * dy > r * r + 0.3f) continue
-                                if (dither(cx + dx + look, y + dy, (p - SMOKE_THINS) / (1 - SMOKE_THINS))) continue
+                                // Thinning where the puff itself is, so its pixels do not crawl as it rises.
+                                if (dither(dx + i * 5, dy, (p - SMOKE_THINS) / (1 - SMOKE_THINS))) continue
                                 out[cx + dx, y + dy] = if (dx + dy > r * SMOKE_SHADOW) thin else thick
                             }
                         }
@@ -1242,7 +1284,7 @@ internal class ArabianNights(
 
     /**
      * The genie of the lamp, of warm golden light and violet smoke, never a creature of skin: smoke pouring from the
-     * spout, the figure forming out of it, the figure with its turban, crossed arms and sash over a swirling tail, and
+     * spout, the figure forming out of it, the figure with its turban, open arms and sash over a swirling tail, and
      * forming back into smoke. Where the palette dithers its smoke is thin enough to see through in places.
      */
     val genieLooks: List<Picture> =
@@ -1308,22 +1350,34 @@ internal class ArabianNights(
                     }
             }
         }
-        // The tip of the rising smoke, a puff, while it is still pouring out.
+        // The head of the rising smoke while it still pours out: a few small billows, lit on their upper left.
         if (tail < 1f) {
             val u = tail
             val cy = GENIE_TALL - 1 - (u * (tailRows - 1)).roundToInt()
             val sway = sin(u * PI * GENIE_TURNS + swirl * 2 * PI) * sin(u * PI) * GENIE_SWAY
             val cx = (GENIE_FOOT + (GENIE_MIDDLE - GENIE_FOOT) * u + sway.toFloat()).roundToInt()
-            val r = TAIL_FROM + u * TAIL_GROWS + 1
-            for (dy in -3..3) {
-                for (dx in -4..4) {
-                    if (dx * dx + dy * dy > r * r) continue
-                    out[cx + dx, cy + dy] = if (dx + dy < 0) smoke.lit else smoke.plain
+            val r = 1f + u * BILLOW_GROWS
+            BILLOWS.forEach { (ox, oy) ->
+                val bx = cx + (ox * r).roundToInt()
+                val by = cy + (oy * r).roundToInt()
+                for (dy in -3..3) {
+                    for (dx in -3..3) {
+                        val d = dx * dx + dy * dy
+                        if (d > r * r + 0.5f || out[bx + dx, by + dy] != 0) continue
+                        if (tones.dithering && d > (r - 1) * (r - 1) && dither(dx, dy, GENIE_HOLES)) continue
+                        out[bx + dx, by + dy] =
+                            when {
+                                dx + dy < -r / 2 -> smoke.lit
+                                dx + dy > r / 2 -> smoke.shade
+                                else -> smoke.plain
+                            }
+                    }
                 }
             }
         }
         // The figure, forming from below: smoke first, then light.
         if (formed <= 0f) return@also
+        val figure = ArrayList<Pair<Int, Int>>()
         GENIE.forEachIndexed { y, row ->
             row.forEachIndexed { x, c ->
                 if (c == '.') return@forEachIndexed
@@ -1331,10 +1385,20 @@ internal class ArabianNights(
                 val order = (body - y).toFloat() / body * GENIE_SWEEP + scatter
                 val color = colors.getValue(c)
                 when {
-                    order <= formed - GENIE_EDGE -> out[x, y] = color
-                    order <= formed + GENIE_EDGE -> out[x, y] = if (c == 'v' || c == 'x') color else smoke.plain
+                    order <= formed - GENIE_EDGE -> {
+                        out[x, y] = color
+                        figure += x to y
+                    }
+
+                    order <= formed + GENIE_EDGE -> {
+                        out[x, y] = if (c == 'v' || c == 'x') color else smoke.plain
+                    }
                 }
             }
+        }
+        // A dark edge round what has formed, so it stands out from the houses behind it.
+        figure.forEach { (x, y) ->
+            for ((dx, dy) in OUTLINE) if (out[x + dx, y + dy] == 0) out[x + dx, y + dy] = smoke.ink
         }
     }
 
@@ -1432,7 +1496,7 @@ internal class ArabianNights(
             val calm = motion != BackdropMotion.Still
             val lively = motion == BackdropMotion.Lively
             if (twinkleLooks.isNotEmpty()) {
-                add(PlacedPicture(twinkleLooks[if (calm) twinkle(step) else 0], 0, twinkleTop, SKY))
+                add(PlacedPicture(twinkleLooks[if (calm) twinkle(step) else 0], 0, twinkleAt, SKY))
             }
             if (lively) flock(step)
             if (lively) carpet(step)
@@ -1440,7 +1504,8 @@ internal class ArabianNights(
                 val look = if (calm) ((step / SMOKE_STEPS) % SMOKE_LOOKS).toInt() else 0
                 add(PlacedPicture(smokeLooks[look], smokeAt.first, smokeAt.second, NEAR))
             }
-            if (lively && !genie(step)) puff(step)
+            val genie = if (lively) genieSince(step) else -1L
+            if (lively && !genieOut(genie)) puff(step)
             if (lanternLooks.isNotEmpty()) {
                 val look = if (calm && lanternLooks.size > 1) flicker(step) else 0
                 add(PlacedPicture(lanternLooks[look], 0, lanternTop, NEAR))
@@ -1448,6 +1513,8 @@ internal class ArabianNights(
             if (fringeLooks.isNotEmpty()) {
                 add(PlacedPicture(fringeLooks[if (calm) stir(step) else 0], awningX, awningFront, NEAR))
             }
+            // The genie in front of the lantern string.
+            if (lively) genieAt(genie)
         }
 
     /** How far the fringe lifts or drops at [x] in its [look]th look, -1 to 1. */
@@ -1516,27 +1583,31 @@ internal class ArabianNights(
         add(PlacedPicture(look, lampAt.first - 1, lampAt.second - look.height, NEAR))
     }
 
-    /** The genie at [step], while lively and rarely: it starts every [GENIE_PERIOD] steps or so. Whether it is out. */
-    private fun MutableList<PlacedPicture>.genie(step: Long): Boolean {
+    /** How many steps ago the genie last started at [step]: it starts every [GENIE_PERIOD] steps or so. */
+    private fun genieSince(step: Long): Long {
         val cycle = step / GENIE_PERIOD
-        return genieAt(step - cycle * GENIE_PERIOD - hash(GENIE_SPREAD, cycle, 22))
+        return step - cycle * GENIE_PERIOD - hash(GENIE_SPREAD, cycle, 22)
     }
+
+    /** Whether the genie is out [since] steps after it started. */
+    private fun genieOut(since: Long): Boolean =
+        genieLooks.isNotEmpty() && since in 0 until GENIE_TIMES.size * GENIE_STEPS
 
     /**
      * The genie [since] steps after it started: the lamp glints, smoke pours from its spout and swirls up into the
-     * genie, who hovers a moment, then is smoke again, drawn back into the spout. Whether it is out.
+     * genie, who hovers a moment, bobbing, then is smoke again, drawn back into the spout.
      */
-    private fun MutableList<PlacedPicture>.genieAt(since: Long): Boolean {
-        if (genieLooks.isEmpty() || since !in 0 until GENIE_TIMES.size * GENIE_STEPS) return false
+    private fun MutableList<PlacedPicture>.genieAt(since: Long) {
+        if (!genieOut(since)) return
         val t = since.toInt()
         val look = GENIE_TIMES[t / GENIE_STEPS]
         if (look < 0) {
             val glint = glintLooks[(t / GENIE_STEPS) % glintLooks.size]
             add(PlacedPicture(glint, lampAt.first + GLINT_AT.first, lampAt.second + GLINT_AT.second, NEAR))
         } else {
-            add(PlacedPicture(genieLooks[look], lampAt.first - GENIE_FOOT, lampAt.second - GENIE_TALL + 1, NEAR))
+            val bob = if (look >= HOVER_LOOK) (t / GENIE_BOB) % 2 else 0
+            add(PlacedPicture(genieLooks[look], lampAt.first - GENIE_FOOT, lampAt.second - GENIE_TALL + 1 - bob, NEAR))
         }
-        return true
     }
 
     private companion object {
@@ -1574,8 +1645,10 @@ internal class ArabianNights(
         const val SHADE = 0.66f
         const val DARK = 0.48f
         const val INK = 0.32f
-        const val JOINT = 0.76f
         const val MID_VALUE = 0.75f
+        const val NIGHT_CONTRAST = 0.6f
+        const val DUSK_CONTRAST = 0.75f
+        const val DAY_CONTRAST = 0.8f
         const val NIGHT_LIGHT = 0.2f
         const val DUSK_LIGHT = 0.25f
         const val DAY_LIGHT = 0.12f
@@ -1589,10 +1662,11 @@ internal class ArabianNights(
         const val DUSK_DUST = 0.5f
 
         /** How far each part is lost in the haze. */
-        const val WALL_HAZE = 0.38f
+        const val WALL_HAZE = 0.5f
         const val DUNE_HAZE = 0.5f
-        const val PALACE_HAZE = 0.2f
-        const val BACK_HAZE = 0.14f
+        const val NEAR_DUNE_HAZE = 0.7f
+        const val PALACE_HAZE = 0.28f
+        const val BACK_HAZE = 0.3f
         const val FRONT_HAZE = 0.05f
         const val CARPET_HAZE = 0.12f
 
@@ -1602,7 +1676,7 @@ internal class ArabianNights(
         const val PLASTER = 0xFFF4E8D4L
         const val TILE = 0xFF30A4A0L
         const val GOLD = 0xFFF0C050L
-        val HOUSES = longArrayOf(0xFFE8C08A, 0xFFF0DCB8, 0xFFD89C80)
+        val HOUSES = longArrayOf(0xFFE8C08A, 0xFFD89C80)
         const val TERRACE = 0xFFDEB890L
         const val FLOOR = 0xFFB4846CL
         const val LEAF = 0xFF6A9A4CL
@@ -1611,21 +1685,19 @@ internal class ArabianNights(
         const val LINEN = 0xFFF2E6CCL
         const val WOOD = 0xFF8A5A38L
         const val BRASS = 0xFFDCA448L
-        const val CLAY = 0xFFC0703CL
         const val FRUIT = 0xFFF08A28L
         const val CARPET = 0xFFC02C40L
         const val ROBE = 0xFF3A6AAAL
         const val SKIN = 0xFFA06A44L
-        const val SMOKE = 0xFFC4CAE0L
+        const val SMOKE = 0xFFB8B0A8L
         const val BIRD = 0xFF2A2430L
         const val BAT = 0xFF14121CL
-        val GLASSES = longArrayOf(0xFFC0443C, 0xFF3A9A8C, 0xFFD89A3A, 0xFF7A4AA0, 0xFF3A9A8C)
+        val GLASSES = longArrayOf(0xFFC0443C, 0xFF3A9A8C, 0xFFD89A3A)
 
         /** The lights: windows and lanterns, warmer and dimmer ones, their glow; a window by day; a flame. */
         const val LAMP = 0xFFFFE27AL
         const val LAMP_WARM = 0xFFFFC05CL
         const val LAMP_DIM = 0xFFC07838L
-        const val GLOW = 0xFF7A4A34L
         const val GLOW_DIM = 0xFF5A3A34L
         const val WINDOW = 0xFF3A2A30L
         const val FLAME = 0xFFF08A3AL
@@ -1633,8 +1705,8 @@ internal class ArabianNights(
 
         /** The moon: where, how big, its bite and tilt; its light and its rim over the sky. */
         const val MOON = 0xFFFFF2C8L
-        const val MOON_X = 0.34f
-        const val MOON_Y = 0.02f
+        const val MOON_X = 0.9f
+        const val MOON_Y = 0.15f
         const val MOON_R = 5
         const val MOON_BITE = 0.5f
         const val MOON_BITE_R = 0.92f
@@ -1663,7 +1735,6 @@ internal class ArabianNights(
         const val DUNE_CELL = 24
         const val DUNE_SHARP = 1.4f
         const val DUNE_LEE = 0.2f
-        const val DUNE_SHADE = 5f
         const val MERLON_SCALE = 0.7f
         const val TOWER_WIDE = 7
         const val TOWER_UP = 5
@@ -1671,6 +1742,16 @@ internal class ArabianNights(
 
         /** The palace: its middle, the main hall, the wings, the domes, the minarets. */
         const val PALACE_X = 0.6f
+
+        /** The palace in the smallest previews: where its foot is, its hall, dome and minarets, the room kept clear. */
+        const val TINY_PALACE_AT = 0.8f
+        const val TINY_HALL = 2
+        const val TINY_HALF = 3
+        const val TINY_DOME_HALF = 3
+        const val TINY_DOME_TALL = 6
+        const val TINY_MINARET = 7
+        const val TINY_MINARET_OFF = 5
+        const val TINY_CLEAR = 6
         const val MAIN_HALF = 15
         const val MAIN_TALL = 19
         const val MAIN_ARCHES = 5
@@ -1730,7 +1811,6 @@ internal class ArabianNights(
         const val HOUSE_SPREAD = 8
         const val HOUSE_SIDE = 5
         const val GATE_CLEAR = 9
-        const val GATE_DROP = 4
         const val DOME_HOUSE = 10
         const val TOWER_HOUSE = 11
         const val ORIEL_HOUSE = 11
@@ -1738,7 +1818,7 @@ internal class ArabianNights(
         const val ORIEL_TALL = 5
         const val WIDE_WINDOW_SCALE = 0.8f
         const val LIT_ODDS = 10
-        const val LIT_SHARE = 4
+        const val LIT_SHARE = 2
 
         /** The palms in the city: where, how tall, their fronds. */
         val CITY_PALMS = listOf(0.24f, 0.9f)
@@ -1753,7 +1833,8 @@ internal class ArabianNights(
         const val PALM_LEAN = 7
         const val CROWN_AT = 0.26f
         const val TRUNK_THIN = 0.5f
-        const val FROND_REACH = 19
+        const val TRUNK_RING = 3
+        const val FROND_REACH = 16
         const val DROOP = 0.7f
         const val LEAFLET = 3.4f
         val FRONDS =
@@ -1777,18 +1858,17 @@ internal class ArabianNights(
         const val AWNING_DEEP = 6
         const val AWNING_SLANT = 0.7f
         const val AWNING_PAST = 6
-        const val STRIPE = 3
+        const val STRIPE = 5
         const val COUNTER_UP = 6
-        const val STALL_LAMP = 18
         const val COUNTER_DOWN = 3
         val WARES = listOf(0, 1, 2, 3, 1, 0)
 
         /** The parapet's blind arches; the floor's tiles. */
-        const val PANEL_EVERY = 7
+        const val PANEL_EVERY = 11
         const val FLOOR_LEAN = 30f
         const val FLOOR_DEPTH = 6
-        const val TILE_WIDE = 12f
-        val FLOOR_ROWS = setOf(3, 8)
+        const val TILE_WIDE = 18f
+        val FLOOR_ROWS = setOf(5)
 
         /** The lantern string: where it starts, how much it sags; the lanterns. */
         const val STRING_AT = 0.55f
@@ -1813,10 +1893,10 @@ internal class ArabianNights(
         const val GUST_LONG = 32L
 
         /** The smoke: how high it rises, how wide, its looks and puffs, how it drifts, grows and thins, how fast. */
-        const val SMOKE_RISE = 28
+        const val SMOKE_RISE = 20
         const val SMOKE_WIDE = 13
         const val SMOKE_LOOKS = 24
-        const val PUFFS = 4
+        const val PUFFS = 7
         const val SMOKE_DRIFT = 4f
         const val SMOKE_SWAY = 9f
         const val PUFF_FROM = 1.1f
@@ -1855,6 +1935,16 @@ internal class ArabianNights(
                 "...kkkkkkk.....",
             )
         val LAMP_TIP = 14 to 2
+        val MINI_LAMP =
+            listOf(
+                "...o.....",
+                "..lpd...f",
+                ".kdddd.pk",
+                "k.lppppps",
+                ".klpppss.",
+                "...kkkk..",
+            )
+        val MINI_TIP = 8 to 1
         val GLINT_AT = -12 to 0
         const val SPARKLE = 0xFFFFF0C8L
         val GLINTS =
@@ -1885,12 +1975,12 @@ internal class ArabianNights(
                 ".......PPSPS.......",
                 "........PSS........",
                 "......LPPPPSS......",
-                "...LLPPPPPPPPPSS...",
-                "..LPPPSPPPPPSPPPS..",
-                "..LPPSLLLLLLLSPPS..",
-                "..LPLLPPPPPPPPSPS..",
-                "..LPSSSSSSSSSSSPS..",
-                "...SP.PPPPPPS.SS...",
+                ".L..LLPPPPPPPSS..S.",
+                "LPS.LPPPPPPPPPS.LPS",
+                ".LPLLPPPPPPPPPSLPS.",
+                "..LPPPPPPPPPPPPPS..",
+                "....LPPPPPPPPPS....",
+                ".....SPPPPPPPS.....",
                 "......xwwvwwx......",
                 "......wwxwwxx......",
                 "......PPPPPS.......",
@@ -1903,7 +1993,7 @@ internal class ArabianNights(
         const val GENIE_FOOT = 2
         const val GENIE_TURNS = 1.5
         const val GENIE_SWAY = 2.6
-        const val TAIL_FROM = 0.9f
+        const val TAIL_FROM = 1.5f
         const val TAIL_GROWS = 2.6f
         const val GENIE_HOLES = 0.5f
         const val GENIE_SWEEP = 0.75f
@@ -1919,7 +2009,14 @@ internal class ArabianNights(
                 Triple(1f, 1f, 1 / 3f),
                 Triple(1f, 1f, 2 / 3f),
             )
-        val GENIE_TIMES = listOf(-1, -1, -1, 0, 1, 2, 3, 4, 5, 6, 7, 5, 6, 7, 5, 6, 4, 3, 2, 1, 0, -1)
+        val GENIE_TIMES =
+            listOf(-1, -1, -1, 0, 1, 2, 3, 4) + List(GENIE_HOVER) { HOVER_LOOK + it % 3 } + listOf(4, 3, 2, 1, 0, -1)
+        const val GENIE_HOVER = 16
+        const val HOVER_LOOK = 5
+        const val GENIE_BOB = 8
+        val BILLOWS = listOf(0f to 0f, -0.9f to 0.6f, 0.8f to 0.9f)
+        const val BILLOW_GROWS = 1.6f
+        val OUTLINE = listOf(1 to 0, 0 to 1, -1 to 0, 0 to -1)
         const val GENIE_STEPS = 2
         const val GENIE_PERIOD = 1600L
         const val GENIE_SPREAD = 800
