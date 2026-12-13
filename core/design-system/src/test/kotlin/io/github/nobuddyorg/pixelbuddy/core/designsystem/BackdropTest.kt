@@ -733,8 +733,8 @@ class BackdropTest {
     }
 
     @Test
-    fun `in the forest the moon's halo breathes slowly while calm, on a dark night only`() {
-        val art = forest(NightSky)
+    fun `in the forest the moon's halo breathes slowly while calm, at dusk only`() {
+        val art = forest(PixelBuddyColors.Sky)
         assertTrue(art.moonLooks.size >= 3)
         val still = art.moon(art.frame(0, BackdropMotion.Still))!!
         assertEquals(BackdropLayer.BEFORE_ALL, still.after)
@@ -753,7 +753,7 @@ class BackdropTest {
         assertEquals(faint[middle, middle], bright[middle, middle])
         val light = { look: Picture -> look.pixels.sumOf { Color(it).luminance().toDouble() } }
         assertTrue(light(bright) > light(faint))
-        listOf(PixelBuddyColors.Sky, DaySky, MonoSky).forEach { sky ->
+        listOf(NightSky, DaySky, MonoSky).forEach { sky ->
             val unlit = forest(sky)
             assertTrue(unlit.moonLooks.isEmpty(), "$sky")
             assertTrue(BackdropMotion.entries.all { unlit.moon(unlit.frame(0, it)) == null })
@@ -822,6 +822,30 @@ class BackdropTest {
     }
 
     @Test
+    fun `never two moons, the forest's own moon rises only at dusk, when the moving sky draws none`() {
+        // The moving sky draws the real moon at the top of the screen at night only, never at dawn, by day or at dusk.
+        SkyTime.entries.forEach { time ->
+            val shows = SkyElement.Moon in SkyMotion.elements(SkyScene(time = time))
+            assertEquals(time == SkyTime.Night, shows, "$time")
+        }
+        // A night's skies, a dark one and an almost black one, are dark to the worlds: no world draws a moon of its
+        // own under them, as the forest's dusk moon stays away.
+        val blackNight = listOf(Color(0xFF000000), Color(0xFF03040C), Color(0xFF070A1C), Color(0xFF0D1230))
+        listOf(NightSky, blackNight).forEach { sky ->
+            assertTrue(BackdropTones(sky, true).dark)
+            val art = forest(sky)
+            assertTrue(art.moonLooks.isEmpty())
+            BackdropMotion.entries.forEach { motion ->
+                assertTrue(minutes.step(97).all { art.moon(art.frame(it, motion)) == null }, "$motion")
+            }
+        }
+        // At dusk the sky has none, and the forest's own stands behind its trees, its halo round it.
+        assertFalse(BackdropTones(PixelBuddyColors.Sky, true).dark)
+        val dusk = forest(PixelBuddyColors.Sky)
+        BackdropMotion.entries.forEach { motion -> assertTrue(dusk.moon(dusk.frame(0, motion)) != null, "$motion") }
+    }
+
+    @Test
     fun `no crown ever crosses the forest's moon`() {
         listOf(
             phone,
@@ -832,7 +856,7 @@ class BackdropTest {
             BackdropArea(75, 80),
             BackdropArea(48, 104),
         ).forEach { area ->
-            val art = forest(NightSky, area)
+            val art = forest(PixelBuddyColors.Sky, area)
             val moon = art.moon(art.frame(0, BackdropMotion.Calm))!!
             val middle = moon.y + moon.picture.height / 2
             art.layers.forEachIndexed { index, layer ->
@@ -932,6 +956,97 @@ class BackdropTest {
             val dark = forest(sky)
             assertTrue(minutes.all { dark.motes(dark.frame(it, BackdropMotion.Calm)).isEmpty() }, "$sky")
         }
+    }
+
+    /** The forest's sword in [frame]: in its stone or in the adventurer's hands. */
+    private fun Forest.sword(frame: BackdropFrame) =
+        frame.pictures.single { it.picture === sword || it.picture === swordRaised }
+
+    /** The forest's adventurer in [frame], if he is there. */
+    private fun Forest.adventurer(frame: BackdropFrame) = frame.pictures.firstOrNull { it.picture in adventurerLooks }
+
+    @Test
+    fun `a sword stands in a mossy stone in the middle of the forest's floor, in the still picture too`() {
+        listOf(NightSky, DaySky, PixelBuddyColors.Sky).forEach { sky ->
+            val art = forest(sky)
+            val quiet = phone.height - phone.height * QUIET_PERCENT / 100
+            BackdropMotion.entries.forEach { motion ->
+                val placed = art.sword(art.frame(0, motion))
+                assertTrue(placed.picture === art.sword, "$motion")
+                // Roughly in the middle, on the floor, over the quiet bottom.
+                val middle = placed.x + placed.picture.width / 2
+                assertTrue(abs(middle - phone.width / 2) <= phone.width / 10, "at $middle")
+                assertTrue(placed.y > phone.height / 2 && placed.y + placed.picture.height <= quiet, "at ${placed.y}")
+            }
+            // In the still picture: its steel and its leather grip show over the stone.
+            val still = art.compose(art.frame(0, BackdropMotion.Still))
+            val shows = art.sword.colors.filter { it in still.colors }
+            assertTrue(shows.size >= SWORD_COLORS, "${shows.size}")
+            // Plain steel and brown leather by day: no blue or purple in its hilt.
+            if (sky == DaySky) {
+                art.sword.colors.forEach {
+                    val c = Color(it)
+                    assertTrue(c.blue <= maxOf(c.red, c.green) + COLOR_SLACK, Integer.toHexString(it))
+                }
+            }
+        }
+        // On the settings' small previews too, only not on the smallest.
+        listOf(BackdropArea(60, 80), BackdropArea(89, 104), BackdropArea(400, 300)).forEach { area ->
+            val art = forest(DaySky, area)
+            assertTrue(art.frame(0, BackdropMotion.Still).pictures.any { it.picture === art.sword }, "$area")
+        }
+    }
+
+    @Test
+    fun `very rarely, only while lively, an adventurer pulls the forest's sword out, holds it high and puts it back`() {
+        val art = forest(NightSky)
+        listOf(BackdropMotion.Still, BackdropMotion.Calm).forEach { motion ->
+            assertTrue(RARE_STEPS.none { art.adventurer(art.frame(it, motion)) != null }, "$motion")
+        }
+        val frames = RARE_STEPS.map { art.frame(it, BackdropMotion.Lively) }
+        val seen = frames.map { art.adventurer(it) }
+        val visits = seen.zipWithNext().count { (a, b) -> a == null && b != null }
+        assertTrue(visits in RARE_VISITS, "$visits visits")
+        assertTrue(seen.count { it != null } < seen.size / RARE_SHARE, "${seen.count { it != null }} steps")
+        val rest = art.sword(art.frame(0, BackdropMotion.Still))
+        val quiet = phone.height - phone.height * QUIET_PERCENT / 100
+        frames.forEachIndexed { i, frame ->
+            val sword = art.sword(frame)
+            val adventurer = seen[i]
+            if (adventurer == null) {
+                // The sword is back in its stone whenever he is not there.
+                assertTrue(sword.picture === art.sword && sword.x == rest.x && sword.y == rest.y, "at $i")
+            } else {
+                // On the floor, over the quiet bottom, below the middle of the screen.
+                assertEquals(quiet, maxOf(quiet, adventurer.y + adventurer.picture.height))
+                assertTrue(adventurer.y > phone.height / 2 && sword.y > phone.height / 2, "at $i")
+            }
+        }
+        // Each visit: out of the stone, held up point first with a glint, and back in.
+        val held = frames.filter { frame -> frame.pictures.any { it.picture === art.swordRaised } }
+        assertTrue(held.isNotEmpty())
+        assertTrue(held.any { frame -> frame.pictures.any { it.picture in art.glints } })
+        assertTrue(art.glints.all { glint -> held.any { frame -> frame.pictures.any { it.picture === glint } } })
+        assertTrue(frames.any { art.sword(it).picture === art.sword && art.sword(it).y < rest.y })
+        // He comes from behind the trunk on the left and goes back behind it: hidden when he comes and goes.
+        seen.zipWithNext().forEachIndexed { i, (a, b) ->
+            val him =
+                if (a == null) {
+                    b
+                } else if (b == null) {
+                    a
+                } else {
+                    null
+                }
+            if (him != null) {
+                val frame = if (a == null) frames[i + 1] else frames[i]
+                val without = BackdropFrame(frame.shifts, frame.pictures.filter { it !== him })
+                assertContentEquals(art.compose(without).pixels, art.compose(frame).pixels, "at $i")
+            }
+        }
+        // Never on the small previews.
+        val small = forest(NightSky, BackdropArea(75, 90))
+        assertTrue(RARE_STEPS.none { small.adventurer(small.frame(it, BackdropMotion.Lively)) != null })
     }
 
     @Test
@@ -3037,7 +3152,7 @@ class BackdropTest {
             assertTrue(all < DESERT_SATURATION, "$sky: $all")
             val fire =
                 setOf(DESERT_LAMP_ARGB) + art.campLooks.flatMap { it.colors } +
-                    listOf(art.farLand[art.campAt.first, art.campAt.second - 1])
+                    listOf(art.campAt!!.let { (x, y) -> art.farLand[x, y - 1] })
             val layer = { index: Int ->
                 art.layers[index]
                     .picture.pixels
@@ -3077,7 +3192,7 @@ class BackdropTest {
     }
 
     @Test
-    fun `nothing in the desert floats, the camp's fire sits on the sand at the nearest pyramid's foot`() {
+    fun `nothing in the desert floats, the camp's fire sits on the sand at a pyramid's foot`() {
         listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104), BackdropArea(16, 35))
             .forEach { area ->
                 val art = desert(NightSky, area)
@@ -3112,17 +3227,57 @@ class BackdropTest {
                     }
                 }
                 // The fire: on the sand, just left of the nearest pyramid, and nowhere else.
-                val (fireX, fireY) = art.campAt
+                val (fireX, fireY) = art.campAt!!
                 val lit =
                     (0 until area.height)
                         .flatMap { y -> (0 until area.width).map { it to y } }
                         .filter { (x, y) -> art.farLand[x, y] == DESERT_LAMP_ARGB }
                 assertEquals(listOf(fireX to fireY), lit, "$area")
                 assertTrue(art.farLand[fireX, fireY + 1] != 0, "$area: the fire floats")
-                val (nearestX, _) = art.pyramidsAt.last()
-                assertTrue(fireX < nearestX && nearestX - fireX <= CAMP_REACH, "$area: the fire at $fireX")
+                // Just beside a pyramid's foot: right of the one furthest right, or else left of the nearest.
+                val feet =
+                    art.pyramids.indices.flatMap { i ->
+                        val left = art.pyramidsAt[i].first
+                        listOf(left - fireX, fireX - (left + art.pyramids[i].width - 1))
+                    }
+                assertTrue(feet.any { it in 1..CAMP_REACH }, "$area: the fire at $fireX")
                 assertTrue(fireY in art.horizon - CAMP_REACH..art.horizon + 1, "$area: the fire at row $fireY")
             }
+    }
+
+    @Test
+    fun `the desert camp's tent and fire keep clear of the sun's disc and glow, on every screen`() {
+        val widths = listOf(16, 30, 48, 60, 90, 137, 170, 200, 297, 400)
+        val heights = listOf(35, 60, 104, 137, 200, 297, 300)
+        widths.forEach { width ->
+            heights.forEach { height ->
+                val area = BackdropArea(width, height)
+                listOf(PixelBuddyColors.Sky, DaySky).forEach { sky ->
+                    val art = desert(sky, area)
+                    val fire = art.campAt
+                    if (fire == null) {
+                        assertTrue(art.campColumns.isEmpty(), "$area")
+                    } else {
+                        assertTrue(fire.first in art.campColumns, "$area")
+                    }
+                    // Only where the sun leaves no room at all is there no camp: a phone's and a tablet's have one.
+                    if (width >= 48 && height >= 104) assertTrue(fire != null, "$area")
+                    assertTrue(art.campColumns.none { it in art.sunColumns }, "$area: ${art.campColumns}")
+                    assertTrue(art.campColumns.first >= 0 && art.campColumns.last < width, "$area")
+                    // The sun, where it shows, is no wider than its columns.
+                    art.sunLooks.forEach { look ->
+                        assertTrue(art.sunAt.first >= art.sunColumns.first, "$area")
+                        assertTrue(art.sunAt.first + look.width - 1 <= art.sunColumns.last, "$area")
+                    }
+                }
+            }
+        }
+        // At dusk on a phone none of the tent's or the fire's pixels lies in the sun's picture.
+        val art = desert()
+        val still = art.frame(0, BackdropMotion.Calm)
+        val sun = still.pictures.first { it.picture in art.sunLooks }
+        val camp = art.campColumns
+        assertTrue(camp.first > sun.x + sun.picture.width || camp.last < sun.x, "$camp")
     }
 
     @Test
@@ -3182,7 +3337,8 @@ class BackdropTest {
                     // Not bare: sand all across the bottom, the horizon over the ground.
                     assertEquals(width, (0 until width).count { x -> still[x, height - 1] != 0 }, "$area")
                     assertTrue(art.horizon < art.ground && art.ground < art.quiet, "$area")
-                    if (sky == NightSky) assertTrue(DESERT_LAMP_ARGB in still.colors, "$area")
+                    // The fire burns at night, wherever the sun leaves room for the camp.
+                    if (sky == NightSky && art.campAt != null) assertTrue(DESERT_LAMP_ARGB in still.colors, "$area")
                     for (step in 0L until SIZE_STEPS step 5) {
                         val frame = art.frame(step, BackdropMotion.Lively)
                         frame.pictures.forEach {
@@ -3250,7 +3406,7 @@ class BackdropTest {
                         val (px, py) = art.pyramidsAt[i]
                         Rect(px, py, art.pyramids[i].width, art.pyramids[i].height)
                     }
-                val (fireX, fireY) = art.campAt
+                val (fireX, fireY) = art.campAt!!
                 val camp = Rect(fireX - CAMP_WIDE, fireY - CAMP_TALL, CAMP_WIDE * 2, CAMP_TALL + 1)
                 placed.forEach {
                     val box = Rect(it.x, it.y, it.picture.width, it.picture.height)
@@ -4395,6 +4551,56 @@ class BackdropTest {
     /** The pirate island's skiff in [frame], if it is out. */
     private fun PirateIsland.skiff(frame: BackdropFrame) = frame.pictures.firstOrNull { it.picture in skiffLooks }
 
+    /** The pirate island's three-headed monkey in [frame], if it is peeking. */
+    private fun PirateIsland.monkey(frame: BackdropFrame) = frame.pictures.firstOrNull { it.picture in monkeyLooks }
+
+    @Test
+    fun `very rarely, only while lively, a three-headed monkey peeks over the pirate island's hill and ducks away`() {
+        skies.forEach { sky ->
+            val art = pirate(sky)
+            listOf(BackdropMotion.Still, BackdropMotion.Calm).forEach { motion ->
+                assertTrue(RARE_STEPS.none { art.monkey(art.frame(it, motion)) != null }, "$sky, $motion")
+            }
+            val seen = RARE_STEPS.map { art.monkey(art.frame(it, BackdropMotion.Lively)) }
+            val placed = seen.filterNotNull()
+            // Rare: a few times in the hour, a few seconds each time.
+            val visits = seen.zipWithNext().count { (a, b) -> a == null && b != null }
+            assertTrue(visits in RARE_VISITS, "$visits visits")
+            assertTrue(placed.size < seen.size / RARE_SHARE, "${placed.size} steps")
+            // Behind the hill in front, in the lower half; up a row at a time, its heads turning each their own way.
+            placed.forEach {
+                assertEquals(PIRATE_CLOUDS, it.after)
+                assertTrue(it.y > phone.height / 2, "at ${it.y}")
+            }
+            seen.zipWithNext().forEach { (a, b) -> if (a != null && b != null) assertTrue(abs(b.y - a.y) <= 1) }
+            assertEquals(art.monkeyLooks.size, placed.map { it.picture }.toSet().size)
+            assertEquals(1, placed.map { it.x }.toSet().size)
+            // It comes up hidden and ducks away hidden: its first and last rows only peek out.
+            val first = art.frame(RARE_STEPS.first { seen[it.toInt()] != null }, BackdropMotion.Lively)
+            val shown = art.compose(first)
+            val without =
+                art.compose(
+                    BackdropFrame(first.shifts, first.pictures.filter { it.picture !in art.monkeyLooks }),
+                )
+            val showing = shown.pixels.indices.count { shown.pixels[it] != without.pixels[it] }
+            assertTrue(showing in 1..MONKEY_PEEK, "$showing pixels")
+        }
+        // Not on small screens, where the hill has no bushes.
+        val small = art(BackdropWorld.PirateIsland, NightSky, BackdropArea(48, 104)) as PirateIsland
+        assertTrue(RARE_STEPS.none { small.monkey(small.frame(it, BackdropMotion.Lively)) != null })
+    }
+
+    @Test
+    fun `the three-headed monkey has three heads, each looking its own way`() {
+        val art = pirate(DaySky)
+        art.monkeyLooks.forEach { look ->
+            // Its heads are three columns of fur apart in its top rows, and their eyes are not all alike.
+            val tops = (0 until look.width).filter { look[it, 1] != 0 }
+            assertEquals(MONKEY_HEADS * 3, tops.size, "$tops")
+        }
+        assertTrue(art.monkeyLooks.zipWithNext().all { (a, b) -> !a.pixels.contentEquals(b.pixels) })
+    }
+
     @Test
     fun `the pirate island's ripples stand still, whatever the motion`() {
         skies.forEach { sky ->
@@ -4627,6 +4833,19 @@ class BackdropTest {
 
         /** The bottom part of the screen kept quiet, for the app list. */
         const val QUIET_PERCENT = 12
+
+        /** An hour of a world, at eight steps a second: the rarest things come a few times in it, briefly. */
+        val RARE_STEPS = 0L until 28_800L
+        val RARE_VISITS = 6..20
+        const val RARE_SHARE = 20
+
+        /** The three-headed monkey shows no more pixels than this as it first comes up; its three heads. */
+        const val MONKEY_PEEK = 12
+        const val MONKEY_HEADS = 3
+
+        /** The sword's colours that show over its stone in the still picture, and how much bluer than grey it may be. */
+        const val SWORD_COLORS = 4
+        const val COLOR_SLACK = 0.03f
 
         /** The lava castle's layers: the far peaks, the near peaks and the crag with the castle. */
         const val LAVA_FAR = 0

@@ -15,7 +15,8 @@ import kotlin.math.sin
  * and in front a sandy hill with palms and a tavern on stilts, its jetty with lanterns, cargo and a rowboat tied at its
  * end. Calm, the light on the water shimmers, the lanterns flicker softly at night, the ship's masts sway, the rowboat
  * bobs and the foam laps the beach; lively, gulls cross by day and at dusk, now and then on a dark night a skiff is
- * rowed slowly across the bay with its lantern lit, the flags wave and the clouds drift. The ripples stand still.
+ * rowed slowly across the bay with its lantern lit, the flags wave and the clouds drift, and very rarely a
+ * three-headed monkey peeks over a bush on the hill, looks about and ducks away. The ripples stand still.
  * Our own drawing: no game's characters, places or art.
  */
 internal class PirateIsland(
@@ -93,6 +94,10 @@ internal class PirateIsland(
     private val gull = tones.scenery(0xFFD8D8E0, MIDDLE)
     private val skiffWood = tones.scenery(0xFF3A2A20, MIDDLE)
     private val rower = tones.scenery(0xFF1C1820, MIDDLE)
+    private val fur = tones.scenery(0xFF6E4C30)
+    private val furDark = tones.scenery(0xFF3E2A1A)
+    private val muzzle = tones.scenery(0xFFB8906A)
+    private val monkeyEye = tones.scenery(0xFF120C08)
 
     // ---- Pictures, made once ----
 
@@ -395,6 +400,25 @@ internal class PirateIsland(
     private val waterline = horizon + min(SHIP_WATERLINE, sea / 4)
     private val shipY = waterline - shipStill.height
     private val hasShip = shipX >= islandWidth && shipX + shipStill.width <= width
+
+    /**
+     * A three-headed monkey, a scruffy little one, as it peeks over a bush: in a look for each turn of its heads, each
+     * head looking its own way. The first is how it comes up and ducks away.
+     */
+    val monkeyLooks: List<Picture> =
+        MONKEY_TURNS.map { turn ->
+            val heads = turn.map { MONKEY_HEADS.getValue(it) }
+            val rows = List(MONKEY_HEAD_ROWS) { r -> heads.joinToString(".") { it[r] } } + MONKEY_BODY
+            picture(mapOf('f' to fur, 'F' to furDark, 'd' to muzzle, 'e' to monkeyEye), *rows.toTypedArray())
+        }
+
+    /** The bush the monkey peeks over: the first on the hill, between the palms; its left column and top row. */
+    private val monkeyBush =
+        (islandWidth * BUSHES[0]).roundToInt().let { x -> x to surface(x + bush.width / 2) - bush.height + 2 }
+
+    /** Where the monkey is when it is all the way up: its shoulders level with the bush's top. */
+    private val monkeyX = monkeyBush.first + bush.width / 2 - monkeyLooks[0].width / 2
+    private val monkeyTop = monkeyBush.second - MONKEY_HEAD_ROWS
 
     /** The skiff's top: further out than the ship, which it passes behind. */
     private val skiffY = horizon + max(2, (waterline - horizon) / 2) - SKIFF_LOOKS[0].size + 2
@@ -749,7 +773,29 @@ internal class PirateIsland(
                 add(PlacedPicture(boat, boatX, plank + BOAT_DOWN + bob, FRONT))
             }
             if (lively && !tones.dark) gulls(step)
+            if (lively && !small) monkey(step)
         }
+
+    /**
+     * Very rarely a three-headed monkey peeks up from behind the bush between the palms, a row at a time, its heads
+     * look about, each its own way, and it ducks away again, quicker. Behind the hill, which hides it below its bush.
+     */
+    private fun MutableList<PlacedPicture>.monkey(step: Long) {
+        val cycle = step / MONKEY_PERIOD
+        val t = step % MONKEY_PERIOD - hash((MONKEY_PERIOD - MONKEY_STEPS).toInt(), cycle, 5)
+        if (t !in 0 until MONKEY_STEPS) return
+        val looking = MONKEY_RISE * MONKEY_RISE_STEPS
+        val ducking = MONKEY_STEPS - MONKEY_RISE
+        val up =
+            when {
+                t < looking -> t / MONKEY_RISE_STEPS + 1
+                t >= ducking -> MONKEY_STEPS - t
+                else -> MONKEY_RISE
+            }.toInt()
+        val glance =
+            if (t < looking || t >= ducking) 0 else MONKEY_GLANCES[((t - looking) / MONKEY_GLANCE_STEPS).toInt()]
+        add(PlacedPicture(monkeyLooks[glance], monkeyX, monkeyTop + MONKEY_RISE.toInt() - up, CLOUDS))
+    }
 
     /** Now and then a flock of three gulls crosses low over the far land, from either side; not at night. */
     private fun MutableList<PlacedPicture>.gulls(step: Long) {
@@ -949,7 +995,34 @@ internal class PirateIsland(
 
         /** The layers the moving pictures lie on: the sea (the ripples, the ship, the light on it) and the front. */
         const val SEA = 1
+        const val CLOUDS = 2
         const val FRONT = 3
+
+        /**
+         * The three-headed monkey: once in so many steps, at a time of its own, for so many steps; it comes up so many
+         * rows, a row every so many steps, then its heads turn every so many steps, and it ducks a row a step.
+         */
+        const val MONKEY_PERIOD = 2_400L
+        const val MONKEY_RISE = 6L
+        const val MONKEY_RISE_STEPS = 2L
+        const val MONKEY_GLANCE_STEPS = 6L
+        val MONKEY_GLANCES = listOf(0, 1, 2, 1, 3, 0)
+        val MONKEY_STEPS = MONKEY_RISE * MONKEY_RISE_STEPS + MONKEY_GLANCES.size * MONKEY_GLANCE_STEPS + MONKEY_RISE
+
+        /** Its heads: looking left, ahead, right; tufts of fur on top, the eyes and the muzzle. */
+        val MONKEY_HEADS =
+            mapOf(
+                'L' to listOf("Ff.", "fff", "edf", "ddF"),
+                'F' to listOf(".F.", "fff", "ede", "fdf"),
+                'R' to listOf(".fF", "fff", "fde", "Fdd"),
+            )
+        const val MONKEY_HEAD_ROWS = 4
+
+        /** Which way each of its heads looks, in each look: never two the same way. */
+        val MONKEY_TURNS = listOf("LFR", "RFL", "FLR", "LRF")
+
+        /** Its shoulders and scruffy body, mostly behind the bush. */
+        val MONKEY_BODY = listOf(".fFfFfFfFf.", "..fFfffFf..", "...fffff...", "...fFfFf...", "...ff.ff...")
 
         /** The skiff: how often it comes, a pixel every how many steps, how long a stroke of its oars lasts. */
         const val SKIFF_PERIOD = 1_600L
