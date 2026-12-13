@@ -31,6 +31,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -110,6 +111,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySpeed
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PauseLength
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetKind
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSkin
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
@@ -2688,6 +2690,51 @@ class SettingsScreenTest {
         compose.onNodeWithText("Show the pixel pet").performScrollTo().performClick()
         assertEquals(PetSettings(enabled = false, skin = PetSkin.Plum, name = "Pixel the ca"), pet)
         compose.onNodeWithText("Color").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the pet's kind is picked above its colour, each shown in the colour chosen, and stored at once (#323)`() {
+        settings.value = Settings(pet = PetSettings(enabled = true, skin = PetSkin.Mint))
+        showRoute(appUsage = FakeAppUsage(granted = true), startPage = SettingsPage.World)
+        compose.onNodeWithText("Kind").performScrollTo().assertIsDisplayed()
+        assertEquals(PetKind.Critter, pet.kind)
+        compose.onNodeWithContentDescription("Critter").assertIsSelected()
+        // Above the colour.
+        val kind = compose.onNodeWithText("Kind").fetchSemanticsNode().boundsInRoot
+        val colour = compose.onNodeWithText("Color").fetchSemanticsNode().boundsInRoot
+        assertTrue(kind.bottom <= colour.top, "$kind $colour")
+
+        listOf("Pup" to PetKind.Pup, "Bunny" to PetKind.Bunny, "Robot" to PetKind.Robot, "Slime" to PetKind.Slime)
+            .forEach { (name, kind) ->
+                compose.onNodeWithContentDescription(name).performScrollTo().performClick()
+                assertEquals(kind, pet.kind)
+                compose.onNodeWithContentDescription(name).assertIsSelected()
+                compose.onNodeWithContentDescription("Critter").assertIsNotSelected()
+            }
+        // The colour stays as it was, and a new colour keeps the kind.
+        assertEquals(PetSkin.Mint, pet.skin)
+        compose.onNodeWithContentDescription("Plum").performScrollTo().performClick()
+        assertEquals(PetSettings(enabled = true, skin = PetSkin.Plum, kind = PetKind.Slime), pet)
+        compose.assertAccessible(48 * compose.density.density)
+    }
+
+    @Test
+    fun `screenshot the pet's kinds, a pup chosen, in its colour (#323)`() {
+        val pup = PetSettings(enabled = true, skin = PetSkin.Mint, kind = PetKind.Pup, name = "Pixel")
+        showPage(SettingsPage.World, sampleState.copy(settings = sampleState.settings.copy(pet = pup)))
+        compose.onNodeWithText("Name").performScrollTo()
+        compose.onRoot().captureRoboImage("SettingsScreen_pet_kind.png")
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun `the pet's kinds are named in German too (#323)`() {
+        settings.value = Settings(pet = PetSettings(enabled = true))
+        showRoute(appUsage = FakeAppUsage(granted = true), startPage = SettingsPage.World)
+        compose.onNodeWithText("Art").performScrollTo().assertIsDisplayed()
+        listOf("Kerlchen", "Welpe", "Häschen", "Roboter", "Schleim").forEach { name ->
+            compose.onNodeWithContentDescription(name).assertExists()
+        }
     }
 
     @Test

@@ -410,8 +410,25 @@ class ComponentsScreenshotTest {
     }
 
     @Test
-    fun `the pixel pet's frames, on a dark and on the orange sky (#94)`() {
-        // Ember and Snow, the two that come closest to a sky: the outline keeps them apart.
+    fun `the pixel pet's frames, on a dark and on the orange sky (#94)`() = petFrames(PetLook.Critter, "PixelPet.png")
+
+    @Test
+    fun `the pup's frames (#323)`() = petFrames(PetLook.Pup, "PixelPet_pup.png")
+
+    @Test
+    fun `the bunny's frames (#323)`() = petFrames(PetLook.Bunny, "PixelPet_bunny.png")
+
+    @Test
+    fun `the robot's frames (#323)`() = petFrames(PetLook.Robot, "PixelPet_robot.png")
+
+    @Test
+    fun `the slime's frames (#323)`() = petFrames(PetLook.Slime, "PixelPet_slime.png")
+
+    /** Every frame of [look], in Ember and Snow, the two that come closest to a sky: the outline keeps them apart. */
+    private fun petFrames(
+        look: PetLook,
+        name: String,
+    ) {
         val ember = PetColors(Color(0xFFFF8A3D), Color(0xFFFFC27A))
         val snow = PetColors(Color(0xFFF2EEFF), Color(0xFFB4ADCF))
         compose.setContent {
@@ -421,18 +438,44 @@ class ComponentsScreenshotTest {
                         Column(Modifier.background(sky).padding(4.dp)) {
                             PetFrame.entries.chunked(PET_FRAMES_PER_ROW).forEach { frames ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    frames.forEach { frame -> PixelPet(frame = { frame }, colors = colors) }
+                                    frames.forEach { frame ->
+                                        PixelPet(frame = { frame }, colors = colors, look = look)
+                                    }
                                 }
                             }
                         }
                     }
             }
         }
-        compose.onRoot().captureRoboImage("PixelPet.png")
+        compose.onRoot().captureRoboImage(name)
     }
 
     @Test
-    fun `what a care brings with the pet - treat, brush, ball and bath, on a dark and on the orange sky`() {
+    @Config(qualifiers = PROPS_SCREEN)
+    fun `what a care brings with the pet - treat, brush, ball and bath, on a dark and on the orange sky`() =
+        petProps(PetLook.Critter, "PixelPet_props.png")
+
+    @Test
+    @Config(qualifiers = PROPS_SCREEN)
+    fun `what a care brings, with the pup (#323)`() = petProps(PetLook.Pup, "PixelPet_pup_props.png")
+
+    @Test
+    @Config(qualifiers = PROPS_SCREEN)
+    fun `what a care brings, with the bunny (#323)`() = petProps(PetLook.Bunny, "PixelPet_bunny_props.png")
+
+    @Test
+    @Config(qualifiers = PROPS_SCREEN)
+    fun `what a care brings, with the robot (#323)`() = petProps(PetLook.Robot, "PixelPet_robot_props.png")
+
+    @Test
+    @Config(qualifiers = PROPS_SCREEN)
+    fun `what a care brings, with the slime (#323)`() = petProps(PetLook.Slime, "PixelPet_slime_props.png")
+
+    /** [look] with what each care brings, as its script places it. */
+    private fun petProps(
+        look: PetLook,
+        name: String,
+    ) {
         val ember = PetColors(Color(0xFFFF8A3D), Color(0xFFFFC27A))
         val snow = PetColors(Color(0xFFF2EEFF), Color(0xFFB4ADCF))
         // Each as its script places it: by its side, at its mouth, by its cheek, over its ears, in front, on its head.
@@ -443,16 +486,18 @@ class ComponentsScreenshotTest {
                 PetFrame.MunchDown to listOf(PetPropAt(PetProp.DrumstickBitten, 8, 9)),
                 PetFrame.Munch to listOf(PetPropAt(PetProp.Bone, 8, 9)),
                 PetFrame.LookUp to listOf(PetPropAt(PetProp.BoneTurned, 16, -4)),
-                PetFrame.Purr to listOf(PetPropAt(PetProp.Brush, 3, 0)),
+                PetFrame.Purr to listOf(PetPropAt(PetProp.Brush, 3, 0, onHead = true)),
                 PetFrame.Happy to listOf(PetPropAt(PetProp.Sparkle, 1, -1)),
                 PetFrame.Happy to listOf(PetPropAt(PetProp.SparkleOther, 1, -1)),
                 PetFrame.Look to listOf(PetPropAt(PetProp.Ball, 15, 10)),
                 PetFrame.Look to listOf(PetPropAt(PetProp.BallQuarter, 15, 4)),
                 PetFrame.Look to listOf(PetPropAt(PetProp.BallFlat, 14, 12)),
-                PetFrame.Walk to listOf(PetPropAt(PetProp.Ball, 4, 8)),
-                PetFrame.LookAbove to listOf(PetPropAt(PetProp.BallHalf, 4, -9)),
-                PetFrame.Purr to listOf(PetPropAt(PetProp.BallFlat, 3, -1)),
-                PetFrame.LookAbove to listOf(PetPropAt(PetProp.BallThreeQuarters, 4, -6)),
+                PetFrame.Walk to listOf(PetPropAt(PetProp.BallHeld, 4, 8)),
+                PetFrame.WalkStep to listOf(PetPropAt(PetProp.BallHeld, 4, 8)),
+                PetFrame.LookAbove to listOf(PetPropAt(PetProp.BallHalf, 4, -9, onHead = true)),
+                PetFrame.Purr to listOf(PetPropAt(PetProp.BallFlat, 3, -1, onHead = true)),
+                PetFrame.LookAbove to listOf(PetPropAt(PetProp.BallThreeQuarters, 4, -6, onHead = true)),
+                PetFrame.Happy to listOf(PetPropAt(PetProp.Ball, 4, -4, onHead = true)),
                 PetFrame.Squint to listOf(PetPropAt(PetProp.Drop, 2, -4), PetPropAt(PetProp.Drop, 7, -1)),
                 PetFrame.LookAbove to
                     listOf(PetPropAt(PetProp.BottleSqueezed, 3, -11), PetPropAt(PetProp.Blob, 5, -2)),
@@ -484,7 +529,7 @@ class ComponentsScreenshotTest {
                                     modifier = Modifier.padding(top = 36.dp),
                                 ) {
                                     row.forEach { (frame, props) ->
-                                        PixelPet(frame = { frame }, colors = colors, props = { props })
+                                        PixelPet(frame = { frame }, colors = colors, props = { props }, look = look)
                                     }
                                 }
                             }
@@ -492,7 +537,7 @@ class ComponentsScreenshotTest {
                     }
             }
         }
-        compose.onRoot().captureRoboImage("PixelPet_props.png")
+        compose.onRoot().captureRoboImage(name)
     }
 
     @Test
@@ -516,3 +561,6 @@ private val DaySky = listOf(Color(0xFF14275C), Color(0xFF24508F), Color(0xFF3572
 
 /** Six pets at their size on home side by side fit the S24's width. */
 private const val PET_FRAMES_PER_ROW = 6
+
+/** Tall enough for all three skies of what a care brings, the Snow one too. */
+private const val PROPS_SCREEN = "w411dp-h1440dp-420dpi"

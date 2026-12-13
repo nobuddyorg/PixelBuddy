@@ -464,7 +464,7 @@
     <string name="moving_sky_pauses">The sky moves only while you look at home. With Android\'s animations off or in battery saver, it stays still.</string>
     <!-- The calm pixel world (#101) -->
     <string name="settings_world">Pixel world</string>
-    <string name="keywords_world">moving sky, animation, clouds, stars, moon, shooting star, satellite, habits, calm, storm, wellbeing, pet, buddy, cat, companion, your day, unlocks, details, week, look back, share, finds, shelf, collect</string>
+    <string name="keywords_world">moving sky, animation, clouds, stars, moon, shooting star, satellite, habits, calm, storm, wellbeing, pet, buddy, cat, companion, kind, critter, pup, puppy, dog, bunny, rabbit, robot, slime, blob, your day, unlocks, details, week, look back, share, finds, shelf, collect</string>
     <string name="world_summary_off">Off</string>
     <string name="world_summary_empty">Nothing turned on yet</string>
     <string name="world_summary_habits">Reacts to your day</string>
@@ -516,6 +516,12 @@
     <string name="pet_skin_mint">Mint</string>
     <string name="pet_skin_plum">Plum</string>
     <string name="pet_skin_snow">Snow</string>
+    <string name="pet_kind">Kind</string>
+    <string name="pet_kind_critter">Critter</string>
+    <string name="pet_kind_pup">Pup</string>
+    <string name="pet_kind_bunny">Bunny</string>
+    <string name="pet_kind_robot">Robot</string>
+    <string name="pet_kind_slime">Slime</string>
     <string name="pet_name">Name</string>
     <string name="pet_name_hint">No name</string>
     <string name="pet_name_summary">Shown in a bubble when you tap the pet, and read out by TalkBack.</string>

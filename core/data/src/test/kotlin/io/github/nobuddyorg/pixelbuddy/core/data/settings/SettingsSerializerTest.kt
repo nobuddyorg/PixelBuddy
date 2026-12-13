@@ -230,6 +230,26 @@ class SettingsSerializerTest {
         }
 
     @Test
+    fun `the pet is the critter, also in files from before #323, its kind stored by name`() =
+        runTest {
+            val serializer = SettingsSerializer()
+            assertEquals(PetKind.Critter, Settings().pet.kind)
+            // A pet stored before there were kinds is the critter it always was.
+            val old = serializer.read("""{"version":1,"pet":{"enabled":true,"skin":"Mint","name":"Pixel"}}""")
+            assertEquals(PetSettings(enabled = true, skin = PetSkin.Mint, name = "Pixel"), old.pet)
+            assertEquals(PetKind.Critter, old.pet.kind)
+
+            PetKind.entries.forEach { kind ->
+                val json = serializer.write(Settings(pet = PetSettings(enabled = true, kind = kind)))
+                assertTrue(""""kind":"${kind.name}"""" in json, json)
+                assertEquals(kind, serializer.read(json).pet.kind)
+            }
+            // A kind from a newer version is the critter; the rest of the pet stays.
+            val newer = serializer.read("""{"version":1,"pet":{"enabled":true,"kind":"Dragon","skin":"Plum"}}""")
+            assertEquals(PetSettings(enabled = true, skin = PetSkin.Plum), newer.pet)
+        }
+
+    @Test
     fun `the daily goal is kept between half an hour and eight hours, the sky reacts only with the world on`() {
         assertEquals(Duration.ofHours(2), WorldSettings().goal)
         assertEquals(Duration.ofMinutes(30), WorldSettings(goalMinutes = 0).goal)

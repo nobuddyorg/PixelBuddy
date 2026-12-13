@@ -33,10 +33,13 @@ enum class PetFrame {
     Blink,
     Hop,
 
-    /** A step to the right, looking that way, the left paw tucked up; mirrored while it walks left. */
+    /**
+     * A step to the right, looking that way, the left paw tucked up; mirrored while it walks left. The bunny is up in a
+     * hop instead, the slime squished down (#323).
+     */
     Walk,
 
-    /** The next step: the right paw tucked up. */
+    /** The next step: the right paw tucked up; the bunny landing in a crouch, the slime stretched up. */
     WalkStep,
 
     /** Standing, looking right; mirrored, it looks left. */
@@ -120,6 +123,9 @@ enum class PetProp {
     /** The ball as it lands: squashed flat and wide for a moment. */
     BallFlat,
 
+    /** The ball as it carries it in its mouth, so it comes to the mouth of every kind (#323). */
+    BallHeld,
+
     /** A treat: a drumstick as it drops and lies by its side, the meat up and the bone sticking out below. */
     Drumstick,
 
@@ -182,18 +188,35 @@ enum class PetProp {
 /**
  * [prop] with its top left pixel [x] of the pet's pixels right of the picture's left edge and [y] below its top; both
  * may lie outside the picture. Like the picture, it turns around with the pet: right is the way the pet looks.
+ * [onHead], it lies on the critter's head or goes there, so on a kind whose head is lower it is lower too (#323).
  */
 data class PetPropAt(
     val prop: PetProp,
     val x: Int,
     val y: Int,
+    val onHead: Boolean = false,
 )
 
 /**
- * The pet, "Buddy" (#94): a small cat-like critter with square ears and a curled tail, an original design, as rows of
- * [SIZE] × [SIZE] pixels. The critter stands on the bottom row, its left edge one pixel in, so it lines up with the
- * icons above it; the top two rows stay free for a hop, the columns right of it for its tail, the bolt and the "z".
- * Every pixel of it that borders the sky has a dark outline next to it, so it shows on every sky and in every colour.
+ * What kind of pet it is (#323), each its own silhouette with the same face, moods and scenes: the cat-like critter
+ * "Buddy" (#94), a pup with floppy ears and a wagging tail, a bunny with long ears that droop when it is tired, a robot
+ * with an antenna light and a slime, a round blob without ears. Named as the settings store the kind.
+ */
+enum class PetLook {
+    Critter,
+    Pup,
+    Bunny,
+    Robot,
+    Slime,
+}
+
+/**
+ * The pet, "Buddy" (#94): a small critter, an original design, as rows of [SIZE] × [SIZE] pixels, in each of its
+ * kinds ([PetLook], #323). It stands on the bottom row, its left edge one pixel in, so it lines up with the icons above
+ * it; the top two rows stay free for a hop, the columns right of it for its tail, the bolt and the "z". Every pixel of
+ * it that borders the sky has a dark outline next to it, so it shows on every sky and in every colour. Every kind has
+ * its face in the same place (the bunny's a row lower, under its long ears), so the eyes, the mouth, the spirals and
+ * the stars are drawn the same way on each.
  *
  * Characters: `.` clear, `o` outline, `b` body, `s` shade (ears, belly), `e` eye, `w` the eyes' shine, `z` light (the
  * sleeping "z" and the bolt, which float on the sky like home's text).
@@ -204,84 +227,226 @@ object PetSprites {
     /** The characters a frame is drawn with. */
     const val PIXELS: String = ".obsewz"
 
-    private val REST =
-        listOf(
-            "................",
-            "................",
-            ".oooo....oooo...",
-            ".obso....osbo...",
-            ".obsoooooosbo...",
-            ".obbbbbbbbbbo...",
-            ".obbbbbbbbbbo...",
-            ".obwebbbbwebo...",
-            ".obeebbbbeebo...",
-            ".obbbbbbbbbbo...",
-            "..obbbeebbbo....",
-            "..obssssssbo.o..",
-            ".obbssssssbbobo.",
-            ".obbssssssbbobo.",
-            ".obbbbbbbbbbbo..",
-            "..obooooooboo...",
-        )
-
-    /** The eyes' two rows and where each eye starts. */
+    /** The eyes' two rows and where each eye starts, the same in every kind. */
     private const val EYES = 7
     private val EYE_COLUMNS = listOf(3, 9)
 
+    /**
+     * How a kind steps along: on its paws, hopping (up two rows, then down in a crouch), or squishing and stretching;
+     * and how many rows lower than at rest its head is in [PetFrame.Walk] ([walk]) and [PetFrame.WalkStep] ([step]).
+     */
+    private enum class Gait(
+        val walk: Int,
+        val step: Int,
+    ) {
+        Paws(0, 0),
+        Hops(-2, 1),
+        Squishes(1, -1),
+    }
+
+    /** [rows] written in from row [y] and column [x]: a space keeps what is there. */
+    private class Patch(
+        val y: Int,
+        val x: Int,
+        vararg val rows: String,
+    )
+
+    /**
+     * What makes a kind (#323): its picture at [rest], its face [face] rows lower than the critter's (the bunny's, under
+     * its long ears); the rows from row 2 down as it lets its ears down, asleep and tired ([earsDown]); how it steps
+     * ([gait]) and, on its paws, which pixels of the bottom row tuck up for the left and the right paw ([paws]); the
+     * colour around its mouth ([muzzle]); what changes with happy eyes ([wag]) and for a moment while it snacks on a
+     * bolt ([blink]), if anything; and how many rows lower than on the critter what lies on its head sits ([head]), and
+     * the foam over its ears ([foam]).
+     */
+    private class PetBody(
+        val rest: List<String>,
+        val earsDown: List<String>,
+        val face: Int = 0,
+        val gait: Gait = Gait.Paws,
+        val paws: List<Patch> = listOf(Patch(SIZE - 1, 3, "o"), Patch(SIZE - 1, 10, "o")),
+        val muzzle: Char = 'b',
+        val wag: Patch? = null,
+        val blink: Patch? = null,
+        val head: Int = 0,
+        val foam: Int = head,
+    )
+
+    /** A small cat-like critter with square ears and a curled tail (#94). */
+    private val CRITTER =
+        PetBody(
+            rest =
+                listOf(
+                    "................",
+                    "................",
+                    ".oooo....oooo...",
+                    ".obso....osbo...",
+                    ".obsoooooosbo...",
+                    ".obbbbbbbbbbo...",
+                    ".obbbbbbbbbbo...",
+                    ".obwebbbbwebo...",
+                    ".obeebbbbeebo...",
+                    ".obbbbbbbbbbo...",
+                    "..obbbeebbbo....",
+                    "..obssssssbo.o..",
+                    ".obbssssssbbobo.",
+                    ".obbssssssbbobo.",
+                    ".obbbbbbbbbbbo..",
+                    "..obooooooboo...",
+                ),
+            // Let down by a row.
+            earsDown = listOf("................", ".oooo....oooo...", ".obsoooooosbo..."),
+        )
+
+    /**
+     * A pup (#323): a round head with floppy ears hanging from its crown at its sides, a light snout around its nose
+     * and a short tail that wags up with happy eyes.
+     */
+    private val PUP =
+        PetBody(
+            rest =
+                listOf(
+                    "................",
+                    "................",
+                    "....oooooo......",
+                    ".ooobbbbbbooo...",
+                    "ossobbbbbbosso..",
+                    "ossobbbbbbosso..",
+                    "osobbbbbbbboso..",
+                    ".obwebbbbwebo...",
+                    ".obeebbbbeebo...",
+                    ".obbbssssbbbo...",
+                    "..obsseessbo....",
+                    "..obbbbbbbbo..o.",
+                    ".obbssssssbbooso",
+                    ".obbssssssbbbbo.",
+                    ".obbbbbbbbbbbo..",
+                    "..obooooooboo...",
+                ),
+            // The head a row lower, the ears shorter.
+            earsDown = listOf("................", "....oooooo......", ".ooobbbbbbooo..."),
+            muzzle = 's',
+            wag = Patch(10, 12, ".o..", "oso.", "obo."),
+        )
+
+    /**
+     * A bunny (#323): two long ears, one bent at its tip, over a round head a row lower than the critter's, a squat
+     * body with big feet and a puff of a tail at its lower back. Tired, its ears bend over, the tips hanging at its
+     * sides; it hops instead of walking.
+     */
+    private val BUNNY =
+        PetBody(
+            rest =
+                listOf(
+                    "................",
+                    "................",
+                    "...oo.....oo....",
+                    "..obso...osbo...",
+                    "..obso..osbo....",
+                    "..obso..osbo....",
+                    "..obsoooosbo....",
+                    ".obbbbbbbbbbo...",
+                    ".obwebbbbwebo...",
+                    ".obeebbbbeebo...",
+                    ".obbbbbbbbbbo...",
+                    "..obbbeebbbo....",
+                    ".obbssssssbboo..",
+                    ".obbssssssbbsso.",
+                    ".obbssssssbbsso.",
+                    "..obboooobbooo..",
+                ),
+            face = 1,
+            // Bent over, the tips hanging at its sides.
+            earsDown =
+                listOf(
+                    "................",
+                    ".ooooo..ooooo...",
+                    "obbbso..osbbbo..",
+                    "obobso..osbobo..",
+                    ".oobsoooosboo...",
+                ),
+            foam = 2,
+            gait = Gait.Hops,
+            paws = listOf(Patch(SIZE - 1, 3, "oo"), Patch(SIZE - 1, 9, "oo")),
+        )
+
+    /**
+     * A robot (#323): a square head with bolts on its cheeks and an antenna with a light on top, a small body with a
+     * panel and little arms. Asleep and tired its antenna is down and its light off; snacking on a bolt, the light
+     * blinks.
+     */
+    private val ROBOT =
+        PetBody(
+            rest =
+                listOf(
+                    "................",
+                    "................",
+                    "......oo........",
+                    ".....ozzo.......",
+                    "......oo........",
+                    "..oooooooooo....",
+                    ".obbbbbbbbbbo...",
+                    ".obwebbbbwebo...",
+                    ".obeebbbbeebo...",
+                    ".obbbbbbbbbbo...",
+                    ".osbbbeebbbso...",
+                    ".obbbbbbbbbbo...",
+                    "..oooooooooo....",
+                    ".oobssssssboo...",
+                    "obobsbbbbsbobo..",
+                    ".ooboooooobooo..",
+                ),
+            earsDown = listOf("................", "......oo........", ".....osso......."),
+            blink = Patch(3, 6, "ss"),
+            foam = 1,
+        )
+
+    /**
+     * A slime (#323): a round blob, wider at the bottom, without ears or paws, with a gloss and a shine down its side,
+     * its top a row lower than the critter's ears. It squishes and stretches instead of stepping; tired and asleep it
+     * sags a little.
+     */
+    private val SLIME =
+        PetBody(
+            rest =
+                listOf(
+                    "................",
+                    "................",
+                    "................",
+                    "....oooooo......",
+                    "...owbbbbbo.....",
+                    "..osbbbbbbbo....",
+                    ".obbbbbbbbbbo...",
+                    ".obwebbbbwebo...",
+                    ".obeebbbbeebo...",
+                    ".obbbbbbbbbbo...",
+                    ".obbbbeebbbbo...",
+                    "obbbbbbbbbbbbo..",
+                    "obbbbbbbbbbbbo..",
+                    "obsbbbbbbbbbbo..",
+                    ".osbbbbbbbbbo...",
+                    "..oooooooooo....",
+                ),
+            earsDown = listOf("................", "................", "...oooooooo.....", "..owbbbbbbbo...."),
+            gait = Gait.Squishes,
+            head = 1,
+        )
+
+    private val BODIES: Map<PetLook, PetBody> =
+        mapOf(
+            PetLook.Critter to CRITTER,
+            PetLook.Pup to PUP,
+            PetLook.Bunny to BUNNY,
+            PetLook.Robot to ROBOT,
+            PetLook.Slime to SLIME,
+        )
+
+    /** [this] with both eyes' rows, from row [y], written over. */
     private fun List<String>.eyes(
         top: String,
         bottom: String,
-    ): List<String> = EYE_COLUMNS.fold(this) { rows, x -> rows.with(EYES, x, top).with(EYES + 1, x, bottom) }
-
-    /** Closed: a line where the eyes were. */
-    private val BLINK = REST.eyes("bb", "ee")
-
-    /** Asleep: eyes closed, ears let down by a row. */
-    private val ASLEEP =
-        BLINK.patch(2, 0, "................", ".oooo....oooo...", ".obsoooooosbo...")
-
-    private val SLEEP = ASLEEP.patch(0, 13, "zzz", "..z", ".z.", "zzz")
-
-    /** Heavy eyes: a dark lid over the lower half. */
-    private val DROWSY = REST.eyes("oo", "we")
-
-    /** Looking right, the way it walks: the eyes a pixel over. */
-    private val LOOKING = REST.patch(EYES, 3, "bwe   bwe", "bee   bee")
-
-    /**
-     * Snacking while the phone charges: eyes closed in two little happy arches (^ ^) over the eyes' columns. A bolt
-     * waits on the sky by its side, light like home's text; it takes a smaller one to its cheek, then to its mouth,
-     * and chews once it is gone. Over the body the bolt has a dark outline, so it shows on a light skin too.
-     */
-    private val SNACKING = REST.patch(EYES, 3, "beb  beb", "ebe  ebe")
-
-    /** The bolt waiting by its side, rows 6 to 10 right of the body, above the tail. */
-    private val WAITING = SNACKING.patch(6, 13, "..z", ".zz", "zzz", ".z.", "z..")
-
-    /** A small bolt (`.z`, `zz`, `z.`) at its right cheek, outlined; a space keeps what is there. */
-    private val TAKEN = SNACKING.patch(8, 10, " ozo", "ozzo", "ozo")
-
-    /** The small bolt in front of its mouth, going in, outlined. */
-    private val BITING = SNACKING.patch(8, 6, "  o", " ozo", "ozzo", "ozo", " o")
-
-    /** Angry: brows slanting down to the middle over the eyes, the mouth wide open, a spark by its right ear. */
-    private val ANGRY =
-        REST
-            .with(6, 3, "e")
-            .with(6, 10, "e")
-            .with(EYES, 3, "be")
-            .with(EYES, 9, "eb")
-            .with(10, 5, "eeee")
-            .patch(0, 13, "z.z", ".z.", "z.z")
-
-    /** Happy eyes, as two little arches. */
-    private val HAPPY = REST.patch(EYES, 2, "beeb  beeb", "ebbe  ebbe")
-
-    /** Looking up to the right: the eyes a row higher than [LOOKING]. */
-    private val LOOKING_UP = REST.patch(6, 3, "bwe   bwe", "bee   bee", "bbb   bbb")
-
-    /** Looking straight up: the eyes a row higher than at [REST]. */
-    private val LOOKING_ABOVE = REST.patch(6, 3, "we    we", "ee    ee", "bb    bb")
+        y: Int = EYES,
+    ): List<String> = EYE_COLUMNS.fold(this) { rows, x -> rows.with(y, x, top).with(y + 1, x, bottom) }
 
     /**
      * Dizzy: each eye a little spiral, three by three where the eyes are, a pixel in from the face's outline, both
@@ -310,61 +475,136 @@ object PetSprites {
             listOf(12 to 1, 6 to 0),
         )
 
-    private fun dizzy(quarters: Int): List<String> {
-        val eye = spiral(quarters)
-        val mouth = if (quarters % 2 == 0) REST.with(10, 5, "eeb") else REST.with(10, 6, "bee")
-        val eyes = mouth.patch(6, 3, *eye.toTypedArray()).patch(6, 8, *eye.toTypedArray())
-        return STARS[quarters].fold(eyes) { rows, (x, y) -> rows.with(y, x, "z") }
-    }
+    /** Every frame of [body]. */
+    private fun frames(body: PetBody): Map<PetFrame, List<String>> {
+        val rest = body.rest
+        // The face's rows as on the critter, [face] lower: the brows, the eyes, the mouth and the bolt it takes there.
+        val face = body.face
+        val eyeRow = EYES + face
+        val mouthRow = eyeRow + 3
 
-    private val FRAMES: Map<PetFrame, List<String>> =
-        mapOf(
-            PetFrame.Rest to REST,
-            PetFrame.Blink to BLINK,
+        fun List<String>.earsDown() = patch(2, 0, *body.earsDown.toTypedArray())
+
+        fun List<String>.with(patch: Patch?) = if (patch == null) this else patch(patch.y, patch.x, *patch.rows)
+
+        // Closed: a line where the eyes were.
+        val blink = rest.eyes("bb", "ee", eyeRow)
+        // Asleep: eyes closed, ears let down.
+        val asleep = blink.earsDown()
+        val sleep = asleep.patch(0, 13, "zzz", "..z", ".z.", "zzz")
+        // Heavy eyes: a dark lid over the lower half.
+        val drowsy = rest.eyes("oo", "we", eyeRow)
+        // Looking right, the way it walks: the eyes a pixel over.
+        val looking = rest.patch(eyeRow, 3, "bwe   bwe", "bee   bee")
+        // Snacking while the phone charges: eyes closed in two little happy arches (^ ^) over the eyes' columns. A bolt
+        // waits on the sky by its side, light like home's text; it takes a smaller one to its cheek, then to its mouth,
+        // and chews once it is gone. Over the body the bolt has a dark outline, so it shows on a light skin too.
+        val snacking = rest.patch(eyeRow, 3, "beb  beb", "ebe  ebe")
+        // The bolt waiting by its side, rows 6 to 10 right of the body, above the tail.
+        val waiting = snacking.patch(6, 13, "  z", " zz", "zzz", " z ", "z  ")
+        // A small bolt (`.z`, `zz`, `z.`) at its right cheek, outlined; a space keeps what is there.
+        val taken = snacking.patch(8 + face, 10, " ozo", "ozzo", "ozo", " o").with(body.blink)
+        // The small bolt in front of its mouth, going in, outlined.
+        val biting = snacking.patch(8 + face, 6, "  o", " ozo", "ozzo", "ozo", " o")
+        // Angry: brows slanting down to the middle over the eyes, the mouth wide open, a spark by its right ear.
+        val frown =
+            rest
+                .with(eyeRow - 1, 3, "e")
+                .with(eyeRow - 1, 10, "e")
+                .with(eyeRow, 3, "be")
+                .with(eyeRow, 9, "eb")
+                .with(mouthRow, 5, "eeee")
+
+        fun List<String>.spark() = patch(0, 13, "z.z", ".z.", "z.z")
+        val angry = frown.spark()
+        // Happy eyes, as two little arches.
+        val happy = rest.patch(eyeRow, 2, "beeb  beeb", "ebbe  ebbe").with(body.wag)
+        // Looking up to the right: the eyes a row higher than looking right.
+        val lookingUp = rest.patch(eyeRow - 1, 3, "bwe   bwe", "bee   bee", "bbb   bbb")
+        // Looking straight up: the eyes a row higher than at rest.
+        val lookingAbove = rest.patch(eyeRow - 1, 3, "we    we", "ee    ee", "bb    bb")
+        val muzzle = body.muzzle
+
+        fun dizzy(quarters: Int): List<String> {
+            val eye = spiral(quarters)
+            val mouth =
+                if (quarters % 2 ==
+                    0
+                ) {
+                    rest.with(mouthRow, 5, "ee$muzzle")
+                } else {
+                    rest.with(mouthRow, 6, "${muzzle}ee")
+                }
+            val spirals = mouth.patch(eyeRow - 1, 3, *eye.toTypedArray()).patch(eyeRow - 1, 8, *eye.toTypedArray())
+            return STARS[quarters].fold(spirals) { rows, (x, y) -> rows.with(y, x, "z") }
+        }
+
+        fun List<String>.paw(side: Int) = with(body.paws[side])
+        val (walk, walkStep) =
+            when (body.gait) {
+                // One paw tucked up under the outline, then the other.
+                Gait.Paws -> looking.paw(0) to looking.paw(1)
+
+                // Up in a hop, then down in a crouch.
+                Gait.Hops -> looking.hop() to looking.headDown(face)
+
+                // Squished down, then stretched up.
+                Gait.Squishes -> looking.headDown(face) to looking.headUp(face)
+            }
+        val (stomp, stompOther) =
+            when (body.gait) {
+                // A paw up under the outline, like walking, but facing on.
+                Gait.Paws, Gait.Hops -> angry.paw(0) to angry.paw(1)
+
+                Gait.Squishes -> frown.headDown(face).spark() to frown.headUp(face).spark()
+            }
+        return mapOf(
+            PetFrame.Rest to rest,
+            PetFrame.Blink to blink,
             // Two rows up, off the ground, the paws outlined below too.
-            PetFrame.Hop to REST.drop(2) + "...o......o....." + ".".repeat(SIZE),
-            // One paw tucked up under the outline, then the other.
-            PetFrame.Walk to LOOKING.with(SIZE - 1, 3, "o"),
-            PetFrame.WalkStep to LOOKING.with(SIZE - 1, 10, "o"),
-            PetFrame.Look to LOOKING,
-            PetFrame.Happy to HAPPY,
-            PetFrame.Sleep to SLEEP,
+            PetFrame.Hop to rest.hop(),
+            PetFrame.Walk to walk,
+            PetFrame.WalkStep to walkStep,
+            PetFrame.Look to looking,
+            PetFrame.Happy to happy,
+            PetFrame.Sleep to sleep,
             // Breathing: the head a row lower, a smaller "z" drifting up.
-            PetFrame.SleepBreath to
-                (ASLEEP.take(3) + ASLEEP.drop(2).take(7) + ASLEEP.drop(10)).patch(0, 14, "zz", ".z", "z.", "zz"),
-            PetFrame.Peek to SLEEP.with(EYES, 3, "we"),
-            PetFrame.Drowsy to DROWSY,
-            PetFrame.DrowsyBreath to DROWSY.take(2) + ".".repeat(SIZE) + DROWSY.drop(2).take(7) + DROWSY.drop(10),
+            PetFrame.SleepBreath to asleep.headDown(face).patch(0, 14, "zz", ".z", "z.", "zz"),
+            PetFrame.Peek to sleep.with(eyeRow, 3, "we"),
+            PetFrame.Drowsy to drowsy,
+            PetFrame.DrowsyBreath to drowsy.headDown(face),
             // Ears down like asleep, eyes heavy.
-            PetFrame.Tired to DROWSY.patch(2, 0, "................", ".oooo....oooo...", ".obsoooooosbo..."),
-            PetFrame.TiredBlink to ASLEEP,
+            PetFrame.Tired to drowsy.earsDown(),
+            PetFrame.TiredBlink to asleep,
             // Mouth wide open, the whole bolt by its cheek.
-            PetFrame.Charging to WAITING,
-            PetFrame.Take to TAKEN,
-            PetFrame.Bite to BITING,
+            PetFrame.Charging to waiting,
+            PetFrame.Take to taken,
+            PetFrame.Bite to biting,
             // Chewing is small: the mouth a pixel wider each side, then as it was.
-            PetFrame.Chew to SNACKING.with(10, 5, "eeee"),
-            PetFrame.ChewOther to SNACKING,
+            PetFrame.Chew to snacking.with(mouthRow, 5, "eeee").with(body.blink),
+            PetFrame.ChewOther to snacking,
             // Open two rows high; shut, the head comes down a row onto the mouth, like purring.
-            PetFrame.Munch to SNACKING.patch(10, 5, "eeee", "eeee"),
-            PetFrame.MunchDown to SNACKING.with(10, 5, "eeee").headDown(),
-            PetFrame.Angry to ANGRY,
-            // A paw up under the outline, like walking, but facing on.
-            PetFrame.Stomp to ANGRY.with(SIZE - 1, 3, "o"),
-            PetFrame.StompOther to ANGRY.with(SIZE - 1, 10, "o"),
-            PetFrame.LookUp to LOOKING_UP,
-            PetFrame.LookAbove to LOOKING_ABOVE,
+            PetFrame.Munch to snacking.patch(mouthRow, 5, "eeee", "eeee"),
+            PetFrame.MunchDown to snacking.with(mouthRow, 5, "eeee").headDown(face),
+            PetFrame.Angry to angry,
+            PetFrame.Stomp to stomp,
+            PetFrame.StompOther to stompOther,
+            PetFrame.LookUp to lookingUp,
+            PetFrame.LookAbove to lookingAbove,
             // The head a row lower, like resting's breath, the body and paws where they were.
-            PetFrame.Purr to HAPPY.headDown(),
+            PetFrame.Purr to happy.headDown(face),
             PetFrame.Dizzy to dizzy(0),
             PetFrame.DizzyQuarter to dizzy(1),
             PetFrame.DizzyHalf to dizzy(2),
             PetFrame.DizzyThreeQuarters to dizzy(3),
             // Each eye a little arrow pointing to the middle: > <.
-            PetFrame.Squint to REST.patch(6, 3, "ebb  bbe", "beb  beb", "ebb  bbe"),
+            PetFrame.Squint to rest.patch(eyeRow - 1, 3, "ebb  bbe", "beb  beb", "ebb  bbe"),
             // The mouth wide, a row of light teeth in it.
-            PetFrame.Grin to HAPPY.patch(10, 4, "ewwwwe", " eeee"),
+            PetFrame.Grin to happy.patch(mouthRow, 4, "ewwwwe", " eeee"),
         )
+    }
+
+    private val FRAMES: Map<PetLook, Map<PetFrame, List<String>>> = BODIES.mapValues { (_, body) -> frames(body) }
 
     /**
      * The characters a prop is drawn with: the picture's, `m` for a treat's meat, the ball's band and the shampoo, and
@@ -386,6 +626,7 @@ object PetSprites {
             PetProp.BallHalf to listOf("..oo..", ".ozzo.", "ommmmo", "ommmmo", ".ozzo.", "..oo.."),
             PetProp.BallThreeQuarters to listOf("..oo..", ".omzo.", "ommzzo", "ozzmmo", ".ozmo.", "..oo.."),
             PetProp.BallFlat to listOf(".oooooo.", "ozzmmzzo", "ozzmmzzo", ".oooooo."),
+            PetProp.BallHeld to listOf("..oo..", ".ommo.", "ozmmzo", "ozmmzo", ".ommo.", "..oo.."),
             PetProp.Drumstick to
                 listOf("..oooo.", ".ommmmo", ".ommmmo", ".ommmmo", "..ommmo", ".ozooo.", "ozzo...", ".oo...."),
             PetProp.DrumstickHeld to listOf(".oooo....", "ommmmooo.", "ommmmzzzo", "ommmmooo.", ".oooo...."),
@@ -461,6 +702,48 @@ object PetSprites {
     /** The rows of [prop], top to bottom, all as long, of [PROP_PIXELS]. */
     fun rows(prop: PetProp): List<String> = PROPS.getValue(prop)
 
+    /** How many rows lower than the critter's [look]'s face is (#323): the bunny's sits under its long ears. */
+    fun faceDrop(look: PetLook): Int = BODIES.getValue(look).face
+
+    /**
+     * How many rows lower than its script places it [at] is drawn with [look] in [frame] (#323): what it eats, drinks,
+     * carries and brushes its teeth with comes to its mouth, also where its face is lower or its head bobs as it hops
+     * or squishes along; the foam and what lies on its head sit on its head, also where that is lower.
+     */
+    fun propDrop(
+        look: PetLook,
+        frame: PetFrame,
+        at: PetPropAt,
+    ): Int {
+        val body = BODIES.getValue(look)
+        val bob =
+            when (frame) {
+                PetFrame.Walk -> body.gait.walk
+                PetFrame.WalkStep -> body.gait.step
+                else -> 0
+            }
+        return when {
+            at.prop in AT_MOUTH -> body.face + bob
+            at.prop in FOAM -> body.foam
+            at.onHead -> body.head
+            else -> 0
+        }
+    }
+
+    /** What a care brings to its mouth. */
+    private val AT_MOUTH =
+        setOf(
+            PetProp.DrumstickHeld,
+            PetProp.DrumstickBitten,
+            PetProp.BallHeld,
+            PetProp.Toothbrush,
+            PetProp.Froth,
+            PetProp.Glass,
+        )
+
+    /** The foam over its ears. */
+    private val FOAM = setOf(PetProp.Foam, PetProp.FoamOther, PetProp.FoamLittle)
+
     /** The heart a hello shows in the bubble above the pet, `X` for a pixel. */
     val HEART: List<String> =
         listOf(
@@ -472,11 +755,28 @@ object PetSprites {
             "...X...",
         )
 
-    /** The rows of [frame], top to bottom, each [SIZE] characters of [PIXELS]. */
-    fun rows(frame: PetFrame): List<String> = FRAMES.getValue(frame)
+    /** The rows of [frame] of [look], top to bottom, each [SIZE] characters of [PIXELS]. */
+    fun rows(
+        look: PetLook,
+        frame: PetFrame,
+    ): List<String> = FRAMES.getValue(look).getValue(frame)
 
-    /** [this] with the head a row lower: the row under its eyes gone, the body and paws where they were. */
-    private fun List<String>.headDown(): List<String> = take(2) + ".".repeat(SIZE) + drop(2).take(7) + drop(10)
+    /** The rows of the critter's [frame]. */
+    fun rows(frame: PetFrame): List<String> = rows(PetLook.Critter, frame)
+
+    /**
+     * [this] with the head a row lower: the row under its eyes gone, the body and paws where they were; its face [face]
+     * rows lower than the critter's.
+     */
+    private fun List<String>.headDown(face: Int = 0): List<String> =
+        take(2) + ".".repeat(SIZE) + drop(2).take(7 + face) + drop(10 + face)
+
+    /** [this] with the head a row higher, stretched: the row under its eyes twice, the body and paws where they were. */
+    private fun List<String>.headUp(face: Int = 0): List<String> = take(2) + drop(3).take(7 + face) + drop(9 + face)
+
+    /** [this] two rows up, off the ground, an outline below whatever of it stood on the bottom row. */
+    private fun List<String>.hop(): List<String> =
+        drop(2) + last().map { if (it == '.' || it == 'o') '.' else 'o' }.joinToString("") + ".".repeat(SIZE)
 
     /** [this] with [text] written into row [y] from column [x]; a space keeps what is there. */
     private fun List<String>.with(

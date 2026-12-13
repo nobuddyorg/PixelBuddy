@@ -7,7 +7,9 @@ import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -45,12 +47,14 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetKind
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSkin
 import io.github.nobuddyorg.pixelbuddy.core.data.world.WorldMood
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetAnimation
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetFrame
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetLook
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetMood
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetSize
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetSprites
@@ -754,6 +758,37 @@ class PetTest {
     @Test
     fun `screenshot a hello with its name, right to left`() =
         screenshotHello("HomePet_hello_rtl.png", LayoutDirection.Rtl)
+
+    // Its kind (#323)
+
+    @Test
+    fun `each kind of pet is drawn as the design system's look of the same name`() {
+        assertEquals(PetKind.entries.map { it.name }, PetLook.entries.map { it.name })
+        PetKind.entries.forEach { kind -> assertEquals(kind.name, kind.look.name) }
+    }
+
+    @Test
+    fun `screenshot each kind on home, as chosen in its settings`() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.background(PixelBuddyColors.Orange).padding(16.dp),
+            ) {
+                PetKind.entries.forEach { kind ->
+                    LivePixelPet(
+                        PetSettings(enabled = true, skin = PetSkin.Mint, kind = kind, name = kind.name),
+                        remember { mutableStateOf(LocalDateTime.of(2026, 11, 30, 12, 0).atZone(ZoneOffset.UTC)) },
+                        world = null,
+                    )
+                }
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+
+        compose.onNodeWithContentDescription("Bunny, your pixel pet").assertExists()
+        compose.onRoot().captureRoboImage("HomePet_kinds.png")
+    }
 
     // Shaken, it gets angry
 

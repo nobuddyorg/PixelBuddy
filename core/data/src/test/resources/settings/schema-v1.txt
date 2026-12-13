@@ -426,3 +426,9 @@ Backdrop.SunkenCity
 Backdrop.Desert
 Backdrop.SynthwaveHighway
 Backdrop.Space
+PetSettings.kind: PetKind
+PetKind.Critter
+PetKind.Pup
+PetKind.Bunny
+PetKind.Robot
+PetKind.Slime

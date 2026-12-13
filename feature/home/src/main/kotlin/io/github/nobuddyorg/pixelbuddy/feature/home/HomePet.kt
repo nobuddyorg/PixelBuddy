@@ -60,6 +60,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetKind
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSide
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSkin
@@ -68,6 +69,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetAnimation
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetCare
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetFrame
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetLook
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetMood
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetPropAt
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetSize
@@ -112,6 +114,7 @@ internal fun LivePixelPet(
     HomePet(
         mood = PetMoods.of(time.toLocalTime(), battery, world, dizzy = dizziness > 0),
         colors = pet.skin.petColors(),
+        look = pet.kind.look,
         name = pet.displayName,
         still = !rememberMotionAllowed(),
         modifier = modifier,
@@ -135,6 +138,9 @@ internal object PetSpot {
 
 /** The pet's colours in [this] skin. */
 internal fun PetSkin.petColors(): PetColors = PetColors(body, shade)
+
+/** How [this] kind of pet is drawn (#323): the design system's look of the same name. */
+internal val PetKind.look: PetLook get() = PetLook.valueOf(name)
 
 /**
  * The pet in its [mood]: a short script plays when home is resumed, when the mood changes and after a tap; then, while
@@ -161,6 +167,8 @@ internal fun HomePet(
     name: String?,
     still: Boolean,
     modifier: Modifier = Modifier,
+    /** Which kind of pet it is (#323). */
+    look: PetLook = PetLook.Critter,
     lane: (Int) -> PetLane.Span = { PetLane.Span(0, 0) },
     fromEnd: Boolean = false,
     size: Dp = PetSize,
@@ -389,7 +397,14 @@ internal fun HomePet(
                     customActions = careActions
                 },
     ) {
-        PixelPet(frame = { frame }, colors = colors, mirrored = { mirrored }, size = size, props = { props })
+        PixelPet(
+            frame = { frame },
+            colors = colors,
+            mirrored = { mirrored },
+            size = size,
+            props = { props },
+            look = look,
+        )
         // Asleep a hello has no heart; a care always does.
         val moodHeart = mood != PetMood.Sleepy
         if (shout || heart || (hello && (moodHeart || name != null))) {

@@ -461,7 +461,7 @@ object PetAnimation {
     private const val ON_HEAD = -4
 
     /** Where it holds the ball in its mouth. */
-    private val HELD = PetPropAt(PetProp.Ball, 4, 8)
+    private val HELD = PetPropAt(PetProp.BallHeld, 4, 8)
 
     /**
      * Thrown or kicked away, a thing flies this many pixels past the edge of the screen, so all of it is gone, also
@@ -541,13 +541,21 @@ object PetAnimation {
         }
     }
 
-    /** The ball at [x], [y], turned as far as [turn] says; landing, squashed flat and wide on its floor instead. */
+    /**
+     * The ball at [x], [y], turned as far as [turn] says; landing, squashed flat and wide on its floor instead.
+     * [onHead], it is kept up on its head.
+     */
     private fun ball(
         x: Int,
         y: Int,
         turn: Int = 0,
         landing: Boolean = false,
-    ) = if (landing) PetPropAt(PetProp.BallFlat, x - 1, y + 2) else PetPropAt(BALLS[turn.mod(BALLS.size)], x, y)
+        onHead: Boolean = false,
+    ) = if (landing) {
+        PetPropAt(PetProp.BallFlat, x - 1, y + 2, onHead)
+    } else {
+        PetPropAt(BALLS[turn.mod(BALLS.size)], x, y, onHead)
+    }
 
     /**
      * A treat: a drumstick drops onto its curled tail and it looks at it. It takes it to its mouth, the meat first,
@@ -626,7 +634,7 @@ object PetAnimation {
             frame: PetFrame,
             x: Int,
             y: Int,
-        ) = shows(frame, BRUSH_MILLIS, 0, PetPropAt(PetProp.Brush, x, y))
+        ) = shows(frame, BRUSH_MILLIS, 0, PetPropAt(PetProp.Brush, x, y, onHead = true))
         val stroke =
             listOf(brush(PetFrame.Happy, 0, -5), brush(PetFrame.Happy, 0, -1)) +
                 listOf(1, 3, 5, 7).map { x -> brush(PetFrame.Purr, x, 0) } +
@@ -817,19 +825,27 @@ object PetAnimation {
     ): List<PetStep> {
         var turn = 0
 
-        fun up(y: Int) = shows(PetFrame.LookAbove, MIN_STEP_MILLIS, 0, ball(ON_HEAD_X, y, turn++))
+        // The ball on its head, wherever that is on its kind (#323).
+        fun top(
+            x: Int,
+            y: Int,
+            turned: Int = 0,
+            landing: Boolean = false,
+        ) = ball(x, y, turned, landing, onHead = true)
+
+        fun up(y: Int) = shows(PetFrame.LookAbove, MIN_STEP_MILLIS, 0, top(ON_HEAD_X, y, turn++))
 
         // It ducks under the ball as it lands: its head a row down, and the ball with it.
-        fun lands() = shows(PetFrame.Purr, MIN_STEP_MILLIS, 0, ball(ON_HEAD_X, ON_HEAD + 1, landing = true))
+        fun lands() = shows(PetFrame.Purr, MIN_STEP_MILLIS, 0, top(ON_HEAD_X, ON_HEAD + 1, landing = true))
 
         fun bounce(height: Int) =
             arc(ON_HEAD_X, ON_HEAD_X, ON_HEAD, height).dropLast(1).map { (_, y) -> up(y) } + lands()
-        val lying = ball(ON_HEAD_X, ON_HEAD)
+        val lying = top(ON_HEAD_X, ON_HEAD)
         val drop = listOf(-20, -14, -9).map(::up) + lands()
         val bounces = listOf(9, 6, 3).flatMap(::bounce)
         val flicks =
             if (lively) {
-                List(2) { listOf(shows(PetFrame.Hop, 180, 0, ball(ON_HEAD_X, ON_HEAD - 2))) + bounce(10) }.flatten()
+                List(2) { listOf(shows(PetFrame.Hop, 180, 0, top(ON_HEAD_X, ON_HEAD - 2))) + bounce(10) }.flatten()
             } else {
                 emptyList()
             }
@@ -847,7 +863,7 @@ object PetAnimation {
                         },
                         MIN_STEP_MILLIS,
                         1,
-                        ball(x, y, turn++),
+                        top(x, y, turn++),
                     )
                 }
         return drop + bounces + shows(PetFrame.Happy, 500, 0, lying) + flicks + shows(PetFrame.Happy, 300, 0, lying) +
