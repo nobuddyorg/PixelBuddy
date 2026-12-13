@@ -432,7 +432,7 @@
     <string name="moving_sky_pauses">Der Himmel bewegt sich nur, während du auf den Startbildschirm schaust. Sind die Animationen in Android aus oder ist der Energiesparmodus an, bleibt er still.</string>
     <!-- Die ruhige Pixelwelt (#101) -->
     <string name="settings_world">Pixelwelt</string>
-    <string name="keywords_world">bewegter Himmel, Animation, Wolken, Sterne, Mond, Sternschnuppe, Satellit, Gewohnheiten, ruhig, Gewitter, Wohlbefinden, Haustier, Tier, Katze, Begleiter, Art, Kerlchen, Welpe, Hund, Häschen, Hase, Roboter, Schleim, dein Tag, Entsperrungen, Details, Woche, Rückblick, teilen, Fundstücke, Regal, sammeln</string>
+    <string name="keywords_world">bewegter Himmel, Animation, Wolken, Sterne, Mond, Sternschnuppe, Satellit, Gewohnheiten, ruhig, Gewitter, Wohlbefinden, Haustier, Tier, Katze, Begleiter, Art, Kerlchen, Welpe, Hund, Häschen, Hase, Roboter, Schleim, Drachenbaby, Drache, Gespenst, Geist, Eule, Frosch, Pinguin, Hamster, Krabbe, Oktopus, Krake, dein Tag, Entsperrungen, Details, Woche, Rückblick, teilen, Fundstücke, Regal, sammeln</string>
     <string name="world_summary_off">Aus</string>
     <string name="world_summary_empty">Noch nichts eingeschaltet</string>
     <string name="world_summary_habits">Reagiert auf deinen Tag</string>
@@ -490,6 +490,14 @@
     <string name="pet_kind_bunny">Häschen</string>
     <string name="pet_kind_robot">Roboter</string>
     <string name="pet_kind_slime">Schleim</string>
+    <string name="pet_kind_baby_dragon">Drachenbaby</string>
+    <string name="pet_kind_ghost">Gespenst</string>
+    <string name="pet_kind_owl">Eule</string>
+    <string name="pet_kind_frog">Frosch</string>
+    <string name="pet_kind_penguin">Pinguin</string>
+    <string name="pet_kind_hamster">Hamster</string>
+    <string name="pet_kind_crab">Krabbe</string>
+    <string name="pet_kind_octopus">Oktopus</string>
     <string name="pet_name">Name</string>
     <string name="pet_name_hint">Ohne Namen</string>
     <string name="pet_name_summary">Er steht in einer Sprechblase, wenn du das Haustier antippst, und TalkBack liest ihn vor.</string>

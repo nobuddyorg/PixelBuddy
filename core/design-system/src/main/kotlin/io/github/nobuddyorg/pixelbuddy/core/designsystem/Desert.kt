@@ -15,12 +15,13 @@ import kotlin.math.sqrt
 /**
  * The desert (#312): a sea of dunes under a wide sky. Far off on the horizon a group of three pyramids of different
  * sizes, each with a lit face and a face in shadow, hazed and muted, standing on the far plain behind a low ridge of
- * sand that hides their feet, a small camp with a fire at the foot of the nearest. In front of them the dunes recede
- * in rows, each dune a sweeping crest with a sharp ridge line: its windward slope lit by the low sun on the left, its
- * slip face in shadow, the edge between them curving down from the crest; the nearest dunes are big and rippled, the
- * further rows lower and lost in the haze. The sand takes the hour's light: warm by day, orange and rose at dusk, cool
- * silver-blue at night. Low over the horizon a big sun, half behind the far land: orange at dusk, pale by day, gone at
- * night (the sky has its own moon). Our own drawing: no game's desert, no real monument.
+ * sand that hides their feet, a small camp with a fire at the foot of the one furthest right, clear of the sun. In
+ * front of them the dunes recede in rows, each dune a sweeping crest with a sharp ridge line: its windward slope lit by
+ * the low sun on the left, its slip face in shadow, the edge between them curving down from the crest; the nearest
+ * dunes are big and rippled, the further rows lower and lost in the haze. The sand takes the hour's light: warm by
+ * day, orange and rose at dusk, cool silver-blue at night. Low over the horizon a big sun, half behind the far land:
+ * orange at dusk, pale by day, gone at night (the sky has its own moon). Our own drawing: no game's desert, no real
+ * monument.
  *
  * - Still: one picture.
  * - Calm: the sun's glare breathes slowly; by day and at dusk the air over the horizon wavers with heat; the camp's
@@ -397,6 +398,16 @@ internal class Desert(
         for (y in 0 until min(top, height)) for (x in 0 until width) out[x, y] = 0
     }
 
+    // ---- Where the sun stands: the camp keeps clear of it ----
+
+    private val sunRadius = min(SUN_RADIUS, room * SUN_SHARE)
+    private val sunGlow = max(1f, sunRadius * GLOW_SHARE)
+    private val sunReach = ceil(sunRadius + sunGlow * (1 + GLARE_SWING)).toInt()
+    private val sunX = across(SUN_AT)
+
+    /** The columns the sun's disc and glow may cover. */
+    val sunColumns: IntRange = sunX - sunReach..sunX + sunReach
+
     // ---- The pyramids, their ridge and the camp ----
 
     /**
@@ -445,12 +456,43 @@ internal class Desert(
             (across(at) - p.width / 2) to (horizon + sink - p.height)
         }
 
-    /** The camp's fire: its column and the row of its embers, at the foot of the nearest pyramid. */
-    val campAt: Pair<Int, Int>
+    /**
+     * Where the camp's fire is, which way its tent lies from it (1: right, -1: left) and how far its tent's far side
+     * (0: no tent): out at the right foot of the pyramid furthest right, the tent beyond it, clear of the sun low on
+     * the left; where there is no room for it there, close by that foot, or else at the left foot of the nearest, or
+     * just the fire by that right foot. None where the sun leaves no room at all, as on the narrowest previews.
+     */
+    private val camp: Triple<Int, Int, Int>? =
+        run {
+            val rightmost = pyramidsAt.indices.maxBy { pyramidsAt[it].first + pyramids[it].width }
+            val right = pyramidsAt[rightmost].first + pyramids[rightmost].width - 1
+            val tent = if (tiny) 0 else TENT_OFF
+            listOf(
+                Triple(right + CAMP_OFF, 1, tent),
+                Triple(right + 1, 1, tent),
+                Triple(pyramidsAt.last().first - CAMP_OFF, -1, tent),
+                Triple(right + 1, 1, 0),
+            ).firstOrNull { place ->
+                val columns = columns(place)
+                columns.first >= 0 && columns.last < width && columns.none { it in sunColumns }
+            }
+        }
+
+    /** The columns a camp at [place] takes: from its fire to its tent's far side. */
+    private fun columns(place: Triple<Int, Int, Int>): IntRange {
+        val (fire, side, tent) = place
+        return minOf(fire, fire + side * tent)..maxOf(fire, fire + side * tent)
+    }
+
+    /** The camp's tent and fire: the columns they take; none without a camp. */
+    val campColumns: IntRange = camp?.let { columns(it) } ?: IntRange.EMPTY
+
+    /** The camp's fire: its column and the row of its embers, at a pyramid's foot; null without a camp. */
+    val campAt: Pair<Int, Int>?
 
     /**
      * The far land, the whole height of the area: the far plain from the horizon, the pyramids standing on it, the low
-     * ridge of sand in front that hides their feet, and the camp on the ridge at the nearest pyramid's foot.
+     * ridge of sand in front that hides their feet, and the camp on the ridge at a pyramid's foot.
      */
     val farLand: Picture
 
@@ -474,22 +516,23 @@ internal class Desert(
                 ridgeBase,
             )
         (ridgeRow + drift).forEach { drawDune(out, it, ridgeSand, false, true, false, FAR_SEED) }
-        // The camp, left of the nearest pyramid's foot: a tent and a fire on the sand.
-        val (nearestX, _) = pyramidsAt.last()
-        val fireX = (nearestX - CAMP_OFF).coerceIn(0, width - 1)
-        val fireY = topOf(out, fireX) - 1
-        campAt = fireX to fireY
-        if (!tiny) {
-            listOf(1, 2, 1).forEachIndexed { i, rows ->
-                val x = fireX - TENT_OFF + i
-                val foot = topOf(out, x)
-                for (k in 1..rows) out[x, foot - k] = tent
+        // The camp at a pyramid's foot, clear of the sun: a fire on the sand and a tent beyond it.
+        campAt =
+            camp?.let { (fireX, side, tentReach) ->
+                val fireY = topOf(out, fireX) - 1
+                if (tentReach > 0) {
+                    listOf(1, 2, 1).forEachIndexed { i, rows ->
+                        val x = fireX + side * (TENT_OFF - i)
+                        val foot = topOf(out, x)
+                        for (k in 1..rows) out[x, foot - k] = tent
+                    }
+                }
+                if (tones.night) {
+                    out[fireX, fireY] = lamp
+                    if (!tiny) out[fireX, fireY - 1] = flame
+                }
+                fireX to fireY
             }
-        }
-        if (tones.night) {
-            out[fireX, fireY] = lamp
-            if (!tiny) out[fireX, fireY - 1] = flame
-        }
         keepLow(out)
         farLand = out
     }
@@ -599,10 +642,6 @@ internal class Desert(
 
     // ---- The sun ----
 
-    private val sunRadius = min(SUN_RADIUS, room * SUN_SHARE)
-    private val sunGlow = max(1f, sunRadius * GLOW_SHARE)
-    private val sunReach = ceil(sunRadius + sunGlow * (1 + GLARE_SWING)).toInt()
-    private val sunX = across(SUN_AT)
     private val sunY = horizon - (sunRadius * SUN_HIGH).roundToInt()
 
     /** How much of its own light the day's sun has over the sky's: under a grey sky a paler, greyer sun. */
@@ -695,7 +734,13 @@ internal class Desert(
 
     /** The camp's fire as it flickers, from dim to bright; none by day. */
     val campLooks: List<Picture> =
-        if (!tones.night) emptyList() else flickers.map { color -> Picture(1, 1).also { it.pixels.fill(color) } }
+        if (!tones.night ||
+            camp == null
+        ) {
+            emptyList()
+        } else {
+            flickers.map { color -> Picture(1, 1).also { it.pixels.fill(color) } }
+        }
 
     /** A wisp of blown sand as it streams off a crest: it lengthens, thins out and fades. */
     val sandLooks: List<Picture> =
@@ -855,7 +900,7 @@ internal class Desert(
                 add(PlacedPicture(look, 0, shimmerRows.first, BackdropLayer.BEFORE_ALL))
             }
             if (calm && campLooks.isNotEmpty()) {
-                add(PlacedPicture(campLooks[flicker(step)], campAt.first, campAt.second, FAR_LAYER))
+                campAt?.let { (x, y) -> add(PlacedPicture(campLooks[flicker(step)], x, y, FAR_LAYER)) }
             }
             if (lively) worm(step)
             if (lively) wisps(step)
@@ -1014,7 +1059,7 @@ internal class Desert(
         const val DRIFT_LEE = 2.2f
         const val FEET = 0.25f
 
-        /** The camp: how far left of the nearest pyramid its fire is, and its tent left of the fire. */
+        /** The camp: how far from a pyramid's foot its fire is, and how far beyond the fire its tent's far side. */
         const val CAMP_OFF = 3
         const val TENT_OFF = 4
 

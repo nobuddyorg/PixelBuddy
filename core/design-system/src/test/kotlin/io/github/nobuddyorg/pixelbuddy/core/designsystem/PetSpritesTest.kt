@@ -265,7 +265,8 @@ class PetSpritesTest {
             // Up in the air: a hop, and the bunny's steps, which are hops too.
             val up = PetFrame.entries.filter { PetSprites.rows(look, it).last().none { c -> c == 'o' } }
             assertEquals(PetFrame.Hop, up.first(), "$look: $up")
-            assertTrue(up.size == 1 || (look == PetLook.Bunny && up == listOf(PetFrame.Hop, PetFrame.Walk)), "$look")
+            val hops = look in setOf(PetLook.Bunny, PetLook.Frog)
+            assertTrue(up.size == 1 || (hops && up == listOf(PetFrame.Hop, PetFrame.Walk)), "$look")
             (PetFrame.entries - up.toSet()).forEach { frame ->
                 PetSprites.rows(look, frame).take(2).forEach { row ->
                     assertTrue(row.all { it == '.' || it == 'z' }, "$look $frame")
@@ -310,9 +311,6 @@ class PetSpritesTest {
     fun `on every kind, what is on its head lies on it, and what it eats is at its mouth`() {
         kinds.forEach { look ->
             val rest = PetSprites.rows(look, PetFrame.Rest)
-            // The ball on its head (columns 4 to 9, its bottom in row 1) lies on it or floats a row at most.
-            val top = rest.indexOfFirst { row -> row.substring(4, 10).any { it != '.' } }
-            assertTrue(top in 2..3, "$look: its head starts in row $top")
             // What it carries in its mouth and what lies by its side lean on its head or its tail, never in the sky.
             assertTrue(rest.subList(10, 14).any { row -> row[12] != '.' || row[13] != '.' }, "$look")
             // Eating, its mouth opens where the critter's does, its face as much lower as what comes to its mouth.
@@ -328,25 +326,33 @@ class PetSpritesTest {
             listOf(PetProp.DrumstickHeld, PetProp.BallHeld, PetProp.Toothbrush, PetProp.Froth, PetProp.Glass).forEach {
                 assertEquals(face, drop(it), "$look $it")
             }
-            // Carried along, the ball bobs with its head: the bunny up in a hop and down in a crouch, the slime down
-            // as it squishes and up as it stretches.
+            // Carried along, the ball bobs with its head: the bunny and the frog up in a hop and down in a crouch, the
+            // slime down as it squishes and up as it stretches.
             val bob =
                 when (look) {
-                    PetLook.Bunny -> -2 to 1
+                    PetLook.Bunny, PetLook.Frog -> -2 to 1
                     PetLook.Slime -> 1 to -1
                     else -> 0 to 0
                 }
             assertEquals(face + bob.first, drop(PetProp.BallHeld, PetFrame.Walk), "$look")
             assertEquals(face + bob.second, drop(PetProp.BallHeld, PetFrame.WalkStep), "$look")
-            // What lies on its head sits on the slime's lower top; the foam over its ears where they are.
-            val head = if (look == PetLook.Slime) 1 else 0
+            // What lies on its head sits on it, also where its top is lower; the foam over its ears where they are.
+            val head =
+                when (look) {
+                    PetLook.Owl -> 2
+                    PetLook.Slime, PetLook.BabyDragon, PetLook.Frog, PetLook.Penguin, PetLook.Hamster -> 1
+                    else -> 0
+                }
             listOf(PetProp.Ball, PetProp.BallFlat, PetProp.Brush).forEach {
                 assertEquals(head, drop(it, onHead = true), "$look $it")
             }
+            // The ball on its head (columns 4 to 9, its bottom in row 1 plus that) lies on it or floats a row at most.
+            val top = rest.indexOfFirst { row -> row.substring(4, 10).any { it != '.' } }
+            assertTrue(top - head in 2..3, "$look: its head starts in row $top")
             val foam =
                 when (look) {
                     PetLook.Bunny -> 2
-                    PetLook.Robot, PetLook.Slime -> 1
+                    PetLook.Robot, PetLook.Slime, PetLook.Penguin, PetLook.Crab -> 1
                     else -> 0
                 }
             listOf(PetProp.Foam, PetProp.FoamOther, PetProp.FoamLittle).forEach {
@@ -398,6 +404,138 @@ class PetSpritesTest {
         listOf(PetFrame.Take, PetFrame.Chew).forEach { assertEquals("ss", rows(PetLook.Robot, it)[3].substring(6, 8)) }
         listOf(PetFrame.Sleep, PetFrame.Tired).forEach { frame ->
             assertTrue(rows(PetLook.Robot, frame).subList(2, 5).none { 'z' in it.substring(0, 13) }, "$frame")
+        }
+    }
+
+    @Test
+    fun `the kinds that came later have their little quirks too (#325)`() {
+        fun rows(
+            look: PetLook,
+            frame: PetFrame,
+        ) = PetSprites.rows(look, frame)
+
+        fun changed(
+            look: PetLook,
+            a: PetFrame,
+            b: PetFrame,
+        ) = rows(look, a).indices.filter { rows(look, a)[it] != rows(look, b)[it] }
+
+        // The baby dragon flaps its wings as it walks, and puffs smoke as it stomps in a huff, not as it eats or drinks.
+        assertTrue(changed(PetLook.BabyDragon, PetFrame.Look, PetFrame.Walk).containsAll(listOf(8, 9, 10, 12, 13, 14)))
+        assertEquals(listOf(15), changed(PetLook.BabyDragon, PetFrame.Look, PetFrame.WalkStep))
+        assertTrue(rows(PetLook.BabyDragon, PetFrame.StompOther).subList(6, 9).any { 'z' in it.substring(13) })
+        listOf(PetFrame.Chew, PetFrame.ChewOther).forEach { frame ->
+            assertTrue(rows(PetLook.BabyDragon, frame).none { 'z' in it }, "$frame")
+        }
+        // The ghost has no feet: going along, only its hem wavers, both notches one way and then the other.
+        listOf(PetFrame.Walk, PetFrame.WalkStep).forEach { frame ->
+            assertEquals(listOf(14, 15), changed(PetLook.Ghost, PetFrame.Look, frame), "$frame")
+        }
+
+        fun notches(frame: PetFrame) = (2..13).filter { x -> rows(PetLook.Ghost, frame)[15][x] == '.' }
+        assertEquals(listOf(5, 8), notches(PetFrame.Rest))
+        assertEquals(listOf(4, 7), notches(PetFrame.Walk))
+        assertEquals(listOf(6, 9), notches(PetFrame.WalkStep))
+        // The frog hops like the bunny, and its throat puffs up with happy eyes.
+        val frog = rows(PetLook.Frog, PetFrame.Look)
+        assertEquals(frog.drop(2), rows(PetLook.Frog, PetFrame.Walk).take(PetSprites.SIZE - 2))
+        assertEquals(listOf(7, 8, 11, 12), changed(PetLook.Frog, PetFrame.Rest, PetFrame.Happy))
+        // The penguin waddles from one foot to the other, a flipper up on one side and then the other.
+        listOf(PetFrame.Walk, PetFrame.WalkStep).forEach { frame ->
+            assertEquals(listOf(11, 13, 15), changed(PetLook.Penguin, PetFrame.Look, frame), "$frame")
+        }
+        assertEquals('b', rows(PetLook.Penguin, PetFrame.Walk)[11][1])
+        assertEquals('b', rows(PetLook.Penguin, PetFrame.WalkStep)[11][12])
+        // The hamster's cheeks bulge as it snacks.
+        listOf(10, 11).forEach { y ->
+            assertEquals('.', rows(PetLook.Hamster, PetFrame.Rest)[y].first())
+            listOf(PetFrame.Chew, PetFrame.ChewOther, PetFrame.Munch).forEach { frame ->
+                assertEquals('o', rows(PetLook.Hamster, frame)[y].first(), "$frame")
+                assertEquals('o', rows(PetLook.Hamster, frame)[y][13], "$frame")
+            }
+        }
+        // The crab scuttles sideways, still facing on, its legs moving and its claws clicking.
+        val crab = rows(PetLook.Crab, PetFrame.Rest)
+        assertEquals(listOf(2, 3, 14, 15), changed(PetLook.Crab, PetFrame.Rest, PetFrame.Walk))
+        assertEquals(listOf(14, 15), changed(PetLook.Crab, PetFrame.Rest, PetFrame.WalkStep))
+        assertEquals(crab.subList(7, 9), rows(PetLook.Crab, PetFrame.Walk).subList(7, 9))
+        // The octopus's arms ripple as it goes.
+        listOf(PetFrame.Walk, PetFrame.WalkStep).forEach { frame ->
+            assertEquals(listOf(14, 15), changed(PetLook.Octopus, PetFrame.Look, frame), "$frame")
+        }
+    }
+
+    @Test
+    fun `every kind mirrors about the middle of its head, but for its tail and the like (#325)`() {
+        // The rows that may differ on its two sides: the tails, the bunny's bent ear, the robot's foot, the slime's
+        // shine and the ghost's wisp.
+        val free =
+            mapOf(
+                PetLook.Critter to (11..15).toSet(),
+                PetLook.Pup to (12..15).toSet(),
+                PetLook.Bunny to ((2..3) + (12..15)).toSet(),
+                PetLook.Robot to setOf(15),
+                PetLook.Slime to setOf(4, 5),
+                PetLook.BabyDragon to setOf(14, 15),
+                PetLook.Ghost to (12..15).toSet(),
+            )
+
+        fun shape(row: String) = row.substring(0, 14).replace('w', 'e').replace('s', 'b')
+        kinds.forEach { look ->
+            // At rest and with its ears down.
+            listOf(PetFrame.Rest, PetFrame.TiredBlink).forEach { frame ->
+                val rows = PetSprites.rows(look, frame)
+                (rows.indices - free[look].orEmpty()).forEach { y ->
+                    assertEquals(shape(rows[y]), shape(rows[y]).reversed(), "$look $frame: ${rows[y]}")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `every kind is all of a piece in every frame, not a pixel astray (#325)`() {
+        kinds.forEach { look ->
+            PetFrame.entries.forEach { frame ->
+                val rows = PetSprites.rows(look, frame)
+                val pixels =
+                    rows.indices
+                        .flatMap { y -> rows[y].indices.filter { x -> rows[y][x] !in ".z" }.map { x -> x to y } }
+                        .toSet()
+                // All that is not the sky, from any one pixel through its neighbors, the corners too.
+                val reached = mutableSetOf(pixels.first())
+                val next = ArrayDeque(reached)
+                while (next.isNotEmpty()) {
+                    val (x, y) = next.removeFirst()
+                    (-1..1).forEach { dx ->
+                        (-1..1).forEach { dy ->
+                            (x + dx to y + dy).takeIf { it in pixels && reached.add(it) }?.let(next::add)
+                        }
+                    }
+                }
+                assertEquals(emptySet(), pixels - reached, "$look $frame")
+            }
+        }
+    }
+
+    @Test
+    fun `every paw it tucks up shows, its outline and its eyes being the same colour (#325)`() {
+        // Stomping it tucks up one paw and then the other; the slime squishes instead.
+        fun shown(
+            look: PetLook,
+            frame: PetFrame,
+        ) = PetSprites.rows(look, frame).drop(9).map { it.replace('e', 'o') }
+        (kinds - PetLook.Slime).forEach { look ->
+            listOf(PetFrame.Stomp, PetFrame.StompOther).forEach { frame ->
+                assertTrue(shown(look, PetFrame.Angry) != shown(look, frame), "$look $frame")
+            }
+        }
+    }
+
+    @Test
+    fun `above its eyes every kind is free of the dark a frown or a look up draws there (#325)`() {
+        kinds.forEach { look ->
+            val row = PetSprites.rows(look, PetFrame.Rest)[6 + PetSprites.faceDrop(look)]
+            assertTrue('e' !in row.substring(3, 11), "$look: $row")
         }
     }
 

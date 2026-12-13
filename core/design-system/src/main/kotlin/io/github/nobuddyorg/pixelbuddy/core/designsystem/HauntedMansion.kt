@@ -17,10 +17,12 @@ import kotlin.math.sin
  * candle in one window; a bare, twisted tree beside it and a big one in front, a little graveyard of upright stones
  * behind a crooked iron fence with an open gate where the path comes down. On a dark night an unseen moon catches the
  * roofs' edges, the hill's rim, the stones and the fence. Calm, thin wisps of mist drift over the slope and the candle
- * flickers; lively, bats flit over the roofs at dusk and at night, now and then lightning lights up the mansion and the
- * hill and a little ghost drifts by trailing its wispy tail; by day now and then a few crows fly across far off,
- * behind the hill. The hills stand still. Our own drawing: the mansion, the ghost and all the rest are no game's or
- * film's.
+ * flickers, and at dusk and at night now and then another window lights up, its candle flickering, stays lit a while
+ * and goes dark, two at most at a time; still, only the candle's window is lit. Lively, the windows light up and go
+ * dark more often and now and then a dark figure passes across a lit one; bats flit over the roofs at dusk and at
+ * night, now and then lightning lights up the mansion and the hill and a little ghost drifts by trailing its wispy
+ * tail; by day now and then a few crows fly across far off, behind the hill. The hills stand still. Our own drawing:
+ * the mansion, the ghost and all the rest are no game's or film's.
  */
 internal class HauntedMansion(
     area: BackdropArea,
@@ -92,6 +94,7 @@ internal class HauntedMansion(
     private val bat = tones.scenery(0xFF121016)
     private val batEdge = moonlit(0xFF2A2630, 0xFF4C5272)
     private val crow = tones.scenery(0xFF141218, MIDDLE)
+    private val figure = tones.scenery(0xFF0C0A10)
 
     /** A lightning bolt: pale, cold and no brighter than text allows. */
     private val boltLight = tones.lamp(0xFFD8E0FF, 0xFFC8CCE4)
@@ -719,6 +722,127 @@ internal class HauntedMansion(
             out
         }
 
+    /** One of the mansion's other windows, by the box of its panes: where it is in the house, and how it looks lit. */
+    private class LitWindow(
+        val x: Int,
+        val y: Int,
+        /** Lit bright, and lower as its candle gutters. */
+        val looks: List<Picture>,
+        /** Lit, with a dark figure in it at each column from just left of it to just right of it. */
+        val passing: List<Picture>,
+    )
+
+    /**
+     * The panes ('p', 'g') of the mansion's windows, each window a group of them side by side or one over another;
+     * two such groups, one over the other with a bar between, are one window.
+     */
+    private fun windowBoxes(): List<List<Pair<Int, Int>>> {
+        val pane = { x: Int, y: Int -> houseRows.getOrNull(y)?.getOrNull(x).let { it == 'p' || it == 'g' } }
+        val seen = HashSet<Pair<Int, Int>>()
+        val boxes = mutableListOf<List<Pair<Int, Int>>>()
+        for (y in houseRows.indices) {
+            for (x in houseRows[y].indices) {
+                if (!pane(x, y) || (x to y) in seen) continue
+                val group = mutableListOf<Pair<Int, Int>>()
+                val open = ArrayDeque(listOf(x to y))
+                seen += x to y
+                while (open.isNotEmpty()) {
+                    val (px, py) = open.removeFirst()
+                    group += px to py
+                    listOf(px + 1 to py, px - 1 to py, px to py + 1, px to py - 1).forEach { next ->
+                        if (pane(next.first, next.second) && seen.add(next)) open += next
+                    }
+                }
+                val over =
+                    boxes.indexOfFirst { other ->
+                        other.minOf { it.first } == group.minOf { it.first } &&
+                            other.maxOf { it.first } == group.maxOf { it.first } &&
+                            other.maxOf { it.second } + 2 == group.minOf { it.second }
+                    }
+                if (over >= 0) boxes[over] = boxes[over] + group else boxes += group
+            }
+        }
+        return boxes
+    }
+
+    /**
+     * The other windows as they look lit, made once: candlelight, brighter low down where the candle stands, darker
+     * at the top; a lower look as it gutters; and a dark figure passing across. Not on a tiny mansion.
+     */
+    private val litWindows: List<LitWindow> =
+        if (tiny) {
+            emptyList()
+        } else {
+            windowBoxes().map { panes ->
+                val left = panes.minOf { it.first }
+                val top = panes.minOf { it.second }
+                val wide = panes.maxOf { it.first } - left + 1
+                val tall = panes.maxOf { it.second } - top + 1
+                val lit = { low: Int, figureAt: Int? ->
+                    Picture(wide, tall).also { out ->
+                        panes.forEach { (px, py) ->
+                            val x = px - left
+                            val y = py - top
+                            // A figure: its body the window's height, its head clear of the top row of a tall one.
+                            val dark = x == figureAt && (tall < 3 || y > 0)
+                            val rank = (if (y * 2 >= tall) 0 else 1) + low
+                            out[x, y] = if (dark) figure else flames[min(flames.size - 1, rank)]
+                        }
+                    }
+                }
+                LitWindow(
+                    houseX + left,
+                    houseY + top,
+                    listOf(lit(0, null), lit(1, null)),
+                    (-1..wide).map { lit(0, it) },
+                )
+            }
+        }
+
+    /** Every look of the other windows lit, as the moving parts place them. */
+    val windowLights: List<Picture> = litWindows.flatMap { it.looks }
+
+    /** Every look of a figure passing across a lit window. */
+    val figureLooks: List<Picture> = litWindows.flatMap { it.passing }
+
+    /** Where each of the other windows is: its top left in the scene. */
+    val otherWindows: List<Pair<Int, Int>> = litWindows.map { it.x to it.y }
+
+    /**
+     * At dusk and at night, while calm or lively, now and then one of the other windows lights up, its candle
+     * flickering, stays lit for a while and goes dark again; [LIGHTS] at most at a time, each in a window of its own.
+     * Lively they change more often, and now and then a dark figure passes across a lit window.
+     */
+    private fun MutableList<PlacedPicture>.windowLights(
+        step: Long,
+        lively: Boolean,
+    ) {
+        if (litWindows.isEmpty()) return
+        val period = if (lively) LIVELY_LIGHT_PERIOD else CALM_LIGHT_PERIOD
+        val taken = mutableListOf<Int>()
+        repeat(LIGHTS) { slot ->
+            val n = slot.toLong()
+            val at = step + period * slot / LIGHTS
+            val cycle = at / period
+            val t = at % period
+            val on = period * LIGHT_SHARE / PERCENT + hash((period / 4).toInt(), cycle, n, 1)
+            if (t >= on) return@repeat
+            val index = hash(litWindows.size, cycle, n, 2)
+            if (index in taken) return@repeat
+            taken += index
+            val window = litWindows[index]
+            val passing = lively && hash(PERCENT, cycle, n, 3) < FIGURE_SHARE
+            val walked = ((t - on / 3) / FIGURE_STEPS).toInt()
+            val look =
+                if (passing && t >= on / 3 && walked in window.passing.indices) {
+                    window.passing[walked]
+                } else {
+                    window.looks[if (flicker(step + slot * LIGHT_PHASE) >= 2) 1 else 0]
+                }
+            add(PlacedPicture(look, window.x, window.y, HILL))
+        }
+    }
+
     /** How low the candle burns at [step]: mostly bright, now and then guttering, never jumping more than a look. */
     private fun flicker(step: Long): Int {
         val t = step / FLICKER_SLOW
@@ -828,6 +952,7 @@ internal class HauntedMansion(
             if (lively && tones.night) lightning(step)
             val look = if (calm && tones.night) flicker(step) else 0
             add(PlacedPicture(windowLooks[look], houseX + house.windowX, houseY + house.windowY, HILL))
+            if (calm && tones.night) windowLights(step, lively)
             if (lively && tones.night && !tiny) ghost(step)
             wisps.forEach { wisp ->
                 val span = width + wisp.picture.width
@@ -1073,6 +1198,20 @@ internal class HauntedMansion(
         const val FAR_TREE_JITTER = 5
 
         const val LOOKS = 4
+
+        /**
+         * The other windows: how many lit at most, how long a light's round is calm and lively, how much of it it is
+         * lit at least, in percent; the candles' phases apart; in what share of the rounds a figure passes, in percent,
+         * a column every this many steps.
+         */
+        const val LIGHTS = 2
+        const val CALM_LIGHT_PERIOD = 720L
+        const val LIVELY_LIGHT_PERIOD = 280L
+        const val LIGHT_SHARE = 45
+        const val LIGHT_PHASE = 53
+        const val FIGURE_SHARE = 50
+        const val FIGURE_STEPS = 6
+        const val PERCENT = 100
         const val FLICKER_SLOW = 2.0
         val FLICKER_WAVES = listOf(0.9 to 0.45, 0.37 to 0.8, 0.13 to 0.6)
         val FLICKER_LEVELS = listOf(0.35, 0.95, 1.45)

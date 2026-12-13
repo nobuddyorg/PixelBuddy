@@ -20,11 +20,14 @@ import kotlin.math.sqrt
  * The forest (#308), as the first level of a jump-and-run has it, with an elven air: far off a hazy line of round
  * treetops with a deeper wood below it, then a row of tall firs, then big round-crowned trees, and in front old trunks
  * with flaring roots and furrowed bark under a canopy that hangs vines; on the mossy ground mushrooms, ferns, a mossy
- * stone and an old stone arch with a lantern hanging in it and a rune on its keystone. On a dark night a big moon
- * stands behind the trees and catches their edges; by day the sun's rays slant down through the far wood and the firs.
- * Calm, fireflies drift and glow at dusk and at night, the moon's halo breathes and by day motes of dust float down
- * the rays; lively, leaves come loose from the canopy and tumble down. The trees stand still, so the sun's rays
- * keep their place on them and the big trees' crowns never cross the moon.
+ * stone and an old stone arch with a lantern hanging in it and a rune on its keystone; in a little sunlit clearing in
+ * the middle of the floor a plain sword stands in a mossy stone. At dusk a big moon rises behind the trees, as the
+ * sky has none of its own then; on a dark night the sky's moon, high up, catches the trees' edges; by day the sun's
+ * rays slant down through the far wood and the firs. Calm, fireflies drift
+ * and glow at dusk and at night, the moon's halo breathes and by day motes of dust float down the rays; lively, leaves
+ * come loose from the canopy and tumble down, and very rarely a small adventurer in a hooded cloak walks in, pulls the
+ * sword out of its stone, holds it up high with a glint on its blade, puts it back and walks off. The trees stand
+ * still, so the sun's rays keep their place on them and the big trees' crowns never cross the moon.
  * Our own drawing: no game's or film's forest, characters or art.
  */
 internal class Forest(
@@ -744,6 +747,84 @@ internal class Forest(
     private val archHalf = if (small) SMALL_ARCH_HALF else ARCH_HALF
     private val archTall = min(if (small) SMALL_ARCH_TALL else ARCH_TALL, floor - row(ARCH_ROOM))
 
+    // ---- The sword in the stone ----
+
+    /** The sword's stone stands in a little clearing roughly in the middle of the floor; not on the smallest screens. */
+    private val hasSword = !tiny
+    private val swordX = across(if (small) SMALL_SWORD_AT else SWORD_AT)
+
+    /** Only where there is room for him to come out from behind the trunk on the left does the adventurer come. */
+    private val hasAdventurer = hasSword && !small && nearTrunks.isNotEmpty()
+
+    private val steel = scenery(0xFF8E8E88)
+    private val steelLit = scenery(0xFFB8B8B0)
+    private val steelShade = scenery(0xFF5E5E58)
+    private val leather = scenery(0xFF5E3A22)
+    private val leatherLit = scenery(0xFF8A5832)
+    private val glint = SkySprites.textSafe(Color(GLINT)).toArgb()
+    private val cloak = scenery(0xFF6E5236)
+    private val cloakShade = scenery(0xFF4A3624)
+    private val skin = scenery(0xFFC89A74)
+    private val skinShade = scenery(0xFF946A50)
+    private val boot = scenery(0xFF2C2018)
+
+    private val swordColors =
+        mapOf(
+            'o' to outline,
+            'L' to steelLit,
+            'P' to steel,
+            'S' to steelShade,
+            'g' to leather,
+            'G' to leatherLit,
+        )
+
+    /** A plain knight's sword, its point down: a round pommel, a leather grip, a straight cross guard, the blade. */
+    val sword: Picture = picture(swordColors, *SWORD.toTypedArray())
+
+    /** The sword held up, its point up. */
+    val swordRaised: Picture = picture(swordColors, *SWORD.reversed().toTypedArray())
+
+    private val swordStone =
+        picture(
+            mapOf('o' to outline, 'L' to stoneLit, 's' to stone, 'S' to stoneShade, 'm' to moss, 'M' to mossLit),
+            *SWORD_STONE.toTypedArray(),
+        )
+
+    private val stoneTop = floor - swordStone.height + 2
+
+    /** Where the sword stands in its stone: its left column and top row. */
+    private val swordY = stoneTop - SWORD_SHOWS
+    private val swordLeft = swordX - sword.width / 2
+
+    private val adventurerColors =
+        mapOf('o' to outline, 'c' to cloak, 'C' to cloakShade, 'f' to skin, 'F' to skinShade, 'b' to boot)
+
+    /**
+     * A small adventurer in a brown hooded cloak: walking right in two looks, standing to face us, gripping, lifting
+     * and holding up over his head with both arms; then walking left.
+     */
+    val adventurerLooks: List<Picture> =
+        listOf(WALK_STRIDE, WALK_TOGETHER, FACING, GRIPPING, RAISING.drop(3), RAISING)
+            .map { picture(adventurerColors, *it.toTypedArray()) }
+            .let { looks -> looks + looks.take(2).map { it.mirrored() } }
+    private val walking = adventurerLooks.take(2)
+    private val walkingBack = adventurerLooks.takeLast(2)
+    private val hands = picture(mapOf('f' to skin), "fff")
+
+    /** The glint on the raised blade: a spark, then a little star. */
+    val glints: List<Picture> =
+        SWORD_GLINTS.map { picture(mapOf('x' to glint), *it.toTypedArray()) }
+
+    /** The sunlit clearing round the stone: brighter moss, in the sun by day and under the moon on a dark night. */
+    private val clearingLit = if (tones.dark) moonlit(0xFF5E9040, 0xFF56688E) else sunlit(mossLit, CLEARING_SUN)
+    private val clearing = if (tones.dark) mossLit else sunlit(moss, CLEARING_SUN * 2 / 3)
+
+    /** The adventurer's way from behind the trunk on the left to the stone, and the steps his visit takes. */
+    private val adventurerFrom = (nearTrunks.firstOrNull()?.first ?: 0) - WALK_STRIDE[0].length / 2
+    private val adventurerTo = swordX - WALK_STRIDE[0].length / 2
+    private val walkSteps = (max(0, adventurerTo - adventurerFrom) + PACE - 1) / PACE
+    private val visitSteps = 2L * (walkSteps + TURN_STEPS + GRIP_STEPS + PULL_ROWS) + HOLD_STEPS
+
     /**
      * The front: the mossy ground down to the bottom, the old trunks and their canopy hanging vines, the arch with
      * its lantern, mushrooms, ferns and a mossy stone.
@@ -773,6 +854,7 @@ internal class Forest(
         out.draw(leaves, 0, 0)
         vines(out)
         ferns(out)
+        if (hasSword) out.draw(swordStone, swordX - swordStone.width / 2, stoneTop)
         if (!small) {
             val (lx, thick) = nearTrunks[0]
             out.draw(mushrooms, lx + thick / 2 + 2, floor - mushrooms.height + 2)
@@ -797,6 +879,12 @@ internal class Forest(
             if (!tiny && hash(TUFTS, x.toLong()) == 0) {
                 out[x, floor - 1] = mossLit
                 if (hash(2, x.toLong(), 1) == 0) out[x, floor - 2] = moss
+            }
+            val dx = abs(x - swordX)
+            if (hasSword && dx <= CLEARING) {
+                out[x, floor] = clearingLit ?: mossLit
+                if (dx <= CLEARING - 2) out[x, floor + 1] = clearing ?: moss
+                if (dx <= CLEARING / 2) out[x, floor + 2] = clearing ?: moss
             }
         }
     }
@@ -980,11 +1068,12 @@ internal class Forest(
     // ---- What moves ----
 
     /**
-     * On a dark night the moon in [HALOS] looks, its halo from faintest to brightest: a pale disc with a few darker
-     * seas and its lower right a little darker, in two rings of glow over the sky. None at dusk or by day.
+     * At dusk the moon in [HALOS] looks, its halo from faintest to brightest: a pale disc with a few darker seas and
+     * its lower right a little darker, in two rings of glow over the sky. None by day, and none on a dark night, when
+     * the moving sky draws the real moon in its phase at the top of the screen: never two moons.
      */
     val moonLooks: List<Picture> =
-        if (!tones.dark) {
+        if (tones.dark || !tones.warm) {
             emptyList()
         } else {
             val at = moonY.toFloat() / height
@@ -1074,6 +1163,7 @@ internal class Forest(
                 add(PlacedPicture(sunbeams, 0, rayTop, MID_LAYER))
             }
             if (calm) motes(step)
+            if (hasSword) sword(step, lively && hasAdventurer)
             if (lively && !tiny) leaves(step)
             if (calm && tones.night) fireflies(step)
         }
@@ -1105,6 +1195,81 @@ internal class Forest(
                         else -> 1
                     }
                 add(PlacedPicture(moteLooks[look], x, y, MID_LAYER))
+            }
+        }
+    }
+
+    /**
+     * The sword in its stone; very rarely, lively, an adventurer walks out from behind the trunk on the left, grips it,
+     * pulls it out, holds it up high, point up, its blade glinting, puts it back and walks away behind the trunk again.
+     * He and the sword are behind the stone, which hides the blade's lower part and his feet.
+     */
+    private fun MutableList<PlacedPicture>.sword(
+        step: Long,
+        visits: Boolean,
+    ) {
+        val cycle = step / ADVENTURER_PERIOD
+        val t = step % ADVENTURER_PERIOD - hash((ADVENTURER_PERIOD - visitSteps).toInt(), cycle, 7)
+        if (!visits || t !in 0 until visitSteps) {
+            add(PlacedPicture(sword, swordLeft, swordY, NEAR_MID_LAYER))
+            return
+        }
+        // The way back is the way there, backwards: he walks off the way he came.
+        val leaving = t >= visitSteps / 2
+        val u = (if (leaving) visitSteps - 1 - t else t).toInt()
+        val standing = { look: Picture ->
+            PlacedPicture(look, swordX - look.width / 2, floor - look.height + 1, NEAR_MID_LAYER)
+        }
+        val gripRow = swordY + SWORD_GRIP
+        val handsAt = { row: Int -> PlacedPicture(hands, swordX - hands.width / 2, row, NEAR_MID_LAYER) }
+        if (u < walkSteps) {
+            val look = (if (leaving) walkingBack else walking)[u % 2]
+            val x = min(adventurerTo, adventurerFrom + u * PACE)
+            add(PlacedPicture(look, x, floor - look.height + 1, NEAR_MID_LAYER))
+            add(PlacedPicture(sword, swordLeft, swordY, NEAR_MID_LAYER))
+            return
+        }
+        val p = u - walkSteps
+        when {
+            p < TURN_STEPS -> {
+                add(standing(adventurerLooks[FACING_LOOK]))
+                add(PlacedPicture(sword, swordLeft, swordY, NEAR_MID_LAYER))
+            }
+
+            p < TURN_STEPS + GRIP_STEPS + PULL_ROWS -> {
+                // Out of the stone a row a step: his arms go up with it.
+                val k = max(0, p - TURN_STEPS - GRIP_STEPS + 1)
+                val look =
+                    when {
+                        k <= PULL_ROWS / 4 -> GRIPPING_LOOK
+                        k < PULL_ROWS -> LIFTING_LOOK
+                        else -> RAISING_LOOK
+                    }
+                add(standing(adventurerLooks[look]))
+                add(PlacedPicture(sword, swordLeft, swordY - k, NEAR_MID_LAYER))
+                add(handsAt(gripRow - k))
+            }
+
+            else -> {
+                // Held up high, point up, a glint running up the blade now and then.
+                val held = gripRow - PULL_ROWS
+                val raisedY = held - (SWORD.size - 1 - SWORD_GRIP)
+                add(standing(adventurerLooks[RAISING_LOOK]))
+                add(PlacedPicture(swordRaised, swordLeft, raisedY, NEAR_MID_LAYER))
+                add(handsAt(held))
+                val h = t - (visitSteps / 2 - HOLD_STEPS / 2)
+                val glint = (h / GLINT_STEPS % (glints.size + 1)).toInt() - 1
+                if (glint >= 0) {
+                    val look = glints[glint]
+                    add(
+                        PlacedPicture(
+                            look,
+                            swordX - look.width / 2,
+                            raisedY + GLINT_DOWN - look.height / 2,
+                            NEAR_MID_LAYER,
+                        ),
+                    )
+                }
             }
         }
     }
@@ -1341,7 +1506,7 @@ internal class Forest(
         const val MOON_RADIUS = 11
         const val HALO = 3
         const val MOON_AT = 0.5f
-        const val MOON = 0xFFF6F0DCL
+        const val MOON = 0xFFFFC488L
 
         /** A horizon this bright (the "Night" gradient's) lights the edges with all of the moon's light. */
         const val MOONLIT_HORIZON = 0.1f
@@ -1387,6 +1552,122 @@ internal class Forest(
         const val WANDER_X = 0.7
         const val WANDER_Y = 1.3
         const val FIREFLY_REACH = 3.0
+
+        /** The sword in the stone: where across the scene, its rows over the stone, its grip's row, the clearing. */
+        const val SWORD_AT = 0.45f
+        const val SMALL_SWORD_AT = 0.4f
+        const val SWORD_SHOWS = 7
+        const val SWORD_GRIP = 3
+        const val CLEARING = 9
+        const val CLEARING_SUN = 0.5f
+        const val GLINT = 0xFFFFF4C8L
+
+        /**
+         * The adventurer: once in so many steps, at a time of his own; pixels a step as he walks; steps to turn and
+         * grip; rows he pulls the sword up, a row a step; steps he holds it up, a glint every so many; where the glint is.
+         */
+        const val ADVENTURER_PERIOD = 2_400L
+        const val PACE = 2
+        const val TURN_STEPS = 4
+        const val GRIP_STEPS = 3
+        const val PULL_ROWS = 9
+        const val HOLD_STEPS = 24L
+        const val GLINT_STEPS = 4L
+        const val GLINT_DOWN = 3
+        const val FACING_LOOK = 2
+        const val GRIPPING_LOOK = 3
+        const val LIFTING_LOOK = 4
+        const val RAISING_LOOK = 5
+
+        /** A plain knight's sword, point down: round pommel, leather grip, straight cross guard, the blade. */
+        val SWORD =
+            listOf(
+                "...ooo...",
+                "..oLPSo..",
+                "...ogo...",
+                "...oGo...",
+                ".ooogooo.",
+                "oLPPPPPSo",
+                ".oooLooo.",
+                "...oLo...",
+                "...oLo...",
+                "...oLo...",
+                "...oLo...",
+                "...oLo...",
+                "....o....",
+            )
+
+        /** The mossy stone the sword stands in. */
+        val SWORD_STONE =
+            listOf(
+                "....mMMMm....",
+                "..oMmmmmMso..",
+                ".oLssmssmsSo.",
+                "oLsssssssSSSo",
+                "ooooooooooooo",
+            )
+
+        /** The adventurer, walking right: striding, then his feet together. */
+        val WALK_STRIDE =
+            listOf(
+                "..ooo..",
+                ".occco.",
+                "occccco",
+                "occcffo",
+                "occcfFo",
+                ".occcco",
+                "occccCo",
+                "occccCo",
+                "occcfCo",
+                "occccCo",
+                ".occcCo",
+                ".ob.bo.",
+                ".oo.oo.",
+            )
+        val WALK_TOGETHER = WALK_STRIDE.take(8) + listOf("occccCo", "occccCo", ".occcCo", "..obo..", "..ooo..")
+
+        /** The adventurer facing us: his hands at his sides, or up at the grip in front of him. */
+        val FACING =
+            listOf(
+                "...ooo...",
+                "..occco..",
+                ".occccco.",
+                ".ocfffco.",
+                ".ocfFfco.",
+                "..ocCco..",
+                ".occcCCo.",
+                "occccCCCo",
+                "ofcccCCfo",
+                "occccCCCo",
+                ".occcCCo.",
+                "..ob.bo..",
+                "..oo.oo..",
+            )
+        val GRIPPING = FACING.mapIndexed { i, row -> if (i == 8) "occccCCCo" else row }
+
+        /** The adventurer with both arms up over his head; without its top rows, lifting them. */
+        val RAISING =
+            listOf(
+                "...oc.co...",
+                "...oc.co...",
+                "..oc...co..",
+                ".oc.ooo.co.",
+                ".ococccoco.",
+                "ococccccoco",
+                "ococfffcoco",
+                "ococfFfcoco",
+                "..occCcco..",
+                "..occcCCo..",
+                ".occccCCCo.",
+                ".occccCCCo.",
+                ".occccCCCo.",
+                "..occcCCo..",
+                "...ob.bo...",
+                "...oo.oo...",
+            )
+
+        /** The glint on the raised blade: a spark, then a little star. */
+        val SWORD_GLINTS = listOf(listOf("x"), listOf(".x.", "xxx", ".x."))
 
         /** The layers: the far wood, the firs, the big trees, the front. */
         const val FAR_LAYER = 0
