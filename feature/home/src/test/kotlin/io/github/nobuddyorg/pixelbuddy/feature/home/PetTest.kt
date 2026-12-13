@@ -9,10 +9,12 @@ import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -775,13 +777,7 @@ class PetTest {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.background(PixelBuddyColors.Orange).padding(16.dp),
             ) {
-                PetKind.entries.forEach { kind ->
-                    LivePixelPet(
-                        PetSettings(enabled = true, skin = PetSkin.Mint, kind = kind, name = kind.name),
-                        remember { mutableStateOf(LocalDateTime.of(2026, 11, 30, 12, 0).atZone(ZoneOffset.UTC)) },
-                        world = null,
-                    )
-                }
+                PetKind.entries.take(5).forEach { kind -> HomeKind(kind) }
             }
         }
         compose.mainClock.advanceTimeByFrame()
@@ -789,6 +785,36 @@ class PetTest {
         compose.onNodeWithContentDescription("Bunny, your pixel pet").assertExists()
         compose.onRoot().captureRoboImage("HomePet_kinds.png")
     }
+
+    @Test
+    fun `screenshot the eight kinds that came later on home (#325)`() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.background(PixelBuddyColors.Orange).padding(16.dp),
+            ) {
+                PetKind.entries.drop(5).chunked(4).forEach { kinds ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        kinds.forEach { kind -> HomeKind(kind) }
+                    }
+                }
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+
+        compose.onNodeWithContentDescription("Octopus, your pixel pet").assertExists()
+        compose.onRoot().captureRoboImage("HomePet_kinds_more.png")
+    }
+
+    /** A mint pet of [kind] on home, named after it, at noon. */
+    @Composable
+    private fun HomeKind(kind: PetKind) =
+        LivePixelPet(
+            PetSettings(enabled = true, skin = PetSkin.Mint, kind = kind, name = kind.name),
+            remember { mutableStateOf(LocalDateTime.of(2026, 11, 30, 12, 0).atZone(ZoneOffset.UTC)) },
+            world = null,
+        )
 
     // Shaken, it gets angry
 

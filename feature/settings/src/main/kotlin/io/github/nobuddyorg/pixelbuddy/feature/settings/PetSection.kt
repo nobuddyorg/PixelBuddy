@@ -249,6 +249,14 @@ private val PetKind.label: Int
             PetKind.Bunny -> R.string.pet_kind_bunny
             PetKind.Robot -> R.string.pet_kind_robot
             PetKind.Slime -> R.string.pet_kind_slime
+            PetKind.BabyDragon -> R.string.pet_kind_baby_dragon
+            PetKind.Ghost -> R.string.pet_kind_ghost
+            PetKind.Owl -> R.string.pet_kind_owl
+            PetKind.Frog -> R.string.pet_kind_frog
+            PetKind.Penguin -> R.string.pet_kind_penguin
+            PetKind.Hamster -> R.string.pet_kind_hamster
+            PetKind.Crab -> R.string.pet_kind_crab
+            PetKind.Octopus -> R.string.pet_kind_octopus
         }
 
 /** How [this] kind is drawn (#323): the design system's look of the same name. */
