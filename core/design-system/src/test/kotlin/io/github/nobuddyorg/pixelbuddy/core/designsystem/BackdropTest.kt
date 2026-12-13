@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.toArgb
 import org.junit.Test
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -35,6 +36,9 @@ class BackdropTest {
 
     /** The steps of a few minutes of a world, at the moving sky's eight steps a second. */
     private val minutes = 0L until 3_000L
+
+    /** The steps of a quarter of an hour, long enough for a rare surprise to come a few times. */
+    private val surprises = 0L until 7_200L
 
     @Test
     fun `every colour of every world is dark enough for home's text, under any sky`() {
@@ -105,6 +109,7 @@ class BackdropTest {
                 BackdropWorld.PirateIsland to listOf(PIRATE_CLOUDS),
                 BackdropWorld.TentacleCartoon to listOf(TENTACLE_CLOUDS),
                 BackdropWorld.Space to listOf(SPACE_STARS),
+                BackdropWorld.MushroomLand to listOf(MUSHROOM_CLOUDS),
             )
         worlds.forEach { world ->
             val art = art(world)
@@ -4434,6 +4439,414 @@ class BackdropTest {
         }
     }
 
+    private fun mushroom(
+        sky: List<Color> = PixelBuddyColors.Sky,
+        area: BackdropArea = phone,
+        dithering: Boolean = true,
+    ) = art(BackdropWorld.MushroomLand, sky, area, dithering) as MushroomLand
+
+    /** Mushroom land's flowers in [frame], left to right. */
+    private fun MushroomLand.flowers(frame: BackdropFrame) =
+        frame.pictures.filter { placed -> flowerLooks.any { placed.picture in it } }.sortedBy { it.x }
+
+    private fun MushroomLand.smoke(frame: BackdropFrame) = frame.pictures.filter { it.picture in smokeLooks }
+
+    private fun MushroomLand.sparkle(frame: BackdropFrame) = frame.pictures.firstOrNull { it.picture in sparkleLooks }
+
+    private fun MushroomLand.coin(frame: BackdropFrame) = frame.pictures.firstOrNull { it.picture in coinLooks }
+
+    private fun MushroomLand.critter(frame: BackdropFrame) = frame.pictures.firstOrNull { it.picture in critterLooks }
+
+    private fun MushroomLand.hero(frame: BackdropFrame) = frame.pictures.firstOrNull { it.picture in heroLooks }
+
+    private fun MushroomLand.door(frame: BackdropFrame) = frame.pictures.firstOrNull { it.picture === openDoor }
+
+    private fun MushroomLand.birds(frame: BackdropFrame) = frame.pictures.filter { it.picture in birdLooks }
+
+    private fun MushroomLand.fireflies(frame: BackdropFrame) = frame.pictures.filter { it.picture in fireflyLooks }
+
+    private fun MushroomLand.block(frame: BackdropFrame) = frame.pictures.single { it.picture === goldBlock }
+
+    /** [argb] darkened for an outline, as mushroom land does it. */
+    private fun inked(argb: Int): Int =
+        (0xFF shl 24) or ((red(argb) * MUSHROOM_INK).toInt() shl 16) or ((green(argb) * MUSHROOM_INK).toInt() shl 8) or
+            (blue(argb) * MUSHROOM_INK).toInt()
+
+    @Test
+    fun `mushroom land's sprites are outlined all round in darker shades of their own colours`() {
+        skies.forEach { sky ->
+            val art = mushroom(sky)
+            val sprites =
+                listOf(art.cottage, art.goldBlock) + art.toadstools.map { it.second } + art.coinLooks +
+                    art.critterLooks + art.heroLooks + art.flowerLooks.flatten()
+            sprites.forEach { sprite ->
+                val colours = sprite.colors
+                var edges = 0
+                for (y in 0 until sprite.height) {
+                    for (x in 0 until sprite.width) {
+                        val argb = sprite[x, y]
+                        val edge =
+                            sprite[x - 1, y] == 0 || sprite[x + 1, y] == 0 || sprite[x, y - 1] == 0 ||
+                                sprite[x, y + 1] == 0
+                        if (argb == 0 || !edge) continue
+                        edges++
+                        val hex = Integer.toHexString(argb)
+                        assertTrue(colours.any { it != argb && inked(it) == argb }, "$sky: $hex")
+                    }
+                }
+                assertTrue(edges > 0)
+            }
+        }
+    }
+
+    @Test
+    fun `mushroom land's toadstools stand in different heights and colours, its sprites small`() {
+        val art = mushroom(DaySky)
+        val toadstools = art.toadstools.map { it.second }
+        assertTrue(toadstools.size >= MIN_TOADSTOOLS, "${toadstools.size}")
+        assertTrue(toadstools.map { it.height }.toSet().size == toadstools.size, "${toadstools.map { it.height }}")
+        // The tallest is a giant, taller than the cottage, the shortest a little one.
+        assertTrue(toadstools.maxOf { it.height } > art.cottage.height)
+        assertTrue(toadstools.minOf { it.height } < art.cottage.height / 2)
+        // Each cap's own hue: its commonest colour in its top rows.
+        val hues =
+            toadstools.map { toadstool ->
+                val rows = 0 until toadstool.height / 4 + 2
+                val cap = rows.flatMap { y -> (0 until toadstool.width).map { toadstool[it, y] } }
+                val argb =
+                    cap
+                        .filter { it != 0 }
+                        .groupingBy { it }
+                        .eachCount()
+                        .maxBy { it.value }
+                        .key
+                val hsb = java.awt.Color.RGBtoHSB(red(argb), green(argb), blue(argb), null)
+                (hsb[0] * HUES).roundToInt() % HUES
+            }
+        assertTrue(hues.toSet().size >= MIN_CAP_HUES, "$hues")
+        // Small sprites, each set of looks the same size.
+        listOf(art.critterLooks, art.heroLooks, art.flowerLooks.flatten(), art.birdLooks).forEach { looks ->
+            assertTrue(looks.all { it.width <= MAX_SPRITE && it.height <= MAX_SPRITE })
+        }
+        assertEquals(
+            1,
+            art.heroLooks
+                .map { it.width to it.height }
+                .toSet()
+                .size,
+        )
+        art.flowerLooks.forEach { looks -> assertEquals(1, looks.map { it.width to it.height }.toSet().size) }
+        // The coin spins: face on, turning and edge on, narrower each time, as tall.
+        assertEquals(art.coinLooks.map { it.width }.sortedDescending(), art.coinLooks.map { it.width })
+        assertEquals(
+            1,
+            art.coinLooks
+                .map { it.height }
+                .toSet()
+                .size,
+        )
+        assertTrue(
+            art.coinLooks
+                .map { it.width }
+                .toSet()
+                .size == art.coinLooks.size,
+        )
+        // The critter and the hero look both ways: their looks going one way are those going the other, mirrored.
+        listOf(art.critterLooks, art.heroLooks).forEach { looks ->
+            val half = looks.size / 2
+            (0 until half).forEach { i -> assertContentEquals(looks[i].mirrored().pixels, looks[half + i].pixels) }
+        }
+    }
+
+    @Test
+    fun `still, mushroom land holds one moment, the flowers upright and none of its extras`() {
+        listOf(DaySky, NightSky, PixelBuddyColors.Sky).forEach { sky ->
+            val art = mushroom(sky)
+            val first = art.frame(0, BackdropMotion.Still)
+            assertTrue(art.flowers(first).size >= 2, "$sky")
+            assertTrue(art.smoke(first).isNotEmpty(), "$sky: the chimney smokes in the still picture too")
+            minutes.step(SKY_EVERY).forEach { step ->
+                val frame = art.frame(step, BackdropMotion.Still)
+                assertTrue(art.flowers(frame).all { placed -> art.flowerLooks.any { it[0] === placed.picture } })
+                assertEquals(art.goldAt.first - 1 to art.goldAt.second - 1, art.block(frame).let { it.x to it.y })
+                assertTrue(art.sparkle(frame) == null && art.coin(frame) == null && art.critter(frame) == null, "$sky")
+                assertTrue(art.birds(frame).isEmpty() && art.fireflies(frame).isEmpty(), "$sky")
+                assertTrue(art.hero(frame) == null && art.door(frame) == null, "$sky")
+            }
+        }
+    }
+
+    @Test
+    fun `calm, mushroom land's flowers sway, the chimney smokes and the golden block glints now and then`() {
+        listOf(DaySky, NightSky, PixelBuddyColors.Sky).forEach { sky ->
+            val art = mushroom(sky)
+            val frames = minutes.map { art.frame(it, BackdropMotion.Calm) }
+            // Each flower sways where it stands, through all its looks.
+            val flowers = frames.map { art.flowers(it) }
+            assertEquals(1, flowers.map { list -> list.map { it.x to it.y } }.toSet().size, "$sky")
+            flowers.first().indices.forEach { i ->
+                assertEquals(3, flowers.map { it[i].picture }.toSet().size, "$sky: flower $i")
+            }
+            // The smoke rises: its puffs go up a row at a time, growing, and drift downwind.
+            val puffs = frames.map { art.smoke(it) }
+            assertTrue(puffs.all { it.size == puffs[0].size } && puffs[0].isNotEmpty(), "$sky")
+            assertTrue(
+                puffs
+                    .flatten()
+                    .map { it.y }
+                    .toSet()
+                    .size > MIN_SMOKE_ROWS,
+                "$sky",
+            )
+            assertTrue(
+                puffs
+                    .flatten()
+                    .map { it.picture }
+                    .toSet()
+                    .size >= 3,
+                "$sky",
+            )
+            // A sparkle now and then, on the block's top corners.
+            val sparkles = frames.mapNotNull { art.sparkle(it) }
+            assertTrue(sparkles.size in minutes.count() / 20..minutes.count() / 2, "$sky: ${sparkles.size}")
+            assertEquals(art.sparkleLooks.toSet(), sparkles.map { it.picture }.toSet())
+            sparkles.forEach { assertTrue(abs(it.y + it.picture.height / 2 - art.goldAt.second) <= 1, "$sky") }
+            // None of the lively extras.
+            assertTrue(frames.all { art.coin(it) == null && art.critter(it) == null && art.birds(it).isEmpty() })
+            assertTrue(frames.all { art.hero(it) == null && art.door(it) == null })
+        }
+    }
+
+    @Test
+    fun `from dusk fireflies wander and blink over mushroom land's grass while calm, never by day`() {
+        listOf(NightSky, PixelBuddyColors.Sky).forEach { sky ->
+            val art = mushroom(sky)
+            val seen = minutes.map { art.fireflies(art.frame(it, BackdropMotion.Calm)) }
+            assertTrue(seen.count { it.isNotEmpty() } > minutes.count() / 2, "$sky")
+            assertTrue(
+                seen
+                    .flatten()
+                    .map { it.x to it.y }
+                    .toSet()
+                    .size > MIN_FIREFLY_SPOTS,
+                "$sky: they wander",
+            )
+            assertEquals(art.fireflyLooks.toSet(), seen.flatten().map { it.picture }.toSet(), "$sky: they blink")
+            seen.flatten().forEach { assertTrue(it.y > art.top && it.y + it.picture.height <= art.ground, "$sky") }
+        }
+        val day = mushroom(DaySky)
+        BackdropMotion.entries.forEach { motion ->
+            assertTrue(minutes.all { day.fireflies(day.frame(it, motion)).isEmpty() }, "$motion")
+        }
+    }
+
+    @Test
+    fun `lively, now and then a coin pops out of mushroom land's golden block and falls back in, only while lively`() {
+        listOf(phone, BackdropArea(SMALL_WIDTH, SMALL_HEIGHT)).forEach { area ->
+            val art = mushroom(DaySky, area)
+            val rest = art.goldAt.second - 1
+            listOf(BackdropMotion.Still, BackdropMotion.Calm).forEach { motion ->
+                assertTrue(
+                    surprises.step(SKY_EVERY).all {
+                        art.coin(art.frame(it, motion)) == null && art.block(art.frame(it, motion)).y == rest
+                    },
+                )
+            }
+            val frames = surprises.map { art.frame(it, BackdropMotion.Lively) }
+            val coins = frames.map { art.coin(it) }
+            assertTrue(coins.count { it != null } in surprises.count() / 400..surprises.count() / 20, "$area")
+            // Each time it comes out of the block, rises well over it, and goes back in; behind the block, which bumps.
+            var flights = 0
+            coins.indices.forEach { i ->
+                val coin = coins[i] ?: return@forEach
+                val pictures = frames[i].pictures
+                assertTrue(pictures.indexOf(coin) < pictures.indexOf(art.block(frames[i])), "behind the block")
+                if (i == 0 || coins[i - 1] == null) {
+                    flights++
+                    assertTrue(coin.y + coin.picture.height > art.goldAt.second, "out of the block")
+                    assertTrue(art.block(frames[i]).y < rest, "the block bumps")
+                    val flight = coins.drop(i).takeWhile { it != null }.filterNotNull()
+                    assertTrue(flight.minOf { it.y } + flight[0].picture.height < art.goldAt.second - MIN_COIN_RISE)
+                    assertTrue(flight.last().y + flight.last().picture.height > art.goldAt.second, "back in")
+                    assertEquals(art.coinLooks.toSet(), flight.map { it.picture }.toSet(), "it spins")
+                }
+            }
+            assertTrue(flights >= 2, "$area: $flights")
+            assertTrue(frames.any { art.block(it).y == rest })
+        }
+    }
+
+    @Test
+    fun `lively, the surprise - mushroom land's hero walks out, bumps the golden block from below and walks home`() {
+        val art = mushroom(DaySky)
+        assertTrue(art.hasHero)
+        val rest = art.goldAt.second - 1
+        val frames = surprises.map { art.frame(it, BackdropMotion.Lively) }
+        val heroes = frames.map { art.hero(it) }
+        val out = heroes.count { it != null }
+        assertTrue(out in surprises.count() / 100..surprises.count() / 4, "$out")
+        var outings = 0
+        heroes.indices.forEach { i ->
+            val hero = heroes[i]
+            val centre = hero?.let { it.x + it.picture.width / 2 }
+            val door = art.door(frames[i])
+            // The door stands open only while the hero is by it, coming out or going in.
+            if (door != null && centre != null) {
+                assertTrue(abs(centre - (door.x + door.picture.width / 2)) < door.picture.width, "$centre")
+            }
+            if (hero == null) return@forEach
+            // On the ground, or in the air under the golden block, never higher than the block's foot.
+            assertTrue(hero.y + hero.picture.height - 1 <= art.ground, "${hero.y}")
+            assertTrue(hero.y >= rest + art.goldBlock.height, "${hero.y}")
+            if (hero.y + hero.picture.height - 1 < art.ground) {
+                assertTrue(centre!! in art.goldAt.first until art.goldAt.first + art.goldBlock.width, "$centre")
+            }
+            // A pixel a step at most along; out of the door and back in, both ways.
+            val before = heroes.getOrNull(i - 1)
+            if (before != null) assertTrue(abs(before.x - hero.x) <= 1)
+            if (i > 0 && before == null) {
+                outings++
+                assertTrue(art.door(frames[i]) != null, "out of the door")
+            }
+            if (i < heroes.lastIndex && heroes[i + 1] == null) assertTrue(art.door(frames[i]) != null, "back in")
+        }
+        assertTrue(outings >= 2, "$outings")
+        // It bumps the block: its top right under the block's foot as the coin comes out.
+        val bumps = frames.indices.filter { it > 0 && art.coin(frames[it]) != null && art.coin(frames[it - 1]) == null }
+        assertTrue(bumps.size >= 2, "$bumps")
+        bumps.forEach { i ->
+            assertEquals(rest + art.goldBlock.height, heroes[i]!!.y)
+        }
+        // Standing and striding both ways; jumping only going right, towards the block.
+        assertEquals(
+            art.heroLooks.size - 1,
+            heroes
+                .filterNotNull()
+                .map { it.picture }
+                .toSet()
+                .size,
+        )
+        // Only while lively, and on small screens just the coin.
+        listOf(BackdropMotion.Still, BackdropMotion.Calm).forEach { motion ->
+            assertTrue(surprises.step(SKY_EVERY).all { art.hero(art.frame(it, motion)) == null }, "$motion")
+        }
+        val small = mushroom(DaySky, BackdropArea(SMALL_WIDTH, SMALL_HEIGHT))
+        assertTrue(!small.hasHero && surprises.all { small.hero(small.frame(it, BackdropMotion.Lively)) == null })
+    }
+
+    @Test
+    fun `lively, now and then a critter hops along mushroom land's ledge from the right edge and back`() {
+        val art = mushroom(NightSky)
+        assertTrue(art.hasLedge)
+        listOf(BackdropMotion.Still, BackdropMotion.Calm).forEach { motion ->
+            assertTrue(minutes.all { art.critter(art.frame(it, motion)) == null }, "$motion")
+        }
+        val seen = (0L until CRITTER_STEPS).map { art.critter(art.frame(it, BackdropMotion.Lively)) }
+        val placed = seen.filterNotNull()
+        assertTrue(placed.size in CRITTER_STEPS / 20 until CRITTER_STEPS / 2, "${placed.size}")
+        // On the ledge, never past its left end, hopping a few rows up at most.
+        placed.forEach {
+            val foot = it.y + it.picture.height - 1
+            assertTrue(foot in art.ledgeY - MUSHROOM_TURF - MAX_HOP..art.ledgeY - MUSHROOM_TURF, "foot at $foot")
+            assertTrue(it.x >= art.ledgeX - 1, "at ${it.x}")
+        }
+        assertTrue(placed.map { it.y }.toSet().size > 2, "it hops")
+        // A pixel a step at most; it comes in and goes out at the right edge, both ways round.
+        seen.zipWithNext().forEach { (a, b) ->
+            if (a != null && b != null) assertTrue(abs(b.x - a.x) <= 1, "${a.x}, ${b.x}")
+            if (a == null && b != null) assertTrue(b.x >= phone.width, "${b.x}")
+            if (a != null && b == null) assertTrue(a.x >= phone.width - 1, "${a.x}")
+        }
+        assertEquals(art.critterLooks.toSet(), placed.map { it.picture }.toSet())
+    }
+
+    @Test
+    fun `lively, birds cross mushroom land's sky now and then by day and at dusk, never on a dark night`() {
+        listOf(DaySky, PixelBuddyColors.Sky).forEach { sky ->
+            val art = mushroom(sky)
+            assertTrue(minutes.all { art.birds(art.frame(it, BackdropMotion.Calm)).isEmpty() }, "$sky")
+            val seen = minutes.map { art.birds(art.frame(it, BackdropMotion.Lively)) }
+            assertTrue(seen.count { it.isNotEmpty() } in minutes.count() / 10..minutes.count() * 3 / 4, "$sky")
+            // Behind the hills, high over them, and crossing.
+            seen.flatten().forEach {
+                assertEquals(MUSHROOM_FAR, it.after)
+                assertTrue(it.y > art.top && it.y < art.ground - MIN_BIRD_HEIGHT, "$sky: ${it.y}")
+            }
+            assertTrue(
+                seen
+                    .flatten()
+                    .map { it.x }
+                    .toSet()
+                    .size > phone.width / 2,
+                "$sky",
+            )
+        }
+        val night = mushroom(NightSky)
+        assertTrue(minutes.all { night.birds(night.frame(it, BackdropMotion.Lively)).isEmpty() })
+    }
+
+    @Test
+    fun `mushroom land's clouds are not dithered, so they come round without a seam`() {
+        skies.forEach { sky ->
+            val dithered = mushroom(sky, dithering = true).layers[MUSHROOM_CLOUDS].picture
+            val smooth = mushroom(sky, dithering = false).layers[MUSHROOM_CLOUDS].picture
+            assertContentEquals(smooth.pixels, dithered.pixels, "$sky")
+            // Some cloud reaches over the right edge and on at the left.
+            assertTrue((0 until dithered.height).any { dithered[0, it] != 0 || dithered[dithered.width - 1, it] != 0 })
+        }
+    }
+
+    @Test
+    fun `mushroom land lies back behind the list, its quiet bottom dark, plain and still`() {
+        skies.forEach { sky ->
+            val art = mushroom(sky)
+            val still = art.compose(art.frame(0, BackdropMotion.Still))
+            val quiet = (art.quiet until phone.height).flatMap { y -> (0 until phone.width).map { still[it, y] } }
+            assertTrue(quiet.map { Color(it).luminance() }.average() < MAX_QUIET_LIGHT, "$sky")
+            assertTrue(quiet.toSet().size <= MAX_QUIET_COLOURS, "$sky: ${quiet.toSet().size}")
+            val scenery = art.layers.flatMap { layer -> layer.picture.pixels.filter { it != 0 } }
+            assertTrue(scenery.map(::saturation).average() < MUSHROOM_SATURATION, "$sky")
+            BackdropMotion.entries.forEach { motion ->
+                minutes.step(SKY_EVERY).forEach { step ->
+                    val shown = art.compose(art.frame(step, motion))
+                    for (y in art.quiet until phone.height) {
+                        for (x in 0 until phone.width) {
+                            assertEquals(still[x, y], shown[x, y], "$motion at $step: $x, $y")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `mushroom land fits any size, all of it in the lower half, its windows lit at night and at dusk`() {
+        val widths = listOf(16, 30, 48, 60, 90, 137, 200, 297, 400)
+        val heights = listOf(35, 60, 70, 85, 104, 137, 200, 300)
+        widths.forEach { width ->
+            heights.forEach { height ->
+                val area = BackdropArea(width, height)
+                listOf(NightSky, DaySky, PixelBuddyColors.Sky).forEach { sky ->
+                    val art = mushroom(sky, area)
+                    val still = art.compose(art.frame(0, BackdropMotion.Still))
+                    val top = still.pixels.indexOfFirst { it != 0 } / width
+                    assertTrue(top > height / 2, "$area reaches row $top")
+                    // Not bare: the grass all across, the cottage on it.
+                    assertEquals(width, (0 until width).count { x -> still[x, height - 1] != 0 }, "$area")
+                    assertEquals(sky != DaySky, MUSHROOM_LAMP_ARGB in still.colors, "$area, $sky")
+                    for (step in 0L until SIZE_STEPS step 5) {
+                        val frame = art.frame(step, BackdropMotion.Lively)
+                        frame.pictures.forEach {
+                            val first = it.picture.pixels.indexOfFirst { p -> p != 0 } / it.picture.width
+                            assertTrue(it.y + first > height / 2, "$area at $step: a picture reaches ${it.y + first}")
+                        }
+                        if (step % MINE_COMPOSE_EVERY == 0L) art.compose(frame)
+                    }
+                }
+            }
+        }
+    }
+
     private companion object {
         const val EPSILON = 0.001f
 
@@ -4738,6 +5151,32 @@ class BackdropTest {
         /** The forest's firs, the second layer; every how many steps its rays (and the like) are looked at. */
         const val FOREST_FIRS = 1
         const val SHAFT_EVERY = 61L
+
+        /** Mushroom land's layers: its drifting clouds, the far hills the birds fly over. */
+        const val MUSHROOM_CLOUDS = 0
+        const val MUSHROOM_FAR = 1
+        const val MUSHROOM_INK = 0.55f
+        const val MUSHROOM_TURF = 2
+        const val MIN_TOADSTOOLS = 4
+        const val HUES = 12
+        const val MIN_CAP_HUES = 3
+        const val MAX_SPRITE = 13
+        const val MIN_SMOKE_ROWS = 8
+        const val MIN_FIREFLY_SPOTS = 20
+        const val MIN_COIN_RISE = 4
+
+        /** A small screen: mushroom land has no room for its hero there, just the coin. */
+        const val SMALL_WIDTH = 75
+        const val SMALL_HEIGHT = 137
+        const val CRITTER_STEPS = 2_400L
+        const val MAX_HOP = 4
+        const val MIN_BIRD_HEIGHT = 30
+
+        /** Mushroom land's quiet bottom: how light on average and how many colours at most; how muted all of it. */
+        const val MAX_QUIET_LIGHT = 0.05
+        const val MAX_QUIET_COLOURS = 10
+        const val MUSHROOM_SATURATION = 0.55
+        val MUSHROOM_LAMP_ARGB = SkySprites.textSafe(Color(0xFFFFE27A)).toArgb()
 
         /** How many times as many edges a drifting layer may have at its seam as between any two columns elsewhere. */
         const val SEAM_SLACK = 1.25f

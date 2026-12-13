@@ -368,7 +368,7 @@
     <string name="settings_search_empty">Keine Einstellung gefunden</string>
     <string name="settings_search_summary">Verknüpfungen, Kontakte, Web</string>
     <string name="keywords_appearance">Akzent, Farbe, Thema, Röhre, CRT</string>
-    <string name="keywords_wallpaper">Hintergrund, Wallpaper, Hintergrundbild des Telefons, animiertes Hintergrundbild, Sperrbildschirm, Verlauf, Sonnenaufgang, Sonnenuntergang, Nacht, Dämmerung, Bild, Foto, retro, verpixeln, Welt, Kulisse, Szene, Spiel, Pirat, Insel, Schiff, Tentakel, Cartoon, Noir, Detektiv, Stadt, Regen, Neon, Spuk, Villa, Geist, gruselig, Wald, Bäume, Elfen, Mond, Glühwürmchen, Mine, Höhle, Zwerg, Schienen, Lore, Schmiede, Burg, Ruine, Lava, Vulkan, Glut, Drache, Feuer, Unterwasser, versunken, Stadt, Meer, Ruinen, Seetang, Fische, Blasen, Wüste, Dünen, Sand, Pyramide, Lager, Wurm, Sonne, Hitze, Synthwave, Retrowave, Highway, Straße, Gitter, Neon, Palme, Sonnenuntergang, Auto, Weltraum, Sterne, Planet, Ringe, Asteroiden, Nebel, Untertasse, Raumschiff, Sternschnuppe, Galaxie</string>
+    <string name="keywords_wallpaper">Hintergrund, Wallpaper, Hintergrundbild des Telefons, animiertes Hintergrundbild, Sperrbildschirm, Verlauf, Sonnenaufgang, Sonnenuntergang, Nacht, Dämmerung, Bild, Foto, retro, verpixeln, Welt, Kulisse, Szene, Spiel, Pirat, Insel, Schiff, Tentakel, Cartoon, Noir, Detektiv, Stadt, Regen, Neon, Spuk, Villa, Geist, gruselig, Wald, Bäume, Elfen, Mond, Glühwürmchen, Mine, Höhle, Zwerg, Schienen, Lore, Schmiede, Burg, Ruine, Lava, Vulkan, Glut, Drache, Feuer, Unterwasser, versunken, Stadt, Meer, Ruinen, Seetang, Fische, Blasen, Wüste, Dünen, Sand, Pyramide, Lager, Wurm, Sonne, Hitze, Synthwave, Retrowave, Highway, Straße, Gitter, Neon, Palme, Sonnenuntergang, Auto, Weltraum, Sterne, Planet, Ringe, Asteroiden, Nebel, Untertasse, Raumschiff, Sternschnuppe, Galaxie, Pilz, Pilze, Fliegenpilz, Jump-and-Run, Hügel, Ziegel, Blöcke, Münze, Häuschen, Burg, Blumen</string>
     <string name="keywords_clock">Zeit, Uhrzeit, 12 h, 24 h, analog, digital, schlank, Schrift, Akku, Wetter, Symbole, Größe, Alphabet, Buchstaben, zuletzt</string>
     <string name="keywords_icons">Pixel, Neon, 8-Bit, 16-Bit, Stil, Editor, Bild, Foto, Palette, Icons, Original, eigene Symbole, Symbolpaket, Icon-Pack</string>
     <string name="keywords_apps">ausblenden, einblenden, Reihenfolge, sortieren, umbenennen, Name, Arbeit</string>
@@ -784,6 +784,7 @@
     <string name="backdrop_desert">Wüste</string>
     <string name="backdrop_synthwave_highway">Synthwave-Highway</string>
     <string name="backdrop_space">Weltraum</string>
+    <string name="backdrop_mushroom_land">Pilzland</string>
     <string name="dithering_summary">Pixelstufen statt eines weichen Verlaufs</string>
     <string name="wallpaper_set">Als Hintergrundbild festlegen</string>
     <string name="wallpaper_explain">Nutzt diesen Himmel in der genauen Größe deines Bildschirms. Der Sperrbildschirm behält seine eigene Uhr.</string>

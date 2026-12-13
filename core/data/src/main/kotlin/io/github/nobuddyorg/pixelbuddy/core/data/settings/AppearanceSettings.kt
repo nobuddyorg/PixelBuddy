@@ -348,6 +348,9 @@ enum class Backdrop {
 
     /** Deep space as in a space shooter: layers of stars, a ringed planet, asteroids, a nebula and a passing saucer (#314). */
     Space,
+
+    /** A mushroom land as in a bright platformer: round hills, giant spotted toadstools, floating bricks (#327). */
+    MushroomLand,
 }
 
 /** How often a sky that follows the sun changes a day. Stored in the settings: don't rename. */

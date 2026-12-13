@@ -313,5 +313,6 @@ internal object BackdropWorlds {
             BackdropWorld.Desert -> Desert(area, tones)
             BackdropWorld.SynthwaveHighway -> SynthwaveHighway(area, tones)
             BackdropWorld.Space -> Space(area, tones)
+            BackdropWorld.MushroomLand -> MushroomLand(area, tones)
         }
 }

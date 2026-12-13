@@ -79,6 +79,9 @@ enum class BackdropWorld {
 
     /** Deep space as in a space shooter: layers of stars, a ringed planet, asteroids, a nebula and a passing saucer (#314). */
     Space,
+
+    /** A mushroom land as in a bright platformer: round hills, giant spotted toadstools, floating bricks (#327). */
+    MushroomLand,
 }
 
 /** How much moves in a world (#303): the moving sky's setting (#81) decides it, so one choice rules both. */

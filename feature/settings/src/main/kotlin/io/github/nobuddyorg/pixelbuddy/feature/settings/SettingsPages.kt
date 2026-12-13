@@ -1396,6 +1396,7 @@ private val Backdrop.label: Int
             Backdrop.Desert -> R.string.backdrop_desert
             Backdrop.SynthwaveHighway -> R.string.backdrop_synthwave_highway
             Backdrop.Space -> R.string.backdrop_space
+            Backdrop.MushroomLand -> R.string.backdrop_mushroom_land
         }
 
 /** The day's skies from night to night, as a preview of what following the sun looks like with these settings. */
