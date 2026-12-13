@@ -300,6 +300,16 @@ class BackdropTest {
     /** The haunted mansion's crows in [frame]. */
     private fun HauntedMansion.crows(frame: BackdropFrame) = frame.pictures.filter { it.picture in crowLooks }
 
+    /** The haunted mansion's other windows lit in [frame], with or without a figure passing. */
+    private fun HauntedMansion.lights(frame: BackdropFrame) =
+        frame.pictures.filter { it.picture in windowLights || it.picture in figureLooks }
+
+    /** Where the haunted mansion's other windows are lit in each of [steps] with [motion]. */
+    private fun HauntedMansion.litSpots(
+        steps: LongProgression,
+        motion: BackdropMotion,
+    ) = steps.map { s -> lights(frame(s, motion)).map { it.x to it.y }.toSet() }
+
     /** Whether lightning lights the haunted mansion in [frame]: a flash over its far hills, as wide as the screen. */
     private fun flashing(frame: BackdropFrame) =
         frame.pictures.any { it.after == HAUNTED_FAR && it.picture.width >= phone.width }
@@ -434,6 +444,75 @@ class BackdropTest {
             val dark = haunted(sky)
             assertTrue(minutes.all { dark.crows(dark.frame(it, BackdropMotion.Lively)).isEmpty() }, "$sky")
         }
+    }
+
+    @Test
+    fun `at dusk and at night the haunted mansion's other windows light up and go dark now and then while calm`() {
+        listOf(NightSky, PixelBuddyColors.Sky).forEach { sky ->
+            val art = haunted(sky)
+            assertTrue(art.otherWindows.size >= 4, "$sky: ${art.otherWindows.size}")
+            val lit = art.litSpots(minutes, BackdropMotion.Calm)
+            // In the windows' own places, in more than a few of them over the minutes.
+            assertTrue(lit.flatten().all { it in art.otherWindows }, "$sky")
+            assertTrue(lit.flatten().toSet().size >= 3, "$sky: ${lit.flatten().toSet()}")
+            // Lit a good part of the time, and changing slowly: a light stays a while.
+            assertTrue(lit.count { it.isNotEmpty() } > minutes.count() / 4, "$sky")
+            val changes = lit.zipWithNext().count { (a, b) -> a != b }
+            assertTrue(changes in 4 until minutes.count() / 50, "$sky: $changes")
+            // Their candles flicker softly: two looks, never a figure while calm.
+            val looks = minutes.flatMap { s -> art.lights(art.frame(s, BackdropMotion.Calm)).map { it.picture } }
+            assertTrue(looks.toSet().size > lit.flatten().toSet().size, "$sky")
+            assertTrue(looks.none { it in art.figureLooks }, "$sky")
+        }
+        // By day none of them is lit.
+        val day = haunted(DaySky)
+        BackdropMotion.entries.forEach { motion ->
+            assertTrue(minutes.all { day.lights(day.frame(it, motion)).isEmpty() }, "$motion")
+        }
+    }
+
+    @Test
+    fun `at most two of the haunted mansion's other windows are lit at once, each its own, and none while still`() {
+        listOf(NightSky, PixelBuddyColors.Sky).forEach { sky ->
+            val art = haunted(sky)
+            listOf(BackdropMotion.Calm, BackdropMotion.Lively).forEach { motion ->
+                minutes.forEach { step ->
+                    val lit = art.lights(art.frame(step, motion))
+                    assertTrue(lit.size <= MAX_LIT_WINDOWS, "$sky, $motion at $step: ${lit.size}")
+                    assertEquals(lit.size, lit.map { it.x to it.y }.toSet().size, "$sky, $motion at $step")
+                }
+            }
+            // Still: one picture, only the candle's window lit.
+            assertTrue(
+                listOf(0L, 77L, 1_000L, 54_321L).all { art.lights(art.frame(it, BackdropMotion.Still)).isEmpty() },
+            )
+        }
+    }
+
+    @Test
+    fun `lively, the haunted mansion's windows change more often, and now and then a figure passes across a lit one`() {
+        val art = haunted(NightSky)
+        val changes = { motion: BackdropMotion ->
+            art.litSpots(minutes, motion).zipWithNext().count { (a, b) -> a != b }
+        }
+        assertTrue(changes(BackdropMotion.Lively) > changes(BackdropMotion.Calm) * 3 / 2)
+        val figures =
+            minutes.map { s -> art.frame(s, BackdropMotion.Lively).pictures.filter { it.picture in art.figureLooks } }
+        val passing = figures.flatten()
+        assertTrue(passing.isNotEmpty())
+        // In a lit window, walking across it: from one look to the next, a column at a time.
+        assertTrue(passing.all { it.x to it.y in art.otherWindows })
+        assertTrue(
+            passing.map { it.picture }.toSet().size >= MIN_FIGURE_LOOKS,
+            "${passing.map { it.picture }.toSet().size}",
+        )
+        val dark = passing.flatMap { it.picture.colors }.minBy { Color(it).luminance() }
+        assertTrue(Color(dark).luminance() < Color(art.windowLights[0].colors.first()).luminance() / 2)
+        // Not every time a window is lit.
+        assertTrue(
+            figures.count { it.isNotEmpty() } <
+                art.litSpots(minutes, BackdropMotion.Lively).count { it.isNotEmpty() } / 2,
+        )
     }
 
     @Test
@@ -4451,6 +4530,8 @@ class BackdropTest {
         const val HAUNTED_FRONT = 2
         const val BATS = 3
         const val CROWS = 3
+        const val MAX_LIT_WINDOWS = 2
+        const val MIN_FIGURE_LOOKS = 3
         const val MAX_CROW_WIDE = 9
         const val STEPS_A_SECOND = 8
 
