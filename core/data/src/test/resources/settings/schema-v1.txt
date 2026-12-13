@@ -425,3 +425,4 @@ Backdrop.LavaCastle
 Backdrop.SunkenCity
 Backdrop.Desert
 Backdrop.SynthwaveHighway
+Backdrop.Space

@@ -400,7 +400,7 @@
     <string name="settings_search_summary">Shortcuts, contacts, web</string>
     <!-- More words the settings search finds a page by, comma-separated; the settings on it are found by their titles. -->
     <string name="keywords_appearance">color, colour, colours, theme, CRT</string>
-    <string name="keywords_wallpaper">background, phone wallpaper, live wallpaper, lock screen, gradient, sunrise, sunset, night, dawn, dusk, picture, photo, image, retro, pixelate, world, backdrop, scenery, game, pirate, island, ship, tentacle, cartoon, noir, detective, city, rain, neon, haunted, mansion, ghost, spooky, forest, trees, woods, elves, moon, fireflies, mine, cave, dwarf, rails, cart, forge, castle, ruin, lava, volcano, ember, dragon, fire, underwater, sunken, city, sea, ruins, seaweed, fish, bubbles, desert, dunes, sand, pyramid, camp, worm, sun, heat, synthwave, retrowave, highway, road, grid, neon, palm, sunset, car</string>
+    <string name="keywords_wallpaper">background, phone wallpaper, live wallpaper, lock screen, gradient, sunrise, sunset, night, dawn, dusk, picture, photo, image, retro, pixelate, world, backdrop, scenery, game, pirate, island, ship, tentacle, cartoon, noir, detective, city, rain, neon, haunted, mansion, ghost, spooky, forest, trees, woods, elves, moon, fireflies, mine, cave, dwarf, rails, cart, forge, castle, ruin, lava, volcano, ember, dragon, fire, underwater, sunken, city, sea, ruins, seaweed, fish, bubbles, desert, dunes, sand, pyramid, camp, worm, sun, heat, synthwave, retrowave, highway, road, grid, neon, palm, sunset, car, space, stars, planet, rings, asteroids, nebula, saucer, spaceship, shooting star, galaxy</string>
     <string name="keywords_clock">time, 12 h, 24 h, AM, PM, analog, digital, slim, font, battery, weather, symbols, size, alphabet, letters, last used</string>
     <string name="keywords_icons">pixel, neon, 8-bit, 16-bit, style, editor, picture, photo, palette, original, own icons, icon pack, theme</string>
     <string name="keywords_apps">favorites, favourites, hide, show, order, sort, rename, name, work</string>
@@ -817,6 +817,7 @@
     <string name="backdrop_sunken_city">Sunken city</string>
     <string name="backdrop_desert">Desert</string>
     <string name="backdrop_synthwave_highway">Synthwave highway</string>
+    <string name="backdrop_space">Space</string>
     <string name="dithering_summary">Pixel bands instead of a smooth gradient</string>
     <string name="wallpaper_set">Set as wallpaper</string>
     <string name="wallpaper_explain">Uses this sky at your screen\'s exact size. The lock screen keeps its own clock.</string>

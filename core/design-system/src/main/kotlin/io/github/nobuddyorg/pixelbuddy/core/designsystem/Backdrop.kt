@@ -76,6 +76,9 @@ enum class BackdropWorld {
 
     /** A road to the horizon as in a retro racer: a glowing grid, a striped sun, palms and mountains, tail lights (#313). */
     SynthwaveHighway,
+
+    /** Deep space as in a space shooter: layers of stars, a ringed planet, asteroids, a nebula and a passing saucer (#314). */
+    Space,
 }
 
 /** How much moves in a world (#303): the moving sky's setting (#81) decides it, so one choice rules both. */

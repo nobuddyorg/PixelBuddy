@@ -4016,6 +4016,524 @@ class BackdropTest {
         }
     }
 
+    private fun space(
+        sky: List<Color> = PixelBuddyColors.Sky,
+        area: BackdropArea = phone,
+        dithering: Boolean = true,
+    ) = art(BackdropWorld.Space, sky, area, dithering) as Space
+
+    /** The drifting middle and near stars in [frame]. */
+    private fun Space.starLayers(frame: BackdropFrame) =
+        frame.pictures.filter { it.picture === midStars || it.picture === nearStars }
+
+    /** The planet's turning face in [frame], if it turns. */
+    private fun Space.face(frame: BackdropFrame) = frame.pictures.firstOrNull { it.picture in faceLooks }
+
+    /** The asteroids in [frame]. */
+    private fun Space.rocks(frame: BackdropFrame) = frame.pictures.filter { it.picture in rockLooks }
+
+    /** The saucer in [frame], if it is crossing. */
+    private fun Space.saucer(frame: BackdropFrame) = frame.pictures.firstOrNull { it.picture in saucerLooks }
+
+    /** The shooting stars in [frame]. */
+    private fun Space.shootingStars(frame: BackdropFrame) = frame.pictures.filter { it.picture in shootLooks }
+
+    /** The middle of [picture]'s pixels that [which] picks: its column and row. */
+    private fun middleOf(
+        picture: Picture,
+        which: (Int) -> Boolean,
+    ): Pair<Double, Double> {
+        val at = picture.pixels.indices.filter { picture.pixels[it] != 0 && which(picture.pixels[it]) }
+        return at.map { it % picture.width }.average() to at.map { it / picture.width }.average()
+    }
+
+    @Test
+    fun `in space the middle and near stars drift left while calm, the near ones faster, round the width`() {
+        skies.forEach { sky ->
+            val art = space(sky)
+            // Still: where they stand, one picture each.
+            minutes.step(SKY_EVERY).forEach { step ->
+                val stars = art.starLayers(art.frame(step, BackdropMotion.Still))
+                assertEquals(listOf(0, 0), stars.map { it.x }, "$sky at $step")
+            }
+            listOf(BackdropMotion.Calm, BackdropMotion.Lively).forEach { motion ->
+                val shifts = { stars: Picture ->
+                    minutes.map { step ->
+                        val placed = art.starLayers(art.frame(step, motion)).filter { it.picture === stars }
+                        // Two copies side by side while drifted, so the layer covers the width all the time.
+                        if (placed.size == 2) assertEquals(placed[0].x - phone.width, placed[1].x, "$sky, $motion")
+                        assertTrue(placed.all { it.after == SPACE_STARS && it.y == art.top })
+                        placed[0].x
+                    }
+                }
+                val mid = shifts(art.midStars)
+                val near = shifts(art.nearStars)
+                listOf(mid, near).forEach { xs ->
+                    // A pixel to the left at a time, round the width.
+                    xs.zipWithNext().forEach { (a, b) ->
+                        assertTrue(b == a || b == (a - 1).mod(phone.width), "$sky, $motion: $a to $b")
+                    }
+                }
+                val moves = { xs: List<Int> -> xs.zipWithNext().count { (a, b) -> a != b } }
+                assertTrue(moves(near) > moves(mid) && moves(mid) > 0, "$sky, $motion: ${moves(near)}, ${moves(mid)}")
+                assertTrue(moves(near) < minutes.count() / MIN_STAR_STEPS, "$sky, $motion: ${moves(near)}")
+            }
+            assertTrue(listOf(art.farStars, art.midStars, art.nearStars).all { it.width == phone.width })
+        }
+    }
+
+    @Test
+    fun `space's far stars drift only while lively, slowest, and the nebula and the planet stay put`() {
+        val art = space(NightSky)
+        val drifts = art.layers.map { it.drift }
+        assertEquals(listOf(0, drifts[SPACE_STARS], 0), drifts)
+        assertTrue(art.layers[SPACE_STARS].picture === art.farStars)
+        listOf(BackdropMotion.Still, BackdropMotion.Calm).forEach { motion ->
+            assertTrue(minutes.all { step -> art.frame(step, motion).shifts.all { it == 0 } }, "$motion")
+        }
+        val far = minutes.map { art.frame(it, BackdropMotion.Lively).shifts[SPACE_STARS] }
+        val mid =
+            minutes.map { step ->
+                art.starLayers(art.frame(step, BackdropMotion.Lively)).first { it.picture === art.midStars }.x
+            }
+        val moves = { xs: List<Int> -> xs.zipWithNext().count { (a, b) -> a != b } }
+        assertTrue(moves(far) in 1 until moves(mid), "${moves(far)}, ${moves(mid)}")
+    }
+
+    @Test
+    fun `space's stars thin out upwards and stay over the quiet bottom, most at night, few or none by day`() {
+        val counts =
+            listOf(NightSky, PixelBuddyColors.Sky, DaySky).associateWith { sky ->
+                val art = space(sky)
+                val layers = listOf(art.farStars, art.midStars, art.nearStars)
+                layers.forEach { stars -> assertTrue(art.top + stars.height <= art.quiet, "$sky") }
+                val rows = { from: Float, to: Float ->
+                    layers.sumOf { stars ->
+                        val first = (stars.height * from).toInt()
+                        val last = (stars.height * to).toInt()
+                        (first until last).sumOf { y -> (0 until stars.width).count { stars[it, y] != 0 } }
+                    }
+                }
+                val upper = rows(0f, THIRD)
+                val lower = rows(2 * THIRD, 1f)
+                if (sky != DaySky) assertTrue(upper * 2 < lower, "$sky: $upper over $lower")
+                layers.sumOf { stars -> stars.pixels.count { it != 0 } }
+            }
+        assertTrue(counts.getValue(NightSky) > counts.getValue(PixelBuddyColors.Sky), "$counts")
+        assertTrue(counts.getValue(DaySky) * DAY_FEWER < counts.getValue(NightSky), "$counts")
+        // Every star shows: lighter than what lies around it.
+        listOf(NightSky, PixelBuddyColors.Sky).forEach { sky ->
+            val art = space(sky)
+            val still = art.compose(art.frame(0, BackdropMotion.Still))
+            art.nearStars.pixels.indices
+                .filter { art.nearStars.pixels[it] != 0 }
+                .forEach { i ->
+                    val x = i % phone.width
+                    val y = i / phone.width + art.top
+                    if (still[x, y] != art.nearStars.pixels[i]) return@forEach
+                    val star = Color(still[x, y]).luminance()
+                    val around = Color(art.backdrop[x, y - 1].takeIf { it != 0 } ?: still[x, y]).luminance()
+                    assertTrue(star >= around - STAR_SLACK, "$sky: a star at $x, $y")
+                }
+        }
+    }
+
+    @Test
+    fun `a few of space's stars twinkle while calm, only now and then, and stand steady while still`() {
+        listOf(NightSky, PixelBuddyColors.Sky).forEach { sky ->
+            val art = space(sky)
+            assertTrue(art.twinkles.size in 1..MAX_TWINKLES, "$sky: ${art.twinkles.size}")
+            val looks = { motion: BackdropMotion ->
+                minutes.map { step ->
+                    art.frame(step, motion).pictures.mapNotNull { placed ->
+                        art.twinkleLooks
+                            .flatten()
+                            .indexOfFirst { it === placed.picture }
+                            .takeIf { it >= 0 }
+                    }
+                }
+            }
+            assertTrue(looks(BackdropMotion.Still).flatten().all { it % 3 == 1 }, "$sky")
+            val calm = looks(BackdropMotion.Calm).flatten()
+            assertEquals(setOf(0, 1, 2), calm.map { it % 3 }.toSet(), "$sky")
+            assertTrue(calm.count { it % 3 != 1 } < calm.size / 4, "$sky: twinkles too often")
+            // Small: a pixel, or a cross of five.
+            art.twinkleLooks.flatten().forEach { assertTrue(it.width <= 3 && it.height <= 3) }
+        }
+    }
+
+    @Test
+    fun `space's planet turns slowly while calm, round and round without a seam, and stands still while still`() {
+        listOf(PixelBuddyColors.Sky, NightSky, DaySky).forEach { sky ->
+            val art = space(sky)
+            assertTrue(minutes.all { art.face(art.frame(it, BackdropMotion.Still)) == null }, "$sky")
+            listOf(BackdropMotion.Calm, BackdropMotion.Lively).forEach { motion ->
+                val looks = minutes.map { art.faceLooks.indexOf(art.face(art.frame(it, motion))!!.picture) }
+                looks.zipWithNext().forEach { (a, b) ->
+                    assertTrue(b == a || b == (a + 1) % art.faceLooks.size, "$sky, $motion: $a to $b")
+                }
+                // Slowly: a look every two seconds or so, the whole turn in a few minutes.
+                val changes = looks.zipWithNext().count { (a, b) -> a != b }
+                assertTrue(changes in 1..minutes.count() / MIN_TURN_STEPS, "$sky, $motion: $changes")
+                val placed = art.face(art.frame(0, motion))!!
+                assertEquals(art.faceAt, placed.x to placed.y)
+                assertEquals(SPACE_PLANET, placed.after)
+            }
+            // Each look moves on a little from the one before, the first from the last as well.
+            val faces = art.faceLooks
+            val changed =
+                faces.indices.map { i ->
+                    val a = faces[i].pixels
+                    val b = faces[(i + 1) % faces.size].pixels
+                    a.indices.count { a[it] != b[it] }.toFloat() / a.count { it != 0 }
+                }
+            assertTrue(changed.all { it > 0f && it < MAX_TURN_CHANGE }, "$sky: ${changed.max()}")
+            // Still, the planet shows its first look.
+            val still = art.compose(art.frame(0, BackdropMotion.Still))
+            val (left, top) = art.faceAt
+            faces[0].pixels.indices.filter { faces[0].pixels[it] != 0 }.forEach { i ->
+                assertEquals(faces[0].pixels[i], still[left + i % faces[0].width, top + i / faces[0].width], "$sky")
+            }
+            // It turns in its light only: its night side, its ring and the sky round it stay as they are.
+            val night = art.planetTones[0][0]
+            assertTrue(faces.all { face -> face.pixels.none { it == night || it in art.ringTones } }, "$sky")
+        }
+    }
+
+    @Test
+    fun `space's planet is lit from the upper left, banded, and stands big and low on the right`() {
+        skies.forEach { sky ->
+            val art = space(sky)
+            val land = art.planetLand
+            val r = art.radius
+            val disc =
+                Picture(land.width, land.height).also { out ->
+                    for (y in art.planetY - r..art.planetY + r) {
+                        for (x in art.planetX - r..art.planetX + r) {
+                            val dx = x - art.planetX
+                            val dy = y - art.planetY
+                            if (dx * dx + dy * dy <= r * r && land[x, y] !in art.ringTones) out[x, y] = land[x, y]
+                        }
+                    }
+                }
+            val lit = art.planetTones.map { it[it.size - 1] }.toSet()
+            val (litX, litY) = middleOf(disc) { it in lit }
+            val (darkX, darkY) = middleOf(disc) { it == art.planetTones[0][0] }
+            assertTrue(litX < art.planetX && litY < art.planetY, "$sky: lit at $litX, $litY")
+            assertTrue(darkX > art.planetX && darkY > litY, "$sky: dark at $darkX, $darkY")
+            // Bands: the lit side has belts as well as light zones, and the spot shows on some looks.
+            val shown = disc.colors
+            assertTrue(art.planetTones[0][3] in shown && art.planetTones[1][3] in shown, "$sky")
+            assertTrue(art.faceLooks.any { face -> face.colors.any { c -> art.planetTones[2].contains(c) } }, "$sky")
+            assertTrue(
+                art.planetTones
+                    .flatMap { it.toList() }
+                    .toSet()
+                    .size <= MAX_PLANET_COLOURS,
+            )
+            // Big and low on the right of the screen, all of it over the quiet bottom.
+            assertTrue(art.radius * 2 >= phone.width * PLANET_WIDTH_SHARE, "$sky: ${art.radius}")
+            assertTrue(art.planetX > phone.width / 2 && art.planetY > phone.height * PLANET_LOW, "$sky")
+            assertTrue(art.planetY + art.radius < art.quiet, "$sky")
+        }
+    }
+
+    @Test
+    fun `space's ring passes behind the planet at the back and in front at the front, the planet's shadow on it`() {
+        skies.forEach { sky ->
+            val art = space(sky)
+            val land = art.planetLand
+            val r = art.radius
+            val ring = { x: Int, y: Int -> land[x, y] in art.ringTones }
+            val inDisc = { x: Int, y: Int ->
+                val dx = x - art.planetX
+                val dy = y - art.planetY
+                dx * dx + dy * dy <= (r - 1) * (r - 1)
+            }
+            val cells = (0 until phone.height).flatMap { y -> (0 until phone.width).map { it to y } }
+            val ringed = cells.filter { (x, y) -> ring(x, y) }
+            // Over the planet only its front, the lower half; out beside it its back too, higher up.
+            val over = ringed.filter { (x, y) -> inDisc(x, y) }
+            assertTrue(over.isNotEmpty() && over.all { (_, y) -> y > art.planetY }, "$sky: the ring over the planet")
+            val beside = ringed.filter { (x, y) -> !inDisc(x, y) }
+            assertTrue(beside.any { (x, _) -> x < art.planetX - r * 3 / 2 }, "$sky: no ring left of the planet")
+            assertTrue(beside.any { (x, _) -> x > art.planetX + r + 1 }, "$sky: no ring right of the planet")
+            assertTrue(beside.any { (_, y) -> y < art.planetY - r / 4 }, "$sky: no ring at the back")
+            // Tilted: its left end higher than its right.
+            val left = ringed.minBy { it.first }
+            val right = beside.filter { it.first in art.planetX + r..art.planetX + r * 3 / 2 }.map { it.second }
+            assertTrue(left.second < right.average(), "$sky: $left and ${right.average()}")
+            // The planet's shadow lies on the ring away from the light: right of the planet, where it passes behind.
+            val shade = art.ringTones.filterIndexed { i, _ -> i % 2 == 1 }.toSet()
+            val shaded = ringed.filter { (x, y) -> land[x, y] in shade }
+            assertTrue(shaded.isNotEmpty() && shaded.all { (x, _) -> x > art.planetX }, "$sky: ${shaded.size}")
+            assertTrue(ringed.size > shaded.size * SHADOW_SHARE, "$sky")
+        }
+    }
+
+    @Test
+    fun `space's asteroids are small lumpy rocks lit from the upper left, the far ones smaller, dimmer and slower`() {
+        skies.forEach { sky ->
+            val art = space(sky)
+            val looks = art.rockLooks
+            assertTrue(looks.size in MIN_ROCKS..MAX_ROCKS, "$sky: ${looks.size}")
+            val sizes = looks.map { look -> look.pixels.count { it != 0 } }
+            sizes.zipWithNext().forEach { (near, far) -> assertTrue(near > far, "$sky: $sizes") }
+            assertTrue(art.rocksSlow.zipWithNext().all { (a, b) -> a < b }, "${art.rocksSlow}")
+            assertEquals(listOf(true, true, false, false), art.rocksNear)
+            val light = { look: Picture ->
+                look.pixels
+                    .filter { it != 0 }
+                    .map { Color(it).luminance() }
+                    .average()
+            }
+            assertTrue(light(looks.first()) > light(looks.last()), "$sky: the far rocks are no dimmer")
+            looks.forEach { look ->
+                assertTrue(look.width <= MAX_ROCK_WIDE && look.height <= MAX_ROCK_WIDE, "$sky")
+                // Lumpy, not round: its edge lies at uneven distances from its middle.
+                val (mx, my) = middleOf(look) { true }
+                val edge =
+                    look.pixels.indices.filter { i ->
+                        val x = i % look.width
+                        val y = i / look.width
+                        look.pixels[i] != 0 &&
+                            listOf(x - 1 to y, x + 1 to y, x to y - 1, x to y + 1).any { (a, b) -> look[a, b] == 0 }
+                    }
+                val reach =
+                    edge.map { i ->
+                        val dx = i % look.width - mx
+                        val dy = i / look.width - my
+                        kotlin.math.sqrt(dx * dx + dy * dy)
+                    }
+                if (look.width >= LUMPY_FROM) assertTrue(reach.max() > reach.min() * LUMPY, "$sky: round")
+                // Lit up left, dark down right.
+                val brightest = look.colors.maxBy { Color(it).luminance() }
+                val darkest = look.colors.minBy { Color(it).luminance() }
+                val (litX, litY) = middleOf(look) { it == brightest }
+                val (darkX, darkY) = middleOf(look) { it == darkest }
+                assertTrue(litX < darkX && litY < darkY, "$sky: lit at $litX, $litY, dark at $darkX, $darkY")
+                assertTrue(look.colors.size in 3..ROCK_COLOURS, "$sky")
+            }
+            // The near ones in front of the planet, the far ones behind it; they drift while calm, never while still.
+            minutes.step(SKY_EVERY).forEach { step ->
+                listOf(BackdropMotion.Still, BackdropMotion.Calm, BackdropMotion.Lively).forEach { motion ->
+                    val rocks = art.rocks(art.frame(step, motion))
+                    assertEquals(looks.size, rocks.size)
+                    rocks.forEach { placed ->
+                        val near = art.rocksNear[looks.indexOf(placed.picture)]
+                        assertEquals(if (near) SPACE_PLANET else SPACE_STARS, placed.after, "$sky")
+                        assertTrue(placed.y > art.top && placed.y + placed.picture.height <= art.quiet, "$sky")
+                    }
+                }
+            }
+            val xs = { motion: BackdropMotion -> minutes.map { art.rocks(art.frame(it, motion)).map { r -> r.x } } }
+            assertEquals(1, xs(BackdropMotion.Still).toSet().size)
+            val calm = xs(BackdropMotion.Calm)
+            calm.zipWithNext().forEach { (a, b) ->
+                a.indices.forEach { i -> assertTrue(b[i] == a[i] || b[i] == a[i] - 1 || b[i] > a[i] + 2, "$sky") }
+            }
+            assertTrue(calm.toSet().size > MIN_ROCK_MOVES, "$sky")
+        }
+        assertTrue(space(area = BackdropArea(16, 35)).rockLooks.isEmpty())
+    }
+
+    @Test
+    fun `in lively space a small saucer crosses above the planet now and then, never while calm or still`() {
+        skies.forEach { sky ->
+            val art = space(sky)
+            listOf(BackdropMotion.Still, BackdropMotion.Calm).forEach { motion ->
+                assertTrue(minutes.all { art.saucer(art.frame(it, motion)) == null }, "$sky, $motion")
+            }
+            val steps = 0L until SAUCER_STEPS
+            val seen = steps.map { art.saucer(art.frame(it, BackdropMotion.Lively)) }
+            val out = seen.map { it != null }
+            assertTrue(out.count { it } < steps.count() / 2, "$sky: out ${out.count { it }}")
+            val starts = out.indices.filter { out[it] && (it == 0 || !out[it - 1]) }
+            assertTrue(starts.size >= MIN_SAUCERS, "$sky: ${starts.size}")
+            // About every 40 to 70 seconds.
+            starts.zipWithNext().forEach { (a, b) -> assertTrue(b - a in SAUCER_BETWEEN, "$sky: at $a and $b") }
+            // Small and muted, its beacon blinking, high over the planet and its ring, in front of everything.
+            val ringTop = (0 until phone.height).first { y -> (0 until phone.width).any { art.planetLand[it, y] != 0 } }
+            art.saucerLooks.forEach { look ->
+                assertTrue(look.width <= MAX_SAUCER_WIDE && look.height <= MAX_SAUCER_TALL, "$sky")
+                val colourful = look.colors.count { saturation(it) > GLOW_SATURATION }
+                assertTrue(colourful <= 1, "$sky: $colourful colourful colours")
+            }
+            assertEquals(
+                2,
+                seen
+                    .filterNotNull()
+                    .map { it.picture }
+                    .toSet()
+                    .size,
+                "$sky: no blinking",
+            )
+            seen.filterNotNull().forEach {
+                assertTrue(it.y > art.top && it.y + it.picture.height < ringTop, "$sky: at ${it.y}")
+                assertEquals(SPACE_PLANET, it.after)
+            }
+            // Across the whole screen, a pixel a step, one way.
+            starts.filter { it + phone.width * 2 < steps.count() }.forEach { start ->
+                val pass = seen.drop(start).takeWhile { it != null }.map { it!!.x }
+                assertTrue(pass.zipWithNext().all { (a, b) -> abs(b - a) == 1 }, "$sky")
+                assertTrue(
+                    pass
+                        .zipWithNext()
+                        .map { (a, b) -> b - a }
+                        .toSet()
+                        .size == 1,
+                    "$sky",
+                )
+                assertTrue(listOf(pass.first(), pass.last()).sorted().let { (a, b) -> a < 0 && b >= phone.width - 1 })
+            }
+        }
+        assertTrue(space(area = BackdropArea(16, 35)).saucerLooks.isEmpty())
+    }
+
+    @Test
+    fun `in lively space a shooting star streaks down now and then, rarely and briefly, never by day`() {
+        listOf(NightSky, PixelBuddyColors.Sky).forEach { sky ->
+            val art = space(sky)
+            listOf(BackdropMotion.Still, BackdropMotion.Calm).forEach { motion ->
+                assertTrue(minutes.all { art.shootingStars(art.frame(it, motion)).isEmpty() }, "$sky, $motion")
+            }
+            val steps = 0L until SHOOT_STEPS
+            val seen = steps.map { art.shootingStars(art.frame(it, BackdropMotion.Lively)) }
+            val out = seen.map { it.isNotEmpty() }
+            assertTrue(out.count { it } in 1 until steps.count() / SHOOT_RARE, "$sky: ${out.count { it }}")
+            val starts = out.indices.filter { out[it] && (it == 0 || !out[it - 1]) }
+            assertTrue(starts.size >= MIN_SHOOTS, "$sky: ${starts.size}")
+            starts.filter { it + MAX_SHOOT_STEPS * 2 < steps.count() }.forEach { start ->
+                val streak = seen.drop(start).takeWhile { it.isNotEmpty() }.map { it.single() }
+                assertTrue(streak.size <= MAX_SHOOT_STEPS, "$sky: ${streak.size} steps")
+                // Down to the left, flaring up and fading out, behind the planet, high in the room.
+                streak.zipWithNext().forEach { (a, b) -> assertTrue(b.x < a.x && b.y > a.y, "$sky") }
+                assertEquals(0, art.shootLooks.indexOf(streak.first().picture))
+                assertEquals(art.shootLooks.size - 1, art.shootLooks.indexOf(streak.last().picture))
+                streak.forEach {
+                    assertEquals(SPACE_STARS, it.after)
+                    assertTrue(it.y > art.top && it.y + it.picture.height < art.planetY, "$sky")
+                }
+            }
+            art.shootLooks.forEach { assertTrue(it.width <= MAX_SHOOT_WIDE && it.height <= MAX_SHOOT_WIDE / 2) }
+        }
+        val day = space(DaySky)
+        assertTrue(day.shootLooks.isEmpty())
+        assertTrue((0L until SHOOT_STEPS).all { day.shootingStars(day.frame(it, BackdropMotion.Lively)).isEmpty() })
+    }
+
+    @Test
+    fun `space lies back behind the list, muted, in few colours, the sky showing through its haze`() {
+        skies.forEach { sky ->
+            val art = space(sky)
+            val still = art.compose(art.frame(0, BackdropMotion.Still))
+            // Its planet and rocks muted; the haze takes the sky's own colour.
+            val scenery = (listOf(art.planetLand) + art.rockLooks).flatMap { it.pixels.filter { c -> c != 0 } }
+            val all = scenery.map(::saturation).average()
+            assertTrue(all < SPACE_SATURATION, "$sky: $all")
+            assertTrue(still.colors.size <= MAX_SPACE_COLOURS, "$sky: ${still.colors.size}")
+            // The upper part of the room mostly bare sky, hardly anything at its top.
+            val room = art.quiet - art.top
+            val share = { from: Int, to: Int ->
+                val cells = (from until to).sumOf { y -> (0 until phone.width).count { still[it, y] != 0 } }
+                cells.toFloat() / ((to - from) * phone.width)
+            }
+            val topShare = share(art.top, art.top + room / 8)
+            assertTrue(topShare < MAX_TOP_SHARE, "$sky: $topShare")
+            assertTrue(share(art.top, art.top + room / 2) < MAX_UPPER_SHARE, "$sky")
+            // The haze lies over the sky as a veil: dithered into it, so the sky shows between its pixels.
+            val haze = art.backdrop
+            val rows = (art.top until art.quiet).filter { y -> (0 until phone.width).any { haze[it, y] != 0 } }
+            assertTrue(rows.any { y -> (0 until phone.width).count { haze[it, y] == 0 } > phone.width / 4 }, "$sky")
+        }
+        // By day the planet is pale, hazed into the sky: less contrast than at night.
+        val spread = { sky: List<Color> ->
+            val art = space(sky)
+            val lights =
+                art.planetLand.pixels
+                    .filter { it != 0 }
+                    .map { Color(it).luminance() }
+            lights.max() - lights.min()
+        }
+        assertTrue(spread(DaySky) < spread(NightSky), "${spread(DaySky)} and ${spread(NightSky)}")
+    }
+
+    @Test
+    fun `nothing moves in space's quiet bottom, the deep dust fills it`() {
+        listOf(PixelBuddyColors.Sky, NightSky, DaySky).forEach { sky ->
+            val art = space(sky)
+            val quiet = phone.height - phone.height * QUIET_PERCENT / 100
+            assertTrue(art.quiet <= quiet + 1, "$sky: ${art.quiet}")
+            val still = art.compose(art.frame(0, BackdropMotion.Still))
+            val quietPart = { picture: Picture ->
+                picture.pixels.copyOfRange(art.quiet * phone.width, picture.pixels.size)
+            }
+            assertTrue(quietPart(still).all { it != 0 }, "$sky: the dust has gaps")
+            minutes.step(3).forEach { step ->
+                listOf(BackdropMotion.Calm, BackdropMotion.Lively).forEach { motion ->
+                    val shown = art.compose(art.frame(step, motion))
+                    assertContentEquals(quietPart(still), quietPart(shown), "$sky, $motion at $step")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `smooth, space's haze and dust have no dithered pattern`() {
+        val pattern = { dithering: Boolean ->
+            val haze = space(NightSky, dithering = dithering).backdrop
+            (0 until haze.height).sumOf { y ->
+                (1 until haze.width - 1).count { x ->
+                    haze[x, y] != 0 && haze[x - 1, y] == haze[x + 1, y] && haze[x, y] != haze[x - 1, y]
+                }
+            }
+        }
+        assertTrue(pattern(false) * DITHER_LESS < pattern(true), "${pattern(false)} and ${pattern(true)}")
+    }
+
+    @Test
+    fun `space fits any size, all of it in the lower half, still and lively`() {
+        val widths = listOf(16, 30, 48, 60, 90, 137, 200, 297, 400)
+        val heights = listOf(35, 60, 70, 85, 104, 137, 200, 300)
+        widths.forEach { width ->
+            heights.forEach { height ->
+                val area = BackdropArea(width, height)
+                listOf(NightSky, DaySky, PixelBuddyColors.Sky).forEach { sky ->
+                    val art = space(sky, area)
+                    art.prepare(BackdropMotion.Lively)
+                    val still = art.compose(art.frame(0, BackdropMotion.Still))
+                    val top = still.pixels.indexOfFirst { it != 0 } / width
+                    assertTrue(top > height / 2, "$area reaches row $top")
+                    // Not bare: the dust all across the bottom, the planet over it.
+                    assertEquals(width, (0 until width).count { x -> still[x, height - 1] != 0 }, "$area")
+                    assertTrue(art.planetLand.pixels.any { it != 0 }, "$area: no planet")
+                    if (sky == NightSky) assertTrue(SPACE_LAMP_ARGB in still.colors, "$area")
+                    for (step in 0L until SIZE_STEPS step 5) {
+                        val frame = art.frame(step, BackdropMotion.Lively)
+                        frame.pictures.forEach {
+                            assertTrue(it.y > height / 2, "$area at $step: a picture reaches row ${it.y}")
+                        }
+                        if (step % MINE_COMPOSE_EVERY == 0L) art.compose(frame)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `space's warm star is lit in the settings' swatches too, and at dusk, never by day`() {
+        listOf(BackdropArea(16, 35), BackdropArea(48, 104), BackdropArea(400, 300), phone).forEach { area ->
+            listOf(NightSky, PixelBuddyColors.Sky).forEach { sky ->
+                val art = space(sky, area)
+                val still = art.compose(art.frame(0, BackdropMotion.Still))
+                assertEquals(SPACE_LAMP_ARGB, still[art.warmStar.first, art.warmStar.second], "$area, $sky")
+                assertEquals(1, still.pixels.count { it == SPACE_LAMP_ARGB }, "$area, $sky")
+            }
+            val day = space(DaySky, area)
+            assertFalse(SPACE_LAMP_ARGB in day.compose(day.frame(0, BackdropMotion.Calm)).colors, "$area by day")
+        }
+    }
+
     @Test
     fun `at night the windows and lanterns are lit, by day they aren't`() {
         worlds.forEach { world ->
@@ -4319,6 +4837,62 @@ class BackdropTest {
         const val MAX_GRID_SHARE = 0.3f
         const val QUIET_COLOURS = 4
         val SYNTH_LAMP_ARGB = SkySprites.textSafe(Color(0xFFFFE27A)).toArgb()
+
+        /** Space's layers: the nebula and the dust, the far stars, the planet. */
+        const val SPACE_STARS = 1
+        const val SPACE_PLANET = 2
+
+        /** Its near stars move no more often than every this many steps, its planet's face likewise. */
+        const val MIN_STAR_STEPS = 8
+        const val MIN_TURN_STEPS = 8
+        const val THIRD = 1f / 3
+        const val DAY_FEWER = 3
+        const val STAR_SLACK = 0.01f
+        const val MAX_TWINKLES = 3
+
+        /** From one look of the turning face to the next at most this share of its pixels changes. */
+        const val MAX_TURN_CHANGE = 0.35f
+        const val MAX_PLANET_COLOURS = 12
+
+        /** Its planet at least this share of the width across, its middle at least this far down the screen. */
+        const val PLANET_WIDTH_SHARE = 0.4f
+        const val PLANET_LOW = 0.7f
+
+        /** At most a part in this many of the ring lies in the planet's shadow. */
+        const val SHADOW_SHARE = 4
+
+        /** Its asteroids: how many, how wide at most, how lumpy from what width, how many colours, how often moved. */
+        const val MIN_ROCKS = 3
+        const val MAX_ROCKS = 5
+        const val MAX_ROCK_WIDE = 11
+        const val LUMPY_FROM = 6
+        const val LUMPY = 1.25f
+        const val ROCK_COLOURS = 5
+        const val MIN_ROCK_MOVES = 20
+
+        /** Its saucer: enough steps for many passes, how many at least, steps between them (40 to 70 s), its size. */
+        const val SAUCER_STEPS = 6_000L
+        const val MIN_SAUCERS = 8
+        val SAUCER_BETWEEN = 320..560
+        const val MAX_SAUCER_WIDE = 13
+        const val MAX_SAUCER_TALL = 6
+
+        /** Its shooting stars: enough steps for a few, out at most a part in this many, how long, how big. */
+        const val SHOOT_STEPS = 12_000L
+        const val SHOOT_RARE = 50
+        const val MIN_SHOOTS = 5
+        const val MAX_SHOOT_STEPS = 8
+        const val MAX_SHOOT_WIDE = 12
+
+        /** How muted its planet and rocks are, how many colours it has, how bare its room's top and upper half are. */
+        const val SPACE_SATURATION = 0.45
+        const val MAX_SPACE_COLOURS = 96
+        const val MAX_TOP_SHARE = 0.1f
+        const val MAX_UPPER_SHARE = 0.5f
+
+        /** Smooth, its haze has at most a part in this many of the dithered one's patterned pixels. */
+        const val DITHER_LESS = 4
+        val SPACE_LAMP_ARGB = SkySprites.textSafe(Color(0xFFFFE27A)).toArgb()
 
         /** The forest's drifting rows: the far wood and the firs; every how many steps its rays are looked at. */
         const val FOREST_FAR = 0
