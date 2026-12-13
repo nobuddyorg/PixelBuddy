@@ -2693,7 +2693,7 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun `the pet's kind is picked above its colour, each shown in the colour chosen, and stored at once (#323)`() {
+    fun `the pet's kind is picked above its colour, each in the colour chosen, stored at once (#323, #325)`() {
         settings.value = Settings(pet = PetSettings(enabled = true, skin = PetSkin.Mint))
         showRoute(appUsage = FakeAppUsage(granted = true), startPage = SettingsPage.World)
         compose.onNodeWithText("Kind").performScrollTo().assertIsDisplayed()
@@ -2704,17 +2704,42 @@ class SettingsScreenTest {
         val colour = compose.onNodeWithText("Color").fetchSemanticsNode().boundsInRoot
         assertTrue(kind.bottom <= colour.top, "$kind $colour")
 
-        listOf("Pup" to PetKind.Pup, "Bunny" to PetKind.Bunny, "Robot" to PetKind.Robot, "Slime" to PetKind.Slime)
-            .forEach { (name, kind) ->
-                compose.onNodeWithContentDescription(name).performScrollTo().performClick()
-                assertEquals(kind, pet.kind)
-                compose.onNodeWithContentDescription(name).assertIsSelected()
-                compose.onNodeWithContentDescription("Critter").assertIsNotSelected()
-            }
+        val names =
+            listOf(
+                "Pup",
+                "Bunny",
+                "Robot",
+                "Slime",
+                "Baby dragon",
+                "Ghost",
+                "Owl",
+                "Frog",
+                "Penguin",
+                "Hamster",
+                "Crab",
+                "Octopus",
+            )
+        assertEquals(PetKind.entries.size - 1, names.size)
+        names.zip(PetKind.entries.drop(1)).forEach { (name, kind) ->
+            compose.onNodeWithContentDescription(name).performScrollTo().performClick()
+            assertEquals(kind, pet.kind)
+            compose.onNodeWithContentDescription(name).assertIsSelected()
+            compose.onNodeWithContentDescription("Critter").assertIsNotSelected()
+        }
+        // All thirteen wrap onto a few lines, none cut off at the side.
+        val width =
+            compose
+                .onRoot()
+                .fetchSemanticsNode()
+                .boundsInRoot.width
+        (names + "Critter").forEach { name ->
+            val bounds = compose.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot
+            assertTrue(bounds.left >= 0f && bounds.right <= width, "$name $bounds")
+        }
         // The colour stays as it was, and a new colour keeps the kind.
         assertEquals(PetSkin.Mint, pet.skin)
         compose.onNodeWithContentDescription("Plum").performScrollTo().performClick()
-        assertEquals(PetSettings(enabled = true, skin = PetSkin.Plum, kind = PetKind.Slime), pet)
+        assertEquals(PetSettings(enabled = true, skin = PetSkin.Plum, kind = PetKind.Octopus), pet)
         compose.assertAccessible(48 * compose.density.density)
     }
 
@@ -2728,11 +2753,25 @@ class SettingsScreenTest {
 
     @Test
     @Config(qualifiers = "+de")
-    fun `the pet's kinds are named in German too (#323)`() {
+    fun `the pet's kinds are named in German too (#323, #325)`() {
         settings.value = Settings(pet = PetSettings(enabled = true))
         showRoute(appUsage = FakeAppUsage(granted = true), startPage = SettingsPage.World)
         compose.onNodeWithText("Art").performScrollTo().assertIsDisplayed()
-        listOf("Kerlchen", "Welpe", "Häschen", "Roboter", "Schleim").forEach { name ->
+        listOf(
+            "Kerlchen",
+            "Welpe",
+            "Häschen",
+            "Roboter",
+            "Schleim",
+            "Drachenbaby",
+            "Gespenst",
+            "Eule",
+            "Frosch",
+            "Pinguin",
+            "Hamster",
+            "Krabbe",
+            "Oktopus",
+        ).forEach { name ->
             compose.onNodeWithContentDescription(name).assertExists()
         }
     }

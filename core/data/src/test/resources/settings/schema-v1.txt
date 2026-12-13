@@ -432,3 +432,11 @@ PetKind.Pup
 PetKind.Bunny
 PetKind.Robot
 PetKind.Slime
+PetKind.BabyDragon
+PetKind.Ghost
+PetKind.Owl
+PetKind.Frog
+PetKind.Penguin
+PetKind.Hamster
+PetKind.Crab
+PetKind.Octopus
