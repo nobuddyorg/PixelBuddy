@@ -14,8 +14,10 @@ import kotlin.math.sin
  * with a hazy mountain island and thin clouds above it, a ship at anchor in the bay and the sky's light on the water,
  * and in front a sandy hill with palms and a tavern on stilts, its jetty with lanterns, cargo and a rowboat tied at its
  * end. Calm, the light on the water shimmers, the lanterns flicker softly at night, the ship's masts sway, the rowboat
- * bobs and the foam laps the beach; lively, gulls cross by day and at dusk, the flags wave, the ripples rock to and fro
- * and the clouds drift. Our own drawing: no game's characters, places or art.
+ * bobs and the foam laps the beach; lively, gulls cross by day and at dusk, now and then on a dark night a skiff is
+ * rowed slowly across the bay with its lantern lit, the flags wave and the clouds drift, and very rarely a
+ * three-headed monkey peeks over a bush on the hill, looks about and ducks away. The ripples stand still.
+ * Our own drawing: no game's characters, places or art.
  */
 internal class PirateIsland(
     area: BackdropArea,
@@ -44,6 +46,8 @@ internal class PirateIsland(
     private val troughs = seaBands.indices.map { seaBands[min(SEA_BANDS - 1, it + 1)] }
     private val skyLight = tones.scenery(0xFFF4E6C8, LIGHT_HAZE)
     private val skyLightDim = tones.scenery(0xFFB8B4C8, LIGHT_HAZE)
+    private val sunGlint = tones.scenery(0xFFFFFFFF, SUN_HAZE)
+    private val sunGlintDim = tones.scenery(0xFFC4D4EA, SUN_HAZE)
     private val farLand = tones.scenery(0xFF34506A, FAR)
     private val farLandLit = tones.scenery(0xFF4E6A7E, FAR)
     private val farLight = tones.lamp(0xFFB06A34, 0xFF34506A)
@@ -88,6 +92,12 @@ internal class PirateIsland(
     private val porthole = tones.lamp(0xFFFFB24C, 0xFF2E1E18)
     private val shipShadow = tones.scenery(0xFF101830, MIDDLE)
     private val gull = tones.scenery(0xFFD8D8E0, MIDDLE)
+    private val skiffWood = tones.scenery(0xFF3A2A20, MIDDLE)
+    private val rower = tones.scenery(0xFF1C1820, MIDDLE)
+    private val fur = tones.scenery(0xFF6E4C30)
+    private val furDark = tones.scenery(0xFF3E2A1A)
+    private val muzzle = tones.scenery(0xFFB8906A)
+    private val monkeyEye = tones.scenery(0xFF120C08)
 
     // ---- Pictures, made once ----
 
@@ -327,6 +337,28 @@ internal class PirateIsland(
     private val gullUp = picture(mapOf('g' to gull), ".g.g.", "g.g.g")
     private val gullDown = picture(mapOf('g' to gull), "gg.gg", "..g..")
 
+    /**
+     * A little skiff far out on the bay at night, going right: a lantern on a pole at its stern lighting its gunwale
+     * and the water under it, and someone rowing, leaning forward and pulling back. Going left it is mirrored.
+     */
+    private val skiffRight =
+        SKIFF_LOOKS.map { rows ->
+            picture(
+                mapOf(
+                    'y' to window,
+                    'p' to skiffWood,
+                    'k' to plankLit,
+                    'h' to skiffWood,
+                    'r' to rower,
+                    'g' to lampOnWater,
+                    'f' to foam,
+                ),
+                *rows.toTypedArray(),
+            )
+        }
+    private val skiffLeft = skiffRight.map { it.mirrored() }
+    val skiffLooks: List<Picture> = skiffRight + skiffLeft
+
     // ---- Where things are ----
 
     /** The island reaches in from the left edge, highest there. */
@@ -369,6 +401,29 @@ internal class PirateIsland(
     private val shipY = waterline - shipStill.height
     private val hasShip = shipX >= islandWidth && shipX + shipStill.width <= width
 
+    /**
+     * A three-headed monkey, a scruffy little one, as it peeks over a bush: in a look for each turn of its heads, each
+     * head looking its own way. The first is how it comes up and ducks away.
+     */
+    val monkeyLooks: List<Picture> =
+        MONKEY_TURNS.map { turn ->
+            val heads = turn.map { MONKEY_HEADS.getValue(it) }
+            val rows = List(MONKEY_HEAD_ROWS) { r -> heads.joinToString(".") { it[r] } } + MONKEY_BODY
+            picture(mapOf('f' to fur, 'F' to furDark, 'd' to muzzle, 'e' to monkeyEye), *rows.toTypedArray())
+        }
+
+    /** The bush the monkey peeks over: the first on the hill, between the palms; its left column and top row. */
+    private val monkeyBush =
+        (islandWidth * BUSHES[0]).roundToInt().let { x -> x to surface(x + bush.width / 2) - bush.height + 2 }
+
+    /** Where the monkey is when it is all the way up: its shoulders level with the bush's top. */
+    private val monkeyX = monkeyBush.first + bush.width / 2 - monkeyLooks[0].width / 2
+    private val monkeyTop = monkeyBush.second - MONKEY_HEAD_ROWS
+
+    /** The skiff's top: further out than the ship, which it passes behind. */
+    private val skiffY = horizon + max(2, (waterline - horizon) / 2) - SKIFF_LOOKS[0].size + 2
+    private val skiffPeriod = max(SKIFF_PERIOD, (width + SKIFF_MARGIN * 2) * SKIFF_SLOW + SKIFF_REST)
+
     /** The sky's light on the water: a column of glitter below the moon's column, widening towards the shore. */
     private val pathX = (width * PATH_AT).roundToInt()
     private val pathWidth = max(2, min(PATH_WIDTH, width / PATH_SHARE))
@@ -393,8 +448,8 @@ internal class PirateIsland(
             BackdropLayer(foregroundTop, foreground()),
         )
 
-    /** The ripples, still or rocking a pixel to and fro: not a current, the swell of a bay. */
-    private val rippling = ripples()
+    /** The ripples: they stand still, as on a calm bay. */
+    val rippling: Picture = ripples()
 
     /** [from] with [amount] of [to] mixed in. */
     private fun blend(
@@ -599,25 +654,28 @@ internal class PirateIsland(
 
     /**
      * The sky's light on the water, in [PATH_LOOKS] looks to shimmer through: at night the moon's long column, at dusk
-     * a shorter warm glint near the horizon, and by day only a few sparkles.
+     * a shorter warm glint near the horizon, and by day the sun's pale glitter, broader and more broken up.
      */
-    private val paths =
+    val paths: List<Picture> =
         List(PATH_LOOKS) { look ->
             when {
                 tones.dark -> glitter(look, reach = 1f)
                 tones.warm -> glitter(look, reach = DUSK_REACH)
-                else -> sparkles(look)
+                else -> glitter(look, DAY_REACH, sunGlint, sunGlintDim, DAY_FLICKER)
             }
         }
 
     /**
      * The glitter in its [look], down a [reach] of the sea: dashes on every other row, wider apart and fewer towards
-     * its end, bright in the middle; each look moves every row's dashes a pixel or not and drops a few, so the light
-     * shimmers in place.
+     * its end, [bright] in the middle, else [dim]; each look moves every row's dashes a pixel or not and drops one in
+     * [flicker], so the light shimmers in place.
      */
     private fun glitter(
         look: Int,
         reach: Float,
+        bright: Int = skyLight,
+        dim: Int = skyLightDim,
+        flicker: Int = GLITTER_FLICKER,
     ): Picture {
         val out = Picture(pathWidth, sea)
         val rows = (sea * reach).roundToInt()
@@ -629,26 +687,14 @@ internal class PirateIsland(
             while (x <= pathWidth / 2 + half) {
                 val length = 1 + hash(2 + (near * MAX_GLITTER).toInt(), x.toLong(), row.toLong())
                 val shown = hash(PERCENT, x.toLong(), row.toLong()) >= near * PATH_FADE
-                val flicker = hash(GLITTER_FLICKER, x.toLong(), row.toLong(), look.toLong()) == 0
-                if (row == 1 || (shown && !flicker)) {
+                val gone = hash(flicker, x.toLong(), row.toLong(), look.toLong()) == 0
+                if (row == 1 || (shown && !gone)) {
                     val centre = abs(x - pathWidth / 2).toFloat() / (half + 1)
-                    val color = if (centre < 0.5f - near / 2) skyLight else skyLightDim
+                    val color = if (centre < 0.5f - near / 2) bright else dim
                     repeat(length) { out[x + shift + it, row] = color }
                 }
                 x += length + 1 + hash(2, x.toLong(), row.toLong(), 3)
             }
-        }
-        return out
-    }
-
-    /** A few sparkles of daylight on the water, a different few in each [look]. */
-    private fun sparkles(look: Int): Picture {
-        val out = Picture(pathWidth, sea)
-        repeat(SPARKLES) { i ->
-            val row = 2 + hash(max(1, sea - 2), i.toLong(), look.toLong())
-            val x = hash(pathWidth, i.toLong(), look.toLong(), 1)
-            out[x, row] = skyLightDim
-            if (hash(2, i.toLong(), look.toLong(), 2) == 0) out[x + 1, row] = skyLightDim
         }
         return out
     }
@@ -701,10 +747,10 @@ internal class PirateIsland(
             val lively = motion == BackdropMotion.Lively
             val look = if (calm) (step / PATH_STEPS % PATH_LOOKS).toInt() else 0
             val shimmer = if (calm) (step / LAMP_STEPS % 2).toInt() else 0
-            val swell = if (lively) SWELL[(step / SWELL_STEPS % SWELL.size).toInt()] else 0
-            add(PlacedPicture(rippling, swell, horizon, SEA))
+            add(PlacedPicture(rippling, 0, horizon, SEA))
             add(PlacedPicture(paths[look], pathX - pathWidth / 2, horizon, SEA))
             add(PlacedPicture(foams[if (calm) (step / FOAM_STEPS % 2).toInt() else 0], 0, plank, SEA))
+            if (lively && tones.dark && hasShip) skiff(step)
             if (hasShip) {
                 val blowing = if (lively && step / FLAG_STEPS % 2 == 1L) 2 else 0
                 val swaying = if (calm && step / SWAY_STEPS % 2 == 1L) 1 else 0
@@ -727,7 +773,29 @@ internal class PirateIsland(
                 add(PlacedPicture(boat, boatX, plank + BOAT_DOWN + bob, FRONT))
             }
             if (lively && !tones.dark) gulls(step)
+            if (lively && !small) monkey(step)
         }
+
+    /**
+     * Very rarely a three-headed monkey peeks up from behind the bush between the palms, a row at a time, its heads
+     * look about, each its own way, and it ducks away again, quicker. Behind the hill, which hides it below its bush.
+     */
+    private fun MutableList<PlacedPicture>.monkey(step: Long) {
+        val cycle = step / MONKEY_PERIOD
+        val t = step % MONKEY_PERIOD - hash((MONKEY_PERIOD - MONKEY_STEPS).toInt(), cycle, 5)
+        if (t !in 0 until MONKEY_STEPS) return
+        val looking = MONKEY_RISE * MONKEY_RISE_STEPS
+        val ducking = MONKEY_STEPS - MONKEY_RISE
+        val up =
+            when {
+                t < looking -> t / MONKEY_RISE_STEPS + 1
+                t >= ducking -> MONKEY_STEPS - t
+                else -> MONKEY_RISE
+            }.toInt()
+        val glance =
+            if (t < looking || t >= ducking) 0 else MONKEY_GLANCES[((t - looking) / MONKEY_GLANCE_STEPS).toInt()]
+        add(PlacedPicture(monkeyLooks[glance], monkeyX, monkeyTop + MONKEY_RISE.toInt() - up, CLOUDS))
+    }
 
     /** Now and then a flock of three gulls crosses low over the far land, from either side; not at night. */
     private fun MutableList<PlacedPicture>.gulls(step: Long) {
@@ -742,6 +810,20 @@ internal class PirateIsland(
             val x = if (leftToRight) lead - back else lead + back
             val up = (step / 2 + i) % 2 == 0L
             add(PlacedPicture(if (up) gullUp else gullDown, x, y + down, FRONT))
+        }
+    }
+
+    /** Now and then at night a skiff is rowed slowly across the bay, its lantern lit, one way or the other. */
+    private fun MutableList<PlacedPicture>.skiff(step: Long) {
+        val cycle = step / skiffPeriod
+        val along = ((step % skiffPeriod) / SKIFF_SLOW).toInt()
+        val look = skiffRight[0]
+        if (along >= width + SKIFF_MARGIN * 2) return
+        val stroke = (step / SKIFF_STROKE % skiffRight.size).toInt()
+        if (cycle % 2 == 0L) {
+            add(PlacedPicture(skiffRight[stroke], along - SKIFF_MARGIN - look.width / 2, skiffY, SEA))
+        } else {
+            add(PlacedPicture(skiffLeft[stroke], width + SKIFF_MARGIN - along - look.width / 2, skiffY, SEA))
         }
     }
 
@@ -819,10 +901,6 @@ internal class PirateIsland(
         /** How far towards the shore (0 to 1) the ripples have a shade under them. */
         const val TROUGH_FROM = 0.45f
 
-        /** The ripples rock along this to and fro, a step of it every [SWELL_STEPS]. */
-        val SWELL = listOf(0, 1, 0, -1)
-        const val SWELL_STEPS = 12
-
         /** The palms' crowns' rows above the top of the trunk, and below which sea the small crown is enough. */
         const val BIG_CROWN_TOP = 7
         const val YOUNG_CROWN_TOP = 5
@@ -878,9 +956,13 @@ internal class PirateIsland(
         /** The moon's column on the sky (see the moving sky), so its light lies on the water below it. */
         const val PATH_AT = 0.84f
 
-        /** How far down the sea the warm glint of dusk reaches, and how many sparkles there are by day. */
+        /** How far down the sea the warm glint of dusk reaches, and the sun's glitter by day. */
         const val DUSK_REACH = 0.45f
-        const val SPARKLES = 7
+        const val DAY_REACH = 0.7f
+
+        /** The sun's glitter: a touch of the sky's haze, and one dash in this many gone in each look. */
+        const val SUN_HAZE = 0.2f
+        const val DAY_FLICKER = 4
         const val PATH_WIDTH = 24
 
         /** The glitter at the shore is no wider than the width divided by this. */
@@ -913,7 +995,48 @@ internal class PirateIsland(
 
         /** The layers the moving pictures lie on: the sea (the ripples, the ship, the light on it) and the front. */
         const val SEA = 1
+        const val CLOUDS = 2
         const val FRONT = 3
+
+        /**
+         * The three-headed monkey: once in so many steps, at a time of its own, for so many steps; it comes up so many
+         * rows, a row every so many steps, then its heads turn every so many steps, and it ducks a row a step.
+         */
+        const val MONKEY_PERIOD = 2_400L
+        const val MONKEY_RISE = 6L
+        const val MONKEY_RISE_STEPS = 2L
+        const val MONKEY_GLANCE_STEPS = 6L
+        val MONKEY_GLANCES = listOf(0, 1, 2, 1, 3, 0)
+        val MONKEY_STEPS = MONKEY_RISE * MONKEY_RISE_STEPS + MONKEY_GLANCES.size * MONKEY_GLANCE_STEPS + MONKEY_RISE
+
+        /** Its heads: looking left, ahead, right; tufts of fur on top, the eyes and the muzzle. */
+        val MONKEY_HEADS =
+            mapOf(
+                'L' to listOf("Ff.", "fff", "edf", "ddF"),
+                'F' to listOf(".F.", "fff", "ede", "fdf"),
+                'R' to listOf(".fF", "fff", "fde", "Fdd"),
+            )
+        const val MONKEY_HEAD_ROWS = 4
+
+        /** Which way each of its heads looks, in each look: never two the same way. */
+        val MONKEY_TURNS = listOf("LFR", "RFL", "FLR", "LRF")
+
+        /** Its shoulders and scruffy body, mostly behind the bush. */
+        val MONKEY_BODY = listOf(".fFfFfFfFf.", "..fFfffFf..", "...fffff...", "...fFfFf...", "...ff.ff...")
+
+        /** The skiff: how often it comes, a pixel every how many steps, how long a stroke of its oars lasts. */
+        const val SKIFF_PERIOD = 1_600L
+        const val SKIFF_MARGIN = 10
+        const val SKIFF_SLOW = 4
+        const val SKIFF_REST = 400L
+        const val SKIFF_STROKE = 8
+
+        /** The skiff leaning forward and pulling back; its lantern's light on the water under its stern. */
+        val SKIFF_LOOKS =
+            listOf(
+                listOf("y.........", "p......r..", "p.....rr..", "pkkkkkkkkk", ".hhhhhhhh.", "g........."),
+                listOf("y.........", "p.....r...", "p.....rr..", "pkkkkkkkkk", ".hhhhhhhhf", "gg........"),
+            )
 
         /** The flock: how far behind the lead each gull flies, and how much lower. */
         val FLOCK = listOf(0 to 0, 7 to 3, 13 to -1)

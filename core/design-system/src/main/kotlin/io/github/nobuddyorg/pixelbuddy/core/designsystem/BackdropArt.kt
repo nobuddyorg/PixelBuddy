@@ -97,8 +97,9 @@ internal fun picture(
 }
 
 /**
- * A still part of a world: [picture] across the width with its top on row [y]. While lively it drifts a pixel to the
- * left every [drift] steps (0: never) and comes round again, like a side-scroller's far layers.
+ * A part of a world: [picture] across the width with its top on row [y]. While lively it drifts a pixel to the left
+ * every [drift] steps (0: never) and comes round again. Only sky layers, such as clouds and stars, drift: the land
+ * stands still.
  */
 internal class BackdropLayer(
     val y: Int,

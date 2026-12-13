@@ -27,8 +27,9 @@ import kotlin.math.sqrt
  * A coral-pink tentacle, outlined in a darker coral, with darker suckers along its inner side, peeks out of the ground
  * between the houses now and then: calm, it shoots up stretched thin, lands squashed, looks about and ducks away,
  * rarely and somewhere else each time, while the washing sways; lively, it comes out more often, bounces and waves the
- * curl of its tip, smoke puffs from the chimneys and the clouds and hills drift. Everything is outlined in a darker
- * shade of its own colour, never in black. Our own drawing: the tentacle has no face, and nothing is taken from a game.
+ * curl of its tip, smoke puffs from the chimneys and the clouds drift; the hills stand still. Everything is outlined
+ * in a darker shade of its own colour, never in black. Our own drawing: the tentacle has no face, and nothing is
+ * taken from a game.
  */
 internal class TentacleCartoon(
     area: BackdropArea,
@@ -642,8 +643,8 @@ internal class TentacleCartoon(
     override val layers: List<BackdropLayer> =
         listOf(
             clouds().cropped().let { (top, picture) -> BackdropLayer(top, picture, CLOUD_DRIFT) },
-            BackdropLayer(horizon - farRise - towerRoom, farHills(), FAR_DRIFT),
-            BackdropLayer(horizon - nearRise - treeRoom, nearHills(), NEAR_DRIFT),
+            BackdropLayer(horizon - farRise - towerRoom, farHills()),
+            BackdropLayer(horizon - nearRise - treeRoom, nearHills()),
             BackdropLayer(villageTop, village()),
             BackdropLayer(meadowTop(), meadow()),
         )
@@ -1042,7 +1043,7 @@ internal class TentacleCartoon(
     /**
      * The colour of [bands] [depth] rows down from where they start, the next band beginning at each of [edges]: flat
      * bands, each going over into the next in a seam of [SEAM_ROWS] dithered rows (else straight away). In a layer
-     * that [wraps] round as it drifts, the dither's pattern comes round with it.
+     * that [wraps] round the width, the dither's pattern comes round with it.
      */
     private fun banded(
         bands: List<Int>,
@@ -1639,8 +1640,6 @@ internal class TentacleCartoon(
 
         /** How far down the near hills' bands begin: thin near the top, as the light catches them. */
         val HILL_BANDS = listOf(3, 9, 18)
-        const val FAR_DRIFT = 14
-        const val NEAR_DRIFT = 7
         const val BAYER_SIZE = 4
         const val BAYER_CELLS = 16f
         val BAYER = Dither.bayerMatrix(BAYER_SIZE)

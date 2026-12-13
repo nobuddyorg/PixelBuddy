@@ -26,12 +26,12 @@ import kotlin.math.sqrt
  * - Still: one picture.
  * - Calm: light falls from the surface in slow, swaying shafts; the surface ripples; the seaweed sways; bubbles rise
  *   from cracks in the sand and pop under the surface.
- * - Lively: more bubbles; the far ruins and the dunes drift, the far ones slower; now and then a small school of fish
- *   crosses, behind the near ruins.
+ * - Lively: more bubbles; now and then a small school of fish crosses, behind the near ruins. The ruins and the dunes
+ *   stand still.
  *
- * The shafts are part of the water, a picture of its own behind everything, so they never break up as the layers
- * drift through them. Every picture is drawn once at construction; a frame only places them. Our own drawing: no
- * game's city, characters or art, and no famous sunken city.
+ * The shafts are part of the water, a picture of its own behind everything. Every picture is drawn once at
+ * construction; a frame only places them. Our own drawing: no game's city, characters or art, and no famous sunken
+ * city.
  */
 internal class SunkenCity(
     area: BackdropArea,
@@ -699,7 +699,7 @@ internal class SunkenCity(
 
     /**
      * Far off: a line of dunes and on it the hazy outlines of a colonnade with its lintel broken, a dome with a hole
-     * in it and a tower's stub. Flat colours round the width, so it drifts without a seam.
+     * in it and a tower's stub. Flat colours, round the width without a seam.
      */
     private fun farRuins(): Picture {
         val out = Picture(width, height)
@@ -792,8 +792,8 @@ internal class SunkenCity(
     }
 
     /**
-     * Nearer: low dunes with a few column stubs and fallen blocks on them, hazed into the water. Flat colours round
-     * the width, so it drifts without a seam.
+     * Nearer: low dunes with a few column stubs and fallen blocks on them, hazed into the water. Flat colours, round
+     * the width without a seam.
      */
     private fun midDunes(): Picture {
         val out = Picture(width, height)
@@ -860,8 +860,8 @@ internal class SunkenCity(
         val (nearTop, near) = Picture(width, height, nearLayer.pixels.copyOf()).keptLow().cropped()
         layers =
             listOf(
-                BackdropLayer(farTop, far, FAR_DRIFT),
-                BackdropLayer(midTop, mid, MID_DRIFT),
+                BackdropLayer(farTop, far),
+                BackdropLayer(midTop, mid),
                 BackdropLayer(nearTop, near),
             )
     }
@@ -1367,10 +1367,6 @@ internal class SunkenCity(
         const val MID_STUB_WIDE = 3
         const val MID_STUB_TALL = 7
         const val MID_STUB_SPREAD = 5
-
-        /** How the far layers drift while lively: the far ruins slower. */
-        const val FAR_DRIFT = 26
-        const val MID_DRIFT = 13
 
         /** The shafts: how far apart and how wide, how they slant and widen, how far down they reach, their light. */
         const val SHAFT_GAP = 40
