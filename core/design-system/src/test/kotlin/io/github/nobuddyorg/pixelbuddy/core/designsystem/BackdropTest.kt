@@ -2903,6 +2903,1119 @@ class BackdropTest {
         }
     }
 
+    private fun desert(
+        sky: List<Color> = PixelBuddyColors.Sky,
+        area: BackdropArea = phone,
+        dithering: Boolean = true,
+    ) = art(BackdropWorld.Desert, sky, area, dithering) as Desert
+
+    /** The desert's sun in [frame], if it is up. */
+    private fun Desert.sun(frame: BackdropFrame) = frame.pictures.firstOrNull { it.picture in sunLooks }
+
+    /** The heat wavering over the desert's horizon in [frame], if any. */
+    private fun Desert.shimmer(frame: BackdropFrame) = frame.pictures.firstOrNull { it.picture in shimmerLooks }
+
+    /** The wisps of sand blowing in the desert in [frame]. */
+    private fun Desert.wisps(frame: BackdropFrame) = frame.pictures.filter { it.picture in sandLooks }
+
+    /** The desert camp's flickering fire in [frame], if any. */
+    private fun Desert.fire(frame: BackdropFrame) = frame.pictures.firstOrNull { it.picture in campLooks }
+
+    /** The top row of [picture] in each column, or its height where the column is empty. */
+    private fun skyline(picture: Picture) =
+        IntArray(picture.width) { x -> (0 until picture.height).firstOrNull { picture[x, it] != 0 } ?: picture.height }
+
+    @Test
+    fun `in the desert the sun's glare breathes slowly and the heat wavers, only while calm or lively`() {
+        listOf(PixelBuddyColors.Sky, DaySky, MonoSky).forEach { sky ->
+            val art = desert(sky)
+            assertEquals(DESERT_GLARE_LOOKS, art.sunLooks.size, "$sky")
+            assertTrue(art.shimmerLooks.isNotEmpty(), "$sky")
+            // Still: the sun in its middle look, no heat.
+            val middle = art.sunLooks[art.sunLooks.size / 2]
+            minutes.step(SKY_EVERY).forEach { step ->
+                val still = art.frame(step, BackdropMotion.Still)
+                assertTrue(art.sun(still)?.picture === middle, "$sky at $step")
+                assertEquals(null, art.shimmer(still), "$sky at $step")
+            }
+            listOf(BackdropMotion.Calm, BackdropMotion.Lively).forEach { motion ->
+                val frames = minutes.map { art.frame(it, motion) }
+                // The glare swells and fades through all its looks, a look at a time and slowly, the sun staying put.
+                val suns = frames.map { art.sun(it)!! }
+                assertEquals(1, suns.map { it.x to it.y }.toSet().size, "$sky, $motion")
+                assertTrue(suns.all { it.after == BackdropLayer.BEFORE_ALL }, "$sky, $motion: behind the dunes")
+                val looks = suns.map { art.sunLooks.indexOf(it.picture) }
+                assertEquals(art.sunLooks.size, looks.toSet().size, "$sky, $motion")
+                looks.zipWithNext().forEach { (a, b) -> assertTrue(abs(a - b) <= 1, "$sky, $motion: $a to $b") }
+                val changes = looks.zipWithNext().count { (a, b) -> a != b }
+                assertTrue(changes < minutes.count() / STEPS_A_SECOND / 2, "$sky, $motion: $changes changes")
+                // The heat wavers all the time, in the air just over the horizon, behind the far land.
+                val heat = frames.map { art.shimmer(it)!! }
+                assertTrue(heat.map { it.picture }.toSet().size >= 3, "$sky, $motion")
+                heat.forEach {
+                    assertEquals(BackdropLayer.BEFORE_ALL, it.after)
+                    assertEquals(art.shimmerRows.first, it.y)
+                    assertTrue(it.y + it.picture.height <= art.horizon, "$sky, $motion")
+                }
+                // Thin streaks: a few pixels of the rows, each look a little different from the last.
+                art.shimmerLooks.forEach { look ->
+                    val lit = look.pixels.count { it != 0 }
+                    assertTrue(lit > 0 && lit < look.pixels.size * MAX_SHIMMER_SHARE, "$sky: $lit")
+                }
+            }
+            // The sun is the brightest of the scenery's colours, and it glows: a warm light, at dusk a strong one.
+            val disc = middle[middle.width / 2, middle.height / 2]
+            val brightest = art.layers.flatMap { it.picture.colors }.maxOf { Color(it).luminance() }
+            assertTrue(Color(disc).luminance() >= brightest - EPSILON, "$sky: ${Integer.toHexString(disc)}")
+            assertTrue(red(disc) > blue(disc), "$sky: ${Integer.toHexString(disc)}")
+            if (sky == PixelBuddyColors.Sky) assertTrue(saturation(disc) > GLOW_SATURATION, Integer.toHexString(disc))
+        }
+        // At night no sun and no heat: the sky has its own moon.
+        val night = desert(NightSky)
+        assertTrue(night.sunLooks.isEmpty() && night.shimmerLooks.isEmpty(), "a sun or heat at night")
+        minutes.step(SKY_EVERY).forEach { step ->
+            BackdropMotion.entries.forEach { motion ->
+                val frame = night.frame(step, motion)
+                assertEquals(null, night.sun(frame))
+                assertEquals(null, night.shimmer(frame))
+            }
+        }
+    }
+
+    @Test
+    fun `at dusk the desert's sun stands low on the horizon, half behind the far land`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137)).forEach { area ->
+            val art = desert(PixelBuddyColors.Sky, area)
+            val sun = art.sun(art.frame(0, BackdropMotion.Still))!!
+            val picture = sun.picture
+            val middle = sun.y + picture.height / 2
+            assertTrue(sun.y > area.height / 2, "$area")
+            assertTrue(middle in art.horizon - picture.height / 2 until art.horizon, "$area: at $middle")
+            // Big: a good share of the room under the sky, and the far land covers some of it.
+            val room = art.quiet - area.height / 2
+            assertTrue(picture.height * MIN_SUN_SHARE_OF_ROOM >= room, "$area: ${picture.height} of $room")
+            val shown = art.compose(art.frame(0, BackdropMotion.Still))
+            val all = picture.pixels.count { it != 0 }
+            val seen =
+                (0 until picture.height).sumOf { y ->
+                    (0 until picture.width).count { x ->
+                        picture[x, y] != 0 && shown[sun.x + x, sun.y + y] == picture[x, y]
+                    }
+                }
+            assertTrue(seen in all / 4 until all * 9 / 10, "$area: $seen of $all")
+        }
+    }
+
+    @Test
+    fun `in the desert sand blows off the near dunes' crests, downwind, only while lively`() {
+        skies.forEach { sky ->
+            val art = desert(sky)
+            listOf(BackdropMotion.Still, BackdropMotion.Calm).forEach { motion ->
+                assertTrue(minutes.all { art.wisps(art.frame(it, motion)).isEmpty() }, "$sky, $motion")
+            }
+            val seen = minutes.map { art.wisps(art.frame(it, BackdropMotion.Lively)) }
+            assertTrue(seen.count { it.isNotEmpty() } > minutes.count() / 2, "$sky")
+            assertEquals(
+                art.sandLooks.size,
+                seen
+                    .flatten()
+                    .map { it.picture }
+                    .toSet()
+                    .size,
+                "$sky",
+            )
+            // Thin: one row, a few pixels; in front of the near sand, above the quiet bottom.
+            seen.flatten().forEach {
+                assertEquals(DESERT_NEAR, it.after)
+                assertEquals(1, it.picture.height)
+                assertTrue(it.picture.width <= MAX_WISP_WIDE, "$sky")
+                assertTrue(it.y > phone.height / 2 && it.y < art.quiet, "$sky: at ${it.y}")
+            }
+            // Each comes off a crest, just over it, and streams on downwind to the right, sinking a little and
+            // fading a look at a time; it goes out at its faintest, never mid-air.
+            val look = { placed: PlacedPicture -> art.sandLooks.indexOf(placed.picture) }
+            val follows = { earlier: PlacedPicture, later: PlacedPicture ->
+                later.x - earlier.x in 0..1 && later.y - earlier.y in 0..1 && look(later) - look(earlier) in 0..1
+            }
+            val starts = art.crests.map { (x, y) -> x + 1 to y }
+            seen.zipWithNext().forEachIndexed { step, (before, now) ->
+                now.filter { new -> before.none { follows(it, new) } }.forEach {
+                    assertEquals(0, look(it), "$sky at ${step + 1}: one comes from nowhere")
+                    assertTrue((it.x to it.y) in starts, "$sky at ${step + 1}: one starts off a crest")
+                }
+                before.filter { old -> now.none { follows(old, it) } }.forEach {
+                    assertEquals(art.sandLooks.size - 1, look(it), "$sky at ${step + 1}: one goes out bright")
+                }
+            }
+            // The crests are the near dunes' tops: sand right under them, and lower on either side.
+            assertTrue(art.crests.size >= 2, "$sky")
+            val tops = skyline(art.nearLand)
+            art.crests.forEach { (x, y) ->
+                assertEquals(0, art.nearLand[x, y], "$sky")
+                assertEquals(y + 1, tops[x], "$sky")
+                assertTrue(tops[x - CREST_REACH] >= tops[x] && tops[x + CREST_REACH] > tops[x], "$sky: no crest at $x")
+            }
+        }
+    }
+
+    @Test
+    fun `the desert's middle dunes drift only while lively, the far ones slower, without a seam`() {
+        skies.forEach { sky ->
+            val dithered = desert(sky, dithering = true)
+            val smooth = desert(sky, dithering = false)
+            val drifting = dithered.layers.indices.filter { dithered.layers[it].drift > 0 }
+            assertEquals(listOf(DESERT_BACK, DESERT_MID), drifting)
+            drifting.forEach { layer ->
+                assertContentEquals(dithered.layers[layer].picture.pixels, smooth.layers[layer].picture.pixels)
+            }
+            listOf(BackdropMotion.Still, BackdropMotion.Calm).forEach { motion ->
+                assertTrue(minutes.all { step -> dithered.frame(step, motion).shifts.all { it == 0 } }, "$motion")
+            }
+            // The pyramids and the near dunes stay put while lively.
+            assertTrue(
+                minutes.all { step ->
+                    dithered
+                        .frame(
+                            step,
+                            BackdropMotion.Lively,
+                        ).shifts
+                        .let { it[DESERT_FAR] == 0 && it[DESERT_NEAR] == 0 }
+                },
+            )
+        }
+        val drifts = desert().layers.map { it.drift }
+        assertTrue(drifts[DESERT_BACK] > drifts[DESERT_MID] && drifts[DESERT_MID] > 0, "$drifts")
+        assertTrue(drifts[DESERT_FAR] == 0 && drifts[DESERT_NEAR] == 0, "$drifts")
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
+            listOf(NightSky, DaySky).forEach { sky ->
+                val art = desert(sky, area)
+                art.layers.filter { it.drift > 0 }.forEach { drifting ->
+                    val layer = drifting.picture
+                    val width = area.width
+                    // Across the seam the skyline steps no more than anywhere else, and no colour meets one it never
+                    // does elsewhere.
+                    val top = skyline(layer)
+                    val steepest = (0 until width - 1).maxOf { abs(top[it] - top[it + 1]) }
+                    assertTrue(abs(top[0] - top[width - 1]) <= steepest, "$area: ${top[0]} and ${top[width - 1]}")
+                    val pairs =
+                        (0 until width - 1)
+                            .flatMap { x -> (0 until layer.height).map { layer[x, it] to layer[x + 1, it] } }
+                            .toSet()
+                    val across = (0 until layer.height).map { layer[width - 1, it] to layer[0, it] }
+                    assertTrue(pairs.containsAll(across), "$area: a colour breaks at the seam")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the desert's dunes have sharp crests, a gentle lit windward slope and a steep slip face in shadow`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137)).forEach { area ->
+            listOf(PixelBuddyColors.Sky, NightSky, DaySky).forEach { sky ->
+                val art = desert(sky, area)
+                listOf(art.backLand to DESERT_BACK, art.midLand to DESERT_MID).forEach { (land, layer) ->
+                    val tops = skyline(land)
+                    val at = { x: Int -> -tops[x.mod(area.width)] }
+                    // A summit: the last column of a top, nothing higher for a while either side, a fall after it.
+                    val summits =
+                        (0 until area.width).filter { x ->
+                            (1..CREST_REACH * 2).all { at(x - it) <= at(x) && at(x + it) < at(x) } &&
+                                at(x + CREST_REACH) < at(x) - 1
+                        }
+                    assertTrue(summits.isNotEmpty(), "$area, $sky, layer $layer: no crests")
+                    summits.forEach { x ->
+                        val windward = at(x) - at(x - CREST_REACH)
+                        val lee = at(x) - at(x + CREST_REACH)
+                        assertTrue(lee > windward, "$area, $sky, layer $layer: at $x, $windward and $lee")
+                    }
+                }
+                // The near dunes likewise, at the crests the sand blows off; lit on their windward side, in shadow on
+                // their slip face, a few rows down.
+                val tops = skyline(art.nearLand)
+                art.crests.forEach { (x, y) ->
+                    val windward = tops[x - CREST_REACH] - tops[x]
+                    val lee = tops[x + CREST_REACH] - tops[x]
+                    assertTrue(lee > windward && windward >= 0, "$area, $sky: near crest at $x, $windward and $lee")
+                    val lit = Color(art.nearLand[x - LIT_SIDE, y + SHADE_DOWN]).luminance()
+                    val shade = Color(art.nearLand[x + 1, y + SHADE_DOWN]).luminance()
+                    assertTrue(lit > shade, "$area, $sky: near crest at $x, lit $lit and shade $shade")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the desert's pyramids stand far off in a group, each with a lit face and one in shadow, behind a ridge`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104), BackdropArea(16, 35))
+            .forEach { area ->
+                skies.forEach { sky ->
+                    val art = desert(sky, area)
+                    val room = art.quiet - area.height / 2
+                    val small = area == BackdropArea(16, 35)
+                    // Three of different sizes, two on the smallest preview.
+                    assertEquals(if (small) 2 else 3, art.pyramids.size, "$area")
+                    assertEquals(
+                        art.pyramids.size,
+                        art.pyramids
+                            .map { it.height }
+                            .toSet()
+                            .size,
+                        "$area",
+                    )
+                    val colors = art.pyramids.flatMap { it.colors }.toSet()
+                    art.pyramids.forEachIndexed { i, pyramid ->
+                        val (px, py) = art.pyramidsAt[i]
+                        // Small and far: well under the room and the width.
+                        assertTrue(pyramid.height <= max(3f, room * MAX_PYRAMID_SHARE), "$area: ${pyramid.height}")
+                        assertTrue(pyramid.width <= max(5f, area.width * MAX_PYRAMID_WIDE), "$area: ${pyramid.width}")
+                        // Standing just behind the horizon, on the far plain.
+                        assertTrue(py + pyramid.height - 1 in art.horizon..art.horizon + 2, "$area, pyramid $i")
+                        for (x in px until px + pyramid.width) {
+                            assertTrue(art.farLand[x, py + pyramid.height] != 0, "$area, $sky: floats at $x")
+                        }
+                        // A lit face on the left and a face in shadow on the right, every row from the third down.
+                        if (pyramid.height >= 3) {
+                            for (r in 2 until pyramid.height) {
+                                val row = (0 until pyramid.width).map { pyramid[it, r] }.filter { it != 0 }
+                                val left = Color(row.first()).luminance()
+                                val right = Color(row.last()).luminance()
+                                assertTrue(left > right, "$area, $sky, pyramid $i, row $r: $left and $right")
+                            }
+                        }
+                    }
+                    // In the far land, which never drifts; none of their stone in the rows of dunes before them.
+                    assertEquals(0, art.layers[DESERT_FAR].drift)
+                    listOf(DESERT_BACK, DESERT_MID, DESERT_NEAR).forEach { layer ->
+                        assertTrue(
+                            art.layers[layer]
+                                .picture.colors
+                                .none { it in colors },
+                            "$area, $sky, layer $layer",
+                        )
+                    }
+                    // Partly behind the ridge in front: of the biggest's stones some are hidden, most show.
+                    val big = art.pyramids.indices.maxBy { art.pyramids[it].height }
+                    val (bx, by) = art.pyramidsAt[big]
+                    val pyramid = art.pyramids[big]
+                    val all = pyramid.pixels.count { it != 0 }
+                    val shown =
+                        (0 until pyramid.height).sumOf { y ->
+                            (0 until pyramid.width).count { x ->
+                                pyramid[x, y] != 0 && art.farLand[bx + x, by + y] == pyramid[x, y]
+                            }
+                        }
+                    assertTrue(shown in all / 2..all, "$area, $sky: $shown of $all show")
+                    if (!small) assertTrue(shown < all, "$area, $sky: the biggest stands on the ridge")
+                    // The rows of dunes before them never rise over more than their feet, however they drift.
+                    val feet = art.pyramidsAt.indices.minOf { art.pyramidsAt[it].second + art.pyramids[it].height / 2 }
+                    listOf(art.backLand, art.midLand, art.nearLand).forEach { land ->
+                        assertTrue(skyline(land).all { it > feet }, "$area, $sky")
+                    }
+                    // Hazed: their faces closer in light than the near sand's sun and shadow.
+                    val range = { all: Collection<Int> ->
+                        all.maxOf { Color(it).luminance() } - all.minOf { Color(it).luminance() }
+                    }
+                    val near = art.layers[DESERT_NEAR].picture.colors
+                    assertTrue(range(colors) < range(near), "$area, $sky: ${range(colors)}, ${range(near)}")
+                }
+            }
+    }
+
+    @Test
+    fun `the desert lies back, the far rows palest and lowest in contrast, only the sun and the fire glowing`() {
+        skies.forEach { sky ->
+            val art = desert(sky)
+            val scenery = art.layers.flatMap { layer -> layer.picture.pixels.filter { it != 0 } }
+            val all = scenery.map(::saturation).average()
+            assertTrue(all < DESERT_SATURATION, "$sky: $all")
+            val fire =
+                setOf(DESERT_LAMP_ARGB) + art.campLooks.flatMap { it.colors } +
+                    listOf(art.farLand[art.campAt.first, art.campAt.second - 1])
+            val layer = { index: Int ->
+                art.layers[index]
+                    .picture.pixels
+                    .filter { it != 0 && it !in fire }
+            }
+            // The far rows the palest: lighter than the middle row and, while the sun is up, greyer than the near sand
+            // (at night the distance takes the sky's blue).
+            val light = { index: Int -> layer(index).map { Color(it).luminance() }.average() }
+            val (far, back, mid) = (0 until 3).map(light)
+            assertTrue(far > mid && back > mid, "$sky: $far, $back, $mid")
+            val colour = { index: Int -> layer(index).map(::saturation).average() }
+            val near = colour(DESERT_NEAR)
+            if (sky != NightSky) {
+                assertTrue(colour(DESERT_FAR) < near && colour(DESERT_BACK) < near, "$sky: greyer far off")
+            }
+            // The far rows the lowest in contrast, the near sand the highest.
+            val spread = { index: Int ->
+                val lights = layer(index).map { Color(it).luminance() }
+                val mean = lights.average()
+                lights.map { abs(it - mean) }.average()
+            }
+            val (farSpread, backSpread, midSpread, nearSpread) = (0 until 4).map(spread)
+            assertTrue(
+                backSpread < midSpread && midSpread < nearSpread && farSpread < nearSpread,
+                "$sky: $farSpread, $backSpread, $midSpread, $nearSpread",
+            )
+            val farSaturation = (layer(DESERT_FAR) + layer(DESERT_BACK)).map(::saturation).average()
+            assertTrue(farSaturation < DESERT_FAR_SATURATION, "$sky: the far rows at $farSaturation")
+            // Few colours, and only a few pixels glow.
+            val shown = art.compose(art.frame(0, BackdropMotion.Still))
+            assertTrue(shown.colors.size <= MAX_DESERT_COLOURS, "$sky: ${shown.colors.size}")
+            val pixels = scenery.size
+            assertTrue(scenery.count { saturation(it) > GLOW_SATURATION } < pixels * MAX_DESERT_GLOWING, "$sky")
+            // Low: the far horizon is well down the screen, a wide sky over it.
+            assertTrue(art.horizon > phone.height * MIN_HORIZON, "$sky: ${art.horizon}")
+        }
+    }
+
+    @Test
+    fun `nothing in the desert floats, the camp's fire sits on the sand at the nearest pyramid's foot`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104), BackdropArea(16, 35))
+            .forEach { area ->
+                val art = desert(NightSky, area)
+                // Every piece of every layer hangs together with the sand at the bottom.
+                listOf(art.farLand, art.backLand, art.midLand, art.nearLand).forEachIndexed { index, land ->
+                    val seen = BooleanArray(area.width * area.height)
+                    val stack = ArrayDeque<Int>()
+                    for (x in 0 until area.width) {
+                        val i = (area.height - 1) * area.width + x
+                        assertTrue(land.pixels[i] != 0, "$area, layer $index: no sand at the bottom of $x")
+                        seen[i] = true
+                        stack.add(i)
+                    }
+                    while (stack.isNotEmpty()) {
+                        val i = stack.removeLast()
+                        val x = i % area.width
+                        val y = i / area.width
+                        listOf(x - 1 to y, x + 1 to y, x to y - 1, x to y + 1).forEach { (nx, ny) ->
+                            val j = ny * area.width + nx
+                            if (nx in 0 until area.width && ny in 0 until area.height && !seen[j] &&
+                                land[nx, ny] != 0
+                            ) {
+                                seen[j] = true
+                                stack.add(j)
+                            }
+                        }
+                    }
+                    land.pixels.indices.forEach { i ->
+                        if (land.pixels[i] != 0) {
+                            assertTrue(seen[i], "$area, layer $index: floats at ${i % area.width}, ${i / area.width}")
+                        }
+                    }
+                }
+                // The fire: on the sand, just left of the nearest pyramid, and nowhere else.
+                val (fireX, fireY) = art.campAt
+                val lit =
+                    (0 until area.height)
+                        .flatMap { y -> (0 until area.width).map { it to y } }
+                        .filter { (x, y) -> art.farLand[x, y] == DESERT_LAMP_ARGB }
+                assertEquals(listOf(fireX to fireY), lit, "$area")
+                assertTrue(art.farLand[fireX, fireY + 1] != 0, "$area: the fire floats")
+                val (nearestX, _) = art.pyramidsAt.last()
+                assertTrue(fireX < nearestX && nearestX - fireX <= CAMP_REACH, "$area: the fire at $fireX")
+                assertTrue(fireY in art.horizon - CAMP_REACH..art.horizon + 1, "$area: the fire at row $fireY")
+            }
+    }
+
+    @Test
+    fun `the desert camp's fire flickers softly at dusk and at night while calm, and is out by day`() {
+        listOf(PixelBuddyColors.Sky, NightSky).forEach { sky ->
+            val art = desert(sky)
+            assertTrue(minutes.all { art.fire(art.frame(it, BackdropMotion.Still)) == null }, "$sky")
+            listOf(BackdropMotion.Calm, BackdropMotion.Lively).forEach { motion ->
+                val looks = minutes.map { art.campLooks.indexOf(art.fire(art.frame(it, motion))!!.picture) }
+                assertEquals(art.campLooks.size, looks.toSet().size, "$sky, $motion")
+                // Mostly at its brightest, which is how it stands still.
+                assertTrue(looks.count { it == art.campLooks.size - 1 } > minutes.count() * 2 / 3, "$sky, $motion")
+            }
+            // It lies right over the fire, over the far land, under the rows of dunes before it.
+            val placed = art.fire(art.frame(0, BackdropMotion.Calm))!!
+            assertEquals(art.campAt, placed.x to placed.y)
+            assertEquals(DESERT_FAR, placed.after)
+            val still = art.compose(art.frame(0, BackdropMotion.Still))
+            assertEquals(DESERT_LAMP_ARGB, still[placed.x, placed.y], "$sky")
+        }
+        val day = desert(DaySky)
+        assertTrue(day.campLooks.isEmpty())
+        assertFalse(DESERT_LAMP_ARGB in day.compose(day.frame(0, BackdropMotion.Calm)).colors)
+    }
+
+    @Test
+    fun `nothing moves in the desert's quiet bottom`() {
+        listOf(PixelBuddyColors.Sky, NightSky, DaySky).forEach { sky ->
+            val art = desert(sky)
+            val quiet = phone.height - phone.height * QUIET_PERCENT / 100
+            assertTrue(art.quiet <= quiet + 1, "$sky: ${art.quiet}")
+            val still = art.compose(art.frame(0, BackdropMotion.Still))
+            val quietPart = { picture: Picture ->
+                picture.pixels.copyOfRange(art.quiet * phone.width, picture.pixels.size)
+            }
+            minutes.step(3).forEach { step ->
+                listOf(BackdropMotion.Calm, BackdropMotion.Lively).forEach { motion ->
+                    val shown = art.compose(art.frame(step, motion))
+                    assertContentEquals(quietPart(still), quietPart(shown), "$sky, $motion at $step")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the desert fits any size, all of it in the lower half, still and lively`() {
+        val widths = listOf(16, 30, 48, 60, 90, 137, 200, 297, 400)
+        val heights = listOf(35, 60, 70, 85, 104, 137, 200, 300)
+        widths.forEach { width ->
+            heights.forEach { height ->
+                val area = BackdropArea(width, height)
+                listOf(NightSky, DaySky, PixelBuddyColors.Sky).forEach { sky ->
+                    val art = desert(sky, area)
+                    val still = art.compose(art.frame(0, BackdropMotion.Still))
+                    val top = still.pixels.indexOfFirst { it != 0 } / width
+                    assertTrue(top > height / 2, "$area reaches row $top")
+                    // Not bare: sand all across the bottom, the horizon over the ground.
+                    assertEquals(width, (0 until width).count { x -> still[x, height - 1] != 0 }, "$area")
+                    assertTrue(art.horizon < art.ground && art.ground < art.quiet, "$area")
+                    if (sky == NightSky) assertTrue(DESERT_LAMP_ARGB in still.colors, "$area")
+                    for (step in 0L until SIZE_STEPS step 5) {
+                        val frame = art.frame(step, BackdropMotion.Lively)
+                        frame.pictures.forEach {
+                            assertTrue(it.y > height / 2, "$area at $step: a picture reaches row ${it.y}")
+                        }
+                        if (step % MINE_COMPOSE_EVERY == 0L) art.compose(frame)
+                    }
+                }
+            }
+        }
+    }
+
+    /** The desert's worm and the trail it leaves in [frame]. */
+    private fun Desert.worm(frame: BackdropFrame) =
+        frame.pictures.filter { it.picture in wormLooks || it.picture in trailLooks }
+
+    @Test
+    fun `in the lively desert a worm now and then arcs out of the far sand, never while calm or still`() {
+        skies.forEach { sky ->
+            val art = desert(sky)
+            assertEquals(WORM_LOOKS, art.wormLooks.size, "$sky")
+            listOf(BackdropMotion.Still, BackdropMotion.Calm).forEach { motion ->
+                assertTrue(minutes.all { art.worm(art.frame(it, motion)).isEmpty() }, "$sky, $motion")
+            }
+            val seen = minutes.map { art.worm(art.frame(it, BackdropMotion.Lively)) }
+            val out = seen.map { placed -> placed.any { it.picture in art.wormLooks } }
+            // A rare event: out for a few seconds at a time, with half a minute to a minute between.
+            assertTrue(out.any { it } && out.count { it } < minutes.count() / WORM_RARE, "$sky: ${out.count { it }}")
+            val starts = out.indices.filter { out[it] && (it == 0 || !out[it - 1]) }
+            val ends = out.indices.filter { out[it] && (it == out.size - 1 || !out[it + 1]) }
+            assertTrue(starts.size >= 2, "$sky: ${starts.size} times")
+            starts.zip(ends).forEach { (from, to) ->
+                assertTrue(to - from + 1 in WORM_FEW_SECONDS, "$sky: out from $from to $to")
+            }
+            starts.zipWithNext().forEach { (a, b) -> assertTrue(b - a in WORM_BETWEEN, "$sky: at $a and $b") }
+            // It rises a look at a time and sinks again, and its humps stay two or three.
+            val looks = seen.map { placed -> placed.firstOrNull { it.picture in art.wormLooks }?.picture }
+            looks.map { it?.let(art.wormLooks::indexOf) }.zipWithNext().forEach { (a, b) ->
+                if (a != null && b != null) assertTrue(b - a in 0..1, "$sky: $a to $b")
+            }
+            val highest = art.wormLooks[art.wormLooks.size / 2]
+            val columns = (0 until highest.width).map { x -> (0 until highest.height).any { highest[x, it] != 0 } }
+            val humps = columns.indices.count { columns[it] && (it == 0 || !columns[it - 1]) }
+            assertTrue(humps in 2..3, "$sky: $humps humps")
+        }
+        // Tiny previews have none.
+        val tiny = desert(area = BackdropArea(16, 35))
+        assertTrue(tiny.wormLooks.isEmpty())
+        assertTrue(minutes.all { tiny.worm(tiny.frame(it, BackdropMotion.Lively)).isEmpty() })
+    }
+
+    @Test
+    fun `the desert's worm stays far off in the sand, clear of the pyramids and the camp, and muted`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137)).forEach { area ->
+            skies.forEach { sky ->
+                val art = desert(sky, area)
+                val placed = minutes.flatMap { art.worm(art.frame(it, BackdropMotion.Lively)) }
+                // A short landscape screen has no room for it; a phone and a tablet have.
+                if (area == BackdropArea(297, 137) && art.wormLooks.isEmpty()) return@forEach
+                assertTrue(placed.isNotEmpty(), "$area, $sky")
+                // Behind the near dunes: over the far row of dunes, under the middle row, which hides its lower body.
+                assertTrue(placed.all { it.after == DESERT_BACK }, "$area, $sky")
+                val pyramids =
+                    art.pyramids.indices.map { i ->
+                        val (px, py) = art.pyramidsAt[i]
+                        Rect(px, py, art.pyramids[i].width, art.pyramids[i].height)
+                    }
+                val (fireX, fireY) = art.campAt
+                val camp = Rect(fireX - CAMP_WIDE, fireY - CAMP_TALL, CAMP_WIDE * 2, CAMP_TALL + 1)
+                placed.forEach {
+                    val box = Rect(it.x, it.y, it.picture.width, it.picture.height)
+                    // In the dune band: under the horizon, over the near dunes' feet, just over the row it rises from.
+                    assertTrue(it.y > art.horizon + 2, "$area, $sky: at row ${it.y}")
+                    assertEquals(art.wormBase, it.y + it.picture.height, "$area, $sky")
+                    assertTrue(art.wormBase < art.ground, "$area, $sky")
+                    assertTrue(it.x >= 0 && it.x + it.picture.width <= area.width, "$area, $sky: at ${it.x}")
+                    (pyramids + camp).forEach { other -> assertFalse(box.meets(other), "$area, $sky: over $other") }
+                }
+                // Under the worm the sand it comes up from.
+                val highest = art.wormLooks[WORM_LOOKS / 2]
+                val out =
+                    minutes.first { step ->
+                        art.frame(step, BackdropMotion.Lively).pictures.any { it.picture === highest }
+                    }
+                val shown = art.compose(art.frame(out, BackdropMotion.Lively))
+                assertTrue((0 until area.width).all { shown[it, art.wormBase] != 0 }, "$area, $sky")
+                // Muted: as dark as text needs, no brighter than the far sand, little colour.
+                val colors = (art.wormLooks + art.trailLooks).flatMap { it.colors }.toSet()
+                val far =
+                    art.layers[DESERT_BACK]
+                        .picture.colors
+                        .maxOf { Color(it).luminance() }
+                colors.forEach {
+                    assertTrue(Color(it).luminance() <= TEXT_SAFE + EPSILON, "$area, $sky")
+                    assertTrue(Color(it).luminance() <= far + EPSILON, "$area, $sky: brighter than the sand")
+                    assertTrue(saturation(it) < DESERT_FAR_SATURATION, "$area, $sky: ${Integer.toHexString(it)}")
+                }
+            }
+        }
+    }
+
+    /** A box of [width] × [height] with its top left corner at [x], [y]. */
+    private data class Rect(
+        val x: Int,
+        val y: Int,
+        val width: Int,
+        val height: Int,
+    ) {
+        fun meets(other: Rect) =
+            x < other.x + other.width && other.x < x + width && y < other.y + other.height && other.y < y + height
+    }
+
+    @Test
+    fun `the desert camp's fire is lit in the settings' swatches too, and at dusk`() {
+        listOf(BackdropArea(16, 35), BackdropArea(48, 104), BackdropArea(400, 300), phone).forEach { area ->
+            listOf(NightSky, PixelBuddyColors.Sky).forEach { sky ->
+                val art = desert(sky, area)
+                assertTrue(DESERT_LAMP_ARGB in art.compose(art.frame(0, BackdropMotion.Still)).colors, "$area, $sky")
+            }
+            val day = desert(DaySky, area)
+            assertFalse(DESERT_LAMP_ARGB in day.compose(day.frame(0, BackdropMotion.Still)).colors, "$area by day")
+        }
+    }
+
+    private fun highway(
+        sky: List<Color> = PixelBuddyColors.Sky,
+        area: BackdropArea = phone,
+        dithering: Boolean = true,
+    ) = art(BackdropWorld.SynthwaveHighway, sky, area, dithering) as SynthwaveHighway
+
+    /** The highway's sun in [frame], if it is up. */
+    private fun SynthwaveHighway.sun(frame: BackdropFrame) = frame.pictures.firstOrNull { it.picture in sunLooks }
+
+    /** The highway's ground with the grid's rows and the road's dashes in [frame]. */
+    private fun SynthwaveHighway.ground(frame: BackdropFrame) = frame.pictures.first { it.picture in groundLooks }
+
+    /** A car's tail lights on the highway in [frame]. */
+    private fun SynthwaveHighway.lights(frame: BackdropFrame) = frame.pictures.filter { it.picture in lightLooks }
+
+    /** The rows of [look] with a grid row in them, outside the road, from the horizon down. */
+    private fun SynthwaveHighway.gridRows(look: Picture) = (0 until look.height).filter { look[0, it] != 0 }
+
+    /** The rows of [look] with a dash of the road's middle in them. */
+    private fun SynthwaveHighway.dashRows(look: Picture) = (0 until look.height).filter { look[vanish, it] != 0 }
+
+    @Test
+    fun `on the highway the grid's rows and the road's dashes run towards you while calm, round without a seam`() {
+        skies.forEach { sky ->
+            val art = highway(sky)
+            // Still: the first look, all the time.
+            minutes.step(SKY_EVERY).forEach { step ->
+                val ground = art.ground(art.frame(step, BackdropMotion.Still))
+                assertTrue(ground.picture === art.groundLooks[0], "$sky at $step")
+                assertEquals(0 to art.horizon, ground.x to ground.y)
+                assertEquals(SYNTH_NEAR, ground.after)
+            }
+            listOf(BackdropMotion.Calm, BackdropMotion.Lively).forEach { motion ->
+                // All the looks, one after the other, the last leading into the first again; slowly.
+                val looks = minutes.map { art.groundLooks.indexOf(art.ground(art.frame(it, motion)).picture) }
+                assertEquals(art.groundLooks.size, looks.toSet().size, "$sky, $motion")
+                looks.zipWithNext().forEach { (a, b) ->
+                    assertTrue(b == a || b == (a + 1) % art.groundLooks.size, "$sky, $motion: $a to $b")
+                }
+                val changes = looks.zipWithNext().count { (a, b) -> a != b }
+                assertTrue(changes <= minutes.count() / 2, "$sky, $motion: $changes changes")
+            }
+            // From one look to the next, and from the last to the first, every row of the grid and every dash in the
+            // nearer half of the ground comes a little nearer, never further off: towards you.
+            val looks = art.groundLooks
+            looks.indices.forEach { i ->
+                val now = looks[i]
+                val next = looks[(i + 1) % looks.size]
+                listOf(art.gridRows(now) to art.gridRows(next), art.dashRows(now) to art.dashRows(next))
+                    .forEach { (before, after) ->
+                        assertTrue(before != after, "$sky: look $i doesn't move")
+                        after.filter { it > now.height / 2 }.forEach { row ->
+                            assertTrue(before.any { row - it in 0..MAX_ROW_STEP }, "$sky: look $i, row $row")
+                        }
+                    }
+            }
+            // The grid's rows closer and closer towards the horizon; all of them over the quiet bottom.
+            val rows = art.gridRows(looks[0])
+            assertTrue(rows.size >= MIN_GRID_ROWS, "$sky: ${rows.size} rows")
+            val gaps = rows.zipWithNext { a, b -> b - a }
+            gaps.zipWithNext().forEach { (far, near) -> assertTrue(far <= near + 1, "$sky: $gaps") }
+            looks.forEach { assertTrue(art.horizon + it.height <= art.quiet) }
+        }
+    }
+
+    @Test
+    fun `the highway's road and grid run to one vanishing point on the horizon, under the sun`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
+            listOf(PixelBuddyColors.Sky, NightSky, DaySky).forEach { sky ->
+                val art = highway(sky, area, dithering = false)
+                val land = art.nearLand
+                // The ground and all on it mirror each other about the vanishing column, the rows of the grid and the
+                // dashes too (but for the dithering's pattern, left out here).
+                val pictures = listOf(land to art.horizon) + art.groundLooks.map { it to 0 }
+                pictures.forEach { (picture, from) ->
+                    for (y in from until picture.height) {
+                        for (o in 1..minOf(art.vanish, area.width - 1 - art.vanish)) {
+                            assertEquals(picture[art.vanish - o, y], picture[art.vanish + o, y], "$area at $o, $y")
+                        }
+                    }
+                }
+                // The road widens evenly downwards from a point on the horizon.
+                val widths = (art.horizon + 1 until area.height).map { art.roadHalf(it - art.horizon) }
+                assertEquals(0, art.roadHalf(0))
+                widths.zipWithNext().forEach { (a, b) -> assertTrue(b - a in 0..1, "$area: $widths") }
+                assertTrue(widths.last() >= 2, "$area")
+                // Every line of the grid runs to the vanishing point: where a row has a run of the grid's pixels, how
+                // far out its middle lies for how far down the row is, is the same for many rows, one value a line.
+                val grid = art.gridTones.filter { it != 0 }.toSet()
+                val slopes =
+                    (art.horizon + MIN_LINE_DOWN until art.quiet)
+                        .flatMap { y ->
+                            val d = (y - art.horizon).toFloat()
+                            (art.vanish until area.width)
+                                .filter { land[it, y] in grid && land[it - 1, y] !in grid }
+                                .map { x ->
+                                    val run = (x until area.width).takeWhile { land[it, y] in grid }
+                                    ((run.first() + run.last()) / 2f - art.vanish) / d to y
+                                }
+                        }.sortedBy { it.first }
+                val lines = mutableListOf(mutableListOf<Pair<Float, Int>>())
+                slopes.forEach { s ->
+                    val last = lines.last().lastOrNull()
+                    if (last != null && s.first - last.first > LINE_GAP) lines += mutableListOf<Pair<Float, Int>>()
+                    lines.last() += s
+                }
+                val deep = art.quiet - art.horizon >= MIN_LINE_DOWN * 2
+                if (deep) assertTrue(lines.size >= 2, "$area, $sky: ${lines.size} lines")
+                lines.filter { deep && it.isNotEmpty() }.forEach { line ->
+                    assertTrue(line.map { it.second }.toSet().size >= MIN_LINE_ROWS, "$area, $sky: a stray line $line")
+                }
+                // The sun stands right over the vanishing point, its foot on the horizon.
+                art.sun(art.frame(0, BackdropMotion.Still))?.let { sun ->
+                    assertEquals(art.vanish, sun.x + sun.picture.width / 2, "$area")
+                    assertEquals(art.horizon, sun.y + sun.picture.height, "$area")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the highway's sun is a big half disc, warm at its top, magenta at its foot, cut by widening gaps`() {
+        listOf(PixelBuddyColors.Sky, DaySky, MonoSky).forEach { sky ->
+            val art = highway(sky)
+            assertEquals(1, art.sunLooks.size, "$sky")
+            val sun = art.sunLooks.single()
+            // It stays put whatever moves, behind the ridges.
+            BackdropMotion.entries.forEach { motion ->
+                val placed = minutes.step(SKY_EVERY).map { art.sun(art.frame(it, motion))!! }
+                assertEquals(1, placed.map { it.x to it.y }.toSet().size, "$sky, $motion")
+                assertTrue(placed.all { it.after == SYNTH_FAR && it.picture === sun }, "$sky, $motion")
+                // Its glow round it, behind the far ridge, right where it is.
+                val glows =
+                    minutes.step(SKY_EVERY).map { step ->
+                        art.frame(step, motion).pictures.single { it.picture in art.sunGlowLooks }
+                    }
+                assertTrue(
+                    glows.all {
+                        it.after == BackdropLayer.BEFORE_ALL && it.x == placed[0].x &&
+                            it.y == placed[0].y
+                    },
+                )
+            }
+            // Big: a good share of the width; a half disc, wider than tall.
+            assertTrue(sun.width >= phone.width / SUN_WIDTH_SHARE, "$sky: ${sun.width}")
+            assertTrue(sun.height < sun.width, "$sky")
+            // Down its middle: warm yellow at the top, magenta at the foot; the gaps only in its lower half, wider
+            // further down.
+            val middle = sun.width / 2
+            val column = (0 until sun.height).map { sun[middle, it] }
+            val disc = column.indexOfFirst { it != 0 && column.drop(column.indexOf(it)).take(3).all { c -> c != 0 } }
+            val topColor = column[disc + 1]
+            val footColor = column.last { it != 0 }
+            assertTrue(
+                red(topColor) > blue(topColor) && green(topColor) > blue(topColor),
+                Integer.toHexString(topColor),
+            )
+            assertTrue(blue(footColor) > blue(topColor) && green(footColor) < green(topColor), "$sky")
+            val gaps = (disc until sun.height).filter { column[it] == 0 }
+            assertTrue(gaps.size >= MIN_SUN_GAPS, "$sky: $gaps")
+            assertTrue(gaps.all { it > disc + (sun.height - disc) / 3 }, "$sky: $gaps")
+            val runs = mutableListOf<Int>()
+            gaps.forEachIndexed { i, row -> if (i > 0 && gaps[i - 1] == row - 1) runs[runs.size - 1]++ else runs += 1 }
+            runs.zipWithNext().forEach { (a, b) -> assertTrue(b >= a, "$sky: $runs") }
+            assertTrue(runs.last() > runs.first(), "$sky: $runs")
+            // A gap runs right across the disc, the sky showing through.
+            gaps.forEach { row ->
+                assertTrue((middle - sun.width / 4..middle + sun.width / 4).all { sun[it, row] == 0 }, "$sky at $row")
+            }
+            // Partly behind the ridges: most of it shows, not all.
+            val placed = art.sun(art.frame(0, BackdropMotion.Still))!!
+            val shown = art.compose(art.frame(0, BackdropMotion.Still))
+            val all = sun.pixels.count { it != 0 }
+            val seen =
+                (0 until sun.height).sumOf { y ->
+                    (0 until sun.width).count { x -> sun[x, y] != 0 && shown[placed.x + x, placed.y + y] == sun[x, y] }
+                }
+            assertTrue(seen in all / 2 until all, "$sky: $seen of $all")
+        }
+        // By day it is paler than at dusk.
+        val dusk = highway().sunLooks.single()
+        val day = highway(DaySky).sunLooks.single()
+        val colour = { p: Picture ->
+            p.pixels
+                .filter { it != 0 }
+                .map(::saturation)
+                .average()
+        }
+        assertTrue(colour(day) < colour(dusk), "${colour(day)} and ${colour(dusk)}")
+        // At night no sun: the sky has its own moon.
+        val night = highway(NightSky)
+        assertTrue(night.sunLooks.isEmpty())
+        BackdropMotion.entries.forEach { assertEquals(null, night.sun(night.frame(0, it))) }
+    }
+
+    @Test
+    fun `on the highway a car's tail lights pass now and then and recede into the distance, only while lively`() {
+        skies.forEach { sky ->
+            val art = highway(sky)
+            listOf(BackdropMotion.Still, BackdropMotion.Calm).forEach { motion ->
+                assertTrue(minutes.all { art.lights(art.frame(it, motion)).isEmpty() }, "$sky, $motion")
+            }
+            val seen = (0L until CAR_STEPS).map { art.lights(art.frame(it, BackdropMotion.Lively)) }
+            val shown = seen.count { it.isNotEmpty() }
+            assertTrue(shown in CAR_STEPS / 10 until CAR_STEPS * 7 / 10, "$sky: $shown")
+            seen.flatten().forEach {
+                // Small red lights on the road, under the palms, over the quiet bottom.
+                assertEquals(SYNTH_NEAR, it.after)
+                assertTrue(it.picture.width <= 2 && it.picture.height == 1, "$sky")
+                val argb = it.picture[0, 0]
+                assertTrue(red(argb) > green(argb) * 2 && red(argb) > blue(argb) * 2, Integer.toHexString(argb))
+                assertTrue(it.y > art.horizon && it.y < art.quiet, "$sky: at ${it.y}")
+                val d = it.y - art.horizon
+                assertTrue(abs(it.x - art.vanish) <= art.roadHalf(d) + 1, "$sky: off the road at ${it.x}, ${it.y}")
+            }
+            // Each pass: a pair of lights, right of the middle, drawing together and up towards the horizon.
+            var pass = mutableListOf<List<PlacedPicture>>()
+            val passes = mutableListOf<List<List<PlacedPicture>>>()
+            seen.forEach { lights ->
+                if (lights.isEmpty()) {
+                    if (pass.isNotEmpty()) passes += pass
+                    pass = mutableListOf()
+                } else {
+                    pass += lights
+                }
+            }
+            assertTrue(passes.size >= 2, "$sky: ${passes.size} passes")
+            passes.forEach { frames ->
+                val rows = frames.map { it.first().y }
+                // How far apart, between their inner edges.
+                val apart =
+                    frames.map { lights ->
+                        if (lights.size == 1) 0 else lights[1].x - lights[0].x - lights[0].picture.width
+                    }
+                assertTrue(frames.first().size == 2 && apart.first() >= MIN_LIGHTS_APART, "$sky: $apart")
+                rows.zipWithNext().forEach { (a, b) -> assertTrue(b <= a, "$sky: $rows") }
+                apart.zipWithNext().forEach { (a, b) -> assertTrue(b <= a, "$sky: $apart") }
+                assertTrue(rows.last() - art.horizon <= CAR_GONE_ROWS, "$sky: gone at ${rows.last()}")
+                assertTrue(frames.all { lights -> lights.all { it.y == lights[0].y } }, "$sky: level")
+                assertTrue(frames.all { lights -> lights.sumOf { it.x } >= art.vanish * lights.size }, "$sky: lane")
+            }
+        }
+    }
+
+    @Test
+    fun `the highway's far ridge drifts only while lively, without a seam, and the rest stays put`() {
+        skies.forEach { sky ->
+            val dithered = highway(sky, dithering = true)
+            val smooth = highway(sky, dithering = false)
+            val drifting = dithered.layers.indices.filter { dithered.layers[it].drift > 0 }
+            assertEquals(listOf(SYNTH_FAR), drifting)
+            assertContentEquals(dithered.layers[SYNTH_FAR].picture.pixels, smooth.layers[SYNTH_FAR].picture.pixels)
+            listOf(BackdropMotion.Still, BackdropMotion.Calm).forEach { motion ->
+                assertTrue(minutes.all { step -> dithered.frame(step, motion).shifts.all { it == 0 } }, "$motion")
+            }
+            val shifts = minutes.map { dithered.frame(it, BackdropMotion.Lively).shifts }
+            assertTrue(shifts.all { it[SYNTH_NEAR] == 0 && it[SYNTH_PALMS] == 0 }, "$sky")
+            assertTrue(shifts.map { it[SYNTH_FAR] }.toSet().size > 10, "$sky")
+        }
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
+            listOf(NightSky, DaySky).forEach { sky ->
+                val layer = highway(sky, area).layers[SYNTH_FAR].picture
+                val width = area.width
+                // Across the seam the crest steps no more than anywhere else, and no colour meets one it never does
+                // elsewhere.
+                val top = skyline(layer)
+                val steepest = (0 until width - 1).maxOf { abs(top[it] - top[it + 1]) }
+                assertTrue(abs(top[0] - top[width - 1]) <= steepest, "$area: ${top[0]} and ${top[width - 1]}")
+                val pairs =
+                    (0 until width - 1)
+                        .flatMap { x -> (0 until layer.height).map { layer[x, it] to layer[x + 1, it] } }
+                        .toSet()
+                val across = (0 until layer.height).map { layer[width - 1, it] to layer[0, it] }
+                assertTrue(pairs.containsAll(across), "$area: a colour breaks at the seam")
+            }
+        }
+    }
+
+    @Test
+    fun `the highway's mountains are uneven ridges, the far one paler, the near one rimmed, low round the road`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137)).forEach { area ->
+            skies.forEach { sky ->
+                val art = highway(sky, area)
+                listOf(art.farTall to true, art.nearTall to false).forEach { (tall, round) ->
+                    val at = { x: Int -> if (round) tall[x.mod(area.width)] else tall[x.coerceIn(0, area.width - 1)] }
+                    // Summits: higher than all within a few columns either side.
+                    val summits =
+                        (0 until area.width).filter { x ->
+                            (1..RIDGE_REACH).all { at(x - it) < at(x) && at(x + it) <= at(x) }
+                        }
+                    assertTrue(summits.size >= MIN_SUMMITS, "$area, $sky: ${summits.size} summits")
+                    // Of uneven heights, unevenly spaced: no row of pyramids.
+                    assertTrue(summits.map { at(it) }.toSet().size >= MIN_SUMMITS - 1, "$area, $sky")
+                    val spacings = summits.zipWithNext { a, b -> b - a }.toSet()
+                    assertTrue(spacings.size >= 2, "$area, $sky: $spacings")
+                    // Low round the road, high to either side.
+                    val middle = at(art.vanish)
+                    assertTrue(middle * 2 < tall.max(), "$area, $sky: $middle of ${tall.max()}")
+                }
+                // The near ridge lower than the far one, standing in front of it on the horizon.
+                assertTrue(art.nearTall.max() < art.farTall.max(), "$area")
+                // The far one paler, the near one darker with its crest a thin glowing line.
+                val light = { picture: Picture, tall: IntArray ->
+                    (0 until area.width)
+                        .filter { tall[it] > 2 }
+                        .map { Color(picture[it, art.horizon - 1]).luminance() }
+                        .average()
+                }
+                assertTrue(light(art.farLand, art.farTall) > light(art.nearLand, art.nearTall), "$area, $sky")
+                (0 until area.width).filter { art.nearTall[it] > 0 }.forEach { x ->
+                    assertEquals(art.nearRim, art.nearLand[x, art.horizon - art.nearTall[x]], "$area, $sky at $x")
+                }
+                val rim = Color(art.nearRim).luminance()
+                assertTrue(rim > light(art.nearLand, art.nearTall), "$area, $sky")
+                assertTrue(art.horizon - art.farTall.max() > area.height / 2, "$area")
+            }
+        }
+    }
+
+    @Test
+    fun `the highway's far ridge never hides the sun, however it drifts`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137)).forEach { area ->
+            listOf(PixelBuddyColors.Sky, DaySky, MonoSky).forEach { sky ->
+                val art = highway(sky, area)
+                val sun = art.sunLooks.single()
+                val (sx, sy) = art.sunAt
+                // Every step of a whole round of the drift: each pixel of the disc and its bars shows, but where the
+                // near ridge or a palm stands in front of it.
+                val round = art.layers[SYNTH_FAR].drift.toLong() * area.width
+                (0L until round step art.layers[SYNTH_FAR].drift.toLong()).forEach { step ->
+                    val frame = art.frame(step, BackdropMotion.Lively)
+                    val shown = art.compose(frame)
+                    for (y in 0 until sun.height) {
+                        for (x in 0 until sun.width) {
+                            if (sun[x, y] == 0) continue
+                            val (wx, wy) = sx + x to sy + y
+                            val inFront = art.nearLand[wx, wy] != 0 || art.palmLand[wx, wy] != 0
+                            assertTrue(
+                                inFront || shown[wx, wy] == sun[x, y],
+                                "$area, $sky at $step: hidden at $wx, $wy",
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the highway's palms line the road, a few a side, smaller further off, full-crowned dark silhouettes`() {
+        listOf(phone, BackdropArea(400, 300), BackdropArea(297, 137), BackdropArea(48, 104)).forEach { area ->
+            listOf(PixelBuddyColors.Sky, NightSky, DaySky).forEach { sky ->
+                val art = highway(sky, area)
+                // Two or three on either side of the road.
+                val sides = art.palmFeet.groupBy { it.first > art.vanish }
+                assertEquals(setOf(false, true), sides.keys, "$area")
+                sides.values.forEach { assertTrue(it.size in 2..MAX_PALMS_A_SIDE, "$area: ${it.size} a side") }
+                art.palms.forEachIndexed { i, palm ->
+                    val (fx, fy) = art.palmFeet[i]
+                    val (px, py) = art.palmsAt[i]
+                    val d = fy - art.horizon
+                    // Its foot on the ground, its lowest pixel, over the quiet bottom.
+                    assertTrue(fy in art.horizon + 1 until art.quiet, "$area, palm $i at $fy")
+                    assertEquals(fy, py + palm.height - 1, "$area, palm $i")
+                    assertTrue(palm[fx - px, palm.height - 1] != 0, "$area, palm $i: no foot")
+                    assertTrue(art.nearLand[fx, fy + 1] != 0, "$area, palm $i floats")
+                    // Just off the road's edge, as far out as the others for how far off it is: they line the road,
+                    // receding to the vanishing point.
+                    val off = abs(fx - art.vanish) - art.roadHalf(d)
+                    assertTrue(off in 1..max(2, d * ROADSIDE / 100), "$area, palm $i: $off off the road")
+                    val slope = abs(fx - art.vanish).toFloat() / d
+                    val (nx, ny) = art.palmFeet.last()
+                    val line = abs(nx - art.vanish).toFloat() / (ny - art.horizon)
+                    assertTrue(abs(slope - line) * d <= 1.5f, "$area, palm $i out of line: $slope, not $line")
+                    // One dark silhouette and a rim at most, all of a piece, darker than the sky behind its crown.
+                    assertTrue(palm.colors.size <= 2, "$area, palm $i: ${palm.colors.size} colours")
+                    assertTrue(connected(palm), "$area, palm $i is in pieces")
+                    // Never too big: behind the list, under the sky.
+                    assertTrue(palm.height <= (art.quiet - area.height / 2) / 2, "$area, palm $i: ${palm.height}")
+                    assertTrue(py > area.height / 2, "$area, palm $i")
+                    if (palm.height < OUTLINED_PALM) return@forEachIndexed
+                    // A palm's outline: a slim trunk, at most two pixels at its foot, alone in the lower part (the
+                    // fronds droop but never reach the ground) and a full crown on top, much wider than the trunk.
+                    val rowWidth = { y: Int -> (0 until palm.width).count { palm[it, y] != 0 } }
+                    assertTrue(rowWidth(palm.height - 1) <= 2, "$area, palm $i: a trunk ${rowWidth(palm.height - 1)}")
+                    for (y in palm.height * 3 / 5 until palm.height) {
+                        assertTrue(rowWidth(y) <= 2, "$area, palm $i: something by the trunk at row $y")
+                    }
+                    val crown = (0 until palm.height / 3).maxOf(rowWidth)
+                    assertTrue(crown >= palm.height * CROWN_SHARE / 100, "$area, palm $i: a crown $crown wide")
+                    // Full, feathered fronds: the crown's rows are mostly filled, not a few thin lines.
+                    val crownRows = (0 until palm.height / 3)
+                    val filled = crownRows.sumOf(rowWidth)
+                    assertTrue(filled >= crownRows.count() * crown / 3, "$area, palm $i: a thin crown")
+                }
+                // The further off (the higher its foot), the smaller.
+                val byRow = art.palms.indices.sortedBy { art.palmFeet[it].second }
+                byRow.zipWithNext().forEach { (far, near) ->
+                    assertTrue(art.palms[far].height <= art.palms[near].height, "$area, $sky")
+                }
+                assertTrue(art.palms[byRow.first()].height < art.palms[byRow.last()].height, "$area")
+            }
+        }
+    }
+
+    /** Whether all of [picture]'s pixels hang together, a pixel touching the next one at least at a corner. */
+    private fun connected(picture: Picture): Boolean {
+        val all = picture.pixels.indices.filter { picture.pixels[it] != 0 }
+        if (all.isEmpty()) return true
+        val seen = mutableSetOf(all.first())
+        val stack = ArrayDeque(listOf(all.first()))
+        while (stack.isNotEmpty()) {
+            val i = stack.removeLast()
+            val x = i % picture.width
+            val y = i / picture.width
+            for (dy in -1..1) {
+                for (dx in -1..1) {
+                    val nx = x + dx
+                    val ny = y + dy
+                    val j = ny * picture.width + nx
+                    if (picture[nx, ny] != 0 && seen.add(j)) stack.add(j)
+                }
+            }
+        }
+        return seen.size == all.size
+    }
+
+    @Test
+    fun `the highway lies back behind the list, muted, low and calm, only its neon, sun and lights glowing`() {
+        skies.forEach { sky ->
+            val art = highway(sky)
+            val still = art.compose(art.frame(0, BackdropMotion.Still))
+            val scenery = art.layers.flatMap { layer -> layer.picture.pixels.filter { it != 0 } }
+            val all = scenery.map(::saturation).average()
+            assertTrue(all < SYNTH_SATURATION, "$sky: $all")
+            assertTrue(still.colors.size <= MAX_SYNTH_COLOURS, "$sky: ${still.colors.size}")
+            // The grid restrained: its lines cover not a third of the ground, and are no brighter than the sun.
+            val grid = art.gridTones.filter { it != 0 }
+            val gridPixels = still.pixels.count { it in grid }
+            val ground = (art.horizon until art.quiet).sumOf { y -> (0 until phone.width).count { still[it, y] != 0 } }
+            assertTrue(gridPixels < ground * MAX_GRID_SHARE, "$sky: $gridPixels of $ground")
+            art.sunLooks.firstOrNull()?.let { sun ->
+                val brightest = sun.pixels.filter { it != 0 }.maxOf { Color(it).luminance() }
+                assertTrue(grid.all { Color(it).luminance() <= brightest }, "$sky")
+            }
+            // Low: the horizon well down the screen, a wide sky over it.
+            assertTrue(art.horizon > phone.height * MIN_HORIZON, "$sky: ${art.horizon}")
+        }
+        // At night the grid is dimmer than at dusk.
+        val light = { sky: List<Color> -> highway(sky).gridTones.last().let { Color(it).luminance() } }
+        assertTrue(
+            light(NightSky) < light(PixelBuddyColors.Sky),
+            "${light(NightSky)} and ${light(PixelBuddyColors.Sky)}",
+        )
+    }
+
+    @Test
+    fun `nothing moves in the highway's quiet bottom`() {
+        listOf(PixelBuddyColors.Sky, NightSky, DaySky).forEach { sky ->
+            val art = highway(sky)
+            val quiet = phone.height - phone.height * QUIET_PERCENT / 100
+            assertTrue(art.quiet <= quiet + 1, "$sky: ${art.quiet}")
+            val still = art.compose(art.frame(0, BackdropMotion.Still))
+            val quietPart = { picture: Picture ->
+                picture.pixels.copyOfRange(art.quiet * phone.width, picture.pixels.size)
+            }
+            // Plain ground: no grid there, only the road's darker band.
+            assertTrue(quietPart(still).toSet().size <= QUIET_COLOURS, "$sky")
+            minutes.step(3).forEach { step ->
+                listOf(BackdropMotion.Calm, BackdropMotion.Lively).forEach { motion ->
+                    val shown = art.compose(art.frame(step, motion))
+                    assertContentEquals(quietPart(still), quietPart(shown), "$sky, $motion at $step")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the highway fits any size, all of it in the lower half, still and lively`() {
+        val widths = listOf(16, 30, 48, 60, 90, 137, 200, 297, 400)
+        val heights = listOf(35, 60, 70, 85, 104, 137, 200, 300)
+        widths.forEach { width ->
+            heights.forEach { height ->
+                val area = BackdropArea(width, height)
+                listOf(NightSky, DaySky, PixelBuddyColors.Sky).forEach { sky ->
+                    val art = highway(sky, area)
+                    val still = art.compose(art.frame(0, BackdropMotion.Still))
+                    val top = still.pixels.indexOfFirst { it != 0 } / width
+                    assertTrue(top > height / 2, "$area reaches row $top")
+                    // Not bare: ground all across the bottom, the horizon over the quiet bottom.
+                    assertEquals(width, (0 until width).count { x -> still[x, height - 1] != 0 }, "$area")
+                    assertTrue(art.horizon < art.quiet, "$area")
+                    for (step in 0L until SIZE_STEPS step 5) {
+                        val frame = art.frame(step, BackdropMotion.Lively)
+                        frame.pictures.forEach {
+                            assertTrue(it.y > height / 2, "$area at $step: a picture reaches row ${it.y}")
+                        }
+                        if (step % MINE_COMPOSE_EVERY == 0L) art.compose(frame)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the highway's dashes are lit at dusk and at night, in the settings' swatches too, and painted by day`() {
+        listOf(BackdropArea(48, 104), BackdropArea(400, 300), phone).forEach { area ->
+            listOf(NightSky, PixelBuddyColors.Sky).forEach { sky ->
+                val art = highway(sky, area)
+                assertTrue(SYNTH_LAMP_ARGB in art.compose(art.frame(0, BackdropMotion.Still)).colors, "$area, $sky")
+            }
+            val day = highway(DaySky, area)
+            assertFalse(SYNTH_LAMP_ARGB in day.compose(day.frame(0, BackdropMotion.Still)).colors, "$area by day")
+        }
+    }
+
     @Test
     fun `at night the windows and lanterns are lit, by day they aren't`() {
         worlds.forEach { world ->
@@ -3117,6 +4230,95 @@ class BackdropTest {
         const val MAX_SUNKEN_COLOURS = 64
         const val MAX_SUNKEN_GLOWING = 0.01f
         val SUNKEN_LAMP_ARGB = SkySprites.textSafe(Color(0xFFFFE27A)).toArgb()
+
+        /** The desert's layers: the far land with the pyramids, the far and middle rows of dunes, the near sand. */
+        const val DESERT_FAR = 0
+        const val DESERT_BACK = 1
+        const val DESERT_MID = 2
+        const val DESERT_NEAR = 3
+
+        /** The desert's sun: its glare's looks, and at least a third of the room under the sky tall with its glow. */
+        const val DESERT_GLARE_LOOKS = 5
+        const val MIN_SUN_SHARE_OF_ROOM = 3
+
+        /** At most this share of the heat's rows is lit, and a wisp of sand is at most this wide. */
+        const val MAX_SHIMMER_SHARE = 0.2f
+        const val MAX_WISP_WIDE = 7
+
+        /** How far either side of a crest the dunes' slopes are measured; where their lit and shaded sides are. */
+        const val CREST_REACH = 3
+        const val LIT_SIDE = 5
+        const val SHADE_DOWN = 4
+
+        /** Each pyramid at most this share of the room and of the width. */
+        const val MAX_PYRAMID_SHARE = 0.2f
+        const val MAX_PYRAMID_WIDE = 0.25f
+
+        /** The camp's fire at most this far left of the nearest pyramid. */
+        const val CAMP_REACH = 4
+
+        /** The desert's worm: its looks; out at most this share of the time, for a few seconds, this far apart. */
+        const val WORM_LOOKS = 10
+        const val WORM_RARE = 10
+        val WORM_FEW_SECONDS = 16..48
+        val WORM_BETWEEN = 200..560
+
+        /** The camp round its fire: the tent left of it. */
+        const val CAMP_WIDE = 5
+        const val CAMP_TALL = 2
+
+        /** As bright as anything under home's text may be. */
+        const val TEXT_SAFE = 0.15f
+
+        /** How muted the desert is, its far rows more, how many colours it has and how few pixels glow. */
+        const val DESERT_SATURATION = 0.38
+        const val DESERT_FAR_SATURATION = 0.4
+        const val MAX_DESERT_COLOURS = 64
+        const val MAX_DESERT_GLOWING = 0.01f
+
+        /** The desert's far horizon at least this far down the screen. */
+        const val MIN_HORIZON = 0.6f
+        val DESERT_LAMP_ARGB = SkySprites.textSafe(Color(0xFFFFE27A)).toArgb()
+
+        /** The synthwave highway's layers: the far ridge, the near land with the road, the palms. */
+        const val SYNTH_FAR = 0
+        const val SYNTH_NEAR = 1
+        const val SYNTH_PALMS = 2
+
+        /** How far a row of its grid comes at most from one look to the next; how many rows of it show at least. */
+        const val MAX_ROW_STEP = 3
+        const val MIN_GRID_ROWS = 5
+
+        /** How far down its grid's lines are measured from, how far apart they are at least, and over how many rows. */
+        const val MIN_LINE_DOWN = 20
+        const val LINE_GAP = 0.15f
+        const val MIN_LINE_ROWS = 4
+
+        /** Its sun at least this share of the width, with this many gap rows at least. */
+        const val SUN_WIDTH_SHARE = 4
+        const val MIN_SUN_GAPS = 4
+
+        /** Enough steps for a few cars; their lights this far apart at least when they come; gone this near the sky. */
+        const val CAR_STEPS = 4_000L
+        const val MIN_LIGHTS_APART = 6
+        const val CAR_GONE_ROWS = 3
+
+        /** Its ridges' summits: how far either side nothing is higher, how many at least. */
+        const val RIDGE_REACH = 2
+        const val MIN_SUMMITS = 4
+
+        /** Its palms: how many a side at most, how far off the road (in hundredths of how far down), their outline. */
+        const val MAX_PALMS_A_SIDE = 3
+        const val ROADSIDE = 20
+        const val OUTLINED_PALM = 20
+        const val CROWN_SHARE = 60
+
+        /** How muted it is, how many colours it has, how much of the ground its grid covers, its quiet bottom's colours. */
+        const val SYNTH_SATURATION = 0.4
+        const val MAX_SYNTH_COLOURS = 64
+        const val MAX_GRID_SHARE = 0.3f
+        const val QUIET_COLOURS = 4
+        val SYNTH_LAMP_ARGB = SkySprites.textSafe(Color(0xFFFFE27A)).toArgb()
 
         /** The forest's drifting rows: the far wood and the firs; every how many steps its rays are looked at. */
         const val FOREST_FAR = 0

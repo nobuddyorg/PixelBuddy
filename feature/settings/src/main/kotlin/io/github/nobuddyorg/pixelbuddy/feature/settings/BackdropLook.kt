@@ -21,6 +21,8 @@ val Backdrop.world: BackdropWorld?
             Backdrop.Mine -> BackdropWorld.Mine
             Backdrop.LavaCastle -> BackdropWorld.LavaCastle
             Backdrop.SunkenCity -> BackdropWorld.SunkenCity
+            Backdrop.Desert -> BackdropWorld.Desert
+            Backdrop.SynthwaveHighway -> BackdropWorld.SynthwaveHighway
         }
 
 /**

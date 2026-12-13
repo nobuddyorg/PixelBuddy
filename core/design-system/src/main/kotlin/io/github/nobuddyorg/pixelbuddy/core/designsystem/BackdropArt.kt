@@ -309,5 +309,7 @@ internal object BackdropWorlds {
             BackdropWorld.Mine -> Mine(area, tones)
             BackdropWorld.LavaCastle -> LavaCastle(area, tones)
             BackdropWorld.SunkenCity -> SunkenCity(area, tones)
+            BackdropWorld.Desert -> Desert(area, tones)
+            BackdropWorld.SynthwaveHighway -> SynthwaveHighway(area, tones)
         }
 }

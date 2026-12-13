@@ -70,6 +70,12 @@ enum class BackdropWorld {
 
     /** A sunken city as in an underwater level: pillars, arches, seaweed, light shafts, bubbles and fish (#311). */
     SunkenCity,
+
+    /** Dunes as in a desert level: curved crests, three pyramids, a camp fire, heat haze, blowing sand and a sandworm (#312). */
+    Desert,
+
+    /** A road to the horizon as in a retro racer: a glowing grid, a striped sun, palms and mountains, tail lights (#313). */
+    SynthwaveHighway,
 }
 
 /** How much moves in a world (#303): the moving sky's setting (#81) decides it, so one choice rules both. */
