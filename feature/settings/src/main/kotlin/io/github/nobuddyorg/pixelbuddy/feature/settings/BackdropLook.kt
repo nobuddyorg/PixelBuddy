@@ -24,6 +24,7 @@ val Backdrop.world: BackdropWorld?
             Backdrop.Desert -> BackdropWorld.Desert
             Backdrop.SynthwaveHighway -> BackdropWorld.SynthwaveHighway
             Backdrop.Space -> BackdropWorld.Space
+            Backdrop.ArabianNights -> BackdropWorld.ArabianNights
             Backdrop.MushroomLand -> BackdropWorld.MushroomLand
         }
 

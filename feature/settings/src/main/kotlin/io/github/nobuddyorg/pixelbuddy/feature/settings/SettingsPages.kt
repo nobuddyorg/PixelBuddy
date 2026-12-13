@@ -1396,6 +1396,7 @@ private val Backdrop.label: Int
             Backdrop.Desert -> R.string.backdrop_desert
             Backdrop.SynthwaveHighway -> R.string.backdrop_synthwave_highway
             Backdrop.Space -> R.string.backdrop_space
+            Backdrop.ArabianNights -> R.string.backdrop_arabian_nights
             Backdrop.MushroomLand -> R.string.backdrop_mushroom_land
         }
 
