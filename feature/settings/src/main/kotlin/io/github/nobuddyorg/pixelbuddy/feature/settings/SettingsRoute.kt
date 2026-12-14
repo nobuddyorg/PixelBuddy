@@ -645,6 +645,8 @@ fun SettingsRoute(
     val shelfShown = page == SettingsPage.World && current.pet.finds
     val shelfFinds = remember(petFinds, shelfShown) { petFinds?.finds?.takeIf { shelfShown } ?: flowOf(null) }
     val finds by shelfFinds.collectAsStateWithLifecycle(initialValue = null)
+    // Today's world (#329) for the previews, the next from midnight; only with the world of the day.
+    val today = if (current.appearance.backdropOfTheDay) rememberToday(clock) else null
 
     val state =
         SettingsState(
@@ -695,6 +697,7 @@ fun SettingsRoute(
             groupSuggestions = groupSuggestions,
             week = week,
             shelf = finds?.shelf,
+            today = today,
         )
 
     val asking =

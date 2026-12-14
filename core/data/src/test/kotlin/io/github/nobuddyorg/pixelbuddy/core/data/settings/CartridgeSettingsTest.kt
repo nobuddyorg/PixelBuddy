@@ -38,6 +38,8 @@ class CartridgeSettingsTest {
             dithering = false,
             movingSky = MovingSkySettings(mode = MovingSkyMode.Lively),
             backdrop = Backdrop.PirateIsland,
+            backdropOfTheDay = true,
+            backdropsLeftOut = listOf("Space"),
             font = AppFont.Phone,
             clockStyle = ClockStyle.Analog,
             symbols = SymbolStyle.Smooth,

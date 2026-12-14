@@ -225,6 +225,7 @@ jobs:
         if: ${{ success() || failure() }}
         run: scripts/check-memory.py baseline-profile/build/outputs/connected_android_test_additional_output
 
+      # With the benchmark's test results, stack traces and logcat: what failed and why.
       - name: Upload profile and results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -234,5 +235,7 @@ jobs:
             app/src/main/generated/baselineProfiles/baseline-prof.txt
             baseline-profile/build/outputs/connected_android_test_additional_output/**/*.json
             build/reference-startup.txt
+            baseline-profile/build/outputs/androidTest-results/
+            baseline-profile/build/reports/androidTests/
           retention-days: 14
           if-no-files-found: ignore
