@@ -2,11 +2,13 @@ package io.github.nobuddyorg.pixelbuddy.baselineprofile
 
 import android.content.ComponentName
 import android.content.Intent
+import android.graphics.Point
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 
 /** The release app the benchmarks run against (no `.debug` suffix). */
@@ -116,9 +118,7 @@ private fun UiDevice.chooseSetting(
     swipe(x, y, x, y, LONG_PRESS_STEPS)
     checkNotNull(wait(Until.findObject(By.text(page)), TIMEOUT_MS)) { "the settings didn't open" }.click()
     // The page opens with a short animation; then the option is on screen or further down.
-    val choice =
-        wait(Until.findObject(option), PAGE_MS)
-            ?: findObject(By.scrollable(true))?.scrollUntil(Direction.DOWN, Until.findObject(option))
+    val choice = wait(Until.findObject(option), PAGE_MS) ?: scrollDownTo(option)
     checkNotNull(choice) { "no $option on the settings page $page" }.click()
     waitForIdle()
     // Back to the settings' first page, and home.
@@ -126,6 +126,28 @@ private fun UiDevice.chooseSetting(
     pressBack()
     wait(Until.hasObject(By.textContains("SEARCH")), TIMEOUT_MS)
 }
+
+/**
+ * Scrolls the page down by swipes, like a finger, until [option] shows; null if it doesn't within [MAX_SCROLLS]. Not by
+ * a scrollable object: the first one may be a row of swatches, and a page that sends no scroll events looks to
+ * UiAutomator's scrolling as if it were at its end.
+ */
+private fun UiDevice.scrollDownTo(option: BySelector): UiObject2? {
+    val x = displayWidth / 2
+    repeat(MAX_SCROLLS) {
+        // Held still at the end before letting go, so the page stops there instead of flinging past the option.
+        val end = Point(x, displayHeight / 4)
+        swipe(arrayOf(Point(x, displayHeight * 3 / 4), end, end), SCROLL_STEPS)
+        waitForIdle()
+        wait(Until.findObject(option), SCROLL_SETTLE_MS)?.let { return it }
+    }
+    return null
+}
+
+/** Swipes of half a screen each, in steps of about 5 ms: as many as the longest settings page needs. */
+private const val MAX_SCROLLS = 12
+private const val SCROLL_STEPS = 40
+private const val SCROLL_SETTLE_MS = 500L
 
 /** Sets the moving sky to [mode]; it lives with the pixel world (#101). */
 internal fun UiDevice.chooseMovingSky(mode: String) = chooseSetting("Pixel world", By.text(mode))
