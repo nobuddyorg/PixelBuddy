@@ -181,5 +181,8 @@ uncompressed native libraries (`lib/*/libandroidx.graphics.path.so`) are stored 
 them moves by up to a page each as `classes.dex` grows, about 15 KB of it here. So the budget is now 3,900,000 bytes
 ("under 3.9 MB" in the README), with room for that padding. The retro worlds over the sky (#303) are drawn in code,
 about 25 KB of `classes.dex` each: the framework with the first two took the APK to 3,854,020 bytes, the noir city and
-the haunted mansion to 3,903,520. For all eleven worlds the budget is now 4,200,000 bytes ("under 4.2 MB" in the
-README). Raise the budget only on purpose, in its own commit with the reason.
+the haunted mansion to 3,903,520. For all eleven worlds the budget became 4,200,000 bytes ("under 4.2 MB" in the
+README). Thirteen pet kinds (#323, #325), two more worlds (#327, #328) and the world of the day (#329) took the
+signed APK to about 4,165,000 bytes; for the rare surprises in every world and the gesture that calls one up (#332),
+drawn in code like the worlds, the budget is now 4,400,000 bytes ("under 4.4 MB" in the README). Raise the budget
+only on purpose, in its own commit with the reason.
