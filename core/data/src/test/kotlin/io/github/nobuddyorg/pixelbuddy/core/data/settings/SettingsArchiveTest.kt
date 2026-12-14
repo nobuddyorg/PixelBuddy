@@ -155,6 +155,27 @@ class SettingsArchiveTest {
         }
 
     @Test
+    fun `the world of the day and its worlds survive an export and an import (#329)`() =
+        runTest {
+            val store = CustomIconStore(folder.newFolder())
+            val appearance =
+                Appearance(
+                    backdrop = Backdrop.Desert,
+                    backdropOfTheDay = true,
+                    backdropsLeftOut = listOf("Space", "NoirCity"),
+                )
+            val file =
+                ByteArrayOutputStream()
+                    .also { SettingsArchive.write(Settings(appearance = appearance), store, it) }
+                    .toByteArray()
+
+            val archive = assertIs<SettingsArchive.ReadResult.Read>(read(file)).archive
+            val restored = SettingsArchive.restore(archive, Settings(), CustomIconStore(folder.newFolder()))
+
+            assertEquals(appearance, restored.appearance)
+        }
+
+    @Test
     fun `a favorite twice in a file and in its cartridge is once on home, also with the cartridge in (#226)`() =
         runTest {
             val (images, _) = pictureStore()

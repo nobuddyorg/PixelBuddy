@@ -42,6 +42,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.world.FindKind
 import io.github.nobuddyorg.pixelbuddy.core.data.world.WeekDay
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import java.time.Duration
+import java.time.LocalDate
 import java.time.ZoneId
 
 /** A crash report opened for reading. */
@@ -231,6 +232,8 @@ data class SettingsState(
     val week: List<WeekDay>? = null,
     /** The pet's shelf (#200), in the order found; null while its finds are off or not read yet. */
     val shelf: List<FindKind>? = null,
+    /** Today, for the world of the day (#329), the next from midnight; null for the phone's date. */
+    val today: LocalDate? = null,
 )
 
 /** How a coffee is bought (#77): a page in the browser (GitHub build) or Google Play (Play build). */
@@ -779,6 +782,7 @@ private fun PageContent(
                 onAction = onAction,
                 hasWeatherPlace = state.settings.weather.hasLocation,
                 background = state.background,
+                today = state.today,
             )
         }
 

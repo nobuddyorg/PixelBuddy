@@ -1,11 +1,14 @@
 package io.github.nobuddyorg.pixelbuddy
 
+import android.content.Context
+import android.content.Intent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkyMode
@@ -28,6 +31,7 @@ import io.github.nobuddyorg.pixelbuddy.core.weather.RefreshResult
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherCache
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherReport
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherRepository
+import io.github.nobuddyorg.pixelbuddy.feature.settings.world
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,8 +44,11 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import java.io.File
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
@@ -218,5 +225,40 @@ class StoredAppearanceThemeTest {
         compose.waitUntil { style?.movingSky != null }
         compose.waitForIdle()
         assertNull(style?.movingSky?.weather)
+    }
+
+    @Test
+    fun `with the world of the day the theme has today's world, and the next once the date changes (#329)`() {
+        val day = LocalDate.of(2026, 12, 14)
+        val zone = ZoneId.systemDefault()
+        val clock = MutableClock(day.atTime(23, 0).atZone(zone).toInstant(), zone)
+        val daily = Appearance(backdropOfTheDay = true)
+        val repository = SettingsRepository.create(File(folder.root, "settings.json"), Dispatchers.IO + job)
+        runBlocking { repository.update { Settings(appearance = daily) } }
+        compose.setContent {
+            StoredAppearanceTheme(repository, clock = clock) { style = PixelBuddyTheme.style }
+        }
+
+        compose.waitUntil(timeoutMillis = 5_000) { style?.backdrop?.world == daily.backdropOn(day).world }
+        // Listening by now: the date is only looked at again when it is set, or at midnight.
+        compose.waitForIdle()
+        clock.instant = clock.instant.plus(Duration.ofHours(2))
+        ApplicationProvider.getApplicationContext<Context>().sendBroadcast(Intent(Intent.ACTION_DATE_CHANGED))
+
+        // Robolectric delivers the broadcast once the main looper is idled.
+        compose.waitForIdle()
+        compose.waitUntil(timeoutMillis = 5_000) { style?.backdrop?.world == daily.backdropOn(day.plusDays(1)).world }
+    }
+
+    /** A clock that stands still at [instant] until a test moves it. */
+    private class MutableClock(
+        var instant: Instant,
+        private val zone: ZoneId,
+    ) : Clock() {
+        override fun getZone(): ZoneId = zone
+
+        override fun withZone(zone: ZoneId): Clock = MutableClock(instant, zone)
+
+        override fun instant(): Instant = instant
     }
 }

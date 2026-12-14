@@ -51,25 +51,30 @@ import io.github.nobuddyorg.pixelbuddy.core.weather.Freshness
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherCondition
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherReport
 import io.github.nobuddyorg.pixelbuddy.feature.settings.backdropScene
+import io.github.nobuddyorg.pixelbuddy.feature.settings.rememberToday
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
+import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 /**
  * The design-system style for the user's [Appearance] settings; [phase] replaces the sky while it follows the sun,
- * [movingSky] is what moves over it on home (#81), and the world over it (#303) moves with it while the pixel world is
- * on ([worldOn]). The text size and colours are the exact ones where set (#110).
+ * [movingSky] is what moves over it on home (#81), and the world over it (#303), with the world of the day [today]'s
+ * (#329), moves with it while the pixel world is on ([worldOn]). The text size and colours are the exact ones where
+ * set (#110).
  */
 internal fun Appearance.toStyle(
     phase: SkyPhase? = null,
     movingSky: SkyScene? = null,
     picture: ImageBitmap? = null,
     worldOn: Boolean = false,
+    today: LocalDate? = null,
 ): PixelBuddyStyle {
     val home = look
     return PixelBuddyStyle(
@@ -86,7 +91,7 @@ internal fun Appearance.toStyle(
         textMuted = Color(home.secondaryArgb),
         clock = Color(home.clockArgb),
         movingSky = movingSky,
-        backdrop = backdropScene(worldOn),
+        backdrop = backdropScene(worldOn, today),
         background =
             when (background.source) {
                 BackgroundSource.Sky -> null
@@ -221,7 +226,7 @@ private val AFTER_RAIN = Duration.ofHours(1)
  * lives as long as the app's process, so a recreated activity and the settings know it too. The pixel world (#101)
  * gates the moving sky, and with only "Reacts to your day" on gives the still scene of [skyScene]; until it is read
  * there is no scene, so a moving sky it switched off never shows for a moment. With none of them on, none of this
- * runs.
+ * runs. With the world of the day (#329), the world over the sky is today's by the [clock], the next from midnight.
  */
 @Composable
 internal fun StoredAppearanceTheme(
@@ -229,6 +234,7 @@ internal fun StoredAppearanceTheme(
     weatherReport: StateFlow<WeatherReport?> = MutableStateFlow(null),
     earlierReport: StateFlow<WeatherReport?> = MutableStateFlow(null),
     backgrounds: BackgroundStore? = null,
+    clock: Clock? = null,
     content: @Composable (Appearance) -> Unit,
 ) {
     val appearance by settings.appearance.collectAsStateWithLifecycle(initialValue = null)
@@ -243,6 +249,8 @@ internal fun StoredAppearanceTheme(
     val layer = world?.let { it.enabled && (current.movingSky.mode != MovingSkyMode.Off || it.habits) } == true
     // Until the pixel world is read, the world over the sky (#303) holds still.
     val worldOn = world?.enabled == true
+    // Only with the world of the day does anything wait for midnight.
+    val today = if (current.backdropOfTheDay) rememberToday(clock) else null
     val style =
         if (current.skyFollowsSun || layer) {
             val weather by settings.weather.collectAsStateWithLifecycle(initialValue = WeatherSettings())
@@ -262,9 +270,9 @@ internal fun StoredAppearanceTheme(
                     world?.let { skyScene(current, it, now.phase, place, now.time, zone, forecast, earlier) }
                 }
             val gradient = if (fourSteps) now.phase.main else now.phase
-            current.toStyle(gradient.takeIf { current.skyFollowsSun }, scene, picture, worldOn)
+            current.toStyle(gradient.takeIf { current.skyFollowsSun }, scene, picture, worldOn, today)
         } else {
-            current.toStyle(picture = picture, worldOn = worldOn)
+            current.toStyle(picture = picture, worldOn = worldOn, today = today)
         }
     PixelBuddyTheme(style) { content(current) }
 }

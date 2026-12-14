@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -91,6 +92,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelClock
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.clipRound
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -1199,6 +1201,7 @@ internal val wallpaperEntry: SettingsEntry =
                 R.string.background_retro,
                 R.string.sky_title,
                 R.string.backdrop_title,
+                R.string.backdrop_of_the_day,
                 R.string.sky_follows_sun,
                 R.string.sky_dark_nights,
                 R.string.sky_steps,
@@ -1218,7 +1221,8 @@ internal val wallpaperEntry: SettingsEntry =
 
 /**
  * Sky, dithering and the wallpaper. The sky is one of the fixed [Sky] gradients or follows the sun (#28), from the
- * weather's place if [hasWeatherPlace], else from the time zone.
+ * weather's place if [hasWeatherPlace], else from the time zone. The previews show [today]'s world with the world of
+ * the day (#329), the phone's date without one.
  */
 @Composable
 internal fun WallpaperPage(
@@ -1228,7 +1232,9 @@ internal fun WallpaperPage(
     onAction: (SettingsAction) -> Unit,
     hasWeatherPlace: Boolean = false,
     background: BackgroundUi = BackgroundUi(),
+    today: LocalDate? = null,
 ) {
+    val shown = appearance.backdropOn(today ?: LocalDate.now())
     if (background.available) BackgroundSection(appearance.background, background.problem, update, onAction)
     SectionHeader(stringResource(R.string.sky_title))
     when (appearance.background.source) {
@@ -1289,13 +1295,13 @@ internal fun WallpaperPage(
         checked = appearance.dithering,
         onChange = { on -> update.appearance { it.copy(dithering = on) } },
     )
-    BackdropSection(appearance, update)
+    BackdropSection(appearance, shown, update)
 
     SectionHeader(stringResource(R.string.wallpaper_set))
     Row {
         // The wallpaper exactly as it will look: sky, its world, dithering and scanlines from the theme.
         SkyPreview(
-            appearance.backdrop,
+            shown,
             Modifier
                 .size(width = 96.dp, height = 200.dp)
                 .clipRound(PixelShapes.large)
@@ -1347,11 +1353,13 @@ internal fun WallpaperPage(
 /**
  * The retro worlds over the sky (#303): none, or one of them, each shown still over the sky as it is now. They move
  * as the moving sky does, which the text says; with a picture or the phone's wallpaper on home, they only show with
- * the sky on the wallpaper.
+ * the sky on the wallpaper. Or the world of the day (#329): today's world, [shown], with its name, and the worlds
+ * that take part, each with a checkbox.
  */
 @Composable
 private fun BackdropSection(
     appearance: Appearance,
+    shown: Backdrop,
     update: Update,
 ) {
     SectionHeader(stringResource(R.string.backdrop_title))
@@ -1359,14 +1367,71 @@ private fun BackdropSection(
     if (appearance.background.source != BackgroundSource.Sky) {
         BasicText(stringResource(R.string.backdrop_with_picture), style = MutedStyle)
     }
-    SwatchRow(
-        options = Backdrop.entries,
-        selected = appearance.backdrop,
-        color = { Color.Transparent },
-        label = { stringResource(it.label) },
-        onSelect = { backdrop -> update.appearance { it.copy(backdrop = backdrop) } },
-        swatch = { backdrop -> SkyPreview(backdrop, Modifier.size(width = 48.dp, height = 104.dp)) },
+    ToggleRow(
+        title = stringResource(R.string.backdrop_of_the_day),
+        subtitle = stringResource(R.string.backdrop_of_the_day_summary),
+        checked = appearance.backdropOfTheDay,
+        onChange = { on -> update.appearance { it.copy(backdropOfTheDay = on) } },
     )
+    if (appearance.backdropOfTheDay) {
+        // Today's world with its name, then the worlds taking part.
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
+            SkyPreview(shown, Modifier.size(width = 48.dp, height = 104.dp).clearAndSetSemantics {})
+            BasicText(
+                stringResource(R.string.backdrop_today, stringResource(shown.label)),
+                style = BodyStyle,
+                modifier = Modifier.padding(start = 16.dp),
+            )
+        }
+        val taking = appearance.backdropsOfTheDay
+        Backdrop.worlds.forEach { world ->
+            BackdropCheckRow(
+                world = world,
+                checked = world in taking,
+                // The last world taking part can't be left out: at least one stays.
+                enabled = taking != listOf(world),
+                onChange = { on -> update.appearance { it.withBackdropOfTheDay(world, on) } },
+            )
+        }
+        if (taking.size == 1) BasicText(stringResource(R.string.backdrop_of_the_day_last), style = MutedStyle)
+    } else {
+        SwatchRow(
+            options = Backdrop.entries,
+            selected = appearance.backdrop,
+            color = { Color.Transparent },
+            label = { stringResource(it.label) },
+            onSelect = { backdrop -> update.appearance { it.copy(backdrop = backdrop) } },
+            swatch = { backdrop -> SkyPreview(backdrop, Modifier.size(width = 48.dp, height = 104.dp)) },
+        )
+    }
+}
+
+/** A world with a checkbox (#329): whether it takes part in the world of the day. */
+@Composable
+private fun BackdropCheckRow(
+    world: Backdrop,
+    checked: Boolean,
+    enabled: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    val accent = PixelBuddyTheme.style.accent
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
+                .padding(vertical = 4.dp),
+    ) {
+        // Shown only: TalkBack says the checkbox's state itself.
+        BasicText(
+            if (checked) "[x]" else "[ ]",
+            style = BodyStyle.copy(color = if (checked) accent else MutedTextColor),
+            modifier = Modifier.clearAndSetSemantics {},
+        )
+        BasicText(stringResource(world.label), style = BodyStyle, modifier = Modifier.padding(start = 12.dp))
+    }
 }
 
 /** The sky as the theme has it with [backdrop]'s world still over it, for the previews. */
@@ -1381,7 +1446,7 @@ private fun SkyPreview(
     }
 }
 
-private val Backdrop.label: Int
+internal val Backdrop.label: Int
     get() =
         when (this) {
             Backdrop.None -> R.string.backdrop_none

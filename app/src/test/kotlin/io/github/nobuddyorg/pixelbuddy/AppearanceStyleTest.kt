@@ -41,6 +41,7 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -88,6 +89,16 @@ class AppearanceStyleTest {
             BackdropWorld.TentacleCartoon,
             Appearance(backdrop = Backdrop.TentacleCartoon).toStyle().backdrop?.world,
         )
+    }
+
+    @Test
+    fun `with the world of the day the style has that day's world (#329)`() {
+        val daily = Appearance(backdrop = Backdrop.None, backdropOfTheDay = true)
+        val day = LocalDate.of(2026, 12, 14)
+
+        assertEquals(daily.backdropOn(day).world, daily.toStyle(today = day).backdrop?.world)
+        assertEquals(daily.backdropOn(day.plusDays(1)).world, daily.toStyle(today = day.plusDays(1)).backdrop?.world)
+        assertNotEquals(daily.toStyle(today = day).backdrop, daily.toStyle(today = day.plusDays(1)).backdrop)
     }
 
     @Test

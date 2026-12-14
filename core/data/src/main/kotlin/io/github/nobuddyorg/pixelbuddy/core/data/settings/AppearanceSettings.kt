@@ -16,6 +16,7 @@ import io.github.nobuddyorg.pixelbuddy.core.pixelengine.Palettes
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.outline.OutlineColours
 import kotlinx.serialization.Serializable
 import java.time.Duration
+import java.time.LocalDate
 import kotlin.math.roundToInt
 
 // How home looks: the appearance, its advanced sizes, the sky, the clock and the background picture (#257).
@@ -79,6 +80,17 @@ data class Appearance(
      * while it shows the sky, and on the wallpaper.
      */
     val backdrop: Backdrop = Backdrop.None,
+    /**
+     * World of the day (#329): instead of [backdrop], home and the wallpaper show another of the worlds each day,
+     * switching at local midnight ([backdropOn]); off until chosen.
+     */
+    val backdropOfTheDay: Boolean = false,
+    /**
+     * The worlds left out of the world of the day (#329), by name: the ones left out rather than the ones taking part,
+     * so a world a newer version adds takes part by itself. Names, not [Backdrop]s: a world from a newer version must
+     * not make the whole file unreadable, and is kept as it is. See [backdropsOfTheDay].
+     */
+    val backdropsLeftOut: List<String> = emptyList(),
     /** How home's big clock looks: pixel digits, slim digits in the phone's font, or analog. */
     val clockStyle: ClockStyle = ClockStyle.Pixel,
     /** How home's battery and weather symbols look: whole pixels or smooth. */
@@ -88,6 +100,30 @@ data class Appearance(
     /** Exact sizes, spacing and colours (#110); none set until chosen, so the steps above decide. */
     val advanced: AdvancedLook = AdvancedLook(),
 ) {
+    /**
+     * The worlds taking part in the world of the day (#329): every world but those [backdropsLeftOut], in their order;
+     * all of them if a file left every one out, as at least one always takes part.
+     */
+    val backdropsOfTheDay: List<Backdrop>
+        get() = Backdrop.worlds.filter { it.name !in backdropsLeftOut }.ifEmpty { Backdrop.worlds }
+
+    /** The world home shows on [day] (#329): [backdrop], or with [backdropOfTheDay] that day's of [backdropsOfTheDay]. */
+    fun backdropOn(day: LocalDate): Backdrop =
+        if (backdropOfTheDay) Backdrop.ofTheDay(day, backdropsOfTheDay) else backdrop
+
+    /**
+     * With [world] taking part in the world of the day or left out (#329). The last world taking part stays: then
+     * this is returned as it is.
+     */
+    fun withBackdropOfTheDay(
+        world: Backdrop,
+        takesPart: Boolean,
+    ): Appearance {
+        val others = backdropsLeftOut.filter { it != world.name }
+        val leftOut = if (takesPart) others else others + world.name
+        return if (Backdrop.worlds.all { it.name in leftOut }) this else copy(backdropsLeftOut = leftOut)
+    }
+
     /** With the picture [image] as home's background, its other choices kept from the one before. */
     fun withBackground(image: String): Appearance =
         copy(background = background.copy(image = image, phoneWallpaper = false))
@@ -354,6 +390,62 @@ enum class Backdrop {
 
     /** A mushroom land as in a bright platformer: round hills, giant spotted toadstools, a golden block (#327). */
     MushroomLand,
+    ;
+
+    companion object {
+        /** Every world, without [None]: what the world of the day goes through (#329). */
+        val worlds: List<Backdrop> = entries - None
+
+        /**
+         * The world of [day] among [worlds] (#329), from the local date alone: the same all day, also after a
+         * restart. The days go in rounds of as many days as there are worlds, each round through every one of them
+         * once in its own shuffled order, so none is skipped; where a round would start with the world the round
+         * before ended with, its first two swap, so none shows twice in a row. With two worlds they take turns.
+         */
+        fun <T> ofTheDay(
+            day: LocalDate,
+            worlds: List<T>,
+        ): T {
+            require(worlds.isNotEmpty()) { "no worlds" }
+            val count = worlds.size.toLong()
+            val epochDay = day.toEpochDay()
+            val place = epochDay.mod(count).toInt()
+            if (worlds.size <= 2) return worlds[place]
+            val round = epochDay.floorDiv(count)
+            val order = shuffled(worlds, round)
+            if (order.first() == shuffled(worlds, round - 1).last()) {
+                order[0] = order[1].also { order[1] = order[0] }
+            }
+            return order[place]
+        }
+
+        /**
+         * [worlds] in the order of [round]: a Fisher-Yates shuffle with SplitMix64 seeded by the round. Its own
+         * generator, not kotlin.random's, whose sequence may change with a Kotlin update and with it the day's world.
+         */
+        private fun <T> shuffled(
+            worlds: List<T>,
+            round: Long,
+        ): MutableList<T> {
+            val order = worlds.toMutableList()
+            var state = round
+            for (i in order.lastIndex downTo 1) {
+                state += GOLDEN_GAMMA
+                var z = state
+                z = (z xor (z ushr 30)) * MIX_1
+                z = (z xor (z ushr 27)) * MIX_2
+                z = z xor (z ushr 31)
+                val j = z.mod((i + 1).toLong()).toInt()
+                order[i] = order[j].also { order[j] = order[i] }
+            }
+            return order
+        }
+
+        // SplitMix64's constants (Steele, Lea and Flood, 2014), as in java.util.SplittableRandom.
+        private const val GOLDEN_GAMMA: Long = -0x61c8864680b583ebL
+        private const val MIX_1: Long = -0x40a7b892e31b1a47L
+        private const val MIX_2: Long = -0x6b2fb644ecceee15L
+    }
 }
 
 /** How often a sky that follows the sun changes a day. Stored in the settings: don't rename. */
