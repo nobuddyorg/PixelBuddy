@@ -351,6 +351,9 @@ enum class Backdrop {
 
     /** A walled city of the old tales: houses, a palace with onion domes, lanterns and a genie's lamp (#328). */
     ArabianNights,
+
+    /** A mushroom land as in a bright platformer: round hills, giant spotted toadstools, a golden block (#327). */
+    MushroomLand,
 }
 
 /** How often a sky that follows the sun changes a day. Stored in the settings: don't rename. */

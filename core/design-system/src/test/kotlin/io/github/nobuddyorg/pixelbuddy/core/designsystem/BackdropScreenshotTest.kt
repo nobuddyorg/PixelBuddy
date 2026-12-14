@@ -505,6 +505,52 @@ class BackdropScreenshotTest {
         compose.onRoot().captureRoboImage("Backdrop_arabian_nights_day_genie.png")
     }
 
+    @Test
+    fun `mushroom land at dusk, still`() {
+        compose.setContent { World(BackdropScene(BackdropWorld.MushroomLand)) }
+        compose.onRoot().captureRoboImage("Backdrop_mushroom_land.png")
+    }
+
+    @Test
+    fun `mushroom land at night, lively, with the critter hopping along the ledge and fireflies out`() {
+        val step =
+            mushroomStep(NightSky) { frame ->
+                val along = ledgeX + CRITTER_IN until CRITTER_TO
+                frame.pictures.any { it.picture in critterLooks && it.x in along } &&
+                    frame.pictures.count { it.picture in fireflyLooks } >= FIREFLIES
+            }
+        compose.setContent {
+            World(BackdropScene(BackdropWorld.MushroomLand, BackdropMotion.Lively), NightSky, step, scanlines = true)
+        }
+        compose.onRoot().captureRoboImage("Backdrop_mushroom_land_night.png")
+    }
+
+    @Test
+    fun `mushroom land by day, lively, the hero bumping the golden block from below as the coin pops out`() {
+        val step =
+            mushroomStep(DaySky) { frame ->
+                val block = frame.pictures.single { it.picture === goldBlock }
+                frame.pictures.any { it.picture in heroLooks && it.y == block.y + goldBlock.height - 1 } &&
+                    frame.pictures.any { it.picture in coinLooks && it.y < goldAt.second - COIN_OUT }
+            }
+        compose.setContent { World(BackdropScene(BackdropWorld.MushroomLand, BackdropMotion.Lively), DaySky, step) }
+        compose.onRoot().captureRoboImage("Backdrop_mushroom_land_day.png")
+    }
+
+    /**
+     * The first lively step at which mushroom land on this screen has what [wanted] asks for, by its own sprites. The
+     * screen's 1079 × 2339 pixels in whole sky pixels of 4 (1.5 dp at 420 dpi, rounded) are 270 × 585 sky pixels.
+     */
+    private fun mushroomStep(
+        colors: List<Color>,
+        wanted: MushroomLand.(BackdropFrame) -> Boolean,
+    ): Long {
+        val area = BackdropArea.of(SCREEN_WIDTH, SCREEN_HEIGHT)
+        val tones = BackdropTones(colors, dithering = true)
+        val art = BackdropWorlds.art(BackdropWorld.MushroomLand, area, tones) as MushroomLand
+        return (0L until 100_000L).first { art.wanted(art.frame(it, BackdropMotion.Lively)) }
+    }
+
     private companion object {
         /** How far below the horizon the highway's tail lights are, well up the road, still a pair. */
         const val LIGHTS_FROM = 14
@@ -561,6 +607,15 @@ class BackdropScreenshotTest {
         const val GENIE_HOVERS = 3
         const val FLOCK_FROM = 60
         const val FLOCK_TO = 110
+
+        /** Where mushroom land's critter is well along its ledge; how far its coin is out over the golden block. */
+        const val CRITTER_IN = 6
+        const val CRITTER_TO = 124
+        const val COIN_OUT = 4
+
+        /** This screen in sky pixels, as the backdrop sizes it. */
+        const val SCREEN_WIDTH = 270
+        const val SCREEN_HEIGHT = 585
 
         /** Enough wisps of sand in the air in the desert to see them blow, while the worm is out. */
         const val WORM_WISPS = 2
