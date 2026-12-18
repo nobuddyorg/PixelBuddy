@@ -13,12 +13,14 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Mushroom land (#327), as the bright levels of side-scrolling platformers have it: puffy clouds over far round
- * hills, a small castle of towers with pointed roofs on the farthest of them, then rolling green hills with round tops,
- * and in front giant spotted toadstools of different heights and colours, a toadstool cottage with a round door, round
- * windows and a smoking chimney, a golden block floating alone and a ledge of mossy stones running in from the right,
- * and grass with tufts and flowers along the front over the earth of the quiet bottom. Everything is lit from the upper
- * left and outlined in a darker shade of its own colour. Our own drawing: no game's characters, items, castles or art.
+ * Mushroom land (#327), as the bright levels of side-scrolling platformers have it: puffy clouds over far round hills,
+ * a small castle of towers with pointed roofs on the farthest of them, then rolling green hills with round tops, and in
+ * front giant spotted toadstools of different heights and colours, a toadstool cottage with a round door, round windows
+ * and a smoking chimney, a golden block floating alone and a ledge of mossy stones running in from the right, and grass
+ * with tufts and flowers along the front over the earth of the quiet bottom. Everything is lit from the upper left and
+ * outlined in a darker shade of its own colour. Only low toadstools stand on the left, behind home's app names; the
+ * tall ones, the cottage, the golden block and the ledge stand from the middle rightwards. Our own drawing: no game's
+ * characters, items, castles or art.
  *
  * - Still: one picture, the chimney's smoke at one moment.
  * - Calm: the flowers sway, the chimney smokes, now and then a sparkle glints on the golden block, and from dusk
@@ -1323,7 +1325,7 @@ internal class MushroomLand(
         const val RING_AT = 4
         const val MIN_CAP = 6
 
-        const val COTTAGE_AT = 0.36f
+        const val COTTAGE_AT = 0.5f
         const val COTTAGE_CAP_WIDE = 40
         const val COTTAGE_CAP_HIGH = 17
         const val COTTAGE_WALL_WIDE = 24
@@ -1378,7 +1380,7 @@ internal class MushroomLand(
         val TOADSTOOLS =
             listOf(
                 Toadstool(
-                    0.03f,
+                    0.82f,
                     1,
                     26,
                     11,
@@ -1388,7 +1390,7 @@ internal class MushroomLand(
                     ring = true,
                 ),
                 Toadstool(
-                    0.9f,
+                    0.95f,
                     3,
                     24,
                     10,
@@ -1398,7 +1400,7 @@ internal class MushroomLand(
                     ring = true,
                 ),
                 Toadstool(
-                    0.62f,
+                    0.27f,
                     2,
                     20,
                     9,
@@ -1406,7 +1408,7 @@ internal class MushroomLand(
                     9,
                     listOf(Spot(-0.4f, 0.6f, 1.8f), Spot(0.35f, 0.5f, 2f)),
                 ),
-                Toadstool(0.52f, 0, 9, 5, 3, 5, listOf(Spot(-0.3f, 0.5f, 1f))),
+                Toadstool(0.07f, 0, 9, 5, 3, 5, listOf(Spot(-0.3f, 0.5f, 1f))),
             )
         const val SMALL_TOADSTOOLS = 3
 
@@ -1440,7 +1442,7 @@ internal class MushroomLand(
 
         const val BLOCK = 8
         const val SMALL_BLOCK = 6
-        const val BLOCKS_AT = 0.71f
+        const val BLOCKS_AT = 0.66f
         const val BLOCKS_UP = 46
         const val LEDGE_AT = 0.77f
         const val LEDGE_UP = 28

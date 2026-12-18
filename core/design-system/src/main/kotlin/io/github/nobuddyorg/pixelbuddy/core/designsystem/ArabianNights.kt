@@ -16,9 +16,10 @@ import kotlin.math.sqrt
 /**
  * Arabian nights (#328), as the old tales of the Thousand and One Nights have it: seen from a rooftop terrace, a
  * walled city of sand-coloured houses with flat roofs, arched windows and carved wooden oriels, a palace with onion
- * domes and two slim minarets over it, and dunes beyond the city wall. On the terrace a palm, a market stall under a
- * striped awning, a string of lanterns, a brazier and, on the parapet, the oil lamp of the tale: brass, with a long
- * spout and a curled handle. The light comes from the left; at dusk and at night the windows, the lanterns and the
+ * domes and two slim minarets over it, and dunes beyond the city wall. On the terrace, all on its right half so the
+ * left behind home's app names stays quiet: a palm, a market stall under a striped awning, a string of lanterns from
+ * the palm to a pole, a brazier and, on the parapet, the oil lamp of the tale: brass, with a long spout and a curled
+ * handle. The light comes from the left; at dusk and at night the windows, the lanterns and the
  * lamp's wick are lit, stars come out low over the land, and at dusk a crescent moon stands over the city (by night
  * the moving sky shows the real moon). Its shades lie close together, closest by night, so it stays quiet behind
  * the list. Our own drawing from the public-domain tales: no film's or game's characters, genie, palace or skyline.
@@ -922,9 +923,9 @@ internal class ArabianNights(
     private val awningTop = down(AWNING_AT)
     private val awningFront = awningTop + sized(AWNING_DEEP, 2)
 
-    /** The lantern string: its two ends and how far it sags. */
-    private val stringFrom: Pair<Int, Int> = (palmX + sized(PALM_LEAN) / 2 + 1) to down(STRING_AT)
-    private val stringTo: Pair<Int, Int> = (awningX + 1) to awningFront
+    /** The lantern string: its two ends, from the pole on the left to the palm, and how far it sags. */
+    private val stringFrom: Pair<Int, Int> = across(POLE_X) to down(STRING_AT) + sized(POLE_DOWN)
+    private val stringTo: Pair<Int, Int> = (palmX + sized(PALM_LEAN) / 2 + 1) to down(STRING_AT)
     private val sag = sized(STRING_SAG)
 
     private fun stringY(x: Int): Int {
@@ -1117,8 +1118,14 @@ internal class ArabianNights(
             out[awningX + 2, y] = wood.ink
             if (awningEnd < width) out[awningEnd - 1, y] = wood.ink
         }
-        // The rope from the palm to the awning's pole.
-        if (!small) for (x in stringFrom.first..stringTo.first) out[x, stringY(x)] = rope
+        // The pole the string is tied to, and the rope from it to the palm.
+        if (!small) {
+            for (y in stringFrom.second - 1..floor) {
+                out[stringFrom.first, y] = wood.plain
+                out[stringFrom.first + 1, y] = wood.ink
+            }
+            for (x in stringFrom.first..stringTo.first) out[x, stringY(x)] = rope
+        }
         if (!small) out.draw(brazier, brazierAt.first - brazier.width / 2, brazierAt.second - brazier.height + 1)
         out.draw(oilLamp, oilLampAt.first, oilLampAt.second)
     }
@@ -1840,7 +1847,7 @@ internal class ArabianNights(
          * The palm on the terrace: where, how it leans, where its crown is;
          * its fronds, as angle and length, and dates.
          */
-        const val PALM_X = 0.08f
+        const val PALM_X = 0.86f
         const val PALM_LEAN = 7
         const val CROWN_AT = 0.26f
         const val TRUNK_THIN = 0.5f
@@ -1883,6 +1890,10 @@ internal class ArabianNights(
 
         /** The lantern string: where it starts, how much it sags; the lanterns. */
         const val STRING_AT = 0.55f
+
+        /** The pole the string is tied to on its left, and how much lower than at the palm. */
+        const val POLE_X = 0.5f
+        const val POLE_DOWN = 3
         const val STRING_SAG = 6
         const val LANTERNS = 5
         const val LANTERN_TALL = 9
@@ -1891,9 +1902,9 @@ internal class ArabianNights(
         const val FLICKER_STEPS = 3L
 
         /** The brazier and the oil lamp: where. */
-        const val BRAZIER_X = 0.52f
+        const val BRAZIER_X = 0.64f
         const val BRAZIER_DOWN = 6
-        const val LAMP_X = 0.36f
+        const val LAMP_X = 0.56f
 
         /** The fringe: its looks, its wave, its gusts. */
         const val FRINGE_LOOKS = 4

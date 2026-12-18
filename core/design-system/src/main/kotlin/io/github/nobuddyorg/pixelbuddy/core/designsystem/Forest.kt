@@ -1464,7 +1464,7 @@ internal class Forest(
         const val BUSH_SEED = 60L
         const val TUFTS = 3
 
-        const val LEFT_TRUNK = 0.06f
+        const val LEFT_TRUNK = 0.01f
         const val RIGHT_TRUNK = 0.96f
         const val LEFT_THICK = 12
         const val RIGHT_THICK = 10

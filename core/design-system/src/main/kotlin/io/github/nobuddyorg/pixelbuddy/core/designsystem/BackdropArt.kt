@@ -73,6 +73,27 @@ internal class Picture(
 
     /** The colours in it, clear left out. */
     val colors: Set<Int> get() = pixels.filter { it != 0 }.toSet()
+
+    /** Its rows from [from] until [until], as a picture of their own. */
+    fun rows(
+        from: Int,
+        until: Int,
+    ): Picture = Picture(width, until - from, pixels.copyOfRange(from * width, until * width))
+
+    /** This picture with a pixel of [color] round it where it meets clear: one wider each way. */
+    fun outlined(color: Int): Picture {
+        val out = Picture(width + 2, height + 2)
+        for (y in -1..height) {
+            for (x in -1..width) {
+                if (this[x, y] != 0) {
+                    out[x + 1, y + 1] = this[x, y]
+                } else if (this[x - 1, y] != 0 || this[x + 1, y] != 0 || this[x, y - 1] != 0 || this[x, y + 1] != 0) {
+                    out[x + 1, y + 1] = color
+                }
+            }
+        }
+        return out
+    }
 }
 
 /**

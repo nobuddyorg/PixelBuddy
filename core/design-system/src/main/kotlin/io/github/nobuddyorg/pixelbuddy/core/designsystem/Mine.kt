@@ -19,13 +19,13 @@ import kotlin.math.sqrt
  * mountains, snow on their highest tops and down their gullies, and a darker range nearer; in front a natural rock
  * face, one mass lit from the upper left and falling into shadow, hazier up towards the sky, with a crest broken by
  * notches and a saddle, a few broken strata, ledges, cracks, a vein of gold and a few gems in it, pines on its crags
- * and boulders and scree at its foot. All of it muted, so it lies back behind the app list. A gate of dressed stone with a stepped top frames a timbered
- * portal with a burnt rune on a sign over it, its dark tunnel going deep into the rock; rails on sleepers run out of
- * it, and a mine cart heaped with ore and a glint of gems stands on them under a jib with a pulley and a bucket on a
- * rope. Lanterns hang from posts; a barrel with a pick leaning on it stands by the gate, and a small stone forge with
- * a chimney, a bellows and an anvil on a stump glows warm by the rails. Wide screens get a boarded-up old adit, more
- * lanterns, crates and heaps of ore. At dusk and at night the lanterns and the forge light up the rock round them; on
- * a dark night an unseen moon catches the crags' edges. By day nothing is lit.
+ * and boulders and scree at its foot. All of it muted, so it lies back behind the app list. A gate of dressed stone
+ * with a stepped top frames a timbered portal with a burnt rune on a sign over it, its dark tunnel going deep into the
+ * rock; rails on sleepers run out of it, and a mine cart heaped with ore and a glint of gems stands on them under a jib
+ * with a pulley and a bucket on a rope. Lanterns hang from posts; a barrel with a pick leaning on it stands by the
+ * gate, and a small stone forge with a chimney, a bellows and an anvil on a stump glows warm by the rails. Wide screens
+ * get a boarded-up old adit, more lanterns, crates and heaps of ore. At dusk and at night the lanterns and the forge
+ * light up the rock round them; on a dark night an unseen moon catches the crags' edges. By day nothing is lit.
  *
  * - Still: one picture, the cart parked by the gate.
  * - Calm: the lanterns flicker softly and the forge's fire breathes, at dusk and at night only; sparks rise from the
@@ -1156,21 +1156,6 @@ internal class Mine(
     private val chimneyTop =
         max(top + if (big) SPARK_ROOM else SMALL_SPARK_ROOM, furnaceTop - if (big) CHIMNEY_TALL else SMALL_CHIMNEY_TALL)
 
-    /** [this] with a pixel of [color] round it where it meets clear: one wider each way. */
-    private fun Picture.outlined(color: Int): Picture {
-        val out = Picture(width + 2, height + 2)
-        for (y in -1..height) {
-            for (x in -1..width) {
-                if (this[x, y] != 0) {
-                    out[x + 1, y + 1] = this[x, y]
-                } else if (this[x - 1, y] != 0 || this[x + 1, y] != 0 || this[x, y - 1] != 0 || this[x, y + 1] != 0) {
-                    out[x + 1, y + 1] = color
-                }
-            }
-        }
-        return out
-    }
-
     /**
      * The forge: a squat furnace of big stones with an arched mouth where the fire glows, soot over it, a chimney on
      * it whose top glows too, a bellows blowing into its side and an anvil on a stump beside it.
@@ -1457,6 +1442,10 @@ internal class Mine(
     /** The gate's side over the beam, to hide the critters behind as they come out. */
     private val gateSide: Picture
 
+    /** The bucket's front from its rim down, to hide the critters behind as they drop into it. */
+    private val bucketFront: Picture
+    private val bucketLeft = ropeX - BUCKET[0].length / 2
+
     /** The portal's post and the stone beside it as tall as the dwarf, to hide him behind as he comes out. */
     private val doorpost: Picture
     private val doorpostTop = stand - DWARF_WALK.size + 1
@@ -1480,6 +1469,12 @@ internal class Mine(
         gateSide = Picture(CRITTER[0].length, CRITTER.size)
         for (y in 0 until gateSide.height) {
             for (x in 0 until gateSide.width) gateSide[x, y] = whole[critterFrom + x, beamY - CRITTER.size + y]
+        }
+        bucketFront = Picture(BUCKET[0].length, BUCKET.size - BUCKET_RIM)
+        for (y in 0 until bucketFront.height) {
+            for (x in 0 until bucketFront.width) {
+                bucketFront[x, y] = whole[bucketLeft + x, bucketTop + BUCKET_RIM + y]
+            }
         }
         doorpost = Picture(jambColumns.last - jambColumns.first + 1, stand - doorpostTop + 1)
         for (y in 0 until doorpost.height) {
@@ -1678,7 +1673,8 @@ internal class Mine(
     private val overBucket = ropeX - CRITTER[0].length / 2
     private val beamWalk = (overBucket - critterFrom) * MARCH_SLOW
     private val tipWalk = (beamEnd + 1 - overBucket) * MARCH_SLOW
-    private val dropRows = bucketTop + BUCKET_RIM - (beamY - CRITTER.size) - CRITTER.size
+    private val dropRows = bucketTop + BUCKET_RIM - (beamY - CRITTER.size)
+    private val dropSteps = HOP_STEPS + (dropRows + 1) * DROP_SLOW
     private val floatTop = beamY - critterLooks[FLOAT].height
     private val floatRows = max(0, stand - critterLooks[FLOAT].height + 1 - floatTop)
     private val landX = beamEnd + LAND_OUT
@@ -1694,10 +1690,15 @@ internal class Mine(
     private fun MutableList<PlacedPicture>.critters(t: Long) {
         if (t !in 0 until marchSteps) return
         val onBeam = beamY - CRITTER.size
+        var dropping = false
         repeat(CRITTER_COUNT) { i ->
             val own = t - i * CRITTER_GAP * MARCH_SLOW
-            if (own >= 0) critter(own, onBeam, last = i == CRITTER_COUNT - 1)
+            val last = i == CRITTER_COUNT - 1
+            if (own >= 0) critter(own, onBeam, last)
+            if (!last && own - beamWalk in 0 until dropSteps) dropping = true
         }
+        // They drop in behind the bucket's front.
+        if (dropping) add(PlacedPicture(bucketFront, bucketLeft, bucketTop + BUCKET_RIM, FRONT))
         // They come out from behind the gate's side.
         if (t < lastStarts + CRITTER[0].length * MARCH_SLOW) {
             add(PlacedPicture(gateSide, critterFrom, onBeam, FRONT))
@@ -1718,9 +1719,13 @@ internal class Mine(
         }
         val after = own - walk
         if (!last) {
-            // Down into the bucket, gone behind its rim.
-            val down = (after * DROP_ROWS).toInt()
-            if (down < dropRows) add(PlacedPicture(critterLooks[FALL], overBucket, onBeam + down, FRONT))
+            // A hop up, then down into the bucket a row a step, sinking behind its front till it is all behind it.
+            if (after < HOP_STEPS) {
+                add(PlacedPicture(critterLooks[FALL], overBucket, onBeam - 1, FRONT))
+            } else if (after < dropSteps) {
+                val down = ((after - HOP_STEPS) / DROP_SLOW).toInt()
+                add(PlacedPicture(critterLooks[FALL], overBucket, onBeam + down, FRONT))
+            }
             return
         }
         val floating = floatRows.toLong() * FLOAT_SLOW
@@ -2086,7 +2091,7 @@ internal class Mine(
         /** The gems in the rock: where across, how far down from the crags, and whether red or teal. */
         val GEMS = listOf(Triple(0.08f, 0.45f, false), Triple(0.62f, 0.2f, true), Triple(0.86f, 0.12f, false))
 
-        const val GATE_AT = 0.36f
+        const val GATE_AT = 0.5f
         const val TINY_GATE_AT = 0.32f
         const val STEPS = 2
         const val STEP_TALL = 2
@@ -2215,14 +2220,16 @@ internal class Mine(
         const val SURPRISE_SEED = 47L
 
         /**
-         * The critters: how many, how far apart, steps a pixel, steps a stride, rows a step as one drops, steps a row
-         * as the last floats and every how many it sways, how far out from the beam it lands; their looks' indices.
+         * The critters: how many, how far apart, steps a pixel, steps a stride, steps up in its hop and steps a row as
+         * one drops, steps a row as the last floats and every how many it sways, how far out from the beam it lands;
+         * their looks' indices.
          */
         const val CRITTER_COUNT = 4
         const val CRITTER_GAP = 6
         const val MARCH_SLOW = 2
         const val STRIDE = 4L
-        const val DROP_ROWS = 2
+        const val HOP_STEPS = 2
+        const val DROP_SLOW = 1
         const val BUCKET_RIM = 2
         const val FLOAT_SLOW = 3
         const val FLOAT_SWAY = 6L
@@ -2250,8 +2257,8 @@ internal class Mine(
             )
 
         /**
-         * The dwarf: steps a pixel; how far past the jib's end he stops and for how long; how dim he is in the tunnel. His
-         * looks facing right: walking with the pick held up in front, another stride, the pick raised high.
+         * The dwarf: steps a pixel; how far past the jib's end he stops and for how long; how dim he is in the tunnel.
+         * His looks facing right: walking with the pick held up in front, another stride, the pick raised high.
          */
         const val DWARF_SLOW = 2
         const val DWARF_STOP = 4

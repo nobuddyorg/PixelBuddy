@@ -32,8 +32,8 @@ import kotlin.math.sqrt
  *   it.
  *
  * Rarely, not on small screens, a surprise (#332): a doorway shows in the big pyramid's face and a mummy peeks out of
- * it and waves; or a caravan of camels comes in at the right edge far off and walks slowly behind the ridge until it is
- * gone behind the big pyramid. Both keep to the right, away from home's app names.
+ * it and waves; or a caravan of camels comes in at the right edge and walks slowly along the foot of the near dunes
+ * until it is gone behind the right one's crest. Both keep to the right, away from home's app names.
  *
  * Every picture is drawn once at construction; a frame only places them.
  */
@@ -76,9 +76,6 @@ internal class Desert(
 
     /** The far horizon: the far plain starts on it, the pyramids stand just behind it. */
     val horizon: Int = top + max(2, (room * HORIZON_SHARE).roundToInt())
-
-    /** The row the caravan's feet walk on (#332): the far plain just behind the ridge, which hides their legs. */
-    private val camelFeet: Int get() = horizon + CAMEL_SINK
 
     /** The foot of the low ridge of sand in front of the pyramids. */
     private val ridgeBase = horizon + max(1, (room * RIDGE_SHARE).roundToInt())
@@ -504,13 +501,6 @@ internal class Desert(
      */
     val farLand: Picture
 
-    /**
-     * What of the far land lies in front of the caravan (#332), which passes behind the big pyramid: the big and the
-     * small pyramid, the ridge and the camp, as far down as the caravan reaches; and its top row. None on a small screen.
-     */
-    private val farFront: Picture?
-    private val farFrontTop: Int
-
     /** The top of the ridge of sand in front of the pyramids, in each column. */
     private val ridgeTop: IntArray
 
@@ -558,27 +548,6 @@ internal class Desert(
             }
         keepLow(out)
         farLand = out
-        if (tiny || small) {
-            farFront = null
-            farFrontTop = 0
-        } else {
-            // The nearer pyramids and the ridge drawn again; the camp's tent and fire as the far land has them.
-            val front = Picture(width, height)
-            for (i in 1 until pyramids.size) front.draw(pyramids[i], pyramidsAt[i].first, pyramidsAt[i].second)
-            front.draw(ridge, 0, 0)
-            val (furthestX, furthestY) = pyramidsAt[0]
-            for (x in campColumns) {
-                for (y in top until horizon) {
-                    val behind = pyramids[0][x - furthestX, y - furthestY] != 0
-                    if (front[x, y] == 0 && out[x, y] != 0 && !behind) front[x, y] = out[x, y]
-                }
-            }
-            keepLow(front)
-            for (y in camelFeet + 1 until height) for (x in 0 until width) front[x, y] = 0
-            val (frontTop, cut) = front.cropped()
-            farFront = cut
-            farFrontTop = frontTop
-        }
     }
 
     // ---- The far and middle dunes ----
@@ -957,7 +926,7 @@ internal class Desert(
     // ---- The surprises (#332) ----
 
     /** Its surprises, not on small screens: the mummy peeking out of the big pyramid, and the caravan. */
-    override val surprises: Int get() = if (farFront == null) 0 else 2
+    override val surprises: Int get() = if (tiny || small) 0 else 2
 
     override fun surpriseSteps(index: Int): Int = if (index == MUMMY) MUMMY_STEPS else caravanSteps
 
@@ -1031,8 +1000,8 @@ internal class Desert(
     private val load = toned(LOAD, CAMEL_HAZE, FAR_KEEP)
 
     /**
-     * The caravan's camels, our own, walking to the left, far off and dark against the stone and the sky: one ridden
-     * by someone in a robe, others laden; each in two strides.
+     * The caravan's camels, our own, walking to the left, dark against the sand: one ridden by someone in a robe,
+     * others laden; each in two strides.
      */
     val camelLooks: List<Picture> =
         listOf(CAMEL_RIDDEN, CAMEL_LADEN).flatMap { top ->
@@ -1041,31 +1010,38 @@ internal class Desert(
             }
         }
 
-    /** Where the caravan comes in at the right edge, and where it is gone behind the big pyramid's middle. */
+    /** The top of the near sand in each column. */
+    private val nearTops = IntArray(width) { topOf(nearLand, it) }
+
+    /**
+     * Where the caravan comes in at the right edge; where it is gone, behind the highest crest of the near dunes on
+     * the scene's right, and the row its feet walk on: on the sand behind the near dunes, just low enough that the
+     * crest hides a camel there, so on the dune's lower slope it shows whole.
+     */
     private val caravanFrom = width + 1
     private val caravanTo =
-        pyramids.indices.maxBy { pyramids[it].height }.let { pyramidsAt[it].first + pyramids[it].width / 2 } -
-            camelLooks[0].width / 2
-    private val caravanSteps = (caravanFrom - caravanTo + CAMEL_GAP * (CAMELS - 1)) * CAMEL_SLOW
+        (across(CARAVAN_GONE_FROM)..max(across(CARAVAN_GONE_FROM), across(CARAVAN_GONE_TO) - camelLooks[0].width))
+            .minBy { x -> (x until x + camelLooks[0].width).maxOf { nearTops[it.coerceIn(0, width - 1)] } }
+    private val camelFeet =
+        (caravanTo until caravanTo + camelLooks[0].width).maxOf { nearTops[it.coerceIn(0, width - 1)] } +
+            camelLooks[0].height - 1
+    private val caravanSteps = (caravanFrom - caravanTo + 1 + CAMEL_GAP * (CAMELS - 1)) * CAMEL_SLOW
 
     /**
      * The caravan [t] steps after the surprise began, if it did: camels come in at the right edge one after the other,
-     * the first one ridden, and walk slowly to the left along the far plain, their legs behind the ridge, in front of
-     * the pyramid furthest off, until one by one they are gone behind the big pyramid: all on the right, away from
-     * home's app names.
+     * the first one ridden, and walk slowly to the left on the sand behind the near dunes, along the foot of the
+     * right one's slope, until one by one they are gone behind its crest: all on the right, away from home's app names.
      */
     private fun MutableList<PlacedPicture>.caravan(t: Long) {
-        val front = farFront ?: return
-        if (t !in 0 until caravanSteps) return
+        if (tiny || small || t !in 0 until caravanSteps) return
         repeat(CAMELS) { i ->
             val x = caravanFrom - (t / CAMEL_SLOW).toInt() + i * CAMEL_GAP
             if (x in caravanTo..caravanFrom) {
                 val stride = (((t + i * CAMEL_STRIDE / 2) / CAMEL_STRIDE) % 2).toInt()
                 val look = camelLooks[(if (i == 0) 0 else 2) + stride]
-                add(PlacedPicture(look, x, camelFeet - look.height + 1, FAR_LAYER))
+                add(PlacedPicture(look, x, camelFeet - look.height + 1, MID_LAYER))
             }
         }
-        add(PlacedPicture(front, 0, farFrontTop, FAR_LAYER))
     }
 
     /** The glare's look at [step]: it swells and fades slowly, a look at a time. */
@@ -1459,13 +1435,17 @@ internal class Desert(
                 ),
             )
 
-        /** The caravan: its colours, how far hazed and how dark; how many camels, how far apart, how slow. */
-        const val CAMEL_HAZE = 0.3f
+        /**
+         * The caravan: its colours, how far hazed and how dark; across the scene, where it may be gone; how many
+         * camels, how far apart, how slow.
+         */
+        const val CAMEL_HAZE = 0.1f
         const val CAMEL_VALUE = 0.55f
         const val CAMEL_LIT_VALUE = 0.75f
         const val ROBE = 0xFFB04A3CL
         const val LOAD = 0xFFD8CCB0L
-        const val CAMEL_SINK = 1
+        const val CARAVAN_GONE_FROM = 0.55f
+        const val CARAVAN_GONE_TO = 1f
         const val CAMELS = 4
         const val CAMEL_GAP = 11
         const val CAMEL_SLOW = 3
@@ -1498,6 +1478,7 @@ internal class Desert(
         /** The layers: the far land with the pyramids, the far row, the middle row, the near sand. */
         const val FAR_LAYER = 0
         const val BACK_LAYER = 1
+        const val MID_LAYER = 2
         const val NEAR_LAYER = 3
     }
 }

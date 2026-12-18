@@ -24,8 +24,8 @@ import kotlin.math.sqrt
  * - Still: one picture.
  * - Calm: the lava's glow pulses slowly; embers rise from the lake on the heat, sway and fade.
  * - Lively: more embers; now and then a dragon crosses far off, a small silhouette flapping its wings, behind the
- *   near peaks and the castle. The peaks stand still. Rarely, on a big screen, a surprise (#332): the tower's window
- *   opens and a princess waves from it.
+ *   near peaks and the castle. The peaks stand still. Rarely, on a big screen, a surprise (#332): a princess comes
+ *   up behind the tower's battlements, waves, blows a heart and goes down again.
  *
  * Every picture is drawn once at construction; a frame only places them. Our own drawing: no game's castle, dragon,
  * characters or art.
@@ -724,37 +724,70 @@ internal class LavaCastle(
     /** Its surprise, only where the castle is big enough for its tower's window: the princess waving. */
     override val surprises: Int get() = if (big) 1 else 0
 
-    override fun surpriseSteps(index: Int): Int = PRINCESS_STEPS
+    override fun surpriseSteps(index: Int): Int = PRINCESS_STEPS.toInt()
+
+    /** How the princess is lit: by day as the world's light makes her, at dusk and at night by the lava's glow. */
+    private fun glowLit(argb: Long): Int = if (tones.night) glowing(argb) else scenery(argb)
 
     /**
-     * The tower's window opened, and a princess of our own in it: a little gold crown, long auburn hair, a pink dress, waving
-     * with her arm down and up. The window's inside is lit at dusk and at night, dark by day.
+     * A princess of our own over the tower's battlements, from her crown to her shoulders, outlined dark so she reads
+     * against the sky: a gold crown, auburn hair, a pink dress; coming up (her crown, then her head), with her arm
+     * down, and waving it out and in. Last, the little heart she blows.
      */
     val princessLooks: List<Picture> =
         run {
             val colors =
                 mapOf(
-                    'o' to stoneShade,
-                    'L' to window,
-                    'y' to scenery(0xFFFFC830),
-                    'h' to scenery(0xFF7A3A1E),
-                    'f' to scenery(0xFFF0C09C),
-                    'a' to scenery(0xFFF0C09C),
-                    'd' to scenery(0xFFE0609C),
+                    'y' to glowLit(0xFFFFC830),
+                    'h' to glowLit(0xFFA04A24),
+                    'f' to glowLit(0xFFF4C8A4),
+                    'a' to glowLit(0xFFF4C8A4),
+                    'e' to scenery(0xFF1C1010),
+                    'm' to glowLit(0xFFA02838),
+                    'd' to glowLit(0xFFF070B0),
                 )
-            listOf(WINDOW_OPEN, PRINCESS_DOWN, PRINCESS_UP).map { picture(colors, *it.toTypedArray()) }
+            val outline = scenery(PRINCESS_OUTLINE)
+            val figures =
+                listOf(PRINCESS_DOWN, PRINCESS_OUT, PRINCESS_IN).map { rows ->
+                    // Outlined, but not under her: she stands on the battlements, behind them.
+                    picture(colors, *rows.toTypedArray()).outlined(outline).let { it.rows(0, it.height - 1) }
+                }
+            val down = figures[0]
+            PRINCESS_COMING.map { down.rows(0, it) } + figures +
+                picture(mapOf('r' to glowLit(0xFFE8385A)), *HEART.toTypedArray()).outlined(outline)
         }
 
-    /** The princess's moment [t] steps in, if it is on: the window opens, she looks out, waves, and it shuts again. */
+    /** The princess's looks: coming up, her arm down, waving out and in, and the heart. */
+    private val princessDown = PRINCESS_COMING.size
+    private val heart = princessLooks.last()
+
+    /** The row her feet are hidden on: the tower's battlements; and her left column, the tower's middle under her. */
+    private val battlements = castleY + TOWER_TOP
+    private val princessX = castleX + TOWER_MIDDLE - (princessLooks[princessDown].width - PRINCESS_ARM) / 2
+
+    /**
+     * The princess's moment [t] steps in, if it is on: she comes up behind the tower's battlements, crown first, waves,
+     * blows a heart that floats up and away, and goes down again. Never up into the upper half.
+     */
     private fun MutableList<PlacedPicture>.princess(t: Long) {
         if (!big || t !in 0 until PRINCESS_STEPS) return
+        val from = min(t, PRINCESS_STEPS - 1 - t)
+        val coming = PRINCESS_COMING.size * PRINCESS_RISE
         val look =
             when {
-                t < OPENING || t >= PRINCESS_STEPS - OPENING -> 0
-                t < OPENING * 2 || t >= PRINCESS_STEPS - OPENING * 2 -> 1
-                else -> if ((t / WAVE_STEPS) % 2 == 0L) 2 else 1
+                from < coming -> (from / PRINCESS_RISE).toInt()
+                from < coming + PRINCESS_PAUSE -> princessDown
+                else -> princessDown + 1 + ((t / WAVE_STEPS) % 2).toInt()
             }
-        add(PlacedPicture(princessLooks[look], castleX + TOWER_WINDOW_X, castleY + TOWER_WINDOW_Y, CRAG_LAYER))
+        val figure = princessLooks[look]
+        val y = battlements - figure.height
+        if (y > height / 2) add(PlacedPicture(figure, princessX, y, CRAG_LAYER))
+        val blown = t - HEART_FROM
+        if (blown in 0 until HEART_RISE * HEART_SLOW) {
+            val heartY = y - heart.height + HEART_DOWN - (blown / HEART_SLOW).toInt()
+            val heartX = princessX + figure.width - PRINCESS_ARM + (blown / HEART_DRIFT).toInt()
+            if (heartY > height / 2) add(PlacedPicture(heart, heartX, heartY, CRAG_LAYER))
+        }
     }
 
     /** The lava's look at [step]: it warms and cools slowly, a look at a time. */
@@ -877,7 +910,7 @@ internal class LavaCastle(
         const val FOOT_RAGGED = 3
 
         /** The castle: across the scene, how far down its foot stands, and its stone's courses. */
-        const val CASTLE_AT = 0.42f
+        const val CASTLE_AT = 0.6f
         const val PLATEAU_SHARE = 0.47f
         const val COURSE = 3
         const val BLOCK_WIDE = 4
@@ -1038,22 +1071,69 @@ internal class LavaCastle(
 
         /**
          * The surprise (#332): its index, how often it comes while lively (a few times an hour) and when in that time,
-         * how long it lasts, the steps the window takes to open and the princess to look out, a wave's steps, and where
-         * the window lies in the big castle.
+         * how long it lasts; the steps each look takes as the princess comes up, how long she waits before waving, a
+         * wave's steps; when the heart is blown, how many rows it floats up, a row every how many steps, a column out
+         * every how many, how far down from her top it starts.
          */
         const val PRINCESS = 0
         const val SURPRISE_PERIOD = 4_800L
         const val SURPRISE_SEED = 48L
-        const val PRINCESS_STEPS = 64
-        const val OPENING = 8
-        const val WAVE_STEPS = 4L
-        const val TOWER_WINDOW_X = 22
-        const val TOWER_WINDOW_Y = 4
+        const val PRINCESS_STEPS = 104L
+        const val PRINCESS_RISE = 3L
+        const val PRINCESS_PAUSE = 6L
+        const val WAVE_STEPS = 3L
+        const val HEART_FROM = 36L
+        const val HEART_RISE = 10
+        const val HEART_SLOW = 3
+        const val HEART_DRIFT = 8
+        const val HEART_DOWN = 4
 
-        /** The tower's top with its window opened: empty, the princess with her arm down, waving it up. */
-        val WINDOW_OPEN = listOf("..o...", ".oLo..", ".LLL..", ".LLL..", ".LLL..", ".LLL..", ".oLLo.")
-        val PRINCESS_DOWN = listOf("..o...", ".oLo..", ".LyL..", ".hfh..", ".hfha.", ".dddd.", ".oLLo.")
-        val PRINCESS_UP = listOf("..o..a", ".oLo.a", ".LyLa.", ".hfha.", ".hfh..", ".ddd..", ".oLLo.")
+        /** The tower in the big castle: the row of its battlements, its middle column. */
+        const val TOWER_TOP = 4
+        const val TOWER_MIDDLE = 24
+
+        /** The princess: her outline; how many rows of her show as she comes up; the columns her waving arm takes. */
+        const val PRINCESS_OUTLINE = 0xFF120A0EL
+        val PRINCESS_COMING = listOf(4, 7)
+        const val PRINCESS_ARM = 3
+
+        /** The princess: her crown, her hair, her face, her shoulders; her arm down, waving out, waving in. */
+        val PRINCESS_DOWN =
+            listOf(
+                ".y.y.y....",
+                ".yyyyy....",
+                "hhhhhhh...",
+                "hfefefh...",
+                "hfffffh...",
+                "hhfmfhh...",
+                "hhdddhh...",
+                "hdddddh...",
+            )
+        val PRINCESS_OUT =
+            listOf(
+                ".y.y.y....",
+                ".yyyyy....",
+                "hhhhhhh..a",
+                "hfefefh..a",
+                "hfffffh.d.",
+                "hhfmfhhd..",
+                "hhdddhd...",
+                "hdddddh...",
+            )
+        val PRINCESS_IN =
+            listOf(
+                ".y.y.y....",
+                ".yyyyy..a.",
+                "hhhhhhh.a.",
+                "hfefefh.d.",
+                "hfffffhd..",
+                "hhfmfhhd..",
+                "hhdddhd...",
+                "hdddddh...",
+            )
+
+        /** The heart she blows. */
+        val HEART = listOf(".r.r.", "rrrrr", ".rrr.", "..r..")
 
         /** The layers the moving pictures lie over: the far peaks, the near peaks and the crag. */
         const val FAR_LAYER = 0
