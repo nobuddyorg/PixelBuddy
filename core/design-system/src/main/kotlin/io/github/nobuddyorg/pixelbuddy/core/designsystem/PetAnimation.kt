@@ -401,17 +401,18 @@ object PetAnimation {
      *
      * A treat ([fed]): a drumstick drops by its side; it takes it to its mouth, bites and chews, and again, and throws
      * the bone away. Petted ([brushed]): a brush sweeps over its ears, stroke after stroke, as it leans its head into
-     * it; then it shines. Ball ([chased]): a ball drops in and bounces away along its lane, from [from] up to [reach];
-     * it dashes after it, carries it back in its mouth, drops it by its side and kicks it away. Without room for that,
-     * resting or tired it keeps the ball up on its head instead and heads it away ([juggled]).
+     * it; then it shines. Ball ([fetched]): a ball drops in right by its side, on the side it faces where its lane,
+     * from [from] up to [reach], has room for it, and bounces there; it takes it in its mouth at once, drops it by its
+     * side again and kicks it away. Without room for the ball on either side, and asleep, it keeps the ball up on its
+     * head instead and heads it away ([juggled]).
      *
      * What it throws or kicks away flies off the screen: that ends [beyond] of its pixels past its picture towards
      * the row's end, [before] pixels before it towards the start; 0 where that isn't known.
      *
-     * Hops, and the dash, only while it is awake and lively or snacking, like the hello's hops; resting or tired it is
-     * cared for as calmly. Asleep a care wakes it for a moment: it peeks, opens its eyes, is cared for as calmly and,
-     * its heart still showing, grows drowsy again, then sleeps on. Without [motion] only the last picture, with its
-     * heart: asleep a peek.
+     * Hops only while it is awake and lively or snacking, like the hello's hops; resting or tired it is cared for as
+     * calmly. Asleep a care wakes it for a moment: it peeks, opens its eyes, is cared for as calmly and, its heart
+     * still showing, grows drowsy again, then sleeps on. Without [motion] only the last picture, with its heart:
+     * asleep a peek.
      */
     fun care(
         care: PetCare,
@@ -427,12 +428,31 @@ object PetAnimation {
         val lively = mood == PetMood.Happy || mood == PetMood.Charging
         val scene =
             when (care) {
-                PetCare.Feed -> fed(lively, beyond)
-                PetCare.Pet -> brushed(lively)
-                PetCare.Play -> (if (lively) chased(from, reach, beyond, before) else null) ?: juggled(lively, beyond)
-                PetCare.Wash -> washed(lively)
-                PetCare.TuckIn -> napped(lively)
-                PetCare.Teeth -> brushedTeeth(lively)
+                PetCare.Feed -> {
+                    fed(lively, beyond)
+                }
+
+                PetCare.Pet -> {
+                    brushed(lively)
+                }
+
+                PetCare.Play -> {
+                    // Awake it lands right by its side (#347); asleep it comes down on its head, as it always has.
+                    val bySide = if (sleepy) null else fetched(lively, from, reach, beyond, before)
+                    bySide ?: juggled(lively, beyond)
+                }
+
+                PetCare.Wash -> {
+                    washed(lively)
+                }
+
+                PetCare.TuckIn -> {
+                    napped(lively)
+                }
+
+                PetCare.Teeth -> {
+                    brushedTeeth(lively)
+                }
             }
         if (!sleepy) return scene
         // What lies by its side stays there as its eyes grow heavy.
@@ -440,10 +460,10 @@ object PetAnimation {
         return steps(PetFrame.Peek to 600, PetFrame.Rest to 400) + scene + drowsy
     }
 
-    /** A dash after the ball goes at most this many of its pixels, then back. */
-    const val DASH: Int = 12
-
-    /** The ball comes to lie this many pixels short of the end of its lane, so it stays in it as it lands. */
+    /**
+     * The ball lands by its side only where its lane, or else the row, goes on at least this many pixels past its
+     * picture that way: so all of it stays there as it lands, whichever way the picture is turned (#347).
+     */
     const val BALL_MARGIN: Int = 8
 
     /** How many strokes the brush makes. */
@@ -871,23 +891,31 @@ object PetAnimation {
     }
 
     /**
-     * Ball, with room to run: the ball drops in front of it and bounces away, turning, lower each time, towards the
-     * side with more room in a lane of [reach] from [from]. It hops, dashes after it as fast as frames go, up to
-     * [DASH] pixels, takes it in its mouth, trots back to where it was and drops it by its side. It hops, and kicks
-     * it away, the way it ran: the ball flies off the screen, which ends [beyond] pixels past its picture towards the
-     * row's end and [before] pixels towards its start. Null without room for [MIN_WALK] pixels and, [BALL_MARGIN]
-     * further, the ball.
+     * Ball, by its side (#347): thrown in from above, the ball lands right next to it, just past its picture, on the
+     * side it faces, or where its lane of [reach] from [from] has no room for the ball there, on the other side, and it
+     * turns to it. Where its lane is that short on both sides, on the side with more of it, if the row goes on far
+     * enough past its picture there that the ball stays on the screen: the row ends [beyond] pixels past its picture
+     * towards its end and [before] pixels towards its start. The ball bounces there a few times, turning, lower each
+     * time and never away, as its eyes follow it, and lies still; [lively], it hops for joy. It takes the ball in its
+     * mouth at once, holds it a moment, drops it by its side again, [lively] hops, and kicks it away: the ball flies
+     * off the screen. It stays where it stands all along, however wide its lane. Null without [BALL_MARGIN] pixels of
+     * room for the ball on either side.
      */
-    private fun chased(
+    private fun fetched(
+        lively: Boolean,
         from: Int,
         reach: Int,
         beyond: Int,
         before: Int,
     ): List<PetStep>? {
         val start = from.coerceIn(0, reach)
-        val way = if (reach - start >= start) 1 else -1
-        val length = minOf(DASH, (if (way > 0) reach - start else start) - BALL_MARGIN)
-        if (length < MIN_WALK) return null
+        val way =
+            when {
+                reach - start >= BALL_MARGIN -> 1
+                start >= BALL_MARGIN -> -1
+                reach - start >= start -> if (beyond >= BALL_MARGIN) 1 else return null
+                else -> if (before >= BALL_MARGIN) -1 else return null
+            }
         var turn = 0
 
         fun bouncing(places: List<Pair<Int, Int>>) =
@@ -895,47 +923,18 @@ object PetAnimation {
                 val frame = if (y < EYES_UP) PetFrame.LookUp else PetFrame.Look
                 shows(frame, MIN_STEP_MILLIS, way, ball(x, y, turn++, landing = i == places.lastIndex))
             }
-        val far = AHEAD + length
-        // Thrown in from above: it lands in front of the pet, then goes half the way in one bounce, a third in the next.
-        val first = AHEAD + length / 2
-        val second = first + length / 3
-        val away =
+        // Thrown in from above: it lands right in front of the pet and bounces there, lower each time.
+        val landing =
             bouncing(listOf(AHEAD - 3 to -16, AHEAD - 2 to -9, AHEAD - 1 to -1, AHEAD to ON_GROUND)) +
-                bouncing(arc(AHEAD, first, ON_GROUND, 9)) +
-                bouncing(arc(first, second, ON_GROUND, 5)) +
-                bouncing(arc(second, far, ON_GROUND, 2)) +
-                shows(PetFrame.Look, 250, way, ball(far, ON_GROUND, turn))
-        val lying = ball(far, ON_GROUND, turn)
-        val dash =
-            List(length) { i ->
-                PetStep(
-                    if (i % 2 == 0) PetFrame.Walk else PetFrame.WalkStep,
-                    MIN_STEP_MILLIS,
-                    move = way,
-                    props = listOf(lying.copy(x = far - i - 1)),
-                )
-            }
-        val back =
-            List(length) { i ->
-                PetStep(
-                    if (i % 2 ==
-                        0
-                    ) {
-                        PetFrame.Walk
-                    } else {
-                        PetFrame.WalkStep
-                    },
-                    TROT_MILLIS,
-                    move = -way,
-                    props = listOf(HELD),
-                )
-            }
+                listOf(8, 5, 2).flatMap { height -> bouncing(arc(AHEAD, AHEAD, ON_GROUND, height)) } +
+                shows(PetFrame.Look, 250, way, ball(AHEAD, ON_GROUND, turn))
+        val lying = ball(AHEAD, ON_GROUND, turn)
+        val joy = if (lively) hops(way) { listOf(lying) } else emptyList()
         // Up to its mouth, and out of it again: half the way in a step.
         val between = HELD.copy(x = (HELD.x + AHEAD) / 2 + 1, y = HELD.y - 1)
-        val taken = listOf(shows(PetFrame.Look, MIN_STEP_MILLIS, way, between), shows(PetFrame.Look, 200, way, HELD))
+        val taken = listOf(shows(PetFrame.Look, MIN_STEP_MILLIS, way, between), shows(PetFrame.Look, 600, way, HELD))
         val dropped =
             listOf(
-                shows(PetFrame.Look, 200, way, HELD),
                 shows(PetFrame.Look, MIN_STEP_MILLIS, way, between),
                 shows(PetFrame.Look, MIN_STEP_MILLIS, way, ball(AHEAD, ON_GROUND - 4, 1)),
                 shows(PetFrame.Look, MIN_STEP_MILLIS, way, ball(AHEAD, ON_GROUND, landing = true)),
@@ -943,17 +942,14 @@ object PetAnimation {
                 shows(PetFrame.Look, MIN_STEP_MILLIS, way, ball(AHEAD, ON_GROUND, landing = true)),
             )
         val home = ball(AHEAD, ON_GROUND, 3)
+        val cheer = if (lively) hops(way) { listOf(home) } else emptyList()
         // A paw up, and off it goes, as it looks after it.
         val kicked =
             flight(AHEAD, ON_GROUND, if (way > 0) beyond else before).mapIndexed { i, (x, y) ->
                 shows(if (i == 0) PetFrame.WalkStep else PetFrame.LookUp, MIN_STEP_MILLIS, way, ball(x, y, turn++))
             }
-        return away + hops(way) { listOf(lying) } + dash + taken + back + dropped +
-            hops(way) { listOf(home) } + shows(PetFrame.Look, 200, way, home) + kicked + loved(way)
+        return landing + joy + taken + dropped + cheer + shows(PetFrame.Look, 200, way, home) + kicked + loved(way)
     }
-
-    /** How long each step of the trot back with the ball shows. */
-    const val TROT_MILLIS: Long = 150
 
     private fun steps(vararg steps: Pair<PetFrame, Int>): List<PetStep> =
         steps.map { (frame, millis) -> PetStep(frame, millis.toLong()) }
