@@ -83,6 +83,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.allowedWith
 import io.github.nobuddyorg.pixelbuddy.core.data.sky.SkyPhase
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetProvider
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropScene
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackgroundVeil
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.ClockFace
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.DitheredSky
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.HomeBackground
@@ -1199,6 +1200,7 @@ internal val wallpaperEntry: SettingsEntry =
             listOf(
                 R.string.background_title,
                 R.string.background_retro,
+                R.string.background_strength,
                 R.string.sky_title,
                 R.string.backdrop_title,
                 R.string.backdrop_of_the_day,
@@ -1222,7 +1224,7 @@ internal val wallpaperEntry: SettingsEntry =
 /**
  * Sky, dithering and the wallpaper. The sky is one of the fixed [Sky] gradients or follows the sun (#28), from the
  * weather's place if [hasWeatherPlace], else from the time zone. The previews show [today]'s world with the world of
- * the day (#329), the phone's date without one.
+ * the day (#329), the phone's date without one, and home's background at its strength (#346).
  */
 @Composable
 internal fun WallpaperPage(
@@ -1235,7 +1237,13 @@ internal fun WallpaperPage(
     today: LocalDate? = null,
 ) {
     val shown = appearance.backdropOn(today ?: LocalDate.now())
-    if (background.available) BackgroundSection(appearance.background, background.problem, update, onAction)
+    val strength = appearance.backgroundShare
+    if (background.available) {
+        BackgroundSection(appearance.background, strength, background.problem, update, onAction)
+    } else {
+        SectionHeader(stringResource(R.string.background_title))
+    }
+    BackgroundStrengthRow(appearance, shown, update)
     SectionHeader(stringResource(R.string.sky_title))
     when (appearance.background.source) {
         BackgroundSource.Sky -> {}
@@ -1299,13 +1307,16 @@ internal fun WallpaperPage(
 
     SectionHeader(stringResource(R.string.wallpaper_set))
     Row {
-        // The wallpaper exactly as it will look: sky, its world, dithering and scanlines from the theme.
+        // The wallpaper exactly as it will look: sky, its world, dithering and scanlines from the theme, at the
+        // background's strength (#346).
         SkyPreview(
             shown,
-            Modifier
-                .size(width = 96.dp, height = 200.dp)
-                .clipRound(PixelShapes.large)
-                .border(2.dp, PixelBuddyColors.TextMuted, PixelShapes.large),
+            strength = strength,
+            modifier =
+                Modifier
+                    .size(width = 96.dp, height = 200.dp)
+                    .clipRound(PixelShapes.large)
+                    .border(2.dp, PixelBuddyColors.TextMuted, PixelShapes.large),
         )
         Column(Modifier.padding(start = 16.dp).widthIn(max = 240.dp)) {
             BasicText(stringResource(R.string.wallpaper_explain), style = MutedStyle)
@@ -1434,15 +1445,20 @@ private fun BackdropCheckRow(
     }
 }
 
-/** The sky as the theme has it with [backdrop]'s world still over it, for the previews. */
+/**
+ * The sky as the theme has it with [backdrop]'s world still over it, for the previews; at the background's [strength]
+ * where it shows home or the wallpaper (#346), full for the choices.
+ */
 @Composable
-private fun SkyPreview(
+internal fun SkyPreview(
     backdrop: Backdrop,
     modifier: Modifier = Modifier,
+    strength: Float = 1f,
 ) {
     Box(modifier) {
         DitheredSky(Modifier.matchParentSize())
         backdrop.world?.let { world -> BackdropView(BackdropScene(world), Modifier.matchParentSize()) }
+        BackgroundVeil(Modifier.matchParentSize(), strength)
     }
 }
 
@@ -1501,6 +1517,7 @@ data class BackgroundUi(
 @Composable
 private fun BackgroundSection(
     picture: BackgroundPicture,
+    strength: Float,
     problem: Int?,
     update: Update,
     onAction: (SettingsAction) -> Unit,
@@ -1550,13 +1567,17 @@ private fun BackgroundSection(
         return
     }
     Row(Modifier.padding(vertical = 8.dp)) {
-        HomeBackground(
+        Box(
             Modifier
                 .size(width = 96.dp, height = 200.dp)
                 .clipRound(PixelShapes.large)
                 .border(2.dp, PixelBuddyColors.TextMuted, PixelShapes.large)
                 .clearAndSetSemantics {},
-        )
+        ) {
+            HomeBackground(Modifier.matchParentSize())
+            // At the background's strength, as home shows it (#346).
+            BackgroundVeil(Modifier.matchParentSize(), strength)
+        }
         Column(Modifier.padding(start = 16.dp).widthIn(max = 240.dp)) {
             BasicText(stringResource(R.string.background_explain), style = MutedStyle)
             TextButton(stringResource(R.string.background_choose_other), { onAction(SettingsAction.PickBackground) })

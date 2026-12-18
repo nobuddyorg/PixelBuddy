@@ -2,6 +2,7 @@ package io.github.nobuddyorg.pixelbuddy.feature.settings
 
 import android.app.WallpaperManager
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Point
 import android.graphics.Rect
 import android.os.Build
@@ -30,8 +31,9 @@ enum class WallpaperStatus { Idle, Working, Done, Failed, NotAllowed }
 /** Sets the launcher's sky as the system wallpaper. */
 internal object SkyWallpaper {
     /**
-     * Renders the sky in [style] at the exact screen size (portrait) and sets it for [target]. Blocking: call it
-     * off the main thread. [context] should be an activity, which knows the screen it is on.
+     * Renders the sky in [style] at the exact screen size (portrait), at the background's strength like home (#346),
+     * and sets it for [target]. Blocking: call it off the main thread. [context] should be an activity, which knows the
+     * screen it is on.
      */
     fun set(
         context: Context,
@@ -43,16 +45,7 @@ internal object SkyWallpaper {
         val manager = WallpaperManager.getInstance(context.applicationContext)
         if (!manager.isWallpaperSupported || !manager.isSetWallpaperAllowed) return WallpaperStatus.NotAllowed
         val size = context.screenSize()
-        val bitmap =
-            SkyImage.render(
-                width = size.width,
-                height = size.height,
-                density = context.resources.displayMetrics.density,
-                colors = style.sky,
-                dithering = style.dithering,
-                scanlines = style.scanlines,
-                backdrop = style.backdrop?.world,
-            )
+        val bitmap = render(context, style)
         return try {
             // Only the home app tells Android the wallpaper size it wants. Without it Android keeps a wider size
             // (for scrolling home screens) and scales the sky up with smoothing, which blurs the dithering. PixelBuddy
@@ -80,6 +73,27 @@ internal object SkyWallpaper {
     }
 
     /**
+     * The wallpaper for [style] at the screen's exact size (portrait): the sky, its world still over it (#303),
+     * dithering and scanlines, at the background's strength like home (#346).
+     */
+    internal fun render(
+        context: Context,
+        style: PixelBuddyStyle,
+    ): Bitmap {
+        val size = context.screenSize()
+        return SkyImage.render(
+            width = size.width,
+            height = size.height,
+            density = context.resources.displayMetrics.density,
+            colors = style.sky,
+            dithering = style.dithering,
+            scanlines = style.scanlines,
+            backdrop = style.backdrop?.world,
+            strength = style.backgroundStrength,
+        )
+    }
+
+    /**
      * Sets the sky for [target] unless exactly this wallpaper was set last, which a small file in the app's
      * no-backup storage remembers, so restarts and recompositions don't set it again. True if it was set now.
      */
@@ -89,8 +103,10 @@ internal object SkyWallpaper {
         target: WallpaperTarget,
     ): Boolean {
         val size = context.screenSize()
-        // Only a world (#303) adds to the key, so a sky set before there were worlds is not set again.
+        // Only a world (#303) and a background below full strength (#346) add to the key, so a sky set before there
+        // were either is not set again.
         val world = listOfNotNull(style.backdrop?.world?.name)
+        val strength = listOfNotNull(style.backgroundStrength.takeIf { it < 1f }?.let { "strength $it" })
         val key =
             (
                 listOf(
@@ -99,7 +115,7 @@ internal object SkyWallpaper {
                     style.dithering,
                     style.scanlines,
                     "${size.width}x${size.height}",
-                ) + world
+                ) + world + strength
             ).joinToString("|")
         val last = File(context.noBackupFilesDir, LAST_SYNCED)
         // A marker that can't be read counts as not synced, one that can't be written is tried again next time: full
