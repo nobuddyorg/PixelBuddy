@@ -51,6 +51,15 @@ class BackdropSurprisesTest {
             Case(BackdropWorld.Mine, 0) { (it as Mine).critterLooks },
             Case(BackdropWorld.Mine, 1) { (it as Mine).dwarfLooks },
             Case(BackdropWorld.LavaCastle, 0) { (it as LavaCastle).princessLooks },
+            Case(BackdropWorld.SunkenCity, 0) { (it as SunkenCity).diverLooks },
+            Case(BackdropWorld.SunkenCity, 1) { (it as SunkenCity).chestLooks + it.glintLooks + it.gushLooks },
+            Case(BackdropWorld.Desert, 0) { (it as Desert).mummyLooks },
+            Case(BackdropWorld.Desert, 1) { (it as Desert).camelLooks },
+            Case(BackdropWorld.SynthwaveHighway, 0) { (it as SynthwaveHighway).sportsCarLooks + it.lineLooks },
+            Case(BackdropWorld.Space, 0) {
+                (it as Space).shipLooks + it.boltLook + it.targetLook + it.pieceLooks + it.burstLooks
+            },
+            Case(BackdropWorld.Space, 1) { (it as Space).astronautLooks },
         )
 
     /** Whether [frame] shows any of [looks]. */
@@ -302,6 +311,136 @@ class BackdropSurprisesTest {
         assertTrue(waves >= 3, "$waves")
     }
 
+    @Test
+    fun `in the sunken city the diver walks in on the sand, turns to us and back, and the chest lets out bubbles`() {
+        val art = art(BackdropWorld.SunkenCity) as SunkenCity
+        val diver =
+            played(art, added.first { it.world == BackdropWorld.SunkenCity && it.index == 0 }, BackdropMotion.Lively)
+                .mapNotNull { frame -> frame.pictures.firstOrNull { it.picture in art.diverLooks } }
+        // In from the right and back out, its boots on the sand all the way.
+        assertTrue(diver.first().x >= phone.width - 2 && diver.last().x >= phone.width - 2)
+        assertTrue(diver.map { it.x }.toSet().size > phone.width / 4)
+        diver.forEach { placed ->
+            val feet = placed.y + placed.picture.height - 1
+            val sand =
+                (placed.x + 1 until placed.x + placed.picture.width - 1).mapNotNull {
+                    art.floorTop.getOrNull(
+                        it,
+                    )
+                }
+            if (sand.isNotEmpty()) assertTrue(feet in sand.min()..sand.max(), "${placed.x}: $feet")
+        }
+        // It stops a while, facing us.
+        val facing = diver.filter { it.picture === art.diverLooks[2] }
+        assertTrue(facing.size >= STEPS_A_SECOND * 2 && facing.map { it.x }.toSet().size == 1)
+        val (chestX, chestY) = art.chestAt!!
+        val chest =
+            played(art, added.first { it.world == BackdropWorld.SunkenCity && it.index == 1 }, BackdropMotion.Still)
+        val lid = chest.mapNotNull { frame -> frame.pictures.firstOrNull { it.picture in art.chestLooks } }
+        assertTrue(lid.all { it.x == chestX && it.y <= chestY } && lid.size == chest.size)
+        // Its lid lifts, the gold glints, bubbles rise to the surface; at last the lid is shut, the bubbles gone.
+        assertTrue(lid.count { it.y < chestY } > chest.size / 3)
+        assertTrue(chest.any { frame -> frame.pictures.any { it.picture in art.glintLooks } })
+        assertTrue(chest.any { frame -> frame.pictures.count { it.picture in art.gushLooks } >= 5 })
+        assertTrue(chest.flatMap { it.pictures }.filter { it.picture in art.gushLooks }.all { it.y > art.surface })
+        assertTrue(
+            lid.last().picture === art.chestLooks[0] && chest.last().pictures.none { it.picture in art.gushLooks },
+        )
+    }
+
+    @Test
+    fun `in the desert the mummy peeks out of the big pyramid and the caravan walks behind it`() {
+        val art = art(BackdropWorld.Desert) as Desert
+        val big = art.pyramids.indices.maxBy { art.pyramids[it].height }
+        val (bigX, bigY) = art.pyramidsAt[big]
+        val mummy =
+            played(art, added.first { it.world == BackdropWorld.Desert && it.index == 0 }, BackdropMotion.Still)
+                .map { frame -> frame.pictures.first { it.picture in art.mummyLooks } }
+        // Its doorway on the big pyramid's face, over the ridge; it opens, the mummy waves, and it shuts again.
+        mummy.forEach {
+            assertTrue(it.x in bigX until bigX + art.pyramids[big].width && it.y in bigY until art.horizon)
+            assertTrue(it.after == DESERT_FAR)
+        }
+        assertTrue(mummy.first().picture === art.mummyLooks[0] && mummy.last().picture === art.mummyLooks[0])
+        assertTrue(mummy.count { it.picture === art.mummyLooks[6] } >= STEPS_A_SECOND)
+        val case = added.first { it.world == BackdropWorld.Desert && it.index == 1 }
+        val frames = played(art, case, BackdropMotion.Lively)
+        val camels = frames.map { frame -> frame.pictures.filter { it.picture in art.camelLooks } }
+        // In from the right edge, walking left, behind the big pyramid at last: there they are hidden.
+        assertTrue(camels.first().single().x >= phone.width - 2)
+        assertTrue(camels.flatten().all { it.after == DESERT_FAR && it.x > bigX })
+        assertTrue(camels.maxOf { it.size } >= 3)
+        val hidden =
+            frames.indices.last { i ->
+                camels[i].any { it.x + it.picture.width / 2 <= bigX + art.pyramids[big].width / 2 }
+            }
+        val shown = art.compose(frames[hidden])
+        val plain = art.compose(art.frame(START + hidden, BackdropMotion.Lively))
+        val behind = camels[hidden].minBy { it.x }
+        for (y in behind.y until behind.y + behind.picture.height) {
+            for (x in behind.x until behind.x + behind.picture.width) assertEquals(plain[x, y], shown[x, y], "$x, $y")
+        }
+    }
+
+    @Test
+    fun `on the synthwave highway the sports car races off up the right lane, its light line fading from its tail`() {
+        val art = art(BackdropWorld.SynthwaveHighway) as SynthwaveHighway
+        val frames = played(art, added.first { it.world == BackdropWorld.SynthwaveHighway }, BackdropMotion.Lively)
+        val car = frames.map { frame -> frame.pictures.firstOrNull { it.picture in art.sportsCarLooks } }
+        val raced = car.filterNotNull()
+        // Its doors swung up first, then smaller and smaller up the right lane, towards the horizon.
+        assertTrue(
+            raced.first().picture === art.sportsCarLooks[0] && raced.any { it.picture === art.sportsCarLooks[1] },
+        )
+        val driving = raced.dropWhile { it.picture === art.sportsCarLooks[0] || it.picture === art.sportsCarLooks[1] }
+        assertTrue(
+            driving.zipWithNext().all { (a, b) ->
+                b.y + b.picture.height <= a.y + a.picture.height && b.picture.width <= a.picture.width
+            },
+        )
+        assertTrue(raced.all { it.after == HIGHWAY_NEAR && it.x + it.picture.width / 2 >= art.vanish })
+        assertTrue(raced.last().y + raced.last().picture.height <= art.horizon + phone.height / 20)
+        // Its line: on the road behind it, hanging after the car is gone, then shortening from the near end.
+        val lines = frames.map { frame -> frame.pictures.filter { it.picture in art.lineLooks } }
+        assertTrue(lines.flatten().all { it.after == HIGHWAY_NEAR && it.x >= art.vanish })
+        val gone = car.indexOfLast { it != null } + 1
+        assertTrue(lines[gone].isNotEmpty())
+        val ends = lines.drop(gone).filter { it.isNotEmpty() }.map { line -> line.maxOf { it.y + it.picture.height } }
+        assertTrue(ends.zipWithNext().all { (a, b) -> b <= a } && ends.last() < ends.first())
+        assertTrue(lines.last().isEmpty() && car.last() == null)
+        // The line's light is as dark as home's text needs, by day too.
+        val day = art(BackdropWorld.SynthwaveHighway, DaySky) as SynthwaveHighway
+        day.lineLooks.flatMap { it.colors }.forEach {
+            assertTrue(Color(it).luminance() <= SkySprites.TEXT_SAFE_LUMINANCE + EPSILON)
+        }
+    }
+
+    @Test
+    fun `in space the ship shoots the rock to pieces and turns back, and the astronaut floats round the planet`() {
+        val art = art(BackdropWorld.Space) as Space
+        val frames =
+            played(art, added.first { it.world == BackdropWorld.Space && it.index == 0 }, BackdropMotion.Lively)
+        val ship = frames.mapNotNull { frame -> frame.pictures.firstOrNull { it.picture in art.shipLooks } }
+        // In from the right facing left, holding, then back out to the right facing right.
+        assertTrue(ship.first().picture in art.shipLooks.take(2) && ship.last().picture in art.shipLooks.drop(2))
+        assertTrue(ship.first().x >= phone.width * 3 / 4 && ship.last().x >= phone.width - art.shipLooks[0].width)
+        assertTrue(frames.count { frame -> frame.pictures.any { it.picture === art.boltLook } } >= 3)
+        // The rock, then its burst and pieces, and no rock any more.
+        val broken = frames.indexOfFirst { frame -> frame.pictures.any { it.picture in art.burstLooks } }
+        assertTrue(
+            broken > 0 && frames.take(broken).all { frame -> frame.pictures.any { it.picture === art.targetLook } },
+        )
+        assertTrue(frames.drop(broken).none { frame -> frame.pictures.any { it.picture === art.targetLook } })
+        assertTrue(frames[broken + 2].pictures.count { it.picture in art.pieceLooks } >= 4)
+        val astronaut =
+            played(art, added.first { it.world == BackdropWorld.Space && it.index == 1 }, BackdropMotion.Lively)
+                .map { frame -> frame.pictures.first { it.picture in art.astronautLooks } }
+        // Tumbling through all its looks; in front of the planet and behind it, from behind it and back.
+        assertEquals(art.astronautLooks.size, astronaut.map { it.picture }.toSet().size)
+        assertTrue(astronaut.any { it.after == SPACE_PLANET } && astronaut.any { it.after == SPACE_STARS })
+        assertTrue(astronaut.first().after == SPACE_STARS && astronaut.last().after == SPACE_STARS)
+    }
+
     /** Where [frame]'s pictures lie, each by itself. */
     private fun placed(frame: BackdropFrame) =
         frame.pictures.map { listOf(System.identityHashCode(it.picture), it.x, it.y, it.after) }
@@ -325,8 +464,8 @@ class BackdropSurprisesTest {
         const val STEPS_A_SECOND = 8
         const val STEPS_A_MINUTE = 480L
 
-        /** The most looks one surprise is drawn in. */
-        const val MAX_LOOKS = 16
+        /** The most looks one surprise is drawn in: the highway's light line has a look for each run of rows. */
+        const val MAX_LOOKS = 32
 
         const val QUIET_PERCENT = 12
 
@@ -339,5 +478,11 @@ class BackdropSurprisesTest {
         const val NOIR_FAR = 0
         const val NOIR_STREET = 1
         const val HAUNTED_FAR = 0
+
+        /** The desert's far land; the highway's near land with the road; space's stars and its planet. */
+        const val DESERT_FAR = 0
+        const val HIGHWAY_NEAR = 1
+        const val SPACE_STARS = 1
+        const val SPACE_PLANET = 2
     }
 }

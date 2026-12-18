@@ -31,7 +31,9 @@ import kotlin.math.sqrt
  * - Calm: the middle and near stars drift to the left, the near ones faster; a few stars twinkle; the planet turns
  *   slowly, its bands and spot moving across its face, round and round; the asteroids drift, the near ones faster.
  * - Lively: the far stars drift too, slowest; now and then a small saucer crosses above the planet, its beacon
- *   blinking, and now and then a shooting star streaks down.
+ *   blinking, and now and then a shooting star streaks down. Rarely, not on small screens, a surprise (#332): a small
+ *   triangle ship follows a rock in from the right, shoots it to pieces and turns back; or an astronaut comes out from
+ *   behind the planet and floats once round it, slowly tumbling, close to it on the right, away from home's app names.
  *
  * Every picture is drawn once at construction but the planet's turning looks, drawn once it is [prepare]d for motion
  * or else the first time they show; a frame only places them.
@@ -63,8 +65,9 @@ internal class Space(
 
     private fun down(at: Float): Int = top + (at * room).roundToInt()
 
-    /** The smallest previews get the planet, the dust and the stars only. */
+    /** The smallest previews get the planet, the dust and the stars only; small ones no surprise (#332). */
     private val tiny = sceneWide < TINY_WIDTH || room < TINY_ROOM
+    private val small = !tiny && (sceneWide < SMALL_WIDTH || room < SMALL_ROOM)
 
     // ---- Colours ----
 
@@ -810,6 +813,11 @@ internal class Space(
                 add(PlacedPicture(it.look, rockX(it, step, motion), it.y, PLANET_LAYER))
             }
             if (lively) saucer(step)
+            val playing = surpriseAt(step, surprise, lively, SURPRISE_PERIOD, SURPRISE_SEED)
+            if (playing != null) {
+                shipAndRock(playing.age(SHIP, step))
+                astronaut(playing.age(ASTRONAUT, step))
+            }
         }
 
     /** A layer of stars drifted [shift] pixels, round the width. */
@@ -874,6 +882,255 @@ internal class Space(
             ),
         )
     }
+
+    // ---- The surprises (#332) ----
+
+    /** Its surprises, not on small screens: the ship shooting a rock to pieces, and the astronaut floating by. */
+    override val surprises: Int get() = if (tiny || small) 0 else 2
+
+    override fun surpriseSteps(index: Int): Int = if (index == SHIP) shipSteps else ASTRONAUT_STEPS
+
+    /** The row the ship flies along: high over the planet and its ring, under the saucer's row. */
+    private val shipY: Int =
+        run {
+            val rise = PIECES.maxOf { -it.second } * (PIECES_STEPS.toInt() - 1 + PIECE_START) / PIECE_SLOW
+            max(top + 1 + rise + PIECE_SIZES.max() - SHIP_ROWS.size / 2, down(SHIP_DOWN))
+        }
+
+    /** [argb] in the sky's haze at row [y], as the saucer has it; on a dark night lifted a little towards [moon]. */
+    private fun hazed(
+        argb: Long,
+        y: Int,
+        moon: Long = argb,
+    ): Int {
+        val base = tones.glow(argb, at(y), SAUCER_SHARE)
+        return if (tones.dark) {
+            SkySprites
+                .textSafe(
+                    SkySprites.mix(Color(base), Color(moon), NIGHT_LIFT),
+                ).toArgb()
+        } else {
+            base
+        }
+    }
+
+    private val shipHull = hazed(SHIP_HULL, shipY, SHIP_HULL_MOON)
+    private val shipLit = hazed(SHIP_LIT, shipY, SHIP_LIT_MOON)
+    private val shipShade = valued(shipHull, SHIP_SHADE)
+    private val shipCanopy = SkySprites.textSafe(Color(SHIP_CANOPY)).toArgb()
+    private val shipFlame = SkySprites.textSafe(Color(SHIP_FLAME)).toArgb()
+    private val shipFlameTip = SkySprites.textSafe(Color(SHIP_FLAME_TIP)).toArgb()
+    private val boltColor = SkySprites.textSafe(Color(SHIP_BOLT)).toArgb()
+    private val burstCore = SkySprites.textSafe(Color(BURST_CORE)).toArgb()
+    private val burstRing = SkySprites.textSafe(Color(BURST_RING)).toArgb()
+
+    /**
+     * A small ship, our own: a slim triangle with swept fins, a canopy near its nose, its engine glowing at the back.
+     * Facing left with its flame long and short, then the same facing right.
+     */
+    val shipLooks: List<Picture> =
+        run {
+            val looks =
+                listOf(shipFlame, shipFlameTip).map { tip ->
+                    picture(
+                        mapOf(
+                            'H' to shipLit,
+                            'h' to shipHull,
+                            'd' to shipShade,
+                            'c' to shipCanopy,
+                            'F' to shipFlame,
+                            'f' to tip,
+                        ),
+                        *SHIP_ROWS.toTypedArray(),
+                    )
+                }
+            looks + looks.map { it.mirrored() }
+        }
+
+    /** A shot from its gun: a short streak of light. */
+    val boltLook: Picture = Picture(BOLT_LONG, 1).also { it.pixels.fill(boltColor) }
+
+    /** The rock it shoots, lumpy and lit like the asteroids, and the pieces it breaks into, big and small. */
+    val targetLook: Picture = rock(TARGET_SIZE, TARGET_SEED, shipY, TARGET_HAZE, 1f)
+    val pieceLooks: List<Picture> =
+        PIECE_SIZES.mapIndexed {
+            i,
+            size,
+            ->
+            rock(size, TARGET_SEED + 1 + i, shipY, TARGET_HAZE, 1f)
+        }
+
+    /** The burst as the rock breaks: a small flash and a big one with sparks flying out. */
+    val burstLooks: List<Picture> =
+        BURSTS.map { rows -> picture(mapOf('w' to burstCore, 'y' to burstRing), *rows.toTypedArray()) }
+
+    /** Where the ship stops to shoot, and where the rock bursts: both on the right, away from home's app names. */
+    private val shipStop = across(SHIP_STOP)
+    private val burstX = across(BURST_AT)
+
+    /** Where the rock's middle is [t] steps after it came in from the right edge: as slow on any screen. */
+    private fun targetX(t: Long): Int = width - ((width - burstX) * t / DRIFT_STEPS).toInt()
+
+    /** When the ship starts shooting, and when the rock breaks: as the third shot reaches it, where it bursts. */
+    private val shotsFrom = DRIFT_STEPS - SHOT_EVERY * (SHOTS - 1) - SHOT_FLIGHT
+    private val breakAt = DRIFT_STEPS
+
+    /** When the ship turns to leave, and when it is gone: speeding up out to the right. */
+    private val leaveAt = breakAt + SHIP_LINGER
+    private val shipSteps =
+        (leaveAt + ceil(sqrt((width - shipStop + SHIP_ROWS[0].length) * SHIP_SPEEDS_UP)).toInt() + 1).toInt()
+
+    /**
+     * The ship and its rock [t] steps after the surprise began, if it did: a rock drifts in from the right, slowly
+     * tumbling; the ship follows, slows down and holds behind it, fires three shots and the rock bursts into pieces that
+     * fly apart; the ship turns and flies back out to the right.
+     */
+    private fun MutableList<PlacedPicture>.shipAndRock(t: Long) {
+        if (t !in 0 until shipSteps) return
+        val rockY = shipY + SHIP_ROWS.size / 2 - targetLook.height / 2
+        if (t < breakAt) {
+            add(PlacedPicture(targetLook, targetX(t) - targetLook.width / 2, rockY, PLANET_LAYER))
+        }
+        // The shots: each flies left from the ship's nose until it reaches the rock.
+        repeat(SHOTS) { i ->
+            val since = t - shotsFrom - i * SHOT_EVERY
+            if (since in 0 until SHOT_FLIGHT) {
+                val from = shipStop - BOLT_LONG
+                val to = targetX(shotsFrom + i * SHOT_EVERY + SHOT_FLIGHT) + targetLook.width / 2
+                val x = from - ((from - to) * since / SHOT_FLIGHT).toInt()
+                add(PlacedPicture(boltLook, x, shipY + SHIP_ROWS.size / 2, PLANET_LAYER))
+            }
+        }
+        // The burst and the pieces flying apart, the small ones faster.
+        val since = t - breakAt
+        val middle = targetX(breakAt)
+        if (since in 0 until PIECES_STEPS) {
+            PIECES.forEachIndexed { i, (dx, dy) ->
+                val look = pieceLooks[i % pieceLooks.size]
+                val out = since + PIECE_START
+                val x = middle + (dx * out / PIECE_SLOW).toInt() - look.width / 2
+                val y = rockY + targetLook.height / 2 + (dy * out / PIECE_SLOW).toInt() - look.height / 2
+                add(PlacedPicture(look, x, y, PLANET_LAYER))
+            }
+        }
+        if (since in 0 until BURST_STEPS) {
+            val burst = burstLooks[if (since < BURST_STEPS / 2) 0 else 1]
+            add(
+                PlacedPicture(
+                    burst,
+                    middle - burst.width / 2,
+                    rockY + targetLook.height / 2 - burst.height / 2,
+                    PLANET_LAYER,
+                ),
+            )
+        }
+        // The ship: in from the right, slowing to a stop; after the burst it turns and speeds back out.
+        val flame = ((t / FLAME_STEPS) % 2).toInt()
+        val arrive = shotsFrom - SHIP_HOLD
+        val leave = leaveAt
+        val wide = shipLooks[0].width
+        when {
+            t < arrive - SHIP_COMES -> {}
+
+            t < arrive -> {
+                // Slowing down as it comes: the rest of its way shrinks to nothing.
+                val left = (arrive - t).toFloat() / SHIP_COMES
+                val reach = width - shipStop
+                add(PlacedPicture(shipLooks[flame], shipStop + (reach * left * left).roundToInt(), shipY, PLANET_LAYER))
+            }
+
+            t < leave -> {
+                add(PlacedPicture(shipLooks[flame], shipStop, shipY, PLANET_LAYER))
+            }
+
+            else -> {
+                val gone = (t - leave).toFloat()
+                val x = shipStop + (gone * gone / SHIP_SPEEDS_UP).roundToInt()
+                if (x < width + wide) add(PlacedPicture(shipLooks[2 + flame], x, shipY, PLANET_LAYER))
+            }
+        }
+    }
+
+    private val suit = hazed(SUIT, planetY, SUIT_MOON)
+    private val suitShade = valued(suit, SUIT_SHADE)
+    private val suitDark =
+        Color(
+            suit,
+        ).let { Color(it.red * SUIT_DARK, it.green * SUIT_DARK, it.blue * SUIT_DARK) }.toArgb()
+    private val visor = hazed(VISOR, planetY)
+    private val visorGlint = SkySprites.textSafe(Color(VISOR_GLINT)).toArgb()
+    private val pack = valued(hazed(PACK, planetY, PACK_MOON), 1f)
+    private val badge = SkySprites.textSafe(Color(BADGE)).toArgb()
+
+    /**
+     * An astronaut in a white suit, our own: a round helmet with a gold visor, a backpack, arms and legs spread as it
+     * floats. Upright and half turned, and each of those turned a quarter at a time: eight looks as it tumbles.
+     */
+    val astronautLooks: List<Picture> =
+        run {
+            val colors =
+                mapOf(
+                    'W' to suit,
+                    'w' to suitShade,
+                    'k' to suitDark,
+                    'v' to visor,
+                    'g' to visorGlint,
+                    'p' to pack,
+                    'o' to badge,
+                )
+            val upright = outlined(picture(colors, *ASTRONAUT_UPRIGHT.toTypedArray()), suitDark)
+            val turned = outlined(picture(colors, *ASTRONAUT_TURNED.toTypedArray()), suitDark)
+            val quarter = { p: Picture ->
+                Picture(
+                    p.height,
+                    p.width,
+                    IntArray(p.pixels.size) { i -> p[i / p.height, p.height - 1 - i % p.height] },
+                )
+            }
+            val ups = generateSequence(upright, quarter).take(4).toList()
+            val turns = generateSequence(turned, quarter).take(4).toList()
+            ups.indices.flatMap { listOf(ups[it], turns[it]) }
+        }
+
+    /** [inner] with a pixel of room round it, outlined in [edge] wherever it borders on clear. */
+    private fun outlined(
+        inner: Picture,
+        edge: Int,
+    ): Picture =
+        Picture(inner.width + 2, inner.height + 2).also { out ->
+            out.draw(inner, 1, 1)
+            for (y in 0 until out.height) {
+                for (x in 0 until out.width) {
+                    if (out[x, y] != 0) continue
+                    val next =
+                        inner[x - 2, y - 1] != 0 || inner[x, y - 1] != 0 || inner[x - 1, y - 2] != 0 ||
+                            inner[x - 1, y] != 0
+                    if (next) out[x, y] = edge
+                }
+            }
+        }
+
+    /**
+     * The astronaut [t] steps after the surprise began, if it did: it comes out from behind the planet on the right and
+     * floats once round it on a tilted orbit, slowly tumbling: round the right, in front of the planet to the left and
+     * back behind it, close to the planet so it keeps to the right, away from home's app names.
+     */
+    private fun MutableList<PlacedPicture>.astronaut(t: Long) {
+        if (t !in 0 until ASTRONAUT_STEPS) return
+        val turn = ORBIT_FROM + (ORBIT_TO - ORBIT_FROM) * t.toFloat() / ASTRONAUT_STEPS
+        val a = orbitWide * cos(turn)
+        val b = orbitTall * sin(turn)
+        val x = planetX + a * cos(ROLL) - b * sin(ROLL)
+        val y = planetY + a * sin(ROLL) + b * cos(ROLL)
+        val look = astronautLooks[((t / TUMBLE_STEPS) % astronautLooks.size).toInt()]
+        // In front of the planet on the near half of its orbit, behind it on the far half.
+        val layer = if (sin(turn) > 0f) PLANET_LAYER else STAR_LAYER
+        add(PlacedPicture(look, x.roundToInt() - look.width / 2, y.roundToInt() - look.height / 2, layer))
+    }
+
+    /** The astronaut's orbit: how far out to either side, and up and down, kept on the screen and over the dust. */
+    private val orbitWide = min(radius * ORBIT_WIDE, (width - planetX - ASTRONAUT_ROOM).toFloat())
+    private val orbitTall = min(radius * ORBIT_TALL, (quiet - planetY - ASTRONAUT_ROOM).toFloat())
 
     /** Where an asteroid is: across the scene and down the room, how big, how hazy and light, how slow, if near. */
     private class RockSpot(
@@ -1146,5 +1403,141 @@ internal class Space(
         /** The layers: the nebula and the dust, the far stars, the planet. */
         const val STAR_LAYER = 1
         const val PLANET_LAYER = 2
+
+        /** Screens this narrow or this low get no surprise (#332). */
+        const val SMALL_WIDTH = 100
+        const val SMALL_ROOM = 45
+
+        /**
+         * The surprises (#332): their indices, how often one comes while lively, each in turn (a few times an hour),
+         * and when in that time.
+         */
+        const val SHIP = 0
+        const val ASTRONAUT = 1
+        const val SURPRISE_PERIOD = 4_000L
+        const val SURPRISE_SEED = 47L
+
+        /** How far a dark night lifts the ship's and the astronaut's colours towards the moon's light. */
+        const val NIGHT_LIFT = 0.35f
+
+        /** The ship: its row, its colours, how far right it stops and the rock bursts, both kept to the right. */
+        const val SHIP_DOWN = 0.13f
+        const val SHIP_HULL = 0xFFA8B0C8L
+        const val SHIP_HULL_MOON = 0xFFC8D0E8L
+        const val SHIP_LIT = 0xFFD8DCE8L
+        const val SHIP_LIT_MOON = 0xFFE8ECF8L
+        const val SHIP_SHADE = 0.62f
+        const val SHIP_CANOPY = 0xFF70D8F0L
+        const val SHIP_FLAME = 0xFFFF9040L
+        const val SHIP_FLAME_TIP = 0xFFFFE080L
+        const val SHIP_BOLT = 0xFFFF6A5AL
+        const val SHIP_STOP = 0.8f
+        const val BURST_AT = 0.6f
+        const val BURST_CORE = 0xFFFFF4D8L
+        const val BURST_RING = 0xFFFFB050L
+
+        /**
+         * The ship's timing: its whole length; the rock's drift, steps a pixel; the shots, how far apart and how long
+         * each flies; how long the ship comes in, holds before it shoots and after; how fast it speeds off; its flame.
+         */
+        const val DRIFT_STEPS = 110L
+        const val SHOTS = 3
+        const val SHOT_EVERY = 6L
+        const val SHOT_FLIGHT = 5L
+        const val BOLT_LONG = 3
+        const val SHIP_COMES = 28L
+        const val SHIP_HOLD = 10L
+        const val SHIP_LINGER = 24L
+        const val SHIP_SPEEDS_UP = 6f
+        const val FLAME_STEPS = 2L
+
+        /** The rock and its pieces: their sizes, haze and seed; how the pieces fly apart, and for how long. */
+        const val TARGET_SIZE = 6
+        const val TARGET_SEED = 461L
+        const val TARGET_HAZE = 0.15f
+        val PIECE_SIZES = listOf(3, 2, 2)
+        val PIECES = listOf(-3 to -1, -2 to 2, 2 to -2, 3 to 1, -1 to 3)
+        const val PIECE_SLOW = 4
+        const val PIECE_START = 4
+        const val PIECES_STEPS = 28L
+        const val BURST_STEPS = 6L
+
+        /** The ship facing left: its swept fins, the canopy by its nose, the engine and its flame at the back. */
+        val SHIP_ROWS =
+            listOf(
+                "........hd..",
+                "......hhhd..",
+                "..cHHHhhhdFf",
+                "HHHHHHhhhdFf",
+                "..dddddhhd..",
+                "......dddd..",
+                "........dd..",
+            )
+
+        /** The burst: a small flash and a big one with sparks. */
+        val BURSTS =
+            listOf(
+                listOf("..y..", ".ywy.", "ywwwy", ".ywy.", "..y.."),
+                listOf(
+                    "y...y...y",
+                    ".y..y..y.",
+                    "..ywwwy..",
+                    "..wwwww..",
+                    "yywwwwwyy",
+                    "..wwwww..",
+                    "..ywwwy..",
+                    ".y..y..y.",
+                    "y...y...y",
+                ),
+            )
+
+        /**
+         * The astronaut: its colours; how long it floats round the planet; its orbit from and to (radians, 0 at the
+         * right), how wide and tall in the planet's radii, kept this far in from the edge; a quarter turn's steps.
+         */
+        const val SUIT = 0xFFE4E6EEL
+        const val SUIT_MOON = 0xFFF0F2FAL
+        const val SUIT_SHADE = 0.72f
+        const val SUIT_DARK = 0.3f
+        const val VISOR = 0xFF283048L
+        const val VISOR_GLINT = 0xFFFFD890L
+        const val PACK = 0xFFB8BCCCL
+        const val PACK_MOON = 0xFFD0D4E4L
+        const val BADGE = 0xFFE86A40L
+        const val ASTRONAUT_STEPS = 320
+        val ORBIT_FROM = (-0.3 * PI).toFloat()
+        val ORBIT_TO = (1.3 * PI).toFloat()
+        const val ORBIT_WIDE = 1.3f
+        const val ORBIT_TALL = 0.5f
+        const val ASTRONAUT_ROOM = 6
+        const val TUMBLE_STEPS = 10L
+
+        /** The astronaut upright: helmet and visor, backpack, arms and legs spread; and half turned. */
+        val ASTRONAUT_UPRIGHT =
+            listOf(
+                "...wWWw...",
+                "..wWWWWw..",
+                "..Wvvvgw..",
+                "..Wvvvvwp.",
+                "...wWWwpp.",
+                ".kwWWWWwp.",
+                "kW.WoWW.Wk",
+                "...WWWWw..",
+                "...WW.Ww..",
+                "..kW...Wk.",
+            )
+        val ASTRONAUT_TURNED =
+            listOf(
+                "....wWw...",
+                "...wWWWw..",
+                "...vvgWW..",
+                "..pvvvWw..",
+                "..ppwWw.kW",
+                "..pwWWWWw.",
+                ".kWWoWWw..",
+                "kW.wWWW...",
+                "....WwWW..",
+                "...kW..Wk.",
+            )
     }
 }
