@@ -204,12 +204,10 @@ enum class PaletteChoice(
             Mono -> Palette.MonochromeTint(MONO_TINT, colors.coerceIn(colorRange!!))
             else -> fixed!!
         }
-
-    private companion object {
-        /** The light text colour, like the Mono preset. */
-        const val MONO_TINT = 0xFFF2EEFF.toInt()
-    }
 }
+
+/** The light text colour, like the Mono preset. */
+private const val MONO_TINT = 0xFFF2EEFF.toInt()
 
 /**
  * What an icon looks like, apart from the app: a style and where the picture comes from. For all icons (#13) only

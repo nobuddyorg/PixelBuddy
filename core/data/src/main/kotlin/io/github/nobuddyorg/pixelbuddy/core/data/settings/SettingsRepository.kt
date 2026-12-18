@@ -232,14 +232,14 @@ class SettingsRepository(
             context: CoroutineContext,
             serializer: SettingsSerializer = SettingsSerializer(),
         ): SettingsRepository {
-            runCatching { File(file.path + CORRUPT_SUFFIX).delete() }
+            val _ = runCatching { File(file.path + CORRUPT_SUFFIX).delete() }
             val replaced = AtomicBoolean(false)
             val store =
                 DataStore
                     .Builder(FileStorage(serializer) { file }, context)
                     .setCorruptionHandler(
                         ReplaceFileCorruptionHandler {
-                            runCatching { file.copyTo(File(file.path + CORRUPT_SUFFIX), overwrite = true) }
+                            val _ = runCatching { file.copyTo(File(file.path + CORRUPT_SUFFIX), overwrite = true) }
                             replaced.set(true)
                             serializer.defaultValue
                         },
