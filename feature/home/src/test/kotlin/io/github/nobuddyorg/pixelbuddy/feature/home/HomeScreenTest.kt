@@ -300,6 +300,8 @@ class HomeScreenTest {
         direction: LayoutDirection? = null,
         petPlace: PetPlace? = null,
         roundCorners: Boolean = false,
+        /** How strongly the background shows (#346); full as before. */
+        backgroundStrength: Float = 1f,
         /** Where home goes: the rule, or a [StateRestorationTester] to recreate it (#233). */
         setContent: (@Composable () -> Unit) -> Unit = compose::setContent,
         /** The real clock, date and battery above the favorites; most pictures leave them out (#247). */
@@ -312,7 +314,14 @@ class HomeScreenTest {
             LocalLayoutDirection provides (direction ?: LocalLayoutDirection.current),
             LocalBackdropBuilds provides BackdropBuilds.Now,
         ) {
-            PixelBuddyTheme(PixelBuddyStyle(movingSky = movingSky, backdrop = backdrop, roundCorners = roundCorners)) {
+            PixelBuddyTheme(
+                PixelBuddyStyle(
+                    movingSky = movingSky,
+                    backdrop = backdrop,
+                    roundCorners = roundCorners,
+                    backgroundStrength = backgroundStrength,
+                ),
+            ) {
                 HomeScreen(
                     home = HomeApps(favorites, apps, hidden),
                     onAppClick = { app, _ -> onAppClick(app) },
@@ -4869,6 +4878,33 @@ class HomeScreenTest {
         )
 
         compose.onRoot().captureRoboImage("HomeScreen_backdrop_tentacle_cartoon.png")
+    }
+
+    // The background further back (#346): the sky, its world and the moving sky fade, the names, clock and pet don't.
+
+    @Test
+    fun `screenshot home's background at full strength (#346)`() = screenshotStrength(1f, "full")
+
+    @Test
+    fun `screenshot home's background at half strength (#346)`() = screenshotStrength(0.5f, "half")
+
+    @Test
+    fun `screenshot home's background at its faintest strength (#346)`() = screenshotStrength(0.25f, "faint")
+
+    private fun screenshotStrength(
+        strength: Float,
+        name: String,
+    ) {
+        show(
+            favorites = favorites,
+            movingSky = night,
+            movingSkyState = MovingSkyState(initialStep = 600),
+            backdrop = BackdropScene(BackdropWorld.PirateIsland),
+            withHeader = true,
+            backgroundStrength = strength,
+        )
+        petSlot = pet(PetMood.Happy, PetSkin.Ember)
+        compose.onRoot().captureRoboImage("HomeScreen_background_strength_$name.png")
     }
 
     @Test

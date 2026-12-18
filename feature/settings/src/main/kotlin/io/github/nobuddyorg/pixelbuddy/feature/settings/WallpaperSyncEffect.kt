@@ -9,8 +9,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Keeps the system wallpaper equal to the sky while [sync] is on: when the sky, its dithering, the scanlines or its
- * world change, also a sky that follows the sun moving on to the next phase and the world of the day the next world
+ * Keeps the system wallpaper equal to the sky while [sync] is on: when the sky, its dithering, the scanlines, its
+ * world or the background's strength (#346) change, also a sky that follows the sun moving on to the next phase and the world of the day the next world
  * at midnight (#329), the wallpaper is set again. Call it on home, inside the theme; it works while home is shown,
  * never in the background.
  */
@@ -19,7 +19,8 @@ fun KeepWallpaperInSync(sync: WallpaperSync) {
     val target = sync.target ?: return
     val context = LocalContext.current
     val style = PixelBuddyTheme.style
-    LaunchedEffect(target, style.sky, style.dithering, style.scanlines, style.backdrop?.world) {
+    val world = style.backdrop?.world
+    LaunchedEffect(target, style.sky, style.dithering, style.scanlines, world, style.backgroundStrength) {
         withContext(Dispatchers.IO) { SkyWallpaper.syncIfChanged(context, style, target) }
     }
 }

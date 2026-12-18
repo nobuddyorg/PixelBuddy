@@ -2,6 +2,7 @@ package io.github.nobuddyorg.pixelbuddy.feature.settings
 
 import android.app.Application
 import android.app.WallpaperManager
+import android.graphics.Bitmap
 import androidx.compose.ui.graphics.Color
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -10,6 +11,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropMotion
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropScene
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropWorld
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.Veil
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
@@ -58,6 +60,28 @@ class SkyWallpaperTest {
         )
         assertTrue(SkyWallpaper.syncIfChanged(app, pirate.copy(backdrop = null), WallpaperTarget.Lock))
     }
+
+    @Test
+    fun `the wallpaper follows the background's strength, as home shows it (#346)`() {
+        val faint = dusk.copy(backgroundStrength = 0.25f)
+        assertTrue(SkyWallpaper.syncIfChanged(app, dusk, WallpaperTarget.Lock))
+
+        // Another strength sets it again, the same one doesn't, and back at full it is set as before.
+        assertTrue(SkyWallpaper.syncIfChanged(app, faint, WallpaperTarget.Lock))
+        assertFalse(SkyWallpaper.syncIfChanged(app, faint, WallpaperTarget.Lock))
+        assertTrue(SkyWallpaper.syncIfChanged(app, dusk, WallpaperTarget.Lock))
+
+        // The sky at full strength, faded toward its darkest color as home's veil fades it.
+        val full = SkyWallpaper.render(app, dusk).pixels()
+        assertTrue(
+            full.copyOf().also { Veil.blend(it, Veil.colorOf(dusk.sky), 0.25f) }.contentEquals(
+                SkyWallpaper.render(app, faint).pixels(),
+            ),
+        )
+    }
+
+    private fun Bitmap.pixels(): IntArray =
+        IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
 
     @Test
     fun `a wallpaper that couldn't be set is tried again`() {

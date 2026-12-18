@@ -76,6 +76,12 @@ data class Appearance(
     /** A picture of your own instead of the sky on home, as it is or made retro; none until chosen. */
     val background: BackgroundPicture = BackgroundPicture(),
     /**
+     * How strongly home's whole background shows, in percent (#346): the sky, its world, the moving sky, a picture or
+     * the phone's wallpaper, faded below 100 toward the sky's darkest color; the wallpaper set from the sky too. Full
+     * until chosen. Only read through [backgroundShare], which keeps it in [BACKGROUND_STRENGTH].
+     */
+    val backgroundStrength: Int = FULL_STRENGTH,
+    /**
      * A retro world over the sky (#303), moving as the moving sky does; none until chosen. Part of the sky: on home
      * while it shows the sky, and on the wallpaper.
      */
@@ -149,6 +155,13 @@ data class Appearance(
     /** This with [wallpaperSync] as [allowedWallpaperSync] says. */
     fun withAllowedSync(): Appearance = copy(wallpaperSync = allowedWallpaperSync)
 
+    /**
+     * The share of home's background that shows (#346), from 1 (full, as before) down to the faintest step: a damaged
+     * or hand-edited file can't make the background vanish.
+     */
+    val backgroundShare: Float
+        get() = backgroundStrength.coerceIn(BACKGROUND_STRENGTH) / 100f
+
     /** What home is drawn with: the [advanced] values where set, else the steps and defaults. */
     val look: HomeLook
         get() =
@@ -173,6 +186,20 @@ data class Appearance(
                 cartridgeGapTopDp = advanced.cartridgeGapTopDp.within(AdvancedLook.CARTRIDGE_GAP_DP),
                 cartridgeGapBottomDp = advanced.cartridgeGapBottomDp.within(AdvancedLook.CARTRIDGE_GAP_DP),
             )
+
+    companion object {
+        /** The background at full strength, as before #346. */
+        const val FULL_STRENGTH: Int = 100
+
+        /**
+         * The background's strength in percent (#346): from full down to a quarter, where the sky's gradient and a
+         * world still show, so the background never vanishes.
+         */
+        val BACKGROUND_STRENGTH: IntRange = 25..FULL_STRENGTH
+
+        /** The background strength slider's step in percent. */
+        const val STRENGTH_STEP: Int = 5
+    }
 }
 
 /** A value from the file, brought into [range]: a damaged or hand-edited file can't make home unusable. */

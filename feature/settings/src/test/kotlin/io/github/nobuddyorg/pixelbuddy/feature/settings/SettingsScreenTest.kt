@@ -2881,6 +2881,50 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `the background's strength goes from full down to a quarter in steps of five percent (#346)`() {
+        showRoute()
+        open("Sky & wallpaper")
+        val strength = compose.onNodeWithContentDescription("Background strength")
+        strength.performScrollTo().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "100 %"))
+        assertEquals(100, settings.value.appearance.backgroundStrength)
+
+        strength.performSemanticsAction(SemanticsActions.SetProgress) { it(10f) }
+        assertEquals(50, settings.value.appearance.backgroundStrength)
+        strength.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "50 %"))
+        strength.performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+        assertEquals(25, settings.value.appearance.backgroundStrength)
+        strength.performSemanticsAction(SemanticsActions.SetProgress) { it(99f) }
+        assertEquals(100, settings.value.appearance.backgroundStrength)
+    }
+
+    @Test
+    fun `the settings search finds the background's strength (#346)`() {
+        showRoute()
+        searchField.performTextInput("transparency")
+        compose.onNodeWithText("Sky & wallpaper").performClick()
+
+        compose.onNodeWithContentDescription("Background strength").assertExists()
+    }
+
+    @Test
+    fun `screenshot the background at half strength in the settings (#346)`() {
+        showPage(
+            SettingsPage.Wallpaper,
+            sampleState.copy(
+                settings =
+                    sampleState.settings.copy(
+                        appearance =
+                            sampleState.settings.appearance.copy(
+                                backdrop = Backdrop.PirateIsland,
+                                backgroundStrength = 50,
+                            ),
+                    ),
+            ),
+        )
+        compose.onRoot().captureRoboImage("SettingsScreen_wallpaper_strength.png")
+    }
+
+    @Test
     fun `the sky can follow the sun instead of a fixed gradient`() {
         showRoute()
         open("Sky & wallpaper")

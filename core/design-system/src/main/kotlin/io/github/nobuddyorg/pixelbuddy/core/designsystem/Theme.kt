@@ -47,6 +47,12 @@ data class PixelBuddyStyle(
      * the sky.
      */
     val background: BackgroundLook? = null,
+    /**
+     * How strongly home's whole background shows (#346), 1 for full: below it [BackgroundVeil] fades the sky, its
+     * world, the moving sky, a picture or the phone's wallpaper toward the sky's darkest color, and the wallpaper set
+     * from the sky ([SkyImage.render]) the same.
+     */
+    val backgroundStrength: Float = 1f,
 )
 
 /**
