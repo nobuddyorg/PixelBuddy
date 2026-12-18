@@ -184,6 +184,66 @@ class BackdropScreenshotTest {
     }
 
     @Test
+    fun `sunken city's surprise, the diver stopped on the sand, facing us (#332)`() {
+        val moment =
+            momentOf<SunkenCity>(BackdropWorld.SunkenCity, NightSky, 0) { frame ->
+                frame.pictures.any { it.picture === diverLooks[2] }
+            } + DIVER_STANDS
+        surprise(BackdropWorld.SunkenCity, 0, moment, "Backdrop_sunken_city_diver.png")
+    }
+
+    @Test
+    fun `sunken city's surprise, the chest opened a crack, a glint of gold (#332)`() {
+        val moment =
+            momentOf<SunkenCity>(BackdropWorld.SunkenCity, NightSky, 1) { frame ->
+                frame.pictures.any { it.picture in glintLooks } &&
+                    frame.pictures.count { it.picture in gushLooks } >= GUSHES
+            }
+        surprise(BackdropWorld.SunkenCity, 1, moment, "Backdrop_sunken_city_chest.png")
+    }
+
+    @Test
+    fun `desert's surprise, the mummy waving from the pyramid's door (#332)`() {
+        val moment =
+            momentOf<Desert>(BackdropWorld.Desert, NightSky, 0) { frame ->
+                frame.pictures.any { it.picture === mummyLooks[MUMMY_WAVES] }
+            }
+        surprise(BackdropWorld.Desert, 0, moment, "Backdrop_desert_mummy.png")
+    }
+
+    @Test
+    fun `desert's surprise, the caravan of camels crossing far off (#332)`() {
+        val moment =
+            momentOf<Desert>(BackdropWorld.Desert, NightSky, 1) { frame ->
+                frame.pictures.count { it.picture in camelLooks && it.x + it.picture.width <= area.width } == CAMELS
+            } + CARAVAN_ON
+        surprise(BackdropWorld.Desert, 1, moment, "Backdrop_desert_caravan.png")
+    }
+
+    @Test
+    fun `synthwave highway's surprise, the sports car racing off on its line of light (#332)`() {
+        val moment =
+            momentOf<SynthwaveHighway>(BackdropWorld.SynthwaveHighway, NightSky, 0) { frame ->
+                frame.pictures.any { it.picture === sportsCarLooks[CAR_FAR] }
+            }
+        surprise(BackdropWorld.SynthwaveHighway, 0, moment, "Backdrop_synthwave_highway_sports_car.png")
+    }
+
+    @Test
+    fun `space's surprise, the ship shooting the rock to pieces (#332)`() {
+        val moment =
+            momentOf<Space>(BackdropWorld.Space, NightSky, 0) { frame ->
+                frame.pictures.any { it.picture === burstLooks.last() }
+            }
+        surprise(BackdropWorld.Space, 0, moment, "Backdrop_space_ship.png")
+    }
+
+    @Test
+    fun `space's surprise, the astronaut tumbling round the planet (#332)`() {
+        surprise(BackdropWorld.Space, 1, ASTRONAUT_AT, "Backdrop_space_astronaut.png")
+    }
+
+    @Test
     fun `pirate island at dusk, still`() {
         compose.setContent { World(BackdropScene(BackdropWorld.PirateIsland)) }
         compose.onRoot().captureRoboImage("Backdrop_pirate_island.png")
@@ -651,6 +711,19 @@ class BackdropScreenshotTest {
         const val METEOR_ON = 6
         const val CRITTERS_OUT = 3
         const val FLOAT_ON = 16
+
+        /**
+         * A few steps into the sunken city's diver standing, facing us; bubbles out of the chest; the mummy's first
+         * wave; the desert's camels, all in from the right, a few steps on; the sports car well down the road; the
+         * astronaut half way round, in front of the planet.
+         */
+        const val DIVER_STANDS = 8
+        const val GUSHES = 3
+        const val MUMMY_WAVES = 6
+        const val CAMELS = 4
+        const val CARAVAN_ON = 20
+        const val CAR_FAR = 5
+        const val ASTRONAUT_AT = 160L
 
         /** This screen in sky pixels, as the backdrop sizes it; how many steps are searched for a moment. */
         const val SCREEN_WIDTH = 270
