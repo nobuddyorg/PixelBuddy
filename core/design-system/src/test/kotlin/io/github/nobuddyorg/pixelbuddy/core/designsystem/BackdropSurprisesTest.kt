@@ -2,8 +2,11 @@ package io.github.nobuddyorg.pixelbuddy.core.designsystem
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import org.junit.Test
 import java.util.IdentityHashMap
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -50,7 +53,9 @@ class BackdropSurprisesTest {
             Case(BackdropWorld.HauntedMansion, 0) { (it as HauntedMansion).meteorFlashLooks + it.meteorLook },
             Case(BackdropWorld.Mine, 0) { (it as Mine).critterLooks },
             Case(BackdropWorld.Mine, 1) { (it as Mine).dwarfLooks },
-            Case(BackdropWorld.LavaCastle, 0) { (it as LavaCastle).princessLooks },
+            Case(BackdropWorld.LavaCastle, 0) { (it as LavaCastle).landingLooks + it.fireLooks },
+            Case(BackdropWorld.LavaCastle, 1) { (it as LavaCastle).princessLooks },
+            Case(BackdropWorld.LavaCastle, 2) { (it as LavaCastle).leapLooks },
             Case(BackdropWorld.SunkenCity, 0) { (it as SunkenCity).diverLooks },
             Case(BackdropWorld.SunkenCity, 1) { (it as SunkenCity).chestLooks + it.glintLooks + it.gushLooks },
             Case(BackdropWorld.Desert, 0) { (it as Desert).mummyLooks },
@@ -202,8 +207,10 @@ class BackdropSurprisesTest {
 
     @Test
     fun `the new surprises keep to the right, away from home's app names on the left`() {
+        // But the caravan: crossing the desert is the point of it, and it is rare, low under the names and dark.
+        val crossing = added.filterNot { it.world == BackdropWorld.Desert && it.index == 1 }
         listOf(phone, BackdropArea.of(270, 585), BackdropArea(200, 180)).forEach { area ->
-            added.forEach { case ->
+            crossing.forEach { case ->
                 val art = art(case.world, area = area)
                 val looks = case.looks(art)
                 val middles =
@@ -343,36 +350,113 @@ class BackdropSurprisesTest {
     }
 
     @Test
-    fun `the princess comes up behind the lava castle's tower, waves and blows a heart`() {
+    fun `the dragon flies in from the right, lands on the lava castle's tower, breathes fire and flies off`() {
+        val case = added.first { it.world == BackdropWorld.LavaCastle && it.index == 0 }
         val art = art(BackdropWorld.LavaCastle) as LavaCastle
-        val frames = played(art, added.first { it.world == BackdropWorld.LavaCastle }, BackdropMotion.Still)
         val (castleX, castleY) = art.castleAt
-        val heart = art.princessLooks.last()
-        val figures = art.princessLooks.dropLast(1)
-        val princess = frames.map { frame -> frame.pictures.single { it.picture in figures } }
-        // On the tower, standing behind its battlements: the castle's stone right under her, all the way.
-        princess.forEach {
-            assertTrue(it.x in castleX until castleX + art.castlePicture.width)
-            val under = it.y + it.picture.height
-            assertEquals(princess.first().y + princess.first().picture.height, under)
-            val columns = it.x until it.x + it.picture.width
-            assertTrue(columns.any { x -> art.castlePicture[x - castleX, under - castleY] != 0 })
+        val frames = played(art, case, BackdropMotion.Still)
+        val dragon = frames.map { frame -> frame.pictures.single { it.picture in art.landingLooks } }
+        // In at the right edge and off at it again.
+        assertTrue(dragon.first().x >= phone.width - 2 && dragon.last().x >= phone.width - 2)
+        // Perched a while on the tower: its feet on the battlements, the tower's stone under them.
+        val flying = LANDING_FLYING
+        val perched = listOf(art.landingLooks[flying], art.landingLooks[flying * 2 + 1])
+        val sitting = dragon.filter { it.picture in perched }
+        assertTrue(sitting.size >= STEPS_A_SECOND * 3, "${sitting.size}")
+        sitting.forEach {
+            val feet = it.y + it.picture.height - 1
+            assertEquals(castleY + TOWER_TOP, feet)
+            val stone =
+                (0 until it.picture.width).count { x ->
+                    val under = art.castlePicture[it.x + x - castleX, feet + 1 - castleY]
+                    it.picture[x, it.picture.height - 1] != 0 && under != 0
+                }
+            assertTrue(stone >= 2, "$stone")
         }
-        // Up a look at a time, down the same way, and bigger than a few pixels.
+        // About as wide as the tower, its tail and head over the sides.
+        assertTrue(perched[0].width in TOWER_WIDE..TOWER_WIDE * 3, "${perched[0].width}")
+        // Its fire: a short burst out to the right of its snout, while it sits facing right.
+        val fires =
+            frames.indices.mapNotNull { i ->
+                frames[i].pictures.firstOrNull { it.picture in art.fireLooks }?.let { i to it }
+            }
+        assertTrue(fires.size in STEPS_A_SECOND..STEPS_A_SECOND * 3, "${fires.size}")
+        fires.forEach { (i, fire) ->
+            assertTrue(dragon[i].picture === perched[0] && fire.x >= dragon[i].x + dragon[i].picture.width - 1)
+        }
+        assertTrue(
+            art.fireLooks
+                .flatMap { it.colors }
+                .toSet()
+                .size >= 3,
+        )
+        // Dark at its edge, so it reads against the sky by day and by night.
+        listOf(NightSky, DaySky, PixelBuddyColors.Sky).forEach { sky ->
+            val lit = art(BackdropWorld.LavaCastle, sky) as LavaCastle
+            val stops = sky.map { it.toArgb() }.toIntArray()
+            played(lit, case, BackdropMotion.Still).forEach { frame ->
+                val placed = frame.pictures.single { it.picture in lit.landingLooks }
+                val look = placed.picture
+                val edges =
+                    (0 until look.height).flatMap { y -> (0 until look.width).map { x -> x to y } }.filter { (x, y) ->
+                        look[x, y] != 0 &&
+                            EDGES.any { (dx, dy) ->
+                                val inside = x + dx in 0 until look.width && y + dy in 0 until look.height
+                                inside && look[x + dx, y + dy] == 0
+                            }
+                    }
+                edges.forEach { (x, y) ->
+                    val behind = Dither.interpolate(stops, (placed.y + y).toFloat() / phone.height)
+                    assertTrue(lightness(behind) - lightness(look[x, y]) >= SKY_CONTRAST, "$sky: $x, $y")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the lava castle's tiny princess comes up onto the tower, waves and goes down again`() {
+        val art = art(BackdropWorld.LavaCastle) as LavaCastle
+        val (castleX, castleY) = art.castleAt
+        val case = added.first { it.world == BackdropWorld.LavaCastle && it.index == 1 }
+        val frames = played(art, case, BackdropMotion.Still)
+        val princess = frames.map { frame -> frame.pictures.single { it.picture in art.princessLooks } }
+        // On the tower's battlements, all the way.
+        princess.forEach {
+            assertEquals(castleY + TOWER_TOP, it.y + it.picture.height - 1)
+            assertTrue(it.x >= castleX + TOWER_LEFT && it.x + it.picture.width <= castleX + TOWER_LEFT + TOWER_WIDE + 1)
+        }
+        // Small, to the castle's scale: no taller than the tower's top above its window.
+        assertTrue(art.princessLooks.all { it.height <= PRINCESS_TALLEST })
+        // Up a row at a time, down the same way.
         val tall = princess.map { it.picture.height }
-        val top = tall.indexOf(tall.max())
-        assertTrue(tall.take(top + 1).zipWithNext().all { (a, b) -> b >= a })
-        assertTrue(tall.first() < tall.max() && tall.last() < tall.max())
-        assertTrue(figures.last().width * figures.last().height >= 80)
-        // Her arm goes out and in many times.
-        val waving = figures.takeLast(2)
-        val waves = princess.zipWithNext().count { (a, b) -> a.picture !== b.picture && b.picture === waving[0] }
+        assertTrue(tall.first() == 1 && tall.last() == 1)
+        assertTrue(tall.take(tall.indexOf(tall.max()) + 1).zipWithNext().all { (a, b) -> b >= a })
+        // Her arm goes up and out many times.
+        val waves =
+            princess.zipWithNext().count { (a, b) -> a.picture !== b.picture && b.picture === art.princessLooks[1] }
         assertTrue(waves >= 5, "$waves")
-        // The heart floats up from her and away.
-        val hearts = frames.mapNotNull { frame -> frame.pictures.firstOrNull { it.picture === heart } }
-        assertTrue(hearts.size >= STEPS_A_SECOND * 2)
-        assertTrue(hearts.zipWithNext().all { (a, b) -> b.y <= a.y && b.x >= a.x })
-        assertTrue(hearts.last().y < hearts.first().y && hearts.first().y < princess[top].y + 2)
+    }
+
+    @Test
+    fun `a blob of lava leaps out of the lake in an arc and splashes back, low and on the right`() {
+        val art = art(BackdropWorld.LavaCastle) as LavaCastle
+        val case = added.first { it.world == BackdropWorld.LavaCastle && it.index == 2 }
+        val frames = played(art, case, BackdropMotion.Still)
+        val blob = frames.map { frame -> frame.pictures.single { it.picture in art.leapLooks } }
+        val feet = blob.map { it.y + it.picture.height - 1 }
+        // Out of the lake and back into it, further right; up and down again, never into the names' rows.
+        assertTrue(feet.first() == feet.last() && feet.first() in art.lake)
+        assertTrue(blob.last().x > blob.first().x)
+        val top = blob.minOf { it.y }
+        assertTrue(top < feet.first() - LEAP_LEAST && top > phone.height * NAMES_END, "$top")
+        assertTrue(blob.all { it.x >= phone.width * RIGHT_FROM })
+        // Seen as it leaps, in front of the crag: most of it shows in the frame.
+        val shown = art.compose(frames[frames.size / 2])
+        val middle = blob[blob.size / 2]
+        val look = middle.picture
+        val pixels = (0 until look.height).flatMap { y -> (0 until look.width).map { x -> x to y } }
+        val seen = pixels.count { (x, y) -> look[x, y] != 0 && shown[middle.x + x, middle.y + y] == look[x, y] }
+        assertTrue(seen > look.pixels.count { it != 0 } / 2, "$seen")
     }
 
     @Test
@@ -413,7 +497,7 @@ class BackdropSurprisesTest {
     }
 
     @Test
-    fun `in the desert the mummy peeks out of the big pyramid and the caravan walks behind the near dunes`() {
+    fun `in the desert the mummy peeks out of the big pyramid and waves`() {
         val art = art(BackdropWorld.Desert) as Desert
         val big = art.pyramids.indices.maxBy { art.pyramids[it].height }
         val (bigX, bigY) = art.pyramidsAt[big]
@@ -427,34 +511,83 @@ class BackdropSurprisesTest {
         }
         assertTrue(mummy.first().picture === art.mummyLooks[0] && mummy.last().picture === art.mummyLooks[0])
         assertTrue(mummy.count { it.picture === art.mummyLooks[6] } >= STEPS_A_SECOND)
+    }
+
+    @Test
+    fun `the desert's caravan walks steadily across the whole width on the nearest sand, and off the left edge`() {
+        val art = art(BackdropWorld.Desert) as Desert
         val case = added.first { it.world == BackdropWorld.Desert && it.index == 1 }
         val frames = played(art, case, BackdropMotion.Lively)
         val camels = frames.map { frame -> frame.pictures.filter { it.picture in art.camelLooks } }
-        // In from the right edge, walking left low on the sand, behind the near dunes, well below the horizon.
-        assertTrue(camels.first().single().x >= phone.width - 2)
-        assertTrue(camels.maxOf { it.size } >= 3)
-        camels.flatten().forEach {
-            assertEquals(DESERT_MID, it.after)
-            assertTrue(it.y > art.horizon + (art.quiet - art.horizon) / 2, "at ${it.y}")
+        // Low, on the flat sand at the foot of all the dunes, over the quiet bottom.
+        assertTrue(art.camelFeet in art.ground until art.quiet, "${art.camelFeet}")
+        assertTrue(art.camelFeet > art.horizon + (art.quiet - art.horizon) * 3 / 4)
+        assertTrue((0 until phone.width).all { art.nearLand[it, art.camelFeet + 1] != 0 })
+        camels.flatten().forEach { assertEquals(art.camelFeet, it.y + it.picture.height - 1) }
+        // Each camel drawn on every step from the right edge until it is wholly past the left one: followed step by
+        // step, it moves a column left or none, comes in at the right edge and is last seen just inside the left.
+        val tracks = mutableListOf<MutableList<Pair<Int, PlacedPicture>>>()
+        camels.forEachIndexed { t, now ->
+            now.forEach { camel ->
+                val track = tracks.firstOrNull { it.last().first == t - 1 && it.last().second.x - camel.x in 0..1 }
+                if (track == null) {
+                    assertTrue(camel.x >= phone.width - 1, "a camel shows up at ${camel.x}, step $t")
+                    tracks += mutableListOf(t to camel)
+                } else {
+                    track += t to camel
+                }
+            }
         }
-        // Mostly in sight on the way, at last gone one by one behind a crest, there hidden.
-        val sight =
-            frames.indices.map { i ->
-                val shown = art.compose(frames[i])
-                val plain = art.compose(art.frame(START + i, BackdropMotion.Lively))
-                camels[i].map { camel ->
-                    (camel.y until camel.y + camel.picture.height).sumOf { y ->
-                        (camel.x until camel.x + camel.picture.width).count { x ->
-                            x in 0 until phone.width && shown[x, y] != plain[x, y]
+        assertEquals(CAMELS, tracks.size)
+        tracks.forEach { track ->
+            val last = track.last().second
+            assertTrue(last.x + last.picture.width - 1 <= 0, "gone at ${last.x}")
+            // Steadily: a column every so many steps, its legs changing as it steps and only then.
+            val moves = track.zipWithNext().filter { (a, b) -> b.second.x < a.second.x }.map { it.second.first }
+            assertEquals(
+                1,
+                moves
+                    .zipWithNext()
+                    .map { (a, b) -> b - a }
+                    .toSet()
+                    .size,
+            )
+            track.zipWithNext().forEach { (a, b) ->
+                if (a.second.picture !== b.second.picture) assertTrue(b.second.x < a.second.x)
+            }
+            assertTrue(track.map { it.second.picture }.toSet().size == 2)
+        }
+        // Evenly apart.
+        camels.filter { it.size > 1 }.forEach { now ->
+            val gaps =
+                now
+                    .map { it.x }
+                    .sorted()
+                    .zipWithNext()
+                    .map { (a, b) -> b - a }
+                    .toSet()
+            assertTrue(gaps.size == 1 && gaps.single() > art.camelLooks[0].width, "$gaps")
+        }
+        // The nearest of all: on the last layer, nothing placed over it, so no nearer sand could hide it; all of a
+        // camel in sight shows in the frame.
+        frames.forEachIndexed { t, frame ->
+            camels[t].forEach { camel ->
+                assertEquals(art.layers.size - 1, camel.after)
+                val later = frame.pictures.drop(frame.pictures.indexOf(camel) + 1)
+                assertTrue(later.none { it.after >= camel.after && overlap(it, camel) })
+            }
+            val shown = art.compose(frame)
+            camels[t].forEach { camel ->
+                for (y in 0 until camel.picture.height) {
+                    for (x in 0 until camel.picture.width) {
+                        val sx = camel.x + x
+                        if (camel.picture[x, y] != 0 && sx in 0 until phone.width) {
+                            assertEquals(camel.picture[x, y], shown[sx, camel.y + y])
                         }
                     }
                 }
             }
-        assertTrue(sight.flatten().count { it > 0 } > sight.flatten().size / 2)
-        val gone = camels.flatten().minOf { it.x }
-        val there =
-            camels.indices.flatMap { i -> camels[i].indices.filter { camels[i][it].x == gone }.map { sight[i][it] } }
-        assertTrue(there.size >= CAMELS && there.all { it == 0 }, "$there")
+        }
     }
 
     @Test
@@ -520,6 +653,22 @@ class BackdropSurprisesTest {
     private fun placed(frame: BackdropFrame) =
         frame.pictures.map { listOf(System.identityHashCode(it.picture), it.x, it.y, it.after) }
 
+    /** The lightness (CIE L*, 0 to 100) of [argb], as the eye sees it. */
+    private fun lightness(argb: Int): Float {
+        val y = Color(argb).luminance()
+        return if (y > LSTAR_KNEE) 116f * Math.cbrt(y.toDouble()).toFloat() - 16f else LSTAR_SLOPE * y
+    }
+
+    /** Whether [a] and [b] cover a pixel in common. */
+    private fun overlap(
+        a: PlacedPicture,
+        b: PlacedPicture,
+    ): Boolean {
+        val xs = max(a.x, b.x) until min(a.x + a.picture.width, b.x + b.picture.width)
+        val ys = max(a.y, b.y) until min(a.y + a.picture.height, b.y + b.picture.height)
+        return xs.any { x -> ys.any { y -> a.picture[x - a.x, y - a.y] != 0 && b.picture[x - b.x, y - b.y] != 0 } }
+    }
+
     private fun firstRow(picture: Picture) =
         picture.pixels.indexOfFirst { it != 0 }.let { if (it < 0) picture.height else it / picture.width }
 
@@ -549,6 +698,23 @@ class BackdropSurprisesTest {
         const val CRITTER_FALLING = 2
         const val CAMELS = 4
 
+        /**
+         * The lava castle: its dragon's looks flying one way; its tower's battlements row, left column and width; its
+         * princess's height at most; how many rows its lava leaps at least; how far down home's app names reach; how
+         * much darker (L*) the dragon's edge is than the sky; the neighbours of a pixel; how L* is worked out.
+         */
+        const val LANDING_FLYING = 3
+        const val TOWER_TOP = 4
+        const val TOWER_LEFT = 21
+        const val TOWER_WIDE = 7
+        const val PRINCESS_TALLEST = 5
+        const val LEAP_LEAST = 6
+        const val NAMES_END = 0.78f
+        const val SKY_CONTRAST = 12f
+        val EDGES = listOf(1 to 0, 0 to 1, -1 to 0, 0 to -1)
+        const val LSTAR_KNEE = 0.008856f
+        const val LSTAR_SLOPE = 903.3f
+
         /** The surprises keep to the right of this part of the width most of the time, away from the app names. */
         const val RIGHT_FROM = 0.4f
         const val RIGHT_SHARE = 0.75f
@@ -561,7 +727,6 @@ class BackdropSurprisesTest {
 
         /** The desert's far land; the highway's near land with the road; space's stars and its planet. */
         const val DESERT_FAR = 0
-        const val DESERT_MID = 2
         const val HIGHWAY_NEAR = 1
         const val SPACE_STARS = 1
         const val SPACE_PLANET = 2

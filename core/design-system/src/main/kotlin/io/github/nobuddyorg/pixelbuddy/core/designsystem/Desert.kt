@@ -32,8 +32,9 @@ import kotlin.math.sqrt
  *   it.
  *
  * Rarely, not on small screens, a surprise (#332): a doorway shows in the big pyramid's face and a mummy peeks out of
- * it and waves; or a caravan of camels comes in at the right edge and walks slowly along the foot of the near dunes
- * until it is gone behind the right one's crest. Both keep to the right, away from home's app names.
+ * it and waves; or a caravan of camels comes in at the right edge and walks slowly across the whole width on the flat
+ * sand at the dunes' foot, low over the quiet bottom, and off the left edge. The mummy keeps to the right, away from
+ * home's app names; the caravan, low and dark, crosses under them.
  *
  * Every picture is drawn once at construction; a frame only places them.
  */
@@ -915,12 +916,13 @@ internal class Desert(
             }
             val playing = surpriseAt(step, surprise, lively, SURPRISE_PERIOD, SURPRISE_SEED)
             mummy(playing.age(MUMMY, step))
-            caravan(playing.age(CARAVAN, step))
             if (calm && campLooks.isNotEmpty()) {
                 campAt?.let { (x, y) -> add(PlacedPicture(campLooks[flicker(step)], x, y, FAR_LAYER)) }
             }
             if (lively) worm(step)
             if (lively) wisps(step)
+            // The caravan last: it walks on the nearest sand, in front of everything else.
+            caravan(playing.age(CARAVAN, step))
         }
 
     // ---- The surprises (#332) ----
@@ -1010,37 +1012,28 @@ internal class Desert(
             }
         }
 
-    /** The top of the near sand in each column. */
-    private val nearTops = IntArray(width) { topOf(nearLand, it) }
-
     /**
-     * Where the caravan comes in at the right edge; where it is gone, behind the highest crest of the near dunes on
-     * the scene's right, and the row its feet walk on: on the sand behind the near dunes, just low enough that the
-     * crest hides a camel there, so on the dune's lower slope it shows whole.
+     * The row the caravan's feet walk on: the flat sand at the foot of all the dunes, the nearest ground there is, so
+     * no dune stands in front of it and nothing of the scene is nearer; low, just over the quiet bottom.
      */
-    private val caravanFrom = width + 1
-    private val caravanTo =
-        (across(CARAVAN_GONE_FROM)..max(across(CARAVAN_GONE_FROM), across(CARAVAN_GONE_TO) - camelLooks[0].width))
-            .minBy { x -> (x until x + camelLooks[0].width).maxOf { nearTops[it.coerceIn(0, width - 1)] } }
-    private val camelFeet =
-        (caravanTo until caravanTo + camelLooks[0].width).maxOf { nearTops[it.coerceIn(0, width - 1)] } +
-            camelLooks[0].height - 1
-    private val caravanSteps = (caravanFrom - caravanTo + 1 + CAMEL_GAP * (CAMELS - 1)) * CAMEL_SLOW
+    val camelFeet: Int = min(quiet - 1, ground + max(1, (quiet - ground) / 2))
+
+    /** How long the caravan takes: from the first camel coming in at the right edge to the last one gone at the left. */
+    private val caravanSteps = (width + camelLooks[0].width + CAMEL_GAP * (CAMELS - 1)) * CAMEL_SLOW
 
     /**
      * The caravan [t] steps after the surprise began, if it did: camels come in at the right edge one after the other,
-     * the first one ridden, and walk slowly to the left on the sand behind the near dunes, along the foot of the
-     * right one's slope, until one by one they are gone behind its crest: all on the right, away from home's app names.
+     * evenly apart, the first one ridden, and walk steadily across the whole width on the flat sand in front of the
+     * dunes, a column every [CAMEL_SLOW] steps, their legs striding every other column, until the last is gone off the
+     * left edge.
      */
     private fun MutableList<PlacedPicture>.caravan(t: Long) {
         if (tiny || small || t !in 0 until caravanSteps) return
+        val walked = (t / CAMEL_SLOW).toInt()
         repeat(CAMELS) { i ->
-            val x = caravanFrom - (t / CAMEL_SLOW).toInt() + i * CAMEL_GAP
-            if (x in caravanTo..caravanFrom) {
-                val stride = (((t + i * CAMEL_STRIDE / 2) / CAMEL_STRIDE) % 2).toInt()
-                val look = camelLooks[(if (i == 0) 0 else 2) + stride]
-                add(PlacedPicture(look, x, camelFeet - look.height + 1, MID_LAYER))
-            }
+            val x = width - walked + i * CAMEL_GAP
+            val look = camelLooks[(if (i == 0) 0 else 2) + ((walked / CAMEL_STRIDE + i) % 2)]
+            if (x < width && x + look.width > 0) add(PlacedPicture(look, x, camelFeet - look.height + 1, NEAR_LAYER))
         }
     }
 
@@ -1436,20 +1429,18 @@ internal class Desert(
             )
 
         /**
-         * The caravan: its colours, how far hazed and how dark; across the scene, where it may be gone; how many
-         * camels, how far apart, how slow.
+         * The caravan: its colours, how far hazed and how dark; how many camels, how far apart, how many steps a
+         * column takes, how many columns a stride.
          */
         const val CAMEL_HAZE = 0.1f
         const val CAMEL_VALUE = 0.55f
         const val CAMEL_LIT_VALUE = 0.75f
         const val ROBE = 0xFFB04A3CL
         const val LOAD = 0xFFD8CCB0L
-        const val CARAVAN_GONE_FROM = 0.55f
-        const val CARAVAN_GONE_TO = 1f
         const val CAMELS = 4
         const val CAMEL_GAP = 11
-        const val CAMEL_SLOW = 3
-        const val CAMEL_STRIDE = 6L
+        const val CAMEL_SLOW = 2
+        const val CAMEL_STRIDE = 2
 
         /** A camel walking to the left: ridden or laden, then its legs in two strides. */
         val CAMEL_RIDDEN =
@@ -1478,7 +1469,6 @@ internal class Desert(
         /** The layers: the far land with the pyramids, the far row, the middle row, the near sand. */
         const val FAR_LAYER = 0
         const val BACK_LAYER = 1
-        const val MID_LAYER = 2
         const val NEAR_LAYER = 3
     }
 }
