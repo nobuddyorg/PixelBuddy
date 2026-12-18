@@ -14,14 +14,14 @@ import kotlin.math.sqrt
 
 /**
  * The sunken city (#311), as the underwater level of a classic game has it: the sea's surface a wavy line across the
- * middle of the screen, the sky above it, and below it water that takes its colour from the sky and deepens towards
- * the floor. Far off on the sand stand the hazy outlines of a colonnade, a broken dome and a tower's stub; nearer, low
+ * middle of the screen, the sky above it, and below it water that takes its colour from the sky and deepens towards the
+ * floor. Far off on the sand stand the hazy outlines of a colonnade, a broken dome and a tower's stub; nearer, low
  * dunes with column stubs and fallen blocks. In front, on an uneven sand floor: two tall pillars whose arch has fallen
- * in the middle, a stub of it still reaching out from each, its stones lying between them; a toppled pillar, its drums
- * lying in a row by its stump and its capital beyond; a small arch on two pillars half buried in a dune; and a stone
- * lantern on a stump, its crystal glowing at dusk and at night. Sand has drifted against every foot, seaweed grows from the sand
- * and rocks lie about. All of it muted and hazed into the water, so it lies back behind the list: only the lantern
- * and, on a dark night, the tips of some seaweed glow.
+ * in the middle, a stub of it still reaching out from each, its stones lying between them; on the left, behind home's
+ * app names, only a toppled pillar, its drums lying in a row by its stump and its capital beyond; on the right a small
+ * arch on two pillars half buried in a dune; and a stone lantern on a stump, its crystal glowing at dusk and at night.
+ * Sand has drifted against every foot, seaweed grows from the sand and rocks lie about. All of it muted and hazed into
+ * the water, so it lies back behind the list: only the lantern and, on a dark night, the tips of some seaweed glow.
  *
  * - Still: one picture.
  * - Calm: light falls from the surface in slow, swaying shafts; the surface ripples; the seaweed sways; bubbles rise
@@ -286,8 +286,19 @@ internal class SunkenCity(
     private val pillarWide = sized(PILLAR_WIDE, 3)
     private val thinWide = sized(THIN_WIDE, 3)
 
-    /** The two tall pillars on the left, the arch between them broken in the middle. */
-    private val tallPillar = Pillar(across(TALL_AT), pillarWide, sized(TALL), Pillar.Kind.Whole, 1, sized(DRIFT, 1))
+    /**
+     * The two tall pillars, the arch between them broken in the middle: from the middle rightwards on a phone, away
+     * from home's app names on the left; on the left of a small preview, which has no names over it.
+     */
+    private val tallPillar =
+        Pillar(
+            across(if (small) SMALL_TALL_AT else TALL_AT),
+            pillarWide,
+            sized(TALL),
+            Pillar.Kind.Whole,
+            1,
+            sized(DRIFT, 1),
+        )
     private val pairPillar =
         Pillar(
             tallPillar.x + pillarWide + min(sized(ARCH_SPAN, 4), max(4, sceneWide / 3)),
@@ -298,7 +309,7 @@ internal class SunkenCity(
             sized(DRIFT, 1),
         )
 
-    /** The toppled pillar's stump, in the middle. */
+    /** The toppled pillar's stump on the left: low, its drums lying in the sand, so the left stays quiet. */
     private val toppledStump =
         Pillar(across(TOPPLED_AT), pillarWide, sized(STUMP_TALL, 3), Pillar.Kind.Broken, 3, sized(DRIFT, 1))
 
@@ -1516,15 +1527,16 @@ internal class SunkenCity(
         /** The pillars: how wide, how tall, where across the scene, how far apart, how much sand drifts on them. */
         const val PILLAR_WIDE = 5
         const val THIN_WIDE = 4
-        const val TALL_AT = 0.1f
+        const val TALL_AT = 0.42f
+        const val SMALL_TALL_AT = 0.1f
         const val TALL = 38
         const val ARCH_SPAN = 20
         const val ARCH_THICK = 5
         const val KEEP_LEFT = 4
         const val KEEP_RIGHT = 2
-        const val TOPPLED_AT = 0.41f
+        const val TOPPLED_AT = 0.04f
         const val STUMP_TALL = 8
-        const val SMALL_ARCH_AT = 0.73f
+        const val SMALL_ARCH_AT = 0.7f
         const val SMALL_ARCH_TALL = 20
         const val SMALL_ARCH_SPAN = 13
         const val SMALL_ARCH_THICK = 3

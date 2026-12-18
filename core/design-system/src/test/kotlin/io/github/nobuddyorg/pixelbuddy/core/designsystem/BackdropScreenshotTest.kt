@@ -175,12 +175,32 @@ class BackdropScreenshotTest {
     }
 
     @Test
-    fun `lava castle's surprise, the princess waving from the tower (#332)`() {
+    fun `lava castle's surprise, the dragon on the tower breathing fire (#332)`() {
         val moment =
             momentOf<LavaCastle>(BackdropWorld.LavaCastle, NightSky, 0) { frame ->
-                frame.pictures.any { it.picture === princessLooks[2] }
+                // Its longest blast.
+                frame.pictures.any { it.picture === fireLooks[FIRE_BLAST] }
             }
-        surprise(BackdropWorld.LavaCastle, 0, moment, "Backdrop_lava_castle_princess.png")
+        surprise(BackdropWorld.LavaCastle, 0, moment, "Backdrop_lava_castle_dragon.png")
+    }
+
+    @Test
+    fun `lava castle's surprise, the tiny princess waving from the tower (#332)`() {
+        val moment =
+            momentOf<LavaCastle>(BackdropWorld.LavaCastle, NightSky, 1) { frame ->
+                // Her arm up.
+                frame.pictures.any { it.picture === princessLooks[1] }
+            }
+        surprise(BackdropWorld.LavaCastle, 1, moment, "Backdrop_lava_castle_princess.png")
+    }
+
+    @Test
+    fun `lava castle's surprise, a blob of lava at the top of its leap (#332)`() {
+        val moment =
+            momentOf<LavaCastle>(BackdropWorld.LavaCastle, NightSky, 2) { frame ->
+                frame.pictures.any { it.picture === leapLooks[LEAP_ROUND] }
+            }
+        surprise(BackdropWorld.LavaCastle, 2, moment, "Backdrop_lava_castle_leap.png")
     }
 
     @Test
@@ -212,11 +232,14 @@ class BackdropScreenshotTest {
     }
 
     @Test
-    fun `desert's surprise, the caravan of camels crossing far off (#332)`() {
+    fun `desert's surprise, the caravan of camels crossing the sand (#332)`() {
         val moment =
             momentOf<Desert>(BackdropWorld.Desert, NightSky, 1) { frame ->
-                frame.pictures.count { it.picture in camelLooks && it.x + it.picture.width <= area.width } == CAMELS
-            } + CARAVAN_ON
+                // All of them in sight, the first already on the left, under home's app names.
+                val camels = frame.pictures.filter { it.picture in camelLooks }
+                camels.count { it.x >= 0 && it.x + it.picture.width <= area.width } == CAMELS &&
+                    camels.minOf { it.x } < area.width / 3
+            }
         surprise(BackdropWorld.Desert, 1, moment, "Backdrop_desert_caravan.png")
     }
 
@@ -702,26 +725,28 @@ class BackdropScreenshotTest {
 
         /**
          * When the surprises (#332) are asked for in their pictures; where the noir city's flying car is well in sight
-         * between the towers; a few steps into the meteor's streak; the critters out on the jib; a few steps into the
-         * last critter's float.
+         * between the towers, out from behind the office; a few steps into the meteor's streak; the critters out on the
+         * jib; a few steps into the last critter's float.
          */
         const val SURPRISE_AT = 1_000L
-        const val FLYER_FROM = 80
-        const val FLYER_TO = 100
+        const val FLYER_FROM = 62
+        const val FLYER_TO = 74
         const val METEOR_ON = 6
         const val CRITTERS_OUT = 3
         const val FLOAT_ON = 16
 
         /**
          * A few steps into the sunken city's diver standing, facing us; bubbles out of the chest; the mummy's first
-         * wave; the desert's camels, all in from the right, a few steps on; the sports car well down the road; the
-         * astronaut half way round, in front of the planet.
+         * wave; the desert's camels, all four of them; the sports car well down the road; the astronaut half way
+         * round, in front of the planet; the lava castle's dragon's longest blast of fire and its blob of lava round
+         * at the top of its leap.
          */
         const val DIVER_STANDS = 8
         const val GUSHES = 3
         const val MUMMY_WAVES = 6
         const val CAMELS = 4
-        const val CARAVAN_ON = 20
+        const val FIRE_BLAST = 2
+        const val LEAP_ROUND = 3
         const val CAR_FAR = 5
         const val ASTRONAUT_AT = 160L
 

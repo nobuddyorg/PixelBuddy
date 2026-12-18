@@ -62,6 +62,79 @@ class BackdropTest {
         }
     }
 
+    /** The lightness (CIE L*, 0 to 100) of [argb], as the eye sees it: how far apart two colours look in light. */
+    private fun lightness(argb: Int): Float {
+        val y = Color(argb).luminance()
+        return if (y > LSTAR_KNEE) 116f * Math.cbrt(y.toDouble()).toFloat() - 16f else LSTAR_SLOPE * y
+    }
+
+    /**
+     * How busy [art] is at [step] behind home's app names: in the rows the names reach down to when there are
+     * many, the share of the pixels left of the names' end and of those right of it that are an edge, a pixel whose
+     * lightness differs from its right or lower neighbour's by more than [EDGE_STEP]. The world is drawn over its
+     * [sky]'s smooth gradient, so the sky's own bands are no edge but a hill's outline against it is.
+     */
+    private fun busy(
+        art: WorldArt,
+        sky: List<Color>,
+        step: Long,
+        motion: BackdropMotion,
+    ): Pair<Float, Float> {
+        val world = art.compose(art.frame(step, motion))
+        val stops = sky.map { it.toArgb() }.toIntArray()
+        val w = world.width
+        val shade =
+            FloatArray(world.pixels.size) { i ->
+                val own = world.pixels[i]
+                lightness(if (own != 0) own else Dither.interpolate(stops, (i / w).toFloat() / (world.height - 1)))
+            }
+        val split = (w * NAMES_END).toInt()
+        var left = 0
+        var right = 0
+        val rows = (world.height * NAMES_FROM).toInt() until (world.height * NAMES_TO).toInt()
+        val columns = (w * EDGE_MARGIN).toInt() until w - (w * EDGE_MARGIN).toInt()
+        rows.forEach { y ->
+            columns.forEach { x ->
+                val here = shade[y * w + x]
+                val edge =
+                    abs(here - shade[y * w + x + 1]) > EDGE_STEP || abs(here - shade[(y + 1) * w + x]) > EDGE_STEP
+                if (edge && x < split) left++
+                if (edge && x >= split) right++
+            }
+        }
+        val leftCount = rows.count() * (split - columns.first)
+        val rightCount = rows.count() * (columns.last + 1 - split)
+        return left.toFloat() / leftCount to right.toFloat() / rightCount
+    }
+
+    @Test
+    fun `each world keeps its left, behind home's icons and app names, no busier than its right`() {
+        // Home's icons and names take the left of the screen: the world's landmarks stand on the right, the left
+        // shows only quiet land, sea or sky. Over a few minutes of each world, still at dusk, calm by day and lively at
+        // night, the left must have no more edges than the right, give or take a little for worlds busy all across.
+        worlds.forEach { world ->
+            var left = 0f
+            var right = 0f
+            listOf(
+                PixelBuddyColors.Sky to BackdropMotion.Still,
+                DaySky to BackdropMotion.Calm,
+                NightSky to BackdropMotion.Lively,
+            ).forEach { (sky, motion) ->
+                val art = art(world, sky, dithering = false)
+                CALM_STEPS.forEach { step ->
+                    val (l, r) = busy(art, sky, step, motion)
+                    left += l
+                    right += r
+                }
+            }
+            val frames = CALM_STEPS.count() * 3
+            assertTrue(
+                left / frames <= right / frames * CALM_RATIO + CALM_SLACK,
+                "$world: ${left / frames} of its left an edge, ${right / frames} of its right",
+            )
+        }
+    }
+
     @Test
     fun `a world keeps to the lower part of the screen, below the clock and the favorites' first rows`() {
         worlds.forEach { world ->
@@ -217,10 +290,10 @@ class BackdropTest {
             val art = art(BackdropWorld.NoirCity, NightSky, area)
             val front = art.layers[NOIR_FRONT]
             val parapet = area.height - maxOf(3, Math.round(area.height * QUIET_PERCENT / 100f))
-            // Right of the office, whose wall stands at the left, the front layer is our parapet and nothing over it.
-            val office = (0 until area.width).first { x -> front.picture[x, parapet - 1 - front.y] == 0 }
+            // Left of the office, whose wall stands at the right, the front layer is our parapet and nothing over it.
+            val office = (area.width - 1 downTo 0).first { x -> front.picture[x, parapet - 1 - front.y] == 0 }
             // The office's cornice reaches a pixel past its wall.
-            for (x in office + 1 until area.width) {
+            for (x in 0 until office) {
                 for (y in 0 until front.picture.height) {
                     if (front.picture[x, y] != 0) assertTrue(front.y + y >= parapet, "$area: at $x, ${front.y + y}")
                 }
@@ -4587,15 +4660,22 @@ class BackdropTest {
             seen.zipWithNext().forEach { (a, b) -> if (a != null && b != null) assertTrue(abs(b.y - a.y) <= 1) }
             assertEquals(art.monkeyLooks.size, placed.map { it.picture }.toSet().size)
             assertEquals(1, placed.map { it.x }.toSet().size)
-            // It comes up hidden and ducks away hidden: its first and last rows only peek out.
-            val first = art.frame(RARE_STEPS.first { seen[it.toInt()] != null }, BackdropMotion.Lively)
-            val shown = art.compose(first)
-            val without =
-                art.compose(
-                    BackdropFrame(first.shifts, first.pictures.filter { it.picture !in art.monkeyLooks }),
-                )
-            val showing = shown.pixels.indices.count { shown.pixels[it] != without.pixels[it] }
-            assertTrue(showing in 1..MONKEY_PEEK, "$showing pixels")
+            // It comes up from behind the hill and ducks away behind it: its first rows hidden or only peeking out;
+            // all the way up, its three heads show whole.
+            val from = RARE_STEPS.first { seen[it.toInt()] != null }
+            val visit = (from until RARE_STEPS.last).takeWhile { seen[it.toInt()] != null }
+            val showing =
+                visit.map { step ->
+                    val frame = art.frame(step, BackdropMotion.Lively)
+                    val shown = art.compose(frame)
+                    val without =
+                        art.compose(
+                            BackdropFrame(frame.shifts, frame.pictures.filter { it.picture !in art.monkeyLooks }),
+                        )
+                    shown.pixels.indices.count { shown.pixels[it] != without.pixels[it] }
+                }
+            assertTrue(showing.first() <= MONKEY_PEEK, "${showing.first()} pixels")
+            assertTrue(showing.max() >= MONKEY_HEADS * MONKEY_FACE, "${showing.max()} pixels")
         }
         // Not on small screens, where the hill has no bushes.
         val small = art(BackdropWorld.PirateIsland, NightSky, BackdropArea(48, 104)) as PirateIsland
@@ -4606,9 +4686,13 @@ class BackdropTest {
     fun `the three-headed monkey has three heads, each looking its own way`() {
         val art = pirate(DaySky)
         art.monkeyLooks.forEach { look ->
-            // Its heads are three columns of fur apart in its top rows, and their eyes are not all alike.
-            val tops = (0 until look.width).filter { look[it, 1] != 0 }
-            assertEquals(MONKEY_HEADS * 3, tops.size, "$tops")
+            // Its heads stand apart, its outline between them, and their eyes are not all alike.
+            val outline = look[0, 2]
+            val fur = (0 until look.width).map { look[it, 2] != 0 && look[it, 2] != outline }
+            val heads = fur.indices.count { fur[it] && (it == 0 || !fur[it - 1]) }
+            assertEquals(MONKEY_HEADS, heads, "$fur")
+            // Big enough to see at a glance: each head five pixels wide.
+            assertTrue(fur.count { it } >= MONKEY_HEADS * 5)
         }
         assertTrue(art.monkeyLooks.zipWithNext().all { (a, b) -> !a.pixels.contentEquals(b.pixels) })
     }
@@ -4762,9 +4846,9 @@ class BackdropTest {
             assertTrue(palaceTop < art.wallTop - (art.quiet - art.top) / 4, "$sky: $palaceTop and ${art.wallTop}")
             assertTrue(art.wallTop < first(art.city) && first(art.city) < art.parapet, "$sky")
             assertTrue(art.top < art.wallTop && art.parapet < art.floor && art.floor < art.quiet, "$sky")
-            // The palace stands in the middle, right of the palm; the far dunes and wall reach right across.
+            // The palace stands in the middle, left of the palm; the far dunes and wall reach right across.
             assertTrue(art.palaceX in phone.width / 3..phone.width * 3 / 4, "${art.palaceX}")
-            assertTrue(art.crownAt.first < phone.width / 4)
+            assertTrue(art.crownAt.first > phone.width * 3 / 4)
             assertTrue((0 until phone.width).all { x -> art.farLand[x, art.wallTop] != 0 }, "$sky")
             // The terrace's parapet runs right across, its coping lit: lighter than its face.
             val near = art.nearLand
@@ -5129,19 +5213,22 @@ class BackdropTest {
             seen.indices.filter { seen[it] != null }.forEach { step ->
                 assertTrue(art.placed(art.frame(step.toLong(), BackdropMotion.Lively), art.puffLooks) == null, "$sky")
             }
-            // A figure of light and smoke, never a blue-skinned one: its light warm, red over blue.
-            val light =
-                art.genieLooks
-                    .last()
-                    .pixels
-                    .filter { it != 0 && red(it) > blue(it) }
-            assertTrue(
-                light.size > art.genieLooks
-                    .last()
-                    .pixels
-                    .count { it != 0 } / 3,
-                "$sky",
-            )
+            // Easy to see: mostly a bright blue, blue well over red, and rimmed all round in a dark edge, so it stands
+            // out from the warm city and the night sky alike (but where its tail meets the spout, at its foot).
+            art.genieLooks.forEach { look ->
+                val shown = look.pixels.filter { it != 0 }
+                assertTrue(shown.count { blue(it) > red(it) + GENIE_BLUER } > shown.size / 2, "$sky")
+                for (y in 0 until look.height) {
+                    for (x in 0 until look.width) {
+                        val edge =
+                            OUTLINE_AROUND.any { (dx, dy) ->
+                                x + dx in 0 until look.width && y + dy in 0 until look.height &&
+                                    look[x + dx, y + dy] == 0
+                            }
+                        if (look[x, y] != 0 && edge) assertTrue(lightness(look[x, y]) < GENIE_RIM, "$sky: $x, $y")
+                    }
+                }
+            }
         }
         assertTrue(arabian(area = BackdropArea(16, 35)).genieLooks.isEmpty())
     }
@@ -5802,14 +5889,32 @@ class BackdropTest {
         /** The bottom part of the screen kept quiet, for the app list. */
         const val QUIET_PERCENT = 12
 
+        /**
+         * Home's names: the rows they reach down to with many favorites, from the world's top, and where they end
+         * across; the margins left out at either edge. A step in lightness that is an edge, and CIE L*'s knee and slope
+         * below it. How many edges a world's left may have for each of its right's, give or take a little (a share of
+         * the pixels) for worlds busy all across; the steps it is looked at.
+         */
+        const val NAMES_FROM = 0.5f
+        const val NAMES_TO = 0.78f
+        const val NAMES_END = 0.55f
+        const val EDGE_MARGIN = 0.03f
+        const val EDGE_STEP = 6f
+        const val LSTAR_KNEE = 0.008856f
+        const val LSTAR_SLOPE = 903.3f
+        const val CALM_RATIO = 1f
+        const val CALM_SLACK = 0.02f
+        val CALM_STEPS = 0L until 3_000L step 100
+
         /** An hour of a world, at eight steps a second: the rarest things come a few times in it, briefly. */
         val RARE_STEPS = 0L until 28_800L
         val RARE_VISITS = 6..20
         const val RARE_SHARE = 20
 
-        /** The three-headed monkey shows no more pixels than this as it first comes up; its three heads. */
+        /** The three-headed monkey shows no more pixels than this as it first comes up; its three heads, each so big. */
         const val MONKEY_PEEK = 12
         const val MONKEY_HEADS = 3
+        const val MONKEY_FACE = 25
 
         /** The sword's colours that show over its stone in the still picture, and how much bluer than grey it may be. */
         const val SWORD_COLORS = 4
@@ -6034,7 +6139,12 @@ class BackdropTest {
         const val GENIE_STEPS = 12_000L
         const val GENIE_RARE = 20
         const val GENIE_LEAST = 24
-        const val GENIE_MOST = 80
+        const val GENIE_MOST = 100
+
+        /** How much bluer than red most of arabian nights' genie is; how dark (L*) its rim is at most. */
+        const val GENIE_BLUER = 24
+        const val GENIE_RIM = 12f
+        val OUTLINE_AROUND = listOf(1 to 0, 0 to 1, -1 to 0, 0 to -1)
         const val GLINT_REACH = 3
         const val GENIE_HOVERS = 3
         const val STARS_THINNER = 2

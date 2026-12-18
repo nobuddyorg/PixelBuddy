@@ -24,8 +24,9 @@ import kotlin.math.sqrt
  * - Still: one picture.
  * - Calm: the lava's glow pulses slowly; embers rise from the lake on the heat, sway and fade.
  * - Lively: more embers; now and then a dragon crosses far off, a small silhouette flapping its wings, behind the
- *   near peaks and the castle. The peaks stand still. Rarely, on a big screen, a surprise (#332): the tower's window
- *   opens and a princess waves from it.
+ *   near peaks and the castle. The peaks stand still. Rarely, on a big screen, a surprise (#332): a dragon flies in
+ *   from the right, lands on the tower, breathes a short burst of fire and flies off; or the castle's tiny princess
+ *   comes up onto the tower and waves; or a blob of lava leaps out of the lake in an arc and splashes back.
  *
  * Every picture is drawn once at construction; a frame only places them. Our own drawing: no game's castle, dragon,
  * characters or art.
@@ -716,45 +717,246 @@ internal class LavaCastle(
             if (lively && !tiny) dragon(step)
             add(PlacedPicture(lavaLooks[if (calm) pulse(step) else LAVA_LOOKS / 2], 0, lakeTop, NEAR_LAYER))
             if (calm && !tiny) embers(step, if (lively) LIVELY_EMBERS else CALM_EMBERS)
-            princess(surpriseAt(step, surprise, lively, SURPRISE_PERIOD, SURPRISE_SEED).age(PRINCESS, step))
+            val playing = surpriseAt(step, surprise, lively, SURPRISE_PERIOD, SURPRISE_SEED)
+            landing(playing.age(LANDING, step))
+            princess(playing.age(PRINCESS, step))
+            leaping(playing.age(LEAP, step))
         }
 
-    // ---- The surprise (#332) ----
-
-    /** Its surprise, only where the castle is big enough for its tower's window: the princess waving. */
-    override val surprises: Int get() = if (big) 1 else 0
-
-    override fun surpriseSteps(index: Int): Int = PRINCESS_STEPS
+    // ---- The surprises (#332) ----
 
     /**
-     * The tower's window opened, and a princess of our own in it: a little gold crown, long auburn hair, a pink dress, waving
-     * with her arm down and up. The window's inside is lit at dusk and at night, dark by day.
+     * Its surprises, only where the castle is big enough for its tower: a dragon landing on the tower, the princess
+     * waving from it, and a blob of lava leaping out of the lake, where there is lava in sight right of the names.
+     */
+    override val surprises: Int get() =
+        if (!big) {
+            0
+        } else if (leap == null) {
+            LEAP
+        } else {
+            LEAP + 1
+        }
+
+    override fun surpriseSteps(index: Int): Int =
+        when (index) {
+            LANDING -> landingSteps
+            PRINCESS -> PRINCESS_STEPS.toInt()
+            else -> LEAP_STEPS
+        }
+
+    /** How a figure is lit: by day as the world's light makes it, at dusk and at night by the lava's glow. */
+    private fun glowLit(argb: Long): Int = if (tones.night) glowing(argb) else scenery(argb)
+
+    /** The dark edge round the dragon and the princess, so they read against any sky. */
+    private val figureEdge = scenery(FIGURE_EDGE)
+
+    /**
+     * The dragon that lands on the tower, our own: a dark beast with a horned head, a long tail, leathery wings lit
+     * red underneath by the lava, a pale belly and a glowing eye, all of it edged dark. Flying to the right, its wings
+     * up, level and down; perched with its wings folded; then all of it the same facing left.
+     */
+    val landingLooks: List<Picture> =
+        run {
+            val colors =
+                mapOf(
+                    'D' to scenery(LANDING_BODY),
+                    'w' to glowLit(LANDING_WING),
+                    'b' to glowLit(LANDING_BELLY),
+                    'h' to scenery(LANDING_HORN),
+                    'e' to glowing(LANDING_EYE),
+                )
+            val flying = LANDING_FLYING.map { picture(colors, *it.toTypedArray()).outlined(figureEdge) }
+            // Perched, its feet on the stone: no edge under them.
+            val perched =
+                picture(colors, *LANDING_PERCHED.toTypedArray()).outlined(figureEdge).let { it.rows(0, it.height - 1) }
+            val right = flying + perched
+            right + right.map { it.mirrored() }
+        }
+
+    /** The fire it breathes, to the right: a puff, a tongue, a long blast, and its last flickers. */
+    val fireLooks: List<Picture> =
+        run {
+            val colors = mapOf('y' to molten[3], 'o' to molten[2], 'r' to molten[1])
+            FIRE.map { picture(colors, *it.toTypedArray()) }
+        }
+
+    /** Where the dragon perches, feet on the tower's battlements: its left column facing right and left; its top. */
+    private val perchedRight = landingLooks[LANDING_FLYING.size]
+    private val perchRightX = castleX + TOWER_MIDDLE - PERCH_FEET
+    private val perchLeftX = castleX + TOWER_MIDDLE - (perchedRight.width - 1 - PERCH_FEET)
+    private val perchY = castleY + TOWER_TOP - perchedRight.height + 1
+
+    /** Where it flies in from: off the right edge, a little over the tower; how long the way in and out takes. */
+    private val flyFrom = width
+    private val flyHigh = max(top, perchY - LANDING_DIVE)
+    private val flyInSteps = max(1, (flyFrom - perchLeftX) * LANDING_SLOW)
+    private val flyOutSteps = max(1, (width - perchRightX) * LANDING_SLOW)
+    private val perchSteps = LANDING_REST + LANDING_TURN + FIRE_ORDER.size * FIRE_STEPS + LANDING_REST
+    private val landingSteps = flyInSteps + perchSteps + flyOutSteps
+
+    /**
+     * The dragon's moment [t] steps in, if it is on: it flies in from the right, flapping, and glides down onto the
+     * tower; perched, it looks over the castle, turns round, breathes a short burst of fire out to the right, and
+     * flies off up to the right, flapping. Never up into the upper half.
+     */
+    private fun MutableList<PlacedPicture>.landing(t: Long) {
+        if (!big || t !in 0 until landingSteps) return
+        val flap = LANDING_BEATS[((t / LANDING_FLAP) % LANDING_BEATS.size).toInt()]
+        val left = LANDING_FLYING.size + 1
+        val at = t.toInt()
+        when {
+            at < flyInSteps -> {
+                // Gliding in: level at first, dropping onto the tower at the end.
+                val u = at.toFloat() / flyInSteps
+                val look = landingLooks[left + flap]
+                val x = flyFrom + ((perchLeftX - flyFrom) * u).roundToInt()
+                val y = flyHigh + ((perchY - flyHigh) * u * u).roundToInt() - (look.height - perchedRight.height)
+                add(PlacedPicture(look, x, max(top, y), CRAG_LAYER))
+            }
+
+            at < flyInSteps + perchSteps -> {
+                val sat = at - flyInSteps
+                val turned = sat >= LANDING_REST
+                if (turned) {
+                    add(PlacedPicture(perchedRight, perchRightX, perchY, CRAG_LAYER))
+                } else {
+                    add(PlacedPicture(landingLooks[left + LANDING_FLYING.size], perchLeftX, perchY, CRAG_LAYER))
+                }
+                val fire = (sat - LANDING_REST - LANDING_TURN) / FIRE_STEPS
+                if (fire in FIRE_ORDER.indices) {
+                    val look = fireLooks[FIRE_ORDER[fire]]
+                    val y = perchY + SNOUT_ROW - look.height / 2
+                    add(PlacedPicture(look, perchRightX + perchedRight.width - 1, y, CRAG_LAYER))
+                }
+            }
+
+            else -> {
+                // Off up to the right, flapping.
+                val out = (at - flyInSteps - perchSteps) / LANDING_SLOW
+                val look = landingLooks[flap]
+                val y = perchY - (look.height - perchedRight.height) - out / LANDING_CLIMB
+                add(PlacedPicture(look, perchRightX + out, max(top, y), CRAG_LAYER))
+            }
+        }
+    }
+
+    /**
+     * The princess of the castle, our own and as small as its tower makes her: a gold crown, a face, a pink dress,
+     * edged dark so she reads against any sky; her arm down, waving it up and out; then her top rows only.
      */
     val princessLooks: List<Picture> =
         run {
             val colors =
                 mapOf(
-                    'o' to stoneShade,
-                    'L' to window,
-                    'y' to scenery(0xFFFFC830),
-                    'h' to scenery(0xFF7A3A1E),
-                    'f' to scenery(0xFFF0C09C),
-                    'a' to scenery(0xFFF0C09C),
-                    'd' to scenery(0xFFE0609C),
+                    'y' to glowLit(0xFFFFC830),
+                    'f' to glowLit(0xFFF4C8A4),
+                    'a' to glowLit(0xFFF4C8A4),
+                    'd' to glowLit(0xFFF070B0),
                 )
-            listOf(WINDOW_OPEN, PRINCESS_DOWN, PRINCESS_UP).map { picture(colors, *it.toTypedArray()) }
+            // On the battlements: no edge under her. Then her top rows, as she comes up.
+            val figures =
+                listOf(PRINCESS_DOWN, PRINCESS_UP, PRINCESS_OUT).map { rows ->
+                    picture(colors, *rows.toTypedArray()).outlined(figureEdge).let { it.rows(0, it.height - 1) }
+                }
+            figures + (1 until figures[0].height).map { figures[0].rows(0, it) }
         }
 
-    /** The princess's moment [t] steps in, if it is on: the window opens, she looks out, waves, and it shuts again. */
+    /** Where the princess stands: on the tower's battlements, over its middle. */
+    private val princessX = castleX + TOWER_MIDDLE - PRINCESS_MIDDLE
+    private val princessFeet = castleY + TOWER_TOP
+
+    /**
+     * The princess's moment [t] steps in, if it is on: she comes up onto the tower's battlements a row at a time,
+     * waves for a while, and goes down again. Never up into the upper half.
+     */
     private fun MutableList<PlacedPicture>.princess(t: Long) {
         if (!big || t !in 0 until PRINCESS_STEPS) return
+        val from = min(t, PRINCESS_STEPS - 1 - t)
+        val down = princessLooks[0]
+        val shown = min(down.height.toLong(), 1 + from / PRINCESS_RISE).toInt()
         val look =
             when {
-                t < OPENING || t >= PRINCESS_STEPS - OPENING -> 0
-                t < OPENING * 2 || t >= PRINCESS_STEPS - OPENING * 2 -> 1
-                else -> if ((t / WAVE_STEPS) % 2 == 0L) 2 else 1
+                shown < down.height -> {
+                    princessLooks[PRINCESS_FIGURES + shown - 1]
+                }
+
+                from >= down.height * PRINCESS_RISE + PRINCESS_PAUSE -> {
+                    princessLooks[1 + ((t / WAVE_STEPS) % 2).toInt()]
+                }
+
+                else -> {
+                    down
+                }
             }
-        add(PlacedPicture(princessLooks[look], castleX + TOWER_WINDOW_X, castleY + TOWER_WINDOW_Y, CRAG_LAYER))
+        val y = princessFeet - look.height + 1
+        if (y > height / 2) add(PlacedPicture(look, princessX, y, CRAG_LAYER))
+    }
+
+    /**
+     * The leaping lava, a molten blob of it lit hottest on its upper left: the lake swelling, rising stretched, round
+     * at the top of its arc, falling stretched, its splash, and the ring it leaves widening on the lake.
+     */
+    val leapLooks: List<Picture> =
+        run {
+            val colors = mapOf('a' to molten[3], 'b' to molten[2], 'c' to molten[1], 'd' to molten[0])
+            LEAP_LOOKS.map { picture(colors, *it.toTypedArray()) }
+        }
+
+    /**
+     * Where the blob leaps: from lava in sight in front of the crag, right of the names, to lava a few columns further
+     * right on the same row; the row of the lake it leaps from. None where the lake shows no such stretch.
+     */
+    private val leap: Pair<Int, Int>? =
+        run {
+            val from = across(LEAP_FROM)
+            // A stretch of lava a little wider than the splash at both ends.
+            val wide = { lava: Set<Int>, x: Int -> (x - LEAP_EDGE..x + LEAP_EDGE).all { it in lava } }
+            vents
+                .groupBy({ it.second }, { it.first })
+                .flatMap { (y, xs) ->
+                    val lava = xs.toSet()
+                    xs
+                        .filter { it >= width * LEAP_RIGHT_OF && wide(lava, it) && wide(lava, it + LEAP_REACH) }
+                        .map { it to y }
+                }.minByOrNull { (x, y) -> abs(x - from) * height + y }
+        }
+
+    /** The blob's moment [t] steps in, if it is on: the lake swells, it leaps in an arc, splashes back and rings. */
+    private fun MutableList<PlacedPicture>.leaping(t: Long) {
+        val (x0, lakeRow) = leap ?: return
+        if (!big || t !in 0 until LEAP_STEPS) return
+        val at = t.toInt()
+        val flying = at - LEAP_SWELL * 2
+        val landed = flying - LEAP_FLIGHT
+        val (look, x, foot) =
+            when {
+                flying < 0 -> {
+                    Triple(leapLooks[at / LEAP_SWELL], x0, lakeRow)
+                }
+
+                landed < 0 -> {
+                    val u = flying.toFloat() / (LEAP_FLIGHT - 1)
+                    val look =
+                        leapLooks[
+                            if (u < LEAP_TURN) {
+                                2
+                            } else if (u > 1 - LEAP_TURN) {
+                                4
+                            } else {
+                                3
+                            },
+                        ]
+                    val y = lakeRow - (LEAP_HIGH * 4 * u * (1 - u)).roundToInt()
+                    Triple(look, x0 + (LEAP_REACH * u).roundToInt(), y)
+                }
+
+                else -> {
+                    val look = leapLooks[min(leapLooks.size - 1, LEAP_SPLASH + landed / LEAP_RING)]
+                    Triple(look, x0 + LEAP_REACH, lakeRow)
+                }
+            }
+        add(PlacedPicture(look, x - look.width / 2, foot - look.height + 1, CRAG_LAYER))
     }
 
     /** The lava's look at [step]: it warms and cools slowly, a look at a time. */
@@ -877,7 +1079,7 @@ internal class LavaCastle(
         const val FOOT_RAGGED = 3
 
         /** The castle: across the scene, how far down its foot stands, and its stone's courses. */
-        const val CASTLE_AT = 0.42f
+        const val CASTLE_AT = 0.6f
         const val PLATEAU_SHARE = 0.47f
         const val COURSE = 3
         const val BLOCK_WIDE = 4
@@ -1037,23 +1239,154 @@ internal class LavaCastle(
             )
 
         /**
-         * The surprise (#332): its index, how often it comes while lively (a few times an hour) and when in that time,
-         * how long it lasts, the steps the window takes to open and the princess to look out, a wave's steps, and where
-         * the window lies in the big castle.
+         * The surprises (#332): their indices, how often one comes while lively (a few times an hour) and when in that
+         * time.
          */
-        const val PRINCESS = 0
-        const val SURPRISE_PERIOD = 4_800L
-        const val SURPRISE_SEED = 48L
-        const val PRINCESS_STEPS = 64
-        const val OPENING = 8
-        const val WAVE_STEPS = 4L
-        const val TOWER_WINDOW_X = 22
-        const val TOWER_WINDOW_Y = 4
+        const val LANDING = 0
+        const val PRINCESS = 1
+        const val LEAP = 2
+        const val SURPRISE_PERIOD = 3_600L
+        const val SURPRISE_SEED = 52L
 
-        /** The tower's top with its window opened: empty, the princess with her arm down, waving it up. */
-        val WINDOW_OPEN = listOf("..o...", ".oLo..", ".LLL..", ".LLL..", ".LLL..", ".LLL..", ".oLLo.")
-        val PRINCESS_DOWN = listOf("..o...", ".oLo..", ".LyL..", ".hfh..", ".hfha.", ".dddd.", ".oLLo.")
-        val PRINCESS_UP = listOf("..o..a", ".oLo.a", ".LyLa.", ".hfha.", ".hfh..", ".ddd..", ".oLLo.")
+        /** The tower in the big castle: the row of its battlements, its middle column. */
+        const val TOWER_TOP = 4
+        const val TOWER_MIDDLE = 24
+
+        /** The dark edge round the dragon and the princess. */
+        const val FIGURE_EDGE = 0xFF120A0EL
+
+        /** The landing dragon: its body, its wings, its belly, its horns, its eye. */
+        const val LANDING_BODY = 0xFF30242AL
+        const val LANDING_WING = 0xFF7A2E26L
+        const val LANDING_BELLY = 0xFF9A6A48L
+        const val LANDING_HORN = 0xFFC8B898L
+        const val LANDING_EYE = 0xFFFFD040L
+
+        /**
+         * The landing dragon: the steps a column of its flight takes; how far over the tower it flies in; how long it
+         * sits before and after turning round; the steps a wing beat's look takes, its beat; how many columns it
+         * flies off for a row it climbs; the column of its feet and the row of its snout, perched facing right.
+         */
+        const val LANDING_SLOW = 1
+        const val LANDING_DIVE = 12
+        const val LANDING_REST = 8
+        const val LANDING_TURN = 4
+        const val LANDING_FLAP = 2L
+        val LANDING_BEATS = listOf(0, 1, 2, 1)
+        const val LANDING_CLIMB = 2
+        const val PERCH_FEET = 7
+        const val SNOUT_ROW = 3
+
+        /** The landing dragon facing right: flying with its wings up, level and down. */
+        val LANDING_FLYING =
+            listOf(
+                listOf(
+                    "....w..........",
+                    "....ww.........",
+                    ".....ww....h.h.",
+                    ".....www...DDD.",
+                    "......www.DDeDD",
+                    "DD....DDDDDD...",
+                    ".DDDDDDDDbb....",
+                    "......D..D.....",
+                    "...............",
+                ),
+                listOf(
+                    "...............",
+                    "...............",
+                    "...........h.h.",
+                    "...........DDD.",
+                    "..wwwwwww.DDeDD",
+                    "DD...wwwDDDD...",
+                    ".DDDDDDDDbb....",
+                    "......D..D.....",
+                    "...............",
+                ),
+                listOf(
+                    "...............",
+                    "...............",
+                    "...........h.h.",
+                    "...........DDD.",
+                    "..........DDeDD",
+                    "DD....DDDDDD...",
+                    ".DDDDwwDDbb....",
+                    "....wwww.D.....",
+                    "...www.........",
+                ),
+            )
+
+        /** The landing dragon facing right, perched: its wing folded up, its tail hanging down behind it. */
+        val LANDING_PERCHED =
+            listOf(
+                ".w.......h.h.",
+                ".ww......DDD.",
+                ".www....DDeDD",
+                "..www..DDD...",
+                "..wwwwDDD....",
+                "...wDDDDbb...",
+                "..DDDDDDbb...",
+                ".DD.DDDDDb...",
+                "DD..DD..DD...",
+                "D...D...D....",
+            )
+
+        /** Its fire: a puff, a tongue, a blast, the last flickers; the order they come in and the steps each takes. */
+        val FIRE =
+            listOf(
+                listOf("o.", "yo", "o."),
+                listOf("..o..", "yyoor", "..o.."),
+                listOf("....o.r..", "..ooyoor.", "yyyyyyoor", "..ooyoor.", "....o.r.."),
+                listOf("......r..", "....r.o.r", "..r.oo.r.", "....r.o.r", "......r.."),
+            )
+        val FIRE_ORDER = listOf(0, 1, 2, 1, 2, 2, 3)
+        const val FIRE_STEPS = 2
+
+        /**
+         * The princess: how long she is out, the steps a row of her takes to come up, how long she waits before
+         * waving, a wave's steps; her looks standing (her arm down, up, out) before her rows; her middle column.
+         */
+        const val PRINCESS_STEPS = 72L
+        const val PRINCESS_RISE = 3L
+        const val PRINCESS_PAUSE = 6L
+        const val WAVE_STEPS = 3L
+        const val PRINCESS_FIGURES = 3
+        const val PRINCESS_MIDDLE = 2
+
+        /** The princess: her crown, her face, her dress; her arm down, waving up, waving out. */
+        val PRINCESS_DOWN = listOf(".y..", ".f..", "ddd.", "ddd.")
+        val PRINCESS_UP = listOf(".y.a", ".f.a", "ddd.", "ddd.")
+        val PRINCESS_OUT = listOf(".y..", ".f..", "ddda", "ddd.")
+
+        /**
+         * The leaping lava: where across the scene it would rather leap, and right of which part of the width; how
+         * many columns it leaps and how much lava it needs round where it leaves and lands; the steps each swell of
+         * the lake takes, its flight's steps, the share of it rising and falling stretched, how high it leaps; its
+         * splash's look, the steps each look of the splash and the ring takes; how long it all takes.
+         */
+        const val LEAP_FROM = 0.7f
+        const val LEAP_RIGHT_OF = 0.45f
+        const val LEAP_REACH = 10
+        const val LEAP_EDGE = 4
+        const val LEAP_SWELL = 4
+        const val LEAP_FLIGHT = 22
+        const val LEAP_TURN = 0.3f
+        const val LEAP_HIGH = 14
+        const val LEAP_SPLASH = 5
+        const val LEAP_RING = 3
+        const val LEAP_STEPS = LEAP_SWELL * 2 + LEAP_FLIGHT + LEAP_RING * 3
+
+        /** The leaping lava: the lake swelling, the blob rising, round, falling, its splash, its ring widening. */
+        val LEAP_LOOKS =
+            listOf(
+                listOf("cbabc"),
+                listOf(".bab.", "cbaac"),
+                listOf(".aa.", "aaab", "aabc", "abbc", ".bc."),
+                listOf(".aab.", "aaabc", "aabbc", ".bcc."),
+                listOf("..d.", ".bc.", "aabc", "abbc", ".bc."),
+                listOf("b.....b", ".c.a.c.", "..bab.."),
+                listOf("c.ddd.c"),
+                listOf("d.......d"),
+            )
 
         /** The layers the moving pictures lie over: the far peaks, the near peaks and the crag. */
         const val FAR_LAYER = 0

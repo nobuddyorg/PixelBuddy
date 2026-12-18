@@ -16,9 +16,10 @@ import kotlin.math.sqrt
 /**
  * Arabian nights (#328), as the old tales of the Thousand and One Nights have it: seen from a rooftop terrace, a
  * walled city of sand-coloured houses with flat roofs, arched windows and carved wooden oriels, a palace with onion
- * domes and two slim minarets over it, and dunes beyond the city wall. On the terrace a palm, a market stall under a
- * striped awning, a string of lanterns, a brazier and, on the parapet, the oil lamp of the tale: brass, with a long
- * spout and a curled handle. The light comes from the left; at dusk and at night the windows, the lanterns and the
+ * domes and two slim minarets over it, and dunes beyond the city wall. On the terrace, all on its right half so the
+ * left behind home's app names stays quiet: a palm, a market stall under a striped awning, a string of lanterns from
+ * the palm to a pole, a brazier and, on the parapet, the oil lamp of the tale: brass, with a long spout and a curled
+ * handle. The light comes from the left; at dusk and at night the windows, the lanterns and the
  * lamp's wick are lit, stars come out low over the land, and at dusk a crescent moon stands over the city (by night
  * the moving sky shows the real moon). Its shades lie close together, closest by night, so it stays quiet behind
  * the list. Our own drawing from the public-domain tales: no film's or game's characters, genie, palace or skyline.
@@ -28,8 +29,9 @@ import kotlin.math.sqrt
  *   flicker and the stars twinkle.
  * - Lively: now and then a flying carpet glides across the sky, a puff of smoke rises from the oil lamp, and birds
  *   (by night bats) cross. Rarely the lamp glints, and smoke billows from its spout and swirls up into its genie, a
- *   figure of golden light over a tail of violet smoke, turbaned, a sash at the waist, its arms open and palms up;
- *   it hovers a few seconds, bobbing, in front of the lanterns, then is smoke again, drawn back into the spout. The
+ *   figure of bright sky-blue magic over a tail of the same smoke, rimmed in deep navy, a violet turban and a sash
+ *   at the waist, its arms open and palms up; it hovers some seconds, bobbing, in front of the lanterns, then is
+ *   smoke again, drawn back into the spout. The
  *   land stands still.
  *
  * Every picture is drawn once at construction; a frame only places them.
@@ -922,9 +924,9 @@ internal class ArabianNights(
     private val awningTop = down(AWNING_AT)
     private val awningFront = awningTop + sized(AWNING_DEEP, 2)
 
-    /** The lantern string: its two ends and how far it sags. */
-    private val stringFrom: Pair<Int, Int> = (palmX + sized(PALM_LEAN) / 2 + 1) to down(STRING_AT)
-    private val stringTo: Pair<Int, Int> = (awningX + 1) to awningFront
+    /** The lantern string: its two ends, from the pole on the left to the palm, and how far it sags. */
+    private val stringFrom: Pair<Int, Int> = across(POLE_X) to down(STRING_AT) + sized(POLE_DOWN)
+    private val stringTo: Pair<Int, Int> = (palmX + sized(PALM_LEAN) / 2 + 1) to down(STRING_AT)
     private val sag = sized(STRING_SAG)
 
     private fun stringY(x: Int): Int {
@@ -1117,8 +1119,14 @@ internal class ArabianNights(
             out[awningX + 2, y] = wood.ink
             if (awningEnd < width) out[awningEnd - 1, y] = wood.ink
         }
-        // The rope from the palm to the awning's pole.
-        if (!small) for (x in stringFrom.first..stringTo.first) out[x, stringY(x)] = rope
+        // The pole the string is tied to, and the rope from it to the palm.
+        if (!small) {
+            for (y in stringFrom.second - 1..floor) {
+                out[stringFrom.first, y] = wood.plain
+                out[stringFrom.first + 1, y] = wood.ink
+            }
+            for (x in stringFrom.first..stringTo.first) out[x, stringY(x)] = rope
+        }
         if (!small) out.draw(brazier, brazierAt.first - brazier.width / 2, brazierAt.second - brazier.height + 1)
         out.draw(oilLamp, oilLampAt.first, oilLampAt.second)
     }
@@ -1283,31 +1291,37 @@ internal class ArabianNights(
         }
 
     /**
-     * The genie of the lamp, of warm golden light and violet smoke, never a creature of skin: smoke pouring from the
-     * spout, the figure forming out of it, the figure with its turban, open arms and sash over a swirling tail, and
-     * forming back into smoke. Where the palette dithers its smoke is thin enough to see through in places.
+     * The genie of the lamp, a figure of bright sky-blue magic, smoke below and a body above: smoke pouring from the
+     * spout, the figure forming out of it, the figure with its violet turban, open arms and sash over a swirling
+     * tail, and forming back into smoke. A light of its own, by day and by night, as bright as text allows, so blue
+     * against the warm city that it stands out, and rimmed in deep navy all round, tail and all, so it reads over
+     * the night sky and the palace walls alike.
      */
     val genieLooks: List<Picture> =
         if (tiny || small) {
             emptyList()
         } else {
-            // At dusk and at night it glows: as bright as text allows, its shades darker steps of that.
+            // As bright as text allows, its shades darker steps of that.
             val glows = { argb: Long ->
-                val c = Color(tones.lamp(argb, argb))
+                val c = SkySprites.textSafe(Color(argb))
                 val (lit, plain, shade, dark, ink) =
                     GLOW_STEPS.map { v -> Color(c.red * v, c.green * v, c.blue * v).toArgb() }
                 Tones(lit, plain, shade, dark, ink)
             }
-            val light = if (tones.night) glows(GENIE_LIGHT) else tones(GENIE_LIGHT, 0f)
-            val smoke = if (tones.night) glows(GENIE_SMOKE) else tones(GENIE_SMOKE, 0f)
+            val gleam = glows(GENIE_GLEAM)
+            val light = glows(GENIE_LIGHT)
+            val deep = glows(GENIE_DEEP)
+            val cloth = glows(GENIE_CLOTH)
+            // Its smoke: the same blue, lit on the left, shaded on the right.
+            val smoke = Tones(gleam.lit, light.plain, deep.lit, deep.plain, GENIE_RIM.toInt())
             val colors =
                 mapOf(
-                    'L' to light.lit,
-                    'P' to light.plain,
-                    'S' to light.shade,
-                    'v' to smoke.lit,
-                    'w' to smoke.plain,
-                    'x' to smoke.shade,
+                    'L' to gleam.lit,
+                    'P' to light.lit,
+                    'S' to deep.lit,
+                    'v' to cloth.lit,
+                    'w' to cloth.plain,
+                    'x' to cloth.shade,
                     'k' to smoke.ink,
                     'j' to if (tones.night) lamp else tone(TILE),
                 )
@@ -1338,8 +1352,6 @@ internal class ArabianNights(
             for (x in (cx - half - 1).toInt()..(cx + half + 1).toInt()) {
                 val d = x - cx
                 if (abs(d) > half) continue
-                // Thin at its edges: where the palette dithers the smoke has holes there to see through.
-                if (tones.dithering && abs(d) > half - 1 && dither(x, y, GENIE_HOLES)) continue
                 out[x, y] =
                     if (d < -half / 2) {
                         smoke.lit
@@ -1364,7 +1376,6 @@ internal class ArabianNights(
                     for (dx in -3..3) {
                         val d = dx * dx + dy * dy
                         if (d > r * r + 0.5f || out[bx + dx, by + dy] != 0) continue
-                        if (tones.dithering && d > (r - 1) * (r - 1) && dither(dx, dy, GENIE_HOLES)) continue
                         out[bx + dx, by + dy] =
                             when {
                                 dx + dy < -r / 2 -> smoke.lit
@@ -1376,8 +1387,25 @@ internal class ArabianNights(
             }
         }
         // The figure, forming from below: smoke first, then light.
-        if (formed <= 0f) return@also
-        val figure = ArrayList<Pair<Int, Int>>()
+        if (formed > 0f) genieFigure(out, colors, smoke, formed)
+        // A dark rim round all of it, smoke and figure, so it stands out from the sky and the houses behind it.
+        val drawn =
+            (0 until GENIE_TALL).flatMap { y -> (0 until GENIE_WIDE).map { x -> x to y } }.filter { (x, y) ->
+                out[x, y] != 0
+            }
+        drawn.forEach { (x, y) ->
+            for ((dx, dy) in OUTLINE) if (out[x + dx, y + dy] == 0) out[x + dx, y + dy] = smoke.ink
+        }
+    }
+
+    /** The genie's figure into [out], as much of it as has [formed], the rest of the way still [smoke]. */
+    private fun genieFigure(
+        out: Picture,
+        colors: Map<Char, Int>,
+        smoke: Tones,
+        formed: Float,
+    ) {
+        val body = GENIE.size
         GENIE.forEachIndexed { y, row ->
             row.forEachIndexed { x, c ->
                 if (c == '.') return@forEachIndexed
@@ -1385,20 +1413,10 @@ internal class ArabianNights(
                 val order = (body - y).toFloat() / body * GENIE_SWEEP + scatter
                 val color = colors.getValue(c)
                 when {
-                    order <= formed - GENIE_EDGE -> {
-                        out[x, y] = color
-                        figure += x to y
-                    }
-
-                    order <= formed + GENIE_EDGE -> {
-                        out[x, y] = if (c == 'v' || c == 'x') color else smoke.plain
-                    }
+                    order <= formed - GENIE_EDGE -> out[x, y] = color
+                    order <= formed + GENIE_EDGE -> out[x, y] = if (c == 'v' || c == 'x') color else smoke.plain
                 }
             }
-        }
-        // A dark edge round what has formed, so it stands out from the houses behind it.
-        figure.forEach { (x, y) ->
-            for ((dx, dy) in OUTLINE) if (out[x + dx, y + dy] == 0) out[x + dx, y + dy] = smoke.ink
         }
     }
 
@@ -1840,7 +1858,7 @@ internal class ArabianNights(
          * The palm on the terrace: where, how it leans, where its crown is;
          * its fronds, as angle and length, and dates.
          */
-        const val PALM_X = 0.08f
+        const val PALM_X = 0.86f
         const val PALM_LEAN = 7
         const val CROWN_AT = 0.26f
         const val TRUNK_THIN = 0.5f
@@ -1883,6 +1901,10 @@ internal class ArabianNights(
 
         /** The lantern string: where it starts, how much it sags; the lanterns. */
         const val STRING_AT = 0.55f
+
+        /** The pole the string is tied to on its left, and how much lower than at the palm. */
+        const val POLE_X = 0.5f
+        const val POLE_DOWN = 3
         const val STRING_SAG = 6
         const val LANTERNS = 5
         const val LANTERN_TALL = 9
@@ -1891,9 +1913,9 @@ internal class ArabianNights(
         const val FLICKER_STEPS = 3L
 
         /** The brazier and the oil lamp: where. */
-        const val BRAZIER_X = 0.52f
+        const val BRAZIER_X = 0.64f
         const val BRAZIER_DOWN = 6
-        const val LAMP_X = 0.36f
+        const val LAMP_X = 0.56f
 
         /** The fringe: its looks, its wave, its gusts. */
         const val FRINGE_LOOKS = 4
@@ -1965,12 +1987,16 @@ internal class ArabianNights(
             )
 
         /**
-         * The genie: its light and its smoke; its figure over the tail, where its middle is, where the tail meets the
-         * spout; how its tail grows and swirls; how it forms; its looks in turn (pouring out, forming, hovering, back
-         * into smoke, -1 for the lamp's glint), each [GENIE_STEPS] long; how often.
+         * The genie: its blues (gleam, light, deep), its turban and sash, its rim; its figure over the tail, where its
+         * middle is, where the tail meets the spout; how its tail grows and swirls; how it forms; its looks in turn
+         * (pouring out, forming, hovering, back into smoke, -1 for the lamp's glint), each [GENIE_STEPS] long; how
+         * often.
          */
-        const val GENIE_LIGHT = 0xFFF6C46CL
-        const val GENIE_SMOKE = 0xFFB496E6L
+        const val GENIE_GLEAM = 0xFF7FD3FFL
+        const val GENIE_LIGHT = 0xFF3FA9F5L
+        const val GENIE_DEEP = 0xFF1C5FA8L
+        const val GENIE_CLOTH = 0xFFB070E8L
+        const val GENIE_RIM = 0xFF08142EL
         val GLOW_STEPS = listOf(1f, 0.84f, 0.66f, 0.5f, 0.36f)
         val GENIE =
             listOf(
@@ -2006,7 +2032,6 @@ internal class ArabianNights(
         const val GENIE_SWAY = 2.6
         const val TAIL_FROM = 1.5f
         const val TAIL_GROWS = 2.6f
-        const val GENIE_HOLES = 0.5f
         const val GENIE_SWEEP = 0.75f
         const val GENIE_EDGE = 0.18f
         val GENIE_LOOKS =
@@ -2022,14 +2047,14 @@ internal class ArabianNights(
             )
         val GENIE_TIMES =
             listOf(-1, -1, -1, 0, 1, 2, 3, 4) + List(GENIE_HOVER) { HOVER_LOOK + it % 3 } + listOf(4, 3, 2, 1, 0, -1)
-        const val GENIE_HOVER = 16
+        const val GENIE_HOVER = 28
         const val HOVER_LOOK = 5
         const val GENIE_BOB = 8
         val BILLOWS = listOf(0f to 0f, -0.9f to 0.6f, 0.8f to 0.9f)
         const val BILLOW_GROWS = 1.6f
         val OUTLINE = listOf(1 to 0, 0 to 1, -1 to 0, 0 to -1)
         const val GENIE_STEPS = 2
-        const val GENIE_PERIOD = 1600L
+        const val GENIE_PERIOD = 2000L
         const val GENIE_SPREAD = 800
 
         /** The surprise the genie is (#332). */

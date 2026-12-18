@@ -15,14 +15,16 @@ import kotlin.math.sqrt
 /**
  * The noir city (#306), as the rainy rooftops of classic detective adventures have them: a far skyline of towers with
  * tiny lit windows, a row of buildings across the street with water tanks, chimneys and antennas on their roofs and a
- * neon HOTEL sign on the hotel, a street lamp on the wet sidewalk, and in front, on the left, a brick office building
+ * neon HOTEL sign on the hotel, a street lamp on the wet sidewalk, and in front, on the right, a brick office building
  * with a water tank and an antenna on its roof, a fire escape down its face and a top-floor office window whose
  * venetian blinds stripe its warm light, someone's shadow on them; our own roof's plain parapet runs along the bottom.
- * Calm, a thin rain falls and the street lamp flickers now and then; lively, lightning flashes far off over the
- * skyline, smoke curls from a chimney across the street and now and then a car's headlights sweep along the street.
- * The skyline stands still. Rarely, not on small screens, a surprise (#332): a flying car glides in between the towers
- * with its headlights on and back out, or a skeleton in a fedora and a trench coat strolls in along the sidewalk,
- * tips its hat and strolls back; both keep to the right, away from home's app names. Our own drawing: no game's or film's characters, places, cars or art.
+ * The office, the hotel and the lamp stand on the right, so the left, behind home's app names, is only far towers and
+ * plain fronts. Calm, a thin rain falls and the street lamp flickers now and then; lively, lightning flashes far off
+ * over the skyline, smoke curls from a chimney across the street and now and then a car's headlights sweep along the
+ * street. The skyline stands still. Rarely, not on small screens, a surprise (#332): a flying car glides in between the
+ * towers with its headlights on and back out, or a skeleton in a fedora and a trench coat strolls in along the
+ * sidewalk, tips its hat and strolls back; both keep to the right, away from home's app names. Our own drawing: no
+ * game's or film's characters, places, cars or art.
  */
 internal class NoirCity(
     area: BackdropArea,
@@ -268,13 +270,24 @@ internal class NoirCity(
             else -> OFFICE_WIDTH
         }
 
-    /** The street lamps' posts: one past the office, and on a wide screen more along the sidewalk. */
+    /**
+     * The office's left column: it stands at the right edge, away from home's app names. It is drawn from the left
+     * edge and turned round, so [flip] is where a column of the office as drawn lies.
+     */
+    private val officeX = width - officeWidth
+
+    private fun flip(
+        x: Int,
+        wide: Int = 1,
+    ): Int = width - x - wide
+
+    /** The street lamps' posts: one before the office, and on a wide screen more along the sidewalk. */
     private val lampXs: List<Int> =
         if (tiny) {
             emptyList()
         } else {
-            val first = officeWidth + if (small) SMALL_LAMP_AFTER else LAMP_AFTER
-            (first until width - LAMP_MARGIN step LAMP_GAP).toList()
+            val first = officeX - if (small) SMALL_LAMP_AFTER else LAMP_AFTER
+            (first downTo LAMP_MARGIN step LAMP_GAP).toList()
         }
     private val lampTop = street - if (small) SMALL_LAMP else LAMP
 
@@ -282,11 +295,11 @@ internal class NoirCity(
     private val hotelWidth = sign.width + 3
     private val hotelTop = max(street - midRise - HOTEL_TALLER, height / 2 + 1 + sign.height)
     private val hotelX: Int? =
-        if (tiny || width - officeWidth < hotelWidth + 2 || street - hotelTop < MIN_HOTEL) {
+        if (tiny || officeX < hotelWidth + 2 || street - hotelTop < MIN_HOTEL) {
             null
         } else {
-            val middle = officeWidth + ((width - officeWidth) * HOTEL_AT).roundToInt()
-            (middle - hotelWidth / 2).coerceIn(officeWidth + 1, width - hotelWidth - 1)
+            val middle = (officeX * HOTEL_AT).roundToInt()
+            (middle - hotelWidth / 2).coerceIn(1, officeX - hotelWidth - 1)
         }
 
     /** A building across the street: its columns, top row, wall colour and whether it is the hotel. */
@@ -311,7 +324,7 @@ internal class NoirCity(
             buildings.indices
                 .filter { b ->
                     val it = buildings[b]
-                    !it.hotel && it.width >= STACK_WIDTH + 4 && it.x >= officeWidth && it.x + it.width <= width - 2
+                    !it.hotel && it.width >= STACK_WIDTH + 4 && it.x >= 1 && it.x + it.width <= officeX
                 }.minByOrNull { abs(buildings[it].x + buildings[it].width / 2 - width * STACK_AT) }
         }
     private val stackWidth = if (small) SMALL_STACK_WIDTH else STACK_WIDTH
@@ -365,7 +378,7 @@ internal class NoirCity(
                 },
             )
         val (streetTop, streetPicture) = streetScene().cropped()
-        val (frontTop, front) = foreground().cropped()
+        val (frontTop, front) = foreground().mirrored().cropped()
         farY = farTop
         layers =
             listOf(
@@ -476,12 +489,12 @@ internal class NoirCity(
 
     // -- Across the street --
 
-    /** The buildings across the street, side by side from behind the office to the right edge, the hotel among them. */
+    /** The buildings across the street, side by side from the left edge to behind the office, the hotel among them. */
     private fun buildings(): List<Building> {
         val out = mutableListOf<Building>()
-        var x = officeWidth - BEHIND_OFFICE
+        var x = 0
         var i = 0
-        while (x < width) {
+        while (x < officeX + BEHIND_OFFICE) {
             val hotel = hotelX
             if (hotel != null && x + MID_MIN_WIDTH > hotel && x < hotel + hotelWidth) {
                 // The hotel stands a little taller than the rest.
@@ -1011,7 +1024,7 @@ internal class NoirCity(
     private val boltXs: List<Int> =
         (0..width - BOLT_WIDTH)
             .filter { x ->
-                x >= officeWidth &&
+                x + BOLT_WIDTH <= officeX &&
                     hotelX.let { it == null || x + BOLT_WIDTH < it || x > it + hotelWidth } &&
                     (
                         stackBuilding == null || x + BOLT_WIDTH < stackX - SMOKE_REACH ||
@@ -1034,7 +1047,7 @@ internal class NoirCity(
                     emptyList()
                 } else {
                     val top = officeRoof + WINDOW_DOWN
-                    listOf(intArrayOf(WINDOW_X, top, WINDOW_X + WINDOW_WIDTH, top + WINDOW_HEIGHT))
+                    listOf(intArrayOf(flip(WINDOW_X + WINDOW_WIDTH), top, flip(WINDOW_X), top + WINDOW_HEIGHT))
                 }
         }
 
@@ -1120,11 +1133,20 @@ internal class NoirCity(
 
     /**
      * How far in the flying car glides from the right edge before it turns back, how long that takes, and the row it
-     * glides along: over the roofs across the street.
+     * glides along: over the roofs across the street, and over the hotel's sign where the hotel stands, so it shows
+     * between the office and the hotel's neighbours.
      */
     private val flightReach = width - (width * TURN_AT).roundToInt()
     private val flightSteps = (flightReach * 2 + flyingCarLooks[0].width) * FLYER_SLOW
-    private val flightY = max(height / 2 + 2, street - midRise - FLYER_ABOVE)
+    private val flightY =
+        max(
+            height / 2 + 2,
+            if (hotelX == null) {
+                street - midRise - FLYER_ABOVE
+            } else {
+                hotelTop - sign.height - flyingCarLooks[0].height - FLYER_ABOVE
+            },
+        )
 
     /**
      * The flying car [t] steps after it set out, if it did: it glides in from the right between the far towers, in
@@ -1291,7 +1313,7 @@ internal class NoirCity(
                     add(PlacedPicture(if (lit) dropLit else drop, x, y, FRONT_LAYER))
                 }
 
-                along - fall <= FALL && x > officeWidth -> {
+                along - fall <= FALL && x < officeX -> {
                     add(PlacedPicture(splash, x - 1, parapet - 1, FRONT_LAYER))
                 }
 
@@ -1351,7 +1373,7 @@ internal class NoirCity(
         const val TINY_BUILDING = 6
         const val HOTEL_TALLER = 2
         const val MIN_HOTEL = 5
-        const val HOTEL_AT = 0.55f
+        const val HOTEL_AT = 0.84f
         const val MID_LIT_LOW = 10
         const val MID_LIT_SPREAD = 20
         const val HOTEL_LIT = 45
@@ -1426,7 +1448,7 @@ internal class NoirCity(
         /** The antenna's crossbars: how far down its mast, and how far out each way. */
         val ANTENNA_BARS = listOf(1 to 4, 4 to 3, 7 to 2)
 
-        const val LAMP_AFTER = 10
+        const val LAMP_AFTER = 5
         const val SMALL_LAMP_AFTER = 4
         const val LAMP_MARGIN = 6
         const val LAMP_GAP = 120

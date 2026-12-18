@@ -1171,7 +1171,7 @@ internal class HauntedMansion(
         const val SMALL_MIN_RISE = 3
         const val SMALL_RISE = 13
         const val TINY_RISE = 4
-        const val HOUSE_AT = 0.6f
+        const val HOUSE_AT = 0.66f
         const val TINY_HOUSE_AT = 0.55f
 
         /** The mansion's foundation rows sink into the hill. */
@@ -1233,8 +1233,8 @@ internal class HauntedMansion(
         const val THINNER = 0.68f
         const val CURL = 0.02f
         const val STEEP = 0.7f
-        const val TREE_AT = 0.1f
-        const val TREE_LEAN = 0.22f
+        const val TREE_AT = 0.05f
+        const val TREE_LEAN = -0.12f
         const val TREE_SEED = 3L
         const val TREE_SHARE = 0.7f
         const val MIN_TREE = 30
