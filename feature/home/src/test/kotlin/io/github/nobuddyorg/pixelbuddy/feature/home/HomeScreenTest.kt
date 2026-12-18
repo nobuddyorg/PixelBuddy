@@ -302,6 +302,8 @@ class HomeScreenTest {
         roundCorners: Boolean = false,
         /** The rest of the look, such as the font and the dithering ("How retro?"); the sky and corners above win. */
         look: PixelBuddyStyle = PixelBuddyStyle(),
+        /** How strongly the background shows (#346); full as before. */
+        backgroundStrength: Float = 1f,
         /** Where home goes: the rule, or a [StateRestorationTester] to recreate it (#233). */
         setContent: (@Composable () -> Unit) -> Unit = compose::setContent,
         /** The real clock, date and battery above the favorites; most pictures leave them out (#247). */
@@ -319,6 +321,7 @@ class HomeScreenTest {
                     movingSky = movingSky ?: look.movingSky,
                     backdrop = backdrop ?: look.backdrop,
                     roundCorners = roundCorners || look.roundCorners,
+                    backgroundStrength = backgroundStrength,
                 ),
             ) {
                 HomeScreen(
@@ -4958,6 +4961,33 @@ class HomeScreenTest {
         )
 
         compose.onRoot().captureRoboImage("HomeScreen_backdrop_tentacle_cartoon.png")
+    }
+
+    // The background further back (#346): the sky, its world and the moving sky fade, the names, clock and pet don't.
+
+    @Test
+    fun `screenshot home's background at full strength (#346)`() = screenshotStrength(1f, "full")
+
+    @Test
+    fun `screenshot home's background at half strength (#346)`() = screenshotStrength(0.5f, "half")
+
+    @Test
+    fun `screenshot home's background at its faintest strength (#346)`() = screenshotStrength(0.25f, "faint")
+
+    private fun screenshotStrength(
+        strength: Float,
+        name: String,
+    ) {
+        show(
+            favorites = favorites,
+            movingSky = night,
+            movingSkyState = MovingSkyState(initialStep = 600),
+            backdrop = BackdropScene(BackdropWorld.PirateIsland),
+            withHeader = true,
+            backgroundStrength = strength,
+        )
+        petSlot = pet(PetMood.Happy, PetSkin.Ember)
+        compose.onRoot().captureRoboImage("HomeScreen_background_strength_$name.png")
     }
 
     @Test

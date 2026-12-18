@@ -33,6 +33,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockStyle
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.HomeLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TextColour
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackgroundVeil
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.HomeBackground
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
@@ -354,6 +355,7 @@ private fun AdvancedPreview(
             .clearAndSetSemantics {},
     ) {
         HomeBackground(Modifier.matchParentSize())
+        BackgroundVeil(Modifier.matchParentSize())
         PixelBuddyTheme(style) {
             Column(Modifier.padding(horizontal = look.sideMarginDp.dp)) {
                 Spacer(Modifier.height(look.headerTopDp.dp))

@@ -67,7 +67,7 @@ import java.time.ZoneId
  * The design-system style for the user's [Appearance] settings; [phase] replaces the sky while it follows the sun,
  * [movingSky] is what moves over it on home (#81), and the world over it (#303), with the world of the day [today]'s
  * (#329), moves with it while the pixel world is on ([worldOn]). The text size and colours are the exact ones where
- * set (#110).
+ * set (#110); the whole background shows at its chosen strength (#346).
  */
 internal fun Appearance.toStyle(
     phase: SkyPhase? = null,
@@ -101,6 +101,7 @@ internal fun Appearance.toStyle(
                 // The window shows it behind home (#266): only the dimming is drawn.
                 BackgroundSource.PhoneWallpaper -> BackgroundLook(null, retro = false, dim = background.dim / 100f)
             },
+        backgroundStrength = backgroundShare,
     )
 }
 

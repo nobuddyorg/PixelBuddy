@@ -68,6 +68,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.NeonColours
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NeonSetting
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.OriginalIconShape
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PaletteChoice
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackgroundVeil
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.HomeBackground
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
@@ -374,6 +375,7 @@ internal fun IconEditorScreen(
                         }.clearAndSetSemantics { contentDescription = previewDescription },
             ) {
                 HomeBackground(Modifier.matchParentSize())
+                BackgroundVeil(Modifier.matchParentSize())
                 if (forApp == null) {
                     IconGrid(apps.take(PREVIEW_APPS), icons, look, originals || holding, Modifier.padding(16.dp))
                 } else {
@@ -721,6 +723,7 @@ private fun PresetCard(
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().height(56.dp)) {
             HomeBackground(Modifier.matchParentSize())
+            BackgroundVeil(Modifier.matchParentSize())
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 apps.forEach { app ->
                     PreviewIcon(app, icons, IconLook(preset.style, pack = pack), original = false, size = 32.dp)

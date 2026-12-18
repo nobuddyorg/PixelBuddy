@@ -102,6 +102,14 @@ class AppearanceStyleTest {
     }
 
     @Test
+    fun `the style has the background's strength, full by default and never below the faintest step (#346)`() {
+        assertEquals(1f, Appearance().toStyle().backgroundStrength)
+        assertEquals(0.5f, Appearance(backgroundStrength = 50).toStyle().backgroundStrength, 0.001f)
+        assertEquals(0.25f, Appearance(backgroundStrength = 25).toStyle().backgroundStrength, 0.001f)
+        assertEquals(0.25f, Appearance(backgroundStrength = 3).toStyle().backgroundStrength, 0.001f)
+    }
+
+    @Test
     fun `every world has its look in the design system`() {
         Backdrop.entries.forEach { backdrop ->
             assertEquals(backdrop == Backdrop.None, backdrop.world == null, "$backdrop")
