@@ -975,7 +975,7 @@ class PetTest {
     }
 
     @Test
-    fun `petted it purrs under the brush and shines with a heart, and with a ball it keeps it up on its head`() {
+    fun `petted it purrs under the brush and shines with a heart, and a ball lands by its side without a lane`() {
         compose.mainClock.autoAdvance = false
         show()
         compose.mainClock.advanceTimeBy(15_000)
@@ -990,34 +990,45 @@ class PetTest {
         compose.mainClock.advanceTimeBy(6_000)
         frames.clear()
 
-        // It has no lane here, so it plays where it stands.
+        // It has no lane here, so it plays where it stands; the row has room for the ball by its side (#347).
         care("Play ball")
         compose.mainClock.advanceTimeBy(5_000)
-        assertTrue(PetFrame.LookAbove in frames && PetFrame.Purr in frames && PetFrame.Hop in frames, "$frames")
-        assertTrue(frames.none { it == PetFrame.Walk }, "$frames")
+        assertTrue(PetFrame.LookUp in frames && PetFrame.Hop in frames, "$frames")
+        assertTrue(frames.none { it == PetFrame.Walk || it == PetFrame.LookAbove }, "$frames")
     }
 
     @Test
-    fun `with room it dashes after the ball and carries it back to where it stood`() {
+    fun `with room the ball lands by its side and it fetches it where it stands (#347)`() {
         showWalking(from = 5)
         frames.clear()
 
         care("Play ball")
-        // The ball bounces away, and it looks after it.
+        // The ball lands by its side and bounces there, and it looks at it.
         compose.mainClock.advanceTimeBy(2_000)
-        assertEquals(5, spot.intValue)
         assertTrue(PetFrame.LookUp in frames && PetFrame.Look in frames, "$frames")
-        assertTrue(frames.none { it == PetFrame.Walk }, "$frames")
-        // The dash.
-        compose.mainClock.advanceTimeBy(2_200)
-        assertEquals(5 + PetAnimation.DASH, spot.intValue)
-        // And back; it kicks the ball away from where it stood, and a heart at the end.
-        compose.mainClock.advanceTimeBy(3_500)
-        assertEquals(5, spot.intValue)
+        // It hops, takes it in its mouth, drops it, hops and kicks it away; a heart at the end.
+        compose.mainClock.advanceTimeBy(3_000)
+        assertTrue(PetFrame.Hop in frames && PetFrame.WalkStep in frames, "$frames")
         assertFalse(bubbleShows())
-        compose.mainClock.advanceTimeBy(2_000)
-        assertEquals(5, spot.intValue)
+        compose.mainClock.advanceTimeBy(1_500)
         assertEquals(PetFrame.Happy, frames.last())
+        assertTrue(bubbleShows())
+        // All where it stood, and never with the ball on its head.
+        assertEquals(5, spot.intValue)
+        assertTrue(frames.none { it == PetFrame.Walk || it == PetFrame.LookAbove }, "$frames")
+    }
+
+    @Test
+    fun `in a lane too short to walk, the ball still lands by its side (#347)`() {
+        showWalking(lane = { PetLane.Span(0, (90 * compose.density.density).toInt()) })
+        frames.clear()
+
+        care("Play ball")
+        compose.mainClock.advanceTimeBy(6_500)
+
+        assertTrue(PetFrame.Hop in frames && PetFrame.WalkStep in frames, "$frames")
+        assertTrue(frames.none { it == PetFrame.Walk || it == PetFrame.LookAbove }, "$frames")
+        assertEquals(0, spot.intValue)
         assertTrue(bubbleShows())
     }
 
@@ -1122,6 +1133,8 @@ class PetTest {
         millis: Long,
         file: String,
         lane: Boolean = false,
+        at: Int = 0,
+        mood: PetMood = PetMood.Happy,
     ) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
@@ -1130,11 +1143,12 @@ class PetTest {
                 modifier = Modifier.background(PixelBuddyColors.Purple).size(240.dp, 140.dp).padding(16.dp),
             ) {
                 HomePet(
-                    PetMood.Happy,
+                    mood,
                     PetSkin.Ember.petColors(),
                     "Pixel",
                     still = false,
                     lane = { if (lane) PetLane.Span(0, it) else PetLane.Span(0, 0) },
+                    spot = remember { mutableIntStateOf(at) },
                 )
             }
         }
@@ -1164,23 +1178,30 @@ class PetTest {
     }
 
     @Test
-    fun `screenshot playing, the ball bouncing away along its lane`() {
+    fun `screenshot playing, the ball bouncing right by its side`() {
         captureCare("Play ball", 900, "HomePet_ball.png", lane = true)
     }
 
     @Test
-    fun `screenshot playing, carrying the ball back`() {
-        captureCare("Play ball", 5_200, "HomePet_ball_carried.png", lane = true)
+    fun `screenshot playing at the end of its lane, the ball by its other side`() {
+        // Where its lane ends ahead of it, the ball lands on the side with room, and it turns to it (#347).
+        captureCare("Play ball", 2_000, "HomePet_ball_end.png", lane = true, at = Int.MAX_VALUE)
+    }
+
+    @Test
+    fun `screenshot playing, the ball fetched in its mouth`() {
+        captureCare("Play ball", 3_000, "HomePet_ball_fetched.png", lane = true)
     }
 
     @Test
     fun `screenshot playing, the ball kicked away at the end`() {
-        captureCare("Play ball", 8_100, "HomePet_ball_kicked.png", lane = true)
+        captureCare("Play ball", 4_950, "HomePet_ball_kicked.png", lane = true)
     }
 
     @Test
-    fun `screenshot playing without room, the ball up above its head`() {
-        captureCare("Play ball", 900, "HomePet_ball_juggled.png")
+    fun `screenshot playing while it sleeps, the ball up above its head`() {
+        // Asleep it doesn't fetch it: the ball comes down on its head, as it always has (#347).
+        captureCare("Play ball", 1_900, "HomePet_ball_juggled.png", mood = PetMood.Sleepy)
     }
 
     @Test
