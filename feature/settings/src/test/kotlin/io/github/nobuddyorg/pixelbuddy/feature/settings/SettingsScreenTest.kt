@@ -1048,10 +1048,13 @@ class SettingsScreenTest {
         compose.onNodeWithText("Swipe down").performClick()
         assertEquals(GestureAction.Settings, settings.value.gestures.swipeDown)
         // A swipe opens the settings now, so the long press is free. Without locking, switching cartridges comes next,
-        // then opening an app: its picker offers going on to nothing.
+        // then showing a surprise (#332), then opening an app: its picker offers going on to nothing.
         compose.onNodeWithText("Long press on empty space").performClick()
         assertEquals(GestureAction.Cartridges, settings.value.gestures.longPress)
         compose.onNodeWithText("Switch cartridge").assertIsDisplayed()
+        compose.onNodeWithText("Long press on empty space").performClick()
+        assertEquals(GestureAction.Surprise, settings.value.gestures.longPress)
+        compose.onNodeWithText("Show a surprise").assertIsDisplayed()
         compose.onNodeWithText("Long press on empty space").performClick()
         compose.onNodeWithText("Nothing").performClick()
         assertEquals(GestureAction.Nothing, settings.value.gestures.longPress)
@@ -1080,15 +1083,16 @@ class SettingsScreenTest {
         showRoute()
         open("Gestures")
 
-        // Nothing, Search, All apps, Notifications, Settings; no lock here, so switching cartridges, then opening an app.
-        repeat(5) { compose.onNodeWithText("Swipe left").performClick() }
-        assertEquals(GestureAction.Cartridges, settings.value.gestures.swipeLeft)
+        // Nothing, Search, All apps, Notifications, Settings; no lock here, so switching cartridges, showing a surprise
+        // (#332), then opening an app.
+        repeat(6) { compose.onNodeWithText("Swipe left").performClick() }
+        assertEquals(GestureAction.Surprise, settings.value.gestures.swipeLeft)
         compose.onNodeWithText("Swipe left").performClick()
 
         // The picker, under the gesture's name; nothing changes before an app is picked.
         compose.onNodeWithText("Open an app".uppercase()).assertIsDisplayed()
         compose.onNodeWithText("Teams (work)").assertIsDisplayed()
-        assertEquals(GestureAction.Cartridges, settings.value.gestures.swipeLeft)
+        assertEquals(GestureAction.Surprise, settings.value.gestures.swipeLeft)
         compose.onNodeWithText("Clock").performClick()
 
         assertEquals(GestureAction.App, settings.value.gestures.swipeLeft)
@@ -1127,7 +1131,7 @@ class SettingsScreenTest {
 
     @Test
     fun `back from the app picker leaves the gesture as it was`() {
-        settings.value = Settings(gestures = Gestures(swipeRight = GestureAction.Cartridges))
+        settings.value = Settings(gestures = Gestures(swipeRight = GestureAction.Surprise))
         showRoute()
         open("Gestures")
 
@@ -1135,12 +1139,12 @@ class SettingsScreenTest {
         compose.onNodeWithText("Teams (work)").assertIsDisplayed()
         compose.onNodeWithText("◄ Back").performClick()
 
-        assertEquals(GestureAction.Cartridges, settings.value.gestures.swipeRight)
+        assertEquals(GestureAction.Surprise, settings.value.gestures.swipeRight)
         compose.onNodeWithText("Swipe right").assertIsDisplayed()
         compose.onNodeWithText("Swipe right").performClick()
         compose.onNodeWithText("Teams (work)").assertIsDisplayed()
         Espresso.pressBack()
-        assertEquals(GestureAction.Cartridges, settings.value.gestures.swipeRight)
+        assertEquals(GestureAction.Surprise, settings.value.gestures.swipeRight)
         compose.onNodeWithText("Swipe right").assertIsDisplayed()
     }
 
@@ -1360,10 +1364,12 @@ class SettingsScreenTest {
         compose.onNodeWithText("On: the gesture locks the screen.").assertIsDisplayed()
         compose.onNodeWithText("► Turn on in accessibility settings").assertDoesNotExist()
 
-        // Past "Lock" come switching cartridges and opening an app (#96); without one the cycle starts over, and
-        // nothing locks any more.
+        // Past "Lock" come switching cartridges, showing a surprise (#332) and opening an app (#96); without one the
+        // cycle starts over, and nothing locks any more.
         compose.onNodeWithText("Double tap on empty space").performScrollTo().performClick()
         assertEquals(GestureAction.Cartridges, settings.value.gestures.doubleTap)
+        compose.onNodeWithText("Double tap on empty space").performScrollTo().performClick()
+        assertEquals(GestureAction.Surprise, settings.value.gestures.doubleTap)
         compose.onNodeWithText("Double tap on empty space").performScrollTo().performClick()
         compose.onNodeWithText("Nothing").performClick()
         assertEquals(GestureAction.Nothing, settings.value.gestures.doubleTap)
@@ -2034,9 +2040,11 @@ class SettingsScreenTest {
         showRoute()
         open("Gestures")
 
-        // Past "Settings" come switching cartridges and opening an app (#96), not "Lock".
+        // Past "Settings" come switching cartridges, showing a surprise (#332) and opening an app (#96), not "Lock".
         compose.onNodeWithText("Double tap on empty space").performClick()
         assertEquals(GestureAction.Cartridges, settings.value.gestures.doubleTap)
+        compose.onNodeWithText("Double tap on empty space").performClick()
+        assertEquals(GestureAction.Surprise, settings.value.gestures.doubleTap)
         compose.onNodeWithText("Double tap on empty space").performClick()
         compose.onNodeWithText("Open an app".uppercase()).assertIsDisplayed()
         compose.onNodeWithText("Clock").performClick()
@@ -3996,7 +4004,7 @@ class SettingsScreenTest {
     fun `screenshot a gesture's app picker`() {
         showRoute()
         open("Gestures")
-        repeat(6) { compose.onNodeWithText("Swipe right").performClick() }
+        repeat(7) { compose.onNodeWithText("Swipe right").performClick() }
 
         compose.onRoot().captureRoboImage("SettingsScreen_gesture_app.png")
     }
@@ -4006,7 +4014,7 @@ class SettingsScreenTest {
     fun `screenshot a gesture's app picker in German`() {
         showRoute()
         open("Gesten")
-        repeat(6) { compose.onNodeWithText("Nach rechts wischen").performClick() }
+        repeat(7) { compose.onNodeWithText("Nach rechts wischen").performClick() }
 
         compose.onNodeWithText("App öffnen".uppercase()).assertIsDisplayed()
         compose.onRoot().captureRoboImage("Settings_de_GestureApp.png")
@@ -4016,7 +4024,7 @@ class SettingsScreenTest {
     fun `the app picker of a gesture is accessible`() {
         showRoute()
         open("Gestures")
-        repeat(6) { compose.onNodeWithText("Swipe right").performClick() }
+        repeat(7) { compose.onNodeWithText("Swipe right").performClick() }
 
         compose.assertAccessible(48 * compose.density.density)
     }

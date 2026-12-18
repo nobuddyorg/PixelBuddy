@@ -109,6 +109,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutlineShape
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.LimitState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.Backdrop
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackgroundVeil
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.HomeBackground
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSky
@@ -120,6 +121,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelSymbol
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.SkyHabit
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.endAt
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberBackdropState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberMovingSkyState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberReducedMotion
 import io.github.nobuddyorg.pixelbuddy.core.search.AppSearch
@@ -269,6 +271,8 @@ fun HomeScreen(
     covered: Boolean = false,
     /** Where the moving sky is (#81); for tests. */
     movingSkyState: MovingSkyState = rememberMovingSkyState(),
+    /** Where the world is (#303), which the gesture "Show a surprise" asks for one of its surprises (#332); for tests. */
+    backdropState: BackdropState = rememberBackdropState(),
     /** Margins and gaps (#110), the same for the favorites, the list of all apps and the search. */
     layout: HomeLayout = HomeLayout(),
     /** A new value ends the search, as when an app starts: a paused app was opened anyway after its question (#95). */
@@ -445,12 +449,22 @@ fun HomeScreen(
     val perform: (Gesture) -> Unit = { gesture ->
         when (gestures.action(gesture)) {
             GestureAction.Nothing -> Unit
+
             GestureAction.Search -> view = HomeView.Search
+
             GestureAction.AllApps -> sectionStarts.keys.firstOrNull()?.let(showSection)
+
             GestureAction.Notifications -> if (!onOpenNotifications()) view = HomeView.Search
+
             GestureAction.Settings -> openSettings()
+
             GestureAction.Lock -> onLock()
+
             GestureAction.Cartridges -> onCartridges()
+
+            // One of the world's surprises at once (#332); nothing without a world or with Android's animations off.
+            GestureAction.Surprise -> backdropState.surprise()
+
             GestureAction.App -> openApp(gestures.app(gesture))
         }
     }
@@ -755,7 +769,7 @@ fun HomeScreen(
         // The world over the sky (#303), in front of the moving sky; not over a picture or the phone's wallpaper.
         val skyStyle = PixelBuddyTheme.style
         skyStyle.backdrop?.takeIf { skyStyle.background == null }?.let { backdrop ->
-            Backdrop(backdrop, Modifier.fillMaxSize(), paused = skyPaused)
+            Backdrop(backdrop, Modifier.fillMaxSize(), paused = skyPaused, state = backdropState)
         }
         // The whole background further back as chosen (#346), under the names, the clock and the pet.
         BackgroundVeil(Modifier.fillMaxSize())

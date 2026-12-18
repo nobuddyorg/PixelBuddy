@@ -1043,12 +1043,17 @@ internal class MushroomLand(
 
     /** How long the hero's surprise lasts: out of the door, to the block, the jump, watching the coin, and back in. */
     private val walk = underBlock - doorX
-    private val surpriseSteps =
+    private val surpriseLength =
         if (hasHero) HERO_OPEN * 2 + walk * 2 + HERO_WAIT + HERO_ARC.size + HERO_WATCH else COIN_STEPS
-    private val surprisePeriod = max(SURPRISE_PERIOD, surpriseSteps + BIRD_MARGIN * 4L)
+    private val surprisePeriod = max(SURPRISE_PERIOD, surpriseLength + BIRD_MARGIN * 4L)
+
+    /** The surprises (#332): the golden block's, the hero's jump and the coin, or the coin alone. */
+    override val surprises: Int get() = if (hasBlocks) 1 else 0
+
+    override fun surpriseSteps(index: Int): Int = surpriseLength
 
     /** How far into the surprise [step] is: negative or past its end when there is none. */
-    private fun surpriseAge(step: Long): Long = step - startOf(step, surprisePeriod, surpriseSteps, SURPRISE_SEED)
+    private fun surpriseAge(step: Long): Long = step - startOf(step, surprisePeriod, surpriseLength, SURPRISE_SEED)
 
     /** Whether an event from [start] for [length] steps keeps clear of the surprise, the critter staying in then. */
     private fun clearOfSurprise(
@@ -1058,7 +1063,7 @@ internal class MushroomLand(
         !hasBlocks ||
             listOf(start, start + length).none { step ->
                 val surprise = step - surpriseAge(step)
-                start < surprise + surpriseSteps && surprise < start + length
+                start < surprise + surpriseLength && surprise < start + length
             }
 
     /** A bird with its wings up and down. */
@@ -1078,6 +1083,7 @@ internal class MushroomLand(
     override fun moving(
         step: Long,
         motion: BackdropMotion,
+        surprise: BackdropSurprise?,
     ): List<PlacedPicture> =
         buildList {
             val calm = motion != BackdropMotion.Still
@@ -1085,7 +1091,12 @@ internal class MushroomLand(
             if (lively && !tones.dark && !tiny) birds(step, startOf(step, birdPeriod, birdSteps, BIRD_SEED))
             if (!tiny) smoke(if (calm) step else SMOKE_STILL)
             if (hasBlocks) {
-                val age = if (lively) surpriseAge(step) else -1
+                val age =
+                    when {
+                        surprise != null -> surprise.age(GOLDEN_BLOCK, step)
+                        lively -> surpriseAge(step)
+                        else -> -1L
+                    }
                 val coinAge = if (hasHero) age - (HERO_OPEN + walk + HERO_WAIT + HERO_HIT) else age
                 val bump = if (coinAge in BLOCK_BUMP.indices) BLOCK_BUMP[coinAge.toInt()] else 0
                 coin(coinAge)
@@ -1146,7 +1157,7 @@ internal class MushroomLand(
      * bumps it from below, so the coin pops out; it lands, watches the coin fall back in and walks home.
      */
     private fun MutableList<PlacedPicture>.hero(age: Long) {
-        if (age !in 0 until surpriseSteps) return
+        if (age !in 0 until surpriseLength) return
         val a = age.toInt()
         val jumpAt = HERO_OPEN + walk + HERO_WAIT
         val homeAt = jumpAt + HERO_ARC.size + HERO_WATCH
@@ -1494,6 +1505,9 @@ internal class MushroomLand(
 
         const val SURPRISE_PERIOD = 2_400L
         const val SURPRISE_SEED = 41L
+
+        /** The surprise the golden block's is (#332). */
+        const val GOLDEN_BLOCK = 0
         const val COIN_STEPS = 16
         const val COIN_HIGH = 14
         const val COIN_SPIN_STEPS = 2

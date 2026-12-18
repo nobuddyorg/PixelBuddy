@@ -266,7 +266,9 @@ internal fun HomePet(
                                     mood,
                                     motion = !still,
                                     from = from,
-                                    reach = reach,
+                                    // It cares where it stands: a lane too short to walk in can still have room for
+                                    // the ball by its side (#347).
+                                    reach = room.pixels,
                                     beyond = room.beyond(room.at(from, fromEnd) * pixel, fromEnd) / pixel,
                                     before = room.before(room.at(from, fromEnd) * pixel, fromEnd) / pixel,
                                 )

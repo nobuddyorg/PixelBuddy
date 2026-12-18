@@ -31,7 +31,9 @@ import kotlin.math.sqrt
  * - Calm: the lanterns flicker softly and the forge's fire breathes, at dusk and at night only; sparks rise from the
  *   chimney, drift and fade (by day, when sparks would not show, puffs of smoke rise instead).
  * - Lively: more sparks; now and then the cart rolls back into the tunnel, in behind the portal's post, comes out
- *   again and rolls on across, and later comes back to stand by the gate. The mountains stand still.
+ *   again and rolls on across, and later comes back to stand by the gate. The mountains stand still. Rarely, on a big
+ *   screen, a surprise (#332): a line of tiny critters marches along the jib and hops into its bucket, the last one
+ *   floating down under an umbrella; or a dwarf with a pickaxe walks out of the tunnel.
  *
  * Every picture is drawn once at construction; a frame only places them. Our own drawing: no game's or film's mine,
  * characters or art.
@@ -1441,6 +1443,24 @@ internal class Mine(
             out.keptLow()
         }
 
+    // ---- The surprises' places (#332) ----
+
+    /** The jib's beam: its top row and the column of its end; the rope's column and the bucket's top row under it. */
+    private val beamY = lintelTop - JIB_UP
+    private val beamEnd = parked + cartWide / 2 + 1
+    private val ropeX = beamEnd - PULLEY[0].length / 2 + PULLEY[0].length - 1
+    private val bucketTop = cartY - BUCKET_ABOVE - BUCKET.size
+
+    /** Where the critters come out from behind the gate's side onto the beam: the columns the gate hides them in. */
+    private val critterFrom = gateRight - CRITTER[0].length + 1
+
+    /** The gate's side over the beam, to hide the critters behind as they come out. */
+    private val gateSide: Picture
+
+    /** The portal's post and the stone beside it as tall as the dwarf, to hide him behind as he comes out. */
+    private val doorpost: Picture
+    private val doorpostTop = stand - DWARF_WALK.size + 1
+
     override val layers: List<BackdropLayer>
 
     /** The columns of the portal's right post and the stone beside it: the cart rolls in behind them. */
@@ -1456,6 +1476,14 @@ internal class Mine(
         jamb = Picture(jambColumns.last - jambColumns.first + 1, max(1, rail - cartY))
         for (y in 0 until jamb.height) {
             for (x in 0 until jamb.width) jamb[x, y] = whole[jambColumns.first + x, cartY + y]
+        }
+        gateSide = Picture(CRITTER[0].length, CRITTER.size)
+        for (y in 0 until gateSide.height) {
+            for (x in 0 until gateSide.width) gateSide[x, y] = whole[critterFrom + x, beamY - CRITTER.size + y]
+        }
+        doorpost = Picture(jambColumns.last - jambColumns.first + 1, stand - doorpostTop + 1)
+        for (y in 0 until doorpost.height) {
+            for (x in 0 until doorpost.width) doorpost[x, y] = whole[jambColumns.first + x, doorpostTop + y]
         }
         val (frontTop, front) = whole.cropped()
         layers =
@@ -1593,6 +1621,7 @@ internal class Mine(
     override fun moving(
         step: Long,
         motion: BackdropMotion,
+        surprise: BackdropSurprise?,
     ): List<PlacedPicture> =
         buildList {
             val calm = motion != BackdropMotion.Still
@@ -1601,10 +1630,185 @@ internal class Mine(
                 val look = if (calm && tones.night) flicker(step, i, lights[i].colors === fireLight) else 0
                 add(PlacedPicture(looks[look], boxes[i][0], boxes[i][1], FRONT))
             }
+            val playing = surpriseAt(step, surprise, lively, SURPRISE_PERIOD, SURPRISE_SEED)
+            critters(playing.age(CRITTERS, step))
             cart(if (lively) cartColumn(step) else parked)
+            dwarf(playing.age(DWARF, step))
             if (calm) sparks(step, if (lively) LIVELY_SPARKS else CALM_SPARKS)
             if (calm) smoke(step, if (lively) LIVELY_PUFFS else CALM_PUFFS)
         }
+
+    // ---- The surprises (#332) ----
+
+    /** Its surprises, only where the gate has its jib: the critters on the beam and the dwarf. */
+    override val surprises: Int get() = if (big) 2 else 0
+
+    override fun surpriseSteps(index: Int): Int = if (index == CRITTERS) marchSteps else dwarfSteps
+
+    private val critterFur = moonlit(0xFFC87838, 0xFF8C8CB0)
+    private val critterFurLit = moonlit(0xFFE89A58, 0xFFA0A0C0)
+    private val critterFace = moonlit(0xFFF4E0B8, 0xFFC8CCE0)
+    private val critterFeet = moonlit(0xFF4A2C1C, 0xFF5A5A78)
+    private val umbrella = moonlit(0xFFD04050, 0xFFA06A90)
+    private val umbrellaLit = moonlit(0xFFF07080, 0xFFB0A0C0)
+    private val stick = scenery(0xFF5A4030)
+
+    private val critterColors =
+        mapOf(
+            'o' to critterFur,
+            'O' to critterFurLit,
+            'f' to critterFace,
+            'e' to outline,
+            'k' to critterFeet,
+            'u' to umbrella,
+            'U' to umbrellaLit,
+            's' to stick,
+        )
+
+    /**
+     * A tiny critter of our own, a round fuzzy one with a pale face: two strides to the right, falling, and floating
+     * down under an umbrella.
+     */
+    val critterLooks: List<Picture> =
+        listOf(CRITTER, CRITTER.dropLast(1) + CRITTER_STRIDE, CRITTER_FALLING, FLOATING).map {
+            picture(critterColors, *it.toTypedArray())
+        }
+
+    /** The critters' march: along the beam to over the bucket, the drops, the last one's float and walk off. */
+    private val overBucket = ropeX - CRITTER[0].length / 2
+    private val beamWalk = (overBucket - critterFrom) * MARCH_SLOW
+    private val tipWalk = (beamEnd + 1 - overBucket) * MARCH_SLOW
+    private val dropRows = bucketTop + BUCKET_RIM - (beamY - CRITTER.size) - CRITTER.size
+    private val floatTop = beamY - critterLooks[FLOAT].height
+    private val floatRows = max(0, stand - critterLooks[FLOAT].height + 1 - floatTop)
+    private val landX = beamEnd + LAND_OUT
+    private val lastStarts = (CRITTER_COUNT - 1) * CRITTER_GAP * MARCH_SLOW
+    private val marchSteps =
+        lastStarts + beamWalk + tipWalk + floatRows * FLOAT_SLOW + (width + 1 - landX) * MARCH_SLOW
+
+    /**
+     * The critters [t] steps after the first came out, if they did: a line of them marches out from behind the gate
+     * along the jib's beam, and over the bucket on the rope each hops down into it; the last, with no room left, walks
+     * on to the beam's tip, opens an umbrella and floats down to the ground, and walks off.
+     */
+    private fun MutableList<PlacedPicture>.critters(t: Long) {
+        if (t !in 0 until marchSteps) return
+        val onBeam = beamY - CRITTER.size
+        repeat(CRITTER_COUNT) { i ->
+            val own = t - i * CRITTER_GAP * MARCH_SLOW
+            if (own >= 0) critter(own, onBeam, last = i == CRITTER_COUNT - 1)
+        }
+        // They come out from behind the gate's side.
+        if (t < lastStarts + CRITTER[0].length * MARCH_SLOW) {
+            add(PlacedPicture(gateSide, critterFrom, onBeam, FRONT))
+        }
+    }
+
+    /** One critter [own] steps after it came out on the beam's top [onBeam]; [last] floats down instead. */
+    private fun MutableList<PlacedPicture>.critter(
+        own: Long,
+        onBeam: Int,
+        last: Boolean,
+    ) {
+        val striding = critterLooks[((own / STRIDE) % 2).toInt()]
+        val walk = if (last) beamWalk + tipWalk else beamWalk
+        if (own < walk) {
+            add(PlacedPicture(striding, critterFrom + (own / MARCH_SLOW).toInt(), onBeam, FRONT))
+            return
+        }
+        val after = own - walk
+        if (!last) {
+            // Down into the bucket, gone behind its rim.
+            val down = (after * DROP_ROWS).toInt()
+            if (down < dropRows) add(PlacedPicture(critterLooks[FALL], overBucket, onBeam + down, FRONT))
+            return
+        }
+        val floating = floatRows.toLong() * FLOAT_SLOW
+        if (after < floating) {
+            val down = (after / FLOAT_SLOW).toInt()
+            val sway = ((after / FLOAT_SWAY) % 2).toInt()
+            val x = beamEnd + (LAND_OUT * down) / max(1, floatRows) + sway - 1
+            add(PlacedPicture(critterLooks[FLOAT], x, floatTop + down, FRONT))
+        } else {
+            val x = landX + ((after - floating) / MARCH_SLOW).toInt()
+            add(PlacedPicture(striding, x, stand - CRITTER.size + 1, FRONT))
+        }
+    }
+
+    private val beard = moonlit(0xFFD8D2C4, 0xFFB0B4C8)
+    private val beardShade = scenery(0xFFA8A296)
+    private val skin = moonlit(0xFFE8B08A, 0xFFB0A8B8)
+    private val tunic = moonlit(0xFFA84838, 0xFF7A6A90)
+    private val tunicLit = moonlit(0xFFC86048, 0xFF8A8AA8)
+    private val belt = moonlit(0xFF4A3020, 0xFF5A5470)
+
+    /** [argb] as deep in the tunnel's dark as its mouth: for the dwarf as he comes out of it. */
+    private fun dimmed(argb: Int): Int =
+        if (argb == 0) 0 else SkySprites.mix(Color(argb), Color(tunnelDeep), TUNNEL_DIM).toArgb()
+
+    /**
+     * A dwarf of our own: a round iron helmet, a long pale beard, a red tunic and a belt, a pickaxe held up in front:
+     * two strides to the right, the pick raised high, and all three dim in the tunnel.
+     */
+    val dwarfLooks: List<Picture> =
+        run {
+            val colors =
+                mapOf(
+                    'h' to ironLit,
+                    'H' to beard,
+                    'i' to ironLit,
+                    'w' to wood,
+                    's' to skin,
+                    'e' to outline,
+                    'b' to beard,
+                    'B' to beardShade,
+                    'c' to tunic,
+                    'C' to tunicLit,
+                    'l' to belt,
+                    'k' to woodDark,
+                )
+            val looks =
+                listOf(DWARF_WALK, DWARF_WALK.dropLast(2) + DWARF_STRIDE, DWARF_RAISE).map {
+                    picture(colors, *it.toTypedArray())
+                }
+            looks +
+                looks.map { look ->
+                    Picture(look.width, look.height, IntArray(look.pixels.size) { dimmed(look.pixels[it]) })
+                }
+        }
+
+    /** How long the dwarf's walk lasts: out of the tunnel, a stop to raise his pick, and on off the right edge. */
+    private val dwarfFrom = mouthLeft + 1
+    private val dwarfStop = beamEnd + DWARF_STOP
+    private val dwarfSteps = (width + 1 - dwarfFrom) * DWARF_SLOW + DWARF_PAUSE
+
+    /**
+     * The dwarf [t] steps after he set out, if he did: he walks out of the dark tunnel, in behind the portal's post and
+     * in front of the cart, stops past it and raises his pick, and walks on off to the right.
+     */
+    private fun MutableList<PlacedPicture>.dwarf(t: Long) {
+        if (t !in 0 until dwarfSteps) return
+        val toStop = (dwarfStop - dwarfFrom).toLong() * DWARF_SLOW
+        val walked =
+            when {
+                t < toStop -> t
+                t < toStop + DWARF_PAUSE -> toStop
+                else -> t - DWARF_PAUSE
+            }
+        val x = dwarfFrom + (walked / DWARF_SLOW).toInt()
+        val pose =
+            when {
+                t in toStop + DWARF_PAUSE / 4 until toStop + DWARF_PAUSE * 3 / 4 -> 2
+                t in toStop until toStop + DWARF_PAUSE -> 0
+                else -> ((walked / STRIDE) % 2).toInt()
+            }
+        val dark = x + dwarfLooks[0].width / 2 < mouthRight
+        val look = dwarfLooks[pose + if (dark) 3 else 0]
+        add(PlacedPicture(look, x, stand - look.height + 1, FRONT))
+        if (x + look.width > jambColumns.first && x <= jambColumns.last) {
+            add(PlacedPicture(doorpost, jambColumns.first, doorpostTop, FRONT))
+        }
+    }
 
     /**
      * How low light [i] burns at [step]: mostly bright, now and then a look lower, never jumping more than a look; the
@@ -2000,6 +2204,90 @@ internal class Mine(
                 "ooooooooooo",
             )
         val PULLEY = listOf(".oo.", "oIio", "oihi", ".oo.")
+
+        /**
+         * The surprises (#332): their indices, how often one comes while lively, each in turn (a few times an hour),
+         * and when in that time.
+         */
+        const val CRITTERS = 0
+        const val DWARF = 1
+        const val SURPRISE_PERIOD = 3_600L
+        const val SURPRISE_SEED = 47L
+
+        /**
+         * The critters: how many, how far apart, steps a pixel, steps a stride, rows a step as one drops, steps a row
+         * as the last floats and every how many it sways, how far out from the beam it lands; their looks' indices.
+         */
+        const val CRITTER_COUNT = 4
+        const val CRITTER_GAP = 6
+        const val MARCH_SLOW = 2
+        const val STRIDE = 4L
+        const val DROP_ROWS = 2
+        const val BUCKET_RIM = 2
+        const val FLOAT_SLOW = 3
+        const val FLOAT_SWAY = 6L
+        const val LAND_OUT = 5
+        const val FALL = 2
+        const val FLOAT = 3
+
+        /** A tiny round critter facing right: its fuzz, its pale face and eye, its feet; another stride; hopping down. */
+        val CRITTER = listOf(".OO.", "Oofe", "oooo", "k..k")
+        val CRITTER_STRIDE = listOf(".kk.")
+        val CRITTER_FALLING = listOf("kOOk", "Oofe", "oooo", ".kk.")
+
+        /** The last critter under its umbrella, holding its stick. */
+        val FLOATING =
+            listOf(
+                "..UUU..",
+                ".UuuuU.",
+                "uuuuuuu",
+                "u..s..u",
+                "...s...",
+                "..OOs..",
+                "..Oofe.",
+                "..oooo.",
+                "..k..k.",
+            )
+
+        /**
+         * The dwarf: steps a pixel; how far past the jib's end he stops and for how long; how dim he is in the tunnel. His
+         * looks facing right: walking with the pick held up in front, another stride, the pick raised high.
+         */
+        const val DWARF_SLOW = 2
+        const val DWARF_STOP = 4
+        const val DWARF_PAUSE = 32
+        const val TUNNEL_DIM = 0.6f
+        val DWARF_WALK =
+            listOf(
+                "...........",
+                "......iii..",
+                "..hhhi.w.i.",
+                ".hHhhh.w...",
+                ".hhhhhhw...",
+                "..ssse.w...",
+                "..bbbsbw...",
+                ".CbbbbbsC..",
+                ".cCbbbcwc..",
+                ".cllllcw...",
+                "..cc.cc....",
+                ".kk...kk...",
+            )
+        val DWARF_STRIDE = listOf("...ccc.....", "...kkkk....")
+        val DWARF_RAISE =
+            listOf(
+                "......iii..",
+                ".....i.w.i.",
+                "..hhh..w...",
+                ".hHhhh.w...",
+                ".hhhhhhw...",
+                "..ssse.w...",
+                "..bbbsbs...",
+                ".CbbbbbC...",
+                ".cCbbbcc...",
+                ".cllllc....",
+                "..cc.cc....",
+                ".kk..kk....",
+            )
         val BUCKET = listOf(".iii.", "i...i", "oRrRo", "oWwdo", "oWwdo", ".ooo.")
         val LANTERN = listOf("..k..", ".ooo.", "o212o", "o101o", "o212o", ".ooo.", "..o..")
         val SMALL_LANTERN = listOf(".o.", "o0o", "o1o", ".o.")

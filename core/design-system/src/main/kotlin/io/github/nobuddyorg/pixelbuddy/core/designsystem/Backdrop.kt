@@ -5,9 +5,12 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -114,6 +117,59 @@ data class BackdropScene(
 }
 
 /**
+ * Where a [Backdrop] is: its [step], which counts only while the world moves, and the surprise it plays on demand
+ * (#332). Hoisted, so home can ask for a surprise from a gesture with [surprise]; read while drawing only, so a new step
+ * redraws the world's own layer and recomposes nothing.
+ */
+@Stable
+class BackdropState(
+    initialStep: Long = 0,
+) {
+    var step: Long by mutableLongStateOf(initialStep)
+        internal set
+
+    /** The surprise asked for with [surprise], while it plays; null else. */
+    internal var surprise: BackdropSurprise? by mutableStateOf(null)
+
+    /** Whether a surprise asked for plays now: from [surprise] until it is over. */
+    val surprising: Boolean get() = surprise != null
+
+    /**
+     * The world as last drawn, and whether Android's animations are on: set by [Backdrop], never read while composing.
+     * Null while no world is drawn, as before its pictures are ready and once it leaves home.
+     */
+    internal var art: WorldArt? = null
+    internal var animationsOn: Boolean = true
+
+    /** How many surprises were asked for: the next plays the world's next one, in turn. */
+    private var asked = 0
+
+    /**
+     * Plays one of the world's rare surprises at once (#332), whatever its motion, even while it stands still: the
+     * monkey, the genie, the flying car. Each call plays the next one in turn. True if one plays; false, and nothing
+     * happens, without a world drawn, with one that has no surprise on this screen, or while Android's animations are
+     * off. A surprise asked for while one plays starts over with the next.
+     */
+    fun surprise(): Boolean {
+        val art = art ?: return false
+        if (!animationsOn || art.surprises == 0) return false
+        surprise = BackdropSurprise(asked++ % art.surprises, step)
+        return true
+    }
+
+    /** At [step]: counts it, and ends the surprise asked for once it is over. */
+    internal fun stepTo(step: Long) {
+        this.step = step
+        val playing = surprise ?: return
+        val art = art
+        if (art == null || step - playing.start >= art.surpriseSteps(playing.index)) surprise = null
+    }
+}
+
+@Composable
+fun rememberBackdropState(): BackdropState = remember { BackdropState() }
+
+/**
  * The [scene]'s world over the sky (#303), in whole sky pixels like [DitheredSky], tinted by the sky's [colors]: a
  * dusk sky makes it warm, a night sky dark, and its windows and lanterns light up at night. It lies over the moving
  * sky (#81) and below home's text, so every colour in it is [SkySprites.textSafe].
@@ -121,6 +177,8 @@ data class BackdropScene(
  * It moves as [MovingSky] does: only while the screen is resumed, its window has the focus and nothing covers home
  * ([paused]), with Android's animations on and the battery saver off; else the last frame stays, or without motion
  * the still picture. A step redraws its own layer only. Decorative: TalkBack doesn't see it, and it takes no touches.
+ * A surprise asked for through its [state] (#332) moves whatever the motion, also with the battery saver on, but not
+ * while Android's animations are off.
  *
  * Its pictures are built off the main thread, as [LocalBackdropBuilds] has it: until they are ready only the sky
  * shows, then the world fades in. A new size builds it again from nothing; new colours keep the old pictures until
@@ -135,17 +193,26 @@ fun Backdrop(
     scanlines: Boolean = PixelBuddyTheme.style.scanlines,
     dithering: Boolean = PixelBuddyTheme.style.dithering,
     pixelSize: Dp = SkyImage.PixelSize,
-    /** The step it starts from: a preview or a test can show a moment of it. */
-    startStep: Long = 0L,
+    /** Its step and the surprise it plays; a preview or a test can start it at a moment of its own. */
+    state: BackdropState = rememberBackdropState(),
 ) {
+    val animationsOn = !rememberReducedMotion()
+    SideEffect { state.animationsOn = animationsOn }
+    // Gone from home, or another world: no surprise for the one it drew last.
+    DisposableEffect(state, scene.world) {
+        onDispose {
+            state.art = null
+            state.surprise = null
+        }
+    }
     val moving = scene.motion != BackdropMotion.Still && rememberMotionAllowed()
-    val running = moving && !paused && LocalWindowInfo.current.isWindowFocused
-    var step by remember { mutableLongStateOf(startStep) }
+    val surprising = state.surprise != null && animationsOn
+    val running = (moving || surprising) && !paused && LocalWindowInfo.current.isWindowFocused
     val stepMillis = scene.stepMillis
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(running, stepMillis, lifecycle) {
+    LaunchedEffect(running, stepMillis, lifecycle, state) {
         if (running) {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { countSteps(step, stepMillis) { step = it } }
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { countSteps(state.step, stepMillis, state::stepTo) }
         }
     }
     val motion = if (moving) scene.motion else BackdropMotion.Still
@@ -158,7 +225,7 @@ fun Backdrop(
                     val block = SkyImage.blockPx(pixelSize.toPx())
                     val key = BackdropKey.of(scene.world, size.width, size.height, block, colors, dithering, scanline)
                     val world = builds.build(key)
-                    onDrawBehind { world.draw(this, step, motion) }
+                    onDrawBehind { world.draw(this, state, motion) }
                 },
         )
         return
@@ -172,11 +239,11 @@ fun Backdrop(
         } else {
             null
         }
-    val built by rememberBuiltWorld(key, motion, builds) { step }
+    val built by rememberBuiltWorld(key, motion, builds) { state.step }
     // Pictures of another size don't fit: nothing until this size's are ready.
     val shown = built?.takeIf { key != null && it.key.fits(key) }
     val fade = remember { Animatable(0f) }
-    val reducedMotion = rememberReducedMotion()
+    val reducedMotion = !animationsOn
     LaunchedEffect(shown != null) {
         when {
             shown == null -> fade.snapTo(0f)
@@ -191,7 +258,9 @@ fun Backdrop(
                 .graphicsLayer {
                     clip = true
                     alpha = fade.value
-                }.drawBehind { shown?.draw(this, step, motion) },
+                }.drawBehind {
+                    if (shown == null) state.art = null else shown.draw(this, state, motion)
+                },
     )
 }
 
@@ -311,11 +380,16 @@ internal class BuiltWorld(
     val art: WorldArt,
     private val painter: BackdropPainter,
 ) {
+    /** Its frame at [state]'s step with [motion], and the surprise asked for while it plays; [state] then has it. */
     fun draw(
         scope: DrawScope,
-        step: Long,
+        state: BackdropState,
         motion: BackdropMotion,
-    ) = painter.draw(scope, art.frame(step, motion))
+    ) {
+        state.art = art
+        val surprise = state.surprise.takeIf { state.animationsOn }
+        painter.draw(scope, art.frame(state.step, motion, surprise))
+    }
 }
 
 /**

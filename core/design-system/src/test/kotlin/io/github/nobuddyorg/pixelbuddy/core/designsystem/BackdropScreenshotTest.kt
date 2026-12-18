@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -30,6 +31,7 @@ class BackdropScreenshotTest {
         colors: List<Color> = PixelBuddyColors.Sky,
         step: Long = 0,
         scanlines: Boolean = false,
+        surprise: BackdropSurprise? = null,
     ) {
         // Built in the first frame, so the picture has it.
         CompositionLocalProvider(LocalBackdropBuilds provides BackdropBuilds.Now) {
@@ -41,21 +43,144 @@ class BackdropScreenshotTest {
                     paused = true,
                     colors = colors,
                     scanlines = scanlines,
-                    startStep = step,
+                    state = remember { BackdropState(step).also { it.surprise = surprise } },
                 )
             }
         }
     }
 
-    /** The first step at which [world]'s frame on this screen (274 × 594 sky pixels) has what [wanted] asks for. */
-    private fun stepWith(
+    /**
+     * The first lively step at which [world] on this screen, under [colors], has what [wanted] asks for, by its own
+     * sprites. The screen's 1079 × 2339 pixels in whole sky pixels of 4 (1.5 dp at 420 dpi, rounded) are 270 × 585 sky
+     * pixels, the area the backdrop sizes its world for (#332).
+     */
+    private inline fun <reified A : WorldArt> stepWith(
         world: BackdropWorld,
-        motion: BackdropMotion,
         colors: List<Color>,
-        wanted: (BackdropFrame) -> Boolean,
+        wanted: A.(BackdropFrame) -> Boolean,
     ): Long {
-        val art = BackdropWorlds.art(world, BackdropArea.of(274, 594), BackdropTones(colors, dithering = true))
-        return (0L until 100_000L).first { wanted(art.frame(it, motion)) }
+        val area = BackdropArea.of(SCREEN_WIDTH, SCREEN_HEIGHT)
+        val art = BackdropWorlds.art(world, area, BackdropTones(colors, dithering = true)) as A
+        return (0L until SEARCHED).first { art.wanted(art.frame(it, BackdropMotion.Lively)) }
+    }
+
+    /**
+     * The step into [world]'s surprise [index], asked for (#332), at which, lively on this screen under [colors], its
+     * frame has what [wanted] asks for.
+     */
+    private inline fun <reified A : WorldArt> momentOf(
+        world: BackdropWorld,
+        colors: List<Color>,
+        index: Int,
+        wanted: A.(BackdropFrame) -> Boolean,
+    ): Long {
+        val area = BackdropArea.of(SCREEN_WIDTH, SCREEN_HEIGHT)
+        val art = BackdropWorlds.art(world, area, BackdropTones(colors, dithering = true)) as A
+        val asked = BackdropSurprise(index, SURPRISE_AT)
+        return (0L until art.surpriseSteps(index)).first {
+            art.wanted(art.frame(SURPRISE_AT + it, BackdropMotion.Lively, asked))
+        }
+    }
+
+    /** [world], lively at night, [moment] steps into its surprise [index], asked for (#332). */
+    private fun surprise(
+        world: BackdropWorld,
+        index: Int,
+        moment: Long,
+        name: String,
+    ) {
+        compose.setContent {
+            World(
+                BackdropScene(world, BackdropMotion.Lively),
+                NightSky,
+                SURPRISE_AT + moment,
+                scanlines = true,
+                surprise = BackdropSurprise(index, SURPRISE_AT),
+            )
+        }
+        compose.onRoot().captureRoboImage(name)
+    }
+
+    @Test
+    fun `tentacle cartoon's surprise, the toilet popped in, crackling (#332)`() {
+        val moment =
+            momentOf<TentacleCartoon>(BackdropWorld.TentacleCartoon, NightSky, 0) { frame ->
+                frame.pictures.any { it.picture === toiletLook } &&
+                    frame.pictures.any { it.picture === toiletFlashLooks[0] }
+            }
+        surprise(BackdropWorld.TentacleCartoon, 0, moment, "Backdrop_tentacle_cartoon_toilet.png")
+    }
+
+    @Test
+    fun `noir city's surprise, the flying car between the towers (#332)`() {
+        val moment =
+            momentOf<NoirCity>(BackdropWorld.NoirCity, NightSky, 0) { frame ->
+                frame.pictures.any { it.picture in flyingCarLooks && it.x in FLYER_FROM..FLYER_TO }
+            }
+        surprise(BackdropWorld.NoirCity, 0, moment, "Backdrop_noir_city_flying_car.png")
+    }
+
+    @Test
+    fun `noir city's surprise, the skeleton tipping its hat under the lamp (#332)`() {
+        val moment =
+            momentOf<NoirCity>(BackdropWorld.NoirCity, NightSky, 1) { frame ->
+                frame.pictures.any { it.picture === skeletonLooks[3] }
+            }
+        surprise(BackdropWorld.NoirCity, 1, moment, "Backdrop_noir_city_skeleton.png")
+    }
+
+    @Test
+    fun `haunted mansion's surprise, the meteor streaking down (#332)`() {
+        val moment =
+            momentOf<HauntedMansion>(BackdropWorld.HauntedMansion, NightSky, 0) { frame ->
+                frame.pictures.count { it.picture === meteorLook } == 1
+            } + METEOR_ON
+        surprise(BackdropWorld.HauntedMansion, 0, moment, "Backdrop_haunted_mansion_meteor.png")
+    }
+
+    @Test
+    fun `haunted mansion's surprise, the meteor's flash behind the hill (#332)`() {
+        val moment =
+            momentOf<HauntedMansion>(BackdropWorld.HauntedMansion, NightSky, 0) { frame ->
+                frame.pictures.any { it.picture === meteorFlashLooks[1] }
+            }
+        surprise(BackdropWorld.HauntedMansion, 0, moment, "Backdrop_haunted_mansion_meteor_flash.png")
+    }
+
+    @Test
+    fun `mine's surprise, the critters marching along the jib (#332)`() {
+        val moment =
+            momentOf<Mine>(BackdropWorld.Mine, NightSky, 0) { frame ->
+                frame.pictures.count { it.picture in critterLooks } >= CRITTERS_OUT
+            }
+        surprise(BackdropWorld.Mine, 0, moment, "Backdrop_mine_critters.png")
+    }
+
+    @Test
+    fun `mine's surprise, the last critter floating down under its umbrella (#332)`() {
+        val moment =
+            momentOf<Mine>(BackdropWorld.Mine, NightSky, 0) { frame ->
+                frame.pictures.any { it.picture === critterLooks.last() }
+            } + FLOAT_ON
+        surprise(BackdropWorld.Mine, 0, moment, "Backdrop_mine_umbrella.png")
+    }
+
+    @Test
+    fun `mine's surprise, the dwarf raising his pick (#332)`() {
+        val moment =
+            momentOf<Mine>(BackdropWorld.Mine, NightSky, 1) { frame ->
+                frame.pictures.any { it.picture === dwarfLooks[2] }
+            }
+        surprise(BackdropWorld.Mine, 1, moment, "Backdrop_mine_dwarf.png")
+    }
+
+    @Test
+    fun `lava castle's surprise, the princess waving from the tower (#332)`() {
+        val moment =
+            momentOf<LavaCastle>(BackdropWorld.LavaCastle, NightSky, 0) { frame ->
+                frame.pictures.any { it.picture === princessLooks[2] }
+            }
+        surprise(BackdropWorld.LavaCastle, 0, moment, "Backdrop_lava_castle_princess.png")
     }
 
     @Test
@@ -91,22 +216,15 @@ class BackdropScreenshotTest {
 
     @Test
     fun `tentacle cartoon at night, bouncing up between the houses, with smoke`() {
-        val art =
-            BackdropWorlds.art(
-                BackdropWorld.TentacleCartoon,
-                BackdropArea.of(274, 594),
-                BackdropTones(NightSky, dithering = true),
-            ) as TentacleCartoon
         // Well up out of the knoll and curled over, while the chimneys puff.
         val step =
-            (0L until 100_000L).first { step ->
-                val frame = art.frame(step, BackdropMotion.Lively)
-                val tentacle = frame.pictures.firstOrNull { it.picture in art.tentacleLooks }
+            stepWith<TentacleCartoon>(BackdropWorld.TentacleCartoon, NightSky) { frame ->
+                val tentacle = frame.pictures.firstOrNull { it.picture in tentacleLooks }
                 tentacle != null &&
                     tentacle.after == TENTACLE_HILLS &&
                     tentacle.picture.height >= TENTACLE_TALL &&
                     tentacle.picture.width * 2 >= tentacle.picture.height &&
-                    frame.pictures.count { it.picture in art.smokeLooks } >= SMOKE_PUFFS
+                    frame.pictures.count { it.picture in smokeLooks } >= SMOKE_PUFFS
             }
         compose.setContent {
             World(BackdropScene(BackdropWorld.TentacleCartoon, BackdropMotion.Lively), NightSky, step, scanlines = true)
@@ -129,7 +247,7 @@ class BackdropScreenshotTest {
     @Test
     fun `noir city at night, lively, with lightning and a car`() {
         val step =
-            stepWith(BackdropWorld.NoirCity, BackdropMotion.Lively, NightSky) { frame ->
+            stepWith<NoirCity>(BackdropWorld.NoirCity, NightSky) { frame ->
                 val bolt = frame.pictures.any { it.after == NOIR_FAR && it.picture.width <= NOIR_BOLT_WIDTH }
                 // The car, besides the one lamp, on the street past the office.
                 val car =
@@ -159,17 +277,10 @@ class BackdropScreenshotTest {
 
     @Test
     fun `haunted mansion at night, lively, with the ghost and bats`() {
-        val art =
-            BackdropWorlds.art(
-                BackdropWorld.HauntedMansion,
-                BackdropArea.of(274, 594),
-                BackdropTones(NightSky, dithering = true),
-            ) as HauntedMansion
         val step =
-            (0L until 100_000L).first { step ->
-                val frame = art.frame(step, BackdropMotion.Lively)
-                val ghost = frame.pictures.firstOrNull { it.picture in art.ghostLooks }
-                val bats = frame.pictures.count { it.picture in art.batLooks }
+            stepWith<HauntedMansion>(BackdropWorld.HauntedMansion, NightSky) { frame ->
+                val ghost = frame.pictures.firstOrNull { it.picture in ghostLooks }
+                val bats = frame.pictures.count { it.picture in batLooks }
                 ghost != null && ghost.x in GHOST_FROM..GHOST_TO && bats == BATS
             }
         compose.setContent {
@@ -192,18 +303,11 @@ class BackdropScreenshotTest {
 
     @Test
     fun `forest at night, lively, with falling leaves and fireflies`() {
-        val art =
-            BackdropWorlds.art(
-                BackdropWorld.Forest,
-                BackdropArea.of(274, 594),
-                BackdropTones(NightSky, dithering = true),
-            ) as Forest
         val step =
-            (0L until 100_000L).first { step ->
-                val frame = art.frame(step, BackdropMotion.Lively)
+            stepWith<Forest>(BackdropWorld.Forest, NightSky) { frame ->
                 // Leaves well out of the canopy, and fireflies glowing.
-                val leaves = frame.pictures.count { it.picture in art.leafLooks && it.y in LEAVES_FROM..LEAVES_TO }
-                val fireflies = frame.pictures.count { it.picture in art.fireflyLooks.drop(2) }
+                val leaves = frame.pictures.count { it.picture in leafLooks && it.y in LEAVES_FROM..LEAVES_TO }
+                val fireflies = frame.pictures.count { it.picture in fireflyLooks.drop(2) }
                 leaves >= 2 && fireflies >= FIREFLIES
             }
         compose.setContent {
@@ -226,26 +330,19 @@ class BackdropScreenshotTest {
 
     @Test
     fun `mine at night, lively, with the cart out and sparks flying`() {
-        val art =
-            BackdropWorlds.art(
-                BackdropWorld.Mine,
-                BackdropArea.of(274, 594),
-                BackdropTones(NightSky, dithering = true),
-            ) as Mine
-        val parked =
-            art
-                .frame(0, BackdropMotion.Still)
-                .pictures
-                .first { it.picture in art.cartLooks }
-                .x
         // The cart rolled out of the tunnel and on past where it stands, while the forge throws up its sparks.
         val step =
-            (0L until 100_000L).first { step ->
-                val frame = art.frame(step, BackdropMotion.Lively)
-                val cart = frame.pictures.firstOrNull { it.picture in art.cartLooks }
+            stepWith<Mine>(BackdropWorld.Mine, NightSky) { frame ->
+                val cart = frame.pictures.firstOrNull { it.picture in cartLooks }
                 cart != null &&
-                    cart.x - parked in CART_FROM..CART_TO &&
-                    frame.pictures.count { it.picture in art.sparkLooks } >= SPARKS
+                    frame.pictures.count { it.picture in sparkLooks } >= SPARKS &&
+                    cart.x -
+                    this
+                        .frame(0, BackdropMotion.Still)
+                        .pictures
+                        .first { it.picture in cartLooks }
+                        .x in
+                    CART_FROM..CART_TO
             }
         compose.setContent {
             World(BackdropScene(BackdropWorld.Mine, BackdropMotion.Lively), NightSky, step, scanlines = true)
@@ -267,21 +364,14 @@ class BackdropScreenshotTest {
 
     @Test
     fun `lava castle at night, lively, with the dragon crossing and embers rising`() {
-        val art =
-            BackdropWorlds.art(
-                BackdropWorld.LavaCastle,
-                BackdropArea.of(274, 594),
-                BackdropTones(NightSky, dithering = true),
-            ) as LavaCastle
         // The dragon well in sight in the gap right of the castle, its wings up, while embers rise off the lake.
         val step =
-            (0L until 100_000L).first { step ->
-                val frame = art.frame(step, BackdropMotion.Lively)
-                val dragon = frame.pictures.firstOrNull { it.picture in art.dragonLooks }
+            stepWith<LavaCastle>(BackdropWorld.LavaCastle, NightSky) { frame ->
+                val dragon = frame.pictures.firstOrNull { it.picture in dragonLooks }
                 dragon != null &&
                     dragon.x in DRAGON_FROM..DRAGON_TO &&
-                    dragon.picture === art.dragonLooks[0] &&
-                    frame.pictures.count { it.picture in art.emberLooks } >= EMBERS
+                    dragon.picture === dragonLooks[0] &&
+                    frame.pictures.count { it.picture in emberLooks } >= EMBERS
             }
         compose.setContent {
             World(BackdropScene(BackdropWorld.LavaCastle, BackdropMotion.Lively), NightSky, step, scanlines = true)
@@ -303,21 +393,14 @@ class BackdropScreenshotTest {
 
     @Test
     fun `sunken city at night, lively, with a school of fish crossing and bubbles rising`() {
-        val art =
-            BackdropWorlds.art(
-                BackdropWorld.SunkenCity,
-                BackdropArea.of(274, 594),
-                BackdropTones(NightSky, dithering = true),
-            ) as SunkenCity
         // The school well in sight over the broken arch, swimming right, while bubbles rise.
         val step =
-            (0L until 100_000L).first { step ->
-                val frame = art.frame(step, BackdropMotion.Lively)
-                val leader = frame.pictures.firstOrNull { it.picture in art.fishLooks }
+            stepWith<SunkenCity>(BackdropWorld.SunkenCity, NightSky) { frame ->
+                val leader = frame.pictures.firstOrNull { it.picture in fishLooks }
                 leader != null &&
                     leader.x in SCHOOL_FROM..SCHOOL_TO &&
-                    leader.picture in art.fishLooks.take(2) &&
-                    frame.pictures.count { it.picture in art.bubbleLooks } >= BUBBLES
+                    leader.picture in fishLooks.take(2) &&
+                    frame.pictures.count { it.picture in bubbleLooks } >= BUBBLES
             }
         compose.setContent {
             World(BackdropScene(BackdropWorld.SunkenCity, BackdropMotion.Lively), NightSky, step, scanlines = true)
@@ -339,18 +422,12 @@ class BackdropScreenshotTest {
 
     @Test
     fun `desert at night, lively, with sand blowing off the crests and the worm out of the sand`() {
-        val art =
-            BackdropWorlds.art(
-                BackdropWorld.Desert,
-                BackdropArea.of(274, 594),
-                BackdropTones(NightSky, dithering = true),
-            ) as Desert
         // The worm at its highest, far off, while wisps of sand stream off the near crests.
-        val highest = art.wormLooks[art.wormLooks.size / 2]
         val step =
-            (0L until 100_000L).first { step ->
-                val pictures = art.frame(step, BackdropMotion.Lively).pictures
-                pictures.any { it.picture === highest } && pictures.count { it.picture in art.sandLooks } >= WORM_WISPS
+            stepWith<Desert>(BackdropWorld.Desert, NightSky) { frame ->
+                val highest = wormLooks[wormLooks.size / 2]
+                frame.pictures.any { it.picture === highest } &&
+                    frame.pictures.count { it.picture in sandLooks } >= WORM_WISPS
             }
         compose.setContent {
             World(BackdropScene(BackdropWorld.Desert, BackdropMotion.Lively), NightSky, step, scanlines = true)
@@ -372,21 +449,14 @@ class BackdropScreenshotTest {
 
     @Test
     fun `synthwave highway at night, lively, with a car's tail lights receding and the grid on its way`() {
-        val art =
-            BackdropWorlds.art(
-                BackdropWorld.SynthwaveHighway,
-                BackdropArea.of(274, 594),
-                BackdropTones(NightSky, dithering = true),
-            ) as SynthwaveHighway
         // The tail lights well up the road, still a pair, while the grid's rows are halfway between two looks' ends.
         val step =
-            (0L until 100_000L).first { step ->
-                val frame = art.frame(step, BackdropMotion.Lively)
-                val lights = frame.pictures.filter { it.picture in art.lightLooks }
-                val ground = frame.pictures.first { it.picture in art.groundLooks }
+            stepWith<SynthwaveHighway>(BackdropWorld.SynthwaveHighway, NightSky) { frame ->
+                val lights = frame.pictures.filter { it.picture in lightLooks }
+                val ground = frame.pictures.first { it.picture in groundLooks }
                 lights.size == 2 &&
-                    lights[0].y - art.horizon in LIGHTS_FROM..LIGHTS_TO &&
-                    art.groundLooks.indexOf(ground.picture) == art.groundLooks.size / 2
+                    lights[0].y - horizon in LIGHTS_FROM..LIGHTS_TO &&
+                    groundLooks.indexOf(ground.picture) == groundLooks.size / 2
             }
         compose.setContent {
             World(
@@ -415,18 +485,11 @@ class BackdropScreenshotTest {
 
     @Test
     fun `space at night, lively, with the saucer crossing and a shooting star`() {
-        val art =
-            BackdropWorlds.art(
-                BackdropWorld.Space,
-                BackdropArea.of(274, 594),
-                BackdropTones(NightSky, dithering = true),
-            ) as Space
         // The saucer well in sight left of the planet while a shooting star streaks, whole with its tail.
         val step =
-            (0L until 100_000L).first { step ->
-                val pictures = art.frame(step, BackdropMotion.Lively).pictures
-                pictures.any { it.picture in art.saucerLooks && it.x in SAUCER_FROM..SAUCER_TO } &&
-                    pictures.any { it.picture === art.shootLooks[1] }
+            stepWith<Space>(BackdropWorld.Space, NightSky) { frame ->
+                frame.pictures.any { it.picture in saucerLooks && it.x in SAUCER_FROM..SAUCER_TO } &&
+                    frame.pictures.any { it.picture === shootLooks[1] }
             }
         compose.setContent {
             World(BackdropScene(BackdropWorld.Space, BackdropMotion.Lively), NightSky, step, scanlines = true)
@@ -448,20 +511,12 @@ class BackdropScreenshotTest {
 
     @Test
     fun `arabian nights at night, lively, the genie risen from its lamp and the flying carpet over the city`() {
-        val art =
-            BackdropWorlds.art(
-                BackdropWorld.ArabianNights,
-                BackdropArea.of(274, 594),
-                BackdropTones(NightSky, dithering = true),
-            ) as ArabianNights
         // The genie hovering over its lamp, all of it formed, while the carpet passes over the city on the right.
-        val hovering = art.genieLooks.takeLast(GENIE_HOVERS)
-        val carpets = art.carpetLooks + art.carpetLooksBack
         val step =
-            (0L until 100_000L).first { step ->
-                val pictures = art.frame(step, BackdropMotion.Lively).pictures
-                pictures.any { it.picture in hovering } &&
-                    pictures.any { it.picture in carpets && it.x in CARPET_FROM..CARPET_TO }
+            stepWith<ArabianNights>(BackdropWorld.ArabianNights, NightSky) { frame ->
+                val carpets = carpetLooks + carpetLooksBack
+                frame.pictures.any { it.picture in genieLooks.takeLast(GENIE_HOVERS) } &&
+                    frame.pictures.any { it.picture in carpets && it.x in CARPET_FROM..CARPET_TO }
             }
         compose.setContent {
             World(BackdropScene(BackdropWorld.ArabianNights, BackdropMotion.Lively), NightSky, step, scanlines = true)
@@ -471,17 +526,10 @@ class BackdropScreenshotTest {
 
     @Test
     fun `arabian nights by day, lively, with birds crossing and a puff from the oil lamp`() {
-        val art =
-            BackdropWorlds.art(
-                BackdropWorld.ArabianNights,
-                BackdropArea.of(274, 594),
-                BackdropTones(DaySky, dithering = true),
-            ) as ArabianNights
         val step =
-            (0L until 100_000L).first { step ->
-                val pictures = art.frame(step, BackdropMotion.Lively).pictures
-                pictures.any { it.picture in art.flockLooks && it.x in FLOCK_FROM..FLOCK_TO } &&
-                    pictures.any { it.picture === art.puffLooks[2] }
+            stepWith<ArabianNights>(BackdropWorld.ArabianNights, DaySky) { frame ->
+                frame.pictures.any { it.picture in flockLooks && it.x in FLOCK_FROM..FLOCK_TO } &&
+                    frame.pictures.any { it.picture === puffLooks[2] }
             }
         compose.setContent { World(BackdropScene(BackdropWorld.ArabianNights, BackdropMotion.Lively), DaySky, step) }
         compose.onRoot().captureRoboImage("Backdrop_arabian_nights_day.png")
@@ -489,17 +537,10 @@ class BackdropScreenshotTest {
 
     @Test
     fun `arabian nights by day, lively, the genie hovering over its lamp`() {
-        val art =
-            BackdropWorlds.art(
-                BackdropWorld.ArabianNights,
-                BackdropArea.of(274, 594),
-                BackdropTones(DaySky, dithering = true),
-            ) as ArabianNights
         // By day the genie is smoke and cloth in daylight: his outline and billows must still read over the terrace.
-        val hovering = art.genieLooks.takeLast(GENIE_HOVERS)
         val step =
-            (0L until 100_000L).first { step ->
-                art.frame(step, BackdropMotion.Lively).pictures.any { it.picture in hovering }
+            stepWith<ArabianNights>(BackdropWorld.ArabianNights, DaySky) { frame ->
+                frame.pictures.any { it.picture in genieLooks.takeLast(GENIE_HOVERS) }
             }
         compose.setContent { World(BackdropScene(BackdropWorld.ArabianNights, BackdropMotion.Lively), DaySky, step) }
         compose.onRoot().captureRoboImage("Backdrop_arabian_nights_day_genie.png")
@@ -514,7 +555,7 @@ class BackdropScreenshotTest {
     @Test
     fun `mushroom land at night, lively, with the critter hopping along the ledge and fireflies out`() {
         val step =
-            mushroomStep(NightSky) { frame ->
+            stepWith<MushroomLand>(BackdropWorld.MushroomLand, NightSky) { frame ->
                 val along = ledgeX + CRITTER_IN until CRITTER_TO
                 frame.pictures.any { it.picture in critterLooks && it.x in along } &&
                     frame.pictures.count { it.picture in fireflyLooks } >= FIREFLIES
@@ -528,27 +569,13 @@ class BackdropScreenshotTest {
     @Test
     fun `mushroom land by day, lively, the hero bumping the golden block from below as the coin pops out`() {
         val step =
-            mushroomStep(DaySky) { frame ->
+            stepWith<MushroomLand>(BackdropWorld.MushroomLand, DaySky) { frame ->
                 val block = frame.pictures.single { it.picture === goldBlock }
                 frame.pictures.any { it.picture in heroLooks && it.y == block.y + goldBlock.height - 1 } &&
                     frame.pictures.any { it.picture in coinLooks && it.y < goldAt.second - COIN_OUT }
             }
         compose.setContent { World(BackdropScene(BackdropWorld.MushroomLand, BackdropMotion.Lively), DaySky, step) }
         compose.onRoot().captureRoboImage("Backdrop_mushroom_land_day.png")
-    }
-
-    /**
-     * The first lively step at which mushroom land on this screen has what [wanted] asks for, by its own sprites. The
-     * screen's 1079 × 2339 pixels in whole sky pixels of 4 (1.5 dp at 420 dpi, rounded) are 270 × 585 sky pixels.
-     */
-    private fun mushroomStep(
-        colors: List<Color>,
-        wanted: MushroomLand.(BackdropFrame) -> Boolean,
-    ): Long {
-        val area = BackdropArea.of(SCREEN_WIDTH, SCREEN_HEIGHT)
-        val tones = BackdropTones(colors, dithering = true)
-        val art = BackdropWorlds.art(BackdropWorld.MushroomLand, area, tones) as MushroomLand
-        return (0L until 100_000L).first { art.wanted(art.frame(it, BackdropMotion.Lively)) }
     }
 
     private companion object {
@@ -613,9 +640,22 @@ class BackdropScreenshotTest {
         const val CRITTER_TO = 124
         const val COIN_OUT = 4
 
-        /** This screen in sky pixels, as the backdrop sizes it. */
+        /**
+         * When the surprises (#332) are asked for in their pictures; where the noir city's flying car is well in sight
+         * between the towers; a few steps into the meteor's streak; the critters out on the jib; a few steps into the
+         * last critter's float.
+         */
+        const val SURPRISE_AT = 1_000L
+        const val FLYER_FROM = 80
+        const val FLYER_TO = 100
+        const val METEOR_ON = 6
+        const val CRITTERS_OUT = 3
+        const val FLOAT_ON = 16
+
+        /** This screen in sky pixels, as the backdrop sizes it; how many steps are searched for a moment. */
         const val SCREEN_WIDTH = 270
         const val SCREEN_HEIGHT = 585
+        const val SEARCHED = 100_000L
 
         /** Enough wisps of sand in the air in the desert to see them blow, while the worm is out. */
         const val WORM_WISPS = 2

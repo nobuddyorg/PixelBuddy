@@ -24,7 +24,8 @@ import kotlin.math.sqrt
  * - Still: one picture.
  * - Calm: the lava's glow pulses slowly; embers rise from the lake on the heat, sway and fade.
  * - Lively: more embers; now and then a dragon crosses far off, a small silhouette flapping its wings, behind the
- *   near peaks and the castle. The peaks stand still.
+ *   near peaks and the castle. The peaks stand still. Rarely, on a big screen, a surprise (#332): the tower's window
+ *   opens and a princess waves from it.
  *
  * Every picture is drawn once at construction; a frame only places them. Our own drawing: no game's castle, dragon,
  * characters or art.
@@ -707,6 +708,7 @@ internal class LavaCastle(
     override fun moving(
         step: Long,
         motion: BackdropMotion,
+        surprise: BackdropSurprise?,
     ): List<PlacedPicture> =
         buildList {
             val calm = motion != BackdropMotion.Still
@@ -714,7 +716,46 @@ internal class LavaCastle(
             if (lively && !tiny) dragon(step)
             add(PlacedPicture(lavaLooks[if (calm) pulse(step) else LAVA_LOOKS / 2], 0, lakeTop, NEAR_LAYER))
             if (calm && !tiny) embers(step, if (lively) LIVELY_EMBERS else CALM_EMBERS)
+            princess(surpriseAt(step, surprise, lively, SURPRISE_PERIOD, SURPRISE_SEED).age(PRINCESS, step))
         }
+
+    // ---- The surprise (#332) ----
+
+    /** Its surprise, only where the castle is big enough for its tower's window: the princess waving. */
+    override val surprises: Int get() = if (big) 1 else 0
+
+    override fun surpriseSteps(index: Int): Int = PRINCESS_STEPS
+
+    /**
+     * The tower's window opened, and a princess of our own in it: a little gold crown, long auburn hair, a pink dress, waving
+     * with her arm down and up. The window's inside is lit at dusk and at night, dark by day.
+     */
+    val princessLooks: List<Picture> =
+        run {
+            val colors =
+                mapOf(
+                    'o' to stoneShade,
+                    'L' to window,
+                    'y' to scenery(0xFFFFC830),
+                    'h' to scenery(0xFF7A3A1E),
+                    'f' to scenery(0xFFF0C09C),
+                    'a' to scenery(0xFFF0C09C),
+                    'd' to scenery(0xFFE0609C),
+                )
+            listOf(WINDOW_OPEN, PRINCESS_DOWN, PRINCESS_UP).map { picture(colors, *it.toTypedArray()) }
+        }
+
+    /** The princess's moment [t] steps in, if it is on: the window opens, she looks out, waves, and it shuts again. */
+    private fun MutableList<PlacedPicture>.princess(t: Long) {
+        if (!big || t !in 0 until PRINCESS_STEPS) return
+        val look =
+            when {
+                t < OPENING || t >= PRINCESS_STEPS - OPENING -> 0
+                t < OPENING * 2 || t >= PRINCESS_STEPS - OPENING * 2 -> 1
+                else -> if ((t / WAVE_STEPS) % 2 == 0L) 2 else 1
+            }
+        add(PlacedPicture(princessLooks[look], castleX + TOWER_WINDOW_X, castleY + TOWER_WINDOW_Y, CRAG_LAYER))
+    }
 
     /** The lava's look at [step]: it warms and cools slowly, a look at a time. */
     private fun pulse(step: Long): Int {
@@ -994,6 +1035,25 @@ internal class LavaCastle(
                     "......dd.d....",
                 ),
             )
+
+        /**
+         * The surprise (#332): its index, how often it comes while lively (a few times an hour) and when in that time,
+         * how long it lasts, the steps the window takes to open and the princess to look out, a wave's steps, and where
+         * the window lies in the big castle.
+         */
+        const val PRINCESS = 0
+        const val SURPRISE_PERIOD = 4_800L
+        const val SURPRISE_SEED = 48L
+        const val PRINCESS_STEPS = 64
+        const val OPENING = 8
+        const val WAVE_STEPS = 4L
+        const val TOWER_WINDOW_X = 22
+        const val TOWER_WINDOW_Y = 4
+
+        /** The tower's top with its window opened: empty, the princess with her arm down, waving it up. */
+        val WINDOW_OPEN = listOf("..o...", ".oLo..", ".LLL..", ".LLL..", ".LLL..", ".LLL..", ".oLLo.")
+        val PRINCESS_DOWN = listOf("..o...", ".oLo..", ".LyL..", ".hfh..", ".hfha.", ".dddd.", ".oLLo.")
+        val PRINCESS_UP = listOf("..o..a", ".oLo.a", ".LyLa.", ".hfha.", ".hfh..", ".ddd..", ".oLLo.")
 
         /** The layers the moving pictures lie over: the far peaks, the near peaks and the crag. */
         const val FAR_LAYER = 0

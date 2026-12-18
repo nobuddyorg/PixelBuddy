@@ -1,5 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.core.designsystem
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropTones.Companion.FAR
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropTones.Companion.MIDDLE
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropTones.Companion.NEAR
@@ -21,7 +23,8 @@ import kotlin.math.sin
  * and goes dark, two at most at a time; still, only the candle's window is lit. Lively, the windows light up and go
  * dark more often and now and then a dark figure passes across a lit one; bats flit over the roofs at dusk and at
  * night, now and then lightning lights up the mansion and the hill and a little ghost drifts by trailing its wispy
- * tail; by day now and then a few crows fly across far off, behind the hill. The hills stand still. Our own drawing:
+ * tail; by day now and then a few crows fly across far off, behind the hill. The hills stand still. Rarely, not on
+ * small screens, a surprise (#332): a glowing green meteor streaks down behind the hill and flashes. Our own drawing:
  * the mansion, the ghost and all the rest are no game's or film's.
  */
 internal class HauntedMansion(
@@ -945,6 +948,7 @@ internal class HauntedMansion(
     override fun moving(
         step: Long,
         motion: BackdropMotion,
+        surprise: BackdropSurprise?,
     ): List<PlacedPicture> =
         buildList {
             val calm = motion != BackdropMotion.Still
@@ -962,7 +966,93 @@ internal class HauntedMansion(
             }
             if (lively && tones.night && !tiny) bats(step)
             if (lively && !tones.night && !tiny) crows(step)
+            meteor(surpriseAt(step, surprise, lively, SURPRISE_PERIOD, SURPRISE_SEED).age(METEOR, step))
         }
+
+    // ---- The surprise (#332) ----
+
+    /** Its surprise, not on small screens: a glowing green meteor streaks down behind the mansion with a flash. */
+    override val surprises: Int get() = if (tiny || small) 0 else 1
+
+    override fun surpriseSteps(index: Int): Int = METEOR_STEPS
+
+    private val meteorCore = SkySprites.textSafe(Color(0xFFE8FFD0)).toArgb()
+    private val meteorGlow = SkySprites.textSafe(Color(0xFF8CFF70)).toArgb()
+    private val meteorTail = SkySprites.textSafe(Color(0xFF4CC850)).toArgb()
+    private val meteorFaint = SkySprites.textSafe(Color(0xFF2C7A3C)).toArgb()
+
+    /**
+     * The meteor as it streaks down to the left, steeply: a glowing white-green head and a long green tail up behind
+     * it, thinning out.
+     */
+    val meteorLook: Picture =
+        Picture(METEOR_TAIL / 2 + 3, METEOR_TAIL + 3).also { out ->
+            val headX = 1
+            val headY = out.height - 2
+            for (k in METEOR_TAIL downTo 1) {
+                val color =
+                    when {
+                        k > METEOR_TAIL * 2 / 3 -> meteorFaint
+                        k > METEOR_TAIL / 3 -> meteorTail
+                        else -> meteorGlow
+                    }
+                val x = headX + (k + 1) / 2
+                val y = headY - k
+                if (k > METEOR_TAIL * 2 / 3 && k % 2 == 0) continue
+                out[x, y] = color
+                if (k <= METEOR_TAIL / 3) out[x + 1, y] = meteorTail
+            }
+            for ((dx, dy) in listOf(0 to -1, -1 to 0, 1 to 0, 0 to 1)) out[headX + dx, headY + dy] = meteorGlow
+            out[headX, headY] = meteorCore
+        }
+
+    /** The flash where it comes down, behind the mansion: a burst growing, at its brightest, and fading out. */
+    val meteorFlashLooks: List<Picture> =
+        listOf(FLASH_SMALL, FLASH_BIG, FLASH_FADING).map { radius ->
+            val size = radius * 2 + 1
+            Picture(size, size).also { out ->
+                for (y in 0 until size) {
+                    for (x in 0 until size) {
+                        val dx = x - radius
+                        val dy = y - radius
+                        val d2 = dx * dx + dy * dy
+                        // A disc of glow, its edge dithered, its middle bright, and rays along the axes.
+                        val ray = (dx == 0 || dy == 0) && d2 <= radius * radius
+                        when {
+                            radius != FLASH_FADING && d2 <= (radius / 3) * (radius / 3) -> out[x, y] = meteorCore
+                            d2 <= (radius / 2) * (radius / 2) -> out[x, y] = meteorGlow
+                            ray -> out[x, y] = meteorTail
+                            d2 <= radius * radius && (x + y) % 2 == 0 -> out[x, y] = meteorFaint
+                        }
+                    }
+                }
+            }
+        }
+
+    /** Where it comes down: just right of the mansion, low behind the hill's crest, so its flash shows round it. */
+    private val impactX = min(width - FLASH_BIG, houseX + house.picture.width + IMPACT_OUT)
+    private val impactY = crest
+
+    /** How far it falls in sight: from below the middle of the screen down to behind the mansion. */
+    private val fall = max(1, min(METEOR_FALL, impactY - (height / 2 + 1) - meteorLook.height))
+
+    /**
+     * The meteor [t] steps after it appeared, if it did: it streaks down steeply from the upper right to behind the
+     * mansion, hidden by it as it comes down, and there it flashes green, the flash fading out.
+     */
+    private fun MutableList<PlacedPicture>.meteor(t: Long) {
+        if (t !in 0 until METEOR_STEPS) return
+        if (t < STREAK_STEPS) {
+            val down = (fall * (t + 1) / STREAK_STEPS).toInt()
+            val headX = impactX + (fall - down) / 2
+            val headY = impactY - fall + down
+            add(PlacedPicture(meteorLook, headX - 1, headY - meteorLook.height + 2, FAR_LAYER))
+            return
+        }
+        val since = (t - STREAK_STEPS).toInt()
+        val look = meteorFlashLooks[METEOR_FLASH[min(since / FLASH_STEP, METEOR_FLASH.size - 1)]]
+        add(PlacedPicture(look, impactX - look.width / 2, impactY - look.height / 2, FAR_LAYER))
+    }
 
     /** Now and then lightning: the mansion and the hill light up, twice, and a bolt comes down behind on a dark night. */
     private fun MutableList<PlacedPicture>.lightning(step: Long) {
@@ -1311,6 +1401,25 @@ internal class HauntedMansion(
                 listOf(".......", "bb...bb", "..bbb..", "......."),
                 listOf(".......", ".......", ".bbbbb.", "b.....b"),
             )
+
+        /**
+         * The meteor (#332): its index, how often it comes while lively (a few times an hour) and when in that time;
+         * how long it lasts and streaks, how long its tail is, how far it falls at most; how far right of the mansion
+         * it comes down; its flash's looks in turn, each so many steps, and their sizes.
+         */
+        const val METEOR = 0
+        const val SURPRISE_PERIOD = 4_800L
+        const val SURPRISE_SEED = 46L
+        const val STREAK_STEPS = 14
+        const val FLASH_STEP = 3
+        val METEOR_FLASH = listOf(0, 1, 1, 2, 1, 2, 2)
+        val METEOR_STEPS = STREAK_STEPS + FLASH_STEP * METEOR_FLASH.size
+        const val METEOR_TAIL = 14
+        const val METEOR_FALL = 48
+        const val IMPACT_OUT = 4
+        const val FLASH_SMALL = 4
+        const val FLASH_BIG = 8
+        const val FLASH_FADING = 6
 
         /** The layers: the far hills, the hill with the mansion, the front. */
         const val FAR_LAYER = 0

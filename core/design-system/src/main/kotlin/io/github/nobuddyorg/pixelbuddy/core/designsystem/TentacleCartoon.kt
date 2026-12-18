@@ -1,5 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.core.designsystem
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropTones.Companion.FAR
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropTones.Companion.MIDDLE
 import java.util.concurrent.ConcurrentHashMap
@@ -27,7 +29,9 @@ import kotlin.math.sqrt
  * A coral-pink tentacle, outlined in a darker coral, with darker suckers along its inner side, peeks out of the ground
  * between the houses now and then: calm, it shoots up stretched thin, lands squashed, looks about and ducks away,
  * rarely and somewhere else each time, while the washing sways; lively, it comes out more often, bounces and waves the
- * curl of its tip, smoke puffs from the chimneys and the clouds drift; the hills stand still. Everything is outlined
+ * curl of its tip, smoke puffs from the chimneys and the clouds drift; the hills stand still. Rarely, not on small
+ * screens, a surprise (#332): lightning strikes and a portable toilet pops in on the knoll with a flash, crackles a
+ * while, and vanishes again in another flash. Everything is outlined
  * in a darker shade of its own colour, never in black. Our own drawing: the tentacle has no face, and nothing is
  * taken from a game.
  */
@@ -1429,22 +1433,147 @@ internal class TentacleCartoon(
     override fun moving(
         step: Long,
         motion: BackdropMotion,
+        surprise: BackdropSurprise?,
     ): List<PlacedPicture> =
         buildList {
             sunLooks.forEach { add(PlacedPicture(it, sunX - sunReach, sunY - sunReach, BackdropLayer.BEFORE_ALL)) }
+            val lively = motion == BackdropMotion.Lively
+            // Still, the toilet takes the tentacle's place while it is there; else it stands in front of it.
+            val toilet = surpriseAt(step, surprise, lively, SURPRISE_PERIOD, SURPRISE_SEED).age(TOILET, step)
             if (motion == BackdropMotion.Still) {
                 // The world's picture: the tentacle all out of the ground beside the middle house, curled over.
-                add(placed(stillLook, spots[0].x, stillLook.tall))
+                if (toilet < 0) add(placed(stillLook, spots[0].x, stillLook.tall))
                 washing.forEach { add(PlacedPicture(it.blown[0], it.x, it.y, VILLAGE)) }
+                toilet(toilet)
                 return@buildList
             }
-            val lively = motion == BackdropMotion.Lively
             peeking(step, lively)?.let(::add)
             washing.forEachIndexed { i, piece ->
                 add(PlacedPicture(piece.blown[blow(step, i, lively)], piece.x, piece.y, VILLAGE))
             }
             if (lively) smoke(step)
+            toilet(toilet)
         }
+
+    // ---- The surprise (#332) ----
+
+    /** The toilet's surprise, not on small screens: a portable toilet pops in where the tentacle peeks, and out. */
+    override val surprises: Int get() = if (small) 0 else 1
+
+    override fun surpriseSteps(index: Int): Int = TOILET_STEPS
+
+    /** [argb] in the world's light; on a dark night lifted a little towards [moon], so it reads against the dusk. */
+    private fun moonlit(
+        argb: Long,
+        moon: Long,
+    ): Int =
+        if (tones.dark) {
+            SkySprites.textSafe(SkySprites.mix(Color(tones.scenery(argb, CLEAR)), Color(moon), NIGHT_LIFT)).toArgb()
+        } else {
+            tones.scenery(argb, CLEAR)
+        }
+
+    private val toiletBlue = moonlit(0xFF3C74B4, 0xFF7A9CD0)
+    private val toiletLit = moonlit(0xFF5A94CC, 0xFFA8C4EC)
+    private val toiletShade = moonlit(0xFF2A5690, 0xFF5A76A8)
+    private val toiletDoor = moonlit(0xFF34689E, 0xFF6A8CC0)
+    private val toiletRoof = moonlit(0xFFC8D0DC, 0xFFDCE4F4)
+    private val toiletRoofShade = moonlit(0xFF98A4B8, 0xFFB4C0D8)
+    private val toiletVent = tones.scenery(0xFF1C2E4A, CLEAR)
+    private val toiletHandle = tones.scenery(0xFFE0C060, CLEAR)
+    private val flashCore = textSafe(0xFFFFFCE8)
+    private val flashRing = textSafe(0xFFFFE08A)
+    private val boltColor = textSafe(0xFFE8F0FF)
+
+    /**
+     * A portable toilet, our own cartoon one: a tall blue box with a pale domed roof, a vent pipe, a door with vent
+     * slits and a handle, lit on the left and outlined in darker shades of its own colours, leaning a little.
+     */
+    val toiletLook: Picture =
+        run {
+            val body =
+                picture(
+                    mapOf(
+                        'R' to toiletRoof,
+                        'r' to toiletRoofShade,
+                        'B' to toiletLit,
+                        'b' to toiletBlue,
+                        'd' to toiletShade,
+                        'D' to toiletDoor,
+                        'v' to toiletVent,
+                        'h' to toiletHandle,
+                    ),
+                    *TOILET_ROWS.toTypedArray(),
+                )
+            Picture(body.width + 2, body.height + 2).also {
+                it.draw(body, 1, 1)
+                outlined(it)
+            }
+        }
+
+    /** The flash it comes and goes in: a small burst, a big one with rays. */
+    val toiletFlashLooks: List<Picture> =
+        FLASHES.map { rows -> picture(mapOf('w' to flashCore, 'y' to flashRing), *rows.toTypedArray()) }
+
+    /** The lightning that strikes as it comes and goes: a jagged bolt down onto it, two pixels thick here and there. */
+    val toiletBolt: Picture =
+        Picture(BOLT_WIDE, BOLT_ROWS).also { out ->
+            var x = BOLT_WIDE / 2
+            for (y in 0 until BOLT_ROWS) {
+                out[x, y] = boltColor
+                if (y % BOLT_RUN == BOLT_RUN - 1) {
+                    val jog = if (y / BOLT_RUN % 2 == 0) 1 else -1
+                    x = (x + jog * 2).coerceIn(0, BOLT_WIDE - 1)
+                    out[x - jog, y] = boltColor
+                    out[x, y] = boltColor
+                }
+            }
+        }
+
+    /** Where the toilet stands: on the knoll's rim at the tentacle's first spot, among the houses, over the quiet. */
+    private val toiletX = spots[0].x - toiletLook.width / 2
+    private val toiletY =
+        min(
+            quiet - toiletLook.height,
+            (toiletX until toiletX + toiletLook.width).maxOf { ground(it) } + TOILET_SINK - toiletLook.height + 1,
+        )
+
+    /**
+     * The toilet [t] steps after its surprise began, if it did: lightning strikes and it pops in with a flash, stands a
+     * while, crackling now and then, then with another strike and flash it is gone, leaving a puff of smoke.
+     */
+    private fun MutableList<PlacedPicture>.toilet(t: Long) {
+        if (t !in 0 until TOILET_STEPS) return
+        val middle = toiletX + toiletLook.width / 2
+        val flash = { look: Picture ->
+            PlacedPicture(look, middle - look.width / 2, toiletY + toiletLook.height / 2 - look.height / 2, KNOLL)
+        }
+        val bolt = PlacedPicture(toiletBolt, middle - BOLT_WIDE / 2, toiletY - BOLT_ROWS + 1, KNOLL)
+        val leaving = TOILET_STEPS - LEAVE_STEPS
+        val there = t in ARRIVE until leaving + LEAVE_GONE
+        if (there) add(PlacedPicture(toiletLook, toiletX, toiletY, KNOLL))
+        when {
+            t < ARRIVE + FLASH_STEPS || t in leaving until leaving + FLASH_STEPS + ARRIVE -> {
+                val since = if (t < leaving) t else t - leaving
+                if (since < ARRIVE + 1) add(bolt)
+                val look = if (since in ARRIVE - 1..ARRIVE + 1) 1 else 0
+                add(flash(toiletFlashLooks[look]))
+            }
+
+            t >= leaving + FLASH_STEPS + ARRIVE -> {
+                val age = (t - leaving - FLASH_STEPS - ARRIVE).toInt()
+                val left = TOILET_STEPS - leaving - FLASH_STEPS - ARRIVE
+                val puff = smokeLooks[min(smokeLooks.size - 1, age * smokeLooks.size / left)]
+                add(PlacedPicture(puff, middle - puff.width / 2, toiletY + toiletLook.height / 2 - age / 2, KNOLL))
+            }
+
+            (t / CRACKLE_STEPS) % CRACKLE_EVERY == 0L -> {
+                // Now and then a crackle of the lightning still on it, at one side or the other.
+                val side = if ((t / CRACKLE_STEPS / CRACKLE_EVERY) % 2 == 0L) -1 else toiletLook.width - 2
+                add(PlacedPicture(toiletFlashLooks[0], toiletX + side - 2, toiletY + CRACKLE_DOWN, KNOLL))
+            }
+        }
+    }
 
     /** A puff of smoke as it grows, round and lit on top, then thins out and breaks up. */
     val smokeLooks: List<Picture> =
@@ -1970,5 +2099,76 @@ internal class TentacleCartoon(
         /** The tentacle rises behind the houses: over the near hills, under the houses and the knoll. */
         const val HILLS = 2
         const val VILLAGE = 3
+
+        /** The toilet stands in front, on the knoll among the houses. */
+        const val KNOLL = 4
+
+        /**
+         * The toilet's surprise (#332): its index, how often it comes while lively (a few times an hour) and when in
+         * that time; how long it lasts, the step it is there from, how long a flash lasts, when it leaves and is gone.
+         */
+        const val TOILET = 0
+        const val SURPRISE_PERIOD = 4_800L
+        const val SURPRISE_SEED = 43L
+        const val TOILET_STEPS = 56
+        const val ARRIVE = 2
+        const val FLASH_STEPS = 3
+        const val LEAVE_STEPS = 16
+        const val LEAVE_GONE = 2
+        const val CRACKLE_STEPS = 2L
+        const val CRACKLE_EVERY = 7L
+        const val CRACKLE_DOWN = 3
+
+        /** How far its foot sinks into the knoll; its bolt's width, rows and runs between jogs. */
+        const val TOILET_SINK = 1
+
+        /** How far the toilet's colours are lifted towards the moon's light on a dark night. */
+        const val NIGHT_LIFT = 0.45f
+        const val BOLT_WIDE = 5
+        const val BOLT_ROWS = 18
+        const val BOLT_RUN = 4
+
+        /**
+         * The portable toilet: a pale domed roof with a vent pipe, the box lit on the left, the door with its vent
+         * slits and handle.
+         */
+        val TOILET_ROWS =
+            listOf(
+                "......v..",
+                "..RRRRvr.",
+                ".RRRRRRrr",
+                "rrrrrrrrr",
+                "Bbbbbbbbd",
+                "BbDDDDDbd",
+                "BbDvvvDbd",
+                "BbDDDDDbd",
+                "BbDDDDDbd",
+                "BbDDDDhbd",
+                "BbDDDDDbd",
+                "BbDDDDDbd",
+                "BbDDDDDbd",
+                "Bbbbbbbbd",
+            )
+
+        /** The flash: a small burst and a big one with rays. */
+        val FLASHES =
+            listOf(
+                listOf("..y..", ".ywy.", "ywwwy", ".ywy.", "..y.."),
+                listOf(
+                    "y.....y.....y",
+                    ".y....y....y.",
+                    "..y..yyy..y..",
+                    "...yywwwyy...",
+                    "....ywwwy....",
+                    "..yywwwwwyy..",
+                    "yyywwwwwwwyyy",
+                    "..yywwwwwyy..",
+                    "....ywwwy....",
+                    "...yywwwyy...",
+                    "..y..yyy..y..",
+                    ".y....y....y.",
+                    "y.....y.....y",
+                ),
+            )
     }
 }
