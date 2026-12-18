@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -36,6 +37,9 @@ class BackdropStateTest {
     /** The world shown, or none, as home without a world. */
     private var scene: BackdropScene? by mutableStateOf(BackdropScene(BackdropWorld.PirateIsland))
 
+    /** How big it is shown: the whole phone screen, or a small one, where the worlds play no surprises. */
+    private var size: DpSize by mutableStateOf(DpSize(411.dp, 891.dp))
+
     /** Shows the world with the clock moved by hand, built in the first frame. */
     private fun show(
         state: BackdropState,
@@ -47,7 +51,7 @@ class BackdropStateTest {
                 scene?.let {
                     Backdrop(
                         it,
-                        Modifier.size(411.dp, 891.dp),
+                        Modifier.size(size),
                         paused = paused,
                         scanlines = false,
                         state = state,
@@ -110,11 +114,16 @@ class BackdropStateTest {
 
     @Test
     fun `a world without surprises plays nothing, and one that has them takes turns`() {
+        // Every world has surprises now (#332), but none on a small screen.
         scene = BackdropScene(BackdropWorld.Space)
+        size = DpSize(SMALL_WIDTH, SMALL_HEIGHT)
         val state = BackdropState()
         show(state)
         assertFalse(ask(state))
-        Snapshot.withMutableSnapshot { scene = BackdropScene(BackdropWorld.NoirCity) }
+        Snapshot.withMutableSnapshot {
+            scene = BackdropScene(BackdropWorld.NoirCity)
+            size = DpSize(411.dp, 891.dp)
+        }
         // Drawn: the world it asks is the one it drew last.
         compose.mainClock.advanceTimeByFrame()
         compose.waitForIdle()
@@ -133,5 +142,11 @@ class BackdropStateTest {
         Snapshot.withMutableSnapshot { scene = BackdropScene(BackdropWorld.Forest) }
         compose.mainClock.advanceTimeByFrame()
         assertFalse(state.surprising)
+    }
+
+    private companion object {
+        /** A small screen: some 48 × 104 world pixels, too small for a surprise. */
+        val SMALL_WIDTH = 146.dp
+        val SMALL_HEIGHT = 317.dp
     }
 }

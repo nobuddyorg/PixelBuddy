@@ -27,7 +27,10 @@ import kotlin.math.sqrt
  * - Calm: light falls from the surface in slow, swaying shafts; the surface ripples; the seaweed sways; bubbles rise
  *   from cracks in the sand and pop under the surface.
  * - Lively: more bubbles; now and then a small school of fish crosses, behind the near ruins. The ruins and the dunes
- *   stand still.
+ *   stand still. Rarely, not on small screens, a surprise (#332): a diver in an old brass helmet walks in along the
+ *   sand from the right, turns to us letting out bubbles and walks back; or the treasure chest half sunk in the sand
+ *   under the small arch rattles, lifts its lid a crack and lets out a gush of bubbles and a glint of gold. Both keep
+ *   to the right, away from home's app names.
  *
  * The shafts are part of the water, a picture of its own behind everything. Every picture is drawn once at
  * construction; a frame only places them. Our own drawing: no game's city, characters or art, and no famous sunken
@@ -174,6 +177,44 @@ internal class SunkenCity(
     private val lamp = tones.lamp(LAMP, LAMP_UNLIT)
     private val lampDim = tones.lamp(LAMP_DIM, STONE[2])
     private val lampHalo = if (tones.night) mixed(waterBands[DEEP_BAND], lamp, HALO_LIGHT) else 0
+
+    /**
+     * [argb] under water like the near ruins; on a dark night lifted a little towards [moon], so a small figure reads
+     * against the dark water (#332).
+     */
+    private fun lifted(
+        argb: Long,
+        moon: Long,
+    ): Int {
+        val near = under(argb, NEAR_HAZE)
+        return if (tones.dark) {
+            SkySprites
+                .textSafe(
+                    SkySprites.mix(Color(near), Color(moon), NIGHT_LIFT),
+                ).toArgb()
+        } else {
+            near
+        }
+    }
+
+    /** The treasure chest (#332): its wood lit, plain and dark, its iron bands, its gold and the dark inside. */
+    private val chestLit = lifted(CHEST_LIT, CHEST_LIT_MOON)
+    private val chestWood = lifted(CHEST_WOOD, CHEST_WOOD_MOON)
+    private val chestDark = lifted(CHEST_DARK, CHEST_DARK_MOON)
+    private val chestIron = lifted(CHEST_IRON, CHEST_IRON_MOON)
+    private val gold = SkySprites.textSafe(Color(GOLD)).toArgb()
+    private val goldDeep = SkySprites.textSafe(Color(GOLD_DEEP)).toArgb()
+    private val chestInside = under(CHEST_INSIDE, NEAR_HAZE)
+    private val chestColors =
+        mapOf(
+            'S' to chestLit,
+            'w' to chestWood,
+            'd' to chestDark,
+            'i' to chestIron,
+            'Y' to gold,
+            'y' to goldDeep,
+            'k' to chestInside,
+        )
 
     // ---- Noise ----
 
@@ -558,6 +599,9 @@ internal class SunkenCity(
         (lanternStump.x + lanternStump.wide / 2 - lantern.width / 2) to (lanternStump.top - lantern.height)
     private val lanternMiddle = lanternAt.first + lantern.width / 2
 
+    /** Where the chest's left column and top row are (#332); none on a small screen. */
+    val chestAt: Pair<Int, Int>?
+
     init {
         pillars.forEach { pillar(it) }
         if (!tiny) {
@@ -578,6 +622,17 @@ internal class SunkenCity(
             }
             block(x + 1, pillarWide + 2, sized(3, 2))
         }
+        chestAt =
+            if (tiny || small) {
+                null
+            } else {
+                // The chest, half sunk in the sand: its lid and the top of it out.
+                val chest = picture(chestColors, *(CHEST_LID + CHEST_BODY).toTypedArray())
+                val x = across(CHEST_AT) - chest.width / 2
+                val y = restingOn(x, chest.width) + CHEST_SUNK - chest.height + 1
+                ruins.draw(chest, x, y)
+                x to y
+            }
         ruins.draw(lantern, lanternAt.first, lanternAt.second)
     }
 
@@ -1210,12 +1265,174 @@ internal class SunkenCity(
             val sea = if (calm) shaftLooks[shaftLook(step, motion)] else stillWater
             add(PlacedPicture(sea, 0, top, BackdropLayer.BEFORE_ALL))
             if (lively && !tiny) fish(step)
+            // The chest lies under the seaweed, the diver walks in front of it.
+            val playing = surpriseAt(step, surprise, lively, SURPRISE_PERIOD, SURPRISE_SEED)
+            chest(playing.age(CHEST, step))
             weeds.forEach { weed ->
                 val look = weed.looks[weedLook(weed, step, motion)]
                 add(PlacedPicture(look, weed.x - weed.root, floorTop[weed.x] - look.height + 1, NEAR_LAYER))
             }
             if (calm) bubbles(step, if (lively) LIVELY_BUBBLES else CALM_BUBBLES)
+            diver(playing.age(DIVER, step))
         }
+
+    // ---- The surprises (#332) ----
+
+    /** Its surprises, not on small screens: the diver walking across the sand, and the chest opening a crack. */
+    override val surprises: Int get() = if (chestAt == null) 0 else 2
+
+    override fun surpriseSteps(index: Int): Int = if (index == DIVER) walkSteps else chestSteps
+
+    private val brass = lifted(BRASS, BRASS_MOON)
+    private val brassLit = lifted(BRASS_LIT, BRASS_LIT_MOON)
+    private val brassDark = lifted(BRASS_DARK, BRASS_DARK_MOON)
+    private val faceplate = under(FACEPLATE, NEAR_HAZE)
+    private val faceGlint = mixed(waterBands[1], BUBBLE_LIGHT, BUBBLE_GLINT)
+    private val suit = lifted(SUIT, SUIT_MOON)
+    private val suitShade = lifted(SUIT_SHADE, SUIT_SHADE_MOON)
+    private val boot = lifted(BOOT, BOOT_MOON)
+
+    private fun diverLook(rows: List<String>): Picture =
+        picture(
+            mapOf(
+                'B' to brassLit,
+                'b' to brass,
+                'o' to brassDark,
+                'w' to faceplate,
+                'g' to faceGlint,
+                'S' to suit,
+                's' to suitShade,
+                'K' to boot,
+            ),
+            *rows.toTypedArray(),
+        )
+
+    /**
+     * A diver in an old brass helmet, our own: a round helmet with a small round window, a canvas suit, a weight belt
+     * and heavy boots. Walking to the left, two strides; facing us, its window round; then walking back to the right.
+     */
+    val diverLooks: List<Picture> =
+        listOf(DIVER_STRIDE_OPEN, DIVER_STRIDE_SHUT, DIVER_FRONT)
+            .map { diverLook(it) }
+            .let { it + it.take(2).map { look -> look.mirrored() } }
+
+    /** A bubble the diver or the chest lets out, as it rises and grows: a speck, a dot, a little ring with a glint. */
+    val gushLooks: List<Picture> =
+        run {
+            val rim = mixed(waterBands[1], BUBBLE_LIGHT, BUBBLE_GLINT)
+            val glint = mixed(waterBands[1], BUBBLE_LIGHT, GUSH_GLINT)
+            val colors = mapOf('r' to rim, 'g' to glint)
+            listOf(
+                listOf("r"),
+                listOf("gr", "rr"),
+                listOf(".g.", "r.r", ".r."),
+            ).map { picture(colors, *it.toTypedArray()) }
+        }
+
+    /** Where the diver walks in from, where it stops, how long its walk takes there and back. */
+    private val walkFrom = width + 1
+    private val stopX = across(STOP_AT) - diverLooks[0].width / 2
+    private val walkIn = max(0, walkFrom - stopX)
+    private val walkSteps = walkIn * 2 * WALK_SLOW + STOP_STEPS
+
+    /** The row the diver's boots stand on at [x]: the sand's top under them, where it is highest. */
+    private fun standing(x: Int): Int =
+        (x + 1 until x + diverLooks[0].width - 1).minOf { floorTop[it.coerceIn(0, width - 1)] }
+
+    /**
+     * The diver [t] steps after the surprise began, if it did: it walks in slowly along the sand from the right,
+     * stops, turns to us and lets out a few bubbles, turns and walks back out to the right, away from home's app names.
+     */
+    private fun MutableList<PlacedPicture>.diver(t: Long) {
+        if (t !in 0 until walkSteps) return
+        val inSteps = walkIn * WALK_SLOW.toLong()
+        val look: Picture
+        val x: Int
+        when {
+            t < inSteps -> {
+                look = diverLooks[((t / STRIDE_STEPS) % 2).toInt()]
+                x = walkFrom - (t / WALK_SLOW).toInt()
+            }
+
+            t < inSteps + STOP_STEPS -> {
+                look = diverLooks[FRONT_LOOK]
+                x = stopX
+            }
+
+            else -> {
+                val back = t - inSteps - STOP_STEPS
+                look = diverLooks[BACK_LOOKS + ((back / STRIDE_STEPS) % 2).toInt()]
+                x = stopX + (back / WALK_SLOW).toInt()
+            }
+        }
+        val y = standing(x) - look.height + 1
+        add(PlacedPicture(look, x, y, NEAR_LAYER))
+        // Its bubbles, out of the valve on its helmet as it stands.
+        val since = t - inSteps
+        repeat(DIVER_BUBBLES) { i ->
+            rising(since - i * DIVER_BUBBLE_EVERY, stopX + diverLooks[0].width / 2 + 1, y, i)
+        }
+    }
+
+    /** A bubble let out [t] steps ago at [x], [y], if it was: it rises, wobbling and growing, and pops at the surface. */
+    private fun MutableList<PlacedPicture>.rising(
+        t: Long,
+        x: Int,
+        y: Int,
+        n: Int,
+    ) {
+        // Up until its biggest look's top reaches the row where it pops, under the surface.
+        val rows = y - popRow - gushLooks.last().height + 2
+        if (t < 0 || t >= rows.toLong() * GUSH_SLOW) return
+        val up = (t / GUSH_SLOW).toInt()
+        val wobble = (sin(2 * PI * (t + n * GUSH_PHASE) / BUBBLE_WOBBLE) * BUBBLE_SWING).roundToInt()
+        val look = gushLooks[min(gushLooks.size - 1, up * gushLooks.size * 2 / max(1, rows))]
+        add(PlacedPicture(look, x + wobble - look.width / 2, y - up - look.height + 1, NEAR_LAYER))
+    }
+
+    /** The chest's lid shut, and lifted a pixel and two, the dark inside showing, and its gold. */
+    val chestLooks: List<Picture> =
+        listOf(CHEST_LID, CHEST_LID + CHEST_CRACK.take(1), CHEST_LID + CHEST_CRACK).map {
+            picture(chestColors, *it.toTypedArray())
+        }
+
+    /** How long the chest's surprise lasts: until its last bubble has reached the surface, and a moment more. */
+    private val chestSteps: Int =
+        chestAt?.let { (_, y) -> (SHUT_AT + (y - 1 - popRow) * GUSH_SLOW).toInt() + CHEST_REST } ?: 0
+
+    /** The glint of the gold: a small twinkle and a bigger one. */
+    val glintLooks: List<Picture> =
+        GLINTS.map { rows ->
+            picture(mapOf('Y' to SkySprites.textSafe(Color(GLINT)).toArgb(), 'y' to gold), *rows.toTypedArray())
+        }
+
+    /**
+     * The chest [t] steps after the surprise began, if it did: its lid rattles, lifts a crack, a gush of bubbles comes
+     * out and the gold inside glints; then the lid drops shut, its bubbles rising on to the surface.
+     */
+    private fun MutableList<PlacedPicture>.chest(t: Long) {
+        val (x, y) = chestAt ?: return
+        if (t !in 0 until chestSteps) return
+        // How far its lid is lifted, 0 shut; shut, it is drawn on all the same, over the chest the ruins have.
+        val lifted =
+            when {
+                t < RATTLE_STEPS -> ((t / RATTLE_EVERY) % 2).toInt()
+                t < SHUT_AT -> 2
+                t < SHUT_AT + RATTLE_EVERY -> 1
+                else -> 0
+            }
+        add(PlacedPicture(chestLooks[lifted], x, y - lifted, NEAR_LAYER))
+        val middle = x + chestLooks[0].width / 2
+        repeat(CHEST_BUBBLES) { i ->
+            val at = RATTLE_STEPS + i * CHEST_BUBBLE_EVERY + hash(CHEST_BUBBLE_EVERY.toInt(), i.toLong(), CHEST_SEED)
+            if (at < SHUT_AT) rising(t - at, middle - 3 + hash(7, i.toLong(), CHEST_SEED + 1), y - 1, i)
+        }
+        if (lifted == 2 && (t / GLINT_STEPS) % GLINT_EVERY < 2) {
+            val glint = glintLooks[((t / GLINT_STEPS) % 2).toInt()]
+            val gx = x + CHEST_GLINT_X - glint.width / 2
+            add(PlacedPicture(glint, gx, y - 1 - glint.height / 2, NEAR_LAYER))
+        }
+    }
 
     private companion object {
         const val QUIET_SHARE = 0.12f
@@ -1460,6 +1677,151 @@ internal class SunkenCity(
         const val FISH_FLICK = 3
         const val FISH_BOB = 48
         const val FISH_BOB_ROWS = 1.2
+
+        /**
+         * The surprises (#332): their indices, how often one comes while lively, each in turn (a few times an hour),
+         * and when in that time; how far a dark night lifts their colours towards the moon's light.
+         */
+        const val DIVER = 0
+        const val CHEST = 1
+        const val SURPRISE_PERIOD = 4_400L
+        const val SURPRISE_SEED = 45L
+        const val NIGHT_LIFT = 0.4f
+
+        /** The diver's colours: its brass helmet, the window in it, its canvas suit and boots; and in moonlight. */
+        const val BRASS_LIT = 0xFFE0AE58L
+        const val BRASS_LIT_MOON = 0xFFF0D090L
+        const val BRASS = 0xFFB07C34L
+        const val BRASS_MOON = 0xFFC8A060L
+        const val BRASS_DARK = 0xFF6E4A22L
+        const val BRASS_DARK_MOON = 0xFF7A6040L
+        const val FACEPLATE = 0xFF1E3036L
+        const val SUIT = 0xFFB4AE98L
+        const val SUIT_MOON = 0xFFC8C8C0L
+        const val SUIT_SHADE = 0xFF847E6CL
+        const val SUIT_SHADE_MOON = 0xFF8E909AL
+        const val BOOT = 0xFF3C3630L
+        const val BOOT_MOON = 0xFF4A4C58L
+
+        /**
+         * How the diver walks: where it stops, as a share of the scene; steps a pixel, steps a stride; how long it
+         * stands, and its looks there and walking back; its bubbles, how many and how far apart.
+         */
+        const val STOP_AT = 0.6f
+        const val WALK_SLOW = 2
+        const val STRIDE_STEPS = 6L
+        const val STOP_STEPS = 48
+        const val FRONT_LOOK = 2
+        const val BACK_LOOKS = 3
+        const val DIVER_BUBBLES = 4
+        const val DIVER_BUBBLE_EVERY = 7L
+
+        /** The bubbles: steps a pixel as they rise, their wobble's phase apart, and how bright a ring's glint. */
+        const val GUSH_SLOW = 1
+        const val GUSH_PHASE = 7
+        const val GUSH_GLINT = 95
+
+        /** The diver walking to the left, two strides, and facing us. */
+        val DIVER_STRIDE_OPEN =
+            listOf(
+                "...obbo..",
+                "..obBBbo.",
+                ".obwwBBbo",
+                ".owgwwBbo",
+                ".owwwwBbo",
+                "..obwbbo.",
+                "...oooo..",
+                "..sSSSSs.",
+                ".SSSSSSSs",
+                "..sSSSSs.",
+                "..ooooo..",
+                "..sSS.Ss.",
+                "..sS..sS.",
+                ".KKK..KKK",
+            )
+        val DIVER_STRIDE_SHUT =
+            DIVER_STRIDE_OPEN.take(11) +
+                listOf(
+                    "...sSSs..",
+                    "...sSSs..",
+                    "..KKKKK..",
+                )
+        val DIVER_FRONT =
+            listOf(
+                "..obbbo..",
+                ".obBBBbo.",
+                "obBwwwBbo",
+                "obwgwwwbo",
+                "obwwwwwbo",
+                "obBwwwbbo",
+                ".obbbbbo.",
+                "..ooooo..",
+                ".sSSSSSs.",
+                "sSSSSSSSs",
+                "S.sSSSs.S",
+                "..ooooo..",
+                "..sS.Ss..",
+                "..sS.Ss..",
+                ".KKK.KKK.",
+            )
+
+        /** The chest: where across the scene, how far sunk in the sand; its wood, iron and gold, and in moonlight. */
+        const val CHEST_AT = 0.77f
+        const val CHEST_SUNK = 1
+        const val CHEST_LIT = 0xFFA87844L
+        const val CHEST_LIT_MOON = 0xFFB4A088L
+        const val CHEST_WOOD = 0xFF7A5230L
+        const val CHEST_WOOD_MOON = 0xFF8A7C6CL
+        const val CHEST_DARK = 0xFF4A3220L
+        const val CHEST_DARK_MOON = 0xFF5A5250L
+        const val CHEST_IRON = 0xFF5A5C60L
+        const val CHEST_IRON_MOON = 0xFF7A7E8AL
+        const val CHEST_INSIDE = 0xFF141010L
+        const val GOLD = 0xFFFFD050L
+        const val GOLD_DEEP = 0xFFC8902CL
+        const val GLINT = 0xFFFFF4C0L
+
+        /**
+         * The chest's surprise: how long it stays on once its bubbles are up; how long its lid rattles and how fast;
+         * when it drops shut; its bubbles, how many and how far apart; how often the gold glints, and where.
+         */
+        const val CHEST_REST = 8
+        const val RATTLE_STEPS = 12L
+        const val RATTLE_EVERY = 3L
+        const val SHUT_AT = 80L
+        const val CHEST_BUBBLES = 8
+        const val CHEST_BUBBLE_EVERY = 7L
+        const val CHEST_SEED = 53L
+        const val GLINT_STEPS = 3L
+        const val GLINT_EVERY = 6L
+        const val CHEST_GLINT_X = 7
+
+        /** The chest: its lid with the iron rim and the hasp; its body with the lock; the crack, dark and gold. */
+        val CHEST_LID =
+            listOf(
+                ".dwwwwwwwwd.",
+                "dSSiSSSSiSSd",
+                "iiiiiYYiiiii",
+            )
+        val CHEST_BODY =
+            listOf(
+                "dwwiwYYwiwwd",
+                "dwwiwkkwiwwd",
+                "dwwiwwwwiwwd",
+                "dddddddddddd",
+            )
+        val CHEST_CRACK =
+            listOf(
+                "dkkYkkkkyYkd",
+                "dkYyYkYYyYYd",
+            )
+
+        /** The gold's glint: a small twinkle and a bigger one. */
+        val GLINTS =
+            listOf(
+                listOf(".y.", "yYy", ".y."),
+                listOf("..y..", "..Y..", "yYYYy", "..Y..", "..y.."),
+            )
 
         /** The layers the moving pictures lie over: the far ruins, the dunes and the near ruins. */
         const val MID_LAYER = 1

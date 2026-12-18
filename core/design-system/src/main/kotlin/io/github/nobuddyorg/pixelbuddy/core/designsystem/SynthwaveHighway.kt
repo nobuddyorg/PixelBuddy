@@ -30,7 +30,10 @@ import kotlin.math.sqrt
  * - Calm: the grid's rows and the road's dashes run slowly towards you, round and round without a seam.
  * - Lively: now and then a car's pair of tail lights passes along the road and recedes into the distance, and now
  *   and then an oncoming car's headlights come up the left lane out of the distance. The sun, the ridges, the ground
- *   and the palms stay put.
+ *   and the palms stay put. Rarely, not on small screens, a surprise (#332): a silver wedge-shaped sports car stands in
+ *   the right lane with its doors swung up like wings, swings them down and races off up the lane, leaving a straight
+ *   glowing line of light on the road that hangs a moment and fades from its tail; the right lane keeps it right of
+ *   the middle, away from home's app names. A car of our own, no real one's.
  *
  * Every picture is drawn once at construction; a frame only places them.
  */
@@ -55,8 +58,9 @@ internal class SynthwaveHighway(
     /** The scene keeps to [MAX_SCENE] columns in the middle of a wide screen; the grid and the ridges go on. */
     private val sceneWide = min(width, MAX_SCENE)
 
-    /** The smallest previews get the sun, the ridges and the grid; no palms or car. */
+    /** The smallest previews get the sun, the ridges and the grid; no palms or car. Small ones no surprise (#332). */
     private val tiny = sceneWide < TINY_WIDTH || room < TINY_ROOM
+    private val small = !tiny && (sceneWide < SMALL_WIDTH || room < SMALL_ROOM)
 
     /** The horizon: the ground starts on it, the mountains stand on it. */
     val horizon: Int = top + max(2, (room * HORIZON_SHARE).roundToInt())
@@ -625,11 +629,147 @@ internal class SynthwaveHighway(
             sunLooks.firstOrNull()?.let { add(PlacedPicture(it, sunAt.first, sunAt.second, FAR_LAYER)) }
             val look = if (calm) ((step / LOOK_STEPS) % LOOKS).toInt() else 0
             add(PlacedPicture(groundLooks[look], 0, horizon, NEAR_LAYER))
-            if (motion == BackdropMotion.Lively && !tiny) {
+            val lively = motion == BackdropMotion.Lively
+            if (lively && !tiny) {
                 tailLights(step)
                 headlights(step)
             }
+            sportsCar(surpriseAt(step, surprise, lively, SURPRISE_PERIOD, SURPRISE_SEED).age(SPORTS_CAR, step))
         }
+
+    // ---- The surprise (#332) ----
+
+    /** Its surprise, not on small screens: the sports car racing off, its light line behind it. */
+    override val surprises: Int get() = if (tiny || small) 0 else 1
+
+    override fun surpriseSteps(index: Int): Int = sportsCarSteps
+
+    /** The sports car's silver: in the hour's light by day, with the neon's sheen on it at dusk and at night. */
+    private fun silver(argb: Long): Int {
+        val plain = hazed(argb, 0f)
+        return if (tones.night) lit(plain, neon[RIM], SHEEN) else plain
+    }
+
+    private val body = silver(CAR_BODY)
+    private val bodyLit = silver(CAR_LIT)
+    private val bodyShade = silver(CAR_SHADE)
+    private val glass = hazed(CAR_GLASS, 0f)
+    private val glassLit = lit(glass, CAR_LIT, GLASS_SHINE)
+    private val tyre = hazed(CAR_TYRE, 0f)
+
+    /** The light line's core and its glow over the road. */
+    private val lineCore = SkySprites.textSafe(Color(LINE_LIGHT)).toArgb()
+    private val lineGlow = lit(road, LINE_LIGHT, LINE_GLOW)
+
+    private fun car(rows: List<String>): Picture =
+        picture(
+            mapOf(
+                'S' to bodyLit,
+                's' to body,
+                'd' to bodyShade,
+                'g' to glass,
+                'G' to glassLit,
+                'T' to tailLight,
+                't' to tailDim,
+                'k' to tyre,
+            ),
+            *rows.toTypedArray(),
+        )
+
+    /**
+     * A wedge-shaped sports car of the old future, seen from behind, our own and no real one's: low and wide, silver,
+     * a dark rear window, a band of red tail light across its back. Near with its doors swung up like wings, halfway
+     * down and shut, then smaller and smaller as it races off: no bigger than the right lane at any distance.
+     */
+    val sportsCarLooks: List<Picture> = SPORTS_CAR_ROWS.map { car(it) }
+
+    /** How many rows the light line runs down one column at most: its looks are each a run of rows. */
+    private val lineRun = ceil(1 / (ROAD_SLOPE * LANE)).toInt() + 1
+
+    /**
+     * The light line it leaves, one look for each run of rows it covers: near, a glowing core with its glow either
+     * side; far off, where the road narrows, its core alone.
+     */
+    val lineLooks: List<Picture> =
+        List(lineRun) { n ->
+            Picture(3, n + 1).also {
+                for (y in 0..n) {
+                    it[0, y] = lineGlow
+                    it[1, y] = lineCore
+                    it[2, y] = lineGlow
+                }
+            }
+        } + List(lineRun) { n -> Picture(1, n + 1).also { it.pixels.fill(lineCore) } }
+
+    /** How far below the horizon the car stands at first: as near as the quiet bottom lets it. */
+    private val carStart = span - 1
+
+    /** The car's looks by how far they are: the near one shut (its doors swung up and halfway first), then smaller. */
+    private val doorsUp = 0
+    private val nearLook = 2
+
+    /** How far below the horizon the car is [t] steps after it set off: speeding away, smaller and slower to the eye. */
+    private fun raceRows(t: Long): Float = carStart / (1 + RACE_PULL * t * t)
+
+    /** How long its race takes until it is out of sight, and the surprise's whole length. */
+    private val raceSteps = ceil(sqrt((carStart / CAR_GONE - 1) / RACE_PULL)).toLong()
+    private val raceFrom = DOORS_STEPS
+    private val lineHangs = raceFrom + raceSteps + LINE_HANGS
+    private val lineFades = ceil(sqrt((carStart / CAR_GONE - 1) / LINE_PULL)).toLong() + 1
+    private val sportsCarSteps = (lineHangs + lineFades).toInt()
+
+    /** The middle of the right lane [d] rows below the horizon. */
+    private fun laneMiddle(d: Float): Int = vanish + out(ROAD_SLOPE * LANE, d)
+
+    /**
+     * The sports car [t] steps after its surprise began, if it did: it stands in the right lane near us with its doors
+     * swung up, swings them down and races off up the right lane, ever smaller, leaving a straight glowing light line
+     * behind it on the road. Once it is out of sight the line hangs a moment, then fades from its tail, the near end
+     * first. The road's right lane lies right of its middle, away from home's app names on the left.
+     */
+    private fun MutableList<PlacedPicture>.sportsCar(t: Long) {
+        if (t !in 0 until sportsCarSteps) return
+        val race = t - raceFrom
+        val head = if (race < 0) carStart.toFloat() else max(CAR_GONE, raceRows(min(race, raceSteps)))
+        val tail =
+            if (t < lineHangs) carStart.toFloat() else carStart / (1 + LINE_PULL * (t - lineHangs) * (t - lineHangs))
+        if (race > 0 && tail > head) line(head.roundToInt(), tail.roundToInt())
+        if (race > raceSteps) return
+        val near = carLook(head) === sportsCarLooks[nearLook]
+        val look =
+            when {
+                near && race < -DOORS_STEPS / 2 -> sportsCarLooks[doorsUp]
+                near && race < -DOORS_STEPS / 4 -> sportsCarLooks[doorsUp + 1]
+                else -> carLook(head)
+            }
+        val y = horizon + head.roundToInt()
+        add(PlacedPicture(look, laneMiddle(head) - look.width / 2, y - look.height + 1, NEAR_LAYER))
+    }
+
+    /** The car's look [d] rows below the horizon: the biggest that fits there, so it is no wider than its lane. */
+    private fun carLook(d: Float): Picture {
+        val fits = d * CAR_SIZE
+        return sportsCarLooks.drop(nearLook).firstOrNull { it.width <= fits } ?: sportsCarLooks.last()
+    }
+
+    /** The light line from [head] to [tail] rows below the horizon, down the right lane's middle, run by run. */
+    private fun MutableList<PlacedPicture>.line(
+        head: Int,
+        tail: Int,
+    ) {
+        var from = head
+        while (from <= tail) {
+            val x = laneMiddle(from.toFloat())
+            var to = from
+            while (to < tail && laneMiddle(to + 1f) == x && to - from + 1 < lineRun) to++
+            if (from >= LINE_GLOWS_FROM) {
+                add(PlacedPicture(lineLooks[to - from], x - 1, horizon + from, NEAR_LAYER))
+            } else {
+                add(PlacedPicture(lineLooks[lineRun + to - from], x, horizon + from, NEAR_LAYER))
+            }
+            from = to + 1
+        }
+    }
 
     /**
      * Now and then a car overtakes and drives on ahead in the right lane: its pair of tail lights, drawing together
@@ -882,6 +1022,118 @@ internal class SynthwaveHighway(
         const val BIG = 0
         const val SMALL = 1
         const val DIM = 2
+
+        /** Screens this narrow or this low get no surprise (#332). */
+        const val SMALL_WIDTH = 100
+        const val SMALL_ROOM = 45
+
+        /**
+         * The sports car's surprise (#332): its index, how often it comes while lively (a few times an hour) and when
+         * in that time.
+         */
+        const val SPORTS_CAR = 0
+        const val SURPRISE_PERIOD = 6_000L
+        const val SURPRISE_SEED = 48L
+
+        /** The sports car's colours: its silver lit, plain and shaded, the neon's sheen on it, its glass and tyres. */
+        const val CAR_LIT = 0xFFE4E8F0L
+        const val CAR_BODY = 0xFFB8BECCL
+        const val CAR_SHADE = 0xFF7C8294L
+        const val SHEEN = 0.25f
+        const val CAR_GLASS = 0xFF262838L
+        const val GLASS_SHINE = 0.3f
+        const val CAR_TYRE = 0xFF141420L
+
+        /** Its light line: the core's light and how much of it glows on the road either side. */
+        const val LINE_LIGHT = 0xFF7AF4FFL
+        const val LINE_GLOW = 0.45f
+        const val LINE_GLOWS_FROM = 16
+
+        /**
+         * The race: how long it stands with its doors swinging down; how fast it pulls away; how big a look it takes
+         * for how far off; how long the line hangs once the car is gone, and how fast it fades from its tail.
+         */
+        const val DOORS_STEPS = 24L
+        const val RACE_PULL = 0.009f
+        const val CAR_SIZE = 0.2f
+        const val LINE_HANGS = 16L
+        const val LINE_PULL = 0.08f
+
+        /**
+         * The sports car seen from behind: near with its doors swung up, halfway down and shut; then smaller and
+         * smaller as it races off.
+         */
+        val SPORTS_CAR_ROWS =
+            listOf(
+                listOf(
+                    "SS.........SS",
+                    ".Ss.......sS.",
+                    "..Ss.ddd.sS..",
+                    "....dgggd....",
+                    "..sSSSSSSSs..",
+                    "SSSSSSSSSSSSS",
+                    "TTTTsdddsTTTT",
+                    "ddddddddddddd",
+                    ".kk.......kk.",
+                ),
+                listOf(
+                    ".............",
+                    "..SSs...sSS..",
+                    "...ssdddss...",
+                    "....dgggd....",
+                    "..sSSSSSSSs..",
+                    "SSSSSSSSSSSSS",
+                    "TTTTsdddsTTTT",
+                    "ddddddddddddd",
+                    ".kk.......kk.",
+                ),
+                listOf(
+                    ".....ddd.....",
+                    "....dgggd....",
+                    "..sSSSSSSSs..",
+                    "SSSSSSSSSSSSS",
+                    "TTTTsdddsTTTT",
+                    "ddddddddddddd",
+                    ".kk.......kk.",
+                ),
+                listOf(
+                    "....dd....",
+                    "...dggd...",
+                    ".sSSSSSSs.",
+                    "SSSSSSSSSS",
+                    "TTTsddsTTT",
+                    "dddddddddd",
+                    ".k......k.",
+                ),
+                listOf(
+                    "...dd...",
+                    "..dggd..",
+                    "SSSSSSSS",
+                    "TTTddTTT",
+                    "dddddddd",
+                    ".k....k.",
+                ),
+                listOf(
+                    "..dd..",
+                    ".sggs.",
+                    "SSSSSS",
+                    "TTddTT",
+                    ".k..k.",
+                ),
+                listOf(
+                    ".dd.",
+                    "SSSS",
+                    "TddT",
+                ),
+                listOf(
+                    "sds",
+                    "TdT",
+                ),
+                listOf(
+                    "ss",
+                    "TT",
+                ),
+            )
 
         /** The layers: the far ridge, the near land with the road, the palms. */
         const val FAR_LAYER = 0
