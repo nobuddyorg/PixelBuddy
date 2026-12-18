@@ -119,4 +119,79 @@ class SearchTransitionTest {
         assertEquals(SwipeEnd.None, end(20f, -2000f))
         assertEquals(SwipeEnd.None, end(0f, -5000f))
     }
+
+    @Test
+    fun `a pull short of the threshold leads up to it, without showing the search`() {
+        assertEquals(0f, SearchTransition.lead(0f, threshold))
+        assertEquals(0.5f, SearchTransition.lead(threshold / 2, threshold))
+        assertEquals(1f, SearchTransition.lead(threshold, threshold))
+        assertEquals(1f, SearchTransition.lead(5 * threshold, threshold))
+        assertEquals(0f, SearchTransition.lead(-10f, threshold))
+        // The glow along the bottom answers at once, while nothing of the search shows yet.
+        val early = SearchTransition.lead(20f, threshold)
+        assertTrue(SearchTransition.glow(early, SearchTransition.pullProgress(20f, threshold)) > 0f)
+        assertEquals(0f, SearchTransition.searchAlpha(SearchTransition.pullProgress(20f, threshold)))
+    }
+
+    @Test
+    fun `the glow along the bottom follows the pull and goes as the wall rises`() {
+        assertEquals(0f, SearchTransition.glow(0f, 0f))
+        assertEquals(0.5f, SearchTransition.glow(0.5f, 0f))
+        assertEquals(1f, SearchTransition.glow(1f, 0f))
+        assertTrue(SearchTransition.glow(1f, 0.05f) in 0.1f..0.9f)
+        assertEquals(0f, SearchTransition.glow(1f, 0.2f))
+        assertEquals(0f, SearchTransition.glow(1f, 1f))
+    }
+
+    @Test
+    fun `home gives a little to a short pull, like a rubber band, then lifts with the wall`() {
+        val nudge = 42f
+        val lift = 63f
+
+        fun lift(
+            rise: SearchRise,
+            lead: Float,
+            cover: Float,
+        ) = SearchTransition.homeLift(rise, lead, cover, nudge, lift, grid = 10.5f)
+
+        // At rest nothing, at the threshold the whole nudge, covered the nudge and the lift.
+        assertEquals(0f, lift(SearchRise.Smooth, 0f, 0f))
+        assertEquals(nudge, lift(SearchRise.Smooth, 1f, 0f))
+        assertEquals(nudge + lift, lift(SearchRise.Smooth, 1f, 1f))
+        // A rubber band: it gives more at first, less and less as the pull goes on.
+        val leads = (0..20).map { lift(SearchRise.Smooth, it / 20f, 0f) }
+        assertEquals(leads.sorted(), leads)
+        val gains = leads.zipWithNext { a, b -> b - a }
+        gains.zipWithNext { a, b -> assertTrue(b <= a + 0.0001f, "$a then $b") }
+        assertTrue(lift(SearchRise.Smooth, 0.5f, 0f) > nudge / 2)
+        // Opened by a tap, without a pull, home lifts as smoothly with the wall alone.
+        val covers = (0..20).map { lift(SearchRise.Smooth, 0f, it / 20f) }
+        assertEquals(covers.sorted(), covers)
+        assertEquals(nudge + lift, covers.last())
+    }
+
+    @Test
+    fun `the pixel look lifts home in steps of the grid, without animations it stays`() {
+        (0..40).forEach { step ->
+            val lead = step / 40f
+            val px = SearchTransition.homeLift(SearchRise.Pixel, lead, lead / 2, 42f, 63f, grid = 10.5f)
+            assertEquals(0f, px % 10.5f, 0.001f, "at $lead")
+            assertTrue(px <= SearchTransition.homeLift(SearchRise.Mixed, lead, lead / 2, 42f, 63f, 10.5f))
+            assertEquals(0f, SearchTransition.homeLift(SearchRise.Still, lead, lead / 2, 42f, 63f, 10.5f))
+        }
+        assertEquals(
+            SearchTransition.homeLift(SearchRise.Smooth, 0.3f, 0f, 42f, 63f, 10.5f),
+            SearchTransition.homeLift(SearchRise.Mixed, 0.3f, 0f, 42f, 63f, 10.5f),
+        )
+    }
+
+    @Test
+    fun `only the clean look shrinks home, a little`() {
+        assertEquals(1f, SearchTransition.homeScale(SearchRise.Smooth, 0f))
+        assertEquals(1f - SearchTransition.HOME_SHRINK, SearchTransition.homeScale(SearchRise.Smooth, 1f))
+        assertTrue(SearchTransition.HOME_SHRINK <= 0.1f)
+        listOf(SearchRise.Pixel, SearchRise.Mixed, SearchRise.Still).forEach {
+            assertEquals(1f, SearchTransition.homeScale(it, 0.7f))
+        }
+    }
 }

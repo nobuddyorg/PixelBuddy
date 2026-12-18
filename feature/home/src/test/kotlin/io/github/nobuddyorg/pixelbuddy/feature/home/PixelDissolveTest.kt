@@ -63,4 +63,19 @@ class PixelDissolveTest {
             },
         )
     }
+
+    @Test
+    fun `a column's height is where its covered blocks end`() {
+        for (step in 0..40) {
+            val progress = step / 40f
+            for (column in 0 until columns) {
+                val height = PixelDissolve.columnRows(column, rows, progress)
+                assertEquals((0 until rows).count { PixelDissolve.covers(column, it, rows, progress) }, height)
+                assertTrue(height >= PixelDissolve.solidRows(rows, progress), "column $column at $progress")
+                assertTrue(height <= PixelDissolve.touchedRows(rows, progress), "column $column at $progress")
+            }
+        }
+        assertEquals(0, PixelDissolve.columnRows(3, rows, 0f))
+        assertEquals(rows, PixelDissolve.columnRows(3, rows, 1f))
+    }
 }

@@ -1,12 +1,13 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /**
  * How the search covers home (#86, #87, #112): one progress, 0 (home) to 1 (search), for the blocks, home and the
  * search. It follows the finger while it pulls, then the rise. The first stretch of a pull, up to the swipe threshold,
- * changes nothing: a short swipe up leaves home as it is, and the search only shows once letting go would open it.
- * Pure, so it is tested without drawing.
+ * only nudges home and lights the bottom ([lead], #352): a short swipe up springs back to home as it was, and the
+ * search only shows once letting go would open it. Pure, so it is tested without drawing.
  */
 internal object SearchTransition {
     /** Past the swipe threshold, a pull covers the whole screen in this many swipe distances more. */
@@ -17,6 +18,12 @@ internal object SearchTransition {
 
     /** The quickest the blocks rise over the whole screen, however fast the fling (#87). */
     const val FASTEST_REVEAL_MILLIS = 120
+
+    /** How much smaller home gets in the clean look once the search covers it (#352). */
+    const val HOME_SHRINK = 0.06f
+
+    /** The glow along the bottom is gone once the wall covers an eighth of the screen (#352). */
+    private const val GLOW_FADE = 8f
 
     /**
      * How far a pull of [px] went past the swipe [threshold], which is as far as it moves anything on screen. The
@@ -36,6 +43,51 @@ internal object SearchTransition {
         px: Float,
         threshold: Float,
     ): Float = (pastThreshold(px, threshold) / (threshold * PULL_SPAN)).coerceIn(0f, 1f)
+
+    /**
+     * How far a pull of [px] got towards the swipe [threshold], 0 to 1 (#352): home answers it at once, a little, so a
+     * pull never looks like nothing moves, but nothing of the search shows before the threshold.
+     */
+    fun lead(
+        px: Float,
+        threshold: Float,
+    ): Float = (px / threshold).coerceIn(0f, 1f)
+
+    /**
+     * How bright the glow along the bottom is while a pull nears the threshold, 0 to 1 (#352): with the pull's [lead],
+     * fading out quickly as the wall rises ([cover]) and its own lit edge takes over.
+     */
+    fun glow(
+        lead: Float,
+        cover: Float,
+    ): Float = lead.coerceIn(0f, 1f) * (1f - cover.coerceIn(0f, 1f) * GLOW_FADE).coerceAtLeast(0f)
+
+    /**
+     * How far home is lifted, px (#86, #352). Up to the threshold it gives a little, like a rubber band: up to [nudge],
+     * less and less for each pixel the finger pulls ([lead]). Then it lifts [lift] more as the wall rises ([cover]).
+     * The rubber band follows [cover] too, so the search opened by a tap lifts home as smoothly. [rise] says how:
+     * in steps of [grid] for the pixel look, not at all with animations turned off.
+     */
+    fun homeLift(
+        rise: SearchRise,
+        lead: Float,
+        cover: Float,
+        nudge: Float,
+        lift: Float,
+        grid: Float,
+    ): Float {
+        if (!rise.moves) return 0f
+        val c = cover.coerceIn(0f, 1f)
+        val give = 1f - maxOf(lead, c).coerceIn(0f, 1f)
+        val px = (1f - give * give) * nudge + c * lift
+        return if (rise.stepped && grid > 0f) floor(px / grid) * grid else px
+    }
+
+    /** How large home is as the wall rises ([cover]): it shrinks a little where [rise] says so, else stays. */
+    fun homeScale(
+        rise: SearchRise,
+        cover: Float,
+    ): Float = if (rise.shrinks) 1f - HOME_SHRINK * cover.coerceIn(0f, 1f) else 1f
 
     /** Home fades out as the search fades in: the two mirror each other (#86), so home is mostly gone early too. */
     fun homeAlpha(cover: Float): Float = 1f - searchAlpha(cover)
