@@ -169,19 +169,21 @@ class BackdropTest {
 
     @Test
     fun `by day no light in the noir city flickers and no lightning flashes`() {
-        val art = art(BackdropWorld.NoirCity, DaySky)
+        val art = art(BackdropWorld.NoirCity, DaySky) as NoirCity
         val still = art.frame(0, BackdropMotion.Still).pictures.filter { it.after == NOIR_STREET }
         minutes.forEach { step ->
             val calm = art.frame(step, BackdropMotion.Calm).pictures.filter { it.after == NOIR_STREET }
             assertTrue(still.indices.all { calm[it].picture === still[it].picture }, "at $step")
             val lively = art.frame(step, BackdropMotion.Lively).pictures
-            assertTrue(lively.none { it.after == BackdropLayer.BEFORE_ALL || it.after == NOIR_FAR }, "at $step")
+            // The flying car, its rare surprise (#332), glides there by day too.
+            val far = lively.filter { it.picture !in art.flyingCarLooks }
+            assertTrue(far.none { it.after == BackdropLayer.BEFORE_ALL || it.after == NOIR_FAR }, "at $step")
         }
     }
 
     @Test
     fun `in the noir city a car drives by and lightning flashes only while lively`() {
-        val art = art(BackdropWorld.NoirCity, NightSky)
+        val art = art(BackdropWorld.NoirCity, NightSky) as NoirCity
         val lamps = art.frame(0, BackdropMotion.Still).pictures.count { it.after == NOIR_STREET }
         // The car drives along the street: the picture there besides the lamps.
         val car = { motion: BackdropMotion ->
@@ -189,7 +191,7 @@ class BackdropTest {
                 art
                     .frame(step, motion)
                     .pictures
-                    .filter { it.after == NOIR_STREET }
+                    .filter { it.after == NOIR_STREET && it.picture !in art.skeletonLooks }
                     .drop(lamps)
                     .firstOrNull()
                     ?.x
@@ -201,7 +203,7 @@ class BackdropTest {
         val flashes = { motion: BackdropMotion ->
             minutes.count { step ->
                 art.frame(step, motion).pictures.any {
-                    it.after == BackdropLayer.BEFORE_ALL || it.after == NOIR_FAR
+                    (it.after == BackdropLayer.BEFORE_ALL || it.after == NOIR_FAR) && it.picture !in art.flyingCarLooks
                 }
             }
         }
@@ -315,6 +317,10 @@ class BackdropTest {
         motion: BackdropMotion,
     ) = steps.map { s -> lights(frame(s, motion)).map { it.x to it.y }.toSet() }
 
+    /** Whether [placed] is the haunted mansion's meteor or its flash, its rare surprise (#332). */
+    private fun HauntedMansion.meteor(placed: PlacedPicture) =
+        placed.picture === meteorLook || placed.picture in meteorFlashLooks
+
     /** Whether lightning lights the haunted mansion in [frame]: a flash over its far hills, as wide as the screen. */
     private fun flashing(frame: BackdropFrame) =
         frame.pictures.any { it.after == HAUNTED_FAR && it.picture.width >= phone.width }
@@ -400,8 +406,9 @@ class BackdropTest {
                 assertTrue(frame.pictures.none { it.after == HAUNTED_FRONT }, "$motion at $step")
                 assertTrue(art.ghost(frame) == null && art.bats(frame).isEmpty(), "$motion at $step")
                 assertTrue(art.window(frame).picture === art.window(art.frame(0, BackdropMotion.Still)).picture)
-                // Nothing else comes, but the crows while lively.
-                assertEquals(still.size, frame.pictures.count { it.picture !in art.crowLooks }, "$motion at $step")
+                // Nothing else comes, but the crows while lively and, rarely, the meteor, its surprise (#332).
+                val others = frame.pictures.count { it.picture !in art.crowLooks && !art.meteor(it) }
+                assertEquals(still.size, others, "$motion at $step")
             }
         }
     }
@@ -609,7 +616,7 @@ class BackdropTest {
             val strikes = haunted(sky)
             minutes.any { s ->
                 strikes.frame(s, BackdropMotion.Lively).pictures.any {
-                    it.after == HAUNTED_FAR && it.picture.width < phone.width
+                    it.after == HAUNTED_FAR && it.picture.width < phone.width && !strikes.meteor(it)
                 }
             }
         }

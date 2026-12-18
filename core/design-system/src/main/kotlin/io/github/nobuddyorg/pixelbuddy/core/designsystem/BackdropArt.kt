@@ -3,6 +3,7 @@ package io.github.nobuddyorg.pixelbuddy.core.designsystem
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import kotlin.math.max
 
 // The worlds behind home (#303) as plain pixels, so what they show is tested without drawing.
 
@@ -126,16 +127,68 @@ internal class BackdropFrame(
     val pictures: List<PlacedPicture>,
 )
 
+/**
+ * A world's rare surprise asked for at once (#332), as by the gesture "Show a surprise": its [index]th, played from
+ * step [start] whatever the motion, besides the ones it plays on its own now and then while lively.
+ */
+internal data class BackdropSurprise(
+    val index: Int,
+    val start: Long,
+)
+
+/**
+ * How many steps into its [index]th surprise [step] is, if that is the surprise asked for; -1 else. A world draws each
+ * surprise from its age, whether asked for or come by itself.
+ */
+internal fun BackdropSurprise?.age(
+    index: Int,
+    step: Long,
+): Long = if (this != null && this.index == index) step - start else -1L
+
 /** A world drawn for an [area]: its layers once, back to front, and what moves per step. */
 internal abstract class WorldArt(
     val area: BackdropArea,
 ) {
     abstract val layers: List<BackdropLayer>
 
-    /** What moves at [step] with [motion]; [BackdropMotion.Still] is the one still picture. */
+    /**
+     * How many surprises this world can play on demand on its area (#332), each by its index: the rare things it plays
+     * now and then while lively, such as the pirate island's three-headed monkey. None by default.
+     */
+    open val surprises: Int get() = 0
+
+    /** How many steps its [index]th surprise lasts. */
+    open fun surpriseSteps(index: Int): Int = 0
+
+    /**
+     * The surprise that plays at [step]: the one asked for ([surprise]), else while [lively] the world's own, one every
+     * [period] steps at a time in it of its own by the hash of [seed], its surprises taking turns; null while none does.
+     * Each lasts its [surpriseSteps], so it is over before the next.
+     */
+    protected fun surpriseAt(
+        step: Long,
+        surprise: BackdropSurprise?,
+        lively: Boolean,
+        period: Long,
+        seed: Long,
+    ): BackdropSurprise? {
+        if (surprise != null) return surprise
+        if (!lively || surprises == 0) return null
+        val cycle = step / period
+        val index = (cycle % surprises).toInt()
+        val length = surpriseSteps(index)
+        val start = cycle * period + hash(max(1, (period - length).toInt()), cycle, seed)
+        return if (step - start in 0 until length) BackdropSurprise(index, start) else null
+    }
+
+    /**
+     * What moves at [step] with [motion]; [BackdropMotion.Still] is the one still picture. [surprise] is the one asked
+     * for (#332) while it plays, null else: the world draws it whatever the motion, and none of its own meanwhile.
+     */
     protected abstract fun moving(
         step: Long,
         motion: BackdropMotion,
+        surprise: BackdropSurprise?,
     ): List<PlacedPicture>
 
     /**
@@ -144,9 +197,11 @@ internal abstract class WorldArt(
      */
     open fun prepare(motion: BackdropMotion) {}
 
+    /** The frame at [step] with [motion], and with [surprise] (#332) while it plays. */
     fun frame(
         step: Long,
         motion: BackdropMotion,
+        surprise: BackdropSurprise? = null,
     ): BackdropFrame {
         val shifts =
             IntArray(layers.size) { index ->
@@ -157,7 +212,9 @@ internal abstract class WorldArt(
                     (area.width - (step / drift % area.width).toInt()) % area.width
                 }
             }
-        return BackdropFrame(shifts, moving(step, motion))
+        val playing =
+            surprise?.takeIf { it.index in 0 until surprises && step - it.start in 0 until surpriseSteps(it.index) }
+        return BackdropFrame(shifts, moving(step, motion, playing))
     }
 
     /** [frame] as one picture of the whole area: for the wallpaper and the tests. */

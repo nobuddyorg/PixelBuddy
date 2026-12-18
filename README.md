@@ -77,7 +77,7 @@ as they are. It only replaces the look of the home screen and the app list, and 
   CRT scanlines, clock, text and icon sizes. A retro world can lie over the sky, inspired by the levels of classic
   games: a pirate island with a ship at anchor, a crooked cartoon land where a tentacle peeks out, rainy noir
   rooftops under a neon sign, a haunted mansion on a hill, an old forest with a mossy stone arch, a mine at the
-  foot of the mountains with a forge and a rolling cart, a castle ruin over a lava lake, a sunken city under the sea, a desert of dunes and pyramids, a synthwave highway into a striped sunset, deep space with a ringed planet, a walled city of the old tales with a domed palace and lanterns or a mushroom land of round hills and giant toadstools; it is lit by the sky and moves as the moving sky does. With *World of the day* home shows another world each day, switching at midnight and going through all the worlds you checked before one comes again, from nothing but the phone's date. The sky can also become your wallpaper (home and lock screen). Less retro
+  foot of the mountains with a forge and a rolling cart, a castle ruin over a lava lake, a sunken city under the sea, a desert of dunes and pyramids, a synthwave highway into a striped sunset, deep space with a ringed planet, a walled city of the old tales with a domed palace and lanterns or a mushroom land of round hills and giant toadstools; it is lit by the sky and moves as the moving sky does. Lively, most worlds keep a rare surprise or two, a few times an hour at most: a three-headed monkey, a genie, a toilet that pops in with a flash, a flying car between the towers, a meteor behind the mansion, a dwarf out of the tunnel, a princess waving from her tower, and more; a gesture can call one up at once. With *World of the day* home shows another world each day, switching at midnight and going through all the worlds you checked before one comes again, from nothing but the phone's date. The sky can also become your wallpaper (home and lock screen). Less retro
   if you like: one tap on "How retro?" (Retro, Mixed or Clean) sets it all, or choose each: the phone's font instead
   of the pixel font, a pixel, slim or analog clock, a smooth battery and weather instead of pixel art, and a picture
   of your own instead of the sky, as it is or made retro in big pixels and few colors, or the phone's own wallpaper
@@ -243,7 +243,8 @@ The most important gestures:
 | Sizes, gaps and text colors | Exact to the dp: clock, text, icons, alphabet, margins and gaps, and the colors of the text and the clock (opt-in, Settings → Advanced); the music controls' cover, buttons, text and the space above and below them (Settings → Notifications & media) |
 
 Each swipe (up, down, left, right), the double tap and the long press can open the search, the list of all apps, the
-notifications, the settings or an app you choose, or lock the screen: Settings → Gestures, which also turns off the
+notifications, the settings or an app you choose, lock the screen, or show a surprise (one of the world's rare
+surprises plays at once, whatever its motion; not with Android's animations off): Settings → Gestures, which also turns off the
 click as the search opens. The ▲ Search button (it stays while no gesture opens the search; hidden, the list of all apps
 has no ◄ Back either, so Android's Back or ★ on the alphabet returns), the most used apps (off: the search starts with
 every app, and what was counted is deleted) and what the search finds besides apps (shortcuts, settings pages, contacts,

@@ -221,6 +221,7 @@ class BackdropBuildTest {
         override fun moving(
             step: Long,
             motion: BackdropMotion,
+            surprise: BackdropSurprise?,
         ): List<PlacedPicture> {
             if (Looper.myLooper() == Looper.getMainLooper()) drawnOnMain.incrementAndGet()
             return emptyList()

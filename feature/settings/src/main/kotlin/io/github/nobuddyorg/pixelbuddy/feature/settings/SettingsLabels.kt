@@ -188,6 +188,7 @@ internal val GestureAction.label: Int
             GestureAction.Settings -> R.string.gesture_settings
             GestureAction.Lock -> R.string.gesture_lock
             GestureAction.Cartridges -> R.string.gesture_cartridges
+            GestureAction.Surprise -> R.string.gesture_surprise
             GestureAction.App -> R.string.gesture_app
         }
 

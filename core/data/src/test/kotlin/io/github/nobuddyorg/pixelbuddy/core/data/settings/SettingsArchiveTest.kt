@@ -176,6 +176,22 @@ class SettingsArchiveTest {
         }
 
     @Test
+    fun `a gesture that shows a surprise survives an export and an import (#332)`() =
+        runTest {
+            val store = CustomIconStore(folder.newFolder())
+            val gestures = Gestures(doubleTap = GestureAction.Surprise, swipeLeft = GestureAction.Surprise)
+            val file =
+                ByteArrayOutputStream()
+                    .also { SettingsArchive.write(Settings(gestures = gestures), store, it) }
+                    .toByteArray()
+
+            val archive = assertIs<SettingsArchive.ReadResult.Read>(read(file)).archive
+            val restored = SettingsArchive.restore(archive, Settings(), CustomIconStore(folder.newFolder()))
+
+            assertEquals(gestures, restored.gestures)
+        }
+
+    @Test
     fun `a favorite twice in a file and in its cartridge is once on home, also with the cartridge in (#226)`() =
         runTest {
             val (images, _) = pictureStore()

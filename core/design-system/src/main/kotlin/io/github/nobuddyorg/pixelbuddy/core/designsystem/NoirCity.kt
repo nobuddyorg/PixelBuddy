@@ -1,5 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.core.designsystem
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropTones.Companion.FAR
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropTones.Companion.MIDDLE
 import kotlin.math.PI
@@ -18,7 +20,9 @@ import kotlin.math.sqrt
  * venetian blinds stripe its warm light, someone's shadow on them; our own roof's plain parapet runs along the bottom.
  * Calm, a thin rain falls and the street lamp flickers now and then; lively, lightning flashes far off over the
  * skyline, smoke curls from a chimney across the street and now and then a car's headlights sweep along the street.
- * The skyline stands still. Our own drawing: no game's or film's characters, places or art.
+ * The skyline stands still. Rarely, not on small screens, a surprise (#332): a flying car glides in between the towers
+ * with its headlights on and back out, or a skeleton in a fedora and a trench coat strolls in along the sidewalk,
+ * tips its hat and strolls back; both keep to the right, away from home's app names. Our own drawing: no game's or film's characters, places, cars or art.
  */
 internal class NoirCity(
     area: BackdropArea,
@@ -1037,6 +1041,7 @@ internal class NoirCity(
     override fun moving(
         step: Long,
         motion: BackdropMotion,
+        surprise: BackdropSurprise?,
     ): List<PlacedPicture> =
         buildList {
             val calm = motion != BackdropMotion.Still
@@ -1049,7 +1054,168 @@ internal class NoirCity(
             if (lively) car(step)
             if (lively) smoke(step)
             if (calm) rain(step)
+            val playing = surpriseAt(step, surprise, lively, SURPRISE_PERIOD, SURPRISE_SEED)
+            if (playing != null) {
+                flyingCar(playing.age(FLYING_CAR, step))
+                skeleton(playing.age(SKELETON, step))
+            }
         }
+
+    // ---- The surprises (#332) ----
+
+    /** Its surprises, not on small screens: the flying car and the skeleton. */
+    override val surprises: Int get() = if (tiny || small) 0 else 2
+
+    override fun surpriseSteps(index: Int): Int = if (index == FLYING_CAR) flightSteps else strollSteps
+
+    private val flyerBody = tones.lamp(0xFF62789A, 0xFF3E5064)
+    private val flyerChrome = tones.lamp(0xFFC0C8DC, 0xFF7A8298)
+    private val flyerBeam = tones.lamp(0xFF4C4A48, 0xFF22212B)
+    private val flyerBeamFar = tones.lamp(0xFF3A3940, 0xFF22212B)
+    private val flyerGlass = tones.lamp(0xFF6A84A8, 0xFF566C88)
+    private val flyerGlassLit = tones.lamp(0xFFA8C4E0, 0xFF7890B0)
+    private val flyerPod = tones.lamp(0xFF22242E, 0xFF2A2C38)
+    private val flyerHeadlight = SkySprites.textSafe(Color(0xFFFFF0C0)).toArgb()
+    private val jet = tones.lamp(0xFFE0904A, 0xFF8A7060)
+    private val jetLow = tones.lamp(0xFF9A5A3A, 0xFF6A5A54)
+
+    /**
+     * A flying car of the old future, our own: a long rounded body with a fin at the back, a bubble canopy, a chrome
+     * stripe and two jet pods under it, its headlight on, lighting the rain ahead at night. To the right and to the
+     * left, each with its jets bright and low.
+     */
+    val flyingCarLooks: List<Picture> =
+        run {
+            val looks =
+                listOf(jet, jetLow).map { flame ->
+                    val body =
+                        picture(
+                            mapOf(
+                                'k' to flyerBody,
+                                'c' to flyerChrome,
+                                'g' to flyerGlass,
+                                'G' to flyerGlassLit,
+                                'i' to flyerPod,
+                                'H' to flyerHeadlight,
+                                't' to tailLight,
+                                'j' to flame,
+                            ),
+                            *FLYING_CAR_ROWS.toTypedArray(),
+                        )
+                    Picture(body.width + FLYER_BEAM, body.height).also { out ->
+                        out.draw(body, 0, 0)
+                        if (tones.night) {
+                            for (dx in 1..FLYER_BEAM) {
+                                val spread = if (dx < BEAM_SPREAD) 0 else 1
+                                for (dy in -spread..spread) {
+                                    out[body.width - 1 + dx, FLYER_LIGHT_ROW + dy] =
+                                        if (dx > FLYER_BEAM * 2 / 3) flyerBeamFar else flyerBeam
+                                }
+                            }
+                        }
+                    }
+                }
+            looks + looks.map { it.mirrored() }
+        }
+
+    /**
+     * How far in the flying car glides from the right edge before it turns back, how long that takes, and the row it
+     * glides along: over the roofs across the street.
+     */
+    private val flightReach = width - (width * TURN_AT).roundToInt()
+    private val flightSteps = (flightReach * 2 + flyingCarLooks[0].width) * FLYER_SLOW
+    private val flightY = max(height / 2 + 2, street - midRise - FLYER_ABOVE)
+
+    /**
+     * The flying car [t] steps after it set out, if it did: it glides in from the right between the far towers, in
+     * front of them and behind the buildings across the street, bobbing gently, its jets flickering, turns short of the
+     * middle and glides back out to the right: never over home's app names on the left.
+     */
+    private fun MutableList<PlacedPicture>.flyingCar(t: Long) {
+        if (t !in 0 until flightSteps) return
+        val along = (t / FLYER_SLOW).toInt()
+        val flame = ((t / JET_STEPS) % 2).toInt()
+        val bob = (sin(2 * PI * t / FLYER_BOB) * FLYER_BOBS).roundToInt()
+        if (along < flightReach) {
+            add(PlacedPicture(flyingCarLooks[2 + flame], width - along, flightY + bob, FAR_LAYER))
+        } else {
+            add(PlacedPicture(flyingCarLooks[flame], width - flightReach * 2 + along, flightY + bob, FAR_LAYER))
+        }
+    }
+
+    private val bone = tones.lamp(0xFFE0DCCC, 0xFFE4E0D2)
+    private val boneShade = tones.lamp(0xFF8E8878, 0xFF9E9888)
+    private val fedora = tones.lamp(0xFF4A4038, 0xFF54483E)
+    private val fedoraBand = tones.lamp(0xFF201A16, 0xFF2A2420)
+    private val trench = tones.lamp(0xFF5E5040, 0xFF6A5A48)
+    private val trenchLit = tones.lamp(0xFF7A6A52, 0xFF847458)
+
+    private fun skeletonLook(vararg parts: List<String>): Picture =
+        picture(
+            mapOf(
+                'h' to fedora,
+                'b' to fedoraBand,
+                's' to bone,
+                'S' to boneShade,
+                'e' to outline,
+                'c' to trench,
+                'C' to trenchLit,
+                'k' to outline,
+            ),
+            *parts.flatMap { it }.toTypedArray(),
+        )
+
+    /**
+     * A skeleton in a fedora and a trench coat, the collar up, a generic one of our own: walking to the left, two
+     * strides, then facing us, tipping its hat, and walking back to the right, two strides.
+     */
+    val skeletonLooks: List<Picture> =
+        listOf(
+            skeletonLook(HAT_SIDE, SKULL_SIDE, COAT_SIDE, STRIDE_OPEN),
+            skeletonLook(HAT_SIDE, SKULL_SIDE, COAT_SIDE, STRIDE_SHUT),
+            skeletonLook(HAT_FRONT, SKULL_FRONT, COAT_FRONT, STANDING),
+            skeletonLook(TIPPING, STANDING),
+        ).let { it + it.take(2).map { look -> look.mirrored() } }
+
+    /**
+     * Where it walks: in from the right edge along the sidewalk to where it stops, under a lamp in the right half if
+     * there is one, else right of the middle, away from home's app names on the left; and back.
+     */
+    private val strollFrom = width + 1
+    private val pauseX =
+        (lampXs.firstOrNull { it >= width / 2 } ?: (width * PAUSE_AT).roundToInt()) - skeletonLooks[0].width / 2
+    private val strollIn = max(0, strollFrom - pauseX)
+    private val strollSteps = strollIn * 2 * STROLL_SLOW + PAUSE_STEPS
+
+    /**
+     * The skeleton [t] steps after it set out, if it did: it walks in along the sidewalk from the right, stops, turns
+     * to us and tips its hat, then turns and walks back off to the right.
+     */
+    private fun MutableList<PlacedPicture>.skeleton(t: Long) {
+        if (t !in 0 until strollSteps) return
+        val walkIn = strollIn * STROLL_SLOW.toLong()
+        val look: Picture
+        val x: Int
+        when {
+            t < walkIn -> {
+                look = skeletonLooks[((t / STRIDE_STEPS) % 2).toInt()]
+                x = strollFrom - (t / STROLL_SLOW).toInt()
+            }
+
+            t < walkIn + PAUSE_STEPS -> {
+                look =
+                    if (t - walkIn in TIP_FROM until TIP_TO) skeletonLooks[TIPPING_LOOK] else skeletonLooks[FRONT_LOOK]
+                x = pauseX
+            }
+
+            else -> {
+                val back = t - walkIn - PAUSE_STEPS
+                look = skeletonLooks[BACK_LOOKS + ((back / STRIDE_STEPS) % 2).toInt()]
+                x = pauseX + (back / STROLL_SLOW).toInt()
+            }
+        }
+        add(PlacedPicture(look, x, street + SIDEWALK - look.height, STREET))
+    }
 
     /** Whether lamp [i] flickers low at [step]: now and then a short stutter, off and on. */
     private fun flickering(
@@ -1309,6 +1475,89 @@ internal class NoirCity(
         const val RAIN_WAIT = 50
         const val FALL = 6
         const val SLANT = 3
+
+        /**
+         * The surprises (#332): their indices, how often one comes while lively, each in turn (a few times an hour),
+         * and when in that time.
+         */
+        const val FLYING_CAR = 0
+        const val SKELETON = 1
+        const val SURPRISE_PERIOD = 3_600L
+        const val SURPRISE_SEED = 44L
+
+        /**
+         * How far left the surprises come, in parts of the width: they keep to the right, away from home's app names
+         * on the left.
+         */
+        const val TURN_AT = 0.45f
+        const val PAUSE_AT = 0.62f
+
+        /**
+         * The flying car: how slow it glides, steps a pixel; how far over the roofs across the street; its bob and how
+         * often its jets flicker; its headlight's row and beam.
+         */
+        const val FLYER_SLOW = 2
+        const val FLYER_ABOVE = 4
+        const val FLYER_BOB = 40.0
+        const val FLYER_BOBS = 1.2
+        const val JET_STEPS = 2L
+        const val FLYER_LIGHT_ROW = 3
+        const val FLYER_BEAM = 8
+
+        /** A flying car of the old future, facing right: a fin, the canopy, a chrome stripe, the jet pods and flames. */
+        val FLYING_CAR_ROWS =
+            listOf(
+                "......gGgg.......",
+                ".....gGggggg.....",
+                "cc..ccccccccc....",
+                "tkkkkkkkkkkkkkkkH",
+                ".kkkkkkkkkkkkkkk.",
+                "..iii......iii...",
+                "..jj.......jj....",
+            )
+
+        /**
+         * The skeleton: steps a pixel as it walks, steps a stride, how long it stops, tipping its hat; its looks facing
+         * us, tipping the hat, and walking back.
+         */
+        const val STROLL_SLOW = 2
+        const val STRIDE_STEPS = 4L
+        const val PAUSE_STEPS = 32
+        const val TIP_FROM = 8L
+        const val TIP_TO = 20L
+        const val FRONT_LOOK = 2
+        const val TIPPING_LOOK = 3
+        const val BACK_LOOKS = 4
+
+        /** The skeleton's parts: its fedora, skull, coat and legs, to the left and to us; the hat lifted off. */
+        val HAT_SIDE = listOf("..hhhh.", "..bbbb.", "hhhhhhh")
+        val SKULL_SIDE = listOf(".ssss..", ".esss..", ".sSss..", "..SsS..")
+        val COAT_SIDE = listOf("..CcC..", ".Cccccc", "sCccccc", ".Cbbbcc", ".Cccccc", ".Ccccc.")
+        val STRIDE_OPEN = listOf(".s...s.", "kk...kk")
+        val STRIDE_SHUT = listOf("..s.s..", ".kk.kk.")
+        val HAT_FRONT = listOf("..hhh..", "..bbb..", ".hhhhh.")
+        val SKULL_FRONT = listOf("..sss..", "..ese..", "..sSs..", "..SsS..")
+        val COAT_FRONT = listOf(".CcCcc.", "Ccccccc", "sCccccs", "cCbbbcc", ".Ccccc.", ".Cc.cc.")
+
+        /** Tipping its hat: held up off the skull, the arm bent up to it, the other hand at its side. */
+        val TIPPING =
+            listOf(
+                "..hhh..",
+                "..bbb..",
+                ".hhhhh.",
+                ".....s.",
+                "..sss.s",
+                "..ese.s",
+                "..sSs.s",
+                "..SsSs.",
+                ".CcCcc.",
+                "Ccccccc",
+                "sCccccc",
+                "cCbbbcc",
+                ".Ccccc.",
+                ".Cc.cc.",
+            )
+        val STANDING = listOf("..s.s..", ".kk.kk.")
 
         /** The layers the moving pictures lie on. */
         const val FAR_LAYER = 0

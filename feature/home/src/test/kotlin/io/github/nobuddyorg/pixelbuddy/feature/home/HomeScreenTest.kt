@@ -127,6 +127,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.data.world.FindKind
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropBuilds
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropScene
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropWorld
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.LocalBackdropBuilds
@@ -289,6 +290,7 @@ class HomeScreenTest {
         movingSky: SkyScene? = null,
         movingSkyState: MovingSkyState = MovingSkyState(),
         backdrop: BackdropScene? = null,
+        backdropState: BackdropState = BackdropState(),
         railLetterSp: Float = DEFAULT_LETTER_SP,
         railOnlyLettersWithApps: Boolean = false,
         mostUsed: List<LauncherApp>? = null,
@@ -355,6 +357,7 @@ class HomeScreenTest {
                     moreResults = moreResults,
                     covered = covered,
                     movingSkyState = skyState ?: movingSkyState,
+                    backdropState = backdropState,
                     mostUsed = mostUsed,
                     skyHabit = skyHabit,
                     pet = pet ?: petSlot,
@@ -518,6 +521,57 @@ class HomeScreenTest {
 
         assertEquals(1, locked)
         assertEquals(0, settingsOpened)
+    }
+
+    @Test
+    fun `a double tap set to show a surprise plays one of the world's at once, even while it stands still`() {
+        compose.mainClock.autoAdvance = false
+        val state = BackdropState()
+        show(
+            apps = emptyList(),
+            backdrop = BackdropScene(BackdropWorld.PirateIsland),
+            backdropState = state,
+            gestures = Gestures(doubleTap = GestureAction.Surprise),
+        )
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals(0L, state.step)
+
+        compose.onRoot().performTouchInput { doubleClick() }
+        // With the clock moved by hand, the tap's change is only sent on here; it reaches the world in the next frames.
+        Snapshot.sendApplyNotifications()
+        compose.mainClock.advanceTimeBy(1_000)
+
+        // The still world steps on through its surprise, and stands still again once it is over.
+        assertTrue(state.surprising)
+        assertTrue(state.step > 0)
+        compose.mainClock.advanceTimeBy(60_000)
+        assertFalse(state.surprising)
+    }
+
+    @Test
+    fun `a gesture set to show a surprise does nothing without a world`() {
+        val state = BackdropState()
+        show(apps = emptyList(), backdropState = state, gestures = Gestures(doubleTap = GestureAction.Surprise))
+        compose.onRoot().performTouchInput { doubleClick() }
+        compose.waitForIdle()
+        assertEquals(0L, state.step)
+        assertFalse(state.surprising)
+    }
+
+    @Test
+    fun `with animations turned off a gesture set to show a surprise does nothing`() {
+        Settings.Global.putFloat(compose.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        val state = BackdropState()
+        show(
+            apps = emptyList(),
+            backdrop = BackdropScene(BackdropWorld.PirateIsland),
+            backdropState = state,
+            gestures = Gestures(doubleTap = GestureAction.Surprise),
+        )
+        compose.onRoot().performTouchInput { doubleClick() }
+        compose.waitForIdle()
+        assertEquals(0L, state.step)
+        assertFalse(state.surprising)
     }
 
     /** Three taps, each well within the double-tap timeout of the one before. */
