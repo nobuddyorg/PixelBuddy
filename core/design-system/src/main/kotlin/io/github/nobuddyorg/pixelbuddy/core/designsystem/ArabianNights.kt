@@ -1491,6 +1491,7 @@ internal class ArabianNights(
     override fun moving(
         step: Long,
         motion: BackdropMotion,
+        surprise: BackdropSurprise?,
     ): List<PlacedPicture> =
         buildList {
             val calm = motion != BackdropMotion.Still
@@ -1504,7 +1505,12 @@ internal class ArabianNights(
                 val look = if (calm) ((step / SMOKE_STEPS) % SMOKE_LOOKS).toInt() else 0
                 add(PlacedPicture(smokeLooks[look], smokeAt.first, smokeAt.second, NEAR))
             }
-            val genie = if (lively) genieSince(step) else -1L
+            val genie =
+                when {
+                    surprise != null -> surprise.age(GENIE_SURPRISE, step)
+                    lively -> genieSince(step)
+                    else -> -1L
+                }
             if (lively && !genieOut(genie)) puff(step)
             if (lanternLooks.isNotEmpty()) {
                 val look = if (calm && lanternLooks.size > 1) flicker(step) else 0
@@ -1514,7 +1520,7 @@ internal class ArabianNights(
                 add(PlacedPicture(fringeLooks[if (calm) stir(step) else 0], awningX, awningFront, NEAR))
             }
             // The genie in front of the lantern string.
-            if (lively) genieAt(genie)
+            genieAt(genie)
         }
 
     /** How far the fringe lifts or drops at [x] in its [look]th look, -1 to 1. */
@@ -1582,6 +1588,11 @@ internal class ArabianNights(
         val look = puffLooks[(t * puffLooks.size / PUFF_LIFE).toInt()]
         add(PlacedPicture(look, lampAt.first - 1, lampAt.second - look.height, NEAR))
     }
+
+    /** The surprises (#332): the genie, where there is one. */
+    override val surprises: Int get() = if (genieLooks.isEmpty()) 0 else 1
+
+    override fun surpriseSteps(index: Int): Int = GENIE_TIMES.size * GENIE_STEPS
 
     /** How many steps ago the genie last started at [step]: it starts every [GENIE_PERIOD] steps or so. */
     private fun genieSince(step: Long): Long {
@@ -2020,6 +2031,9 @@ internal class ArabianNights(
         const val GENIE_STEPS = 2
         const val GENIE_PERIOD = 1600L
         const val GENIE_SPREAD = 800
+
+        /** The surprise the genie is (#332). */
+        const val GENIE_SURPRISE = 0
 
         /** The carpet: its size, looks, how often, how slow, where. */
         const val CARPET_WIDE = 13

@@ -347,6 +347,13 @@ class HomeFlowsTest(
                 }
             }
 
+            // These flows show no world (#303): the surprise has none to play, and home stays as it is (#332).
+            GestureAction.Surprise -> {
+                expect(onFavorites() && source.started.size == started && settingsOpened.size == opened) {
+                    "$what changed something without a world"
+                }
+            }
+
             GestureAction.App -> {
                 val app = gestures.app(gesture)?.let(::installedLabel)
                 expect(app != null && source.started.drop(started) == listOf(app)) {

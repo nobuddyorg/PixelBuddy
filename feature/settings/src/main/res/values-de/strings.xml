@@ -635,6 +635,7 @@
     <string name="gesture_settings">Einstellungen</string>
     <string name="gesture_lock">Bildschirm sperren</string>
     <string name="gesture_cartridges">Kassette wechseln</string>
+    <string name="gesture_surprise">Überraschung zeigen</string>
     <string name="gesture_app">App öffnen</string>
     <string name="gesture_app_named">%1$s öffnen</string>
     <string name="gesture_app_missing">App öffnen · App fehlt</string>

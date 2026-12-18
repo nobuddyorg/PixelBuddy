@@ -779,6 +779,7 @@ internal class Space(
     override fun moving(
         step: Long,
         motion: BackdropMotion,
+        surprise: BackdropSurprise?,
     ): List<PlacedPicture> =
         buildList {
             val calm = motion != BackdropMotion.Still

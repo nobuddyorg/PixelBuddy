@@ -497,6 +497,24 @@ class SettingsSerializerTest {
         }
 
     @Test
+    fun `a gesture that shows a surprise is stored by name, and files from before it read as before (#332)`() =
+        runTest {
+            val serializer = SettingsSerializer()
+            val settings = Settings(gestures = Gestures(tripleTap = GestureAction.Surprise))
+
+            val json = serializer.write(settings)
+
+            assertTrue(""""tripleTap":"Surprise"""" in json, json)
+            assertEquals(settings, serializer.read(json))
+            // Older files never had it: their gestures read as they were written.
+            val older = """{"version":1,"gestures":{"doubleTap":"Lock","tripleTap":"Cartridges"}}"""
+            assertEquals(
+                Gestures(doubleTap = GestureAction.Lock, tripleTap = GestureAction.Cartridges),
+                serializer.read(older).gestures,
+            )
+        }
+
+    @Test
     fun `cartridges survive a round trip, the parts put in stored by name`() =
         runTest {
             val serializer = SettingsSerializer()

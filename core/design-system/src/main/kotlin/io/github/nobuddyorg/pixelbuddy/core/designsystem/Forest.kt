@@ -1151,6 +1151,7 @@ internal class Forest(
     override fun moving(
         step: Long,
         motion: BackdropMotion,
+        surprise: BackdropSurprise?,
     ): List<PlacedPicture> =
         buildList {
             val calm = motion != BackdropMotion.Still
@@ -1163,7 +1164,15 @@ internal class Forest(
                 add(PlacedPicture(sunbeams, 0, rayTop, MID_LAYER))
             }
             if (calm) motes(step)
-            if (hasSword) sword(step, lively && hasAdventurer)
+            if (hasSword) {
+                val visit =
+                    when {
+                        surprise != null -> surprise.age(ADVENTURER, step)
+                        lively && hasAdventurer -> visitSince(step)
+                        else -> -1L
+                    }
+                sword(visit)
+            }
             if (lively && !tiny) leaves(step)
             if (calm && tones.night) fireflies(step)
         }
@@ -1199,18 +1208,25 @@ internal class Forest(
         }
     }
 
+    /** The surprises (#332): the adventurer who pulls the sword, where he comes. */
+    override val surprises: Int get() = if (hasAdventurer) 1 else 0
+
+    override fun surpriseSteps(index: Int): Int = visitSteps.toInt()
+
+    /** How many steps ago the adventurer last came by himself at [step], while lively: once in [ADVENTURER_PERIOD]. */
+    private fun visitSince(step: Long): Long {
+        val cycle = step / ADVENTURER_PERIOD
+        return step % ADVENTURER_PERIOD - hash((ADVENTURER_PERIOD - visitSteps).toInt(), cycle, 7)
+    }
+
     /**
      * The sword in its stone; very rarely, lively, an adventurer walks out from behind the trunk on the left, grips it,
-     * pulls it out, holds it up high, point up, its blade glinting, puts it back and walks away behind the trunk again.
-     * He and the sword are behind the stone, which hides the blade's lower part and his feet.
+     * pulls it out, holds it up high, point up, its blade glinting, puts it back and walks away behind the trunk again:
+     * [t] steps after he set out, if he is out. He and the sword are behind the stone, which hides the blade's lower
+     * part and his feet.
      */
-    private fun MutableList<PlacedPicture>.sword(
-        step: Long,
-        visits: Boolean,
-    ) {
-        val cycle = step / ADVENTURER_PERIOD
-        val t = step % ADVENTURER_PERIOD - hash((ADVENTURER_PERIOD - visitSteps).toInt(), cycle, 7)
-        if (!visits || t !in 0 until visitSteps) {
+    private fun MutableList<PlacedPicture>.sword(t: Long) {
+        if (!hasAdventurer || t !in 0 until visitSteps) {
             add(PlacedPicture(sword, swordLeft, swordY, NEAR_MID_LAYER))
             return
         }
@@ -1674,6 +1690,9 @@ internal class Forest(
         const val MID_LAYER = 1
         const val NEAR_MID_LAYER = 2
         const val NEAR_LAYER = 3
+
+        /** The surprise the adventurer is (#332). */
+        const val ADVENTURER = 0
 
         val LANTERN = listOf("..f..", ".fyf.", "fyyYf", "fyyYf", ".fYf.", "..f..")
         val POST = listOf(".f.", "fyf", ".f.", ".f.", ".f.")

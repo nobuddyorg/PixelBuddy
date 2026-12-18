@@ -211,6 +211,12 @@ enum class GestureAction {
     /** Lists the cartridges to put one in or eject it, like a tap on the slot (#102); none yet: their settings. */
     Cartridges,
 
+    /**
+     * Plays one of the world's rare surprises at once (#332), whatever the motion, unless Android's animations are off;
+     * nothing without a world. Before [App], so cycling through the actions in the settings reaches it.
+     */
+    Surprise,
+
     /** Opens the app chosen for the gesture (#96), see [Gestures.app]. */
     App,
 }

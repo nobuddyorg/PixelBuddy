@@ -741,6 +741,7 @@ internal class PirateIsland(
     override fun moving(
         step: Long,
         motion: BackdropMotion,
+        surprise: BackdropSurprise?,
     ): List<PlacedPicture> =
         buildList {
             val calm = motion != BackdropMotion.Still
@@ -773,16 +774,29 @@ internal class PirateIsland(
                 add(PlacedPicture(boat, boatX, plank + BOAT_DOWN + bob, FRONT))
             }
             if (lively && !tones.dark) gulls(step)
-            if (lively && !small) monkey(step)
+            when {
+                surprise != null -> monkey(surprise.age(MONKEY, step))
+                lively && !small -> monkey(monkeySince(step))
+            }
         }
+
+    /** The surprises (#332): the three-headed monkey, but not on small screens, where the hill has no bushes. */
+    override val surprises: Int get() = if (small) 0 else 1
+
+    override fun surpriseSteps(index: Int): Int = MONKEY_STEPS.toInt()
+
+    /** How many steps ago the monkey last came up on its own at [step], while lively: once in [MONKEY_PERIOD] or so. */
+    private fun monkeySince(step: Long): Long {
+        val cycle = step / MONKEY_PERIOD
+        return step % MONKEY_PERIOD - hash((MONKEY_PERIOD - MONKEY_STEPS).toInt(), cycle, 5)
+    }
 
     /**
      * Very rarely a three-headed monkey peeks up from behind the bush between the palms, a row at a time, its heads
-     * look about, each its own way, and it ducks away again, quicker. Behind the hill, which hides it below its bush.
+     * look about, each its own way, and it ducks away again, quicker: [t] steps after it started. Behind the hill,
+     * which hides it below its bush.
      */
-    private fun MutableList<PlacedPicture>.monkey(step: Long) {
-        val cycle = step / MONKEY_PERIOD
-        val t = step % MONKEY_PERIOD - hash((MONKEY_PERIOD - MONKEY_STEPS).toInt(), cycle, 5)
+    private fun MutableList<PlacedPicture>.monkey(t: Long) {
         if (t !in 0 until MONKEY_STEPS) return
         val looking = MONKEY_RISE * MONKEY_RISE_STEPS
         val ducking = MONKEY_STEPS - MONKEY_RISE
@@ -997,6 +1011,9 @@ internal class PirateIsland(
         const val SEA = 1
         const val CLOUDS = 2
         const val FRONT = 3
+
+        /** The surprise the monkey is (#332). */
+        const val MONKEY = 0
 
         /**
          * The three-headed monkey: once in so many steps, at a time of its own, for so many steps; it comes up so many
