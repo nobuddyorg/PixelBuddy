@@ -85,7 +85,8 @@ object SkyImage {
 
     /**
      * Renders [width] × [height] screen pixels, e.g. a wallpaper at the exact screen size, with the still picture of
-     * the [backdrop] world over the sky if there is one (#303).
+     * the [backdrop] world over the sky if there is one (#303), faded to the background's [strength] as home's
+     * [BackgroundVeil] fades it (#346).
      */
     fun render(
         width: Int,
@@ -95,6 +96,7 @@ object SkyImage {
         dithering: Boolean,
         scanlines: Boolean,
         backdrop: BackdropWorld? = null,
+        strength: Float = 1f,
     ): Bitmap {
         val block = blockPx(PixelSize.value * density)
         val scanline = if (scanlines) Scanline.toArgb() else null
@@ -108,6 +110,7 @@ object SkyImage {
                 scanline = scanline,
             )
         if (backdrop != null) BackdropImage.paint(pixels, width, height, block, backdrop, colors, dithering, scanline)
+        Veil.blend(pixels, Veil.colorOf(colors), strength)
         return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
     }
 }

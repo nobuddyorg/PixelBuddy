@@ -109,6 +109,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutlineShape
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.LimitState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.Backdrop
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackgroundVeil
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.HomeBackground
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSky
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MovingSkyState
@@ -756,6 +757,8 @@ fun HomeScreen(
         skyStyle.backdrop?.takeIf { skyStyle.background == null }?.let { backdrop ->
             Backdrop(backdrop, Modifier.fillMaxSize(), paused = skyPaused)
         }
+        // The whole background further back as chosen (#346), under the names, the clock and the pet.
+        BackgroundVeil(Modifier.fillMaxSize())
         // The search's backdrop rises behind home in blocks; home fades out while the search fades in, mirrored, both
         // following the pull and then the rise. Read while drawing only, so a pull doesn't recompose home.
         Box(Modifier.fillMaxSize().pixelDissolve(cover, SearchScrim, edge))

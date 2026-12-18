@@ -444,3 +444,4 @@ Backdrop.ArabianNights
 Backdrop.MushroomLand
 Appearance.backdropOfTheDay: Boolean
 Appearance.backdropsLeftOut: List<String>
+Appearance.backgroundStrength: Int

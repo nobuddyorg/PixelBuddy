@@ -34,6 +34,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.HomeLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MediaLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackgroundVeil
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.HomeBackground
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MediaGlyph
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.MediaGlyphs
@@ -150,6 +151,7 @@ private fun MediaPreview(
             .clearAndSetSemantics {},
     ) {
         HomeBackground(Modifier.matchParentSize())
+        BackgroundVeil(Modifier.matchParentSize())
         PixelBuddyTheme(style) {
             Column(Modifier.padding(horizontal = look.sideMarginDp.dp, vertical = 16.dp)) {
                 // The space above counts from the letters' baseline, as on home.

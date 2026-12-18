@@ -40,6 +40,7 @@ class CartridgeSettingsTest {
             backdrop = Backdrop.PirateIsland,
             backdropOfTheDay = true,
             backdropsLeftOut = listOf("Space"),
+            backgroundStrength = 50,
             font = AppFont.Phone,
             clockStyle = ClockStyle.Analog,
             symbols = SymbolStyle.Smooth,
