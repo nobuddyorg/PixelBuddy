@@ -1,14 +1,5 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import kotlin.math.ceil
-
 /**
  * The search's backdrop rising in blocks from the bottom: each column a little ahead or behind the next (in Bayer
  * order, so neighbours differ), a ragged skyline. At [progress] 0 nothing is covered, at 1 everything. Pure, so the
@@ -41,6 +32,17 @@ internal object PixelDissolve {
         progress: Float,
     ): Int = (0 until rows).firstOrNull { height(it, rows) >= progress * (1 + EDGE) } ?: rows
 
+    /** How many blocks of [column] are covered at [progress], from the bottom: where its skyline is (#352). */
+    fun columnRows(
+        column: Int,
+        rows: Int,
+        progress: Float,
+    ): Int {
+        var covered = 0
+        while (covered < rows && covers(column, covered, rows, progress)) covered++
+        return covered
+    }
+
     private fun height(
         row: Int,
         rows: Int,
@@ -48,47 +50,3 @@ internal object PixelDissolve {
 
     private fun threshold(column: Int) = (order[column % order.size] + 0.5f) / order.size
 }
-
-/**
- * Draws [PixelDissolve] at [progress] behind the content in [color], each column's top block lit in [edge]; both fade
- * in as they rise. Full rows are one rectangle each, so a frame draws a few hundred rectangles at most.
- */
-internal fun Modifier.pixelDissolve(
-    progress: () -> Float,
-    color: Color,
-    edge: Color,
-    block: Dp = BlockSize,
-): Modifier =
-    drawBehind {
-        val p = progress().coerceIn(0f, 1f)
-        if (p <= 0f) return@drawBehind
-        if (p >= 1f) {
-            drawRect(color)
-            return@drawBehind
-        }
-        val fade = FADE_FROM + (1f - FADE_FROM) * p
-        val fill = color.copy(alpha = color.alpha * fade)
-        val lit = edge.copy(alpha = edge.alpha * fade)
-        val side = block.toPx()
-        val columns = ceil(size.width / side).toInt()
-        val rows = ceil(size.height / side).toInt()
-        val solid = PixelDissolve.solidRows(rows, p)
-        if (solid > 0) {
-            val top = size.height - solid * side
-            drawRect(fill, topLeft = Offset(0f, top), size = Size(size.width, size.height - top))
-        }
-        val cell = Size(side, side)
-        for (row in solid until PixelDissolve.touchedRows(rows, p)) {
-            val y = size.height - (row + 1) * side
-            for (column in 0 until columns) {
-                if (!PixelDissolve.covers(column, row, rows, p)) continue
-                val top = !PixelDissolve.covers(column, row + 1, rows, p)
-                drawRect(if (top) lit else fill, topLeft = Offset(column * side, y), size = cell)
-            }
-        }
-    }
-
-private val BlockSize = 12.dp
-
-/** The blocks start this opaque and reach full opacity when they cover everything. */
-private const val FADE_FROM = 0.3f

@@ -337,7 +337,11 @@ fun HomeScreen(
     val releaseSpeed = remember { mutableFloatStateOf(0f) }
     // The ▲ button's lift when the search takes over from the pull; it stays there while home fades out.
     val heldLift = remember { mutableFloatStateOf(0f) }
-    val edge = PixelBuddyTheme.style.accent.copy(alpha = EDGE_ALPHA)
+    // How the search rises, fitting the look (#352).
+    val look = PixelBuddyTheme.style
+    val rise = SearchRise.of(look.pixelFont, look.dithering, look.smoothSymbols, look.roundCorners, reducedMotion)
+    // How far the pull got towards the threshold when it opened the search: home stays lifted that much (#352).
+    val heldLead = remember { mutableFloatStateOf(0f) }
     val searching = view == HomeView.Search
     // Read by home's cover over the search as each touch comes, not a key of it: a long press set to open the search
     // opens it while the finger is still down, and a detector re-keyed then restarts in the middle of that touch.
@@ -362,6 +366,7 @@ fun HomeScreen(
         if (searching) {
             val from = if (reducedMotion) 1f else SearchTransition.pullProgress(pull.value, threshold)
             heldLift.floatValue = SearchTransition.pastThreshold(pull.value, threshold)
+            heldLead.floatValue = SearchTransition.lead(pull.value, threshold)
             reveal.snapTo(from)
             pull.snapTo(0f)
             // The blocks carry on at the finger's speed (#87).
@@ -370,11 +375,14 @@ fun HomeScreen(
             reveal.animateTo(1f, tween(SearchTransition.revealMillis(from, speed), easing = LinearEasing))
         } else {
             heldLift.floatValue = 0f
+            heldLead.floatValue = 0f
             reveal.snapTo(0f)
         }
     }
     // How far the search covers home, 0 to 1. The larger of both, so the hand-over from the pull doesn't flicker.
     val cover = { maxOf(SearchTransition.pullProgress(pull.value, threshold), if (searching) reveal.value else 0f) }
+    // How far the pull got towards the threshold, 0 to 1: home answers from the first moment of a pull (#352).
+    val lead = { maxOf(SearchTransition.lead(pull.value, threshold), if (searching) heldLead.floatValue else 0f) }
     // Home stays until it has faded out under the search.
     val homeShown by remember(searching) { derivedStateOf { !searching || reveal.value < 1f } }
     // The row whose menu is open; an app can have two rows (favorite and in the list). Not saved: a menu is drawn
@@ -773,9 +781,9 @@ fun HomeScreen(
         }
         // The whole background further back as chosen (#346), under the names, the clock and the pet.
         BackgroundVeil(Modifier.fillMaxSize())
-        // The search's backdrop rises behind home in blocks; home fades out while the search fades in, mirrored, both
-        // following the pull and then the rise. Read while drawing only, so a pull doesn't recompose home.
-        Box(Modifier.fillMaxSize().pixelDissolve(cover, SearchScrim, edge))
+        // The search's backdrop rises behind home, its edge lit; home fades out while the search fades in, mirrored,
+        // both following the pull and then the rise. Read while drawing only, so a pull doesn't recompose home.
+        Box(Modifier.fillMaxSize().searchWall(rise, cover, lead, SearchScrim, look.accent))
         // Under home: a pull already shows it, inactive, so all that's left on release is the focus (#86, #87).
         if (searching || pulling) {
             SearchPanel(
@@ -802,7 +810,11 @@ fun HomeScreen(
                             // (#112).
                             val covered = cover()
                             alpha = SearchTransition.searchAlpha(covered)
-                            translationY = SearchTransition.panelOffset(covered, threshold * SearchTransition.PULL_SPAN)
+                            // With animations turned off it only fades in.
+                            if (rise.moves) {
+                                translationY =
+                                    SearchTransition.panelOffset(covered, threshold * SearchTransition.PULL_SPAN)
+                            }
                         }
                         // Only shown by a pull: not there for TalkBack until it opens.
                         .then(if (searching) Modifier else Modifier.clearAndSetSemantics {}),
@@ -847,8 +859,21 @@ fun HomeScreen(
                     .windowInsetsPadding(homeInsets)
                     .coversSearch { searchingNow }
                     .graphicsLayer {
+                        // A little from the first moment of a pull, like a rubber band, then more as the search
+                        // rises (#352); in steps of the pixel grid in the pixel look, shrinking in the clean one.
                         val covered = cover()
-                        translationY = -covered * HomeLift.toPx()
+                        translationY =
+                            -SearchTransition.homeLift(
+                                rise,
+                                lead(),
+                                covered,
+                                HomeNudge.toPx(),
+                                HomeLift.toPx(),
+                                PixelGrid.toPx(),
+                            )
+                        val scale = SearchTransition.homeScale(rise, covered)
+                        scaleX = scale
+                        scaleY = scale
                         alpha = SearchTransition.homeAlpha(covered)
                     }
                     // Fading out under the search: only the search is there for TalkBack.
@@ -1257,7 +1282,14 @@ internal val SwipeVelocity = 500.dp
 
 /** Home lifts by this much as the search rises over it (#86). */
 private val HomeLift = 24.dp
-private const val EDGE_ALPHA = 0.7f
+
+/** Home gives this much at most to a pull short of the threshold, like a rubber band (#352). */
+private val HomeNudge = 16.dp
+
+/** The pixel look's grid, a third of the wall's blocks: home lifts in steps of it (#352). */
+private val PixelGrid = 4.dp
+
+/** The search's backdrop, which the wall rises in (#86, #352). */
 private val SearchScrim = PixelBuddyColors.Navy.copy(alpha = 0.82f)
 
 /** An app row with its menu while [menuOpen]; [onMenu] gets the app to open the menu, null to close it. */

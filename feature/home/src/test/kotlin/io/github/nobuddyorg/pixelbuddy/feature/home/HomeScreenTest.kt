@@ -300,6 +300,8 @@ class HomeScreenTest {
         direction: LayoutDirection? = null,
         petPlace: PetPlace? = null,
         roundCorners: Boolean = false,
+        /** The rest of the look, such as the font and the dithering ("How retro?"); the sky and corners above win. */
+        look: PixelBuddyStyle = PixelBuddyStyle(),
         /** How strongly the background shows (#346); full as before. */
         backgroundStrength: Float = 1f,
         /** Where home goes: the rule, or a [StateRestorationTester] to recreate it (#233). */
@@ -315,10 +317,10 @@ class HomeScreenTest {
             LocalBackdropBuilds provides BackdropBuilds.Now,
         ) {
             PixelBuddyTheme(
-                PixelBuddyStyle(
-                    movingSky = movingSky,
-                    backdrop = backdrop,
-                    roundCorners = roundCorners,
+                look.copy(
+                    movingSky = movingSky ?: look.movingSky,
+                    backdrop = backdrop ?: look.backdrop,
+                    roundCorners = roundCorners || look.roundCorners,
                     backgroundStrength = backgroundStrength,
                 ),
             ) {
@@ -2246,7 +2248,7 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `a short pull changes nothing on home, and letting go leaves it as it was`() {
+    fun `a short pull only nudges home, and letting go leaves it as it was`() {
         show(favorites = favorites)
         val button = searchButton().fetchSemanticsNode().boundsInRoot
         val before = compose.onRoot().captureToImage().toPixelMap()
@@ -2258,21 +2260,24 @@ class HomeScreenTest {
         }
         compose.waitForIdle()
 
-        // No search under home, no fade, the button where it was and not "LET GO".
+        // Home gives a little at once, so the pull shows (#352), but no more than 16 dp, and still "SEARCH", not
+        // "LET GO". Nothing of the search under it.
         assertEquals(0, iconsShown("Ärzte"))
-        assertEquals(button, searchButton().fetchSemanticsNode().boundsInRoot)
-        val held = compose.onRoot().captureToImage().toPixelMap()
-        assertEquals(
-            (0 until before.width step 7).flatMap { x -> (0 until before.height step 7).map { y -> before[x, y] } },
-            (0 until held.width step 7).flatMap { x -> (0 until held.height step 7).map { y -> held[x, y] } },
-        )
+        val lifted = button.top - searchButton().fetchSemanticsNode().boundsInRoot.top
+        assertTrue(lifted in 1f..16 * compose.density.density + 0.5f, "lifted by $lifted")
         compose.onRoot().performTouchInput {
             advanceEventTime(300)
             up()
         }
         compose.waitForIdle()
+        // Let go, it springs back: home is as it was, to the pixel.
         searchField().assertDoesNotExist()
         assertEquals(button, searchButton().fetchSemanticsNode().boundsInRoot)
+        val after = compose.onRoot().captureToImage().toPixelMap()
+        assertEquals(
+            (0 until before.width step 7).flatMap { x -> (0 until before.height step 7).map { y -> before[x, y] } },
+            (0 until after.width step 7).flatMap { x -> (0 until after.height step 7).map { y -> after[x, y] } },
+        )
     }
 
     @Test
@@ -2285,9 +2290,10 @@ class HomeScreenTest {
             repeat(6) { moveBy(Offset(0f, -40f)) }
         }
         compose.waitForIdle()
-        // 240 px, less the touch slop: some way past the distance, the button half of that up (#86).
+        // 240 px, less the touch slop: some way past the distance, the button half of that up (#86), on top of home's
+        // nudge, 16 dp, and its first steps up with the wall (#352).
         val lifted = compose.onNodeWithText("▲ LET GO").fetchSemanticsNode().boundsInRoot
-        assertTrue(button.top - lifted.top in 10f..36f, "lifted by ${button.top - lifted.top}")
+        assertTrue(button.top - lifted.top in 50f..80f, "lifted by ${button.top - lifted.top}")
 
         // Back below the distance, and letting go there, the finger at rest: nothing opens.
         compose.onRoot().performTouchInput {
@@ -2298,6 +2304,83 @@ class HomeScreenTest {
         compose.waitForIdle()
         searchField().assertDoesNotExist()
         assertEquals(button, searchButton().fetchSemanticsNode().boundsInRoot)
+    }
+
+    @Test
+    fun `with animations turned off a pull leaves home where it is, only the button rises`() {
+        Settings.Global.putFloat(compose.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        show(favorites = favorites)
+        val button = searchButton().fetchSemanticsNode().boundsInRoot
+        val signal = compose.onNodeWithContentDescription("Signal").fetchSemanticsNode().boundsInRoot
+
+        compose.onRoot().performTouchInput {
+            down(Offset(centerX, height * 0.6f))
+            repeat(6) { moveBy(Offset(0f, -40f)) }
+        }
+        compose.waitForIdle()
+        // Only the button's own half of the pull past the distance (#86): no nudge, no lift with the wall (#352).
+        val lifted = compose.onNodeWithText("▲ LET GO").fetchSemanticsNode().boundsInRoot
+        assertTrue(button.top - lifted.top in 10f..36f, "lifted by ${button.top - lifted.top}")
+        assertEquals(signal, compose.onNodeWithContentDescription("Signal").fetchSemanticsNode().boundsInRoot)
+        compose.onRoot().performTouchInput { up() }
+        searchField().assertIsFocused()
+    }
+
+    /** Holds a pull of [px] past the touch slop from low on home: the search rises that far, to see it (#352). */
+    private fun holdPull(px: Float) {
+        compose.onRoot().performTouchInput {
+            down(Offset(centerX, height * 0.9f))
+            // The touch slop, 8 dp, comes off the pull.
+            var moved = -8 * compose.density.density
+            while (moved < px) {
+                val step = minOf(30f, px - moved)
+                moveBy(Offset(0f, -step))
+                moved += step
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `screenshot a pull short of the threshold glowing along the bottom`() {
+        show(favorites = favorites)
+
+        holdPull(150f)
+
+        compose.onNodeWithText("▲ SEARCH").assertExists()
+        assertEquals(0, iconsShown("Ärzte"))
+        compose.onRoot().captureRoboImage("HomeScreen_search_pull_start.png")
+    }
+
+    @Test
+    fun `screenshot the search rising in blocks in the retro look`() {
+        show(favorites = favorites)
+
+        // A third of the way: 168 px to the threshold, then 504 px for all of it.
+        holdPull(336f)
+
+        compose.onRoot().captureRoboImage("HomeScreen_search_pull_retro.png")
+    }
+
+    @Test
+    fun `screenshot the search rising in blocks in the mixed look`() {
+        show(favorites = favorites, look = PixelBuddyStyle(pixelFont = false))
+
+        holdPull(336f)
+
+        compose.onRoot().captureRoboImage("HomeScreen_search_pull_mixed.png")
+    }
+
+    @Test
+    fun `screenshot the search rising as a curtain in the clean look`() {
+        show(
+            favorites = favorites,
+            look = PixelBuddyStyle(pixelFont = false, dithering = false, smoothSymbols = true, roundCorners = true),
+        )
+
+        holdPull(336f)
+
+        compose.onRoot().captureRoboImage("HomeScreen_search_pull_clean.png")
     }
 
     @Test
