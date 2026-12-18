@@ -5213,19 +5213,22 @@ class BackdropTest {
             seen.indices.filter { seen[it] != null }.forEach { step ->
                 assertTrue(art.placed(art.frame(step.toLong(), BackdropMotion.Lively), art.puffLooks) == null, "$sky")
             }
-            // A figure of light and smoke, never a blue-skinned one: its light warm, red over blue.
-            val light =
-                art.genieLooks
-                    .last()
-                    .pixels
-                    .filter { it != 0 && red(it) > blue(it) }
-            assertTrue(
-                light.size > art.genieLooks
-                    .last()
-                    .pixels
-                    .count { it != 0 } / 3,
-                "$sky",
-            )
+            // Easy to see: mostly a bright blue, blue well over red, and rimmed all round in a dark edge, so it stands
+            // out from the warm city and the night sky alike (but where its tail meets the spout, at its foot).
+            art.genieLooks.forEach { look ->
+                val shown = look.pixels.filter { it != 0 }
+                assertTrue(shown.count { blue(it) > red(it) + GENIE_BLUER } > shown.size / 2, "$sky")
+                for (y in 0 until look.height) {
+                    for (x in 0 until look.width) {
+                        val edge =
+                            OUTLINE_AROUND.any { (dx, dy) ->
+                                x + dx in 0 until look.width && y + dy in 0 until look.height &&
+                                    look[x + dx, y + dy] == 0
+                            }
+                        if (look[x, y] != 0 && edge) assertTrue(lightness(look[x, y]) < GENIE_RIM, "$sky: $x, $y")
+                    }
+                }
+            }
         }
         assertTrue(arabian(area = BackdropArea(16, 35)).genieLooks.isEmpty())
     }
@@ -6136,7 +6139,12 @@ class BackdropTest {
         const val GENIE_STEPS = 12_000L
         const val GENIE_RARE = 20
         const val GENIE_LEAST = 24
-        const val GENIE_MOST = 80
+        const val GENIE_MOST = 100
+
+        /** How much bluer than red most of arabian nights' genie is; how dark (L*) its rim is at most. */
+        const val GENIE_BLUER = 24
+        const val GENIE_RIM = 12f
+        val OUTLINE_AROUND = listOf(1 to 0, 0 to 1, -1 to 0, 0 to -1)
         const val GLINT_REACH = 3
         const val GENIE_HOVERS = 3
         const val STARS_THINNER = 2
