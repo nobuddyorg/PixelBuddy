@@ -65,6 +65,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaPlayback
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotifications
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.NotificationAccess
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.connectAgain
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Backdrop
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Cartridge
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgePart
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgePlace
@@ -329,6 +330,8 @@ fun SettingsRoute(
     var query by rememberSaveable { mutableStateOf("") }
     // The gesture whose app is being picked (#96), by name.
     var gestureApp by rememberSaveable { mutableStateOf<String?>(null) }
+    // The world shown full size from its card (#337), by name.
+    var worldPreview by rememberSaveable { mutableStateOf<String?>(null) }
     // The cartridge whose editor is open (#102), whether its name takes the keyboard (a new one), the one to delete,
     // asking, and one made here, until it is stored: its editor waits for it instead of leaving.
     val cartridgeEditing = rememberSaveable(saver = CartridgeEditing.saver) { CartridgeEditing() }
@@ -698,6 +701,7 @@ fun SettingsRoute(
             week = week,
             shelf = finds?.shelf,
             today = today,
+            worldPreview = worldPreview?.let { name -> Backdrop.entries.firstOrNull { it.name == name } },
         )
 
     val asking =
@@ -737,11 +741,16 @@ fun SettingsRoute(
                             if (page == SettingsPage.CartridgeEditor) cartridgeEditing.leaveEditor()
                             page = action.page
                             background.leave()
+                            worldPreview = null
                         }
                     }
 
                     is SettingsAction.Search -> {
                         query = action.query
+                    }
+
+                    is SettingsAction.PreviewWorld -> {
+                        worldPreview = action.backdrop?.name
                     }
 
                     is SettingsAction.EditAppIcon -> {

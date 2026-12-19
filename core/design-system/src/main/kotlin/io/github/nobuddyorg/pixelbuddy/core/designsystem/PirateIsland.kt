@@ -25,6 +25,9 @@ internal class PirateIsland(
     area: BackdropArea,
     private val tones: BackdropTones,
 ) : WorldArt(area) {
+    /** Its landmark for the world picker's cards (#337): the ship in the bay and the tavern on its jetty. */
+    override val focus: BackdropFocus = BackdropFocus(0.3f, 0.7f, 0.8f, 0.88f)
+
     private val width = area.width
     private val height = area.height
 

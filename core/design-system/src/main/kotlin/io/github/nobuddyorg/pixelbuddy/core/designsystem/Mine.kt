@@ -42,6 +42,9 @@ internal class Mine(
     area: BackdropArea,
     private val tones: BackdropTones,
 ) : WorldArt(area) {
+    /** Its landmark for the world picker's cards (#337): the gate, the mine cart and the forge. */
+    override val focus: BackdropFocus = BackdropFocus(0.35f, 0.7f, 0.87f, 0.88f)
+
     private val width = area.width
     private val height = area.height
 
@@ -536,7 +539,11 @@ internal class Mine(
                     k++
                 }
             }
-            for (x in 0 until width) out[x] = out[x].coerceIn(top + CREST_CLEAR, back - 2)
+            // Kept between the first row the world may use and just above the gravel strip. On a short screen, as a
+            // small preview, the strip lies higher than that first row plus its clearance: then the crest keeps to the
+            // strip instead of asking for an empty range, which crashed small previews (#337).
+            val lowest = back - 2
+            for (x in 0 until width) out[x] = out[x].coerceIn(min(top + CREST_CLEAR, lowest), lowest)
             out
         }
 

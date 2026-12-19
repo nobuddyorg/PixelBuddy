@@ -12,10 +12,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -1303,7 +1303,7 @@ internal fun WallpaperPage(
         checked = appearance.dithering,
         onChange = { on -> update.appearance { it.copy(dithering = on) } },
     )
-    BackdropSection(appearance, shown, update)
+    BackdropSection(appearance, shown, background, update, onAction)
 
     SectionHeader(stringResource(R.string.wallpaper_set))
     Row {
@@ -1362,16 +1362,19 @@ internal fun WallpaperPage(
 }
 
 /**
- * The retro worlds over the sky (#303): none, or one of them, each shown still over the sky as it is now. They move
- * as the moving sky does, which the text says; with a picture or the phone's wallpaper on home, they only show with
- * the sky on the wallpaper. Or the world of the day (#329): today's world, [shown], with its name, and the worlds
- * that take part, each with a checkbox.
+ * The retro worlds over the sky (#303): none, or one of them, as cards with a still picture of each world's landmark
+ * over the sky as it is now (#337); a tap shows the world full size, where it is chosen. They move as the moving sky
+ * does, which the text says; with a picture or the phone's wallpaper on home, they only show with the sky on the
+ * wallpaper. Or the world of the day (#329): today's world, [shown], with its name, and the worlds that take part, each
+ * a card with a checkbox.
  */
 @Composable
 private fun BackdropSection(
     appearance: Appearance,
     shown: Backdrop,
+    background: BackgroundUi,
     update: Update,
+    onAction: (SettingsAction) -> Unit,
 ) {
     SectionHeader(stringResource(R.string.backdrop_title))
     BasicText(stringResource(R.string.backdrop_explain), style = MutedStyle)
@@ -1387,63 +1390,29 @@ private fun BackdropSection(
     if (appearance.backdropOfTheDay) {
         // Today's world with its name, then the worlds taking part.
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
-            SkyPreview(shown, Modifier.size(width = 48.dp, height = 104.dp).clearAndSetSemantics {})
+            Box(
+                Modifier
+                    .width(TodayCardWidth)
+                    .clipRound(PixelShapes.large)
+                    .border(2.dp, MutedTextColor, PixelShapes.large)
+                    .clearAndSetSemantics {},
+            ) { WorldCardPicture(shown, appearance) }
             BasicText(
                 stringResource(R.string.backdrop_today, stringResource(shown.label)),
                 style = BodyStyle,
                 modifier = Modifier.padding(start = 16.dp),
             )
         }
-        val taking = appearance.backdropsOfTheDay
-        Backdrop.worlds.forEach { world ->
-            BackdropCheckRow(
-                world = world,
-                checked = world in taking,
-                // The last world taking part can't be left out: at least one stays.
-                enabled = taking != listOf(world),
-                onChange = { on -> update.appearance { it.withBackdropOfTheDay(world, on) } },
-            )
+        WorldOfTheDayCards(appearance, update)
+        if (appearance.backdropsOfTheDay.size == 1) {
+            BasicText(stringResource(R.string.backdrop_of_the_day_last), style = MutedStyle)
         }
-        if (taking.size == 1) BasicText(stringResource(R.string.backdrop_of_the_day_last), style = MutedStyle)
     } else {
-        SwatchRow(
-            options = Backdrop.entries,
-            selected = appearance.backdrop,
-            color = { Color.Transparent },
-            label = { stringResource(it.label) },
-            onSelect = { backdrop -> update.appearance { it.copy(backdrop = backdrop) } },
-            swatch = { backdrop -> SkyPreview(backdrop, Modifier.size(width = 48.dp, height = 104.dp)) },
-        )
+        WorldPicker(appearance, background, update, onAction)
     }
 }
 
-/** A world with a checkbox (#329): whether it takes part in the world of the day. */
-@Composable
-private fun BackdropCheckRow(
-    world: Backdrop,
-    checked: Boolean,
-    enabled: Boolean,
-    onChange: (Boolean) -> Unit,
-) {
-    val accent = PixelBuddyTheme.style.accent
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
-                .padding(vertical = 4.dp),
-    ) {
-        // Shown only: TalkBack says the checkbox's state itself.
-        BasicText(
-            if (checked) "[x]" else "[ ]",
-            style = BodyStyle.copy(color = if (checked) accent else MutedTextColor),
-            modifier = Modifier.clearAndSetSemantics {},
-        )
-        BasicText(stringResource(world.label), style = BodyStyle, modifier = Modifier.padding(start = 12.dp))
-    }
-}
+private val TodayCardWidth = 120.dp
 
 /**
  * The sky as the theme has it with [backdrop]'s world still over it, for the previews; at the background's [strength]

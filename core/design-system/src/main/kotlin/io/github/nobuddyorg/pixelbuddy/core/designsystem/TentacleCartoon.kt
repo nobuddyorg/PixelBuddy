@@ -39,6 +39,9 @@ internal class TentacleCartoon(
     area: BackdropArea,
     private val tones: BackdropTones,
 ) : WorldArt(area) {
+    /** Its landmark for the world picker's cards (#337): the crooked houses and the tentacle between them. */
+    override val focus: BackdropFocus = BackdropFocus(0.4f, 0.62f, 0.95f, 0.85f)
+
     private val width = area.width
     private val height = area.height
 

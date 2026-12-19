@@ -166,11 +166,35 @@ internal fun BackdropSurprise?.age(
     step: Long,
 ): Long = if (this != null && this.index == index) step - start else -1L
 
+/**
+ * Where a world's landmark stands (#337), as shares of its area from its left and top edges: the ship, the mansion, the
+ * palace. The world picker's cards show this part of the world, so they can be told apart at a glance.
+ */
+internal data class BackdropFocus(
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+) {
+    init {
+        require(left in 0f..1f && right in 0f..1f && left < right) { "the focus must lie across the area" }
+        require(top in 0f..1f && bottom in 0f..1f && top < bottom) { "the focus must lie down the area" }
+    }
+
+    companion object {
+        /** The lower right, where the worlds keep their landmarks clear of home's app names. */
+        val LowerRight: BackdropFocus = BackdropFocus(0.45f, 0.6f, 1f, 0.9f)
+    }
+}
+
 /** A world drawn for an [area]: its layers once, back to front, and what moves per step. */
 internal abstract class WorldArt(
     val area: BackdropArea,
 ) {
     abstract val layers: List<BackdropLayer>
+
+    /** Where its landmark stands (#337), for the world picker's cards. */
+    open val focus: BackdropFocus get() = BackdropFocus.LowerRight
 
     /**
      * How many surprises this world can play on demand on its area (#332), each by its index: the rare things it plays
@@ -374,7 +398,32 @@ internal fun hash(
 
 /** Each world's art for an area and a sky. */
 internal object BackdropWorlds {
+    /**
+     * The smallest area a world is drawn for as it is (#337). Its rows (the quiet bottom, the ground, the first row it
+     * may use just below the middle) are laid out in whole pixels with a least size each; below this they no longer
+     * fit and a world's drawing would reach past its own rows. A smaller area, such as a swatch of a few dp, gets the
+     * world drawn a whole number of times bigger and shrunk to it: the same picture in fewer pixels, standing still.
+     */
+    const val MIN_WIDTH: Int = 8
+    const val MIN_HEIGHT: Int = 12
+
     fun art(
+        world: BackdropWorld,
+        area: BackdropArea,
+        tones: BackdropTones,
+    ): WorldArt {
+        if (area.width >= MIN_WIDTH && area.height >= MIN_HEIGHT) return drawn(world, area, tones)
+        val times = maxOf(ceilDiv(MIN_WIDTH, area.width), ceilDiv(MIN_HEIGHT, area.height))
+        return ShrunkWorld(area, drawn(world, BackdropArea(area.width * times, area.height * times), tones), times)
+    }
+
+    private fun ceilDiv(
+        a: Int,
+        b: Int,
+    ): Int = (a + b - 1) / b
+
+    /** [world] drawn as it is on [area], for an area of at least [MIN_WIDTH] × [MIN_HEIGHT]. */
+    internal fun drawn(
         world: BackdropWorld,
         area: BackdropArea,
         tones: BackdropTones,
@@ -394,4 +443,32 @@ internal object BackdropWorlds {
             BackdropWorld.ArabianNights -> ArabianNights(area, tones)
             BackdropWorld.MushroomLand -> MushroomLand(area, tones)
         }
+}
+
+/**
+ * A world on an area too small for it (#337): [big], drawn [times] as big, shrunk to [area], each pixel the one in the
+ * middle of its square in the big picture. Its still picture only: no motion and no surprise at this size.
+ */
+internal class ShrunkWorld(
+    area: BackdropArea,
+    big: WorldArt,
+    times: Int,
+) : WorldArt(area) {
+    override val focus: BackdropFocus = big.focus
+
+    override val layers: List<BackdropLayer> =
+        run {
+            val still = big.compose(big.frame(0, BackdropMotion.Still))
+            val small = Picture(area.width, area.height)
+            for (y in 0 until area.height) {
+                for (x in 0 until area.width) small[x, y] = still[x * times + times / 2, y * times + times / 2]
+            }
+            listOf(BackdropLayer(0, small))
+        }
+
+    override fun moving(
+        step: Long,
+        motion: BackdropMotion,
+        surprise: BackdropSurprise?,
+    ): List<PlacedPicture> = emptyList()
 }

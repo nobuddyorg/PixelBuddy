@@ -40,6 +40,9 @@ internal class ArabianNights(
     area: BackdropArea,
     private val tones: BackdropTones,
 ) : WorldArt(area) {
+    /** Its landmark for the world picker's cards (#337): the palace with its onion domes. */
+    override val focus: BackdropFocus = BackdropFocus(0.35f, 0.64f, 0.85f, 0.83f)
+
     private val width = area.width
     private val height = area.height
 
