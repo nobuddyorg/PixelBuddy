@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What the FileProvider may share (#199): only the cache's shared folder, where the week in skies is written. -->
+<!--
+    What the FileProvider may share: only the cache's shared folder, where the week in skies (#199) and, in a folder of
+    their own, shared cartridges (#336) are written.
+-->
 <paths>
     <cache-path name="shared" path="shared/" />
 </paths>

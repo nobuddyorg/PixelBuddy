@@ -81,6 +81,8 @@ class SettingsActivity : ComponentActivity() {
                     newGroupWith = intent.getStringExtra(EXTRA_NEW_GROUP_WITH),
                     onDone = ::finish,
                     startPage = startPage(intent),
+                    // Only CartridgeFileActivity sets one (#336): the settings aren't open to other apps.
+                    cartridgeFile = intent.data,
                     screenLock = LockService,
                     appNotifications = NotificationService,
                     restrictedSettings = hasRestrictedSettings(),

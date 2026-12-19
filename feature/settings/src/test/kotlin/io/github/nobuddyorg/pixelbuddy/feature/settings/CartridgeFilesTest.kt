@@ -202,8 +202,12 @@ class CartridgeFilesTest {
 
         tap("► Import cartridges")
         val intent = answerPicker(file)
+        // First what they bring (#336), then added.
+        assertEquals(before, settings.value)
+        tap("► Add 2 cartridges")
 
         assertEquals(Intent.ACTION_OPEN_DOCUMENT, intent.action)
+        assertTrue(CartridgeArchive.MIME_TYPE in intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES).orEmpty())
         compose
             .onNodeWithText(
                 "2 cartridges added. Set up their NFC tags, Wi-Fi and places again: they stayed on the phone they " +
@@ -226,6 +230,7 @@ class CartridgeFilesTest {
 
         tap("► Import cartridges")
         answerPicker(exported(Cartridge("00000000000000d4", "Gaming")))
+        tap("► Add cartridge")
 
         compose
             .onNodeWithText(
@@ -272,12 +277,15 @@ class CartridgeFilesTest {
         tap("► Import cartridges")
         answerPicker(exported(work, night))
 
+        // The preview says so, and adds none.
         compose
             .onNodeWithText(
                 "Not all cartridges in that file fit: PixelBuddy keeps 8. Delete some first.",
             ).performScrollTo()
             .assertIsDisplayed()
+        compose.onNodeWithText("► Add 2 cartridges").performScrollTo().assertIsNotEnabled()
         assertEquals(before, settings.value)
+        tap("► Cancel")
 
         settings.value = Settings(cartridges = CartridgeSettings(list = seven + work))
         compose.onNodeWithText("► Import cartridges").performScrollTo().assertIsNotEnabled()
@@ -301,6 +309,7 @@ class CartridgeFilesTest {
         compose.onNodeWithText("► Alle Kassetten exportieren").performScrollTo().assertIsDisplayed()
         tap("► Kassetten importieren")
         answerPicker(exported(Cartridge("00000000000000d4", "Gaming")))
+        tap("► Kassette hinzufügen")
         compose.onNodeWithText("1 Kassette hinzugefügt", substring = true).performScrollTo().assertIsDisplayed()
         tap("Work")
         compose.onNodeWithText("► Kassette exportieren").performScrollTo().assertIsDisplayed()
@@ -331,6 +340,7 @@ class CartridgeFilesTest {
         }
         tap("► Import cartridges")
         answerPicker(exported(Cartridge("00000000000000d4", "Gaming")))
+        tap("► Add cartridge")
 
         restoration.emulateSavedInstanceStateRestore()
 

@@ -109,6 +109,28 @@
             android:label="@string/settings_label" />
 
         <!--
+            A cartridge someone shared (#336), opened with PixelBuddy: hands the file to the settings for its preview
+            and is gone at once; nothing is added before "Add" there. Only PixelBuddy's own cartridge type, which the
+            share sheet and the share's file provider give, not every .zip: a file another app types by its name opens
+            with "Import cartridges" instead. Only content: addresses the other app lets PixelBuddy read. See
+            CartridgeFileActivity.
+        -->
+        <activity
+            android:name=".CartridgeFileActivity"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:scheme="content" />
+                <data android:mimeType="application/vnd.pixelbuddy.cartridges+zip" />
+            </intent-filter>
+        </activity>
+
+        <!--
             One of a cartridge's NFC tags was held to the phone (#102): puts that cartridge in, says so and is gone at
             once, also over another app; nothing stays running. Only Android's NFC service may start it
             (DISPATCH_NFC_MESSAGE, which Android 17 requires), so no app can put a cartridge in. See CartridgeTag.

@@ -36,6 +36,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Cartridge
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgePart
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.ShareItem
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetHeights
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.WidgetProvider
 import io.github.nobuddyorg.pixelbuddy.core.data.world.FindKind
@@ -112,6 +113,12 @@ enum class SettingsPage {
 
     /** Writing an NFC tag for the cartridge whose editor is open (#102). */
     CartridgeTag,
+
+    /** What goes along when the cartridge whose editor is open is shared (#336), before the share sheet. */
+    CartridgeShare,
+
+    /** A cartridge file opened or picked to import (#336): what it brings, before it is added. */
+    CartridgePreview,
     Backup,
     About,
     Licenses,
@@ -131,7 +138,8 @@ enum class SettingsPage {
                 GroupEditor -> Groups
                 GroupApps -> GroupEditor
                 CartridgeEditor -> Cartridges
-                CartridgeTag -> CartridgeEditor
+                CartridgeTag, CartridgeShare -> CartridgeEditor
+                CartridgePreview -> Cartridges
                 Licenses, CrashReports, Coffee -> About
                 PetPlace -> World
                 else -> Main
@@ -222,6 +230,10 @@ data class SettingsState(
     val focusCartridgeName: Boolean = false,
     /** What the last cartridge export or import said (#335), for the page it was done on; null for nothing. */
     val cartridgeFileMessage: CartridgeFileMessage? = null,
+    /** What goes along when the open cartridge is shared (#336); null while it isn't being shared. */
+    val cartridgeShare: CartridgeShareUi? = null,
+    /** The cartridge file shown before it is added (#336); null while none is, or while it is read. */
+    val cartridgePreview: CartridgePreviewUi? = null,
     /** NFC for the cartridges' tags (#102); null on a phone without NFC, where tags aren't offered. */
     val cartridgeNfc: CartridgeNfcUi? = null,
     /** A cartridge's Wi-Fi in its editor (#102); null if Wi-Fi isn't offered. */
@@ -352,8 +364,28 @@ sealed interface SettingsAction {
     /** Saves all cartridges in one file, through the file picker (#335). */
     data object ExportAllCartridges : SettingsAction
 
-    /** Adds the cartridges of a file the file picker opens next to the ones there are (#335). */
+    /** Opens a file with the file picker, to add its cartridges next to the ones there are after a preview (#335). */
     data object ImportCartridges : SettingsAction
+
+    /** The list of what goes along before the cartridge [id] is shared (#336). */
+    data class ShareCartridge(
+        val id: String,
+    ) : SettingsAction
+
+    /** Ticks [item] for the cartridge to share, or not (#336). */
+    data class SetShareItem(
+        val item: ShareItem,
+        val on: Boolean,
+    ) : SettingsAction
+
+    /** Hands the cartridge with what is ticked to the share sheet (#336). */
+    data object SendCartridge : SettingsAction
+
+    /** Adds the cartridges of the file in the preview (#336). */
+    data object AddPreviewedCartridges : SettingsAction
+
+    /** Closes the preview of a cartridge file, adding nothing (#336). */
+    data object CancelCartridgePreview : SettingsAction
 
     /** Android's NFC settings, to turn NFC on for the cartridges' tags (#102). */
     data object OpenNfcSettings : SettingsAction
@@ -788,6 +820,16 @@ private fun PageContent(
             if (cartridge != null && nfc != null) CartridgeTagPage(cartridge, nfc, onAction)
         }
 
+        SettingsPage.CartridgeShare -> {
+            val cartridge = state.openCartridge
+            val share = state.cartridgeShare
+            if (cartridge != null && share != null) CartridgeSharePage(cartridge, state.settings, share, onAction)
+        }
+
+        SettingsPage.CartridgePreview -> {
+            state.cartridgePreview?.let { CartridgePreviewPage(it, state.systemIs24Hour, onAction) }
+        }
+
         SettingsPage.Wallpaper -> {
             WallpaperPage(
                 appearance = state.settings.appearance,
@@ -873,6 +915,8 @@ internal val SettingsPage.title: Int
             SettingsPage.Cartridges -> R.string.settings_cartridges
             SettingsPage.CartridgeEditor -> R.string.cartridge_title
             SettingsPage.CartridgeTag -> R.string.cartridge_nfc_page
+            SettingsPage.CartridgeShare -> R.string.cartridge_share_page
+            SettingsPage.CartridgePreview -> R.string.cartridge_preview_page
             SettingsPage.Backup -> R.string.backup_title
             SettingsPage.About -> R.string.settings_about
             SettingsPage.Licenses -> R.string.licenses

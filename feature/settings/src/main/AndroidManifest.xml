@@ -13,11 +13,13 @@
 
     <application>
         <!--
-            Shares the week in skies as a picture (#199), only when the user taps "Share as picture": the one file in
-            the cache's shared folder (res/xml/share_paths.xml), readable only by the app picked in the share sheet.
+            Shares the week in skies as a picture (#199), only when the user taps "Share as picture", and a cartridge
+            (#336), only when the user taps "Share" on its page: files in the cache's shared folder
+            (res/xml/share_paths.xml), readable only by the app picked in the share sheet. A cartridge says it is
+            one of PixelBuddy's (see ShareFileProvider).
         -->
         <provider
-            android:name="androidx.core.content.FileProvider"
+            android:name=".ShareFileProvider"
             android:authorities="${applicationId}.share"
             android:exported="false"
             android:grantUriPermissions="true">
