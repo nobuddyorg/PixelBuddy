@@ -179,5 +179,20 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!--
+            The wallpaper kept in sync with the sky, also while home is out of sight, above all on the lock screen: an
+            inexact alarm at its next change (midnight for the world of the day, the sky's next phase), set only while
+            syncing is on; and when the time or the time zone is set, which moves both. Exported for those two, which
+            only Android sends; anything else only makes it look again. See WallpaperSyncReceiver.
+        -->
+        <receiver
+            android:name=".WallpaperSyncReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

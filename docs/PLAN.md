@@ -73,9 +73,10 @@ The rules the code follows:
   tested without Android where possible.
 - **Network in one module.** Only `:core:weather` talks to the internet, and only while the weather is on.
 - **Only while visible.** Home reads usage, notifications' counts, the calendar, the Wi-Fi and the place only while it
-  is on screen; nothing is scheduled. Background work happens only in the two services, each opt-in through Android's
-  own settings: the lock service (locks the screen, reads nothing) and the notification listener (dots and media
-  controls). The backup agent only notes that Android finished a restore.
+  is on screen; nothing is scheduled but one inexact alarm at the next change of a wallpaper kept in sync with the sky
+  (midnight, the sun's next phase). Otherwise background work happens only in the two services, each opt-in through
+  Android's own settings: the lock service (locks the screen, reads nothing) and the notification listener (dots and
+  media controls). The backup agent only notes that Android finished a restore.
 
 Shared build configuration lives in `build-logic` as convention plugins:
 

@@ -270,6 +270,10 @@ class AppContainer(
                 settings.appearance.map { it.lastApp != LastAppPlacement.Off },
             )
         }
+        // The wallpaper kept in sync changes at midnight with the world of the day (#329) and with a sky that follows
+        // the sun (#28) also while home is out of sight: one alarm at its next change, while syncing is on, set again
+        // when a setting that decides it changes. Cheap: it only reacts to settings changes.
+        appScope.launch { WallpaperAlarm.follow(context.applicationContext, settings, weatherRepository) }
     }
 
     /** Places by name, for the weather (network: only while the user searches). */
