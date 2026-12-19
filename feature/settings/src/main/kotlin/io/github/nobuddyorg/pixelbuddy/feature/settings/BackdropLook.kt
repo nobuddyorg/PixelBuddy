@@ -37,17 +37,21 @@ val Backdrop.world: BackdropWorld?
 fun Appearance.backdropScene(
     worldOn: Boolean,
     today: LocalDate? = null,
-): BackdropScene? =
-    backdropOn(today ?: LocalDate.now()).world?.let { world ->
-        BackdropScene(
-            world = world,
-            motion =
-                when {
-                    !worldOn -> BackdropMotion.Still
-                    movingSky.mode == MovingSkyMode.Off -> BackdropMotion.Still
-                    movingSky.mode == MovingSkyMode.Calm -> BackdropMotion.Calm
-                    else -> BackdropMotion.Lively
-                },
-            slow = movingSky.speed == MovingSkySpeed.Slow,
-        )
-    }
+): BackdropScene? = backdropOn(today ?: LocalDate.now()).world?.let { world -> sceneOf(world, worldOn) }
+
+/** [world] as home would draw it with these settings (#337): moving as the moving sky does, as [backdropScene] has it. */
+internal fun Appearance.sceneOf(
+    world: BackdropWorld,
+    worldOn: Boolean,
+): BackdropScene =
+    BackdropScene(
+        world = world,
+        motion =
+            when {
+                !worldOn -> BackdropMotion.Still
+                movingSky.mode == MovingSkyMode.Off -> BackdropMotion.Still
+                movingSky.mode == MovingSkyMode.Calm -> BackdropMotion.Calm
+                else -> BackdropMotion.Lively
+            },
+        slow = movingSky.speed == MovingSkySpeed.Slow,
+    )

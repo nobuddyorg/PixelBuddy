@@ -42,6 +42,9 @@ internal class Space(
     area: BackdropArea,
     private val tones: BackdropTones,
 ) : WorldArt(area) {
+    /** Its landmark for the world picker's cards (#337): the ringed planet. */
+    override val focus: BackdropFocus = BackdropFocus(0.32f, 0.69f, 0.98f, 0.88f)
+
     private val width = area.width
     private val height = area.height
 

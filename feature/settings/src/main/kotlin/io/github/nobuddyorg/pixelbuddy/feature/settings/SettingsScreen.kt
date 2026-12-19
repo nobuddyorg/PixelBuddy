@@ -32,6 +32,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.donations.Coffee
 import io.github.nobuddyorg.pixelbuddy.core.data.donations.CoffeeShop
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.RenderTimings
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.NotificationAccess
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Backdrop
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Cartridge
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgePart
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
@@ -248,6 +249,8 @@ data class SettingsState(
     val shelf: List<FindKind>? = null,
     /** Today, for the world of the day (#329), the next from midnight; null for the phone's date. */
     val today: LocalDate? = null,
+    /** The world shown full size over the sky (#337), from its card; null while none is. */
+    val worldPreview: Backdrop? = null,
 )
 
 /** How a coffee is bought (#77): a page in the browser (GitHub build) or Google Play (Play build). */
@@ -292,6 +295,11 @@ sealed interface SettingsAction {
 
     /** Opens the photo picker for a background picture of your own. */
     data object PickBackground : SettingsAction
+
+    /** Shows [backdrop]'s world full size over the sky (#337), from its card; null closes it again. */
+    data class PreviewWorld(
+        val backdrop: Backdrop?,
+    ) : SettingsAction
 
     data class Weather(
         val action: WeatherAction,
@@ -567,6 +575,11 @@ fun SettingsScreen(
     // has its own: Back empties it first.)
     BackHandler(enabled = report != null || page != SettingsPage.Main) {
         onAction(if (report != null) SettingsAction.CloseReport else SettingsAction.Navigate(page.parent))
+    }
+    // A world's full preview (#337) covers the whole screen, edge to edge; the page under it keeps its place.
+    state.worldPreview?.takeIf { report == null }?.let { backdrop ->
+        WorldPreview(backdrop, state.settings, onAction, modifier)
+        return
     }
     SettingsFrame(modifier) {
         if (report != null) {

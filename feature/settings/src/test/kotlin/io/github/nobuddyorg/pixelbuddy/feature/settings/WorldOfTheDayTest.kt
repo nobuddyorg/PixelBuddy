@@ -4,10 +4,15 @@ import android.app.Application
 import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -107,17 +112,23 @@ class WorldOfTheDayTest {
     fun `world of the day is a choice next to the single world, off at first`() {
         showRoute()
         compose.onNodeWithText("World of the day").performScrollTo().assertIsOff()
-        compose.onNodeWithContentDescription("Pirate island").assertExists()
+        compose
+            .onNodeWithContentDescription(
+                "Pirate island",
+            ).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ToggleableState))
 
         compose.onNodeWithText("World of the day").performClick()
 
         assertTrue(appearance.backdropOfTheDay)
         compose.onNodeWithText("World of the day").assertIsOn()
-        // The single world isn't picked while it is on: the checked worlds take turns instead.
-        compose.onNodeWithContentDescription("Pirate island").assertDoesNotExist()
+        // The single world isn't picked while it is on: the checked worlds take turns instead, each card a checkbox.
+        compose
+            .onNodeWithContentDescription(
+                "Pirate island",
+            ).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState))
         compose.onNodeWithText(todayText(day)).performScrollTo().assertIsDisplayed()
         Backdrop.worlds.forEach { world ->
-            compose.onNodeWithText(app.getString(world.label)).performScrollTo().assertIsOn()
+            compose.onNodeWithContentDescription(app.getString(world.label)).performScrollTo().assertIsOn()
         }
     }
 
@@ -126,11 +137,11 @@ class WorldOfTheDayTest {
         settings.value = Settings(appearance = Appearance(backdropOfTheDay = true))
         showRoute()
 
-        compose.onNodeWithText("Pirate island").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Pirate island").performScrollTo().performClick()
 
         assertEquals(listOf("PirateIsland"), appearance.backdropsLeftOut)
-        compose.onNodeWithText("Pirate island").assertIsOff()
-        compose.onNodeWithText("Pirate island").performClick()
+        compose.onNodeWithContentDescription("Pirate island").assertIsOff()
+        compose.onNodeWithContentDescription("Pirate island").performClick()
         assertEquals(emptyList(), appearance.backdropsLeftOut)
 
         settings.value =
@@ -138,7 +149,7 @@ class WorldOfTheDayTest {
                 appearance = appearance.copy(backdropsLeftOut = (Backdrop.worlds - Backdrop.Space).map { it.name }),
             )
         compose
-            .onNodeWithText("Space")
+            .onNodeWithContentDescription("Space")
             .performScrollTo()
             .assertIsOn()
             .assertIsNotEnabled()
@@ -237,7 +248,8 @@ class WorldOfTheDayTest {
                 SettingsScreen(SettingsPage.Wallpaper, state, onAction = {}, zone = ZoneOffset.UTC)
             }
         }
-        compose.onNodeWithText(scrollTo).performScrollTo()
+        // A world's card by its name (#337), anything else by its text.
+        compose.onNode(hasText(scrollTo) or hasContentDescription(scrollTo)).performScrollTo()
     }
 
     @Test

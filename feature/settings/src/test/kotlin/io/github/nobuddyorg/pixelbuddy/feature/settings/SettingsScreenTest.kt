@@ -2850,11 +2850,14 @@ class SettingsScreenTest {
         open("Sky & wallpaper")
         assertEquals(Backdrop.None, settings.value.appearance.backdrop)
 
+        // A world's card shows it full size first (#337), where it is chosen.
         compose.onNodeWithContentDescription("Pirate island").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Choose").performClick()
         assertEquals(Backdrop.PirateIsland, settings.value.appearance.backdrop)
-        compose.onNodeWithContentDescription("Tentacle cartoon").performClick()
+        compose.onNodeWithContentDescription("Tentacle cartoon").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Choose").performClick()
         assertEquals(Backdrop.TentacleCartoon, settings.value.appearance.backdrop)
-        compose.onNodeWithContentDescription("None").performClick()
+        compose.onNodeWithContentDescription("None").performScrollTo().performClick()
         assertEquals(Backdrop.None, settings.value.appearance.backdrop)
     }
 

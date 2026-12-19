@@ -30,6 +30,9 @@ internal class NoirCity(
     area: BackdropArea,
     private val tones: BackdropTones,
 ) : WorldArt(area) {
+    /** Its landmark for the world picker's cards (#337): the hotel's sign and the office window. */
+    override val focus: BackdropFocus = BackdropFocus(0.48f, 0.63f, 0.98f, 0.82f)
+
     private val width = area.width
     private val height = area.height
 

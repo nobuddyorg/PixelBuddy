@@ -35,6 +35,9 @@ internal class LavaCastle(
     area: BackdropArea,
     private val tones: BackdropTones,
 ) : WorldArt(area) {
+    /** Its landmark for the world picker's cards (#337): the castle ruin on its crag over the lava. */
+    override val focus: BackdropFocus = BackdropFocus(0.35f, 0.59f, 0.9f, 0.85f)
+
     private val width = area.width
     private val height = area.height
 

@@ -42,6 +42,9 @@ internal class Desert(
     area: BackdropArea,
     private val tones: BackdropTones,
 ) : WorldArt(area) {
+    /** Its landmark for the world picker's cards (#337): the pyramids and the sun over the dunes. */
+    override val focus: BackdropFocus = BackdropFocus(0.35f, 0.56f, 0.95f, 0.71f)
+
     private val width = area.width
     private val height = area.height
 

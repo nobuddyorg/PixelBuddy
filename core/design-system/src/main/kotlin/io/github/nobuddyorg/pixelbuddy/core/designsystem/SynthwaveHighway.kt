@@ -41,6 +41,9 @@ internal class SynthwaveHighway(
     area: BackdropArea,
     private val tones: BackdropTones,
 ) : WorldArt(area) {
+    /** Its landmark for the world picker's cards (#337): the striped sun over the road and the palms. */
+    override val focus: BackdropFocus = BackdropFocus(0.25f, 0.6f, 0.75f, 0.79f)
+
     private val width = area.width
     private val height = area.height
 
@@ -575,7 +578,9 @@ internal class SynthwaveHighway(
             val half = roadHalf(r)
             for (x in 0 until width) if (abs(x - vanish) > half) out[x, r] = gridTones[level]
         }
-        // The dashes, two to a row of the grid, wider near.
+        // The dashes, two to a row of the grid, wider near. Not on a ground of one row, as on a small preview: every
+        // dash's far end lies on or below it there, so the search for the next never ended (#337).
+        if (span < 2) return out
         var m = 1
         while (true) {
             val u = m * DASH_EVERY - phase

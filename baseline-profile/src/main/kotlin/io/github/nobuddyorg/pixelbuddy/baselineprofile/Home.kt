@@ -10,6 +10,7 @@ import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import java.util.regex.Pattern
 
 /** The release app the benchmarks run against (no `.debug` suffix). */
 internal const val PACKAGE = "io.github.nobuddyorg.pixelbuddy"
@@ -117,11 +118,13 @@ private const val PAGE_MS = 2_000L
 
 /**
  * Changes a setting from home like a person would: a long press on empty space opens the settings, then their [page]
- * and the option that [option] finds, scrolled to if need be; back to home afterwards.
+ * and the option that [option] finds, scrolled to if need be, and [confirm] on what that opens, if given; back to home
+ * afterwards.
  */
 private fun UiDevice.chooseSetting(
     page: String,
     option: BySelector,
+    confirm: BySelector? = null,
 ) {
     val x = displayWidth * 3 / 5
     val y = displayHeight * 4 / 5
@@ -130,6 +133,11 @@ private fun UiDevice.chooseSetting(
     // The page opens with a short animation; then the option is on screen or further down.
     val choice = wait(Until.findObject(option), PAGE_MS) ?: scrollDownTo(option)
     checkNotNull(choice) { "no $option on the settings page $page" }.click()
+    if (confirm != null) {
+        val confirmation = checkNotNull(wait(Until.findObject(confirm), TIMEOUT_MS)) { "no $confirm after $option" }
+        // Already chosen: nothing to confirm, and Back closes what it opened.
+        if (confirmation.isEnabled) confirmation.click() else pressBack()
+    }
     waitForIdle()
     // Back to the settings' first page, and home.
     pressBack()
@@ -162,5 +170,15 @@ private const val SCROLL_SETTLE_MS = 500L
 /** Sets the moving sky to [mode]; it lives with the pixel world (#101). */
 internal fun UiDevice.chooseMovingSky(mode: String) = chooseSetting("Pixel world", By.text(mode))
 
-/** Puts the world [name] over the sky (#303), or none with "None": its swatch on the sky's page. */
-internal fun UiDevice.chooseWorld(name: String) = chooseSetting("Sky & wallpaper", By.desc(name))
+/**
+ * Puts the world [name] over the sky (#303), or none with "None": its card on the sky's page. A world's card opens its
+ * full preview, whose Choose picks it and closes the preview; None is picked at once (#337).
+ */
+internal fun UiDevice.chooseWorld(name: String) =
+    chooseSetting("Sky & wallpaper", By.desc(name), CHOOSE.takeIf { name != "None" })
+
+/**
+ * The preview's Choose, or its Chosen when the world already is: by description, as the text has the pointer before
+ * it ("► Choose").
+ */
+private val CHOOSE = By.desc(Pattern.compile("Choose|Chosen"))

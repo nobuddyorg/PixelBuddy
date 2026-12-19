@@ -909,6 +909,22 @@
     <string name="backdrop_of_the_day_summary">A different world each day, switching at midnight. Each checked world comes once before any comes again.</string>
     <string name="backdrop_today">Today: %1$s</string>
     <string name="backdrop_of_the_day_last">At least one world stays checked.</string>
+    <string name="world_card_own_picture">Your own picture</string>
+    <string name="world_card_chosen">Chosen</string>
+    <string name="world_card_choose">Choose</string>
+    <string name="world_preview_time">Time of day</string>
+    <string name="world_preview_day">Day</string>
+    <string name="world_preview_dusk">Dusk</string>
+    <string name="world_preview_night">Night</string>
+    <string name="world_preview_no_surprise">No surprise can play here now: Android\'s animations may be off.</string>
+    <string-array name="world_preview_apps">
+        <item>Phone</item>
+        <item>Messages</item>
+        <item>Camera</item>
+        <item>Browser</item>
+        <item>Music</item>
+        <item>Maps</item>
+    </string-array>
     <string name="dithering_summary">Pixel bands instead of a smooth gradient</string>
     <string name="wallpaper_set">Set as wallpaper</string>
     <string name="wallpaper_explain">Uses this sky at your screen\'s exact size. The lock screen keeps its own clock.</string>

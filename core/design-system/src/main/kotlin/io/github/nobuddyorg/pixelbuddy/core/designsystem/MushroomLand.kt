@@ -35,6 +35,9 @@ internal class MushroomLand(
     area: BackdropArea,
     private val tones: BackdropTones,
 ) : WorldArt(area) {
+    /** Its landmark for the world picker's cards (#337): the giant toadstools and the golden block. */
+    override val focus: BackdropFocus = BackdropFocus(0.4f, 0.64f, 0.95f, 0.86f)
+
     private val width = area.width
     private val height = area.height
 

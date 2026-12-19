@@ -31,6 +31,9 @@ internal class HauntedMansion(
     area: BackdropArea,
     private val tones: BackdropTones,
 ) : WorldArt(area) {
+    /** Its landmark for the world picker's cards (#337): the mansion on its hill. */
+    override val focus: BackdropFocus = BackdropFocus(0.4f, 0.56f, 0.92f, 0.8f)
+
     private val width = area.width
     private val height = area.height
 
