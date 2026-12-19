@@ -128,7 +128,7 @@ data class CartridgeSettings(
             usual = usual.withIconImages(rename),
         )
 
-    /** Without background pictures: they stay on this phone, also out of an export (#21). */
+    /** Without background pictures: they stay on this phone, also out of the settings' export (#21). */
     fun withoutBackgroundPictures(): CartridgeSettings =
         copy(
             list = list.map { it.copy(content = it.content.withoutBackgroundPicture()) },
@@ -593,7 +593,7 @@ data class CartridgeLimits(
  * The rest of a cartridge (#102): every setting the other parts leave, so a cartridge with all parts holds the
  * complete state. Not the cartridges themselves, the first-start setup, the widget that was added (it exists only on
  * this phone; its place and height switch) and what the phone saw last. A background picture of the user's stays on
- * the phone: it is in no export, and kept while a cartridge uses it.
+ * the phone, kept while a cartridge uses it: it is in no settings export, only in a cartridge's own file (#335).
  */
 @Serializable
 data class CartridgeRest(

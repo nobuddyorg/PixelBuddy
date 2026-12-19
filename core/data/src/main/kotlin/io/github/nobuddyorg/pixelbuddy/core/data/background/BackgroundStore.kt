@@ -21,8 +21,8 @@ import kotlin.math.roundToInt
 /**
  * The picture the user chose as home's background. It is decoded once with size limits, scaled to at most [MAX_PX]
  * on its longer side and kept as a JPEG in [directory], named after its SHA-256: nothing refers to the original
- * picture afterwards (no persisted URI grant). Only the ones in use are kept ([retain]), and they never leave the
- * phone: the directory is in no backup and no export.
+ * picture afterwards (no persisted URI grant). Only the ones in use are kept ([retain]). The directory is in no backup
+ * and no settings export; only a cartridge exported on its own takes its picture along ([bytes], #335).
  */
 class BackgroundStore(
     private val directory: File,
@@ -78,6 +78,12 @@ class BackgroundStore(
         }
         return ImportResult.Imported(name)
     }
+
+    /**
+     * The stored JPEG of [name], for a cartridge exported on its own (#335), or null if it is gone or [name] isn't one
+     * of ours.
+     */
+    fun bytes(name: String): ByteArray? = if (isValidName(name)) file(name).takeIf { it.isFile }?.readBytes() else null
 
     /** Whether the picture [name] is here: a settings file from a backup may name one this phone doesn't have. */
     fun has(name: String): Boolean = isValidName(name) && file(name).isFile
