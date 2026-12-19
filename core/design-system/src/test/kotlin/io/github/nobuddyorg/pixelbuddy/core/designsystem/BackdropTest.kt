@@ -4985,7 +4985,7 @@ class BackdropTest {
     }
 
     @Test
-    fun `arabian nights' genie rises in front of the lantern string, the lanterns and the awning`() {
+    fun `arabian nights' genie rises behind all that is nearer, and none of it stands in front of the genie or lamp`() {
         val art = arabian(NightSky)
         val step =
             (0L until GENIE_STEPS).first { s ->
@@ -4995,22 +4995,34 @@ class BackdropTest {
         val genie = pictures.indexOfFirst { it.picture in art.genieLooks }
         val lanterns = pictures.indexOfFirst { it.picture in art.lanternLooks }
         val fringe = pictures.indexOfFirst { it.picture in art.fringeLooks }
-        assertTrue(lanterns in 0 until genie && fringe in 0 until genie, "$lanterns, $fringe, $genie")
+        val smoke = pictures.indexOfFirst { it.picture in art.smokeLooks }
+        // The lamp stands on the parapet, farther than the brazier, the stall and its lanterns: drawn before them.
+        assertTrue(genie in 0 until minOf(lanterns, fringe, smoke), "$genie, $lanterns, $fringe, $smoke")
         assertEquals(ARABIAN_NEAR, pictures[genie].after)
-        // The rope, on the terrace's layer, lies under it: where the genie is, its pixels show.
+        // Nothing nearer stands where the genie is but the brazier's thin smoke: no pole, lanterns or awning.
         val shown = art.compose(art.frame(step, BackdropMotion.Lively))
         val placed = pictures[genie]
+        val smokePlaced = pictures[smoke]
         var covered = 0
         for (y in 0 until placed.picture.height) {
             for (x in 0 until placed.picture.width) {
                 val c = placed.picture[x, y]
-                if (c != 0) {
-                    assertEquals(c, shown[placed.x + x, placed.y + y])
+                val inSmoke = smokePlaced.picture[placed.x + x - smokePlaced.x, placed.y + y - smokePlaced.y] != 0
+                if (c != 0 && !inSmoke) {
+                    assertEquals(c, shown[placed.x + x, placed.y + y], "$x, $y")
                     covered++
                 }
             }
         }
-        assertTrue(covered > 0)
+        assertTrue(covered > placed.picture.pixels.count { it != 0 } / 2)
+        // The lamp, in the still picture too, shows whole: no pole in front of it.
+        val still = art.compose(art.frame(0, BackdropMotion.Still))
+        val (lampX, lampY) = art.oilLampAt
+        for (y in 0 until art.oilLamp.height) {
+            for (x in 0 until art.oilLamp.width) {
+                if (art.oilLamp[x, y] != 0) assertEquals(art.oilLamp[x, y], still[lampX + x, lampY + y], "$x, $y")
+            }
+        }
     }
 
     @Test
@@ -5039,11 +5051,11 @@ class BackdropTest {
             assertEquals(looks.size, calm.toSet().size, "$sky")
             // Mostly bright, as they stand still; dimmer only for a moment now and then.
             assertTrue(calm.count { it == 0 } > minutes.count() * 2 / 3, "$sky: ${calm.count { it == 0 }}")
-            // Lit as the windows are, over the terrace, a string of small lanterns well over the parapet.
+            // Lit as the windows are, small lanterns hanging from the awning's front, over the terrace floor.
             assertTrue(ARABIAN_LAMP_ARGB in looks[0].colors, "$sky")
             val p = placed(0, BackdropMotion.Calm)
             assertEquals(ARABIAN_NEAR, p.after)
-            assertTrue(p.y + p.picture.height <= art.parapet && p.picture.height <= MAX_LANTERN_ROWS, "$sky: ${p.y}")
+            assertTrue(p.y + p.picture.height <= art.floor && p.picture.height <= MAX_LANTERN_ROWS, "$sky: ${p.y}")
             val lit = rows(p.picture).count { it > 0 }
             assertTrue(lit >= ARABIAN_LANTERN_TALL, "$sky: $lit")
         }
@@ -6154,8 +6166,8 @@ class BackdropTest {
         const val MAX_CARPET_WIDE = 16
         const val MAX_CARPET_TALL = 10
 
-        /** How many colours it has at most, and how much of it glows. */
-        const val MAX_ARABIAN_COLOURS = 80
+        /** How many colours it has at most (the lamp's own gold among them), and how much of it glows. */
+        const val MAX_ARABIAN_COLOURS = 86
         const val MAX_ARABIAN_GLOWING = 0.01f
         val ARABIAN_LAMP_ARGB = SkySprites.textSafe(Color(0xFFFFE27A)).toArgb()
 
