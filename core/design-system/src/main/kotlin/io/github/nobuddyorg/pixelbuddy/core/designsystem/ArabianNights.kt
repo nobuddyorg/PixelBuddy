@@ -1006,8 +1006,8 @@ internal class ArabianNights(
         }
 
     /**
-     * The oil lamp of the tale: a golden lamp with a long spout and a curled handle, a small one on a small screen,
-     * rimmed in deep brown all round so it reads over the parapet; at dusk and at night its wick is lit.
+     * The oil lamp of the tale: a golden lamp with a long spout and a curled golden handle, a small one on a small
+     * screen, rimmed in deep brown all round so it reads over the parapet; at dusk and at night its wick is lit.
      */
     val oilLamp: Picture =
         picture(
@@ -1982,10 +1982,10 @@ internal class ArabianNights(
                 "....o..........",
                 "...lpd.........",
                 "..llppd.......f",
-                ".kdddddd.....pk",
-                "k.lpppppps..ps.",
-                "k.lppppppppps..",
-                ".klpppppppss...",
+                ".ldddddd.....pk",
+                "l.lpppppps..ps.",
+                "l.lppppppppps..",
+                ".llpppppppss...",
                 "...ksssssss....",
                 "....kspsk......",
                 "...kkkkkkk.....",
@@ -1995,9 +1995,9 @@ internal class ArabianNights(
             listOf(
                 "...o.....",
                 "..lpd...f",
-                ".kdddd.pk",
-                "k.lppppps",
-                ".klpppss.",
+                ".ldddd.pk",
+                "l.lppppps",
+                ".llpppss.",
                 "...kkkk..",
             )
         val MINI_TIP = 8 to 1
