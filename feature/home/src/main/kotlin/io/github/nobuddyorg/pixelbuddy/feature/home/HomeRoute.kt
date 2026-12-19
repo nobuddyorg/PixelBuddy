@@ -10,6 +10,7 @@ import android.provider.AlarmClock
 import android.provider.CalendarContract
 import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -282,6 +283,9 @@ fun HomeRoute(
                 else -> home
             }
         }
+    // Home is up once it shows the apps: Android and the startup benchmark take this as the start's end (its time to
+    // full display), as the first frame is only the theme's background while the settings are read.
+    ReportDrawnWhen { shown.apps.isNotEmpty() }
     val paused = if (focus != null && !hides) focusApps else emptySet()
     // What the gate reads and how its words are put, as of this composition, for the launcher made only once below.
     val gateInputs =
