@@ -111,6 +111,10 @@ as they are. It only replaces the look of the home screen and the app list, and 
   hand or with its tag stays until the next change. None until you make one. Export one cartridge, or all, as a small
   file to keep or take to another phone, with its pictures; importing one adds its cartridges next to yours and never
   replaces one ("Work (2)" if the name is taken). Its NFC tags, Wi-Fi and places stay on the phone they were set up on.
+  Or share a cartridge with a friend through the share sheet: a list shows what goes along, with your favorites, hidden
+  apps, groups, focus mode, time limits and own pictures left out unless you tick them. Opened with PixelBuddy, it shows
+  a preview of its look on a small home first, and is added only if your friend wants it; apps they don't have are
+  skipped.
 - **Extras (all off until you turn them on):** notification dots on the app icons, with the newest in the app's menu,
   music controls, your next calendar event, one widget, double tap to lock the screen, swipe sideways to open an app
   you choose, a short wait to breathe before chosen apps open, daily time limits for apps you choose, a focus mode

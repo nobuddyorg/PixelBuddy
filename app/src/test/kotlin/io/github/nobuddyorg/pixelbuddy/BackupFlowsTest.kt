@@ -256,6 +256,9 @@ class BackupFlowsTest {
         flow.tap("Cartridges")
         flow.tap("► Import cartridges")
         flow.pick(file)
+        // What it brings is shown first, and goes in only once added (#336).
+        flow.waitFor("the preview") { flow.showsText("► Add cartridge") }
+        flow.tap("► Add cartridge")
         flow.waitFor("the import") { flow.showsText("1 cartridge added", substring = true) }
         flow.closeSettings()
 

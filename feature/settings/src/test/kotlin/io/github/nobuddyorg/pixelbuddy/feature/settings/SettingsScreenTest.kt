@@ -92,6 +92,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeContent
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSharing
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockFormat
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusSchedule
@@ -116,6 +117,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSkin
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.ShareItem
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SizeStep
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Sky
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SkySteps
@@ -3808,6 +3810,21 @@ class SettingsScreenTest {
                             world = WorldSettings(habits = true),
                         ),
                 usageAccess = false,
+                // Sharing the cartridge and a file's preview (#336), so their pages show what they hold.
+                cartridgeShare = CartridgeShareUi(CartridgeSharing.defaults(sampleWork.content)),
+                cartridgePreview =
+                    CartridgePreviewUi(
+                        listOf(
+                            PreviewedCartridge(
+                                name = "Nacht",
+                                addedAs = "Nacht (2)",
+                                brings = listOf(ShareItem.Look, ShareItem.Pet),
+                                appearance = Appearance(accent = Accent.Cyan, sky = Sky.Night),
+                                iconStyle = IconStyleSetting(),
+                                apps = sampleState.favorites,
+                            ),
+                        ),
+                    ),
                 neonTimings = RenderTimings.Summary(count = 87, medianMs = 14, p90Ms = 22),
                 pixelTimings = RenderTimings.Summary(count = 1, medianMs = 1, p90Ms = 1),
                 hasGoogleDrive = true,

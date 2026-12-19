@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -21,7 +22,6 @@ import io.github.nobuddyorg.pixelbuddy.core.data.background.BackgroundStore
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.CustomIconStore
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Cartridge
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeArchive
-import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -57,13 +57,14 @@ data class CartridgeFileMessage(
 
 /**
  * Cartridges as files (#335): one exported from its page, all from the cartridges page, and an import that adds the
- * cartridges of a file next to the ones there are. The file pickers save and open the files; nothing asks first, as
- * an import never replaces anything.
+ * cartridges of a file next to the ones there are. The file pickers save and open the files; a file opened shows its
+ * preview first (#336, [CartridgePreview]), where it is added or not.
  */
 @Stable
 internal class CartridgeFiles(
     private val messageState: MutableState<CartridgeFileMessage?>,
     private val pick: (export: String?, fileName: String) -> Unit,
+    private val read: (Uri) -> Unit,
 ) {
     /** What the last export or import said, for the page it was done on; null for nothing. */
     var message by messageState
@@ -74,10 +75,16 @@ internal class CartridgeFiles(
         pick(cartridge?.id ?: ALL, cartridgeFileName(cartridge?.label))
     }
 
-    /** Adds the cartridges of a file the user picks. */
+    /** Adds the cartridges of a file the user picks, after its preview. */
     fun import() {
         message = null
         pick(null, "")
+    }
+
+    /** Reads the file at [uri] for its preview (#336): one picked here, or opened with PixelBuddy. */
+    fun open(uri: Uri) {
+        message = null
+        read(uri)
     }
 
     internal companion object {
@@ -88,8 +95,9 @@ internal class CartridgeFiles(
 
 /**
  * Cartridges as files for [settings], with the pictures in [customIcons] and [backgrounds]; files are read and written
- * on [ioDispatcher], and an import's cartridges go in with [onUpdate]. The settings are read when the picked file is
- * written, as for the settings' export (#234).
+ * on [ioDispatcher]. A file to import is read into [preview] (#336), and [onRead] says whether it is shown there, or
+ * was refused, with the reason as the message. The settings are read when the picked file is written, as for the
+ * settings' export (#234).
  */
 @Composable
 internal fun rememberCartridgeFiles(
@@ -97,7 +105,8 @@ internal fun rememberCartridgeFiles(
     customIcons: CustomIconStore?,
     backgrounds: BackgroundStore?,
     ioDispatcher: CoroutineDispatcher,
-    onUpdate: ((Settings) -> Settings) -> Unit,
+    preview: CartridgePreview,
+    onRead: (shown: Boolean) -> Unit,
 ): CartridgeFiles {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -124,53 +133,42 @@ internal fun rememberCartridgeFiles(
                 }
             }
         }
-    val importer =
-        rememberLauncherForActivityResult(OpenSettingsFile()) { uri ->
-            if (uri != null) {
-                scope.launch {
-                    message.value =
-                        importCartridges(context, uri, settings, customIcons, backgrounds, ioDispatcher, onUpdate)
+    val read by rememberUpdatedState(onRead)
+    val open: (Uri) -> Unit = { uri ->
+        scope.launch {
+            when (val result = withContext(ioDispatcher) { context.readCartridges(uri) }) {
+                is CartridgeArchive.ReadResult.Refused -> {
+                    preview.close()
+                    message.value = CartridgeFileMessage(result.problem.message)
+                    read(false)
+                }
+
+                is CartridgeArchive.ReadResult.Read -> {
+                    preview.show(uri, result.archive)
+                    read(true)
                 }
             }
         }
+    }
+    // A shared cartridge may come with its own type (#336), e.g. saved from a chat.
+    val importer =
+        rememberLauncherForActivityResult(OpenSettingsFile(listOf(CartridgeArchive.MIME_TYPE))) { uri ->
+            if (uri != null) open(uri)
+        }
     return remember(exporter, importer) {
-        CartridgeFiles(message) { export, fileName ->
-            if (export == null) {
-                importer.launchSafely(OpenSettingsFile.Input())
-            } else {
-                exporting.value = export
-                exporter.launchSafely(SaveSettingsFile.Input(fileName))
-            }
-        }
+        CartridgeFiles(
+            messageState = message,
+            pick = { export, fileName ->
+                if (export == null) {
+                    importer.launchSafely(OpenSettingsFile.Input())
+                } else {
+                    exporting.value = export
+                    exporter.launchSafely(SaveSettingsFile.Input(fileName))
+                }
+            },
+            read = open,
+        )
     }
-}
-
-/**
- * Adds the cartridges of the file at [uri] to [settings] with [onUpdate], their pictures into [customIcons] and
- * [backgrounds]; what it says about it.
- */
-private suspend fun importCartridges(
-    context: Context,
-    uri: Uri,
-    settings: Flow<Settings>,
-    customIcons: CustomIconStore?,
-    backgrounds: BackgroundStore?,
-    ioDispatcher: CoroutineDispatcher,
-    onUpdate: ((Settings) -> Settings) -> Unit,
-): CartridgeFileMessage {
-    val archive =
-        when (val result = withContext(ioDispatcher) { context.readCartridges(uri) }) {
-            is CartridgeArchive.ReadResult.Refused -> return CartridgeFileMessage(result.problem.message)
-            is CartridgeArchive.ReadResult.Read -> result.archive
-        }
-    val count = archive.cartridges.size
-    // Before the pictures: none is kept for cartridges that don't fit.
-    if (!CartridgeArchive.fits(settings.first(), count)) {
-        return CartridgeFileMessage(R.string.cartridges_import_full, count = CartridgeSettings.MAX_CARTRIDGES)
-    }
-    val cartridges = withContext(ioDispatcher) { CartridgeArchive.withPictures(archive, customIcons, backgrounds) }
-    onUpdate { CartridgeArchive.added(it, cartridges) }
-    return CartridgeFileMessage(R.plurals.cartridges_imported, plural = true, count = count)
 }
 
 /**
@@ -189,7 +187,7 @@ internal fun cartridgeFileName(
 /** What a file name had better not hold: anything but letters, digits, spaces, dashes and underscores. */
 private val UNSAFE_IN_FILE_NAME = Regex("[^\\p{L}\\p{N} _-]+")
 
-private val CartridgeArchive.Problem.message: Int
+internal val CartridgeArchive.Problem.message: Int
     get() =
         when (this) {
             CartridgeArchive.Problem.NotAnArchive,
@@ -224,7 +222,7 @@ private fun Context.writeCartridges(
     }
 
 /** Reads the cartridges at [uri]; a file that can't be opened counts as no archive. */
-private suspend fun Context.readCartridges(uri: Uri): CartridgeArchive.ReadResult =
+internal suspend fun Context.readCartridges(uri: Uri): CartridgeArchive.ReadResult =
     try {
         contentResolver.openForeignInput(uri)?.use { CartridgeArchive.read(it) }
             ?: CartridgeArchive.ReadResult.Refused(CartridgeArchive.Problem.NotAnArchive)

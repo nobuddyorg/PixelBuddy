@@ -29,7 +29,7 @@ PixelBuddy is a launcher. It shows your apps and starts them; it does not collec
   permission. A copy of at most 2400 pixels on its longer side is kept in the app's private storage, and only the one
   in use: choosing another or going back to the sky deletes it. It stays on this phone: not in Android's backup, not
   in exported settings, never sent anywhere. Only a cartridge you export on its own (see Cartridges) takes the picture
-  it uses along, as part of its look. Its other choices (darker, retro) are settings like the others.
+  it uses along, as part of its look, and one you share only if you tick your own pictures. Its other choices (darker, retro) are settings like the others.
 - **The phone's wallpaper** as home's background (Settings → Sky & wallpaper, off until chosen) is shown by Android
   behind home's window. PixelBuddy doesn't read, copy or store it; while it is on, the sky is never set as the home
   screen's wallpaper.
@@ -299,6 +299,16 @@ own, saved only where you choose with the system file picker. The file holds wha
 use (their own app icons and background picture), but never their NFC tags' number, Wi-Fi names or places, nor a
 weather place saved where the phone was. Importing one adds its cartridges next to yours without their triggers, so you
 set those up again on the new phone.
+
+**Sharing a cartridge.** "Share cartridge" on a cartridge's page hands it as a file to the app you pick in Android's
+share sheet, such as a chat, mail or Nearby Share, and to nobody else: there is no PixelBuddy server, and the file is
+readable only by the app you pick. Before that, a list shows what goes along: the look, icon style, gestures, pixel
+world, pet and what home shows are ticked; your favorites, hidden apps, groups, focus mode, time limits and your own
+pictures and app names are personal and left out unless you tick them. Never in it: the cartridge's NFC tags, Wi-Fi
+and places, your weather place, which calendars you show, and whether the search finds contacts (PixelBuddy keeps no
+contacts). The file waits in the app's cache until the next share replaces it, or until the settings open more than an
+hour later and delete it. A cartridge someone shares with you shows a preview first and is added only when you choose "Add", next
+to yours; apps you don't have are left out, and what they left out stays as you have it.
 
 **NFC tags.** A cartridge can be written to an NFC tag, such as a sticker on the desk, so holding the phone to it puts
 the cartridge in.

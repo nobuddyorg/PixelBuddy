@@ -740,7 +740,7 @@ private fun PresetCard(
  * running for the old one; the old picture stays until the new one is ready.
  */
 @Composable
-private fun PreviewIcon(
+internal fun PreviewIcon(
     app: LauncherApp,
     icons: IconRepository?,
     look: IconLook,

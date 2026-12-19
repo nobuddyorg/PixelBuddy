@@ -189,8 +189,8 @@ internal fun CartridgesPage(
  * networks, where Wi-Fi is offered ([wifi]), and its place, where places are offered ([place]); none without any. The
  * name is stored once typing pauses, on Done and when the page is left; a blank one keeps the name it has. A new
  * cartridge's name ([focusName]) takes the keyboard at once, selected, so typing replaces it. While a focus is on until
- * [focusUntil] (#95), the page says the cartridge's focus part waits for it. "Export cartridge" saves it as a file of
- * its own (#335), with what that said ([fileMessage]).
+ * [focusUntil] (#95), the page says the cartridge's focus part waits for it. "Share cartridge" gives it to someone
+ * else (#336); "Export cartridge" saves it as a file of its own (#335), with what that said ([fileMessage]).
  */
 @Composable
 internal fun CartridgeEditorPage(
@@ -250,6 +250,8 @@ internal fun CartridgeEditorPage(
             if (place != null) CartridgePlaceSection(cartridge, place, update, onAction)
         }
         Spacer(Modifier.height(16.dp))
+        // With a friend (#336), through the share sheet, after a list of what goes along.
+        TextButton(stringResource(R.string.cartridge_share), { onAction(SettingsAction.ShareCartridge(cartridge.id)) })
         TextButton(
             stringResource(R.string.cartridge_export),
             { onAction(SettingsAction.ExportCartridge(cartridge.id)) },

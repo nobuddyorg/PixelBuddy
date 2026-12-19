@@ -92,6 +92,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -147,6 +148,8 @@ fun SettingsRoute(
     onDone: () -> Unit = {},
     /** The page to open at: the one of what was long-pressed on home (#105), or notifications from its hint (#100). */
     startPage: SettingsPage = SettingsPage.Main,
+    /** A cartridge file opened with PixelBuddy (#336): its preview shows once, before anything is added. */
+    cartridgeFile: Uri? = null,
     /** Locks the screen (#16); without it, no gesture can be set to lock. */
     screenLock: ScreenLock? = null,
     /** The notification access (#24); without it, the notification features aren't offered. */
@@ -348,7 +351,30 @@ fun SettingsRoute(
         }
     var fontLicense by remember { mutableStateOf<String?>(null) }
     val backup = rememberSettingsBackup(settings, customIcons, ioDispatcher)
-    val cartridgeFiles = rememberCartridgeFiles(settings, customIcons, backgrounds, ioDispatcher, onUpdate)
+    // A cartridge file before it is added (#336), and what goes along when one is shared.
+    val cartridgePreview = rememberCartridgePreview()
+    val cartridgeFiles =
+        rememberCartridgeFiles(settings, customIcons, backgrounds, ioDispatcher, cartridgePreview) { shown ->
+            page = if (shown) SettingsPage.CartridgePreview else SettingsPage.Cartridges
+        }
+    val shareChoice = rememberSaveable(saver = CartridgeShareChoice.saver) { CartridgeShareChoice() }
+    // Once, also across a recreation: the file opened with PixelBuddy.
+    var cartridgeFileOpened by rememberSaveable { mutableStateOf(false) }
+    if (cartridgeFile != null && !cartridgeFileOpened) {
+        LaunchedEffect(Unit) {
+            cartridgeFileOpened = true
+            cartridgeFiles.open(cartridgeFile)
+        }
+    }
+    // The preview after a recreation reads its file again: its contents aren't kept, its pictures may be large.
+    if (page == SettingsPage.CartridgePreview && cartridgePreview.archive == null) {
+        LaunchedEffect(Unit) {
+            val uri = cartridgePreview.uri
+            if (uri == null) page = SettingsPage.Cartridges else cartridgeFiles.open(uri)
+        }
+    }
+    // Cartridges shared a while ago (#336) have been read by now.
+    LaunchedEffect(Unit) { withContext(ioDispatcher) { context.cleanCartridgeShares() } }
     val systemIs24Hour = remember(context) { DateFormat.is24HourFormat(context) }
 
     val useApproximate =
@@ -425,7 +451,8 @@ fun SettingsRoute(
     val madeCartridge = cartridgeEditing.madeCartridge
     if (madeCartridge != null && openCartridge?.id == madeCartridge) LaunchedEffect(Unit) { cartridgeEditing.stored() }
     // Gone meanwhile, e.g. deleted or replaced by an import: nothing to edit.
-    val onCartridgePage = page == SettingsPage.CartridgeEditor || page == SettingsPage.CartridgeTag
+    val onCartridgePage =
+        page == SettingsPage.CartridgeEditor || page == SettingsPage.CartridgeTag || page == SettingsPage.CartridgeShare
     if (onCartridgePage && openCartridge == null && !cartridgeEditing.waiting) {
         LaunchedEffect(Unit) { page = SettingsPage.Cartridges }
     }
@@ -649,6 +676,13 @@ fun SettingsRoute(
     // Today's world (#329) for the previews, the next from midnight; only with the world of the day.
     val today = if (current.appearance.backdropOfTheDay) rememberToday(clock) else null
 
+    val installedApps = remember(allApps, hidden) { (allApps + hidden).distinctBy { it.key } }
+    val previewArchive = cartridgePreview.archive
+    val previewUi =
+        remember(previewArchive, current, installedApps, favorites, icons) {
+            previewArchive?.let { cartridgePreviewUi(it, current, installedApps, favorites, icons) }
+        }
+
     val state =
         SettingsState(
             appVersion = appVersion,
@@ -693,6 +727,8 @@ fun SettingsRoute(
             openCartridge = openCartridge,
             focusCartridgeName = cartridgeEditing.focusName,
             cartridgeFileMessage = cartridgeFiles.message,
+            cartridgeShare = shareChoice.ui(openCartridge?.id),
+            cartridgePreview = previewUi,
             cartridgeNfc = tagWriting.ui,
             cartridgeWifi = cartridgeWifi.ui.takeIf { wifiSource != null },
             cartridgePlace = cartridgePlace?.ui?.copy(location = cartridgeWifi.ui),
@@ -739,6 +775,8 @@ fun SettingsRoute(
                             if (page == SettingsPage.CartridgeEditor) cartridgeEditing.leaveEditor()
                             // What an export or import said belongs to the page it was done on (#335).
                             cartridgeFiles.message = null
+                            // Back from a cartridge file's preview adds nothing (#336).
+                            if (page == SettingsPage.CartridgePreview) cartridgePreview.close()
                             page = action.page
                             background.leave()
                         }
@@ -950,6 +988,54 @@ fun SettingsRoute(
 
                     SettingsAction.ImportCartridges -> {
                         cartridgeFiles.import()
+                    }
+
+                    is SettingsAction.ShareCartridge -> {
+                        cartridgeFiles.message = null
+                        shareChoice.start(current, action.id)
+                        page = SettingsPage.CartridgeShare
+                    }
+
+                    is SettingsAction.SetShareItem -> {
+                        shareChoice.set(action.item, action.on)
+                    }
+
+                    SettingsAction.SendCartridge -> {
+                        shareChoice.cartridgeId?.let { id ->
+                            val items = shareChoice.items
+                            scope.launch {
+                                // As it is now, like an export (#234).
+                                val now = settings.first()
+                                val shared =
+                                    context.shareCartridge(now, id, items, customIcons, backgrounds, ioDispatcher)
+                                if (!shared) shareChoice.failed = true
+                            }
+                        }
+                    }
+
+                    SettingsAction.AddPreviewedCartridges -> {
+                        cartridgePreview.archive?.let { archive ->
+                            // Closed at once: a second tap adds nothing more.
+                            cartridgePreview.close()
+                            page = SettingsPage.Cartridges
+                            scope.launch {
+                                cartridgeFiles.message =
+                                    addCartridges(
+                                        archive,
+                                        settings,
+                                        installedApps,
+                                        customIcons,
+                                        backgrounds,
+                                        ioDispatcher,
+                                        onUpdate,
+                                    )
+                            }
+                        }
+                    }
+
+                    SettingsAction.CancelCartridgePreview -> {
+                        cartridgePreview.close()
+                        page = SettingsPage.Cartridges
                     }
 
                     is SettingsAction.InsertCartridge -> {
@@ -1228,8 +1314,8 @@ private suspend fun Context.shareWeek(
 }
 
 /** The cache folder the app's FileProvider shares from (res/xml/share_paths.xml, with the provider in this module's manifest), and its authority. */
-private const val SHARED_DIR = "shared"
-private const val SHARE_AUTHORITY = ".share"
+internal const val SHARED_DIR = "shared"
+internal const val SHARE_AUTHORITY = ".share"
 private const val WEEK_PICTURE = "week-in-skies.png"
 
 /** Ignored for PNG, which is lossless. */

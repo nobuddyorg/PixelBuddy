@@ -72,8 +72,13 @@ internal class SaveSettingsFile : ActivityResultContract<SaveSettingsFile.Input,
     ): Uri? = create.parseResult(resultCode, intent)
 }
 
-/** The system file picker to choose a settings file, opened at [Input.at] if given. */
-internal class OpenSettingsFile : ActivityResultContract<OpenSettingsFile.Input, Uri?>() {
+/**
+ * The system file picker to choose a settings file, opened at [Input.at] if given; also files of the [extraTypes], e.g.
+ * a cartridge someone shared (#336), which a chat app may have kept with its own type.
+ */
+internal class OpenSettingsFile(
+    private val extraTypes: List<String> = emptyList(),
+) : ActivityResultContract<OpenSettingsFile.Input, Uri?>() {
     data class Input(
         val at: Uri? = null,
     )
@@ -83,7 +88,10 @@ internal class OpenSettingsFile : ActivityResultContract<OpenSettingsFile.Input,
     override fun createIntent(
         context: Context,
         input: Input,
-    ): Intent = open.createIntent(context, arrayOf(SETTINGS_FILE_TYPE, "application/octet-stream")).openingAt(input.at)
+    ): Intent =
+        open
+            .createIntent(context, (listOf(SETTINGS_FILE_TYPE, "application/octet-stream") + extraTypes).toTypedArray())
+            .openingAt(input.at)
 
     override fun parseResult(
         resultCode: Int,

@@ -31,7 +31,11 @@ import java.util.zip.ZipOutputStream
  *
  * Without what belongs to one phone: no id (its NFC tags hold it), no NFC tag, Wi-Fi or place, no shortcuts among the
  * favorites (#265, they open only on the phone they were pinned on) and no weather place saved where the phone was.
- * An import adds the cartridges next to the ones there are ([added]), never in place of one. Reading trusts nothing,
+ * An import adds the cartridges next to the ones there are ([added]), never in place of one.
+ *
+ * A cartridge given to someone else (#336, [writeShared]) is the same file with `leftOut`: the [ShareItem]s that stay
+ * with the one who shared it. The other phone fills them with its own ([CartridgeSharing.complete]); files without it
+ * are someone's own cartridges, moved to another phone. Reading trusts nothing,
  * as [SettingsArchive.read] does: entry count and sizes are limited, entry names with path tricks refuse the whole
  * file, a newer file is refused, and pictures are decoded again by their stores. Entry names are never file paths.
  */
@@ -40,6 +44,13 @@ object CartridgeArchive {
 
     /** The file's `type`: what tells a cartridge file from any other JSON in a `.zip`. */
     const val TYPE: String = "pixelbuddy-cartridges"
+
+    /**
+     * The file's type when a cartridge is shared (#336): PixelBuddy opens files of this type only, so it isn't offered
+     * for every `.zip`. The share sheet and the share's file provider give it; an app that types files by their name
+     * hands on `application/zip` instead, and those open with "Import cartridges".
+     */
+    const val MIME_TYPE: String = "application/vnd.pixelbuddy.cartridges+zip"
 
     /**
      * The file's own version. Up by one when the file changes in a way an older version would read wrongly; a new
@@ -73,14 +84,36 @@ object CartridgeArchive {
         val version: Int,
         val settingsVersion: Int,
         val cartridges: List<SharedCartridge>,
+        /** The names of the [ShareItem]s left out of a cartridge given to someone else (#336); null for your own. */
+        val leftOut: List<String>? = null,
     )
 
-    /** A read file, nothing added yet. [icons] and [backgrounds] are the raw pictures by their names in the file. */
+    /**
+     * A read file, nothing added yet. [icons] and [backgrounds] are the raw pictures by their names in the file.
+     * [leftOut] are the items someone who gave it to you kept for themselves (#336); null for a file of your own.
+     */
     class Archive(
         val cartridges: List<SharedCartridge>,
         val icons: Map<String, ByteArray>,
         val backgrounds: Map<String, ByteArray>,
-    )
+        val leftOut: Set<ShareItem>? = null,
+    ) {
+        /** Given by someone else (#336): their apps are matched to this phone's, and what they left out is yours. */
+        val fromSomeoneElse: Boolean get() = leftOut != null
+
+        /** With only [cartridges] and the pictures they still use, e.g. once made whole for this phone. */
+        fun with(cartridges: List<SharedCartridge>): Archive {
+            val rests = cartridges.mapNotNull { it.content.rest }
+            val iconNames = rests.flatMapTo(HashSet()) { it.iconImages }
+            val backgroundNames = rests.mapNotNullTo(HashSet()) { it.background.image }
+            return Archive(
+                cartridges,
+                icons.filterKeys { it in iconNames },
+                backgrounds.filterKeys { it in backgroundNames },
+                leftOut,
+            )
+        }
+    }
 
     /** Why a file was refused. */
     enum class Problem {
@@ -151,7 +184,38 @@ object CartridgeArchive {
         output: OutputStream,
     ): Int {
         val cartridges = shared(settings, ids)
-        val contents = Contents(TYPE, CURRENT_VERSION, SettingsSchema.CURRENT_VERSION, cartridges)
+        writeFile(cartridges, null, icons, backgrounds, output)
+        return cartridges.size
+    }
+
+    /**
+     * Writes the cartridge [id] of [settings] for someone else (#336) to [output] (left open): only the chosen [items]
+     * ([CartridgeSharing.only]) and the pictures they use, with the items left out named, so the other phone fills
+     * them with its own. Blocking. False if there is no such cartridge.
+     */
+    fun writeShared(
+        settings: Settings,
+        id: String,
+        items: Set<ShareItem>,
+        icons: CustomIconStore?,
+        backgrounds: BackgroundStore?,
+        output: OutputStream,
+    ): Boolean {
+        val cartridge = shared(settings, setOf(id)).singleOrNull() ?: return false
+        val leftOut = CartridgeSharing.leftOut(cartridge.content, items)
+        val content = CartridgeSharing.only(cartridge.content, items)
+        writeFile(listOf(cartridge.copy(content = content)), leftOut.map { it.name }, icons, backgrounds, output)
+        return true
+    }
+
+    private fun writeFile(
+        cartridges: List<SharedCartridge>,
+        leftOut: List<String>?,
+        icons: CustomIconStore?,
+        backgrounds: BackgroundStore?,
+        output: OutputStream,
+    ) {
+        val contents = Contents(TYPE, CURRENT_VERSION, SettingsSchema.CURRENT_VERSION, cartridges, leftOut)
         val zip = ZipOutputStream(output)
         zip.putNextEntry(ZipEntry(ENTRY))
         zip.write(SettingsSerializer.json.encodeToString(Contents.serializer(), contents).encodeToByteArray())
@@ -170,7 +234,6 @@ object CartridgeArchive {
             zip.closeEntry()
         }
         zip.finish()
-        return cartridges.size
     }
 
     /** Reads a file from [input] (left open) without changing anything. Blocking. */
@@ -228,6 +291,7 @@ object CartridgeArchive {
         val raw = json ?: return refused(if (settingsFile) Problem.SettingsFile else Problem.NotCartridges)
         val parsed = cartridges(raw)
         val cartridges = parsed.cartridges ?: return refused(parsed.problem ?: Problem.Unreadable)
+        val leftOut = parsed.leftOut
         if (cartridges.isEmpty()) return refused(Problem.NotCartridges)
         val iconNames =
             cartridges.flatMapTo(HashSet()) {
@@ -242,7 +306,12 @@ object CartridgeArchive {
                     ?.image
             }
         return ReadResult.Read(
-            Archive(cartridges, icons.filterKeys { it in iconNames }, backgrounds.filterKeys { it in backgroundNames }),
+            Archive(
+                cartridges,
+                icons.filterKeys { it in iconNames },
+                backgrounds.filterKeys { it in backgroundNames },
+                leftOut,
+            ),
         )
     }
 
@@ -250,6 +319,7 @@ object CartridgeArchive {
     private class Parsed(
         val cartridges: List<SharedCartridge>? = null,
         val problem: Problem? = null,
+        val leftOut: Set<ShareItem>? = null,
     )
 
     private fun bad(problem: Problem) = Parsed(problem = problem)
@@ -269,6 +339,11 @@ object CartridgeArchive {
         val newer = version > CURRENT_VERSION || settingsVersion > SettingsSchema.CURRENT_VERSION
         if (newer) return bad(Problem.NewerVersion)
         val list = file["cartridges"] as? JsonArray ?: return bad(Problem.Unreadable)
+        // Given by someone else (#336): what they kept. Anything but a list of names reads as a file of your own.
+        val leftOut =
+            (file["leftOut"] as? JsonArray)?.let { names ->
+                ShareItem.of(names.mapNotNull { (it as? JsonPrimitive)?.takeIf { name -> name.isString }?.content })
+            }
         // Read as the settings are, as their cartridges: what an older version wrote is upgraded by the settings'
         // steps, and what a hand-edited file could break is made whole (#226). Only the name and what it puts in are
         // taken: an id, a Wi-Fi or a place a file might hold anyway stays out.
@@ -290,6 +365,7 @@ object CartridgeArchive {
                     cartridge.content.withoutFavoriteShortcuts().withoutWeatherHere(),
                 )
             },
+            leftOut = leftOut,
         )
     }
 
@@ -341,12 +417,14 @@ object CartridgeArchive {
      * [settings] with [cartridges] added after the ones there are, never in place of one: each with a new id from
      * [newId], a name no other cartridge has ([uniqueName]) and no NFC tag, Wi-Fi or place, which stay on the phone
      * they were set up on. The apps they refer to that nothing here does yet wait for their install, as after an
-     * import of the settings. Unchanged if they don't all fit ([fits]).
+     * import of the settings; not those of cartridges [fromSomeoneElse] (#336), which [CartridgeSharing.complete] made
+     * whole for this phone, its own shortcuts among the favorites included. Unchanged if they don't all fit ([fits]).
      */
     fun added(
         settings: Settings,
         cartridges: List<SharedCartridge>,
         newId: () -> String = { Cartridge.newId() },
+        fromSomeoneElse: Boolean = false,
     ): Settings {
         if (cartridges.isEmpty() || !fits(settings, cartridges.size)) return settings
         val slot = settings.cartridges
@@ -356,8 +434,9 @@ object CartridgeArchive {
             cartridges.map { shared ->
                 val name = uniqueName(shared.name, names).also { names += it }
                 val id = generateSequence { newId() }.first { Cartridge.isValidId(it) && it !in ids }.also { ids += it }
-                Cartridge(id, name, shared.content.withoutFavoriteShortcuts())
+                Cartridge(id, name, if (fromSomeoneElse) shared.content else shared.content.withoutFavoriteShortcuts())
             }
+        if (fromSomeoneElse) return settings.copy(cartridges = slot.copy(list = slot.list + added))
         val newApps = added.flatMapTo(HashSet()) { it.content.appKeys } - settings.appKeys
         return settings.copy(
             cartridges = slot.copy(list = slot.list + added),
