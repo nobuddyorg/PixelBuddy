@@ -1,5 +1,6 @@
 package io.github.nobuddyorg.pixelbuddy.core.designsystem
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.geometry.Offset
@@ -11,12 +12,21 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import androidx.core.content.res.ResourcesCompat
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** Departure Mono (SIL OFL 1.1, see assets/licenses/departure_mono_OFL.txt). */
 val PixelFont: FontFamily = FontFamily(Font(R.font.departure_mono))
+
+/**
+ * Reads [PixelFont] into Android's font cache; called off the main thread at a cold start, so the first text drawn
+ * finds the font there instead of reading and parsing the file on the main thread.
+ */
+fun preloadPixelFont(context: Context) {
+    ResourcesCompat.getFont(context, R.font.departure_mono)
+}
 
 /** The font of PixelBuddy's text: [PixelFont], or the phone's own while the theme's [PixelBuddyStyle.pixelFont] is off. */
 val ThemeFont: FontFamily

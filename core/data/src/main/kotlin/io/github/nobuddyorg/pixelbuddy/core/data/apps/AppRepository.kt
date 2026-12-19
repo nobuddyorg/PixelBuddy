@@ -3,6 +3,7 @@ package io.github.nobuddyorg.pixelbuddy.core.data.apps
 import android.content.ActivityNotFoundException
 import android.graphics.Rect
 import android.os.Bundle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -115,7 +116,7 @@ class AppRepository(
      * so home coming back after no change gets the apps it had without loading them again, and without [onReload]
      * (#163). Counting is all it does meanwhile. Null: every new collector loads them anew (tests).
      */
-    watch: CoroutineScope? = null,
+    private val watch: CoroutineScope? = null,
 ) {
     /** Package and profile changes seen since the start, while [watch] lives. */
     private val changeCount = MutableStateFlow(0)
@@ -126,6 +127,23 @@ class AppRepository(
 
     init {
         watch?.launch { source.changes().collect { changeCount.update { it + 1 } } }
+    }
+
+    /**
+     * Loads the apps ahead of home, in [watch], so a cold start loads them while the settings are still read instead of
+     * only once home is composed after that; home then gets them from this load, as from any earlier one (#163). Does
+     * nothing more without [watch], or once they are loaded and nothing changed. If it fails, home loads them itself.
+     */
+    fun preload() {
+        watch?.launch(dispatcher) {
+            try {
+                appsAt(changeCount.value)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Home's own load tries again and reports what goes wrong.
+            }
+        }
     }
 
     /** Every installed app, loaded again only after a change since the last load (#163), once for every collector. */
@@ -225,6 +243,9 @@ class AppRepository(
                 favoriteItems = favoriteItems,
             )
         }.distinctUntilChanged()
+            // Grouping, arranging and comparing every app is no work for the main thread, which collects this: at a
+            // cold start it is busy drawing home.
+            .flowOn(dispatcher)
 
     /** Hidden apps that are installed, in list order, e.g. to show them again from the settings. */
     val hiddenApps: Flow<List<LauncherApp>> =
