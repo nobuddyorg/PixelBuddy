@@ -10,6 +10,7 @@ import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import java.util.regex.Pattern
 
 /** The release app the benchmarks run against (no `.debug` suffix). */
 internal const val PACKAGE = "io.github.nobuddyorg.pixelbuddy"
@@ -123,7 +124,9 @@ private fun UiDevice.chooseSetting(
     val choice = wait(Until.findObject(option), PAGE_MS) ?: scrollDownTo(option)
     checkNotNull(choice) { "no $option on the settings page $page" }.click()
     if (confirm != null) {
-        checkNotNull(wait(Until.findObject(confirm), TIMEOUT_MS)) { "no $confirm after $option" }.click()
+        val confirmation = checkNotNull(wait(Until.findObject(confirm), TIMEOUT_MS)) { "no $confirm after $option" }
+        // Already chosen: nothing to confirm, and Back closes what it opened.
+        if (confirmation.isEnabled) confirmation.click() else pressBack()
     }
     waitForIdle()
     // Back to the settings' first page, and home.
@@ -162,4 +165,10 @@ internal fun UiDevice.chooseMovingSky(mode: String) = chooseSetting("Pixel world
  * full preview, whose Choose picks it and closes the preview; None is picked at once (#337).
  */
 internal fun UiDevice.chooseWorld(name: String) =
-    chooseSetting("Sky & wallpaper", By.desc(name), By.text("Choose").takeIf { name != "None" })
+    chooseSetting("Sky & wallpaper", By.desc(name), CHOOSE.takeIf { name != "None" })
+
+/**
+ * The preview's Choose, or its Chosen when the world already is: by description, as the text has the pointer before
+ * it ("► Choose").
+ */
+private val CHOOSE = By.desc(Pattern.compile("Choose|Chosen"))
