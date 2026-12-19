@@ -108,7 +108,9 @@ as they are. It only replaces the look of the home screen and the app list, and 
   at once; eject it and your usual setup comes back. What you change while one is in stays in it. Or write it to an NFC
   sticker for the desk or the nightstand: hold the phone to it and the cartridge goes in. A cartridge can also go in by
   itself when the phone joins its Wi-Fi or arrives at its place, checked only while home is on screen; one you pick by
-  hand or with its tag stays until the next change. None until you make one.
+  hand or with its tag stays until the next change. None until you make one. Export one cartridge, or all, as a small
+  file to keep or take to another phone, with its pictures; importing one adds its cartridges next to yours and never
+  replaces one ("Work (2)" if the name is taken). Its NFC tags, Wi-Fi and places stay on the phone they were set up on.
 - **Extras (all off until you turn them on):** notification dots on the app icons, with the newest in the app's menu,
   music controls, your next calendar event, one widget, double tap to lock the screen, swipe sideways to open an app
   you choose, a short wait to breathe before chosen apps open, daily time limits for apps you choose, a focus mode
@@ -260,7 +262,8 @@ the map search and contacts open whatever app takes them, so they aren't held.
 </details>
 
 The first-start setup can be run again from Settings → About. **Settings → Back up & move** exports everything to one
-file, handy for a new phone. With the Google Drive app installed, *Export to Google Drive* and *Import from Google
+file, handy for a new phone. Single cartridges have their own export and import (Settings → Cartridges), which adds
+them instead of replacing your settings. With the Google Drive app installed, *Export to Google Drive* and *Import from Google
 Drive* save it there through the normal file picker (the first time, pick Drive in the picker's ☰ menu).
 
 **Moving between the GitHub and the Google Play version:** they are signed differently, so one can't update the

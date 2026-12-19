@@ -263,16 +263,16 @@ object SettingsArchive {
             ':' !in name &&
             '\u0000' !in name &&
             name.split('/').none { it == ".." || it == "." }
+}
 
-    /** The rest of the current entry, or null if it is longer than [limit] bytes. */
-    private fun InputStream.readAtMost(limit: Int): ByteArray? {
-        val out = ByteArrayOutputStream()
-        val buffer = ByteArray(16 * 1024)
-        while (true) {
-            val read = read(buffer)
-            if (read < 0) return out.toByteArray()
-            if (out.size() + read > limit) return null
-            out.write(buffer, 0, read)
-        }
+/** The rest of the current entry, or null if it is longer than [limit] bytes; also for [CartridgeArchive] (#335). */
+internal fun InputStream.readAtMost(limit: Int): ByteArray? {
+    val out = ByteArrayOutputStream()
+    val buffer = ByteArray(16 * 1024)
+    while (true) {
+        val read = read(buffer)
+        if (read < 0) return out.toByteArray()
+        if (out.size() + read > limit) return null
+        out.write(buffer, 0, read)
     }
 }
