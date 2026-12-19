@@ -161,8 +161,9 @@ jobs:
   # Cold startup with the committed baseline profile, the one releases ship (#167), against the system Settings app's
   # cold startup on the same emulator and .github/startup-budget-ratio (#15); frame timing against
   # .github/frame-budget.json (#55); memory against .github/memory-budget.json (#56); both also on a home with 300
-  # synthetic apps (#261); startup and frames with a world over the sky (#303), reported only. Then a fresh profile
-  # is generated for the artifact, to commit when the app changed (docs/RELEASING.md).
+  # synthetic apps (#261); startup and frames with a world over the sky (#303), reported only; cold startup without any
+  # profile, as a sideloaded update before background dexopt, reported only. Then a fresh baseline and startup profile
+  # are generated for the artifact, to commit when the app changed (docs/RELEASING.md).
   startup:
     name: Startup benchmark
     needs: build
@@ -206,10 +207,10 @@ jobs:
             ./gradlew :app:generateBaselineProfile -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
             scripts/release-smoke.sh app/build/outputs/apk/github/release/app-github-release-unsigned.apk
 
-      # How far the committed profile is from a fresh one; commit the artifact's when the app changed a lot.
+      # How far the committed profiles are from fresh ones; commit the artifact's when the app changed a lot.
       - name: Compare the baseline profile
         if: ${{ success() || failure() }}
-        run: git diff --stat -- app/src/main/generated/baselineProfiles/baseline-prof.txt
+        run: git diff --stat -- app/src/main/generated/baselineProfiles/
 
       - name: Startup budget
         run: scripts/check-startup.py baseline-profile/build/outputs/connected_android_test_additional_output build/reference-startup.txt
@@ -233,6 +234,7 @@ jobs:
           name: startup
           path: |
             app/src/main/generated/baselineProfiles/baseline-prof.txt
+            app/src/main/generated/baselineProfiles/startup-prof.txt
             baseline-profile/build/outputs/connected_android_test_additional_output/**/*.json
             build/reference-startup.txt
             baseline-profile/build/outputs/androidTest-results/

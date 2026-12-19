@@ -6,6 +6,9 @@ import android.content.res.Configuration
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashHandler
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.CrashReportStore
 import io.github.nobuddyorg.pixelbuddy.core.data.crash.DeviceInfo
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.preloadPixelFont
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.io.File
 
 /** Open for the benchmark build's app (#261), which lists synthetic apps; no other build extends it. */
@@ -17,6 +20,8 @@ open class PixelBuddyApp : Application() {
         super.onCreate()
         container = withCrashLog(this) { reports, device -> createContainer(reports, device) }
         NotificationService.attach(this)
+        // Meanwhile the main thread starts home, whose first text then needn't read the font itself.
+        container.appScope.launch(Dispatchers.IO) { preloadPixelFont(this@PixelBuddyApp) }
     }
 
     /** The process's container, with the phone's apps; the benchmark build's app swaps in its own here (#261). */

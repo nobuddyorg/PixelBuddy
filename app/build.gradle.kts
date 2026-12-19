@@ -64,6 +64,16 @@ baselineProfile {
     saveInSrc = true
 }
 
+// R8 reads whether classes.dex holds only the startup classes from a system property (gradle.properties), which Gradle
+// doesn't know of: as an input of its tasks, an output cached with the other layout isn't reused.
+tasks.matching { it.name.startsWith("minify") && it.name.endsWith("WithR8") }.configureEach {
+    inputs
+        .property(
+            "r8MinimalStartupDex",
+            providers.systemProperty("com.android.tools.r8.startup.minimalstartupdex").orElse("true"),
+        )
+}
+
 androidComponents {
     // The benchmark build's app with 300 synthetic apps (#261). The baseline profile plugin adds the build type late,
     // after AGP looked for its source set's manifest, so it is named here; its Kotlin sources are found by themselves.

@@ -78,11 +78,17 @@ keytool -list -v -keystore pixelbuddy-release.keystore -alias pixelbuddy | grep 
 ## Making a release
 
 1. Make sure `main` is green.
-2. Refresh the baseline profile if the app changed since it was last committed (#167): the release workflow builds
-   without a device, so it ships the profile in `app/src/main/generated/baselineProfiles/baseline-prof.txt`. Take
-   `baseline-prof.txt` from the `startup` artifact of the latest CI run on `main` (its *Compare the baseline profile*
-   step shows how far it is from the committed one), put it there and merge that like any change. On an emulator or
-   phone, `./gradlew :app:generateBaselineProfile` writes it in place.
+2. Refresh the baseline and startup profiles if the app changed since they were last committed (#167): the release
+   workflow builds without a device, so it ships the profiles in `app/src/main/generated/baselineProfiles/`. Take
+   `baseline-prof.txt` and `startup-prof.txt` from the `startup` artifact of the latest CI run on `main` (its
+   *Compare the baseline profile* step shows how far they are from the committed ones), put both there and merge that
+   like any change. On an emulator or phone, `./gradlew :app:generateBaselineProfile` writes them in place. The
+   baseline profile is compiled ahead of time on install from Google Play, and from GitHub Releases only in Android's
+   background dexopt, often overnight. The startup profile helps from the first start on: R8 puts the classes home's
+   start needs first in `classes.dex`. It holds only the start (`BaselineProfileGenerator.startup`), as one with more
+   can make the start slower; the startup benchmark's start without any profile shows what it brings. R8 keeps the
+   other classes in `classes.dex` too, after the startup ones (`gradle.properties`): its default, a `classes.dex` of the
+   startup classes alone and a `classes2.dex` for the rest, repeats in each what both refer to, about 260 KB more APK.
 3. The settings file (#249): if `core/data/src/test/resources/settings/schema-v1.txt` grew since the newest file in
    `settings/released/`, add one for the last release, written by that release on a phone:
    1. Install the release's APK from GitHub Releases on a phone or emulator (not a debug build: only a file a
@@ -184,5 +190,6 @@ about 25 KB of `classes.dex` each: the framework with the first two took the APK
 the haunted mansion to 3,903,520. For all eleven worlds the budget became 4,200,000 bytes ("under 4.2 MB" in the
 README). Thirteen pet kinds (#323, #325), two more worlds (#327, #328) and the world of the day (#329) took the
 signed APK to about 4,165,000 bytes; for the rare surprises in every world and the gesture that calls one up (#332),
-drawn in code like the worlds, the budget is now 4,400,000 bytes ("under 4.4 MB" in the README). Raise the budget
-only on purpose, in its own commit with the reason.
+drawn in code like the worlds, the budget is now 4,400,000 bytes ("under 4.4 MB" in the README). The startup profile
+took the unsigned APK from 4,203,848 to 4,269,384 bytes: R8 optimizes less across the line between the start's classes
+and the others. Raise the budget only on purpose, in its own commit with the reason.

@@ -96,6 +96,55 @@ class AppRepositoryTest {
             assertEquals(3, source.loads)
         }
 
+    @OptIn(ExperimentalCoroutinesApi::class) // runCurrent is still experimental.
+    @Test
+    fun `apps loaded ahead of home are the ones home gets, without loading them again`() =
+        runTest {
+            source.apps = listOf(launcherApp("Bahn"))
+            var rechecks = 0
+            val repository =
+                AppRepository(
+                    source,
+                    preferences,
+                    locale = { Locale.GERMANY },
+                    dispatcher = StandardTestDispatcher(testScheduler),
+                    onReload = { rechecks++ },
+                    watch = backgroundScope,
+                )
+
+            repository.preload()
+            runCurrent()
+            assertEquals(1, source.loads)
+
+            repository.preload()
+            repository.home.test { assertEquals(listOf("Bahn"), awaitItem().apps.map { it.app.label }) }
+            assertEquals(1, source.loads)
+            assertEquals(1, rechecks)
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class) // runCurrent is still experimental.
+    @Test
+    fun `a failed load ahead of home leaves the loading to home`() =
+        runTest {
+            source.apps = listOf(launcherApp("Bahn"))
+            val repository =
+                AppRepository(
+                    source,
+                    preferences,
+                    locale = { Locale.GERMANY },
+                    dispatcher = StandardTestDispatcher(testScheduler),
+                    onReload = { source.failure?.let { throw it } },
+                    watch = backgroundScope,
+                )
+
+            source.failure = IllegalStateException("profile locked")
+            repository.preload()
+            runCurrent()
+
+            source.failure = null
+            repository.home.test { assertEquals(listOf("Bahn"), awaitItem().apps.map { it.app.label }) }
+        }
+
     @Test
     fun `hidden apps are filtered out of the list and the favorites`() =
         runTest {
@@ -576,7 +625,7 @@ class AppRepositoryTest {
                 source.failure = ActivityNotFoundException("gone")
                 repository.launch(bank)
                 preferences.hidden.value = setOf(maps.key)
-                assertEquals(null, expectMostRecentItem().last)
+                assertEquals(null, awaitItem().last)
             }
         }
 

@@ -47,6 +47,8 @@ class MainActivity : ComponentActivity() {
         )
 
         val container = appContainer
+        // Home (or the setup's favorites) needs the apps right after the settings: loaded meanwhile, not after them.
+        container.appRepository.preload()
         val launchableApps = container.appRepository.home.map { home -> home.apps.map { it.app } }
         setContent {
             StoredAppearanceTheme(

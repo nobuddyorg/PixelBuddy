@@ -72,7 +72,7 @@ class WorldBenchmark {
                 pressHome()
             },
         ) {
-            startActivityAndWait(homeIntent())
+            startHomeCold()
         }
 
     /** Frames of home with the world, once it is up: a cold start's frames would outweigh forty steps'. */

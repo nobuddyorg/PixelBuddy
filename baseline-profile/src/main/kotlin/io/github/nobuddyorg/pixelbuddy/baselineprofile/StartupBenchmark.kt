@@ -10,7 +10,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Cold start of home with the baseline profile, as after installing a release. CI checks it against a budget. */
+/**
+ * Cold start of home with the baseline profile, as after installing a release from Google Play; CI checks it against a
+ * budget. And without any profile, as after installing an APK from GitHub Releases: Android compiles that one with
+ * the profile only in its background dexopt, often overnight, so until then home starts interpreted and JIT-compiled.
+ * The startup profile's DEX layout helps there too (R8 puts the startup classes first). CI reports that one only.
+ */
 @RunWith(AndroidJUnit4::class)
 class StartupBenchmark {
     @get:Rule
@@ -31,7 +36,25 @@ class StartupBenchmark {
                 pressHome()
             },
         ) {
-            startActivityAndWait(homeIntent())
+            startHomeCold()
+        }
+
+    /** Cold start of home with nothing compiled ahead of time, as a sideloaded update before background dexopt. */
+    @Test
+    fun coldStartupNoProfile() =
+        rule.measureRepeated(
+            packageName = PACKAGE,
+            metrics = listOf(StartupTimingMetric()),
+            compilationMode = CompilationMode.None(),
+            startupMode = StartupMode.COLD,
+            iterations = ITERATIONS,
+            setupBlock = {
+                pressHome()
+                startHome()
+                pressHome()
+            },
+        ) {
+            startHomeCold()
         }
 
     private companion object {
