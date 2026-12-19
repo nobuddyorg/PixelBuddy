@@ -274,6 +274,17 @@
     <string name="home_pet_find">Found: %1$s</string>
     <string name="home_pet_find_pick">pick up</string>
     <string name="home_pet_angry">Angry, you shook it</string>
+    <!-- What TalkBack says while the pet plays with a find from its shelf (#200). -->
+    <string name="home_pet_plays_shell">Plays with its shell</string>
+    <string name="home_pet_plays_leaf">Plays with its leaf</string>
+    <string name="home_pet_plays_star_piece">Plays with its star piece</string>
+    <string name="home_pet_plays_cartridge">Plays with its tiny cartridge</string>
+    <string name="home_pet_plays_pebble">Plays with its pebble</string>
+    <string name="home_pet_plays_feather">Plays with its feather</string>
+    <string name="home_pet_plays_acorn">Plays with its acorn</string>
+    <string name="home_pet_plays_key">Plays with its little key</string>
+    <string name="home_pet_plays_moon_stone">Plays with its moonstone</string>
+    <string name="home_pet_plays_snow_crystal">Plays with its snow crystal</string>
     <!-- Comic words the pet shouts when the phone is shaken: short, one shows at a time. -->
     <string-array name="home_pet_shouts">
         <item>GRRR!</item>

@@ -21,6 +21,12 @@ internal object PetMoods {
     val BEDTIME: LocalTime = LocalTime.of(22, 0)
     val WAKE_UP: LocalTime = LocalTime.of(7, 0)
 
+    /** From this time of the evening on it is dark enough for the moonstone to glow brighter in a play (#200). */
+    val DUSK: LocalTime = LocalTime.of(18, 0)
+
+    /** Whether it is dark by the clock at [time]: in the evening from [DUSK] and through the night until [WAKE_UP]. */
+    fun dark(time: LocalTime): Boolean = time >= DUSK || time < WAKE_UP
+
     fun of(
         time: LocalTime,
         battery: BatteryState?,

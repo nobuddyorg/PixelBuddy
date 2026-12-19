@@ -16,6 +16,23 @@ object FindSprites {
     /** The rows of [kind]'s picture, top first. */
     fun rows(kind: FindLook): List<String> = kind.rows
 
+    /**
+     * The rows of [kind]'s picture turned [quarters] quarter turns clockwise, top first: as the pet spins or turns it
+     * in a play ([PetPlays]).
+     */
+    fun rows(
+        kind: FindLook,
+        quarters: Int,
+    ): List<String> =
+        (0 until quarters.mod(4)).fold(kind.rows) { rows, _ ->
+            rows.indices.map { x ->
+                rows.indices
+                    .reversed()
+                    .map { y -> rows[y][x] }
+                    .joinToString("")
+            }
+        }
+
     /** The colour of [pixel] in [kind]; null for a clear one. */
     fun color(
         kind: FindLook,

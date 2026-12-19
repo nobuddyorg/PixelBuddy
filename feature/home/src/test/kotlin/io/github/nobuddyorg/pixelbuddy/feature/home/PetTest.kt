@@ -52,12 +52,16 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetKind
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSkin
+import io.github.nobuddyorg.pixelbuddy.core.data.world.Finds
 import io.github.nobuddyorg.pixelbuddy.core.data.world.WorldMood
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BatteryState
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.FindLook
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetAnimation
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetCare
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetFrame
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetLook
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetMood
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetPlays
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetSize
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetSprites
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
@@ -1232,6 +1236,195 @@ class PetTest {
     @Test
     fun `screenshot its teeth brushed, a gargle from the glass`() {
         captureCare("Brush teeth", 2_600, "HomePet_teeth_gargle.png")
+    }
+
+    // Now and then it plays with a find from its shelf (#200).
+
+    private var playShelf by mutableStateOf(listOf(FindLook.Shell))
+    private var playWaiting by mutableStateOf(false)
+
+    /** The pet on home in [mood], playing in every idle moment it may, in a row with room by its side. */
+    private fun showPlaying(mood: PetMood = PetMood.Happy) {
+        shownMood = mood
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            HomePet(
+                mood = shownMood,
+                colors = PetSkin.Ember.petColors(),
+                name = "Pixel",
+                still = !rememberMotionAllowed(),
+                shelf = playShelf,
+                findWaiting = playWaiting,
+                playChance = 1,
+                onFrame = { frames += it },
+            )
+        }
+        compose.mainClock.advanceTimeByFrame()
+    }
+
+    /** What TalkBack says it is doing, each time that changes over the next [millis]. */
+    private fun statesFor(millis: Long): List<String> {
+        val states = mutableListOf<String>()
+        repeat((millis / 100).toInt()) {
+            compose.mainClock.advanceTimeBy(100)
+            val state =
+                pet
+                    .fetchSemanticsNode()
+                    .config
+                    .getOrNull(SemanticsProperties.StateDescription)
+                    .orEmpty()
+            if (states.lastOrNull() != state) states += state
+        }
+        return states
+    }
+
+    private fun List<String>.plays() = filter { it.startsWith("Plays with") }
+
+    /** Changes what it has with [change], once a play still going has ended. */
+    private fun then(change: () -> Unit) {
+        Snapshot.withMutableSnapshot(change)
+        compose.mainClock.advanceTimeBy(PetPlays.MAX_MILLIS)
+    }
+
+    @Test
+    fun `now and then it plays with a find from its shelf, TalkBack says so, and it goes on as usual`() {
+        showPlaying()
+
+        val states = statesFor(30_000)
+
+        assertTrue("Plays with its shell" in states, "$states")
+        // Back to its mood after each play.
+        val play = states.indexOf("Plays with its shell")
+        assertEquals("Wide awake", states[play + 1], "$states")
+    }
+
+    @Test
+    fun `never the same find twice in a row`() {
+        playShelf = listOf(FindLook.Shell, FindLook.Leaf, FindLook.Key)
+        showPlaying()
+
+        val plays = statesFor(90_000).plays()
+
+        assertTrue(plays.size >= 4, "$plays")
+        assertTrue(plays.zipWithNext().none { (a, b) -> a == b }, "$plays")
+    }
+
+    @Test
+    fun `nothing to play with on an empty shelf, nor while a find waits to be picked up`() {
+        playShelf = emptyList()
+        showPlaying()
+        assertEquals(emptyList(), statesFor(30_000).plays())
+
+        then {
+            playShelf = listOf(FindLook.Shell)
+            playWaiting = true
+        }
+        assertEquals(emptyList(), statesFor(30_000).plays())
+
+        // Picked up, it plays again.
+        then { playWaiting = false }
+        assertTrue("Plays with its shell" in statesFor(30_000))
+    }
+
+    @Test
+    fun `asleep, tired, snacking or dizzy it doesn't play`() {
+        showPlaying(PetMood.Sleepy)
+        listOf(PetMood.Sleepy, PetMood.Tired, PetMood.Charging, PetMood.Dizzy).forEach { mood ->
+            then { shownMood = mood }
+            assertEquals(emptyList(), statesFor(30_000).plays(), "$mood")
+        }
+    }
+
+    @Test
+    fun `resting it plays calmly`() {
+        showPlaying(PetMood.Resting)
+        frames.clear()
+
+        val states = statesFor(30_000)
+
+        assertTrue("Plays with its shell" in states, "$states")
+        assertTrue(PetFrame.Hop !in frames, "$frames")
+    }
+
+    @Test
+    fun `with animations removed it doesn't play`() {
+        Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        showPlaying()
+
+        assertEquals(emptyList(), statesFor(30_000).plays())
+    }
+
+    @Test
+    fun `a care isn't a play, and none starts while it is cared for`() {
+        showPlaying()
+        care("Give a treat")
+
+        val millis = PetAnimation.care(PetCare.Feed, PetMood.Happy, motion = true).sumOf { it.millis }
+        assertEquals(emptyList(), statesFor(millis - 200).plays())
+        assertTrue(PetFrame.Munch in frames, "$frames")
+    }
+
+    private var findsOn by mutableStateOf(true)
+    private var finds by mutableStateOf(Finds(found = listOf("Shell")))
+
+    @Test
+    fun `it plays only while finds are on, and with what this version knows`() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            LivePixelPet(
+                PetSettings(enabled = true, name = "Pixel", finds = findsOn),
+                remember { mutableStateOf(LocalDateTime.of(2026, 11, 30, 12, 0).atZone(ZoneOffset.UTC)) },
+                world = null,
+                finds = finds,
+                playChance = 1,
+            )
+        }
+        compose.mainClock.advanceTimeByFrame()
+        assertTrue("Plays with its shell" in statesFor(30_000))
+
+        then { findsOn = false }
+        assertEquals(emptyList(), statesFor(30_000).plays())
+
+        // A find of a newer version stays on the shelf, but isn't played with; nor is anything while one waits.
+        then {
+            findsOn = true
+            finds = Finds(found = listOf("YoYo"))
+        }
+        assertEquals(emptyList(), statesFor(30_000).plays())
+        then { finds = Finds(found = listOf("Shell"), waiting = "Leaf") }
+        assertEquals(emptyList(), statesFor(30_000).plays())
+    }
+
+    @Test
+    fun `screenshot playing with its shell on home, at its ear`() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            Box(
+                contentAlignment = Alignment.BottomStart,
+                modifier = Modifier.background(PixelBuddyColors.Purple).size(240.dp, 140.dp).padding(16.dp),
+            ) {
+                HomePet(
+                    PetMood.Happy,
+                    PetSkin.Ember.petColors(),
+                    "Pixel",
+                    still = false,
+                    // Too short to walk in, so it stands where it is, with room for the shell by its side.
+                    lane = { PetLane.Span(0, (84 * compose.density.density).toInt()) },
+                    shelf = listOf(FindLook.Shell),
+                    playChance = 1,
+                )
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        // From the first frame of its play.
+        while (pet.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription) !=
+            "Plays with its shell"
+        ) {
+            compose.mainClock.advanceTimeByFrame()
+        }
+        compose.mainClock.advanceTimeBy(1_200)
+
+        compose.onRoot().captureRoboImage("HomePet_play_shell.png")
     }
 
     // Dizzy after a busy half hour (opt-in), better by itself as the sky clears.

@@ -32,6 +32,9 @@ data class PetColors(
     val light: Color = PixelBuddyColors.Text,
     val treat: Color = PixelBuddyColors.Dusk,
     val water: Color = PetWater,
+    /** The soil it buries an acorn in, and the heart that pops up in a play ([PetPlays]). */
+    val soil: Color = PetSoil,
+    val heart: Color = PixelBuddyColors.HpLow,
 ) {
     /** A skin's [body] and [shade] colours as ARGB, as the settings store them (#181). */
     constructor(body: Int, shade: Int) : this(Color(body), Color(shade))
@@ -39,6 +42,9 @@ data class PetColors(
 
 /** The water the pet is washed with: a light blue that shows on the night sky and on the orange one. */
 private val PetWater = Color(0xFF6EC6FF)
+
+/** A warm brown soil, outlined like the pet. */
+private val PetSoil = Color(0xFF9A6A42)
 
 /** The pet's size on home and in the settings' preview: its pixels are whole physical pixels, so it is at most this. */
 val PetSize: Dp = 48.dp
@@ -52,8 +58,8 @@ fun Density.petPixel(size: Dp = PetSize): Int = max(1, (size.toPx() / PetSprites
  * recomposes nothing. So is [mirrored]: then it faces left, turned about the middle of the critter, so it stays where
  * it stands and only its tail swaps sides. [props] are the things a care brings, a ball or a brush, drawn over it
  * where each is (at its mouth and on its head wherever those are on its kind, [PetSprites.propDrop]); they turn
- * around with it and may lie outside its picture, which takes no room for them. Only a picture: TalkBack learns what
- * it is from the caller.
+ * around with it and may lie outside its picture, which takes no room for them. So does the [find] it plays with
+ * ([PetPlays]), in its own colours, under the props. Only a picture: TalkBack learns what it is from the caller.
  */
 @Composable
 fun PixelPet(
@@ -64,6 +70,7 @@ fun PixelPet(
     mirrored: () -> Boolean = { false },
     props: () -> List<PetPropAt> = { emptyList() },
     look: PetLook = PetLook.Critter,
+    find: () -> PetFindAt? = { null },
 ) {
     val density = LocalDensity.current
     val cell = density.petPixel(size)
@@ -75,6 +82,7 @@ fun PixelPet(
                 // Each frame's pixels as runs of one colour along a row, worked out once it first shows.
                 val runs = HashMap<PetFrame, List<PetRun>>()
                 val propRuns = HashMap<PetProp, List<PetRun>>()
+                val findRuns = HashMap<Pair<FindLook, Int>, List<PetRun>>()
                 val pixel = cell.toFloat()
                 onDrawBehind {
                     val shown = frame()
@@ -82,6 +90,21 @@ fun PixelPet(
                     scale(flip, 1f, pivot = Offset(CRITTER_MIDDLE * pixel, 0f)) {
                         runs.getOrPut(shown) { petRuns(PetSprites.rows(look, shown), colors) }.forEach { run ->
                             drawRect(run.color, Offset(run.x * pixel, run.y * pixel), Size(run.length * pixel, pixel))
+                        }
+                        find()?.let { at ->
+                            // Sunk into the ground, the rows below it are hidden.
+                            val y = at.y + at.sunk + PetSprites.findDrop(look, shown, at)
+                            val shownRows = FindSprites.SIZE - at.sunk
+                            val turned = at.look to at.turn.mod(4)
+                            findRuns.getOrPut(turned) { findRuns(at.look, at.turn) }.forEach { run ->
+                                if (run.y < shownRows) {
+                                    drawRect(
+                                        run.color,
+                                        Offset((at.x + run.x) * pixel, (y + run.y) * pixel),
+                                        Size(run.length * pixel, pixel),
+                                    )
+                                }
+                            }
                         }
                         props().forEach { at ->
                             val y = at.y + PetSprites.propDrop(look, shown, at)
@@ -127,6 +150,24 @@ private fun petRuns(
         }
     }
 
+/** [look]'s picture turned [quarters] quarter turns, in its own colours. */
+private fun findRuns(
+    look: FindLook,
+    quarters: Int,
+): List<PetRun> =
+    buildList {
+        FindSprites.rows(look, quarters).forEachIndexed { y, row ->
+            var x = 0
+            while (x < row.length) {
+                val c = row[x]
+                var end = x + 1
+                while (end < row.length && row[end] == c) end++
+                FindSprites.color(look, c)?.let { add(PetRun(Color(it), x, y, end - x)) }
+                x = end
+            }
+        }
+    }
+
 private fun PetColors.of(pixel: Char): Color? =
     when (pixel) {
         'o' -> outline
@@ -136,5 +177,7 @@ private fun PetColors.of(pixel: Char): Color? =
         'w', 'z' -> light
         'm' -> treat
         'a' -> water
+        'd' -> soil
+        'h' -> heart
         else -> null
     }

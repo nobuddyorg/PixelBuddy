@@ -248,6 +248,17 @@
     <string name="home_pet_find">Gefunden: %1$s</string>
     <string name="home_pet_find_pick">aufheben</string>
     <string name="home_pet_angry">Wütend, du hast es geschüttelt</string>
+    <!-- What TalkBack says while the pet plays with a find from its shelf (#200). -->
+    <string name="home_pet_plays_shell">Spielt mit seiner Muschel</string>
+    <string name="home_pet_plays_leaf">Spielt mit seinem Blatt</string>
+    <string name="home_pet_plays_star_piece">Spielt mit seinem Sternsplitter</string>
+    <string name="home_pet_plays_cartridge">Spielt mit seiner Mini-Kassette</string>
+    <string name="home_pet_plays_pebble">Spielt mit seinem Kieselstein</string>
+    <string name="home_pet_plays_feather">Spielt mit seiner Feder</string>
+    <string name="home_pet_plays_acorn">Spielt mit seiner Eichel</string>
+    <string name="home_pet_plays_key">Spielt mit seinem kleinen Schlüssel</string>
+    <string name="home_pet_plays_moon_stone">Spielt mit seinem Mondstein</string>
+    <string name="home_pet_plays_snow_crystal">Spielt mit seinem Schneekristall</string>
     <string-array name="home_pet_shouts">
         <item>GRRR!</item>
         <item>HEY!</item>

@@ -64,13 +64,17 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetKind
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSide
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSkin
+import io.github.nobuddyorg.pixelbuddy.core.data.world.Finds
 import io.github.nobuddyorg.pixelbuddy.core.data.world.WorldMood
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.FindLook
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetAnimation
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetCare
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetColors
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetFindAt
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetFrame
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetLook
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetMood
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetPlays
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetPropAt
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetSize
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PetSprites
@@ -106,6 +110,10 @@ internal fun LivePixelPet(
      * [PetAnimation.MAX_DIZZINESS].
      */
     dizziness: Int = 0,
+    /** What it has found (#200), while it finds things ([PetSettings.findsIn]); null otherwise. */
+    finds: Finds? = null,
+    /** About one idle moment in this many is a play with a find from its shelf ([PetPlays]); tests play at once. */
+    playChance: Int = PetPlays.CHANCE,
 ) {
     val time by now
     val battery by rememberBatteryState()
@@ -125,6 +133,11 @@ internal fun LivePixelPet(
         paused = paused,
         shakes = shakes,
         dizziness = dizziness,
+        // Only with finds on: turned off, the shelf only hides, and so do its plays.
+        shelf = if (pet.finds) finds?.shelf.orEmpty().map { it.look } else emptyList(),
+        findWaiting = finds?.waitingKind != null,
+        dark = PetMoods.dark(time.toLocalTime()),
+        playChance = playChance,
     )
 }
 
@@ -185,6 +198,15 @@ internal fun HomePet(
     shakes: Int = 0,
     /** While it is dizzy ([PetMood.Dizzy]), how much: 1 a little to [PetAnimation.MAX_DIZZINESS]. */
     dizziness: Int = 1,
+    /**
+     * The finds on its shelf (#200): now and then, about one idle moment in [playChance], it takes one and plays with
+     * it ([PetPlays]), never the same twice in a row; not while a find waits to be picked up ([findWaiting]). [dark],
+     * the moonstone glows brighter. Read as each idle moment starts.
+     */
+    shelf: List<FindLook> = emptyList(),
+    findWaiting: Boolean = false,
+    dark: Boolean = false,
+    playChance: Int = PetPlays.CHANCE,
     onFrame: (PetFrame) -> Unit = {},
     onPause: () -> Unit = {},
 ) {
@@ -196,6 +218,14 @@ internal fun HomePet(
     var shift by remember { mutableIntStateOf(0) }
     // What a care brings, a ball or a brush, where each is by now; read while drawing only.
     var props by remember { mutableStateOf(emptyList<PetPropAt>()) }
+    // The find it plays with, where it is by now; read while drawing only. Which find it plays with, for TalkBack, and
+    // the last one, so the next is another: in memory only, nothing about plays is kept.
+    var find by remember { mutableStateOf<PetFindAt?>(null) }
+    var playing by remember { mutableStateOf<FindLook?>(null) }
+    val played = remember { mutableStateOf<FindLook?>(null) }
+    val shelfNow by rememberUpdatedState(shelf)
+    val waitingNow by rememberUpdatedState(findWaiting)
+    val darkNow by rememberUpdatedState(dark)
     var hello by remember { mutableStateOf(false) }
     var shout by remember { mutableStateOf(false) }
     var heart by remember { mutableStateOf(false) }
@@ -230,6 +260,8 @@ internal fun HomePet(
         mirrored = fromEnd
         shift = 0
         props = emptyList()
+        find = null
+        playing = null
         hello = false
         shout = false
         heart = false
@@ -286,7 +318,35 @@ internal fun HomePet(
                             }
 
                             else -> {
-                                PetAnimation.idle(mood, from, reach, dizziness = dizziness)
+                                // Now and then a find from its shelf instead (#200), where it may play.
+                                val shelfThen = shelfNow
+                                val toy =
+                                    if (PetPlays.allowed(mood, still, busy = false, waitingNow, shelfThen) &&
+                                        PetPlays.due(chance = playChance)
+                                    ) {
+                                        PetPlays.pick(shelfThen, played.value)
+                                    } else {
+                                        null
+                                    }
+                                val at = room.at(from, fromEnd) * pixel
+                                val play =
+                                    toy?.let {
+                                        PetPlays.play(
+                                            it,
+                                            mood,
+                                            from = from,
+                                            reach = room.pixels,
+                                            beyond = room.beyond(at, fromEnd) / pixel,
+                                            before = room.before(at, fromEnd) / pixel,
+                                            walks = room.walks,
+                                            dark = darkNow,
+                                        )
+                                    }
+                                if (play != null) {
+                                    played.value = toy
+                                    playing = toy
+                                }
+                                play ?: PetAnimation.idle(mood, from, reach, dizziness = dizziness)
                             }
                         }
                     var stomps = 0
@@ -304,6 +364,7 @@ internal fun HomePet(
                         mirrored = if (way != 0) (way < 0) != (rtl != fromEnd) else step.turned != fromEnd
                         shift = step.shift
                         props = step.props
+                        find = step.find
                         frame = step.frame
                         hello = step.hello
                         shout = step.shout
@@ -315,6 +376,8 @@ internal fun HomePet(
                     mirrored = fromEnd
                     shift = 0
                     props = emptyList()
+                    find = null
+                    playing = null
                     hello = false
                     shout = false
                     heart = false
@@ -338,6 +401,8 @@ internal fun HomePet(
                 mirrored = fromEnd
                 shift = 0
                 props = emptyList()
+                find = null
+                playing = null
                 hello = false
                 shout = false
                 heart = false
@@ -346,9 +411,11 @@ internal fun HomePet(
     }
     val description =
         if (name == null) stringResource(R.string.home_pet_unnamed) else stringResource(R.string.home_pet_named, name)
+    val toy = playing
     val moodText =
         when {
             shout -> stringResource(R.string.home_pet_angry)
+            toy != null -> stringResource(toy.description)
             mood == PetMood.Dizzy -> stringResource(dizzyDescription(dizziness))
             else -> stringResource(mood.description)
         }
@@ -406,6 +473,7 @@ internal fun HomePet(
             size = size,
             props = { props },
             look = look,
+            find = { find },
         )
         // Asleep a hello has no heart; a care always does.
         val moodHeart = mood != PetMood.Sleepy
@@ -545,6 +613,22 @@ private class PetRoom {
     /** Standing [x] pixels into where it may stand, the pet's middle is past the row's. */
     fun pastMiddle(x: Int): Boolean = offset + x + pet / 2 > middle
 }
+
+/** What TalkBack says the pet is doing while it plays with [this] find (#200). */
+private val FindLook.description: Int
+    get() =
+        when (this) {
+            FindLook.Shell -> R.string.home_pet_plays_shell
+            FindLook.Leaf -> R.string.home_pet_plays_leaf
+            FindLook.StarPiece -> R.string.home_pet_plays_star_piece
+            FindLook.Cartridge -> R.string.home_pet_plays_cartridge
+            FindLook.Pebble -> R.string.home_pet_plays_pebble
+            FindLook.Feather -> R.string.home_pet_plays_feather
+            FindLook.Acorn -> R.string.home_pet_plays_acorn
+            FindLook.Key -> R.string.home_pet_plays_key
+            FindLook.MoonStone -> R.string.home_pet_plays_moon_stone
+            FindLook.SnowCrystal -> R.string.home_pet_plays_snow_crystal
+        }
 
 /** What TalkBack says the pet is doing. */
 private val PetMood.description: Int
