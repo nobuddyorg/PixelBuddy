@@ -84,6 +84,27 @@ class SkyWallpaperTest {
         IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
 
     @Test
+    fun `after an update the same sky is set again once, as the worlds may be drawn differently`() {
+        val palace = dusk.copy(backdrop = BackdropScene(BackdropWorld.ArabianNights))
+        assertTrue(SkyWallpaper.syncIfChanged(app, palace, WallpaperTarget.Lock))
+        assertFalse(SkyWallpaper.syncIfChanged(app, palace, WallpaperTarget.Lock))
+
+        shadowOf(app.packageManager).getInternalMutablePackageInfo(app.packageName).longVersionCode = 1_023_000
+        assertTrue(SkyWallpaper.syncIfChanged(app, palace, WallpaperTarget.Lock))
+        assertFalse(SkyWallpaper.syncIfChanged(app, palace, WallpaperTarget.Lock))
+    }
+
+    @Test
+    fun `a key from a version that didn't remember its version is set again`() {
+        // As 1.22.0 wrote it: everything but the version.
+        val old = SkyWallpaper.key(app, dusk, WallpaperTarget.Lock).substringBeforeLast("|version")
+        File(app.noBackupFilesDir, "wallpaper-synced").writeText(old)
+
+        assertTrue(SkyWallpaper.syncIfChanged(app, dusk, WallpaperTarget.Lock))
+        assertFalse(SkyWallpaper.syncIfChanged(app, dusk, WallpaperTarget.Lock))
+    }
+
+    @Test
     fun `a wallpaper that couldn't be set is tried again`() {
         shadowOf(WallpaperManager.getInstance(app)).setIsSetWallpaperAllowed(false)
         assertFalse(SkyWallpaper.syncIfChanged(app, dusk, WallpaperTarget.Home))

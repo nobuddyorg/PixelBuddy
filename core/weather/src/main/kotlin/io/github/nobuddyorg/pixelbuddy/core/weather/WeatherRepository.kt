@@ -79,6 +79,9 @@ class WeatherRepository(
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val mutex = Mutex()
+
+    /** Whether the cached report was read in this process; read without the [mutex] by [lastReport]. */
+    @Volatile
     private var loaded = false
     private val current = MutableStateFlow<WeatherReport?>(null)
     private val previous = MutableStateFlow<WeatherReport?>(null)
@@ -108,12 +111,26 @@ class WeatherRepository(
      */
     val earlier: StateFlow<WeatherReport?> = previous.asStateFlow()
 
+    /**
+     * The last [report] without asking the network: the one on the disk if this process hasn't read it yet. For the
+     * wallpaper kept in sync while home is out of sight, whose sky follows the sun where the last report was for. Waits
+     * for no request: once the report was read, a refresh under way is left to finish by itself.
+     */
+    suspend fun lastReport(): WeatherReport? {
+        if (!loaded) mutex.withLock { loadCached() }
+        return current.value
+    }
+
+    /** Shows the cached report once per process; only under [mutex]. */
+    private suspend fun loadCached() {
+        if (loaded) return
+        show(withContext(io) { cache.read() })
+        loaded = true
+    }
+
     suspend fun refreshIfStale(force: Boolean = false): RefreshResult =
         mutex.withLock {
-            if (!loaded) {
-                show(withContext(io) { cache.read() })
-                loaded = true
-            }
+            loadCached()
             val weather = settings.first()
             if (!weather.enabled) {
                 // Off: the last report and where it was for go too (#159).

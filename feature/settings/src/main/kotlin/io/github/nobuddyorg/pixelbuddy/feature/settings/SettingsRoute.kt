@@ -351,6 +351,7 @@ fun SettingsRoute(
         }
     var fontLicense by remember { mutableStateOf<String?>(null) }
     val backup = rememberSettingsBackup(settings, customIcons, ioDispatcher)
+    val cartridgeFiles = rememberCartridgeFiles(settings, customIcons, backgrounds, ioDispatcher, onUpdate)
     val systemIs24Hour = remember(context) { DateFormat.is24HourFormat(context) }
 
     val useApproximate =
@@ -694,6 +695,7 @@ fun SettingsRoute(
             focusGroupName = groupEditing.focusName,
             openCartridge = openCartridge,
             focusCartridgeName = cartridgeEditing.focusName,
+            cartridgeFileMessage = cartridgeFiles.message,
             cartridgeNfc = tagWriting.ui,
             cartridgeWifi = cartridgeWifi.ui.takeIf { wifiSource != null },
             cartridgePlace = cartridgePlace?.ui?.copy(location = cartridgeWifi.ui),
@@ -739,6 +741,8 @@ fun SettingsRoute(
                         } else {
                             // A new cartridge's name takes the keyboard only once: not again back from its tag's page.
                             if (page == SettingsPage.CartridgeEditor) cartridgeEditing.leaveEditor()
+                            // What an export or import said belongs to the page it was done on (#335).
+                            cartridgeFiles.message = null
                             page = action.page
                             background.leave()
                             worldPreview = null
@@ -940,8 +944,21 @@ fun SettingsRoute(
                     }
 
                     is SettingsAction.OpenCartridge -> {
+                        cartridgeFiles.message = null
                         cartridgeEditing.open(action.id)
                         page = SettingsPage.CartridgeEditor
+                    }
+
+                    is SettingsAction.ExportCartridge -> {
+                        current.cartridges.cartridge(action.id)?.let(cartridgeFiles::export)
+                    }
+
+                    SettingsAction.ExportAllCartridges -> {
+                        cartridgeFiles.export(null)
+                    }
+
+                    SettingsAction.ImportCartridges -> {
+                        cartridgeFiles.import()
                     }
 
                     is SettingsAction.InsertCartridge -> {

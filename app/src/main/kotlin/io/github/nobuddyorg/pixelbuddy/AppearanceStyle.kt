@@ -220,14 +220,79 @@ private val DRY = setOf(SkyWeather.Clear, SkyWeather.PartlyCloudy)
 private val AFTER_RAIN = Duration.ofHours(1)
 
 /**
+ * Whether home's style depends on where the sun is: the sky follows it (#28), or something lies over the sky, the
+ * moving sky (#81) or only the day on it (#101), while the pixel [world] has them. Until the pixel world is read
+ * ([world] null) nothing lies over the sky.
+ */
+internal fun Appearance.followsSun(world: WorldSettings?): Boolean = skyFollowsSun || hasLayer(world)
+
+/** Something lies over the sky: the moving sky, or only the day on it (#101). */
+private fun Appearance.hasLayer(world: WorldSettings?): Boolean =
+    world?.let { it.enabled && (movingSky.mode != MovingSkyMode.Off || it.habits) } == true
+
+/** Where the sky follows the sun from at [time]: the [weather]'s place or its last [report]'s, else the [zone]'s. */
+internal fun skyPlace(
+    weather: WeatherSettings,
+    report: WeatherReport?,
+    zone: ZoneId,
+    time: Instant,
+): GeoPoint = SkyLocation.resolve(weatherPlace(weather, report), zone, time)
+
+/**
+ * Home's style at [time] in [zone] for the stored settings: the one function behind home's theme and the wallpaper
+ * kept in sync while home is out of sight ([WallpaperAlarm]), so the lock screen shows what home would at that moment.
+ * The sky follows the sun at [skyPlace] while chosen (#28), with four looks a day or eight; the moving sky (#81), or
+ * with only "Reacts to your day" the still day on the sky (#101), lies over it while the pixel [world] has them; the
+ * moving sky's weather comes from the [report] while the [weather] is on, and whether the rain just stopped from the
+ * [earlier] one. The world over the sky (#303) moves with the pixel world on, and with the world of the day it is
+ * [today]'s (#329): the date of [time] unless home's own date is given. A [picture] is home's own background; the
+ * wallpaper is always the sky. Until the pixel world is read ([world] null), there is no scene and the world holds
+ * still.
+ */
+internal fun Appearance.styleAt(
+    time: Instant,
+    zone: ZoneId,
+    world: WorldSettings?,
+    weather: WeatherSettings = WeatherSettings(),
+    report: WeatherReport? = null,
+    earlier: WeatherReport? = null,
+    picture: ImageBitmap? = null,
+    today: LocalDate? = null,
+): PixelBuddyStyle {
+    val worldOn = world?.enabled == true
+    // Only with the world of the day does the date count.
+    val day = if (backdropOfTheDay) today ?: time.atZone(zone).toLocalDate() else null
+    if (!followsSun(world)) return toStyle(picture = picture, worldOn = worldOn, today = day)
+    val place = skyPlace(weather, report, zone, time)
+    // The moving sky needs all eight phases, so its stars go once the sun is 4° up; a gradient of four steps still
+    // shows only four looks.
+    val phase = SkyPhase.at(time, place)
+    val scene =
+        world?.let {
+            skyScene(
+                this,
+                it,
+                phase,
+                place,
+                time,
+                zone,
+                report.takeIf { weather.enabled },
+                earlier.takeIf { weather.enabled },
+            )
+        }
+    val gradient = if (skySteps == SkySteps.Four) phase.main else phase
+    return toStyle(gradient.takeIf { skyFollowsSun }, scene, picture, worldOn, day)
+}
+
+/**
  * [PixelBuddyTheme] with the stored appearance, so every change applies at once. Until the settings are read only
- * the plain background shows, so the default look never flashes up. A sky that follows the sun (#28) and the moving
- * sky (#81) take their place from the weather (its [weatherReport] for an approximate location); the moving sky also
- * its weather, while that is on, and whether the rain just stopped, from the [earlierReport] before it. That one
- * lives as long as the app's process, so a recreated activity and the settings know it too. The pixel world (#101)
- * gates the moving sky, and with only "Reacts to your day" on gives the still scene of [skyScene]; until it is read
- * there is no scene, so a moving sky it switched off never shows for a moment. With none of them on, none of this
- * runs. With the world of the day (#329), the world over the sky is today's by the [clock], the next from midnight.
+ * the plain background shows, so the default look never flashes up. The style is [styleAt]'s for now: a sky that
+ * follows the sun (#28) and the moving sky (#81) take their place from the weather (its [weatherReport] for an
+ * approximate location), the moving sky also its weather and whether the rain just stopped, from the [earlierReport]
+ * before it. That one lives as long as the app's process, so a recreated activity and the settings know it too. The
+ * time is looked at again at each change of the sun's phase (and at least hourly) while home is visible; with none of
+ * these on, none of this runs. With the world of the day (#329), the world over the sky is today's by the [clock], the
+ * next from midnight.
  */
 @Composable
 internal fun StoredAppearanceTheme(
@@ -246,34 +311,24 @@ internal fun StoredAppearanceTheme(
         return
     }
     val picture = rememberBackground(current.background, backgrounds)
-    // Something lies over the sky: the moving sky, or only the day on it (#101).
-    val layer = world?.let { it.enabled && (current.movingSky.mode != MovingSkyMode.Off || it.habits) } == true
-    // Until the pixel world is read, the world over the sky (#303) holds still.
-    val worldOn = world?.enabled == true
     // Only with the world of the day does anything wait for midnight.
     val today = if (current.backdropOfTheDay) rememberToday(clock) else null
+    val zone = ZoneId.systemDefault()
     val style =
-        if (current.skyFollowsSun || layer) {
+        if (current.followsSun(world)) {
             val weather by settings.weather.collectAsStateWithLifecycle(initialValue = WeatherSettings())
             val report by weatherReport.collectAsStateWithLifecycle()
             val before by earlierReport.collectAsStateWithLifecycle()
-            val zone = ZoneId.systemDefault()
             val near = weatherPlace(weather, report)
             val place = remember(near, zone) { SkyLocation.resolve(near, zone, Instant.now()) }
-            // The moving sky needs all eight phases, so its stars go once the sun is 4° up; a gradient of four steps
-            // still shows only four looks.
-            val fourSteps = current.skySteps == SkySteps.Four
-            val now = rememberSkyNow(place, fourSteps = !layer && (!current.skyFollowsSun || fourSteps))
-            val forecast = report.takeIf { weather.enabled }
-            val earlier = before.takeIf { weather.enabled }
-            val scene =
-                remember(current.movingSky, world, now, place, zone, forecast, earlier) {
-                    world?.let { skyScene(current, it, now.phase, place, now.time, zone, forecast, earlier) }
-                }
-            val gradient = if (fourSteps) now.phase.main else now.phase
-            current.toStyle(gradient.takeIf { current.skyFollowsSun }, scene, picture, worldOn, today)
+            // With only the gradient's four looks, the time is looked at again only when one of them changes.
+            val fourSteps = !current.hasLayer(world) && (!current.skyFollowsSun || current.skySteps == SkySteps.Four)
+            val now = rememberSkyNow(place, fourSteps)
+            remember(current, world, weather, report, before, now, zone, picture, today) {
+                current.styleAt(now, zone, world, weather, report, before, picture, today)
+            }
         } else {
-            current.toStyle(picture = picture, worldOn = worldOn, today = today)
+            current.styleAt(Instant.now(), zone, world, picture = picture, today = today)
         }
     PixelBuddyTheme(style) { content(current) }
 }
@@ -309,31 +364,23 @@ internal fun weatherPlace(
         else -> weather.place?.let { GeoPoint(it.latitude, it.longitude) }
     }
 
-/** The sky's [phase] and the [time] it was checked. */
-private data class SkyNow(
-    val phase: SkyPhase,
-    val time: Instant,
-)
-
 /**
- * The sky's phase now, updated at each phase change (a few times a day) and at least once an hour while the screen is
- * visible, so the moon and an old weather report are caught up too: no background work, no animation.
+ * The time to draw the sky for at [place], looked at again at each change of the sun's phase (a few times a day; with
+ * [fourSteps] only the four main looks) and at least once an hour while the screen is visible, so the moon and an old
+ * weather report are caught up too: no background work, no animation.
  */
 @Composable
 private fun rememberSkyNow(
     place: GeoPoint,
     fourSteps: Boolean,
-): SkyNow {
-    var now by remember(place, fourSteps) {
-        val time = Instant.now()
-        mutableStateOf(SkyNow(SkyPhase.at(time, place, fourSteps), time))
-    }
+): Instant {
+    var now by remember(place, fourSteps) { mutableStateOf(Instant.now()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(place, fourSteps, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 val time = Instant.now()
-                now = SkyNow(SkyPhase.at(time, place, fourSteps), time)
+                now = time
                 // At most an hour, so a changed clock or time zone is caught too.
                 val next = SkyPhase.nextChange(time, place, fourSteps) ?: time.plus(MAX_WAIT)
                 delay(Duration.between(time, next).coerceIn(MIN_WAIT, MAX_WAIT).toMillis())

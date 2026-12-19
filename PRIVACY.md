@@ -28,8 +28,8 @@ PixelBuddy is a launcher. It shows your apps and starts them; it does not collec
 - **Your own background picture** (Settings → Sky & wallpaper) comes from the same photo picker, without a
   permission. A copy of at most 2400 pixels on its longer side is kept in the app's private storage, and only the one
   in use: choosing another or going back to the sky deletes it. It stays on this phone: not in Android's backup, not
-  in exported settings or cartridges, never sent anywhere. Its other choices (darker, retro) are settings like the
-  others.
+  in exported settings, never sent anywhere. Only a cartridge you export on its own (see Cartridges) takes the picture
+  it uses along, as part of its look. Its other choices (darker, retro) are settings like the others.
 - **The phone's wallpaper** as home's background (Settings → Sky & wallpaper, off until chosen) is shown by Android
   behind home's window. PixelBuddy doesn't read, copy or store it; while it is on, the sky is never set as the home
   screen's wallpaper.
@@ -293,6 +293,12 @@ other settings, so they are in Android's backup and in exported settings like th
 networks and the places you add to them. A cartridge can also go in by itself: when you hold the phone to one of its
 NFC tags, when the phone joins one of its Wi-Fi networks, or when it arrives at its place. None of these happens until
 you set it up for a cartridge. A Wi-Fi and a place both need precise location, asked once for both.
+
+**Cartridge files.** A cartridge's page, or the cartridges page for all of them, exports cartridges as a file of their
+own, saved only where you choose with the system file picker. The file holds what they change, with the pictures they
+use (their own app icons and background picture), but never their NFC tags' number, Wi-Fi names or places, nor a
+weather place saved where the phone was. Importing one adds its cartridges next to yours without their triggers, so you
+set those up again on the new phone.
 
 **NFC tags.** A cartridge can be written to an NFC tag, such as a sticker on the desk, so holding the phone to it puts
 the cartridge in.

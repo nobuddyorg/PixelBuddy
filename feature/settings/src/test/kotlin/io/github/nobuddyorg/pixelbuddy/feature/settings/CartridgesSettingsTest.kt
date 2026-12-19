@@ -298,7 +298,7 @@ class CartridgesSettingsTest {
         Espresso.pressBack()
         compose.onNodeWithText("Delete Work?").assertDoesNotExist()
         // Still on the editor.
-        compose.onNodeWithText("It's in the slot.").assertIsDisplayed()
+        compose.onNodeWithText("It's in the slot.").performScrollTo().assertIsDisplayed()
         assertEquals(2, cartridges.list.size)
 
         delete()

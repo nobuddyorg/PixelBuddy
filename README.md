@@ -77,7 +77,7 @@ as they are. It only replaces the look of the home screen and the app list, and 
   CRT scanlines, clock, text and icon sizes. A retro world can lie over the sky, inspired by the levels of classic
   games: a pirate island with a ship at anchor, a crooked cartoon land where a tentacle peeks out, rainy noir
   rooftops under a neon sign, a haunted mansion on a hill, an old forest with a mossy stone arch, a mine at the
-  foot of the mountains with a forge and a rolling cart, a castle ruin over a lava lake, a sunken city under the sea, a desert of dunes and pyramids, a synthwave highway into a striped sunset, deep space with a ringed planet, a walled city of the old tales with a domed palace and lanterns or a mushroom land of round hills and giant toadstools; it is lit by the sky and moves as the moving sky does. Lively, most worlds keep a rare surprise or two, a few times an hour at most: a three-headed monkey, a genie, a toilet that pops in with a flash, a flying car between the towers, a meteor behind the mansion, a dwarf out of the tunnel, a princess waving from her tower, a diver in a brass helmet, a mummy peeking out of a pyramid, a sports car leaving a line of light, an astronaut tumbling round the planet, and more; a gesture can call one up at once. The worlds are picked from cards that each show the world's landmark; a tap shows the world full size over the sky, by day, at dusk or at night, moving as set, with a few app names over it and a button for its surprise, before you choose it. With *World of the day* home shows another world each day, switching at midnight and going through all the worlds you checked before one comes again, from nothing but the phone's date. The sky can also become your wallpaper (home and lock screen). *Background strength* pushes the whole background further back, down to faint, while the names, the clock and the pet stay as they are; the wallpaper follows. Less retro
+  foot of the mountains with a forge and a rolling cart, a castle ruin over a lava lake, a sunken city under the sea, a desert of dunes and pyramids, a synthwave highway into a striped sunset, deep space with a ringed planet, a walled city of the old tales with a domed palace and lanterns or a mushroom land of round hills and giant toadstools; it is lit by the sky and moves as the moving sky does. Lively, most worlds keep a rare surprise or two, a few times an hour at most: a three-headed monkey, a genie, a toilet that pops in with a flash, a flying car between the towers, a meteor behind the mansion, a dwarf out of the tunnel, a princess waving from her tower, a diver in a brass helmet, a mummy peeking out of a pyramid, a sports car leaving a line of light, an astronaut tumbling round the planet, and more; a gesture can call one up at once. The worlds are picked from cards that each show the world's landmark; a tap shows the world full size over the sky, by day, at dusk or at night, moving as set, with a few app names over it and a button for its surprise, before you choose it. With *World of the day* home shows another world each day, switching at midnight and going through all the worlds you checked before one comes again, from nothing but the phone's date. The sky can also become your wallpaper (home and lock screen); kept in sync, it follows the sun and the world of the day also while the phone is locked. *Background strength* pushes the whole background further back, down to faint, while the names, the clock and the pet stay as they are; the wallpaper follows. Less retro
   if you like: one tap on "How retro?" (Retro, Mixed or Clean) sets it all, or choose each: the phone's font instead
   of the pixel font, a pixel, slim or analog clock, a smooth battery and weather instead of pixel art, and a picture
   of your own instead of the sky, as it is or made retro in big pixels and few colors, or the phone's own wallpaper
@@ -108,7 +108,9 @@ as they are. It only replaces the look of the home screen and the app list, and 
   at once; eject it and your usual setup comes back. What you change while one is in stays in it. Or write it to an NFC
   sticker for the desk or the nightstand: hold the phone to it and the cartridge goes in. A cartridge can also go in by
   itself when the phone joins its Wi-Fi or arrives at its place, checked only while home is on screen; one you pick by
-  hand or with its tag stays until the next change. None until you make one.
+  hand or with its tag stays until the next change. None until you make one. Export one cartridge, or all, as a small
+  file to keep or take to another phone, with its pictures; importing one adds its cartridges next to yours and never
+  replaces one ("Work (2)" if the name is taken). Its NFC tags, Wi-Fi and places stay on the phone they were set up on.
 - **Extras (all off until you turn them on):** notification dots on the app icons, with the newest in the app's menu,
   music controls, your next calendar event, one widget, double tap to lock the screen, swipe sideways to open an app
   you choose, a short wait to breathe before chosen apps open, daily time limits for apps you choose, a focus mode
@@ -260,7 +262,8 @@ the map search and contacts open whatever app takes them, so they aren't held.
 </details>
 
 The first-start setup can be run again from Settings → About. **Settings → Back up & move** exports everything to one
-file, handy for a new phone. With the Google Drive app installed, *Export to Google Drive* and *Import from Google
+file, handy for a new phone. Single cartridges have their own export and import (Settings → Cartridges), which adds
+them instead of replacing your settings. With the Google Drive app installed, *Export to Google Drive* and *Import from Google
 Drive* save it there through the normal file picker (the first time, pick Drive in the picker's ☰ menu).
 
 **Moving between the GitHub and the Google Play version:** they are signed differently, so one can't update the
@@ -318,8 +321,8 @@ the favorites to move it or remove it from the favorites (+ in its app's menu br
 to remove it from home. It stays on this phone: exported settings and cartridges carry it, but another phone gets them
 without it, as Android lets only the phone it was added on open it.
 
-**Will it drain my battery?** No. It runs nothing in the background; weather is only refreshed when the home screen
-opens. The optional moving sky only moves while you look at home, a few steps a second, and stands still in battery
+**Will it drain my battery?** No. It runs nothing in the background but one short alarm when a wallpaper kept in sync
+with the sky changes (at midnight, or with the sun); weather is only refreshed when the home screen opens. The optional moving sky only moves while you look at home, a few steps a second, and stands still in battery
 saver. The pixel pet does a little something every few seconds while you look at home (a few frames, then a rest of 2 to
 5 seconds in which nothing is drawn), never behind an app, and holds still in battery saver. The sky that reacts to your
 day reads the usage access only while home is visible, every few minutes, and stores nothing. A cartridge's NFC tag

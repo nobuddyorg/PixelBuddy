@@ -15,7 +15,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkyMode
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.SetupStep
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SkySteps
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.WallpaperSync
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WorldSettings
@@ -43,6 +45,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.time.Clock
 import java.time.Duration
@@ -248,6 +251,44 @@ class StoredAppearanceThemeTest {
         // Robolectric delivers the broadcast once the main looper is idled.
         compose.waitForIdle()
         compose.waitUntil(timeoutMillis = 5_000) { style?.backdrop?.world == daily.backdropOn(day.plusDays(1)).world }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the wallpaper set while home is out of sight has home's style at the same moment`() {
+        // Much that depends on the time and the weather: the sun's phase, the moving sky with its rain, today's world.
+        val appearance =
+            Appearance(
+                skyFollowsSun = true,
+                skySteps = SkySteps.Four,
+                darkNights = true,
+                scanlines = true,
+                dithering = false,
+                backgroundStrength = 60,
+                backdropOfTheDay = true,
+                movingSky = MovingSkySettings(MovingSkyMode.Lively),
+                wallpaperSync = WallpaperSync.Lock,
+            )
+        val settings = Settings(appearance = appearance, weather = weatherOn(true), setup = SetupStep.Done)
+        // The weather as the app has it after a restart: only its last report, on the disk.
+        val weather =
+            WeatherRepository(
+                settings = flowOf(weatherOn(true)),
+                client = OpenMeteoClient(HttpGet { error("offline") }),
+                cache = WeatherCache(File(folder.root, "weather.json")).also { it.write(rain) },
+                location = { null },
+            )
+        val repository = showStored(settings, weather.report, weather.earlier)
+        val app = ApplicationProvider.getApplicationContext<Context>()
+
+        fun background() = runBlocking { WallpaperAlarm.update(app, repository, weather).style }
+        val before = background()
+        compose.waitUntil { style?.movingSky?.weather == SkyWeather.Rain }
+        val after = background()
+
+        // Either side of a change of the sun's phase or the date the test may run across.
+        assertTrue(style in setOf(before, after), "$style")
+        assertNotNull(before?.backdrop)
     }
 
     /** A clock that stands still at [instant] until a test moves it. */

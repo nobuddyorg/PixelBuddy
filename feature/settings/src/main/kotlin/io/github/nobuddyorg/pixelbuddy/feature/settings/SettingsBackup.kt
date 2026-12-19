@@ -174,7 +174,7 @@ private val SettingsArchive.Problem.message: Int
         }
 
 /** Starts a document picker; phones without one get nothing instead of a crash. */
-private fun <I> ActivityResultLauncher<I>.launchSafely(input: I) {
+internal fun <I> ActivityResultLauncher<I>.launchSafely(input: I) {
     try {
         launch(input)
     } catch (_: ActivityNotFoundException) {
