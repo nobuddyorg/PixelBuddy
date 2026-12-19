@@ -90,7 +90,8 @@ as they are. It only replaces the look of the home screen and the app list, and 
   snacks while the phone charges, gets tired on a low battery, says hello when you tap it and, if you long-press it, gets a treat, a
   pet or a game of ball; if you like, it gets a little dizzy and wobbly after a busy half hour on the phone and better by itself
   once you put it down; where it stands and how big it is are up to you; if you like, after a calm
-  night it has now and then found something small for its shelf. If you like, the sky also
+  night it has now and then found something small for its shelf, and now and then it takes one from there and plays
+  with it for a few seconds. If you like, the sky also
   reacts to your day: clouds gather while you use your phone and clear when you put it down, the stars come out after a
   calm evening, and a storm cloud hints that a time limit is near; the pet naps when it's calm. The sky is the feedback:
   numbers only if you choose *Details on tap*, then a tap on empty sky shows your day, and *Week in skies* shows the

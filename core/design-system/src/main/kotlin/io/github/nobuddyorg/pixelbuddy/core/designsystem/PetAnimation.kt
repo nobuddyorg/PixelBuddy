@@ -13,7 +13,8 @@ import kotlin.random.Random
  * turned over in its sleep. [shift] leans it that many of its own pixels towards the row's end (the start if
  * negative) for this step only, without leaving its spot: the dizzy pet wobbling. Standing, [face] turns it to look
  * towards the row's end (1) or its start (-1), the way a step that [move]s does; 0 leaves it as it stands. [props] are
- * the things drawn with it in this step, a ball or a brush, each where it is by now.
+ * the things drawn with it in this step, a ball or a brush, each where it is by now; [find] the find it plays with
+ * ([PetPlays]), if any.
  */
 data class PetStep(
     val frame: PetFrame,
@@ -26,6 +27,7 @@ data class PetStep(
     val shift: Int = 0,
     val face: Int = 0,
     val props: List<PetPropAt> = emptyList(),
+    val find: PetFindAt? = null,
 )
 
 /**

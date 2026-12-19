@@ -183,6 +183,46 @@ enum class PetProp {
 
     /** A glass of water. */
     Glass,
+
+    /** A little "~" floating up from the shell it listens to (#200, [PetPlays]). */
+    Wave,
+
+    /** A puff of air: dust blown out of the cartridge, or its breath on the snow crystal. */
+    Puff,
+
+    /** The burst of a sneeze, in front of its mouth. */
+    Sneeze,
+
+    /** A little pixel note, the cartridge's "beep". */
+    Note,
+
+    /** Happy pixels popping around it; then the same, the other way round. */
+    Pixels,
+    PixelsOther,
+
+    /** A mound of soil over the buried acorn; a lower one as it is dug up; clods flying as it digs. */
+    Mound,
+    MoundLow,
+    Clods,
+
+    /** A small padlock, shut, and the same clicked open. */
+    Lock,
+    LockOpen,
+
+    /** A little heart popping up. */
+    Heart,
+
+    /** The moonstone's soft glow around it, and its brighter one at night. */
+    Glow,
+    GlowBright,
+
+    /** A snowflake falling, and the same twinkling. */
+    Flake,
+    FlakeOther,
+
+    /** The snow crystal melting in its paws, and nearly melted. */
+    Melting,
+    Melted,
 }
 
 /**
@@ -960,10 +1000,10 @@ object PetSprites {
     private val FRAMES: Map<PetLook, Map<PetFrame, List<String>>> = BODIES.mapValues { (_, body) -> frames(body) }
 
     /**
-     * The characters a prop is drawn with: the picture's, `m` for a treat's meat, the ball's band and the shampoo, and
-     * `a` for water.
+     * The characters a prop is drawn with: the picture's, `m` for a treat's meat, the ball's band and the shampoo, `a`
+     * for water, `d` for soil and `h` for a heart.
      */
-    const val PROP_PIXELS: String = PIXELS + "ma"
+    const val PROP_PIXELS: String = PIXELS + "madh"
 
     /**
      * The props, in [PROP_PIXELS]. The ball, the drumstick and the bone have the pet's dark outline, so they show on
@@ -1036,6 +1076,83 @@ object PetSprites {
             PetProp.Toothbrush to listOf(".......ooo.", "ooooooozzzo", "ommmmmmooo.", "ooooooo...."),
             PetProp.Froth to listOf(".oo.", "ozzo", ".oo."),
             PetProp.Glass to listOf("ooooo", "oaaao", "oaaao", "oaaao", "ooooo"),
+            PetProp.Wave to listOf(".zz..", "z..zz"),
+            PetProp.Puff to listOf(".zz.z", "z..z.", ".zz.z"),
+            PetProp.Sneeze to listOf("z.z.z", ".zzz.", "zz.zz", ".zzz.", "z.z.z"),
+            PetProp.Note to listOf("..zz.", "..z.z", "..z..", "zzz..", "zzz.."),
+            PetProp.Pixels to listOf("z......h", "...a....", ".h....z.", "....m..."),
+            PetProp.PixelsOther to listOf("...h....", "a.....z.", "....z...", ".m....a."),
+            PetProp.Mound to listOf("..oooo..", ".oddddo.", "oddddddo", "oooooooo"),
+            PetProp.MoundLow to listOf("........", "..oooo..", ".oddddo.", "oooooooo"),
+            PetProp.Clods to listOf(".o....o.", "odo..odo", ".o....o."),
+            PetProp.Lock to
+                listOf(
+                    ".......",
+                    ".......",
+                    "..ooo..",
+                    ".ozzzo.",
+                    ".ozozo.",
+                    "ooooooo",
+                    "ozzzzzo",
+                    "ozzozzo",
+                    "ozzozzo",
+                    "ozzzzzo",
+                    "ooooooo",
+                ),
+            PetProp.LockOpen to
+                listOf(
+                    "..ooo..",
+                    ".ozzzo.",
+                    ".ozozo.",
+                    ".ozo.o.",
+                    ".ozo...",
+                    "ooooooo",
+                    "ozzzzzo",
+                    "ozzozzo",
+                    "ozzozzo",
+                    "ozzzzzo",
+                    "ooooooo",
+                ),
+            PetProp.Heart to listOf(".oo.oo.", "ohhohho", "ohhhhho", ".ohhho.", "..oho..", "...o..."),
+            PetProp.Glow to
+                listOf(
+                    "..............",
+                    "......a.......",
+                    "..a........a..",
+                    "..............",
+                    "..............",
+                    "..............",
+                    ".a..........a.",
+                    "..............",
+                    "..............",
+                    "..............",
+                    "..............",
+                    "..a........a..",
+                    ".......a......",
+                    "..............",
+                ),
+            PetProp.GlowBright to
+                listOf(
+                    "......z.......",
+                    ".....zaz......",
+                    ".za...z....az.",
+                    ".a..........a.",
+                    "..............",
+                    "z............z",
+                    "za..........az",
+                    "z............z",
+                    "..............",
+                    "..............",
+                    ".a..........a.",
+                    ".za...z....az.",
+                    "......zaz.....",
+                    ".......z......",
+                ),
+            PetProp.Flake to listOf("z.z", ".z.", "z.z"),
+            PetProp.FlakeOther to listOf(".z.", "zzz", ".z."),
+            PetProp.Melting to
+                listOf("...oo...", "..ozzo..", ".ozzzzo.", "ozzaazzo", ".ozaazo.", "..oaao..", "...oo..."),
+            PetProp.Melted to listOf(".oo.", "ozzo", "oaao", "oaao", ".oo."),
         )
 
     /** Drops of water flying, each a little cross with its outline, at [at] in a picture [SPLASH_WIDTH] wide. */
@@ -1083,6 +1200,30 @@ object PetSprites {
         }
     }
 
+    /**
+     * How many rows lower than its play places it [at] is drawn with [look] in [frame] ([PetPlays]): what it holds to
+     * its face, at its mouth or its ear, comes there also where its face is lower; what it balances on its head lies
+     * on it, also where that is lower.
+     */
+    fun findDrop(
+        look: PetLook,
+        frame: PetFrame,
+        at: PetFindAt,
+    ): Int {
+        val body = BODIES.getValue(look)
+        val bob =
+            when (frame) {
+                PetFrame.Walk -> body.gait.walk
+                PetFrame.WalkStep -> body.gait.step
+                else -> 0
+            }
+        return when (at.hold) {
+            FindHold.Face -> body.face + bob
+            FindHold.Head -> body.head
+            FindHold.Free -> 0
+        }
+    }
+
     /** What a care brings to its mouth. */
     private val AT_MOUTH =
         setOf(
@@ -1092,6 +1233,7 @@ object PetSprites {
             PetProp.Toothbrush,
             PetProp.Froth,
             PetProp.Glass,
+            PetProp.Sneeze,
         )
 
     /** The foam over its ears. */
