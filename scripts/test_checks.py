@@ -34,9 +34,11 @@ class Results:
         self.reference = root / "reference.txt"
 
 
-def startup(median, name="coldStartup"):
-    return {"name": name, "metrics": {"timeToInitialDisplayMs": {"median": median, "minimum": median - 20,
-                                                                    "maximum": median + 40}}}
+def startup(median, name="coldStartup", full=None):
+    metrics = {"timeToInitialDisplayMs": {"median": median, "minimum": median - 20, "maximum": median + 40}}
+    if full is not None:
+        metrics["timeToFullDisplayMs"] = {"median": full, "minimum": full - 20, "maximum": full + 40}
+    return {"name": name, "metrics": metrics}
 
 
 def frames(name, cpu_p90, overrun_p90=-4.0):
@@ -89,6 +91,23 @@ class StartupTest(CheckTest):
         ok, lines = check_startup.check(r.results, r.reference, 0.53)
         self.assertFalse(ok)
         self.assertTrue(lines[-1].startswith("::error::PixelBuddy with a world starts 1.00×"))
+
+    def test_the_start_without_a_profile_is_only_reported(self):
+        r = self.results([startup(336), startup(900, "coldStartupNoProfile")])
+        ok, lines = check_startup.check(r.results, r.reference, 0.53)
+        self.assertTrue(ok)
+        self.assertIn("PixelBuddy cold startup without a profile: median 900 ms, ratio 1.12 (reported only)", lines)
+        self.assertIn("ratio 0.42 of a 0.53 budget", lines[-1])
+
+    def test_the_time_to_full_display_is_only_reported(self):
+        r = self.results([startup(336, full=700), startup(900, "coldStartupNoProfile", full=1500)])
+        ok, lines = check_startup.check(r.results, r.reference, 0.53)
+        self.assertTrue(ok)
+        self.assertIn(
+            "PixelBuddy home with its apps (full display): median 700 ms, without a profile 1500 ms (reported only)",
+            lines,
+        )
+        self.assertIn("ratio 0.42 of a 0.53 budget", lines[-1])
 
 
 class FramesTest(CheckTest):

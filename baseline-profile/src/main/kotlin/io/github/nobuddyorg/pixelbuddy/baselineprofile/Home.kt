@@ -43,6 +43,16 @@ internal fun MacrobenchmarkScope.startHome(manyApps: Boolean = false) {
     skipSetup()
 }
 
+/**
+ * Starts home cold, for a startup benchmark, and waits until it shows its apps: home's bottom bar comes with them. Home
+ * reports itself fully drawn then, and the trace must hold that frame for the time to full display; the start would
+ * otherwise be over at its first frame, which is only the theme's background.
+ */
+internal fun MacrobenchmarkScope.startHomeCold() {
+    startActivityAndWait(homeIntent())
+    device.wait(Until.hasObject(By.textContains("SEARCH")), TIMEOUT_MS)
+}
+
 /** The first-start setup shows on a fresh install; skipping it is stored, so it shows only once. */
 internal fun MacrobenchmarkScope.skipSetup() {
     device.wait(Until.findObject(By.textContains("Skip setup")), 2_000L)?.click()
