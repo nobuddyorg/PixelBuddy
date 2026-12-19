@@ -263,6 +263,23 @@
     <string name="cartridges_on_home">Slot auf dem Startbildschirm</string>
     <string name="cartridges_on_home_summary">Die Kassette unter dem Datum: tippen zum Wechseln, lange drücken für diese Seite</string>
     <string name="cartridges_backup">Kassetten gehören zu deinen Einstellungen: „Sichern &amp; umziehen“ nimmt sie mit.</string>
+    <string name="cartridges_files">Dateien</string>
+    <string name="cartridges_files_text">Bewahre Kassetten als Datei auf oder nimm sie mit ihren Bildern auf ein anderes Telefon mit. Ihre NFC-Tags, WLANs und Orte bleiben auf diesem Telefon. Ein Import fügt die Kassetten aus einer Datei zu deinen hinzu und ersetzt nie eine.</string>
+    <string name="cartridges_export_all">Alle Kassetten exportieren</string>
+    <string name="cartridges_import">Kassetten importieren</string>
+    <plurals name="cartridges_exported">
+        <item quantity="one">Kassette exportiert</item>
+        <item quantity="other">%d Kassetten exportiert</item>
+    </plurals>
+    <plurals name="cartridges_imported">
+        <item quantity="one">%d Kassette hinzugefügt. Richte ihren NFC-Tag, ihr WLAN und ihren Ort neu ein: Sie sind auf dem Telefon geblieben, von dem sie kommt.</item>
+        <item quantity="other">%d Kassetten hinzugefügt. Richte ihre NFC-Tags, WLANs und Orte neu ein: Sie sind auf dem Telefon geblieben, von dem sie kommen.</item>
+    </plurals>
+    <string name="cartridges_import_full">Nicht alle Kassetten aus der Datei passen: PixelBuddy hebt %1$d auf. Lösche zuerst welche.</string>
+    <string name="cartridges_problem_not_cartridges">Das ist keine PixelBuddy-Kassettendatei.</string>
+    <string name="cartridges_problem_settings">Das ist eine Einstellungsdatei: Importiere sie unter „Sichern &amp; umziehen“.</string>
+    <string name="cartridges_problem_too_large">Die Datei ist zu groß für PixelBuddy-Kassetten.</string>
+    <string name="cartridges_problem_unreadable">Die Kassetten in der Datei können nicht gelesen werden.</string>
     <string name="cartridge_title">Kassette</string>
     <string name="cartridge_name">Name</string>
     <string name="cartridge_name_hint">Name der Kassette</string>
@@ -293,6 +310,7 @@
     <string name="cartridge_short_rest">Alles andere</string>
     <string name="cartridge_parts_none">Ändert noch nichts</string>
     <string name="cartridge_focus_waits">Der Fokusmodus läuft bis %1$s: Die Fokus-Einstellungen dieser Kassette kommen, sobald er endet.</string>
+    <string name="cartridge_export">Kassette exportieren</string>
     <string name="cartridge_delete">Kassette löschen</string>
     <string name="cartridge_delete_title">%1$s löschen?</string>
     <string name="cartridge_delete_text">Die Kassette und was sie gespeichert hat, sind weg. Steckt sie gerade, kommt zuerst deine gewohnte Einrichtung zurück.</string>
@@ -813,7 +831,7 @@
     <string name="wallpaper_not_allowed">Dieses Telefon erlaubt keine Änderung des Hintergrundbilds</string>
     <string name="wallpaper_sync">Automatisch abgleichen</string>
     <string name="wallpaper_sync_off">Aus</string>
-    <string name="wallpaper_sync_summary">Setzt den Himmel bei jeder Änderung neu als Hintergrundbild, auch einen Himmel, der dem Sonnenstand folgt (beim Zurückkehren zum Startbildschirm).</string>
+    <string name="wallpaper_sync_summary">Setzt den Himmel bei jeder Änderung neu als Hintergrundbild, auch einen Himmel, der dem Sonnenstand folgt, und die Welt des Tages, auch bei gesperrtem Telefon.</string>
     <string name="wallpaper_sync_phone_wallpaper">Solange der Startbildschirm das Hintergrundbild deines Telefons zeigt, wird der Himmel nur auf dem Sperrbildschirm abgeglichen, damit er dieses Hintergrundbild nie ersetzt.</string>
 
     <string name="source_code">Quellcode</string>

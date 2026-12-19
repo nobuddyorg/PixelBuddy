@@ -220,6 +220,8 @@ data class SettingsState(
     val openCartridge: Cartridge? = null,
     /** A new cartridge: its name takes the keyboard, selected, so typing replaces it (#102). */
     val focusCartridgeName: Boolean = false,
+    /** What the last cartridge export or import said (#335), for the page it was done on; null for nothing. */
+    val cartridgeFileMessage: CartridgeFileMessage? = null,
     /** NFC for the cartridges' tags (#102); null on a phone without NFC, where tags aren't offered. */
     val cartridgeNfc: CartridgeNfcUi? = null,
     /** A cartridge's Wi-Fi in its editor (#102); null if Wi-Fi isn't offered. */
@@ -341,6 +343,17 @@ sealed interface SettingsAction {
     data class DeleteCartridge(
         val id: String,
     ) : SettingsAction
+
+    /** Saves the cartridge [id] as a file of its own, through the file picker (#335). */
+    data class ExportCartridge(
+        val id: String,
+    ) : SettingsAction
+
+    /** Saves all cartridges in one file, through the file picker (#335). */
+    data object ExportAllCartridges : SettingsAction
+
+    /** Adds the cartridges of a file the file picker opens next to the ones there are (#335). */
+    data object ImportCartridges : SettingsAction
 
     /** Android's NFC settings, to turn NFC on for the cartridges' tags (#102). */
     data object OpenNfcSettings : SettingsAction
@@ -749,7 +762,7 @@ private fun PageContent(
         }
 
         SettingsPage.Cartridges -> {
-            CartridgesPage(state.settings.cartridges, update.cartridges(), onAction)
+            CartridgesPage(state.settings.cartridges, update.cartridges(), onAction, state.cartridgeFileMessage)
         }
 
         SettingsPage.CartridgeEditor -> {
@@ -764,6 +777,7 @@ private fun PageContent(
                     nfc = state.cartridgeNfc,
                     wifi = state.cartridgeWifi,
                     place = state.cartridgePlace,
+                    fileMessage = state.cartridgeFileMessage,
                 )
             }
         }
