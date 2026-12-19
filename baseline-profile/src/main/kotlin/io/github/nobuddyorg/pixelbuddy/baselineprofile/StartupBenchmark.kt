@@ -36,7 +36,7 @@ class StartupBenchmark {
                 pressHome()
             },
         ) {
-            startActivityAndWait(homeIntent())
+            startHomeCold()
         }
 
     /** Cold start of home with nothing compiled ahead of time, as a sideloaded update before background dexopt. */
@@ -54,7 +54,7 @@ class StartupBenchmark {
                 pressHome()
             },
         ) {
-            startActivityAndWait(homeIntent())
+            startHomeCold()
         }
 
     private companion object {
