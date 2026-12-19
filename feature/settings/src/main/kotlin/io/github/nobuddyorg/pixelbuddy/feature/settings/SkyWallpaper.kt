@@ -2,6 +2,7 @@ package io.github.nobuddyorg.pixelbuddy.feature.settings
 
 import android.app.WallpaperManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Point
 import android.graphics.Rect
@@ -105,21 +106,7 @@ internal object SkyWallpaper {
         style: PixelBuddyStyle,
         target: WallpaperTarget,
     ): Boolean {
-        val size = context.screenSize()
-        // Only a world (#303) and a background below full strength (#346) add to the key, so a sky set before there
-        // were either is not set again.
-        val world = listOfNotNull(style.backdrop?.world?.name)
-        val strength = listOfNotNull(style.backgroundStrength.takeIf { it < 1f }?.let { "strength $it" })
-        val key =
-            (
-                listOf(
-                    target.name,
-                    style.sky.joinToString(",") { Integer.toHexString(it.toArgb()) },
-                    style.dithering,
-                    style.scanlines,
-                    "${size.width}x${size.height}",
-                ) + world + strength
-            ).joinToString("|")
+        val key = key(context, style, target)
         val last = File(context.noBackupFilesDir, LAST_SYNCED)
         // A marker that can't be read counts as not synced, one that can't be written is tried again next time: full
         // storage must not end home (#227).
@@ -140,6 +127,39 @@ internal object SkyWallpaper {
         }
         return status == WallpaperStatus.Done
     }
+
+    /**
+     * What the wallpaper for [style] on [target] depends on, as [syncIfChanged] remembers it. Only a world (#303) and a
+     * background below full strength (#346) add to it. The app's version too: an update can draw a world differently
+     * (v1.23.0 moved landmarks in many worlds), so the first sync after one sets the wallpaper again, once. A key
+     * written before it held the version never matches.
+     */
+    internal fun key(
+        context: Context,
+        style: PixelBuddyStyle,
+        target: WallpaperTarget,
+    ): String {
+        val size = context.screenSize()
+        val world = listOfNotNull(style.backdrop?.world?.name)
+        val strength = listOfNotNull(style.backgroundStrength.takeIf { it < 1f }?.let { "strength $it" })
+        return (
+            listOf(
+                target.name,
+                style.sky.joinToString(",") { Integer.toHexString(it.toArgb()) },
+                style.dithering,
+                style.scanlines,
+                "${size.width}x${size.height}",
+            ) + world + strength + "version ${context.appVersion()}"
+        ).joinToString("|")
+    }
+
+    /** The installed app's version code; 0 if Android can't say, which still differs from a key without one. */
+    private fun Context.appVersion(): Long =
+        try {
+            packageManager.getPackageInfo(packageName, 0).longVersionCode
+        } catch (_: PackageManager.NameNotFoundException) {
+            0L
+        }
 
     private const val LAST_SYNCED = "wallpaper-synced"
 
