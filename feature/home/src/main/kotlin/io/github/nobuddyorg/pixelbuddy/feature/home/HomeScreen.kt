@@ -3,6 +3,7 @@ package io.github.nobuddyorg.pixelbuddy.feature.home
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -49,6 +50,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -127,6 +129,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberReducedMotion
 import io.github.nobuddyorg.pixelbuddy.core.search.AppSearch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.time.Instant
 
@@ -189,7 +192,8 @@ data class RailOptions(
  * On the favorites, swipes up and down and a long press on empty space do what [gestures] say; a swipe follows the
  * finger and acts on release. An upward swipe changes nothing for its first stretch, the swipe distance, so a short
  * one leaves home as it is; from there it slides the search in with the finger as it fades home out (#86, #112),
- * with one short click like a key press as letting go now opens it (unless [Gestures.searchVibration] is off). While
+ * with one short click like a key press as letting go now opens it (unless [Gestures.searchVibration] is off), and
+ * with it home gives a little and the bottom glows, coming in quickly (#352). While
  * nothing is typed the search shows the [mostUsed] apps. Sideways swipes (#96) count only once [gestures] give
  * them an action, and only on the favorites, away from the screen edges' Back strips, the rail and the music
  * controls (which swipe aside themselves, #103).
@@ -340,7 +344,22 @@ fun HomeScreen(
     // How the search rises, fitting the look (#352).
     val look = PixelBuddyTheme.style
     val rise = SearchRise.of(look.pixelFont, look.dithering, look.smoothSymbols, look.roundCorners, reducedMotion)
-    // How far the pull got towards the threshold when it opened the search: home stays lifted that much (#352).
+    // Home's lead, 0 to 1 (#352): none while a pull is short of the threshold, so home looks as at rest until the
+    // click. Then its nudge and the glow along the bottom come in over a short ease-out instead of jumping; back
+    // below the threshold they settle back like the pull's own spring-back. With animations turned off it just
+    // switches, like the reveal.
+    val leadIn = remember { Animatable(0f) }
+    val reducedMotionNow by rememberUpdatedState(reducedMotion)
+    LaunchedEffect(threshold) {
+        snapshotFlow { SearchTransition.leadTarget(pull.value, threshold) }.collectLatest { target ->
+            when {
+                reducedMotionNow -> leadIn.snapTo(target)
+                target > 0f -> leadIn.animateTo(target, tween(SearchTransition.LEAD_MILLIS, easing = LeadEasing))
+                else -> leadIn.animateTo(target)
+            }
+        }
+    }
+    // How far home's lead had come in when the pull opened the search: home stays lifted that much (#352).
     val heldLead = remember { mutableFloatStateOf(0f) }
     val searching = view == HomeView.Search
     // Read by home's cover over the search as each touch comes, not a key of it: a long press set to open the search
@@ -366,7 +385,7 @@ fun HomeScreen(
         if (searching) {
             val from = if (reducedMotion) 1f else SearchTransition.pullProgress(pull.value, threshold)
             heldLift.floatValue = SearchTransition.pastThreshold(pull.value, threshold)
-            heldLead.floatValue = SearchTransition.lead(pull.value, threshold)
+            heldLead.floatValue = leadIn.value
             reveal.snapTo(from)
             pull.snapTo(0f)
             // The blocks carry on at the finger's speed (#87).
@@ -381,8 +400,8 @@ fun HomeScreen(
     }
     // How far the search covers home, 0 to 1. The larger of both, so the hand-over from the pull doesn't flicker.
     val cover = { maxOf(SearchTransition.pullProgress(pull.value, threshold), if (searching) reveal.value else 0f) }
-    // How far the pull got towards the threshold, 0 to 1: home answers from the first moment of a pull (#352).
-    val lead = { maxOf(SearchTransition.lead(pull.value, threshold), if (searching) heldLead.floatValue else 0f) }
+    // Home's lead, 0 to 1: nothing before the threshold, then it comes in, and it stays while the search opens (#352).
+    val lead = { maxOf(leadIn.value, if (searching) heldLead.floatValue else 0f) }
     // Home stays until it has faded out under the search.
     val homeShown by remember(searching) { derivedStateOf { !searching || reveal.value < 1f } }
     // The row whose menu is open; an app can have two rows (favorite and in the list). Not saved: a menu is drawn
@@ -859,8 +878,8 @@ fun HomeScreen(
                     .windowInsetsPadding(homeInsets)
                     .coversSearch { searchingNow }
                     .graphicsLayer {
-                        // A little from the first moment of a pull, like a rubber band, then more as the search
-                        // rises (#352); in steps of the pixel grid in the pixel look, shrinking in the clean one.
+                        // Not at all short of the threshold; from there a little, like a rubber band, then more as the
+                        // search rises (#352); in steps of the pixel grid in the pixel look, shrinking in the clean one.
                         val covered = cover()
                         translationY =
                             -SearchTransition.homeLift(
@@ -1004,6 +1023,9 @@ private class PullClick {
  * setting, and needs no permission.
  */
 private val KeyPress = HapticFeedbackType.VirtualKey
+
+/** How home's lead comes in at the threshold (#352): an ease-out, quick at the click, then settling. */
+private val LeadEasing = LinearOutSlowInEasing
 
 /** Animates [pull] back to rest when a swipe ends without acting. */
 private fun CoroutineScope.springBack(pull: Animatable<Float, *>) {
@@ -1283,7 +1305,7 @@ internal val SwipeVelocity = 500.dp
 /** Home lifts by this much as the search rises over it (#86). */
 private val HomeLift = 24.dp
 
-/** Home gives this much at most to a pull short of the threshold, like a rubber band (#352). */
+/** Home gives this much at most once a pull reaches the threshold, like a rubber band (#352). */
 private val HomeNudge = 16.dp
 
 /** The pixel look's grid, a third of the wall's blocks: home lifts in steps of it (#352). */

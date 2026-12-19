@@ -121,20 +121,32 @@ class SearchTransitionTest {
     }
 
     @Test
-    fun `a pull short of the threshold leads up to it, without showing the search`() {
-        assertEquals(0f, SearchTransition.lead(0f, threshold))
-        assertEquals(0.5f, SearchTransition.lead(threshold / 2, threshold))
-        assertEquals(1f, SearchTransition.lead(threshold, threshold))
-        assertEquals(1f, SearchTransition.lead(5 * threshold, threshold))
-        assertEquals(0f, SearchTransition.lead(-10f, threshold))
-        // The glow along the bottom answers at once, while nothing of the search shows yet.
-        val early = SearchTransition.lead(20f, threshold)
-        assertTrue(SearchTransition.glow(early, SearchTransition.pullProgress(20f, threshold)) > 0f)
-        assertEquals(0f, SearchTransition.searchAlpha(SearchTransition.pullProgress(20f, threshold)))
+    fun `short of the threshold nothing on home moves or lights, from the click on home's lead comes in`() {
+        // Home looks as at rest for the whole first stretch: no nudge, no glow, no scale, nothing of the search.
+        listOf(-10f, 0f, 1f, 20f, threshold / 2, threshold - 0.01f).forEach { px ->
+            val lead = SearchTransition.leadTarget(px, threshold)
+            val cover = SearchTransition.pullProgress(px, threshold)
+            assertEquals(0f, lead, "at $px")
+            assertEquals(0f, SearchTransition.glow(lead, cover), "at $px")
+            SearchRise.entries.forEach { rise ->
+                assertEquals(0f, SearchTransition.homeLift(rise, lead, cover, 42f, 63f, grid = 10.5f), "$rise at $px")
+                assertEquals(1f, SearchTransition.homeScale(rise, cover), "$rise at $px")
+            }
+            assertEquals(1f, SearchTransition.homeAlpha(cover), "at $px")
+            assertEquals(0f, SearchTransition.searchAlpha(cover), "at $px")
+        }
+        // At the threshold, with the click, all of it: the nudge and the glow come in from there.
+        assertEquals(1f, SearchTransition.leadTarget(threshold, threshold))
+        assertEquals(1f, SearchTransition.leadTarget(5 * threshold, threshold))
+        assertEquals(1f, SearchTransition.glow(SearchTransition.leadTarget(threshold, threshold), 0f))
+        assertEquals(42f, SearchTransition.homeLift(SearchRise.Smooth, 1f, 0f, 42f, 63f, grid = 10.5f))
+        // Quickly, not at once: well under the reveal over the whole screen.
+        assertTrue(SearchTransition.LEAD_MILLIS in 120..180)
+        assertTrue(SearchTransition.LEAD_MILLIS < SearchTransition.REVEAL_MILLIS)
     }
 
     @Test
-    fun `the glow along the bottom follows the pull and goes as the wall rises`() {
+    fun `the glow along the bottom comes in with home's lead and goes as the wall rises`() {
         assertEquals(0f, SearchTransition.glow(0f, 0f))
         assertEquals(0.5f, SearchTransition.glow(0.5f, 0f))
         assertEquals(1f, SearchTransition.glow(1f, 0f))
@@ -144,7 +156,7 @@ class SearchTransitionTest {
     }
 
     @Test
-    fun `home gives a little to a short pull, like a rubber band, then lifts with the wall`() {
+    fun `home gives a little as its lead comes in, like a rubber band, then lifts with the wall`() {
         val nudge = 42f
         val lift = 63f
 
@@ -154,11 +166,11 @@ class SearchTransitionTest {
             cover: Float,
         ) = SearchTransition.homeLift(rise, lead, cover, nudge, lift, grid = 10.5f)
 
-        // At rest nothing, at the threshold the whole nudge, covered the nudge and the lift.
+        // At rest nothing, the lead in the whole nudge, covered the nudge and the lift.
         assertEquals(0f, lift(SearchRise.Smooth, 0f, 0f))
         assertEquals(nudge, lift(SearchRise.Smooth, 1f, 0f))
         assertEquals(nudge + lift, lift(SearchRise.Smooth, 1f, 1f))
-        // A rubber band: it gives more at first, less and less as the pull goes on.
+        // A rubber band: it gives more at first, less and less as the lead comes in.
         val leads = (0..20).map { lift(SearchRise.Smooth, it / 20f, 0f) }
         assertEquals(leads.sorted(), leads)
         val gains = leads.zipWithNext { a, b -> b - a }

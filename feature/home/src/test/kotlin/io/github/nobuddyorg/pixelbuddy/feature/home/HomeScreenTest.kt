@@ -2248,10 +2248,10 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `a short pull only nudges home, and letting go leaves it as it was`() {
+    fun `a short pull leaves home as it is, to the pixel, and letting go too`() {
         show(favorites = favorites)
         val button = searchButton().fetchSemanticsNode().boundsInRoot
-        val before = compose.onRoot().captureToImage().toPixelMap()
+        val before = screenPixels()
 
         // 120 px, short of the swipe distance (64 dp, 168 px), slowly: no flick (#87).
         compose.onRoot().performTouchInput {
@@ -2260,24 +2260,75 @@ class HomeScreenTest {
         }
         compose.waitForIdle()
 
-        // Home gives a little at once, so the pull shows (#352), but no more than 16 dp, and still "SEARCH", not
-        // "LET GO". Nothing of the search under it.
+        // Nothing moves or lights before the click, as before #352: no nudge, no glow along the bottom, still
+        // "SEARCH", not "LET GO", nothing of the search under it. Home looks exactly as at rest.
+        compose.onNodeWithText("▲ SEARCH").assertExists()
         assertEquals(0, iconsShown("Ärzte"))
-        val lifted = button.top - searchButton().fetchSemanticsNode().boundsInRoot.top
-        assertTrue(lifted in 1f..16 * compose.density.density + 0.5f, "lifted by $lifted")
+        assertEquals(button, searchButton().fetchSemanticsNode().boundsInRoot)
+        assertEquals(before, screenPixels())
         compose.onRoot().performTouchInput {
             advanceEventTime(300)
             up()
         }
         compose.waitForIdle()
-        // Let go, it springs back: home is as it was, to the pixel.
+        // Let go: nothing to spring back, home is as it was, to the pixel.
         searchField().assertDoesNotExist()
         assertEquals(button, searchButton().fetchSemanticsNode().boundsInRoot)
-        val after = compose.onRoot().captureToImage().toPixelMap()
-        assertEquals(
-            (0 until before.width step 7).flatMap { x -> (0 until before.height step 7).map { y -> before[x, y] } },
-            (0 until after.width step 7).flatMap { x -> (0 until after.height step 7).map { y -> after[x, y] } },
-        )
+        assertEquals(before, screenPixels())
+    }
+
+    @Test
+    fun `at the threshold home's nudge comes in over a short time, and back below it goes again`() {
+        showWithHaptics()
+
+        // A favorite, not the button: that rises past the threshold on its own too (#86).
+        fun top() =
+            compose
+                .onNodeWithContentDescription("Signal")
+                .fetchSemanticsNode()
+                .boundsInRoot.top
+        val rest = top()
+        val nudge = 16 * compose.density.density
+
+        fun lifted() = rest - top()
+
+        compose.mainClock.autoAdvance = false
+        // Just past the threshold (168 px once the finger got past the slop), slowly: the click, and the search
+        // barely covers.
+        compose.onRoot().performTouchInput {
+            down(Offset(centerX, height * 0.6f))
+            moveBy(Offset(0f, -150f), delayMillis = 100)
+            moveBy(Offset(0f, -70f), delayMillis = 100)
+        }
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals(1, clicks.size)
+        // Not at once: it starts low and grows frame by frame (#352), all of it well within a fifth of a second.
+        val frames =
+            (0 until 15).map {
+                compose.mainClock.advanceTimeByFrame()
+                lifted()
+            }
+        assertTrue(frames.first() < nudge, "lifted by ${frames.first()} at first")
+        assertEquals(frames.sorted(), frames)
+        assertTrue(frames.any { it > 3f && it < nudge - 3f }, "never on the way: $frames")
+        compose.mainClock.advanceTimeBy(SearchTransition.LEAD_MILLIS.toLong())
+        val full = lifted()
+        assertTrue(full in nudge - 1f..nudge + 1f, "lifted by $full")
+
+        // Back below the threshold, still held: it settles back, not jumping, and home is at rest again.
+        compose.onRoot().performTouchInput { moveBy(Offset(0f, 60f), delayMillis = 100) }
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeByFrame()
+        assertTrue(lifted() in 1f..full - 1f, "lifted by ${lifted()} right after")
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals(0f, lifted())
+        compose.mainClock.autoAdvance = true
+        compose.onRoot().performTouchInput {
+            advanceEventTime(300)
+            up()
+        }
+        compose.waitForIdle()
+        searchField().assertDoesNotExist()
     }
 
     @Test
@@ -2342,13 +2393,19 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `screenshot a pull short of the threshold glowing along the bottom`() {
+    fun `screenshot a pull just past the threshold, nudged and glowing along the bottom`() {
         show(favorites = favorites)
+        val rest = screenPixels()
 
+        // Short of the threshold home looks as at rest (#352).
         holdPull(150f)
-
+        assertEquals(rest, screenPixels())
         compose.onNodeWithText("▲ SEARCH").assertExists()
-        assertEquals(0, iconsShown("Ärzte"))
+
+        // Then on just past it: the click, and home's lead comes in.
+        compose.onRoot().performTouchInput { moveBy(Offset(0f, -45f)) }
+        compose.waitForIdle()
+        compose.onNodeWithText("▲ LET GO").assertExists()
         compose.onRoot().captureRoboImage("HomeScreen_search_pull_start.png")
     }
 
