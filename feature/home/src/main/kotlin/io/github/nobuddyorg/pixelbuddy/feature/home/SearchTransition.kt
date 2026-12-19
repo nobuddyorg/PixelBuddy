@@ -6,8 +6,9 @@ import kotlin.math.roundToInt
 /**
  * How the search covers home (#86, #87, #112): one progress, 0 (home) to 1 (search), for the blocks, home and the
  * search. It follows the finger while it pulls, then the rise. The first stretch of a pull, up to the swipe threshold,
- * only nudges home and lights the bottom ([lead], #352): a short swipe up springs back to home as it was, and the
- * search only shows once letting go would open it. Pure, so it is tested without drawing.
+ * changes nothing on screen: a short swipe up leaves home as it was. At the threshold, with the click, home's lead
+ * comes in ([leadTarget], #352), a nudge and a glow along the bottom, and the search only shows from there, once
+ * letting go would open it. Pure, so it is tested without drawing.
  */
 internal object SearchTransition {
     /** Past the swipe threshold, a pull covers the whole screen in this many swipe distances more. */
@@ -21,6 +22,9 @@ internal object SearchTransition {
 
     /** How much smaller home gets in the clean look once the search covers it (#352). */
     const val HOME_SHRINK = 0.06f
+
+    /** Home's lead, its nudge and the glow along the bottom, takes this long to come in at the threshold (#352). */
+    const val LEAD_MILLIS = 150
 
     /** The glow along the bottom is gone once the wall covers an eighth of the screen (#352). */
     private const val GLOW_FADE = 8f
@@ -45,16 +49,17 @@ internal object SearchTransition {
     ): Float = (pastThreshold(px, threshold) / (threshold * PULL_SPAN)).coerceIn(0f, 1f)
 
     /**
-     * How far a pull of [px] got towards the swipe [threshold], 0 to 1 (#352): home answers it at once, a little, so a
-     * pull never looks like nothing moves, but nothing of the search shows before the threshold.
+     * Where home's lead heads for a pull of [px], 0 or 1 (#352): nothing short of the swipe [threshold], so a pull
+     * looks like nothing happened until the click; from there all of it, which comes in over [LEAD_MILLIS] and goes
+     * again if the pull goes back below the threshold. Nothing of the search shows before the threshold either.
      */
-    fun lead(
+    fun leadTarget(
         px: Float,
         threshold: Float,
-    ): Float = (px / threshold).coerceIn(0f, 1f)
+    ): Float = if (px >= threshold) 1f else 0f
 
     /**
-     * How bright the glow along the bottom is while a pull nears the threshold, 0 to 1 (#352): with the pull's [lead],
+     * How bright the glow along the bottom is once a pull reaches the threshold, 0 to 1 (#352): with home's [lead],
      * fading out quickly as the wall rises ([cover]) and its own lit edge takes over.
      */
     fun glow(
@@ -63,10 +68,11 @@ internal object SearchTransition {
     ): Float = lead.coerceIn(0f, 1f) * (1f - cover.coerceIn(0f, 1f) * GLOW_FADE).coerceAtLeast(0f)
 
     /**
-     * How far home is lifted, px (#86, #352). Up to the threshold it gives a little, like a rubber band: up to [nudge],
-     * less and less for each pixel the finger pulls ([lead]). Then it lifts [lift] more as the wall rises ([cover]).
-     * The rubber band follows [cover] too, so the search opened by a tap lifts home as smoothly. [rise] says how:
-     * in steps of [grid] for the pixel look, not at all with animations turned off.
+     * How far home is lifted, px (#86, #352). Short of the threshold not at all. At the threshold it gives a little,
+     * like a rubber band, as home's [lead] comes in: up to [nudge], quickly at first, then less and less. Then it lifts
+     * [lift] more as the wall rises ([cover]). The rubber band follows [cover] too, so the search opened by a tap
+     * lifts home as smoothly. [rise] says how: in steps of [grid] for the pixel look, not at all with animations
+     * turned off.
      */
     fun homeLift(
         rise: SearchRise,

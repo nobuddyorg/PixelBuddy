@@ -16,8 +16,8 @@ import kotlin.math.floor
 /**
  * The search's backdrop rising from the bottom behind home as [cover] goes from 0 to 1, drawn as [rise] says (#86,
  * #352): in [color], which it is all over once it covers everything, its edge lit in [accent] at full strength and a
- * short lighter trail just under it, so it reads over any sky, world or picture. While a pull nears the threshold
- * ([lead]), only the bottom glows. Full rows are one rectangle each, columns one each: a frame draws a few hundred
+ * short lighter trail just under it, so it reads over any sky, world or picture. Once a pull reaches the threshold,
+ * the bottom glows first as home's [lead] comes in; short of it, nothing shows. Full rows are one rectangle each, columns one each: a frame draws a few hundred
  * rectangles at most, and makes nothing new.
  */
 internal fun Modifier.searchWall(
@@ -64,9 +64,9 @@ private class Wall(
 )
 
 /**
- * The glow along the bottom while a pull nears the threshold (#352). In blocks: a low flickering skyline of thirds of
- * a block, taller as the pull gets on, its pattern changing as the finger moves. Smooth: a soft glow that grows over
- * a light line.
+ * The glow along the bottom as home's [lead] comes in at the threshold (#352). In blocks: a low flickering skyline
+ * of thirds of a block, growing and changing its pattern as it comes in, then still. Smooth: a soft glow that grows
+ * over a light line.
  */
 private fun DrawScope.leadGlow(
     rise: SearchRise,
@@ -98,7 +98,7 @@ private fun DrawScope.leadGlow(
             )
         }
     } else {
-        // Without animations it only fades in, at its full height.
+        // Without animations it doesn't grow: it is there at its full height.
         val height = wall.glowHeight * (if (rise.moves) 0.5f + 0.5f * lead else 1f)
         translate(top = size.height - height) {
             // The brush is made for one height: scaled from the top, it fills this one.
@@ -265,7 +265,7 @@ private const val BODY_TINT = 0.12f
 /** How far the top blocks' cap and the lighter sparks are towards white. */
 private const val LIGHT = 0.55f
 
-/** The glow along the bottom: how many times its pattern changes over a pull to the threshold. */
+/** The glow along the bottom: how many times its pattern changes as it comes in. */
 private const val FLICKER_STEPS = 24f
 
 /** The glow along the bottom at the threshold: this many thirds of a block high, up to [LEAD_THIRDS] more. */
