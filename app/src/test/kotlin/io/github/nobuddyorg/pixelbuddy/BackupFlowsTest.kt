@@ -224,4 +224,53 @@ class BackupFlowsTest {
         eject("Night")
         assertLike(usual.copy(cartridges = flow.stored.cartridges))
     }
+
+    @Test
+    fun `a cartridge exported on one phone goes in on another as it was, next to the cartridges there (#335)`() {
+        // This phone's Work has its NFC tag, a Wi-Fi and a place too: they stay here.
+        flow.store {
+            usual.withCartridges { slot ->
+                slot.withWifi(work.id, "Office").withNfcTag(work.id)
+            }
+        }
+        flow.openHome()
+        val file = folder.newFile("work.zip")
+        flow.openSettings()
+        flow.tap("Cartridges")
+        flow.tap("Work")
+        flow.tap("► Export cartridge")
+        flow.pick(file)
+        flow.waitFor("the export") { flow.showsText("Cartridge exported") }
+        flow.closeSettings()
+
+        // The other phone has a Work of its own, with Night's favorite.
+        val theirs = night.copy(id = "00000000000000c3", name = "Work")
+        flow.store {
+            Settings(
+                setup = SetupStep.Done,
+                favorites = (1..5).map(::flowKey),
+                cartridges = CartridgeSettings(list = listOf(theirs)),
+            )
+        }
+        flow.openSettings()
+        flow.tap("Cartridges")
+        flow.tap("► Import cartridges")
+        flow.pick(file)
+        flow.waitFor("the import") { flow.showsText("1 cartridge added", substring = true) }
+        flow.closeSettings()
+
+        val cartridges = flow.stored.cartridges
+        assertEquals(listOf(theirs), cartridges.list.take(1))
+        val imported = cartridges.list.last()
+        assertEquals("Work (2)", imported.name)
+        assertEquals(work.content, imported.content)
+        assertEquals(false, imported.nfcTag || imported.wifi.isNotEmpty() || imported.place != null)
+        // In the slot on home it changes home as on the first phone, and out brings this phone's home back.
+        compose.onNodeWithContentDescription("No cartridge").performClick()
+        compose.onNodeWithText("► Work (2)").performClick()
+        flow.waitFor("Work (2) in") { flow.shows("Cartridge: Work (2)") && favorites() == (6..8).map(::flowLabel) }
+        assertEquals(true, clock12h())
+        eject("Work (2)")
+        flow.waitFor("this phone's favorites") { favorites() == (1..5).map(::flowLabel) }
+    }
 }

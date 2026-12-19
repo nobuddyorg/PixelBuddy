@@ -281,6 +281,23 @@
     <string name="cartridges_on_home">Slot on home</string>
     <string name="cartridges_on_home_summary">The cartridge under the date: tap it to switch, long-press it for this page</string>
     <string name="cartridges_backup">Cartridges are part of your settings: Back up &amp; move takes them along.</string>
+    <string name="cartridges_files">Files</string>
+    <string name="cartridges_files_text">Keep cartridges as a file or take them to another phone, with their pictures. Their NFC tags, Wi-Fi and places stay on this phone. An import adds the cartridges in a file next to yours and never replaces one.</string>
+    <string name="cartridges_export_all">Export all cartridges</string>
+    <string name="cartridges_import">Import cartridges</string>
+    <plurals name="cartridges_exported">
+        <item quantity="one">Cartridge exported</item>
+        <item quantity="other">%d cartridges exported</item>
+    </plurals>
+    <plurals name="cartridges_imported">
+        <item quantity="one">%d cartridge added. Set up its NFC tag, Wi-Fi and place again: they stayed on the phone it came from.</item>
+        <item quantity="other">%d cartridges added. Set up their NFC tags, Wi-Fi and places again: they stayed on the phone they came from.</item>
+    </plurals>
+    <string name="cartridges_import_full">Not all cartridges in that file fit: PixelBuddy keeps %1$d. Delete some first.</string>
+    <string name="cartridges_problem_not_cartridges">That isn\'t a PixelBuddy cartridge file.</string>
+    <string name="cartridges_problem_settings">That\'s a settings file: import it in Back up &amp; move.</string>
+    <string name="cartridges_problem_too_large">That file is too large to be PixelBuddy cartridges.</string>
+    <string name="cartridges_problem_unreadable">The cartridges in that file can\'t be read.</string>
     <string name="cartridge_title">Cartridge</string>
     <string name="cartridge_name">Name</string>
     <string name="cartridge_name_hint">Name of the cartridge</string>
@@ -312,6 +329,7 @@
     <string name="cartridge_short_rest">Everything else</string>
     <string name="cartridge_parts_none">Changes nothing yet</string>
     <string name="cartridge_focus_waits">Focus mode is on until %1$s: this cartridge\'s focus settings come in once it ends.</string>
+    <string name="cartridge_export">Export cartridge</string>
     <string name="cartridge_delete">Delete cartridge</string>
     <string name="cartridge_delete_title">Delete %1$s?</string>
     <string name="cartridge_delete_text">The cartridge and what it saved are gone. If it\'s in, your usual setup comes back first.</string>

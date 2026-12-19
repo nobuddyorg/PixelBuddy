@@ -74,18 +74,26 @@ internal val cartridgesEntry: SettingsEntry =
         page = SettingsPage.Cartridges,
         section = SettingsSection.Behaviour,
         keywords = R.string.keywords_cartridges,
-        settings = listOf(R.string.cartridges_new, R.string.cartridges_on_home),
+        settings =
+            listOf(
+                R.string.cartridges_new,
+                R.string.cartridges_export_all,
+                R.string.cartridges_import,
+                R.string.cartridges_on_home,
+            ),
     ) { state -> cartridgesSummary(state.settings.cartridges) }
 
 /**
  * Cartridges (#102): what they are, the one in the slot with "Eject", every cartridge in its order (a tap opens its
- * editor), making a new one, at most [CartridgeSettings.MAX_CARTRIDGES], and whether home shows the slot.
+ * editor), making a new one, at most [CartridgeSettings.MAX_CARTRIDGES], all of them as a file and an import of one
+ * (#335), with what the last said ([fileMessage]), and whether home shows the slot.
  */
 @Composable
 internal fun CartridgesPage(
     cartridges: CartridgeSettings,
     update: CartridgesUpdate,
     onAction: (SettingsAction) -> Unit,
+    fileMessage: CartridgeFileMessage? = null,
 ) {
     Column {
         Spacer(Modifier.height(16.dp))
@@ -149,6 +157,20 @@ internal fun CartridgesPage(
             },
             style = MutedStyle,
         )
+        // As files (#335): all of them at once here, one from its own page.
+        SectionHeader(stringResource(R.string.cartridges_files))
+        BasicText(stringResource(R.string.cartridges_files_text), style = MutedStyle)
+        TextButton(
+            stringResource(R.string.cartridges_export_all),
+            { onAction(SettingsAction.ExportAllCartridges) },
+            enabled = list.isNotEmpty(),
+        )
+        TextButton(
+            stringResource(R.string.cartridges_import),
+            { onAction(SettingsAction.ImportCartridges) },
+            enabled = !cartridges.isFull,
+        )
+        if (fileMessage != null) FileMessage(fileMessage)
         SectionHeader(stringResource(R.string.cartridges_home))
         ToggleRow(
             title = stringResource(R.string.cartridges_on_home),
@@ -167,7 +189,8 @@ internal fun CartridgesPage(
  * networks, where Wi-Fi is offered ([wifi]), and its place, where places are offered ([place]); none without any. The
  * name is stored once typing pauses, on Done and when the page is left; a blank one keeps the name it has. A new
  * cartridge's name ([focusName]) takes the keyboard at once, selected, so typing replaces it. While a focus is on until
- * [focusUntil] (#95), the page says the cartridge's focus part waits for it.
+ * [focusUntil] (#95), the page says the cartridge's focus part waits for it. "Export cartridge" saves it as a file of
+ * its own (#335), with what that said ([fileMessage]).
  */
 @Composable
 internal fun CartridgeEditorPage(
@@ -180,6 +203,7 @@ internal fun CartridgeEditorPage(
     nfc: CartridgeNfcUi? = null,
     wifi: CartridgeWifiUi? = null,
     place: CartridgePlaceUi? = null,
+    fileMessage: CartridgeFileMessage? = null,
 ) {
     val inSlot = cartridges.loaded == cartridge.id
     Column {
@@ -227,10 +251,25 @@ internal fun CartridgeEditorPage(
         }
         Spacer(Modifier.height(16.dp))
         TextButton(
+            stringResource(R.string.cartridge_export),
+            { onAction(SettingsAction.ExportCartridge(cartridge.id)) },
+        )
+        if (fileMessage != null) FileMessage(fileMessage)
+        TextButton(
             stringResource(R.string.cartridge_delete),
             { onAction(SettingsAction.DeleteCartridge(cartridge.id)) },
         )
     }
+}
+
+/** What the last cartridge export or import said (#335), read out as it changes. */
+@Composable
+private fun FileMessage(message: CartridgeFileMessage) {
+    BasicText(
+        message.resolve(),
+        style = BodyStyle,
+        modifier = Modifier.padding(vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+    )
 }
 
 /** The cartridge's name as a field; what is typed is stored once typing pauses, on Done and when it goes. */
