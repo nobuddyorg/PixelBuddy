@@ -2126,8 +2126,9 @@ internal class ArabianNights(
 }
 
 /**
- * This picture one pixel bigger all round, every clear pixel next to one of its own (not one of [keep], such as a
- * flame) in [ink]: an outline round its shape.
+ * This picture one pixel bigger all round, with an outline in [ink] round its shape: on every clear pixel outside it
+ * that touches one of its coloured pixels. Not on the clear pixels it encloses, such as the hole in a handle's curl,
+ * and not round its own [ink] or [keep] pixels (such as a flame), so a thin line drawn in ink stays thin.
  */
 private fun Picture.outlined(
     ink: Int,
@@ -2135,12 +2136,25 @@ private fun Picture.outlined(
 ): Picture =
     Picture(width + 2, height + 2).also { out ->
         out.draw(this, 1, 1)
-        val solid = { x: Int, y: Int -> this[x, y].let { it != 0 && it !in keep } }
+        // The clear pixels outside the shape: those reached from its border without crossing it.
+        val outside = BooleanArray(out.width * out.height)
+        val todo = ArrayDeque(listOf(0 to 0))
+        outside[0] = true
+        while (todo.isNotEmpty()) {
+            val (x, y) = todo.removeFirst()
+            listOf(x - 1 to y, x + 1 to y, x to y - 1, x to y + 1).forEach { (nx, ny) ->
+                val i = ny * out.width + nx
+                if (nx in 0 until out.width && ny in 0 until out.height && !outside[i] && out[nx, ny] == 0) {
+                    outside[i] = true
+                    todo.addLast(nx to ny)
+                }
+            }
+        }
+        val coloured = { x: Int, y: Int -> this[x, y].let { it != 0 && it != ink && it !in keep } }
         for (y in -1..height) {
             for (x in -1..width) {
-                if (this[x, y] == 0 && (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))) {
-                    out[x + 1, y + 1] = ink
-                }
+                val near = coloured(x - 1, y) || coloured(x + 1, y) || coloured(x, y - 1) || coloured(x, y + 1)
+                if (outside[(y + 1) * out.width + x + 1] && near) out[x + 1, y + 1] = ink
             }
         }
     }
