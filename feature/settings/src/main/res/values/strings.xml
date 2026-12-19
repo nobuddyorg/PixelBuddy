@@ -853,7 +853,7 @@
     <string name="wallpaper_not_allowed">This phone doesn\'t allow changing the wallpaper</string>
     <string name="wallpaper_sync">Keep in sync</string>
     <string name="wallpaper_sync_off">Off</string>
-    <string name="wallpaper_sync_summary">Sets the sky as wallpaper again whenever it changes, including a sky that follows the sun (updated when you return to home).</string>
+    <string name="wallpaper_sync_summary">Sets the sky as wallpaper again whenever it changes, including a sky that follows the sun and the world of the day, also while the phone is locked.</string>
     <string name="wallpaper_sync_phone_wallpaper">While home shows your phone\'s wallpaper, the sky is only kept on the lock screen, so it never replaces that wallpaper.</string>
 
     <string name="source_code">Source code</string>

@@ -62,9 +62,9 @@ internal fun localDays(
 
 /**
  * When the day after [time] starts where it is: local midnight, or the first moment of that day where a change of
- * the clocks skips midnight.
+ * the clocks skips midnight. Also when the wallpaper kept in sync takes the next world while home is out of sight.
  */
-internal fun nextMidnight(time: ZonedDateTime): ZonedDateTime = time.toLocalDate().plusDays(1).atStartOfDay(time.zone)
+fun nextMidnight(time: ZonedDateTime): ZonedDateTime = time.toLocalDate().plusDays(1).atStartOfDay(time.zone)
 
 /** Emits when the date, the time or the time zone is set (e.g. on a flight); listens only while collected. */
 internal fun dateChanges(context: Context): Flow<Unit> =

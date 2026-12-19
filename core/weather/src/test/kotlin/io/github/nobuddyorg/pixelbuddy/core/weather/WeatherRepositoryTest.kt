@@ -325,6 +325,28 @@ class WeatherRepositoryTest {
         }
 
     @Test
+    fun `the last report comes from the disk after a restart, without a request`() =
+        runTest {
+            val cached = assertIs<RefreshResult.Updated>(repository().refreshIfStale()).report
+
+            val restarted = repository()
+            assertEquals(cached, restarted.lastReport())
+            assertEquals(cached, restarted.report.value)
+            // Read once: a refresh after it finds the same report up to date and doesn't count it as a new one.
+            clock.now += Duration.ofMinutes(10)
+            assertEquals(RefreshResult.UpToDate, restarted.refreshIfStale())
+            assertNull(restarted.earlier.value)
+            assertEquals(1, http.urls.size)
+        }
+
+    @Test
+    fun `without a cached report there is no last one`() =
+        runTest {
+            assertNull(repository().lastReport())
+            assertTrue(http.urls.isEmpty())
+        }
+
+    @Test
     fun `reports dim after 3 hours and hide after 12`() {
         val report = WeatherReport(1.0, 0, true, Coordinates(0.0, 0.0), Instant.parse("2026-11-22T00:00:00Z"))
         val at = { hours: Long, minutes: Long ->
