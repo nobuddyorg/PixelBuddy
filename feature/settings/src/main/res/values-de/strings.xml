@@ -813,7 +813,7 @@
     <string name="wallpaper_not_allowed">Dieses Telefon erlaubt keine Änderung des Hintergrundbilds</string>
     <string name="wallpaper_sync">Automatisch abgleichen</string>
     <string name="wallpaper_sync_off">Aus</string>
-    <string name="wallpaper_sync_summary">Setzt den Himmel bei jeder Änderung neu als Hintergrundbild, auch einen Himmel, der dem Sonnenstand folgt (beim Zurückkehren zum Startbildschirm).</string>
+    <string name="wallpaper_sync_summary">Setzt den Himmel bei jeder Änderung neu als Hintergrundbild, auch einen Himmel, der dem Sonnenstand folgt, und die Welt des Tages, auch bei gesperrtem Telefon.</string>
     <string name="wallpaper_sync_phone_wallpaper">Solange der Startbildschirm das Hintergrundbild deines Telefons zeigt, wird der Himmel nur auf dem Sperrbildschirm abgeglichen, damit er dieses Hintergrundbild nie ersetzt.</string>
 
     <string name="source_code">Quellcode</string>

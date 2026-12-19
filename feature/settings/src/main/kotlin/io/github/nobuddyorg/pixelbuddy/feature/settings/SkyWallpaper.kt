@@ -95,8 +95,11 @@ internal object SkyWallpaper {
 
     /**
      * Sets the sky for [target] unless exactly this wallpaper was set last, which a small file in the app's
-     * no-backup storage remembers, so restarts and recompositions don't set it again. True if it was set now.
+     * no-backup storage remembers, so restarts and recompositions don't set it again. True if it was set now. One at a
+     * time: home and the alarm that keeps the lock screen in sync can meet at midnight, and the second then finds
+     * this wallpaper set.
      */
+    @Synchronized
     fun syncIfChanged(
         context: Context,
         style: PixelBuddyStyle,
