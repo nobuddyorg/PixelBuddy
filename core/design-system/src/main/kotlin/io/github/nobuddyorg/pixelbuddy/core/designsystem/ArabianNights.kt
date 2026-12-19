@@ -17,9 +17,9 @@ import kotlin.math.sqrt
  * Arabian nights (#328), as the old tales of the Thousand and One Nights have it: seen from a rooftop terrace, a
  * walled city of sand-coloured houses with flat roofs, arched windows and carved wooden oriels, a palace with onion
  * domes and two slim minarets over it, and dunes beyond the city wall. On the terrace, all on its right half so the
- * left behind home's app names stays quiet: a palm, a market stall under a striped awning, a string of lanterns from
- * the palm to a pole, a brazier and, on the parapet, the oil lamp of the tale: brass, with a long spout and a curled
- * handle. The light comes from the left; at dusk and at night the windows, the lanterns and the
+ * left behind home's app names stays quiet: a palm, a market stall under a striped awning with lanterns hanging from
+ * its front, a brazier and, on the parapet, the oil lamp of the tale: brass, with a long spout and a curled
+ * handle. Nothing nearer stands in front of the lamp, so its genie has the air over it to itself. The light comes from the left; at dusk and at night the windows, the lanterns and the
  * lamp's wick are lit, stars come out low over the land, and at dusk a crescent moon stands over the city (by night
  * the moving sky shows the real moon). Its shades lie close together, closest by night, so it stays quiet behind
  * the list. Our own drawing from the public-domain tales: no film's or game's characters, genie, palace or skyline.
@@ -30,8 +30,8 @@ import kotlin.math.sqrt
  * - Lively: now and then a flying carpet glides across the sky, a puff of smoke rises from the oil lamp, and birds
  *   (by night bats) cross. Rarely the lamp glints, and smoke billows from its spout and swirls up into its genie, a
  *   figure of bright sky-blue magic over a tail of the same smoke, rimmed in deep navy, a violet turban and a sash
- *   at the waist, its arms open and palms up; it hovers some seconds, bobbing, in front of the lanterns, then is
- *   smoke again, drawn back into the spout. The
+ *   at the waist, its arms open and palms up; it hovers some seconds, bobbing, over the parapet, then is
+ *   smoke again, drawn back into the spout. It stays behind what is nearer: the brazier's smoke and the stall. The
  *   land stands still.
  *
  * Every picture is drawn once at construction; a frame only places them.
@@ -920,20 +920,17 @@ internal class ArabianNights(
 
     /** The awning: its left edge, its top and front rows. */
     private val awningX = across(AWNING_X)
-    private val awningEnd = min(width, across(1f) + sized(AWNING_PAST))
+
+    /** The stall ends short of the palm, which stands on the terrace beside it, not through its awning. */
+    private val awningEnd = palmX - sized(PALM_GAP, 2)
     private val awningTop = down(AWNING_AT)
     private val awningFront = awningTop + sized(AWNING_DEEP, 2)
 
-    /** The lantern string: its two ends, from the pole on the left to the palm, and how far it sags. */
-    private val stringFrom: Pair<Int, Int> = across(POLE_X) to down(STRING_AT) + sized(POLE_DOWN)
-    private val stringTo: Pair<Int, Int> = (palmX + sized(PALM_LEAN) / 2 + 1) to down(STRING_AT)
-    private val sag = sized(STRING_SAG)
-
-    private fun stringY(x: Int): Int {
-        val (x0, y0) = stringFrom
-        val (x1, y1) = stringTo
-        val t = ((x - x0).toFloat() / max(1, x1 - x0)).coerceIn(0f, 1f)
-        return (y0 + (y1 - y0) * t + sag * 4 * t * (1 - t)).roundToInt()
+    /** The palm's trunk at row [y]: its left column; it is [TRUNK_REACH] columns wide at most, its shadow included. */
+    private fun trunkX(y: Int): Int {
+        val tall = floor + 1 - crownAt.second
+        val t = (floor + 1 - y).toFloat() / max(1, tall)
+        return palmX + (sized(PALM_LEAN) * t * t).roundToInt()
     }
 
     /** Where the brazier stands, and the tip of the oil lamp's spout, the lamp standing on the parapet. */
@@ -941,7 +938,9 @@ internal class ArabianNights(
     private val lampRows = if (small) MINI_LAMP else OIL_LAMP
     private val lampTip = if (small) MINI_TIP else LAMP_TIP
     val lampAt: Pair<Int, Int> = across(LAMP_X) to parapet - lampRows.size + lampTip.second
-    val oilLampAt: Pair<Int, Int> = lampAt.first - lampTip.first to lampAt.second - lampTip.second
+
+    /** The lamp's top left corner: one more up and left for its outline. */
+    val oilLampAt: Pair<Int, Int> = lampAt.first - lampTip.first - 1 to lampAt.second - lampTip.second - 1
 
     /** A ware on the stall: a jar, a basket of fruit, a brass plate, a rolled rug. */
     private fun ware(kind: Int): Picture =
@@ -994,22 +993,32 @@ internal class ArabianNights(
         )
 
     /**
-     * The oil lamp of the tale: a brass lamp with a long spout and a curled handle, a small one on a small screen; at
-     * dusk and at night its wick is lit and lights its own brass.
+     * The lamp's gold: a light of its own like the genie's, as bright as text allows, not the hour's muted tones, so
+     * it shines against the sand-coloured parapet by day and by night; its outline a deep brown.
+     */
+    private val lampGold: Tones =
+        SkySprites.textSafe(Color(LAMP_GOLD)).let { c ->
+            val (lit, plain, shade, dark) = GLOW_STEPS.map { v -> Color(c.red * v, c.green * v, c.blue * v).toArgb() }
+            Tones(lit, plain, shade, dark, LAMP_RIM.toInt())
+        }
+
+    /**
+     * The oil lamp of the tale: a golden lamp with a long spout and a curled handle, a small one on a small screen,
+     * rimmed in deep brown all round so it reads over the parapet; at dusk and at night its wick is lit.
      */
     val oilLamp: Picture =
         picture(
             mapOf(
                 'f' to if (tones.night) lamp else 0,
-                'o' to if (tones.night) lampWarm else gold.lit,
-                'l' to if (tones.night) tones.lamp(LAMP_DIM, BRASS) else brass.lit,
-                'p' to brass.plain,
-                's' to brass.shade,
-                'd' to brass.dark,
-                'k' to brass.ink,
+                'o' to if (tones.night) lampWarm else lampGold.lit,
+                'l' to lampGold.lit,
+                'p' to lampGold.plain,
+                's' to lampGold.shade,
+                'd' to lampGold.dark,
+                'k' to lampGold.ink,
             ),
             *lampRows.toTypedArray(),
-        )
+        ).outlined(lampGold.ink, keep = if (tones.night) setOf(lamp) else emptySet())
 
     val nearLand: Picture =
         Picture(width, height).also { out ->
@@ -1075,7 +1084,7 @@ internal class ArabianNights(
         out.crown(cx + 1, cy, sized(FROND_REACH, 4), leaf, !small)
     }
 
-    /** The awning and its stall, the lantern string's rope, the brazier and the oil lamp. */
+    /** The awning and its stall, the brazier and the oil lamp. */
     private fun props(out: Picture) {
         // The stall in the awning's shade: a cloth hung at its back, the counter with its wares.
         val counterTop = floor - sized(COUNTER_UP)
@@ -1096,7 +1105,7 @@ internal class ArabianNights(
             var x = awningX + 4
             WARES.forEach { kind ->
                 val p = ware(kind)
-                out.draw(p, x, counterTop - p.height)
+                if (x + p.width <= awningEnd - 2) out.draw(p, x, counterTop - p.height)
                 x += p.width + 1
             }
         }
@@ -1119,41 +1128,49 @@ internal class ArabianNights(
             out[awningX + 2, y] = wood.ink
             if (awningEnd < width) out[awningEnd - 1, y] = wood.ink
         }
-        // The pole the string is tied to, and the rope from it to the palm.
-        if (!small) {
-            for (y in stringFrom.second - 1..floor) {
-                out[stringFrom.first, y] = wood.plain
-                out[stringFrom.first + 1, y] = wood.ink
-            }
-            for (x in stringFrom.first..stringTo.first) out[x, stringY(x)] = rope
-        }
         if (!small) out.draw(brazier, brazierAt.first - brazier.width / 2, brazierAt.second - brazier.height + 1)
         out.draw(oilLamp, oilLampAt.first, oilLampAt.second)
     }
 
     // ---- What moves ----
 
-    /** Where the lanterns hang on the string. */
+    /**
+     * Where the lanterns hang from the awning's front, one every [LANTERN_EVERY] columns from its left post to the
+     * screen's edge, but none where the palm's trunk, nearer than the stall, would stand in front of it.
+     */
     private val lanternsX: List<Int> =
         if (small || tiny) {
             emptyList()
         } else {
-            List(LANTERNS) { i -> stringFrom.first + (stringTo.first - stringFrom.first) * (i + 1) / (LANTERNS + 1) }
+            generateSequence(awningX + LANTERN_FROM) { it + LANTERN_EVERY }
+                .takeWhile { it < width - 2 }
+                .filter { x ->
+                    (awningFront..awningFront + LANTERN_TALL + CORDS.max()).all { y ->
+                        val trunk = trunkX(y)
+                        x + LANTERN_CLEAR < trunk || x - LANTERN_CLEAR > trunk + TRUNK_REACH
+                    }
+                }.toList()
         }
-    private val lanternTop = (lanternsX.minOfOrNull { stringY(it) } ?: 0) - 3
+
+    /** The row each lantern's cord ends at: they hang at different lengths under the fringe. */
+    private fun hangY(i: Int): Int = awningFront + FRINGE_TALL + CORDS[i % CORDS.size]
+
+    private val lanternTop = awningFront - GLOW_REACH
 
     /** The lanterns as they flicker, the still look first, all bright; by day one look, unlit. */
     val lanternLooks: List<Picture> =
         if (lanternsX.isEmpty()) {
             emptyList()
         } else {
-            val bottom = lanternsX.maxOf { stringY(it) } + LANTERN_TALL + 6
+            val bottom = lanternsX.indices.maxOf { hangY(it) } + LANTERN_TALL + GLOW_REACH
             List(if (tones.night) LANTERN_LOOKS else 1) { look ->
                 Picture(width, bottom - lanternTop).also { out ->
                     lanternsX.forEachIndexed { i, x ->
                         val level = if (look == 0) 2 else min(2, hash(3, i.toLong(), look.toLong(), 13))
                         val bright = look > 0 && hash(2, i.toLong(), look.toLong()) == 0
-                        lantern(out, x, stringY(x) + 1 - lanternTop, i, if (bright) 2 else level)
+                        // The cord from the awning's front, behind the fringe.
+                        for (y in awningFront until hangY(i)) out[x, y - lanternTop] = rope
+                        lantern(out, x, hangY(i) - lanternTop, i, if (bright) 2 else level)
                     }
                 }
             }
@@ -1519,17 +1536,20 @@ internal class ArabianNights(
             }
             if (lively) flock(step)
             if (lively) carpet(step)
-            if (smokeLooks.isNotEmpty()) {
-                val look = if (calm) ((step / SMOKE_STEPS) % SMOKE_LOOKS).toInt() else 0
-                add(PlacedPicture(smokeLooks[look], smokeAt.first, smokeAt.second, NEAR))
-            }
             val genie =
                 when {
                     surprise != null -> surprise.age(GENIE_SURPRISE, step)
                     lively -> genieSince(step)
                     else -> -1L
                 }
+            // The lamp on the parapet, its puff and its genie, behind all that is nearer: the brazier's smoke, the
+            // lanterns and the awning's fringe.
             if (lively && !genieOut(genie)) puff(step)
+            genieAt(genie)
+            if (smokeLooks.isNotEmpty()) {
+                val look = if (calm) ((step / SMOKE_STEPS) % SMOKE_LOOKS).toInt() else 0
+                add(PlacedPicture(smokeLooks[look], smokeAt.first, smokeAt.second, NEAR))
+            }
             if (lanternLooks.isNotEmpty()) {
                 val look = if (calm && lanternLooks.size > 1) flicker(step) else 0
                 add(PlacedPicture(lanternLooks[look], 0, lanternTop, NEAR))
@@ -1537,8 +1557,6 @@ internal class ArabianNights(
             if (fringeLooks.isNotEmpty()) {
                 add(PlacedPicture(fringeLooks[if (calm) stir(step) else 0], awningX, awningFront, NEAR))
             }
-            // The genie in front of the lantern string.
-            genieAt(genie)
         }
 
     /** How far the fringe lifts or drops at [x] in its [look]th look, -1 to 1. */
@@ -1858,7 +1876,7 @@ internal class ArabianNights(
          * The palm on the terrace: where, how it leans, where its crown is;
          * its fronds, as angle and length, and dates.
          */
-        const val PALM_X = 0.86f
+        const val PALM_X = 0.9f
         const val PALM_LEAN = 7
         const val CROWN_AT = 0.26f
         const val TRUNK_THIN = 0.5f
@@ -1882,11 +1900,11 @@ internal class ArabianNights(
         val DATES = listOf(-1 to 1, 0 to 2, 1 to 1, -1 to 2, 1 to 2, 0 to 3, 2 to 2)
 
         /** The awning: where, how deep, its slant and stripes; the stall's counter and wares. */
-        const val AWNING_X = 0.74f
+        const val AWNING_X = 0.69f
         const val AWNING_AT = 0.6f
         const val AWNING_DEEP = 6
         const val AWNING_SLANT = 0.7f
-        const val AWNING_PAST = 6
+        const val PALM_GAP = 3
         const val STRIPE = 5
         const val COUNTER_UP = 6
         const val COUNTER_DOWN = 3
@@ -1899,23 +1917,25 @@ internal class ArabianNights(
         const val TILE_WIDE = 18f
         val FLOOR_ROWS = setOf(5)
 
-        /** The lantern string: where it starts, how much it sags; the lanterns. */
-        const val STRING_AT = 0.55f
-
-        /** The pole the string is tied to on its left, and how much lower than at the palm. */
-        const val POLE_X = 0.5f
-        const val POLE_DOWN = 3
-        const val STRING_SAG = 6
-        const val LANTERNS = 5
+        /**
+         * The lanterns under the awning: the first so far right of its left edge, one every so many columns, each
+         * so far clear of the palm's trunk (as wide as [TRUNK_REACH]); their cords' lengths under the fringe.
+         */
+        const val LANTERN_FROM = 5
+        const val LANTERN_EVERY = 7
+        const val LANTERN_CLEAR = 3
+        const val TRUNK_REACH = 4
+        const val FRINGE_TALL = 2
+        val CORDS = listOf(1, 3, 2, 4)
         const val LANTERN_TALL = 9
         const val LANTERN_LOOKS = 4
         const val FLICKER_ODDS = 9
         const val FLICKER_STEPS = 3L
 
         /** The brazier and the oil lamp: where. */
-        const val BRAZIER_X = 0.64f
+        const val BRAZIER_X = 0.61f
         const val BRAZIER_DOWN = 6
-        const val LAMP_X = 0.56f
+        const val LAMP_X = 0.53f
 
         /** The fringe: its looks, its wave, its gusts. */
         const val FRINGE_LOOKS = 4
@@ -1992,6 +2012,8 @@ internal class ArabianNights(
          * (pouring out, forming, hovering, back into smoke, -1 for the lamp's glint), each [GENIE_STEPS] long; how
          * often.
          */
+        const val LAMP_GOLD = 0xFFFFC83CL
+        const val LAMP_RIM = 0xFF2A1606L
         const val GENIE_GLEAM = 0xFF7FD3FFL
         const val GENIE_LIGHT = 0xFF3FA9F5L
         const val GENIE_DEEP = 0xFF1C5FA8L
@@ -2099,3 +2121,23 @@ internal class ArabianNights(
         const val WING_STEPS = 2L
     }
 }
+
+/**
+ * This picture one pixel bigger all round, every clear pixel next to one of its own (not one of [keep], such as a
+ * flame) in [ink]: an outline round its shape.
+ */
+private fun Picture.outlined(
+    ink: Int,
+    keep: Set<Int> = emptySet(),
+): Picture =
+    Picture(width + 2, height + 2).also { out ->
+        out.draw(this, 1, 1)
+        val solid = { x: Int, y: Int -> this[x, y].let { it != 0 && it !in keep } }
+        for (y in -1..height) {
+            for (x in -1..width) {
+                if (this[x, y] == 0 && (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))) {
+                    out[x + 1, y + 1] = ink
+                }
+            }
+        }
+    }
