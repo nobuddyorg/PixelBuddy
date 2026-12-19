@@ -4,7 +4,10 @@
 The budget in .github/startup-budget-ratio is PixelBuddy's median cold start divided by Settings' median cold start.
 Measuring both on the same emulator in the same job makes the check independent of how fast the CI runner is: the
 same code measured 382 ms on one runner and 645 ms on another. The cold start with a world over the sky (#303),
-coldStartupWorld, has the same budget: the world is built off the main thread, so it mustn't slow the start.
+coldStartupWorld, has the same budget: the world is built off the main thread, so it mustn't slow the start. The cold
+start without any profile, coldStartupNoProfile, as after installing an APK from GitHub Releases before Android's
+background dexopt, is reported only: its budget comes after the first runs. So is each start's time to full display,
+until home shows its apps (the first frame is only the theme's background while the settings are read).
 
 Usage: scripts/check-startup.py <directory with *-benchmarkData.json> <file from scripts/reference-startup.sh>
 """
@@ -45,6 +48,27 @@ def check(results_dir, reference_file, budget):
                 f"{budget:.2f} (.github/startup-budget-ratio)"
             )
             ok = False
+    no_profile = results.get("coldStartupNoProfile")
+    if no_profile is not None:
+        no_profile_median = no_profile["metrics"]["timeToInitialDisplayMs"]["median"]
+        lines.insert(
+            1,
+            f"PixelBuddy cold startup without a profile: median {no_profile_median:.0f} ms, "
+            f"ratio {no_profile_median / reference:.2f} (reported only)",
+        )
+    full = [
+        f"{label} {result['metrics']['timeToFullDisplayMs']['median']:.0f} ms"
+        for label, result in (
+            ("median", startup),
+            ("without a profile", no_profile),
+            ("with a world", world),
+        )
+        if result is not None and "timeToFullDisplayMs" in result["metrics"]
+    ]
+    if full:
+        # After PixelBuddy's other lines, before Settings'.
+        settings_line = next(i for i, line in enumerate(lines) if line.startswith("Settings cold startup"))
+        lines.insert(settings_line, f"PixelBuddy home with its apps (full display): {', '.join(full)} (reported only)")
     if ratio > budget:
         lines.append(
             f"::error::PixelBuddy starts {ratio:.2f}× as long as Settings, over the budget of {budget:.2f} "
