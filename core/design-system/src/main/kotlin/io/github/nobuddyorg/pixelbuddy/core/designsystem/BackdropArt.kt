@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 // The worlds behind home (#303) as plain pixels, so what they show is tested without drawing.
 
@@ -187,11 +188,27 @@ internal data class BackdropFocus(
     }
 }
 
+/** The quiet bottom's share of the height that all worlds kept before they stood lower. */
+private const val THICK_QUIET = 0.12f
+
 /** A world drawn for an [area]: its layers once, back to front, and what moves per step. */
 internal abstract class WorldArt(
     val area: BackdropArea,
 ) {
     abstract val layers: List<BackdropLayer>
+
+    /**
+     * How many rows lower a world stands over a quiet bottom of [share] of its height, at least [least] rows, than over
+     * the thicker one of [THICK_QUIET] all worlds once kept: it moves down whole, none of it grown.
+     */
+    protected fun lowered(
+        share: Float,
+        least: Int,
+    ): Int =
+        max(
+            0,
+            max(least, (area.height * THICK_QUIET).roundToInt()) - max(least, (area.height * share).roundToInt()),
+        )
 
     /** Where its landmark stands (#337), for the world picker's cards. */
     open val focus: BackdropFocus get() = BackdropFocus.LowerRight

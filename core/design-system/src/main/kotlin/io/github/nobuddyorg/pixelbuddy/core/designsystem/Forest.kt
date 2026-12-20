@@ -36,18 +36,28 @@ internal class Forest(
     private val tones: BackdropTones,
 ) : WorldArt(area) {
     /** Its landmark for the world picker's cards (#337): the mossy arch between the big trunks. */
-    override val focus: BackdropFocus = BackdropFocus(0.45f, 0.66f, 0.95f, 0.85f)
+    override val focus: BackdropFocus = BackdropFocus(0.45f, 0.7f, 0.95f, 0.89f)
 
     private val width = area.width
     private val height = area.height
 
     // ---- Rows ----
 
-    /** The first row of the quiet bottom, kept plain for the app list. */
+    /** Just below the middle of the screen: the moon rises from here, where it stood before the forest moved down. */
+    private val skyTop: Int = height / 2 + 1
+
+    /**
+     * The first row of the quiet bottom, kept still and plain behind the search hint: thin, so the forest stands low
+     * and little of it is bare soil.
+     */
     private val quiet: Int = height - max(MIN_QUIET, (height * QUIET_SHARE).roundToInt())
 
-    /** The first row the world may use: just below the middle of the screen. */
-    private val top: Int = height / 2 + 1
+    /**
+     * The first row the world may use: just below the middle of the screen, and lower by as much as the quiet bottom
+     * is thinner than it once was, so the whole forest moves down rather than growing taller.
+     */
+    private val top: Int =
+        skyTop + lowered(QUIET_SHARE, MIN_QUIET)
 
     /** The mossy ground's top, a little over the quiet bottom. */
     private val floor: Int = quiet - ((quiet - top) / FLOOR_SHARE).coerceIn(1, FLOOR_UP)
@@ -493,7 +503,7 @@ internal class Forest(
     private val moonRadius = sized(MOON_RADIUS, 2)
     private val haloWidth = sized(HALO, 1)
     private val moonX = across(MOON_AT)
-    private val moonY = top + moonRadius + haloWidth * 2
+    private val moonY = skyTop + moonRadius + haloWidth * 2
 
     /** A ray of sunlight: the column it starts from on its top row, and how wide it is. */
     private class Ray(
@@ -1398,7 +1408,7 @@ internal class Forest(
     }
 
     private companion object {
-        const val QUIET_SHARE = 0.12f
+        const val QUIET_SHARE = 0.08f
         const val MIN_QUIET = 3
 
         /** The ground's top is this share of the rows above the quiet bottom over it, this many at most. */

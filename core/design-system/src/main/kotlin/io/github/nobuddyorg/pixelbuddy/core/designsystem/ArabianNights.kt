@@ -41,7 +41,7 @@ internal class ArabianNights(
     private val tones: BackdropTones,
 ) : WorldArt(area) {
     /** Its landmark for the world picker's cards (#337): the palace with its onion domes. */
-    override val focus: BackdropFocus = BackdropFocus(0.35f, 0.64f, 0.85f, 0.83f)
+    override val focus: BackdropFocus = BackdropFocus(0.35f, 0.68f, 0.85f, 0.87f)
 
     private val width = area.width
     private val height = area.height
@@ -52,7 +52,7 @@ internal class ArabianNights(
     val quiet: Int = height - max(MIN_QUIET, (height * QUIET_SHARE).roundToInt())
 
     /** The first row the world may use: just below the middle of the screen. */
-    val top: Int = height / 2 + 1
+    val top: Int = height / 2 + 1 + lowered(QUIET_SHARE, MIN_QUIET)
     private val room = max(1, quiet - top)
 
     /** The scene keeps to [MAX_SCENE] columns in the middle of a wide screen; the city and the terrace go on. */
@@ -1661,7 +1661,7 @@ internal class ArabianNights(
     }
 
     private companion object {
-        const val QUIET_SHARE = 0.12f
+        const val QUIET_SHARE = 0.08f
         const val MIN_QUIET = 3
         const val NOISE = 1000
         val BAYER = Dither.bayerMatrix(4)

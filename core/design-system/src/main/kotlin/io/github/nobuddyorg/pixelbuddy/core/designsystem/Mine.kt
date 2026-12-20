@@ -43,7 +43,7 @@ internal class Mine(
     private val tones: BackdropTones,
 ) : WorldArt(area) {
     /** Its landmark for the world picker's cards (#337): the gate, the mine cart and the forge. */
-    override val focus: BackdropFocus = BackdropFocus(0.35f, 0.7f, 0.87f, 0.88f)
+    override val focus: BackdropFocus = BackdropFocus(0.35f, 0.74f, 0.87f, 0.92f)
 
     private val width = area.width
     private val height = area.height
@@ -54,7 +54,7 @@ internal class Mine(
     private val quiet: Int = height - max(MIN_QUIET, (height * QUIET_SHARE).roundToInt())
 
     /** The first row the world may use: just below the middle of the screen. */
-    private val top: Int = height / 2 + 1
+    private val top: Int = height / 2 + 1 + lowered(QUIET_SHARE, MIN_QUIET)
 
     /** The ground's front edge: the sleepers lie in it, the rails run on them just over the quiet bottom. */
     private val floor: Int = quiet - 1
@@ -1904,7 +1904,7 @@ internal class Mine(
     }
 
     private companion object {
-        const val QUIET_SHARE = 0.12f
+        const val QUIET_SHARE = 0.08f
         const val MIN_QUIET = 3
         const val PERCENT = 100f
 

@@ -41,7 +41,7 @@ internal class SunkenCity(
     private val tones: BackdropTones,
 ) : WorldArt(area) {
     /** Its landmark for the world picker's cards (#337): the broken arches and pillars. */
-    override val focus: BackdropFocus = BackdropFocus(0.45f, 0.69f, 0.95f, 0.86f)
+    override val focus: BackdropFocus = BackdropFocus(0.45f, 0.73f, 0.95f, 0.9f)
 
     private val width = area.width
     private val height = area.height
@@ -52,7 +52,7 @@ internal class SunkenCity(
     val quiet: Int = height - max(MIN_QUIET, (height * QUIET_SHARE).roundToInt())
 
     /** The first row the world may use: just below the middle of the screen; the surface's crests lie on it. */
-    private val top: Int = height / 2 + 1
+    private val top: Int = height / 2 + 1 + lowered(QUIET_SHARE, MIN_QUIET)
 
     /** The rows from [top] down to the quiet bottom. */
     private val room: Int = max(1, quiet - top)
@@ -1449,7 +1449,7 @@ internal class SunkenCity(
     }
 
     private companion object {
-        const val QUIET_SHARE = 0.12f
+        const val QUIET_SHARE = 0.08f
         const val MIN_QUIET = 3
         const val PERCENT = 100f
         const val NOISE = 1000

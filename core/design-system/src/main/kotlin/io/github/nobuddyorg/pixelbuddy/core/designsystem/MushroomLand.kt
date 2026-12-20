@@ -36,7 +36,7 @@ internal class MushroomLand(
     private val tones: BackdropTones,
 ) : WorldArt(area) {
     /** Its landmark for the world picker's cards (#337): the giant toadstools and the golden block. */
-    override val focus: BackdropFocus = BackdropFocus(0.4f, 0.64f, 0.95f, 0.86f)
+    override val focus: BackdropFocus = BackdropFocus(0.4f, 0.68f, 0.95f, 0.9f)
 
     private val width = area.width
     private val height = area.height
@@ -47,7 +47,7 @@ internal class MushroomLand(
     val quiet: Int = height - max(MIN_QUIET, (height * QUIET_SHARE).roundToInt())
 
     /** The first row the world may use: just below the middle of the screen. */
-    val top: Int = height / 2 + 1
+    val top: Int = height / 2 + 1 + lowered(QUIET_SHARE, MIN_QUIET)
 
     private val room: Int = max(1, quiet - top)
 
@@ -1288,7 +1288,7 @@ internal class MushroomLand(
         const val BAYER_CELLS = 16f
         const val DITHER_SPREAD = 0.12f
 
-        const val QUIET_SHARE = 0.12f
+        const val QUIET_SHARE = 0.08f
         const val MIN_QUIET = 3
         const val GROUND_SHARE = 14
         const val GROUND_UP = 8
