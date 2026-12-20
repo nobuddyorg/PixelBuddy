@@ -188,10 +188,10 @@ internal data class BackdropFocus(
     }
 }
 
-/** A world drawn for an [area]: its layers once, back to front, and what moves per step. */
 /** The quiet bottom's share of the height that all worlds kept before they stood lower. */
 private const val THICK_QUIET = 0.12f
 
+/** A world drawn for an [area]: its layers once, back to front, and what moves per step. */
 internal abstract class WorldArt(
     val area: BackdropArea,
 ) {
@@ -204,7 +204,11 @@ internal abstract class WorldArt(
     protected fun lowered(
         share: Float,
         least: Int,
-    ): Int = max(0, max(least, (area.height * THICK_QUIET).roundToInt()) - max(least, (area.height * share).roundToInt()))
+    ): Int =
+        max(
+            0,
+            max(least, (area.height * THICK_QUIET).roundToInt()) - max(least, (area.height * share).roundToInt()),
+        )
 
     /** Where its landmark stands (#337), for the world picker's cards. */
     open val focus: BackdropFocus get() = BackdropFocus.LowerRight
