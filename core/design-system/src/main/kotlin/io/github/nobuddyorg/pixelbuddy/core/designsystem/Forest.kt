@@ -26,8 +26,9 @@ import kotlin.math.sqrt
  * rays slant down through the far wood and the firs. Calm, fireflies drift
  * and glow at dusk and at night, the moon's halo breathes and by day motes of dust float down the rays; lively, leaves
  * come loose from the canopy and tumble down, and very rarely a small adventurer in a hooded cloak walks in, pulls the
- * sword out of its stone, holds it up high with a glint on its blade, puts it back and walks off. The trees stand
- * still, so the sun's rays keep their place on them and the big trees' crowns never cross the moon.
+ * sword out of its stone, holds it up high in a beam of light with a glint on its blade, puts it back and walks
+ * off. The trees stand still, so the sun's rays keep their place on them and the big trees' crowns never cross the
+ * moon.
  * Our own drawing: no game's or film's forest, characters or art.
  */
 internal class Forest(
@@ -818,6 +819,54 @@ internal class Forest(
     val glints: List<Picture> =
         SWORD_GLINTS.map { picture(mapOf('x' to glint), *it.toTypedArray()) }
 
+    /** Where the sword's point is while he holds it up high. */
+    private val raisedY = swordY + SWORD_GRIP - PULL_ROWS - (SWORD.size - 1 - SWORD_GRIP)
+
+    /** The light that falls on the sword held up: the sun's by day, warm at dusk, the moon's at night. */
+    private val beamLight =
+        SkySprites
+            .textSafe(
+                Color(
+                    when {
+                        tones.dark -> BEAM_MOON
+                        tones.night -> BEAM_DUSK
+                        else -> BEAM_SUN
+                    },
+                ),
+            ).toArgb()
+
+    /** The beam's top row and the column its left edge starts from: over the raised sword, in the lower half. */
+    private val beamTop = max(top, raisedY - BEAM_TALL)
+    private val beamLeft = swordX + Math.floorDiv(beamTop - raisedY, RAY_SLANT) - BEAM_HALF
+
+    /**
+     * A beam of light shining down through the trees onto the sword he holds up, slanting as the sun's rays do and
+     * widening towards the ground, dithered into the air: first [BEAM_THIN] (as it comes and goes), then full.
+     */
+    val beamLooks: List<Picture> =
+        if (!hasAdventurer) {
+            emptyList()
+        } else {
+            val rows = floor - beamTop + 1
+            val wide =
+                Math.floorDiv(floor - raisedY, RAY_SLANT) - Math.floorDiv(beamTop - raisedY, RAY_SLANT) +
+                    2 * BEAM_HALF + 1
+            List(2) { look ->
+                Picture(wide, rows).also { out ->
+                    for (r in 0 until rows) {
+                        val y = beamTop + r
+                        val cx = swordX + Math.floorDiv(y - raisedY, RAY_SLANT) - beamLeft
+                        val half = 1 + (BEAM_HALF - 1) * r / max(1, rows - 1)
+                        for (dx in -half..half) {
+                            val x = cx + dx
+                            val dots = if (look == BEAM_THIN || abs(dx) == half) 4 else 2
+                            if ((x + y).mod(dots) == 0) out[x, r] = beamLight
+                        }
+                    }
+                }
+            }
+        }
+
     /** The sunlit clearing round the stone: brighter moss, in the sun by day and under the moon on a dark night. */
     private val clearingLit = if (tones.dark) moonlit(0xFF5E9040, 0xFF56688E) else sunlit(mossLit, CLEARING_SUN)
     private val clearing = if (tones.dark) mossLit else sunlit(moss, CLEARING_SUN * 2 / 3)
@@ -1224,9 +1273,9 @@ internal class Forest(
 
     /**
      * The sword in its stone; very rarely, lively, an adventurer walks out from behind the trunk on the left, grips it,
-     * pulls it out, holds it up high, point up, its blade glinting, puts it back and walks away behind the trunk again:
-     * [t] steps after he set out, if he is out. He and the sword are behind the stone, which hides the blade's lower
-     * part and his feet.
+     * pulls it out, holds it up high, point up, in a beam of light, its blade glinting, puts it back and walks away
+     * behind the trunk again: [t] steps after he set out, if he is out. He and the sword are behind the stone, which
+     * hides the blade's lower part and his feet.
      */
     private fun MutableList<PlacedPicture>.sword(t: Long) {
         if (!hasAdventurer || t !in 0 until visitSteps) {
@@ -1270,13 +1319,14 @@ internal class Forest(
             }
 
             else -> {
-                // Held up high, point up, a glint running up the blade now and then.
+                // Held up high, point up, in a beam of light, a glint running up the blade now and then.
                 val held = gripRow - PULL_ROWS
-                val raisedY = held - (SWORD.size - 1 - SWORD_GRIP)
+                val h = t - (visitSteps / 2 - HOLD_STEPS / 2)
+                val thin = h < BEAM_FADE || h >= HOLD_STEPS - BEAM_FADE
+                add(PlacedPicture(beamLooks[if (thin) BEAM_THIN else BEAM_FULL], beamLeft, beamTop, NEAR_MID_LAYER))
                 add(standing(adventurerLooks[RAISING_LOOK]))
                 add(PlacedPicture(swordRaised, swordLeft, raisedY, NEAR_MID_LAYER))
                 add(handsAt(held))
-                val h = t - (visitSteps / 2 - HOLD_STEPS / 2)
                 val glint = (h / GLINT_STEPS % (glints.size + 1)).toInt() - 1
                 if (glint >= 0) {
                     val look = glints[glint]
@@ -1506,7 +1556,7 @@ internal class Forest(
         const val FROND_SHORTER = 0.3f
         const val FROND_CURL = 0.07f
 
-        const val ARCH_AT = 0.62f
+        const val ARCH_AT = 0.66f
         const val ARCH_HALF = 8
         const val SMALL_ARCH_HALF = 4
         const val ARCH_TALL = 36
@@ -1573,7 +1623,7 @@ internal class Forest(
         const val FIREFLY_REACH = 3.0
 
         /** The sword in the stone: where across the scene, its rows over the stone, its grip's row, the clearing. */
-        const val SWORD_AT = 0.45f
+        const val SWORD_AT = 0.49f
         const val SMALL_SWORD_AT = 0.4f
         const val SWORD_SHOWS = 7
         const val SWORD_GRIP = 3
@@ -1585,7 +1635,7 @@ internal class Forest(
          * The adventurer: once in so many steps, at a time of his own; pixels a step as he walks; steps to turn and
          * grip; rows he pulls the sword up, a row a step; steps he holds it up, a glint every so many; where the glint is.
          */
-        const val ADVENTURER_PERIOD = 2_400L
+        const val ADVENTURER_PERIOD = 2_600L
         const val PACE = 2
         const val TURN_STEPS = 4
         const val GRIP_STEPS = 3
@@ -1593,6 +1643,20 @@ internal class Forest(
         const val HOLD_STEPS = 24L
         const val GLINT_STEPS = 4L
         const val GLINT_DOWN = 3
+
+        /**
+         * The beam on the raised sword: how far above its point it starts, how wide it grows each side, its two looks,
+         * how many steps it shows thin as he lifts the sword and before he puts it back; its light by day, at dusk
+         * and at night.
+         */
+        const val BEAM_TALL = 40
+        const val BEAM_HALF = 3
+        const val BEAM_THIN = 0
+        const val BEAM_FULL = 1
+        const val BEAM_FADE = 3L
+        const val BEAM_SUN = 0xFFFFF0B8L
+        const val BEAM_DUSK = 0xFFFFC890L
+        const val BEAM_MOON = 0xFFC8D8FFL
         const val FACING_LOOK = 2
         const val GRIPPING_LOOK = 3
         const val LIFTING_LOOK = 4
