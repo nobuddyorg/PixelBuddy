@@ -691,7 +691,7 @@ class BackdropSurprisesTest {
         /** The most looks one surprise is drawn in: the highway's light line has a look for each run of rows. */
         const val MAX_LOOKS = 32
 
-        const val QUIET_PERCENT = 12
+        const val QUIET_PERCENT = 8
 
         /** The mine's critters: how many march, and the look of one dropping; the desert's camels. */
         const val CRITTERS = 4

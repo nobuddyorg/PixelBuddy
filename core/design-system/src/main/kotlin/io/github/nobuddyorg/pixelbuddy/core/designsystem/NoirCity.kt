@@ -31,7 +31,7 @@ internal class NoirCity(
     private val tones: BackdropTones,
 ) : WorldArt(area) {
     /** Its landmark for the world picker's cards (#337): the hotel's sign and the office window. */
-    override val focus: BackdropFocus = BackdropFocus(0.48f, 0.63f, 0.98f, 0.82f)
+    override val focus: BackdropFocus = BackdropFocus(0.48f, 0.67f, 0.98f, 0.86f)
 
     private val width = area.width
     private val height = area.height
@@ -1331,7 +1331,7 @@ internal class NoirCity(
         const val SMALL_WIDTH = 90
         const val SMALL_HEIGHT = 180
 
-        const val QUIET_SHARE = 0.12f
+        const val QUIET_SHARE = 0.08f
 
         /** Our parapet's plain wall lies a little in the horizon's haze, so it stays behind the app list. */
         const val PARAPET_HAZE = 0.14f

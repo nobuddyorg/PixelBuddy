@@ -43,7 +43,7 @@ internal class Space(
     private val tones: BackdropTones,
 ) : WorldArt(area) {
     /** Its landmark for the world picker's cards (#337): the ringed planet. */
-    override val focus: BackdropFocus = BackdropFocus(0.32f, 0.69f, 0.98f, 0.88f)
+    override val focus: BackdropFocus = BackdropFocus(0.32f, 0.73f, 0.98f, 0.92f)
 
     private val width = area.width
     private val height = area.height
@@ -54,7 +54,7 @@ internal class Space(
     val quiet: Int = height - max(MIN_QUIET, (height * QUIET_SHARE).roundToInt())
 
     /** The first row the world may use: just below the middle of the screen. */
-    val top: Int = height / 2 + 1
+    val top: Int = height / 2 + 1 + lowered(QUIET_SHARE, MIN_QUIET)
 
     /** The rows from [top] down to the quiet bottom. */
     private val room: Int = max(1, quiet - top)
@@ -252,8 +252,11 @@ internal class Space(
 
     // ---- The stars ----
 
-    /** The rows the stars keep to: from the top of the room down to just over the quiet bottom. */
-    private val starTop = top
+    /**
+     * The rows the stars keep to: from just below the middle of the screen, where the sky stays dark enough for them
+     * however low the land stands, down to just over the quiet bottom.
+     */
+    val starTop = height / 2 + 1
     private val starRows = max(1, quiet - 1 - starTop)
 
     /** Where row [y]'s stars lie for their colour: the sky's band there and the dust's level, so they take few. */
@@ -1147,7 +1150,7 @@ internal class Space(
     )
 
     private companion object {
-        const val QUIET_SHARE = 0.12f
+        const val QUIET_SHARE = 0.08f
         const val MIN_QUIET = 3
         const val NOISE = 1000
         const val BAYER_CELLS = 16f

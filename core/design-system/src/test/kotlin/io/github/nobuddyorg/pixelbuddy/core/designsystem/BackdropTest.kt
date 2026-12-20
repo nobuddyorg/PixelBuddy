@@ -3070,7 +3070,7 @@ class BackdropTest {
             assertTrue(sun.y > area.height / 2, "$area")
             assertTrue(middle in art.horizon - picture.height / 2 until art.horizon, "$area: at $middle")
             // Big: a good share of the room under the sky, and the far land covers some of it.
-            val room = art.quiet - area.height / 2
+            val room = art.quiet - area.height / 2 - lowered(area)
             assertTrue(picture.height * MIN_SUN_SHARE_OF_ROOM >= room, "$area: ${picture.height} of $room")
             val shown = art.compose(art.frame(0, BackdropMotion.Still))
             val all = picture.pixels.count { it != 0 }
@@ -4145,7 +4145,7 @@ class BackdropTest {
                         val placed = art.starLayers(art.frame(step, motion)).filter { it.picture === stars }
                         // Two copies side by side while drifted, so the layer covers the width all the time.
                         if (placed.size == 2) assertEquals(placed[0].x - phone.width, placed[1].x, "$sky, $motion")
-                        assertTrue(placed.all { it.after == SPACE_STARS && it.y == art.top })
+                        assertTrue(placed.all { it.after == SPACE_STARS && it.y == art.starTop })
                         placed[0].x
                     }
                 }
@@ -4189,7 +4189,7 @@ class BackdropTest {
             listOf(NightSky, PixelBuddyColors.Sky, DaySky).associateWith { sky ->
                 val art = space(sky)
                 val layers = listOf(art.farStars, art.midStars, art.nearStars)
-                layers.forEach { stars -> assertTrue(art.top + stars.height <= art.quiet, "$sky") }
+                layers.forEach { stars -> assertTrue(art.starTop + stars.height <= art.quiet, "$sky") }
                 val rows = { from: Float, to: Float ->
                     layers.sumOf { stars ->
                         val first = (stars.height * from).toInt()
@@ -4212,7 +4212,7 @@ class BackdropTest {
                 .filter { art.nearStars.pixels[it] != 0 }
                 .forEach { i ->
                     val x = i % phone.width
-                    val y = i / phone.width + art.top
+                    val y = i / phone.width + art.starTop
                     if (still[x, y] != art.nearStars.pixels[i]) return@forEach
                     val star = Color(still[x, y]).luminance()
                     val around = Color(art.backdrop[x, y - 1].takeIf { it != 0 } ?: still[x, y]).luminance()
@@ -5806,6 +5806,10 @@ class BackdropTest {
         }
     }
 
+    /** How many rows lower the worlds stand over their 8% quiet bottom than over the 12% one they kept before. */
+    private fun lowered(area: BackdropArea) =
+        maxOf(3, Math.round(area.height * 0.12f)) - maxOf(3, Math.round(area.height * QUIET_PERCENT / 100f))
+
     private companion object {
         const val EPSILON = 0.001f
 
@@ -5919,7 +5923,7 @@ class BackdropTest {
         const val MINE_COMPOSE_EVERY = 97L
 
         /** The bottom part of the screen kept quiet, for the app list. */
-        const val QUIET_PERCENT = 12
+        const val QUIET_PERCENT = 8
 
         /**
          * Home's names: the rows they reach down to with many favorites, from the world's top, and where they end

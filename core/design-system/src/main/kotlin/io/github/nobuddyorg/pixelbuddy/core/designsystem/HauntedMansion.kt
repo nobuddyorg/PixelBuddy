@@ -32,7 +32,7 @@ internal class HauntedMansion(
     private val tones: BackdropTones,
 ) : WorldArt(area) {
     /** Its landmark for the world picker's cards (#337): the mansion on its hill. */
-    override val focus: BackdropFocus = BackdropFocus(0.4f, 0.56f, 0.92f, 0.8f)
+    override val focus: BackdropFocus = BackdropFocus(0.4f, 0.6f, 0.92f, 0.84f)
 
     private val width = area.width
     private val height = area.height
@@ -41,7 +41,7 @@ internal class HauntedMansion(
     private val quiet: Int = height - max(MIN_QUIET, (height * QUIET_SHARE).roundToInt())
 
     /** The rows the world has: below the middle of the screen, above the quiet bottom. */
-    private val room = quiet - 1 - height / 2
+    private val room = quiet - 1 - height / 2 - lowered(QUIET_SHARE, MIN_QUIET)
 
     /** Where there is little room the mansion is a little house on a knoll, or a simpler mansion. */
     private val tiny = width < TINY_WIDTH || room < SMALL_HOUSE.size + SMALL_MIN_RISE + 1
@@ -1160,7 +1160,7 @@ internal class HauntedMansion(
         const val MISTY = 0.4f
         const val SMALL_WIDTH = 90
 
-        const val QUIET_SHARE = 0.12f
+        const val QUIET_SHARE = 0.08f
         const val MIN_QUIET = 3
 
         /** The scene keeps to this many columns in the middle of a wide screen. */
