@@ -1112,6 +1112,26 @@ class BackdropTest {
         assertTrue(held.isNotEmpty())
         assertTrue(held.any { frame -> frame.pictures.any { it.picture in art.glints } })
         assertTrue(art.glints.all { glint -> held.any { frame -> frame.pictures.any { it.picture === glint } } })
+        // Held up, it stands in a beam of light from above: only then, behind him and the sword, in the lower half,
+        // falling on the blade; thin as it comes and goes, full in between.
+        frames.forEachIndexed { i, frame ->
+            val beam = frame.pictures.indexOfFirst { it.picture in art.beamLooks }
+            val raised = frame.pictures.indexOfFirst { it.picture === art.swordRaised }
+            assertEquals(raised >= 0, beam >= 0, "at $i")
+            if (beam >= 0) {
+                val him = frame.pictures.indexOfFirst { it.picture in art.adventurerLooks }
+                assertTrue(beam < him && beam < raised, "at $i")
+                val b = frame.pictures[beam]
+                val s = frame.pictures[raised]
+                assertTrue(b.y > phone.height / 2 && b.y < s.y, "at $i: ${b.y}")
+                val onBlade =
+                    (s.y until s.y + s.picture.height).any { y ->
+                        (s.x until s.x + s.picture.width).any { x -> b.picture[x - b.x, y - b.y] != 0 }
+                    }
+                assertTrue(onBlade, "at $i")
+            }
+        }
+        assertTrue(art.beamLooks.all { look -> held.any { frame -> frame.pictures.any { it.picture === look } } })
         assertTrue(frames.any { art.sword(it).picture === art.sword && art.sword(it).y < rest.y })
         // He comes from behind the trunk on the left and goes back behind it: hidden when he comes and goes.
         seen.zipWithNext().forEachIndexed { i, (a, b) ->

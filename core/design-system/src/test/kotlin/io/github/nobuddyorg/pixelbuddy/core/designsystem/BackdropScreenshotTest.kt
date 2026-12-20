@@ -406,6 +406,15 @@ class BackdropScreenshotTest {
     }
 
     @Test
+    fun `forest's surprise, the adventurer holding the sword up in a beam of moonlight (#332)`() {
+        val moment =
+            momentOf<Forest>(BackdropWorld.Forest, NightSky, 0) { frame ->
+                frame.pictures.any { it.picture === beamLooks.last() }
+            }
+        surprise(BackdropWorld.Forest, 0, moment, "Backdrop_forest_sword.png")
+    }
+
+    @Test
     fun `mine at dusk, still`() {
         compose.setContent { World(BackdropScene(BackdropWorld.Mine)) }
         compose.onRoot().captureRoboImage("Backdrop_mine.png")
