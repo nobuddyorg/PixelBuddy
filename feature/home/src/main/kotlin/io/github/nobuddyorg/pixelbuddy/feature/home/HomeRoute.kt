@@ -885,6 +885,7 @@ fun HomeRoute(
                             dizziness = if (world?.let(pet::dizzyIn) == true) worldState?.dizziness ?: 0 else 0,
                             // Now and then it plays with a find from its shelf (#200).
                             finds = finds,
+                            resetKey = resetKey,
                         )
                     }
                 } else {
