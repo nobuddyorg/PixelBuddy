@@ -50,6 +50,12 @@ data class WidgetHeights(
     val max: Int,
 ) {
     val resizable: Boolean get() = max > min
+
+    /**
+     * The height for the [chosen] one: within what this widget may have, as it can be another widget's, or come from a
+     * file with a height no layout can hold. None is chosen: the [default] as it is.
+     */
+    fun of(chosen: Int?): Int = chosen?.coerceIn(min, max) ?: default
 }
 
 /**

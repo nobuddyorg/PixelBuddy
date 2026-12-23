@@ -802,7 +802,7 @@ fun HomeRoute(
             icon = { app -> AppIcon(app, icons, iconStyles.lookFor(app.key), size = iconSize) },
             widget =
                 if (homeWidgets != null && widgetId != null && widgetHeights != null) {
-                    { WidgetSlot(homeWidgets, widgetId, widgetSettings.heightDp ?: widgetHeights.default) }
+                    { WidgetSlot(homeWidgets, widgetId, widgetHeights.of(widgetSettings.heightDp)) }
                 } else {
                     null
                 },
