@@ -60,11 +60,18 @@ class PrimitivesTest {
     fun `sobel is zero on flat areas and strong on a step`() {
         val size = 8
         val step = DoubleArray(size * size) { if (it % size < 4) 0.0 else 1.0 }
-        val g = Primitives.sobel(step, size)
+        val g = DoubleArray(size * size) { Primitives.sobel(step, size, it) }
         assertNear(0.0, g[3 * size + 1])
         assertNear(4.0, g[3 * size + 3])
         assertNear(4.0, g[3 * size + 4])
         assertNear(0.0, g[3 * size + 7])
+        // the edges are clamped: the first and last row are like the others
+        assertNear(4.0, g[3])
+        assertNear(4.0, g[7 * size + 4])
+        val rows = DoubleArray(size * size) { if (it / size < 1) 0.0 else 1.0 }
+        assertNear(4.0, Primitives.sobel(rows, size, 0))
+        assertNear(4.0, Primitives.sobel(rows, size, size + 7))
+        assertNear(0.0, Primitives.sobel(rows, size, 7 * size))
     }
 
     @Test
@@ -128,6 +135,9 @@ class PrimitivesTest {
         // weights pull the centre
         val weighted = Primitives.kmeans(arrayOf(doubleArrayOf(0.0, 10.0)), 1, doubleArrayOf(3.0, 1.0))
         assertNear(2.5, weighted.centres[0][0])
+        // equally near centres: the first one
+        val between = Primitives.kmeans(arrayOf(doubleArrayOf(0.0, 2.0, 1.0)), 2, doubleArrayOf(1.0, 1.0, 0.0))
+        assertEquals(0, between.assignment[2])
         // sampling for large inputs still assigns every point
         assertEquals(10_000, Primitives.kmeans(arrayOf(DoubleArray(10_000) { it % 7.0 }), 3).assignment.size)
     }
@@ -150,6 +160,13 @@ class PrimitivesTest {
         assertNear(1.0, image.rgb[0][4 + 1])
         assertNear(0.0, image.rgb[1][4 + 1])
         assertNear(0.0, image.alpha[12])
+        // at the work size already, it's the same as resampled
+        val colours = intArrayOf(0, 0x01FF8000, 0x80123456.toInt(), 0xFF123456.toInt())
+        val same = WorkImage.of(PixelImage(2, 2, colours), 2)
+        colours.forEachIndexed { i, c ->
+            assertNear((c ushr 24) / 255.0, same.alpha[i], 1e-12)
+            for (ch in 0 until 3) assertNear((c shr (16 - 8 * ch) and 0xFF) / 255.0, same.rgb[ch][i], 1e-12)
+        }
         // upscaling interpolates
         val up = WorkImage.of(PixelImage(2, 2, intArrayOf(-1, -1, 0, 0)), 8)
         assertTrue(up.alpha[0] == 1.0 && up.alpha[63] == 0.0 && up.alpha[3 * 8] in 0.01..0.99)

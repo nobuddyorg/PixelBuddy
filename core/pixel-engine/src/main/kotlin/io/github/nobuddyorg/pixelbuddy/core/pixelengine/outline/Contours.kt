@@ -47,14 +47,12 @@ internal object Contours {
     ): List<OutlineContour> {
         val padded = size + 2
         val stride = padded + 1
-
-        fun label(
-            y: Int,
-            x: Int,
-        ): Int = if (y in 1..size && x in 1..size) labels[(y - 1) * size + x - 1] else 0
-        val from = ArrayList<Int>()
-        val to = ArrayList<Int>()
-        val pairs = ArrayList<Long>()
+        val around = IntArray(padded * padded)
+        for (y in 0 until size) labels.copyInto(around, (y + 1) * padded + 1, y * size, (y + 1) * size)
+        var from = IntArray(1024)
+        var to = IntArray(1024)
+        var pairs = LongArray(1024)
+        var edges = 0
 
         fun edge(
             a: Int,
@@ -63,15 +61,20 @@ internal object Contours {
             v1: Int,
         ) {
             if (a == b) return
-            from += v0
-            to += v1
-            pairs += Regions.pair(a, b)
+            if (edges == from.size) {
+                from = from.copyOf(2 * edges)
+                to = to.copyOf(2 * edges)
+                pairs = pairs.copyOf(2 * edges)
+            }
+            from[edges] = v0
+            to[edges] = v1
+            pairs[edges++] = Regions.pair(a, b)
         }
         for (y in 1 until padded) {
             for (x in 0 until padded) {
                 edge(
-                    label(y - 1, x),
-                    label(y, x),
+                    around[(y - 1) * padded + x],
+                    around[y * padded + x],
                     y * stride + x,
                     y * stride + x + 1,
                 )
@@ -80,8 +83,8 @@ internal object Contours {
         for (y in 0 until padded) {
             for (x in 1 until padded) {
                 edge(
-                    label(y, x - 1),
-                    label(y, x),
+                    around[y * padded + x - 1],
+                    around[y * padded + x],
                     y * stride + x,
                     (y + 1) * stride + x,
                 )
@@ -90,20 +93,23 @@ internal object Contours {
         val vertices = stride * stride
         val count = IntArray(vertices)
         val incident = IntArray(vertices * 4)
-        for (e in from.indices) {
+        for (e in 0 until edges) {
             incident[from[e] * 4 + count[from[e]]++] = e
             incident[to[e] * 4 + count[to[e]]++] = e
         }
 
         fun isNode(v: Int): Boolean = count[v] != 2 || pairs[incident[v * 4]] != pairs[incident[v * 4 + 1]]
-        val seen = BooleanArray(from.size)
+        val seen = BooleanArray(edges)
+        // the points of the stroke being walked: every edge at most once
+        val points = IntArray(edges + 1)
         val contours = ArrayList<OutlineContour>()
 
         fun walk(
             start: Int,
             first: Int,
         ) {
-            val points = arrayListOf(start)
+            var n = 0
+            points[n++] = start
             var v = start
             var edge = first
             var closed = false
@@ -112,10 +118,10 @@ internal object Contours {
                 val u = if (from[edge] == v) to[edge] else from[edge]
                 if (u == start) {
                     closed = !isNode(u)
-                    if (!closed) points += u
+                    if (!closed) points[n++] = u
                     break
                 }
-                points += u
+                points[n++] = u
                 if (isNode(u)) break
                 var next = -1
                 for (j in 0 until count[u]) {
@@ -129,8 +135,8 @@ internal object Contours {
                 v = u
                 edge = next
             }
-            val xs = DoubleArray(points.size) { (points[it] % stride - 1).toDouble() }
-            val ys = DoubleArray(points.size) { (points[it] / stride - 1).toDouble() }
+            val xs = DoubleArray(n) { (points[it] % stride - 1).toDouble() }
+            val ys = DoubleArray(n) { (points[it] / stride - 1).toDouble() }
             val pair = pairs[first]
             contours += OutlineContour(xs, ys, Regions.first(pair), Regions.second(pair), closed)
         }
@@ -141,7 +147,7 @@ internal object Contours {
                 if (!seen[e]) walk(v, e)
             }
         }
-        for (e in from.indices) if (!seen[e]) walk(from[e], e)
+        for (e in 0 until edges) if (!seen[e]) walk(from[e], e)
         return contours
     }
 
@@ -229,17 +235,21 @@ internal object Contours {
         limitSquared: Double,
     ): Boolean {
         var near = 0
-        for (i in 0 until c.size) {
-            val close =
-                others.any { o ->
-                    (0 until o.size).any { j ->
-                        val dx = c.xs[i] - o.xs[j]
-                        val dy = c.ys[i] - o.ys[j]
-                        dx * dx + dy * dy < limitSquared
-                    }
-                }
-            if (close) near++
-        }
+        for (i in 0 until c.size) if (others.any { it.passes(c.xs[i], c.ys[i], limitSquared) }) near++
         return near > 0.7 * c.size
+    }
+
+    /** One of the contour's points is closer than the square root of [limitSquared] to ([x], [y]). */
+    private fun OutlineContour.passes(
+        x: Double,
+        y: Double,
+        limitSquared: Double,
+    ): Boolean {
+        for (j in xs.indices) {
+            val dx = x - xs[j]
+            val dy = y - ys[j]
+            if (dx * dx + dy * dy < limitSquared) return true
+        }
+        return false
     }
 }

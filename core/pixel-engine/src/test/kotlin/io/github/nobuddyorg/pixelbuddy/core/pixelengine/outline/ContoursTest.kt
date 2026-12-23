@@ -116,7 +116,8 @@ class ContoursTest {
 
     @Test
     fun `relabel compacts merged regions and keeps the background`() {
-        val merged = Regions.relabel(intArrayOf(0, 1, 2, 3, 4), mapOf(2 to 1, 4 to 2))
+        // 2 into 1 and 4 into 2
+        val merged = Regions.relabel(intArrayOf(0, 1, 2, 3, 4), intArrayOf(0, 1, 1, 3, 2))
         assertContentEquals(intArrayOf(0, 1, 1, 2, 1), merged)
     }
 
@@ -125,7 +126,37 @@ class ContoursTest {
         val key = Regions.pair(7, 3)
         assertEquals(3, Regions.first(key))
         assertEquals(7, Regions.second(key))
-        assertEquals(1.0, Regions.strongShare(doubleArrayOf(10.0, 0.0, 2.0)))
-        assertEquals(0.25, Regions.strongShare(doubleArrayOf(10.0, 1.0, 4.0)))
+    }
+
+    @Test
+    fun `borders count per pair, also after growing`() {
+        val borders = Borders()
+        val pairs = (0 until 40).flatMap { a -> (a + 1 until 40).map { b -> Regions.pair(a, b) } }
+        repeat(3) { pairs.forEach { borders.lengthen(it) } }
+        assertEquals(pairs.size, borders.count)
+        assertTrue(pairs.all { borders.length[borders.indexOf(it)] == 3 })
+    }
+
+    @Test
+    fun `the weakest border has the smallest share of strong edge, not with the background`() {
+        val borders = Borders()
+
+        fun border(
+            a: Int,
+            b: Int,
+            strong: Int,
+            judged: Int,
+        ) = borders.lengthen(Regions.pair(a, b)).also { i -> repeat(judged) { borders.judge(i, it < strong) } }
+        border(0, 1, strong = 0, judged = 9)
+        // too short to judge
+        assertEquals(1.0, borders.strongShare(border(1, 2, strong = 0, judged = 2)))
+        border(1, 3, strong = 3, judged = 10)
+        assertEquals(-1, borders.weakest())
+        assertEquals(0.25, borders.strongShare(border(3, 4, strong = 1, judged = 4)))
+        // equally weak: the smaller pair
+        val first = border(2, 4, strong = 1, judged = 4)
+        assertEquals(first, borders.weakest())
+        borders.remove(first)
+        assertEquals(Regions.pair(3, 4), borders.keys[borders.weakest()])
     }
 }

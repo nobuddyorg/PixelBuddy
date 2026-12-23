@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import java.io.File
+import kotlin.random.Random
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
@@ -207,6 +208,40 @@ class IconOutlineTest {
                 assertEquals(Fixtures.readPng(golden), output, "$name $mode differs")
             }
         }
+    }
+
+    /** Patchworks of random colours (up to 242 strokes): far more regions and junctions than the golden images have. */
+    @Test
+    fun `busy pictures keep their output`() {
+        val expected =
+            listOf(
+                listOf(-61425881, 222661116, 1545603578, -435240778),
+                listOf(-1711831652, 1059400151, 1555679716, -230723979),
+                listOf(334757949, 562606058, 1838635402, 1419202225),
+                listOf(-566836004, 717733121, -1304585804, -104867367),
+                listOf(396896375, 358727433, -1666130412, -1572323800),
+                listOf(-869968959, 1574935692, -595156777, 2093467729),
+            )
+        val actual =
+            expected.indices.map { seed ->
+                val outline = IconOutline.trace(patchwork(seed))
+                val logo = IconOutline.trace(Synth.logo(192), colours = patchwork(seed))
+                OutlineColours.entries.map { IconOutline.render(outline, 144, it).hashCode() } +
+                    IconOutline.render(logo, 144).hashCode()
+            }
+        assertEquals(expected, actual)
+    }
+
+    private fun patchwork(seed: Int): PixelImage {
+        val random = Random(seed)
+        val cells = 6 + 6 * seed
+        val palette = IntArray(4 + seed) { if (it == 0) 0 else random.nextInt() or (0xFF shl 24) }
+        val grid = IntArray(cells * cells) { palette[random.nextInt(palette.size)] }
+        return PixelImage(
+            192,
+            192,
+            IntArray(192 * 192) { grid[it / 192 * cells / 192 * cells + it % 192 * cells / 192] },
+        )
     }
 
     // Timing test, not run under mutation testing (excludedGroups in build.gradle.kts). The real budget is on the

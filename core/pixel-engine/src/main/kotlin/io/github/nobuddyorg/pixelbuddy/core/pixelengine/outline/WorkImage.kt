@@ -18,6 +18,7 @@ internal class WorkImage(
             source: PixelImage,
             size: Int,
         ): WorkImage {
+            if (source.width == size && source.height == size) return unscaled(source)
             val side = max(source.width, source.height)
             val width = max(1, (source.width.toDouble() * size / side).roundToInt())
             val height = max(1, (source.height.toDouble() * size / side).roundToInt())
@@ -64,6 +65,39 @@ internal class WorkImage(
                 }
             }
             return WorkImage(size, rgb, alpha)
+        }
+
+        /**
+         * [source] is [size][WorkImage.size] already, as every icon from the launcher is: no resampling. Neighbouring
+         * pixels are often the same, so the last one's values are kept.
+         */
+        private fun unscaled(source: PixelImage): WorkImage {
+            val pixels = source.pixels
+            val alpha = DoubleArray(pixels.size)
+            val red = DoubleArray(pixels.size)
+            val green = DoubleArray(pixels.size)
+            val blue = DoubleArray(pixels.size)
+            var last = 0
+            var a = 0.0
+            var r = 0.0
+            var g = 0.0
+            var b = 0.0
+            for (i in pixels.indices) {
+                val c = pixels[i]
+                if (c != last) {
+                    last = c
+                    a = (c ushr 24) / 255.0
+                    // by the premultiplied value, exactly like the resampled path
+                    r = if (a > 0) (a * (c shr 16 and 0xFF) / 255.0 / a).coerceIn(0.0, 1.0) else 0.0
+                    g = if (a > 0) (a * (c shr 8 and 0xFF) / 255.0 / a).coerceIn(0.0, 1.0) else 0.0
+                    b = if (a > 0) (a * (c and 0xFF) / 255.0 / a).coerceIn(0.0, 1.0) else 0.0
+                }
+                alpha[i] = a
+                red[i] = r
+                green[i] = g
+                blue[i] = b
+            }
+            return WorkImage(source.width, arrayOf(red, green, blue), alpha)
         }
 
         /** Per target index: source indices and weights summing to 1. */

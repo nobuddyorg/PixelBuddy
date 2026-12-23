@@ -62,45 +62,69 @@ internal object Colouring {
         val areas = IntArray(labels.max() + 1)
         for (l in labels) areas[l]++
         val kernel = Primitives.kernel(0.025 * p.workSize)
-        val r = kernel.size / 2
-        val rgb = DoubleArray(3)
+        val side = kernel.size
+        val weights = DoubleArray(side * side) { kernel[it / side] * kernel[it % side] }
+        val inMask = IntArray(labels.size) { if (outline.mask[it]) 1 else 0 }
         return outline.contours.map { c ->
             val a = c.regionA
             val b = c.regionB
-            val source =
+            // the pixels to take colours from: the icon's, or those of the smaller region
+            val source = if (a == 0) inMask else labels
+            val wanted =
                 if (a == 0) {
-                    0
+                    1
                 } else if (areas[a] <= areas[b]) {
                     a
                 } else {
                     b
                 }
-
-            fun inSource(i: Int) = if (source == 0) outline.mask[i] else labels[i] == source
             val out = StrokeColours(DoubleArray(c.size), DoubleArray(c.size), DoubleArray(c.size))
             for (i in 0 until c.size) {
-                // Gaussian-weighted average of the source region around the point (edges clamped)
                 val px = c.xs[i].roundToInt().coerceIn(0, size - 1)
                 val py = c.ys[i].roundToInt().coerceIn(0, size - 1)
-                var weight = 0.0
-                rgb.fill(0.0)
-                for (dy in -r..r) {
-                    val row = (py + dy).coerceIn(0, size - 1) * size
-                    for (dx in -r..r) {
-                        val j = row + (px + dx).coerceIn(0, size - 1)
-                        if (!inSource(j)) continue
-                        val w = kernel[dy + r] * kernel[dx + r]
-                        weight += w
-                        for (ch in 0 until 3) rgb[ch] += w * image.rgb[ch][j]
-                    }
-                }
-                val boosted = boost(DoubleArray(3) { rgb[it] / max(weight, 1e-6) }, p)
+                val boosted = boost(near(image, source, wanted, px, py, weights, side), p)
                 out.r[i] = boosted[0]
                 out.g[i] = boosted[1]
                 out.b[i] = boosted[2]
             }
             out
         }
+    }
+
+    /**
+     * Average of the pixels [wanted] in [source] around ([px], [py]), by the [side] × [side] [weights] (edges
+     * clamped).
+     */
+    private fun near(
+        image: WorkImage,
+        source: IntArray,
+        wanted: Int,
+        px: Int,
+        py: Int,
+        weights: DoubleArray,
+        side: Int,
+    ): DoubleArray {
+        val size = image.size
+        val radius = side / 2
+        val (red, green, blue) = image.rgb
+        var weight = 0.0
+        var r = 0.0
+        var g = 0.0
+        var b = 0.0
+        for (dy in 0 until side) {
+            val row = (py + dy - radius).coerceIn(0, size - 1) * size
+            for (dx in 0 until side) {
+                val j = row + min(max(px + dx - radius, 0), size - 1)
+                if (source[j] != wanted) continue
+                val w = weights[dy * side + dx]
+                weight += w
+                r += w * red[j]
+                g += w * green[j]
+                b += w * blue[j]
+            }
+        }
+        val total = max(weight, 1e-6)
+        return doubleArrayOf(r / total, g / total, b / total)
     }
 
     /** A hue sweep through the icon's main colours along the direction where they sit apart the most. */
@@ -114,7 +138,7 @@ internal object Colouring {
         // interior pixels only: anti-aliased edges mix in the background
         val depth = Primitives.distance(mask, size)
         val inside = Primitives.indices(mask)
-        val interior = inside.filter { depth[it] > 2 }.toIntArray()
+        val interior = Primitives.indices(BooleanArray(mask.size) { depth[it] > 2 })
         val pixels = if (inside.size > 50 && interior.isNotEmpty()) interior else inside
         val lab = Array(3) { DoubleArray(pixels.size) }
         val tmp = DoubleArray(3)
@@ -138,11 +162,19 @@ internal object Colouring {
             }
         val stops =
             keep.map { c ->
-                val members = pixels.indices.filter { clusters.assignment[it] == c }
-                val x = members.sumOf { pixels[it] % size.toDouble() } / members.size
-                val y = members.sumOf { pixels[it] / size.toDouble() } / members.size
-                val colour = DoubleArray(3) { ch -> members.sumOf { image.rgb[ch][pixels[it]] } / members.size }
-                Stop(x, y, colour, members.size.toDouble())
+                var members = 0
+                var x = 0.0
+                var y = 0.0
+                val colour = DoubleArray(3)
+                for (i in pixels.indices) {
+                    if (clusters.assignment[i] != c) continue
+                    members++
+                    x += pixels[i] % size.toDouble()
+                    y += pixels[i] / size.toDouble()
+                    for (ch in 0 until 3) colour[ch] += image.rgb[ch][pixels[i]]
+                }
+                for (ch in 0 until 3) colour[ch] /= members.toDouble()
+                Stop(x / members, y / members, colour, members.toDouble())
             }
         val count = stops.sumOf { it.weight }
         val meanX = stops.sumOf { it.x * it.weight } / count
@@ -151,9 +183,11 @@ internal object Colouring {
         val ordered = stops.sortedBy { (it.x - meanX) * dx + (it.y - meanY) * dy }
         // The stops keep their order but are spread evenly over the icon, so the sweep is always gradual (colours
         // that sit close together, e.g. a disc on a plate, would otherwise switch abruptly).
-        val extent = pixels.map { (it % size - meanX) * dx + (it / size - meanY) * dy }
-        val from = extent.min() + SWEEP_INSET * (extent.max() - extent.min())
-        val to = extent.max() - SWEEP_INSET * (extent.max() - extent.min())
+        val extent = DoubleArray(pixels.size) { (pixels[it] % size - meanX) * dx + (pixels[it] / size - meanY) * dy }
+        val first = extent.min()
+        val last = extent.max()
+        val from = first + SWEEP_INSET * (last - first)
+        val to = last - SWEEP_INSET * (last - first)
         val positions =
             ordered.indices.map {
                 if (ordered.size ==
@@ -261,9 +295,16 @@ internal object Colouring {
                 histogram[it] + 0.5 * (histogram[(it + HUE_BINS - 1) % HUE_BINS] + histogram[(it + 1) % HUE_BINS])
             }
         val best = smoothed.indices.maxBy { smoothed[it] }
-        val members = pixels.indices.filter { bins[it] == best }
-        val total = members.sumOf { weights[it] + 1e-9 }
-        return DoubleArray(3) { c -> members.sumOf { (weights[it] + 1e-9) * image.rgb[c][pixels[it]] } / total }
+        val colour = DoubleArray(3)
+        var total = 0.0
+        for (i in pixels.indices) {
+            if (bins[i] != best) continue
+            val weight = weights[i] + 1e-9
+            total += weight
+            for (c in 0 until 3) colour[c] += weight * image.rgb[c][pixels[i]]
+        }
+        for (c in 0 until 3) colour[c] /= total
+        return colour
     }
 
     private const val HUE_BINS = 36
