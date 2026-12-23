@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -271,13 +272,17 @@ private fun FixedPlace(
     val query = rememberTextFieldState()
     var results by remember { mutableStateOf<SearchState>(SearchState.Idle) }
     val text = query.text.toString().trim()
-    LaunchedEffect(text) {
+    // Counts the keyboard's Search presses after a failed search, each of which searches again; and the last one done.
+    var retry by remember { mutableIntStateOf(0) }
+    var retried by remember { mutableIntStateOf(0) }
+    LaunchedEffect(text, retry) {
         if (text.length < 2) {
             results = SearchState.Idle
             return@LaunchedEffect
         }
-        // Search once typing pauses: one request per name, not per keystroke.
-        delay(SEARCH_DELAY_MILLIS)
+        // Search once typing pauses: one request per name, not per keystroke. The Search key doesn't wait.
+        if (retry == retried) delay(SEARCH_DELAY_MILLIS)
+        retried = retry
         results = SearchState.Searching
         results =
             try {
@@ -320,6 +325,8 @@ private fun FixedPlace(
         cursorBrush = SolidColor(PixelBuddyColors.Orange),
         lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        // Only after a failure: otherwise the name typed is searched, or about to be, already.
+        onKeyboardAction = { if (results == SearchState.Failed) retry++ },
         modifier =
             Modifier
                 .fillMaxWidth()
@@ -360,11 +367,21 @@ private fun FixedPlace(
         }
 
         SearchState.Failed -> {
-            BasicText(stringResource(R.string.weather_search_failed), style = MutedStyle)
+            BasicText(
+                stringResource(R.string.weather_search_failed),
+                style = MutedStyle,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
         }
 
         is SearchState.Found -> {
-            if (state.places.isEmpty()) BasicText(stringResource(R.string.weather_search_empty), style = MutedStyle)
+            if (state.places.isEmpty()) {
+                BasicText(
+                    stringResource(R.string.weather_search_empty),
+                    style = MutedStyle,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
             LazyColumn {
                 items(state.places) { place ->
                     ListRow(

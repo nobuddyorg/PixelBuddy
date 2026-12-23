@@ -23,6 +23,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -3211,6 +3212,34 @@ class SettingsScreenTest {
         compose.onNode(hasSetTextAction()).performTextInput("e")
         val failed = "Couldn't search. Check the connection."
         compose.waitUntil(3_000) { compose.onAllNodesWithText(failed).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun `the Search key searches again after a failure, and only then`() {
+        searchFailure = IOException("offline")
+        weather { WeatherSettings(enabled = true) }
+        showRoute()
+        open("Weather")
+        compose.onNodeWithText("Weather location").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("Berlin")
+        val failed = hasText("Couldn't search. Check the connection.")
+        compose.waitUntil(3_000) { compose.onAllNodes(failed).fetchSemanticsNodes().isNotEmpty() }
+        // TalkBack says how it went by itself.
+        compose
+            .onNode(failed)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+
+        // The connection is back.
+        searchFailure = null
+        compose.onNode(hasSetTextAction()).performImeAction()
+        compose.waitUntil(3_000) { compose.onAllNodesWithText("New Hampshire, USA").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(listOf("Berlin", "Berlin"), searched)
+
+        // Found: the same name isn't asked for once more.
+        compose.onNode(hasSetTextAction()).performImeAction()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        assertEquals(listOf("Berlin", "Berlin"), searched)
     }
 
     @Test
