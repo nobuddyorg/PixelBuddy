@@ -126,7 +126,11 @@ class SkyCycleTest {
 
         // Standard time, not summer time: Berlin's zone is UTC+1.
         assertEquals(15.0, SkyLocation.resolve(null, ZoneId.of("Europe/Berlin"), now).longitude)
-        assertTrue(SkyLocation.resolve(null, ZoneId.of("Australia/Sydney"), now).latitude < 0)
+        listOf("Australia/Sydney", "America/Argentina/Ushuaia", "America/Recife", "America/Punta_Arenas").forEach {
+            assertTrue(SkyLocation.resolve(null, ZoneId.of(it), now).latitude < 0, it)
+        }
+        // In Mexico, not in Brazil's Bahia.
+        assertTrue(SkyLocation.resolve(null, ZoneId.of("America/Bahia_Banderas"), now).latitude > 0)
     }
 
     @Test
