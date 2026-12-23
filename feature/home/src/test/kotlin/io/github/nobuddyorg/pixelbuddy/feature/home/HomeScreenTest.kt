@@ -5349,4 +5349,24 @@ class HomeScreenTest {
 
     /** Maps and Signal; records how they were started. */
     private fun twoApps() = FakeAppSource(listOf(launcherApp("Maps"), launcherApp("Signal")))
+
+    @Test
+    fun `a pull ends when another finger opens the list of all apps on the rail`() {
+        show(favorites = favorites)
+        holdPull(400f)
+        assertEquals(1, compose.onAllNodes(hasSetTextAction(), useUnmergedTree = true).fetchSemanticsNodes().size)
+
+        val rail = railBounds()
+        compose.onRoot().performTouchInput { down(1, rail.center) }
+        compose.waitForIdle()
+        compose.onRoot().performTouchInput {
+            up(1)
+            up(0)
+        }
+
+        backButton().assertExists()
+        compose.onAllNodes(hasSetTextAction(), useUnmergedTree = true).assertCountEquals(0)
+        backButton().performClick()
+        assertEquals(1, iconsShown("Signal"))
+    }
 }

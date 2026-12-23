@@ -498,6 +498,14 @@ fun HomeScreen(
         }
     }
     val pullsSearch = view == HomeView.Favorites && gestures.swipeUp == GestureAction.Search
+    // The rail, under another finger, opens the list of all apps in the middle of a pull: the favorites' list is gone
+    // then and never says how the pull ended, and home would stay half faded under the search.
+    LaunchedEffect(view == HomeView.AllApps) {
+        if (view == HomeView.AllApps && pull.value != 0f) {
+            pullClick.rearm()
+            scope.springBack(pull)
+        }
+    }
     val swipes by rememberUpdatedState(
         VerticalSwipes(
             // Only on the favorites: in the search and the list of all apps, swipes move the list.
