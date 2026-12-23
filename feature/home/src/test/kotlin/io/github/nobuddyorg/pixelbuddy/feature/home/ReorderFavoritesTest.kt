@@ -1,6 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -23,6 +25,8 @@ import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.abs
+import kotlin.math.sign
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -37,10 +41,11 @@ class ReorderFavoritesTest {
     )
     private val moves = mutableListOf<Pair<String, Int>>()
 
-    private fun show() =
+    private fun show(modifier: Modifier = Modifier) =
         compose.setContent {
             PixelBuddyTheme {
                 ReorderFavorites(
+                    modifier = modifier,
                     favorites = favorites,
                     icon = { Box(Modifier.size(48.dp)) },
                     onMove = { app, offset ->
@@ -117,4 +122,35 @@ class ReorderFavoritesTest {
         assertEquals(listOf("Chat with Anna" to -1), moves)
         assertEquals(listOf("Signal", "Chat with Anna", "Firefox", "Maps", "Telefon"), order())
     }
+
+    /** More favorites than fit; [label] is dragged [rows] rows, a quarter at a time. */
+    private fun dragInALongList(
+        label: String,
+        rows: Int,
+    ) {
+        favorites = (1..10).map { HomeFavorite.App(launcherApp("App$it")) }
+        show(Modifier.height(300.dp))
+        val rowHeight = top("App2") - top("App1")
+        val grip = compose.onNodeWithContentDescription("Move $label").fetchSemanticsNode()
+        val from = grip.boundsInRoot.center
+        val at = top(label)
+        compose.onRoot().performTouchInput { down(from) }
+        repeat(abs(rows) * 4) {
+            compose.onRoot().performTouchInput { moveBy(Offset(0f, rows.sign * rowHeight / 4)) }
+            compose.waitForIdle()
+        }
+        // With the finger, less the touch slop.
+        assertEquals(at + rows * rowHeight, top(label), rowHeight / 2)
+        compose.onRoot().performTouchInput { up() }
+        compose.waitForIdle()
+        assertEquals(listOf(label to rows), moves)
+        assertEquals(at + rows * rowHeight, top(label), 1f)
+    }
+
+    @Test
+    fun `in a list longer than the screen, the first row dragged down stays under the finger`() =
+        dragInALongList("App1", 2)
+
+    @Test
+    fun `in a list longer than the screen, a row dragged to the top stays in sight`() = dragInALongList("App3", -2)
 }
