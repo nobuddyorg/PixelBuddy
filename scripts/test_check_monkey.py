@@ -203,6 +203,13 @@ class CheckMonkeyTest(unittest.TestCase):
         self.assertTrue(ok, lines)
         self.assertIn("LeakCanary dumped the heap", lines[-1])
 
+    def test_lines_of_other_processes_inside_the_report_do_not_cut_a_trace(self):
+        report = leak_canary("1 APPLICATION LEAKS", *COMPOSE_DIFFER_TRACE, END).splitlines(keepends=True)
+        for i in range(1, len(report)):
+            touch = "12-11 10:00:01.000  2500  2500 I Monkey  : :Sending Touch (ACTION_DOWN): 0:(200.0,2022.0)\n"
+            ok, lines = check(logcat="".join([*report[:i], touch, *report[i:]]))
+            self.assertTrue(ok, lines)
+
     def test_our_leak_next_to_a_known_one_fails_and_shows_its_end(self):
         ok, lines = check(logcat=leak_canary("2 APPLICATION LEAKS", *COMPOSE_DIFFER_TRACE, *OUR_TRACE, END))
         self.assertFalse(ok)

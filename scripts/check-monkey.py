@@ -95,7 +95,7 @@ def logcat_findings(text, package):
             findings.append((f"{match.group(1)} crashed in native code", following(entries, i, tag, thread)))
         elif tag == "LeakCanary" and (match := APP_LEAKS.match(message)) and int(match.group(1)) > 0:
             count = int(match.group(1))
-            traces = leak_traces(entries, i)
+            traces = leak_traces(entries, i, tag, thread)
             # A trace the logcat lost may be a leak of ours, whatever the ones it kept are.
             lost = max(0, count - len(traces))
             unknown = [trace for trace in traces if not known(trace)]
@@ -107,12 +107,15 @@ def logcat_findings(text, package):
     return findings
 
 
-def leak_traces(entries, start):
+def leak_traces(entries, start, tag, thread):
     """The leak traces after LeakCanary's "N APPLICATION LEAKS" line at [start], each its objects and references; fewer
     than N if the logcat lost some."""
     traces = []
-    for _, tag, message in entries[start + 1:]:
-        if tag != "LeakCanary" or message.startswith("===="):
+    for entry_thread, entry_tag, message in entries[start + 1:]:
+        # LeakCanary logs a long report line by line, so other processes' lines, as the monkey's, can come in between.
+        if entry_tag != tag or entry_thread != thread:
+            continue
+        if message.startswith("===="):
             break
         message = message.replace("\u200b", "").strip()
         if TRACE_START.match(message):
