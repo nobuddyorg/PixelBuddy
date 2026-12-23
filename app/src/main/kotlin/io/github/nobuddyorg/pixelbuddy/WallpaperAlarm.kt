@@ -97,9 +97,10 @@ internal object WallpaperAlarm {
     }
 
     /**
-     * What the alarm does at [now] in [zone]: sets the next alarm for the stored settings, then the wallpaper from the
-     * style home would draw at that moment ([styleAt]), unless it is set already. With syncing off, the alarm is
-     * cancelled and nothing is drawn.
+     * What the alarm does at [now] in [zone], and home when its sky changes or it comes back: sets the next alarm for
+     * the stored settings, then the wallpaper from the style home would draw at that moment ([styleAt]), unless it is
+     * set already. With syncing off, the alarm is cancelled and nothing is drawn. Blocking while it draws: call it off
+     * the main thread.
      */
     suspend fun update(
         context: Context,

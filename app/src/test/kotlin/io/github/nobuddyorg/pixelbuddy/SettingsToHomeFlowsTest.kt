@@ -1,5 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy
 
+import android.app.WallpaperManager
+import android.graphics.Bitmap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -21,11 +23,14 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeUp
+import androidx.core.graphics.createBitmap
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Accent
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SetupStep
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.WallpaperSync
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import io.github.nobuddyorg.pixelbuddy.core.testing.S24
 import io.github.nobuddyorg.pixelbuddy.core.testing.flowApp
@@ -35,10 +40,13 @@ import io.github.nobuddyorg.pixelbuddy.core.testing.releasedText
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
@@ -225,5 +233,53 @@ class SettingsToHomeFlowsTest {
         val groups = railActions().single { it.label == "Groups" }
         compose.runOnUiThread { groups.action() }
         flow.waitFor("the group on home") { flow.shows("Burrow", substring = true) }
+    }
+
+    private val wallpapers get() = WallpaperManager.getInstance(flow.app)
+
+    private fun lockScreen() = shadowOf(wallpapers).getBitmap(WallpaperManager.FLAG_LOCK)
+
+    /** Home with a sky that never changes by itself, on the lock screen too, and the settings in front of it. */
+    private fun syncThenOpenSettings(): Settings {
+        val synced = Settings(setup = SetupStep.Done, appearance = Appearance(wallpaperSync = WallpaperSync.Lock))
+        flow.store { synced }
+        flow.openHome()
+        flow.waitFor("the sky on the lock screen") { lockScreen() != null }
+        flow.openSettings()
+        return synced
+    }
+
+    /** Syncing switched off, until the sky set last is forgotten, then a photo of the user's on the lock screen. */
+    private fun ownPhotoInstead(synced: Settings): Bitmap {
+        flow.store { synced.copy(appearance = synced.appearance.copy(wallpaperSync = WallpaperSync.Off)) }
+        val marker = File(flow.app.noBackupFilesDir, "wallpaper-synced")
+        flow.waitFor("the sky to be forgotten") { !marker.exists() }
+        wallpapers.setBitmap(createBitmap(8, 8), null, true, WallpaperManager.FLAG_LOCK)
+        return checkNotNull(lockScreen())
+    }
+
+    @Test
+    fun `the wallpaper set after syncing was switched off stays when home comes back`() {
+        val photo = ownPhotoInstead(syncThenOpenSettings())
+
+        flow.closeSettings()
+        // Time for home's work in the background, if there were any.
+        repeat(20) {
+            Thread.sleep(50)
+            compose.waitForIdle()
+        }
+
+        assertSame(photo, lockScreen())
+    }
+
+    @Test
+    fun `syncing switched off and on again sets the same sky once home comes back`() {
+        val synced = syncThenOpenSettings()
+        val photo = ownPhotoInstead(synced)
+        flow.store { synced }
+
+        flow.closeSettings()
+
+        flow.waitFor("the sky on the lock screen again") { lockScreen() !== photo }
     }
 }

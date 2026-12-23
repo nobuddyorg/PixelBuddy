@@ -4,6 +4,9 @@ import android.app.Application
 import android.app.WallpaperManager
 import android.graphics.Bitmap
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.lifecycle.Lifecycle
@@ -15,6 +18,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropMotion
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropScene
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropWorld
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.Veil
 import io.github.nobuddyorg.pixelbuddy.core.testing.TestLifecycle
 import org.junit.Rule
@@ -23,6 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -53,8 +58,6 @@ class SkyWallpaperTest {
         assertTrue(SkyWallpaper.syncIfChanged(app, night, WallpaperTarget.Home))
     }
 
-    private fun lockScreen() = shadowOf(WallpaperManager.getInstance(app)).getBitmap(WallpaperManager.FLAG_LOCK)
-
     @Test
     fun `forgotten, or replaced by hand, the same sky is set again`() {
         assertTrue(SkyWallpaper.syncIfChanged(app, dusk, WallpaperTarget.Lock))
@@ -68,20 +71,33 @@ class SkyWallpaperTest {
     }
 
     @Test
-    fun `back on home the sky is set again if syncing was off meanwhile`() {
+    fun `home updates the wallpaper when its sky changes and each time it comes back, while syncing is on`() {
         val home = TestLifecycle()
+        var style by mutableStateOf(dusk)
+        var sync by mutableStateOf(WallpaperSync.Lock)
+        val updates = AtomicInteger()
         compose.setContent {
-            CompositionLocalProvider(LocalLifecycleOwner provides home) { KeepWallpaperInSync(WallpaperSync.Lock) }
+            CompositionLocalProvider(LocalLifecycleOwner provides home) {
+                PixelBuddyTheme(style) { KeepWallpaperInSync(sync) { updates.incrementAndGet() } }
+            }
         }
-        compose.waitUntil(5_000) { lockScreen() != null }
-        val set = lockScreen()
+        compose.waitUntil(5_000) { updates.get() == 1 }
 
-        // Off and on again, and another wallpaper in between, all while home is out of sight.
+        style = night
+        compose.waitForIdle()
+        compose.waitUntil(5_000) { updates.get() == 2 }
+
         compose.runOnUiThread { home.registry.currentState = Lifecycle.State.CREATED }
-        forgetSyncedWallpaper(app)
+        style = dusk
+        compose.waitForIdle()
+        assertEquals(2, updates.get())
         compose.runOnUiThread { home.registry.currentState = Lifecycle.State.RESUMED }
+        compose.waitUntil(5_000) { updates.get() == 3 }
 
-        compose.waitUntil(5_000) { lockScreen() !== set }
+        sync = WallpaperSync.Off
+        style = night
+        compose.waitForIdle()
+        assertEquals(3, updates.get())
     }
 
     @Test
