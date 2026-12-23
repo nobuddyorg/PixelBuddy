@@ -47,6 +47,23 @@ class AppSearchTest {
         "Firefox, ref, Contains",
         "Spotify, tif, Contains",
         "Firefox, re, Contains",
+        // Hiragana, as a Japanese keyboard gives it first, and katakana; full-width and half-width letters.
+        "カメラ, かめら, Exact",
+        "ひらがな, ヒラ, Prefix",
+        "ポケモンGO, も, Contains",
+        "ＬＩＮＥ, line, Exact",
+        "LINE, ｌｉ, Prefix",
+        "ｄポイント, d, Prefix",
+        "ｶﾒﾗ, カメラ, Exact",
+        // A Korean keyboard's first key.
+        "카카오톡, ㅋ, Prefix",
+        "Notes™ Pro, notes™ pro, Exact",
+        "गूगल न्यूज़, गूगल न्यूज़, Exact",
+        "गूगल न्यूज़, न्यू, WordStart",
+        "กล้องถ่ายรูป, กล้อง, Prefix",
+        "Cafe\u0301teria, café, Prefix",
+        // Without a space after the symbol, whose variation selector is a mark.
+        "\u2708\uFE0FFlights, fl, Prefix",
     )
     fun `labels match by kind`(
         label: String,
@@ -70,6 +87,11 @@ class AppSearchTest {
         "Calendar, ' '",
         "Calendar, '.-'",
         "'...', a",
+        // Marks are no word breaks: inside a Thai word, a Hindi query, after an accent of its own.
+        "กล้องถ่ายรูป, อ",
+        "गूगल न्यूज़, गाना",
+        "Cafe\u0301teria, t",
+        "Foo™, footm",
     )
     fun `non-matches`(
         label: String,
@@ -102,6 +124,38 @@ class AppSearchTest {
         assertEquals(listOf(1..1), chinese?.ranges)
         assertEquals(MatchKind.Contains, AppSearch.match("ポケモンGO", "モ")?.kind)
         assertNull(AppSearch.match("Firefox", "e"))
+    }
+
+    @Test
+    fun `a letter outside the BMP that folds to a plain one is highlighted whole`() {
+        // Mathematical bold "Maps", two UTF-16 units each letter.
+        val bold = "\uD835\uDC0C\uD835\uDC1A\uD835\uDC29\uD835\uDC2C"
+
+        assertEquals(Match(MatchKind.Prefix, listOf(0..3)), AppSearch.match(bold, "ma"))
+        assertEquals(Match(MatchKind.WordStart, listOf(3..10)), AppSearch.match("My $bold", "maps"))
+    }
+
+    @Test
+    fun `an index finds the same as a search, folding the labels once and only for a query`() {
+        var read = 0
+        val index =
+            AppSearch.index(apps, aliases = { listOf(it.reversed()) }) {
+                read++
+                it
+            }
+
+        assertEquals(emptyList(), index.search(" "))
+        assertEquals(0, read)
+        listOf("ma", "pm", "m a", "sp", "spotfy", "ß", "liam", "zzzz").forEach { query ->
+            listOf(false, true).forEach { typos ->
+                assertEquals(
+                    AppSearch.search(apps, query, aliases = { listOf(it.reversed()) }, typos = typos) { it },
+                    index.search(query, typos),
+                    "query '$query'",
+                )
+            }
+        }
+        assertEquals(apps.size, read)
     }
 
     @Test
@@ -144,6 +198,11 @@ class AppSearchTest {
         assertEquals("aeoeolldi", AppSearch.fold("ÆŒØŁłĐı"))
         assertEquals("ss", AppSearch.fold("ẞ"))
         assertEquals("cafe", AppSearch.fold("Café"))
+        assertEquals("cafe", AppSearch.fold("Cafe\u0301"))
+        assertEquals("line2", AppSearch.fold("ＬＩＮＥ２"))
+        assertEquals("かめら", AppSearch.fold("カメラ"))
+        // Not part of a word, so not spelled out.
+        assertEquals("a™", AppSearch.fold("A™"))
     }
 
     // Renamed apps (#99): found by the name the user gave them and by their own.

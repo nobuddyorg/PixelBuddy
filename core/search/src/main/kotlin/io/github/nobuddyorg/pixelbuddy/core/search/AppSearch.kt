@@ -51,7 +51,8 @@ public data class SearchResult<T>(
 
 /**
  * App search: case- and accent-insensitive (`é` = `e`, `ß` = `ss`) matching of labels by prefix, word starts and
- * initials, ranked by how well they match.
+ * initials, ranked by how well they match. Letters that only differ in form are the same too: full-width ones (`Ｌ` =
+ * `l`), katakana and hiragana (`カ` = `か`), and a Korean consonant alone and in a syllable.
  */
 public object AppSearch {
     /**
@@ -68,14 +69,36 @@ public object AppSearch {
         aliases: (T) -> List<String> = { emptyList() },
         typos: Boolean = false,
         label: (T) -> String,
-    ): List<SearchResult<T>> {
-        val prepared = Query.of(query) ?: return emptyList()
-        // Each label and alias is folded once, also when the typo pass needs them again.
-        val folded = items.map { item -> item to (label(item) to aliases(item)).fold() }
-        val exact = best(folded, prepared, ::match)
-        val joined = prepared.joined
-        if (exact.isNotEmpty() || !typos || joined.codePointCount(0, joined.length) < TYPO_MIN_LETTERS) return exact
-        return best(folded, prepared) { label, query -> typo(label, query.joined) }
+    ): List<SearchResult<T>> = index(items, aliases, label).search(query, typos)
+
+    /**
+     * [items] prepared for one [search] after the other, e.g. one per letter typed: their labels and aliases are folded
+     * only once, on the first one.
+     */
+    public fun <T> index(
+        items: List<T>,
+        aliases: (T) -> List<String> = { emptyList() },
+        label: (T) -> String,
+    ): Index<T> = Index { items.map { item -> item to (label(item) to aliases(item)).fold() } }
+
+    /** Items ready to be searched, see [index]. */
+    public class Index<T> internal constructor(
+        fold: () -> List<Pair<T, List<Pair<FoldedLabel, String?>>>>,
+    ) {
+        // Not before the first query: the search is often opened without one.
+        private val folded by lazy(fold)
+
+        /** Like [AppSearch.search] on the items of this index. */
+        public fun search(
+            query: String,
+            typos: Boolean = false,
+        ): List<SearchResult<T>> {
+            val prepared = Query.of(query) ?: return emptyList()
+            val exact = best(folded, prepared, ::match)
+            val joined = prepared.joined
+            if (exact.isNotEmpty() || !typos || joined.codePointCount(0, joined.length) < TYPO_MIN_LETTERS) return exact
+            return best(folded, prepared) { label, query -> typo(label, query.joined) }
+        }
     }
 
     /** The shortest query the typo pass is tried for: shorter ones are one typo away from too many names. */
@@ -112,7 +135,10 @@ public object AppSearch {
     /** The comma-separated words of [text] (a page's search keywords), trimmed, without empty ones (#181). */
     public fun keywords(text: String): List<String> = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }
 
-    /** [text] lower-cased, without accents and with ligatures spelled out, as compared by the search. */
+    /**
+     * [text] lower-cased, without accents, with ligatures spelled out and letters in their plain form (full-width,
+     * katakana), as compared by the search.
+     */
     public fun fold(text: String): String = buildString { text.codePoints().forEach { append(foldCodePoint(it)) } }
 
     private fun match(
@@ -247,24 +273,29 @@ private class Query(
             return if (words.isEmpty()) null else Query(words)
         }
 
-        private val separators = Regex("[^\\p{L}\\p{N}]+")
+        private val separators = Regex("[^\\p{L}\\p{N}\\p{Mc}]+")
     }
 }
 
 /**
- * A label folded for comparison: only letters and digits ([text]), where each character came from in the
+ * A [label] folded for comparison: only its word characters ([text]), where each character came from in the
  * original ([origin]) and where words start ([wordStarts], indices into [text]).
  */
-private class FoldedLabel(
+internal class FoldedLabel(
+    private val label: String,
     val text: String,
     val origin: IntArray,
     val wordStarts: List<Int>,
 ) {
-    /** The original characters of `text[start, start + length)`. */
+    /** The original characters of `text[start, start + length)`: whole letters, so a highlight never splits a pair. */
     fun original(
         start: Int,
         length: Int,
-    ): List<Int> = (start until start + length).map { origin[it] }
+    ): List<Int> =
+        (start until start + length).flatMap { at ->
+            val from = origin[at]
+            if (label[from].isHighSurrogate()) listOf(from, from + 1) else listOf(from)
+        }
 
     fun match(
         kind: MatchKind,
@@ -282,23 +313,22 @@ private class FoldedLabel(
             // By code points, so letters outside the BMP (CJK Extension B, …) are kept too (#273).
             while (index < label.length) {
                 val char = label.codePointAt(index)
-                val units = Character.charCount(char)
-                if (Character.isLetterOrDigit(char)) {
+                if (char < ASCII_END && Character.isLetterOrDigit(char)) {
+                    // Most letters of most names: one in, one out, without a string for each.
+                    if (startsWord(previous, char)) wordStarts += text.length
+                    text.append(Char(char).lowercaseChar())
+                    origin += index
+                } else if (isWordCharacter(char)) {
                     val folded = foldCodePoint(char)
-                    var first = true
-                    folded.codePoints().filter { Character.isLetterOrDigit(it) }.forEach { kept ->
-                        if (first && startsWord(previous, char)) wordStarts += text.length
-                        first = false
-                        val start = text.length
-                        text.appendCodePoint(kept)
-                        // Every unit of the original letter is covered, so a highlight never splits a pair.
-                        for (unit in start until text.length) origin += index + minOf(unit - start, units - 1)
-                    }
+                    if (folded.isNotEmpty() && startsWord(previous, char)) wordStarts += text.length
+                    repeat(folded.length) { origin += index }
+                    text.append(folded)
                 }
-                previous = char
-                index += units
+                // A mark ends no word.
+                if (!isMark(char)) previous = char
+                index += Character.charCount(char)
             }
-            return FoldedLabel(text.toString(), origin.toIntArray(), wordStarts)
+            return FoldedLabel(label, text.toString(), origin.toIntArray(), wordStarts)
         }
 
         /** After a separator, at a lower-to-upper case change ("WhatsApp") and between letters and digits. */
@@ -307,13 +337,20 @@ private class FoldedLabel(
             char: Int,
         ): Boolean =
             previous == null ||
-                !Character.isLetterOrDigit(previous) ||
+                !isWordCharacter(previous) ||
                 (Character.isUpperCase(char) && Character.isLowerCase(previous)) ||
                 (Character.isDigit(char) != Character.isDigit(previous))
     }
 }
 
 private val combiningMarks = Regex("\\p{Mn}+")
+
+/** The first character after ASCII. */
+private const val ASCII_END = 0x80
+
+/** Katakana with a hiragana letter of the same sound, [KANA_OFFSET] below. */
+private val KATAKANA = 0x30A1..0x30F6
+private const val KANA_OFFSET = 0x60
 
 /** Scripts written without spaces, where one character can be a word: Chinese and Japanese. */
 private val WITHOUT_SPACES =
@@ -322,13 +359,40 @@ private val WITHOUT_SPACES =
 /** [char] folded: ASCII only lower-cased, as decomposing changes nothing there (#273). */
 private fun foldCodePoint(char: Int): String =
     when {
-        char < 0x80 -> Char(char).lowercaseChar().toString()
+        char < ASCII_END -> Char(char).lowercaseChar().toString()
+
+        isMark(char) -> ""
+
+        // Stays a separator: "™" isn't "tm".
+        !isWordCharacter(char) -> String(Character.toChars(char))
+
         Character.isBmpCodePoint(char) -> foldChar(Char(char))
+
         else -> foldText(String(Character.toChars(char)))
     }
 
-private fun foldText(text: String): String =
-    Normalizer.normalize(text, Normalizer.Form.NFD).replace(combiningMarks, "").lowercase(Locale.ROOT)
+/**
+ * Letters, digits and the vowel signs of Indic scripts that stand beside their letter: what words are made of. Marks
+ * above and below a letter ([isMark]) are left out of a label and a query, so they aren't among them.
+ */
+private fun isWordCharacter(char: Int): Boolean =
+    Character.isLetterOrDigit(char) || Character.getType(char) == Character.COMBINING_SPACING_MARK.toInt()
+
+/** A mark on a letter: an accent of its own, a Thai or Hindi vowel sign. */
+private fun isMark(char: Int): Boolean = Character.getType(char) == Character.NON_SPACING_MARK.toInt()
+
+/**
+ * A letter by its compatibility decomposition: full-width letters become plain ones, a Korean consonant typed alone the
+ * one a syllable starts with. Katakana becomes hiragana, which a Japanese keyboard gives first: "かめら" finds "カメラ".
+ */
+private fun foldText(text: String): String {
+    val plain = Normalizer.normalize(text, Normalizer.Form.NFKD).replace(combiningMarks, "").lowercase(Locale.ROOT)
+    return buildString {
+        plain.codePoints().filter(::isWordCharacter).forEach { kept ->
+            appendCodePoint(if (kept in KATAKANA) kept - KANA_OFFSET else kept)
+        }
+    }
+}
 
 private fun foldChar(char: Char): String =
     when (char) {
