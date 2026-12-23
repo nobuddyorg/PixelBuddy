@@ -3,6 +3,7 @@ package io.github.nobuddyorg.pixelbuddy.core.data.icons
 import android.graphics.Color
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconShape
@@ -89,6 +90,34 @@ class IconSourceRendererTest {
         assertEquals(0, shapes[0, 0])
         assertEquals(red, colours!![0, 0])
         assertEquals(blue, colours[48, 48])
+    }
+
+    /** The icon of [adaptive] with [layer] as its monochrome layer. */
+    private fun withMonochrome(layer: Drawable) =
+        AdaptiveIconDrawable(ColorDrawable(red), InsetDrawable(ColorDrawable(blue), 1f / 3), layer)
+
+    @Test
+    fun `a monochrome layer without a shape, solid or empty, counts as none`() {
+        listOf(Color.BLACK, Color.TRANSPARENT).forEach { color ->
+            val icon = withMonochrome(ColorDrawable(color))
+
+            assertFalse(IconSourceRenderer.hasMonochrome(icon))
+            // Neon icons and the layer itself are drawn from the foreground, a themed icon keeps its colours.
+            val (shapes, colours) = IconSourceRenderer.neonSources(icon, 96, IconLayer.Full)
+            assertEquals(IconSourceRenderer.neonSources(adaptive(), 96, IconLayer.Full), shapes to colours)
+            assertEquals(blue, IconSourceRenderer.render(icon, 96, IconLayer.Monochrome)[48, 48])
+            assertEquals(blue, IconSourceRenderer.renderShown(icon, 96, themed = true)[48, 48])
+        }
+    }
+
+    @Test
+    fun `a faint or thin monochrome layer is still used`() {
+        val faint = withMonochrome(InsetDrawable(ColorDrawable(0x40000000), 1f / 3))
+        // A line 1/108 of the canvas high, about 1.3 of the 96 pixels.
+        val thin = withMonochrome(InsetDrawable(ColorDrawable(Color.BLACK), 0.3f, 53.5f / 108, 0.3f, 53.5f / 108))
+
+        assertTrue(IconSourceRenderer.hasMonochrome(faint))
+        assertTrue(IconSourceRenderer.hasMonochrome(thin))
     }
 
     @Test
