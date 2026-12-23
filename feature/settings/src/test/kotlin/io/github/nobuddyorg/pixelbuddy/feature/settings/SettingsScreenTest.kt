@@ -3243,6 +3243,35 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `after a failed search typing waits for its pause again, the Search key doesn't`() {
+        searchFailure = IOException("offline")
+        weather { WeatherSettings(enabled = true) }
+        showRoute()
+        open("Weather")
+        compose.onNodeWithText("Weather location").performClick()
+        val field = compose.onNode(hasSetTextAction())
+        field.performTextInput("Be")
+        compose.waitUntil(3_000) { searched.isNotEmpty() }
+        compose.waitForIdle()
+
+        // From here in steps shorter than the pause, which waitForIdle would skip.
+        compose.mainClock.autoAdvance = false
+        listOf("r", "l", "i", "n").forEach { letter ->
+            field.performTextInput(letter)
+            compose.mainClock.advanceTimeBy(100)
+        }
+        assertEquals(listOf("Be"), searched)
+
+        field.performImeAction()
+        compose.mainClock.advanceTimeBy(100)
+        assertEquals(listOf("Be", "Berlin"), searched)
+
+        // The name typed isn't searched once more when the pause would have been over.
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals(listOf("Be", "Berlin"), searched)
+    }
+
+    @Test
     fun `approximate location is used once the permission is there`() {
         shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
         weather { WeatherSettings(enabled = true, place = berlin) }
