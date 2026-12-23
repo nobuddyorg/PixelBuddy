@@ -29,7 +29,10 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowUserManager
 import org.robolectric.shadows.ShadowUserManager.UserState
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter.from
@@ -302,6 +305,12 @@ class LauncherAppsSourceTest {
     }
 
     @Test
+    @Config(shadows = [RefusingUserManager::class])
+    fun `nothing counts as removed in a profile that isn't this user's`() {
+        assertFalse(source.isRemoved(AppKey("org.example.gone", "org.example.Main", mainSerial)))
+    }
+
+    @Test
     fun `uninstall opens the system confirmation for the app's profile`() {
         source.uninstall("org.example.app", Process.myUserHandle())
 
@@ -336,6 +345,20 @@ class LauncherAppsSourceTest {
                 context.sendBroadcast(Intent(Intent.ACTION_LOCALE_CHANGED))
                 ShadowLooper.idleMainLooper()
                 assertEquals(Unit, awaitItem())
+            }
+        }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.UPSIDE_DOWN_CAKE])
+    fun `from Android 14 any profile that comes or goes triggers a reload, also a clone's`() =
+        runTest {
+            source.changes().test {
+                // Only a work profile's removal is also announced as a managed one's.
+                listOf(Intent.ACTION_PROFILE_ADDED, Intent.ACTION_PROFILE_REMOVED).forEach {
+                    context.sendBroadcast(Intent(it))
+                    ShadowLooper.idleMainLooper()
+                    assertEquals(Unit, awaitItem(), it)
+                }
             }
         }
 
@@ -496,6 +519,13 @@ class LauncherAppsSourceTest {
         shadowOf(launcherApps).setHasShortcutHostPermission(false)
         assertEquals(null, shortcutSource.pinnedShortcutIds(firefox))
     }
+}
+
+/** Android's answer about a user that isn't one of this user's profiles, or is just being removed: a refusal. */
+@Implements(UserManager::class)
+class RefusingUserManager : ShadowUserManager() {
+    @Implementation
+    override fun isUserUnlocked(user: UserHandle): Boolean = throw SecurityException("not a profile of yours")
 }
 
 /** ShortcutInfo.FLAG_PINNED, hidden in the SDK. */
