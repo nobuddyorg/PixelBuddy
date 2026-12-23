@@ -231,7 +231,7 @@ class IconRepository(
             if (checking.add("$session|$styleKey")) {
                 checks.launch {
                     try {
-                        checkAgain(app, look, pack, densityDpi, sizePx, styleKey)
+                        checkAgain(cached, app, look, pack, densityDpi, sizePx, styleKey)
                     } finally {
                         checking.remove("$session|$styleKey")
                     }
@@ -264,7 +264,7 @@ class IconRepository(
         val id = app.key.id
         val drawable = loader.load(app, densityDpi, pack) ?: return null
         val base =
-            "${loader.version(app)}|${IconSourceRenderer.fingerprint(drawable)}|$densityDpi" +
+            "$RENDERER|${loader.version(app)}|${IconSourceRenderer.fingerprint(drawable)}|$densityDpi" +
                 pack?.let { "|$it" }.orEmpty()
         verified[session(id, densityDpi, pack)] = base
         cache.get(id, base, styleKey)?.let { return it }
@@ -277,8 +277,12 @@ class IconRepository(
         return bitmap
     }
 
-    /** The background half of [cachedIcon]: a changed icon (or one that is gone) makes the icons on screen reload. */
+    /**
+     * The background half of [cachedIcon]: an icon other than the one [shown] (or one that is gone) makes the icons on
+     * screen reload.
+     */
     private fun checkAgain(
+        shown: Bitmap,
         app: LauncherApp,
         look: IconLook,
         pack: IconPackVersion?,
@@ -286,10 +290,9 @@ class IconRepository(
         sizePx: Int,
         styleKey: String,
     ) {
-        val before = renderCount
         val bitmap = verifiedIcon(app, look, pack, densityDpi, sizePx, styleKey)
         if (bitmap == null) cache.invalidate(app.key.id)
-        if (bitmap == null || renderCount != before) _generation.value++
+        if (bitmap == null || !bitmap.sameAs(shown)) _generation.value++
     }
 
     /**
@@ -305,7 +308,7 @@ class IconRepository(
         val id = app.key.id
         val image = look.image
         if (image != null) {
-            cache.peek(id, "image|$image|$densityDpi", styleKey(IconLook(look.style, image = image), sizePx))?.let {
+            cache.peek(id, imageBase(image, densityDpi), styleKey(IconLook(look.style, image = image), sizePx))?.let {
                 return it
             }
         }
@@ -327,7 +330,7 @@ class IconRepository(
         densityDpi: Int,
         sizePx: Int,
     ): Bitmap? {
-        val base = "image|$image|$densityDpi"
+        val base = imageBase(image, densityDpi)
         val styleKey = styleKey(IconLook(style, image = image), sizePx)
         cache.get(app.key.id, base, styleKey)?.let { return it }
         val start = System.nanoTime()
@@ -544,6 +547,15 @@ class IconRepository(
     }
 
     companion object {
+        /** The renderer's version, first in every base: icons drawn by an older one are drawn again. */
+        private const val RENDERER = "r${IconRenderer.VERSION}"
+
+        /** The base of an app's icon drawn from the imported picture [image] (#14). */
+        private fun imageBase(
+            image: String,
+            densityDpi: Int,
+        ): String = "$RENDERER|image|$image|$densityDpi"
+
         /** Default icon size on home. */
         const val ICON_DP: Int = 48
 

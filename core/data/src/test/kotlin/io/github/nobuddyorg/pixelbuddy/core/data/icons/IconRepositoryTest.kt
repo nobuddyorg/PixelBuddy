@@ -143,6 +143,57 @@ class IconRepositoryTest {
         }
 
     @Test
+    fun `an updated app's old icon doesn't come back with the next re-check`() =
+        runTest {
+            val repository = repository()
+            val old = repository.icon(app, style, 420)!!
+            loader.drawable = icon(Color.GREEN)
+            loader.version = 2
+            repository.recheck()
+            // Shows the old icon and checks it again; then the new one is there.
+            repository.icon(app, style, 420)
+            val new = repository.icon(app, style, 420)!!
+            assertEquals(false, new.sameAs(old))
+
+            // Another app changed.
+            repository.recheck()
+
+            assertEquals(true, repository.icon(app, style, 420)!!.sameAs(new))
+        }
+
+    @Test
+    fun `an app update with the same icon doesn't make icons on screen reload`() =
+        runTest {
+            val repository = repository()
+            repository.icon(app, style, 420)
+            loader.version = 2
+            repository.recheck()
+            val generation = repository.generation.value
+
+            repository.icon(app, style, 420)
+
+            assertEquals(2, repository.renderCount)
+            assertEquals(generation, repository.generation.value)
+        }
+
+    @Test
+    fun `icons an older renderer drew show at once and are drawn again`() =
+        runTest {
+            // As an older version cached it: no renderer version in the base.
+            val fingerprint = IconSourceRenderer.fingerprint(loader.drawable!!)
+            val old = createBitmap(style.grid, style.grid).apply { eraseColor(Color.GREEN) }
+            IconCache(folder.root).put(app.key.id, "1|$fingerprint|420", "$style|${IconLayer.Full}", old)
+            val repository = repository()
+            val generation = repository.generation.value
+
+            assertEquals(true, repository.icon(app, style, 420)!!.sameAs(old))
+
+            assertEquals(1, repository.renderCount)
+            assertEquals(generation + 1, repository.generation.value)
+            assertEquals(false, repository.icon(app, style, 420)!!.sameAs(old))
+        }
+
+    @Test
     fun `an icon theme change is caught by the fingerprint`() =
         runTest {
             val repository = repository()
