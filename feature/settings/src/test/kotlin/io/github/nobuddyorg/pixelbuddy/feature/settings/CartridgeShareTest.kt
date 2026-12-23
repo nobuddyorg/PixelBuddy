@@ -50,10 +50,12 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropBuilds
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.LocalBackdropBuilds
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
 import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -116,6 +118,12 @@ class CartridgeShareTest {
     private val icons by lazy { CustomIconStore(folder.newFolder()) }
     private val backgrounds by lazy { BackgroundStore(folder.newFolder()) }
 
+    /** Where the route reads and writes files; read as it is shown. */
+    private var io: CoroutineDispatcher = Dispatchers.Unconfined
+
+    /** Whether the settings are open; false takes them away, like a rotation or Back. */
+    private var open by mutableStateOf(true)
+
     /** [content] with the worlds over the sky built in their first frame, so the mock-up's pictures show them. */
     private fun setWorldsContent(content: @Composable () -> Unit) =
         compose.setContent {
@@ -129,18 +137,20 @@ class CartridgeShareTest {
         startPage: SettingsPage = SettingsPage.Cartridges,
         cartridgeFile: Uri? = null,
     ) = setWorldsContent {
-        SettingsRoute(
-            store = CrashReportStore(folder.root),
-            appVersion = "1.2.3",
-            settings = settings,
-            onUpdate = { change -> settings.value = change(settings.value) },
-            apps = flowOf(listOf(maps, chat)),
-            customIcons = icons,
-            backgrounds = backgrounds,
-            ioDispatcher = Dispatchers.Unconfined,
-            startPage = startPage,
-            cartridgeFile = cartridgeFile,
-        )
+        if (open) {
+            SettingsRoute(
+                store = CrashReportStore(folder.root),
+                appVersion = "1.2.3",
+                settings = settings,
+                onUpdate = { change -> settings.value = change(settings.value) },
+                apps = flowOf(listOf(maps, chat)),
+                customIcons = icons,
+                backgrounds = backgrounds,
+                ioDispatcher = io,
+                startPage = startPage,
+                cartridgeFile = cartridgeFile,
+            )
+        }
     }
 
     private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
@@ -294,6 +304,29 @@ class CartridgeShareTest {
         assertEquals(null, added.content.apps)
         assertTrue(added.wifi.isEmpty())
         assertEquals(friend.copy(cartridges = settings.value.cartridges), settings.value)
+    }
+
+    @Test
+    fun `a cartridge added is there when the settings close before its pictures are stored`() {
+        settings.value = Settings()
+        val file = sharedBy(Settings(cartridges = CartridgeSettings(list = listOf(cozy))), setOf(ShareItem.Look))
+        val slowIo = StandardTestDispatcher()
+        io = slowIo
+        showRoute()
+        tap("► Import cartridges")
+        answerPicker(file)
+        slowIo.scheduler.advanceUntilIdle()
+        tap("► Add cartridge")
+        compose.waitForIdle()
+        assertEquals(Settings(), settings.value)
+
+        open = false
+        compose.waitForIdle()
+        slowIo.scheduler.advanceUntilIdle()
+        compose.waitForIdle()
+
+        val added = settings.value.cartridges.list
+        assertEquals(listOf("Cozy"), added.map { it.name })
     }
 
     @Test

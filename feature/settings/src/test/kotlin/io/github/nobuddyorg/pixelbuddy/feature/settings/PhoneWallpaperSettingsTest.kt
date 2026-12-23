@@ -1,6 +1,14 @@
 package io.github.nobuddyorg.pixelbuddy.feature.settings
 
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.net.Uri
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
@@ -9,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.core.graphics.createBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.nobuddyorg.pixelbuddy.core.data.background.BackgroundStore
@@ -21,17 +30,21 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.WallpaperSync
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackgroundLook
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.ZoneOffset
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -49,19 +62,27 @@ class PhoneWallpaperSettingsTest {
     private val settings = MutableStateFlow(Settings())
     private val appearance get() = settings.value.appearance
 
-    private fun showRoute() =
+    /** Whether the settings are open; false takes them away, like a rotation or Back. */
+    private var open by mutableStateOf(true)
+
+    private fun showRoute(io: CoroutineDispatcher = Dispatchers.Unconfined) {
+        val store = CrashReportStore(folder.newFolder("crashes"))
+        val backgrounds = BackgroundStore(folder.newFolder("backgrounds"))
         compose.setContent {
-            SettingsRoute(
-                store = CrashReportStore(folder.newFolder("crashes")),
-                appVersion = "1.2.3",
-                settings = settings,
-                onUpdate = { change -> settings.value = change(settings.value) },
-                favoriteApps = flowOf(emptyList()),
-                apps = flowOf(emptyList()),
-                ioDispatcher = Dispatchers.Unconfined,
-                backgrounds = BackgroundStore(folder.newFolder("backgrounds")),
-            )
+            if (open) {
+                SettingsRoute(
+                    store = store,
+                    appVersion = "1.2.3",
+                    settings = settings,
+                    onUpdate = { change -> settings.value = change(settings.value) },
+                    favoriteApps = flowOf(emptyList()),
+                    apps = flowOf(emptyList()),
+                    ioDispatcher = io,
+                    backgrounds = backgrounds,
+                )
+            }
         }
+    }
 
     private fun open(vararg rows: String) = rows.forEach { compose.onNodeWithText(it).performScrollTo().performClick() }
 
@@ -102,6 +123,29 @@ class PhoneWallpaperSettingsTest {
         assertEquals(BackgroundSource.Sky, appearance.background.source)
         assertTrue(syncOffers("Both"))
         assertNull(appearance.background.image)
+    }
+
+    @Test
+    fun `a picture picked becomes the background when the settings close before it is stored`() {
+        val slowIo = StandardTestDispatcher()
+        showRoute(slowIo)
+        open("Sky & wallpaper", "Your picture")
+        val picture = folder.newFile("holiday.png")
+        picture.outputStream().use {
+            createBitmap(8, 8).apply { eraseColor(Color.CYAN) }.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        val activity = shadowOf(compose.activity)
+        val request = activity.nextStartedActivityForResult
+        activity.receiveResult(request.intent, Activity.RESULT_OK, Intent().setData(Uri.fromFile(picture)))
+        compose.waitForIdle()
+        assertNull(appearance.background.image)
+
+        open = false
+        compose.waitForIdle()
+        slowIo.scheduler.advanceUntilIdle()
+        compose.waitForIdle()
+
+        assertNotNull(appearance.background.image)
     }
 
     @Test

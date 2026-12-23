@@ -87,6 +87,7 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.startFirstAvailable
 import io.github.nobuddyorg.pixelbuddy.core.weather.isFahrenheit
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -350,7 +351,14 @@ fun SettingsRoute(
     // The system photo picker for a background of your own: no permission, only the picked picture, read once.
     val backgroundPicker =
         rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-            if (uri != null) scope.launch { background.import { context.contentResolver.openForeignInput(uri) } }
+            if (uri != null) {
+                scope.launch {
+                    // To the end, also when a rotation or Back takes the screen away: the picture was picked.
+                    withContext(NonCancellable) {
+                        background.import { context.contentResolver.openForeignInput(uri) }
+                    }
+                }
+            }
         }
     var fontLicense by remember { mutableStateOf<String?>(null) }
     val backup = rememberSettingsBackup(settings, customIcons, ioDispatcher)
@@ -1028,16 +1036,19 @@ fun SettingsRoute(
                             cartridgePreview.close()
                             page = SettingsPage.Cartridges
                             scope.launch {
-                                cartridgeFiles.message =
-                                    addCartridges(
-                                        archive,
-                                        settings,
-                                        installedApps,
-                                        customIcons,
-                                        backgrounds,
-                                        ioDispatcher,
-                                        onUpdate,
-                                    )
+                                // To the end, also when a rotation or Back takes the screen away meanwhile.
+                                withContext(NonCancellable) {
+                                    cartridgeFiles.message =
+                                        addCartridges(
+                                            archive,
+                                            settings,
+                                            installedApps,
+                                            customIcons,
+                                            backgrounds,
+                                            ioDispatcher,
+                                            onUpdate,
+                                        )
+                                }
                             }
                         }
                     }
