@@ -4,10 +4,11 @@
 The budget in .github/startup-budget-ratio is PixelBuddy's median cold start divided by Settings' median cold start.
 Measuring both on the same emulator in the same job makes the check independent of how fast the CI runner is: the
 same code measured 382 ms on one runner and 645 ms on another. The cold start with a world over the sky (#303),
-coldStartupWorld, has the same budget: the world is built off the main thread, so it mustn't slow the start. The cold
-start without any profile, coldStartupNoProfile, as after installing an APK from GitHub Releases before Android's
-background dexopt, is reported only: its budget comes after the first runs. So is each start's time to full display,
-until home shows its apps (the first frame is only the theme's background while the settings are read).
+coldStartupWorld, has the same budget: the world is built off the main thread, so it mustn't slow the start; without
+its result the check fails, or a renamed benchmark would never be checked (#172). The cold start without any profile,
+coldStartupNoProfile, as after installing an APK from GitHub Releases before Android's background dexopt, is reported
+only: its budget comes after the first runs. So is each start's time to full display, until home shows its apps (the
+first frame is only the theme's background while the settings are read).
 
 Usage: scripts/check-startup.py <directory with *-benchmarkData.json> <file from scripts/reference-startup.sh>
 """
@@ -38,7 +39,10 @@ def check(results_dir, reference_file, budget):
     ]
     ok = True
     world = results.get("coldStartupWorld")
-    if world is not None:
+    if world is None:
+        lines.append(f"::error::No coldStartupWorld result in {results_dir}")
+        ok = False
+    else:
         world_median = world["metrics"]["timeToInitialDisplayMs"]["median"]
         world_ratio = world_median / reference
         lines.insert(1, f"PixelBuddy cold startup with a world: median {world_median:.0f} ms, ratio {world_ratio:.2f}")
