@@ -8,6 +8,7 @@ import android.content.Intent
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteFullException
 import android.net.Uri
 import android.provider.CalendarContract
 import androidx.test.core.app.ApplicationProvider
@@ -40,6 +41,7 @@ class CalendarProviderSourceTest {
             selectionArgs: Array<out String>?,
             sortOrder: String?,
         ): Cursor {
+            failure?.let { throw it }
             val cursor = MatrixCursor(projection)
             if (uri.pathSegments.firstOrNull() == "instances") {
                 lastSelection = selection
@@ -74,6 +76,9 @@ class CalendarProviderSourceTest {
             var instances = listOf<Array<Any>>()
             var calendars = listOf<Array<Any>>()
             var lastSelection: String? = null
+
+            /** What the provider fails every query with, or null. */
+            var failure: RuntimeException? = null
         }
     }
 
@@ -86,6 +91,7 @@ class CalendarProviderSourceTest {
         Robolectric.setupContentProvider(FakeCalendar::class.java, CalendarContract.AUTHORITY)
         FakeCalendar.instances = emptyList()
         FakeCalendar.calendars = emptyList()
+        FakeCalendar.failure = null
     }
 
     private fun grant() = shadowOf(app).grantPermissions(Manifest.permission.READ_CALENDAR)
@@ -129,6 +135,24 @@ class CalendarProviderSourceTest {
             assertTrue(events[1].allDay)
             val selection = FakeCalendar.lastSelection.orEmpty()
             assertTrue("visible = 1" in selection && "eventStatus" in selection && "selfAttendeeStatus" in selection)
+        }
+
+    @Test
+    fun `a provider that fails gives no events and calendars, and they are back once it works again (#227)`() =
+        runTest {
+            grant()
+            FakeCalendar.instances = listOf(arrayOf(7L, 1L, "Dentist", 1_795_000_000_000L, 1_795_003_600_000L, 0))
+            FakeCalendar.calendars = listOf(arrayOf(1L, "Work", "me@example.org", 0))
+            val now = Instant.parse("2026-11-18T08:00:00Z")
+
+            // Reading events writes in the provider, which full storage fails; Android throws it again on this side.
+            FakeCalendar.failure = SQLiteFullException("database or disk is full")
+            assertEquals(emptyList(), source.events(now))
+            assertEquals(emptyList(), source.calendars())
+
+            FakeCalendar.failure = null
+            assertEquals(listOf("Dentist"), source.events(now).map { it.title })
+            assertEquals(listOf("Work"), source.calendars().map { it.name })
         }
 
     @Test

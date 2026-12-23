@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract
 import androidx.core.content.ContextCompat
+import io.github.nobuddyorg.pixelbuddy.core.data.store.readOrEmpty
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -22,7 +23,7 @@ data class Contact(
 interface ContactSource {
     fun hasAccess(): Boolean
 
-    /** Up to [limit] contacts whose name matches [query]; empty without access. */
+    /** The first [limit] contacts by name that match [query]; empty without access. */
     suspend fun search(
         query: String,
         limit: Int = DEFAULT_LIMIT,
@@ -32,7 +33,11 @@ interface ContactSource {
     fun openIntent(contact: Contact): Intent
 
     companion object {
-        const val DEFAULT_LIMIT: Int = 5
+        /**
+         * How many the search ranks, more than it shows: the provider also matches surnames and nicknames and doesn't
+         * know which fits best.
+         */
+        const val DEFAULT_LIMIT: Int = 50
     }
 }
 
@@ -52,8 +57,8 @@ class ContactsProviderSource(
         withContext(dispatcher) {
             if (query.isBlank() || !hasAccess()) return@withContext emptyList()
             val uri = Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_FILTER_URI, Uri.encode(query.trim()))
-            val found = mutableListOf<Contact>()
-            try {
+            readOrEmpty {
+                val found = mutableListOf<Contact>()
                 context.contentResolver
                     .query(
                         uri,
@@ -64,17 +69,15 @@ class ContactsProviderSource(
                         ),
                         null,
                         null,
-                        null,
+                        ContactsContract.Contacts.SORT_KEY_PRIMARY,
                     )?.use { cursor ->
                         while (found.size < limit && cursor.moveToNext()) {
                             val name = cursor.getString(2) ?: continue
                             found += Contact(cursor.getLong(0), cursor.getString(1).orEmpty(), name)
                         }
                     }
-            } catch (_: SecurityException) {
-                // Access was taken away meanwhile.
+                found
             }
-            found
         }
 
     override fun openIntent(contact: Contact): Intent =
