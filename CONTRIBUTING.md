@@ -96,9 +96,11 @@ The same thing has one name in each language (#279), in the app, the README and 
 - A monkey test sends thousands of random taps, swipes and keys to the debug build as the home app on an emulator
   (`scripts/monkey.sh`, #295): once with nearly everything on (seeded by `MonkeySeed` in `app/src/androidTest`) and
   once from a fresh install, in the setup. It fails on a crash or an ANR of PixelBuddy and on a monkey that doesn't
-  finish, naming the seed and the first lines of the stack. It runs nightly, by hand (Actions → *Monkey*, with a seed
-  and an event count) and on pull requests that change it; the artifact has the monkey's output and the logcat. The
-  same seed on an emulator like CI's sends the same events: `scripts/monkey.sh -s <seed> -n <events> -p <pass>`.
+  finish, naming the seed and the first lines of the stack. It also fails on a memory leak LeakCanary finds, except
+  the libraries' own bugs in `KNOWN_LEAKS` (`scripts/check-monkey.py`). It runs nightly, by hand (Actions → *Monkey*,
+  with a seed and an event count) and on pull requests that change it; the artifact has the monkey's output and the
+  logcat. The same seed on an emulator like CI's sends the same events:
+  `scripts/monkey.sh -s <seed> -n <events> -p <pass>`.
 - Merged line coverage must stay at 80 % or more (`:koverVerifyUnit`); the pixel engine and search at 90 % or
   more (`:core:pixel-engine:koverVerify`, `:core:search:koverVerify`).
 - **Never commit brand icon files** (trademarks). Try the neon outlines on real app icons locally and share

@@ -7,8 +7,8 @@ event (or at event 256) exits 0. So a pass is good only if the monkey exited 0, 
 reported no crash or ANR, and the logcat has no FATAL EXCEPTION, ANR or native crash in one of the package's
 processes. Each finding is one ::error:: line naming the pass and the seed, followed by its first lines (the stack).
 LeakCanary's analysis counts too: an application leak (one in PixelBuddy's own code) fails the pass with its leak
-trace; library leaks (known bugs in Android or a library) and the heap dumps themselves are only reported. A dump
-freezes the debug app for seconds, which can show as an ANR.
+trace; library leaks (known bugs in Android or a library, by LeakCanary's list or KNOWN_LEAKS here) and the heap dumps
+themselves are only reported. A dump freezes the debug app for seconds, which can show as an ANR.
 
 Usage: scripts/check-monkey.py --package <package> --seed <seed> --pass <name> --exit-code <code>
        [--events <monkey.sh's -n>] <monkey output> <logcat>
@@ -35,8 +35,15 @@ MONKEY_NOISE = re.compile(r"^// Build (Label|Changelist|Time)")
 HEAP_DUMP = re.compile(r"Dumping heap|HEAP ANALYSIS RESULT|APPLICATION LEAKS")
 # LeakCanary's analysis: "1 APPLICATION LEAKS", then the leak traces, up to the next "====" line.
 APP_LEAKS = re.compile(r"^(\d+) APPLICATION LEAKS")
+# Each leak trace starts at its GC root.
+TRACE_START = re.compile(r"^┬")
 # The lines of a leak trace worth showing: its objects, the reference followed and who leaks.
-TRACE = re.compile(r"[├╰]|Leaking: YES|↓")
+TRACE = re.compile(r"[├╰]|Leaking: YES|↓ ")
+# References by which a library keeps something it let go of, until it is next used: bugs of theirs that LeakCanary
+# doesn't know yet, like its library leaks. Compose UI 1.13.1 (BOM 2026.12.00) keeps the last modifiers it compared in
+# NodeChain.cachedDiffer, and with a closed popup's modifier the popup. Remove it once the BOM has the version that
+# clears them, as androidx-main does.
+KNOWN_LEAKS = re.compile(r"↓ NodeChain\$Differ\.(before|after)$")
 
 
 def parse_logcat(text):
@@ -87,22 +94,49 @@ def logcat_findings(text, package):
         elif (match := NATIVE.search(message)) and ours(match.group(1), package):
             findings.append((f"{match.group(1)} crashed in native code", following(entries, i, tag, thread)))
         elif tag == "LeakCanary" and (match := APP_LEAKS.match(message)) and int(match.group(1)) > 0:
-            findings.append((f"LeakCanary found {match.group(1)} application leak(s)", leak_trace(entries, i)))
+            count = int(match.group(1))
+            traces = leak_traces(entries, i)
+            # A trace the logcat lost may be a leak of ours, whatever the ones it kept are.
+            lost = max(0, count - len(traces))
+            unknown = [trace for trace in traces if not known(trace)]
+            if unknown or lost:
+                note = f" (the logcat lost {lost} of {count} traces)" if lost else ""
+                findings.append(
+                    (f"LeakCanary found {len(unknown) + lost} application leak(s){note}", leak_details(unknown))
+                )
     return findings
 
 
-def leak_trace(entries, start):
-    """The leak traces' objects and references after LeakCanary's "N APPLICATION LEAKS" line at [start]."""
-    lines = []
+def leak_traces(entries, start):
+    """The leak traces after LeakCanary's "N APPLICATION LEAKS" line at [start], each its objects and references; fewer
+    than N if the logcat lost some."""
+    traces = []
     for _, tag, message in entries[start + 1:]:
         if tag != "LeakCanary" or message.startswith("===="):
             break
-        message = message.replace("\u200b", "").strip().lstrip("│").strip()
-        if TRACE.search(message):
-            lines.append(message)
-        if len(lines) == SHOWN_LINES:
-            break
-    return lines
+        message = message.replace("\u200b", "").strip()
+        if TRACE_START.match(message):
+            traces.append([])
+        message = message.lstrip("│").strip()
+        if traces and TRACE.search(message):
+            traces[-1].append(message)
+    return traces
+
+
+def known(trace):
+    """Whether [trace] runs through one of [KNOWN_LEAKS]."""
+    return any(KNOWN_LEAKS.search(line) for line in trace)
+
+
+def leak_details(traces):
+    """What to show of [traces]: of each what leaks first, then the end of the way to it, [SHOWN_LINES] in all. The end
+    tells the cause; a trace starts with Android's own objects, often more than that."""
+    lines = []
+    for trace in traces:
+        leaking = [line for line in trace if line.startswith("╰")]
+        way = [line for line in trace if line not in leaking]
+        lines += leaking + way[-max(1, SHOWN_LINES // len(traces) - 1):]
+    return lines[:SHOWN_LINES]
 
 
 def monkey_findings(text, exit_code):
