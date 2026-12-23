@@ -121,7 +121,14 @@ class ContactsProviderSourceTest {
             val source = ContactsProviderSource(app, StandardTestDispatcher(testScheduler))
             FakeContacts.names = listOf("Anna")
 
-            listOf(SecurityException("taken away"), SQLiteDiskIOException("disk I/O error")).forEach {
+            // Every kind of failure Android hands over from the provider's side.
+            listOf(
+                SecurityException("taken away"),
+                SQLiteDiskIOException("disk I/O error"),
+                IllegalArgumentException("unknown URI"),
+                IllegalStateException("couldn't read a row"),
+                UnsupportedOperationException("no such query"),
+            ).forEach {
                 FakeContacts.failure = it
                 assertEquals(emptyList(), source.search("ann"), "$it")
             }
