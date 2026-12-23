@@ -18,6 +18,7 @@ class SearchRankingTest {
         val shortcuts =
             listOf("Private tab", "New tab", "Tabs", "Scan", "Tab 1", "Tab 2", "Tab 3", "Tab 4")
                 .map { AppShortcut(firefox, it, it) }
+                .let { list -> AppSearch.index(list) { it.label } }
 
         val ranked = rankShortcuts(shortcuts, "tab")
 
@@ -39,12 +40,29 @@ class SearchRankingTest {
     }
 
     @Test
-    fun `pages are found by label or keyword, highlighted only on the label`() {
-        val pages = listOf("Wi-Fi" to "wlan, internet", "Bluetooth" to "headphones")
+    fun `of many contacts the best five show, wherever the provider put them`() {
+        val names = listOf("Anna Max", "Bernd Maxwell", "Nick", "Clara Max", "Max Mueller", "Dora Max", "Max")
+        val contacts = names.mapIndexed { i, name -> Contact(i.toLong(), "$i", name) }
 
-        val byLabel = searchWithAliases(pages, "wi", { it.first }, { AppSearch.keywords(it.second) })
-        val byKeyword = searchWithAliases(pages, "wlan", { it.first }, { AppSearch.keywords(it.second) })
-        val both = searchWithAliases(pages, "i", { it.first }, { AppSearch.keywords(it.second) })
+        val ranked = rankContacts(contacts, "max")
+
+        assertEquals(
+            listOf("Max", "Max Mueller", "Anna Max", "Dora Max", "Bernd Maxwell"),
+            ranked.map { it.first.name },
+        )
+    }
+
+    @Test
+    fun `pages are found by label or keyword, highlighted only on the label`() {
+        val pages =
+            AppSearch.index(
+                listOf("Wi-Fi" to "wlan, internet", "Bluetooth" to "headphones"),
+                { AppSearch.keywords(it.second) },
+            ) { it.first }
+
+        val byLabel = searchWithAliases(pages, "wi")
+        val byKeyword = searchWithAliases(pages, "wlan")
+        val both = searchWithAliases(pages, "i")
 
         assertEquals(listOf("Wi-Fi" to listOf(0..1)), byLabel.map { it.first.first to it.second })
         assertEquals(listOf("Wi-Fi" to emptyList<IntRange>()), byKeyword.map { it.first.first to it.second })

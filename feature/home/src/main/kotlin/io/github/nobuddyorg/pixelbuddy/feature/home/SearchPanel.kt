@@ -13,14 +13,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -104,23 +110,36 @@ internal fun SearchPanel(
 ) {
     val state = rememberTextFieldState()
     val query = state.text.toString()
-    // Recomputed per keystroke only; ~200 labels take well under a millisecond. A renamed app is found by its own
-    // name too (#99).
+    // The names are prepared once, not per keystroke. A renamed app is found by its own name too (#99).
+    val index = remember(apps, hidden) { AppSearch.index(apps + hidden, { it.app.aliases }) { it.app.label } }
     val results =
-        remember(apps, hidden, query) {
+        remember(index, query) {
             if (query.isBlank()) {
                 null
             } else {
                 // One typo is forgiven when nothing else matched (#273).
-                AppSearch.search(apps + hidden, query, aliases = { it.app.aliases }, typos = true) { it.app.label }
+                index.search(query, typos = true)
             }
         }
+    // What Enter opens, and so what is marked. A guess at a typo isn't opened blindly: Enter then takes the first other
+    // result or searches the web, as without it (#273).
+    val topApp = results?.firstOrNull { it.match.kind != MatchKind.Typo }
     // Always called while open, so what it loads (e.g. the shortcuts) stays while the query is cleared and retyped;
     // not before, so a pull that springs back loads nothing (#86).
     val hits = if (active) moreResults(query.trim()) else emptyList()
     val openHit: (SearchHit) -> Unit = { hit ->
         hit.open()
         onHitOpened(hit)
+    }
+    // A lazy list keeps its first row in place by key: with another query, or results that load later, better ones
+    // would land above it, out of sight. So another query starts at the top, and a list at the top stays there.
+    val list = rememberLazyListState()
+    var listed by rememberSaveable { mutableStateOf(query) }
+    DisposableEffect(query, results, hits.map { it.key }) {
+        val atTop = list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0
+        if (listed != query || atTop) list.requestScrollToItem(0)
+        listed = query
+        onDispose {}
     }
     val focus = remember { FocusRequester() }
     LaunchedEffect(active) { if (active) focus.requestFocus() }
@@ -145,10 +164,8 @@ internal fun SearchPanel(
                     imeAction = ImeAction.Go,
                 ),
             onKeyboardAction = {
-                // A guess at a typo isn't opened blindly: Enter then searches the web, as without it (#273).
-                val top = results?.firstOrNull { it.match.kind != MatchKind.Typo }
                 when {
-                    top != null -> onLaunch(top.item.app)
+                    topApp != null -> onLaunch(topApp.item.app)
                     hits.isNotEmpty() -> openHit(hits.first())
                     results != null && onWebSearch != null -> onWebSearch(query.trim())
                 }
@@ -180,6 +197,7 @@ internal fun SearchPanel(
             },
         )
         LazyColumn(
+            state = list,
             contentPadding = PaddingValues(top = 16.dp, bottom = 16.dp),
             modifier = Modifier.weight(1f).fillMaxWidth(),
         ) {
@@ -230,19 +248,18 @@ internal fun SearchPanel(
                         val app = result.item.app
                         // Found by its own name: nothing of the name shown to mark.
                         val highlight = if (result.alias == null) result.match.ranges else emptyList()
-                        entry(RESULT_ROW + app.key.id, app, highlight, result === results.first())
+                        entry(RESULT_ROW + app.key.id, app, highlight, result === topApp)
                     }
                 }
             }
             if (results != null) {
-                val noApps = results.isEmpty()
                 hits.groupBy { it.kind }.toSortedMap().forEach { (kind, group) ->
                     item(key = "hits/$kind") { SectionLabel(stringResource(kind.heading).uppercase()) }
                     items(group, key = { "hit/" + it.key }) { hit ->
                         SearchHitRow(
                             hit,
                             onOpen = { openHit(hit) },
-                            top = noApps && hit === hits.first(),
+                            top = topApp == null && hit === hits.first(),
                             layout = layout,
                         )
                     }

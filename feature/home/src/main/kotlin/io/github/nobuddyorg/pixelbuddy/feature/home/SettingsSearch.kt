@@ -74,15 +74,13 @@ internal val SystemPages: List<SystemPage> =
     )
 
 /**
- * [items] matching [query] by their [label] or one of their [aliases], best first, each once; the ranges highlight
- * the label when it matched (not an alias).
+ * The items of [index] matching [query] by their label or one of their aliases, best first, each once; the ranges
+ * highlight the label when it matched (not an alias).
  */
 internal fun <T> searchWithAliases(
-    items: List<T>,
+    index: AppSearch.Index<T>,
     query: String,
-    label: (T) -> String,
-    aliases: (T) -> List<String>,
 ): List<Pair<T, List<IntRange>>> =
-    AppSearch
-        .search(items, query, aliases, label = label)
+    index
+        .search(query)
         .map { result -> result.item to if (result.alias == null) result.match.ranges else emptyList() }
