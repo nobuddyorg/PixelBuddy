@@ -8,10 +8,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -144,7 +146,9 @@ class SetupScreenTest {
         compose.onNodeWithText("Maps").performClick()
         compose.onNodeWithText("Teams (work)").performClick()
         assertEquals(listOf("Signal", "Maps", "Teams"), settings.value.favorites.map { key -> label(key) })
-        compose.onNodeWithText("[2]").assertIsDisplayed()
+        compose.onNodeWithText("Maps").assert(hasStateDescription("Favorite 2"))
+        // Its place is said as the state; "[2]" is only shown, not said again (#157).
+        compose.onNodeWithText("[2]").assertDoesNotExist()
         compose.onNodeWithText("Picked: 3").assertIsDisplayed()
 
         compose.onNodeWithText("Signal").performClick()
