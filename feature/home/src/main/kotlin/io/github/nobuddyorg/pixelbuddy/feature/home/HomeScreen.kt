@@ -260,6 +260,8 @@ fun HomeScreen(
     widgetBelow: Boolean = false,
     /** Searches the web for a query typed in the search; null leaves that out. */
     onWebSearch: ((String) -> Unit)? = null,
+    /** Whether a focus pauses the app that takes the web search (#231): the search then stays, as for app rows. */
+    webSearchPaused: () -> Boolean = { false },
     /** Apps whose own search the search offers below the web search, e.g. YouTube. */
     searchIn: List<SearchIn> = emptyList(),
     onSearchIn: (SearchIn, String) -> Unit = { _, _ -> },
@@ -811,8 +813,11 @@ fun HomeScreen(
                 hidden = if (gestures.searchHidden) home.hidden else emptyList(),
                 mostUsed = mostUsed,
                 moreResults = { query -> groupHits(query) + moreResults(query) },
-                // A group opens in the list of all apps instead (#91).
-                onHitOpened = { hit -> if (hit.kind != HitKind.Group) view = HomeView.Favorites },
+                // A group opens in the list of all apps instead (#91). A shortcut of an app a focus pauses asks or says
+                // so first: the search stays, as for app rows (#95).
+                onHitOpened = { hit ->
+                    if (hit.kind != HitKind.Group && hit.app !in paused) view = HomeView.Favorites
+                },
                 onLaunch = { app ->
                     // Enter in the search: no icon was tapped.
                     onAppClick(app, null)
@@ -840,8 +845,9 @@ fun HomeScreen(
                 onWebSearch =
                     onWebSearch?.let { search ->
                         { query ->
+                            val stays = webSearchPaused()
                             search(query)
-                            view = HomeView.Favorites
+                            if (!stays) view = HomeView.Favorites
                         }
                     },
                 searchIn = searchIn,

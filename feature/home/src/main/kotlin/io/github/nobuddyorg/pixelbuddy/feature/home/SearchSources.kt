@@ -79,6 +79,7 @@ internal fun moreSearchResults(
                 detail = shortcut.app.label,
                 highlight = highlight,
                 icon = { sources.shortcutIcon(shortcut) },
+                app = shortcut.app.key,
                 open = { sources.openShortcut(shortcut) },
             )
     }
