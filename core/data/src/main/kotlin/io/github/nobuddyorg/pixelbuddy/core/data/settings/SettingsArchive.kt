@@ -19,8 +19,8 @@ import java.util.zip.ZipOutputStream
  * `pixelbuddy-settings.json` (the settings file as stored) and `icon-images/<sha-256>.png`.
  *
  * Reading trusts nothing: entry count and sizes are limited, entry names with path tricks refuse the whole archive,
- * settings from a newer version are refused, and pictures are decoded again with [CustomIconStore]'s limits. Entry
- * names are never used as file paths.
+ * settings from a newer version are refused, and pictures are decoded again, up to [MAX_IMAGE_SIDE]. Entry names
+ * are never used as file paths.
  */
 object SettingsArchive {
     const val SETTINGS_ENTRY: String = "pixelbuddy-settings.json"
@@ -28,6 +28,13 @@ object SettingsArchive {
 
     const val MAX_SETTINGS_BYTES: Int = 1024 * 1024
     const val MAX_IMAGE_BYTES: Int = 2 * 1024 * 1024
+
+    /**
+     * A stored icon has [CustomIconStore.SIZE] pixels on a side, with room for hand-made files. Far below what a picked
+     * photo may have: an interlaced PNG is decoded in full whatever size is asked for, and a small file can hold a huge
+     * one.
+     */
+    const val MAX_IMAGE_SIDE: Int = 4 * CustomIconStore.SIZE
     const val MAX_ENTRIES: Int = 512
     const val MAX_TOTAL_BYTES: Long = 64L * 1024 * 1024
 
@@ -135,6 +142,9 @@ object SettingsArchive {
         } catch (_: IOException) {
             // ZipException for a broken archive, EOFException for a cut-off one.
             return refused(Problem.NotAnArchive)
+        } catch (_: IllegalArgumentException) {
+            // An entry name that isn't UTF-8, e.g. from an old Windows tool.
+            return refused(Problem.NotAnArchive)
         }
         if (entries == 0) return refused(Problem.NotAnArchive)
         val raw = settingsBytes ?: return refused(Problem.NoSettings)
@@ -176,7 +186,7 @@ object SettingsArchive {
             } else {
                 archive.images
                     .mapNotNull { (name, bytes) ->
-                        val result = images.import(ByteArrayInputStream(bytes))
+                        val result = images.import(ByteArrayInputStream(bytes), MAX_IMAGE_SIDE)
                         (result as? CustomIconStore.ImportResult.Imported)?.let { name to it.name }
                     }.toMap()
             }

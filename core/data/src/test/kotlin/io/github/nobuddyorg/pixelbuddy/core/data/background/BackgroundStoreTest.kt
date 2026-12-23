@@ -112,6 +112,21 @@ class BackgroundStoreTest {
     }
 
     @Test
+    fun `a file's pictures may be smaller than picked ones`() {
+        assertEquals(BackgroundStore.ImportResult.TooLarge, store.import(picture(101, 8), maxSide = 100))
+        assertEquals(BackgroundStore.ImportResult.TooLarge, store.import(picture(8, 101), maxSide = 100))
+        assertIs<BackgroundStore.ImportResult.Imported>(store.import(picture(100, 100), maxSide = 100))
+    }
+
+    @Test
+    fun `a picture that can't be written is refused, like on full storage (#227)`() {
+        // A file where the directory should be fails every write in it.
+        val blocked = BackgroundStore(folder.newFile("backgrounds"))
+
+        assertEquals(BackgroundStore.ImportResult.Unreadable, blocked.import(picture(50, 50)))
+    }
+
+    @Test
     fun `names that aren't a hash point nowhere`() {
         assertFalse(store.has("../settings"))
         assertFalse(store.has("a".repeat(64)))

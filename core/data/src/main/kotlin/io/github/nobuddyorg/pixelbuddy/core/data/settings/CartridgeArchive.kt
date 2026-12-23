@@ -64,9 +64,13 @@ object CartridgeArchive {
 
     const val MAX_JSON_BYTES: Int = 1024 * 1024
     const val MAX_ICON_BYTES: Int = SettingsArchive.MAX_IMAGE_BYTES
+    const val MAX_ICON_SIDE: Int = SettingsArchive.MAX_IMAGE_SIDE
 
     /** A stored background is a JPEG of at most 2400 pixels on its longer side: a few MB at most. */
     const val MAX_BACKGROUND_BYTES: Int = 8 * 1024 * 1024
+
+    /** More than a stored background's [BackgroundStore.MAX_PX], as [SettingsArchive.MAX_IMAGE_SIDE] is for icons. */
+    const val MAX_BACKGROUND_SIDE: Int = 4096
     const val MAX_ENTRIES: Int = SettingsArchive.MAX_ENTRIES
     const val MAX_TOTAL_BYTES: Long = SettingsArchive.MAX_TOTAL_BYTES
 
@@ -286,6 +290,9 @@ object CartridgeArchive {
         } catch (_: IOException) {
             // ZipException for a broken archive, EOFException for a cut-off one.
             return refused(Problem.NotAnArchive)
+        } catch (_: IllegalArgumentException) {
+            // An entry name that isn't UTF-8, e.g. from an old Windows tool.
+            return refused(Problem.NotAnArchive)
         }
         if (entries == 0) return refused(Problem.NotAnArchive)
         val raw = json ?: return refused(if (settingsFile) Problem.SettingsFile else Problem.NotCartridges)
@@ -371,8 +378,8 @@ object CartridgeArchive {
 
     /**
      * The cartridges of [archive] with their pictures kept in [icons] and [backgrounds], decoded again, so they get
-     * this phone's names. A picture that is missing, broken or has no store to go to leaves the app's icon, or the
-     * sky. Blocking.
+     * this phone's names. A picture that is missing, broken, too big or has no store to go to leaves the app's icon, or
+     * the sky. Blocking.
      */
     fun withPictures(
         archive: Archive,
@@ -385,7 +392,7 @@ object CartridgeArchive {
             } else {
                 archive.icons
                     .mapNotNull { (name, bytes) ->
-                        val result = icons.import(bytes.inputStream())
+                        val result = icons.import(bytes.inputStream(), MAX_ICON_SIDE)
                         (result as? CustomIconStore.ImportResult.Imported)?.let { name to it.name }
                     }.toMap()
             }
@@ -395,7 +402,7 @@ object CartridgeArchive {
             } else {
                 archive.backgrounds
                     .mapNotNull { (name, bytes) ->
-                        val result = backgrounds.import(bytes.inputStream())
+                        val result = backgrounds.import(bytes.inputStream(), MAX_BACKGROUND_SIDE)
                         (result as? BackgroundStore.ImportResult.Imported)?.let { name to it.name }
                     }.toMap()
             }
