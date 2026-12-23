@@ -13,7 +13,11 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
 import io.github.nobuddyorg.pixelbuddy.core.data.media.MediaAction
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
@@ -439,6 +443,28 @@ class MediaSessionsTest {
                 media.control(MediaAction.PlayPause)
                 assertEquals(emptyList<String>(), recorder.calls)
             }
+        }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class) // Virtual time (runCurrent) is still experimental.
+    fun `the controls still work once a second home has taken over and the first one stops`() =
+        runTest {
+            player("org.example.music", "Chiptune", PlaybackState.STATE_PLAYING)
+            val first = media.nowPlaying().launchIn(backgroundScope)
+            runCurrent()
+
+            media.nowPlaying().test {
+                assertNotNull(awaitItem())
+                first.cancelAndJoin()
+
+                media.control(MediaAction.PlayPause)
+                assertEquals(listOf("pause"), recorder.calls)
+                media.hide()
+                assertNull(awaitItem())
+            }
+            // No home any more: nothing is held or controlled.
+            media.control(MediaAction.PlayPause)
+            assertEquals(listOf("pause"), recorder.calls)
         }
 
     @Test
