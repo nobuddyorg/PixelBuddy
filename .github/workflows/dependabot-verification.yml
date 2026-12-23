@@ -25,8 +25,8 @@ jobs:
       && github.event.pull_request.head.repo.full_name == github.repository
       && startsWith(github.head_ref, 'dependabot/gradle/')
     runs-on: ubuntu-latest
-    # The whole CI build, pitest included, with --continue (#144). It ran past 45 minutes in December 2026, which left the
-    # Dependabot branches without their checksums; 75 like CI's build.
+    # The whole CI build, pitest included, with --continue (#144). It ran past 45 minutes in December 2026, which left
+    # the Dependabot branches without their checksums; 75 like CI's build.
     timeout-minutes: 75
     permissions:
       contents: read
