@@ -2,6 +2,7 @@ package io.github.nobuddyorg.pixelbuddy.core.pixelengine
 
 import java.awt.image.BufferedImage
 import java.io.File
+import java.lang.management.ManagementFactory
 import javax.imageio.ImageIO
 import kotlin.math.hypot
 import kotlin.math.min
@@ -63,5 +64,21 @@ internal object Fixtures {
         out.setRGB(0, 0, image.width, image.height, image.pixels, 0, image.width)
         file.parentFile.mkdirs()
         ImageIO.write(out, "png", file)
+    }
+
+    /**
+     * The fastest of [runs] of [block], in milliseconds of this thread's processor time. A busy build machine (other
+     * modules' tests run alongside) lengthens the time on the clock at random, and an average of several runs.
+     */
+    fun fastestMs(
+        runs: Int,
+        block: () -> Unit,
+    ): Double {
+        val threads = ManagementFactory.getThreadMXBean()
+        return (1..runs).minOf {
+            val start = threads.currentThreadCpuTime
+            block()
+            (threads.currentThreadCpuTime - start) / 1e6
+        }
     }
 }

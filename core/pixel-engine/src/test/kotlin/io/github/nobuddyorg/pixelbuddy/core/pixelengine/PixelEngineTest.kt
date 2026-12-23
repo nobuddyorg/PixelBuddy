@@ -211,14 +211,7 @@ class PixelEngineTest {
         val source = Fixtures.roundIcon(style.sourceSize)
         repeat(500) { PixelEngine.render(source, style) }
 
-        // Best of several batches, so a busy build machine doesn't make the test flaky.
-        val runs = 200
-        val perIconMs =
-            (1..5).minOf {
-                val start = System.nanoTime()
-                repeat(runs) { PixelEngine.render(source, style) }
-                (System.nanoTime() - start) / 1e6 / runs
-            }
+        val perIconMs = Fixtures.fastestMs(1000) { PixelEngine.render(source, style) }
         println("Pixel engine: %.3f ms per 24x24 icon".format(perIconMs))
 
         assertTrue(perIconMs < 1.0, "took $perIconMs ms per icon")

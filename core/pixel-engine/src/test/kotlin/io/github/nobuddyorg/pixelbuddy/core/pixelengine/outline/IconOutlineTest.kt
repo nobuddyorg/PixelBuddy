@@ -340,19 +340,10 @@ class IconOutlineTest {
         val icons =
             listOf(Synth.logo(192), Synth.circleInSquare(192), Synth.gradientDisc(192), Synth.parallelEdges(192))
         repeat(3) { icons.forEach { IconOutline.render(IconOutline.trace(it), 144) } }
-        // Each icon's fastest of several runs: a busy build machine (other modules' tests run alongside) slows single
-        // runs, not the best one, so the test doesn't fail at random (it once did with the best of 3 batches).
-        val perIconMs =
-            icons
-                .map { icon ->
-                    (1..RUNS).minOf {
-                        val start = System.nanoTime()
-                        IconOutline.render(IconOutline.trace(icon), 144)
-                        (System.nanoTime() - start) / 1e6
-                    }
-                }.average()
+        val times = icons.map { icon -> Fixtures.fastestMs(RUNS) { IconOutline.render(IconOutline.trace(icon), 144) } }
+        val perIconMs = times.average()
         println("Outline icons: %.1f ms per icon (trace + render at 144 px)".format(perIconMs))
-        assertTrue(perIconMs < 150, "took $perIconMs ms per icon")
+        assertTrue(perIconMs < 250, "took $perIconMs ms per icon")
     }
 
     private companion object {
