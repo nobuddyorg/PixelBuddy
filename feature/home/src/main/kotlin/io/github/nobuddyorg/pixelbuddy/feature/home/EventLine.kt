@@ -16,7 +16,14 @@ import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarEvent
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 /** When an event is, as home says it (#27). */
 internal sealed interface EventTime {
@@ -42,16 +49,39 @@ internal sealed interface EventTime {
             now: Instant,
             zone: ZoneId,
             is24Hour: Boolean,
+            locale: Locale = Locale.getDefault(),
         ): EventTime {
             val today = now.atZone(zone).toLocalDate()
             val begin = event.begin.atZone(zone)
             val tomorrow = begin.toLocalDate().isAfter(today)
             return when {
                 event.allDay -> AllDay(tomorrow)
-                event.begin <= now -> Until(HeaderFormat.clock(event.end.atZone(zone).toLocalTime(), is24Hour))
+                event.begin <= now -> Until(end(event.end.atZone(zone), today, is24Hour, locale))
                 else -> At(HeaderFormat.clock(begin.toLocalTime(), is24Hour), tomorrow)
             }
         }
+
+        /**
+         * When a running event ends, as a focus says it: the time if that is [today], with the short weekday within a
+         * week, else with the date. One that runs until midnight or into the coming night reads as today's.
+         */
+        private fun end(
+            end: ZonedDateTime,
+            today: LocalDate,
+            is24Hour: Boolean,
+            locale: Locale,
+        ): String {
+            val time = HeaderFormat.clock(end.toLocalTime(), is24Hour)
+            val days = ChronoUnit.DAYS.between(today, end.toLocalDate())
+            return when {
+                days <= 0 || (days == 1L && end.toLocalTime() < NIGHT_ENDS) -> time
+                days < WEEK_DAYS -> end.format(DateTimeFormatter.ofPattern("EEE", locale)) + " " + time
+                else -> end.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale)) + " " + time
+            }
+        }
+
+        private val NIGHT_ENDS = LocalTime.of(6, 0)
+        private const val WEEK_DAYS = 7
     }
 }
 

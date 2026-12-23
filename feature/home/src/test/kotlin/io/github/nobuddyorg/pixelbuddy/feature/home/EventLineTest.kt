@@ -27,6 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.Locale
 import kotlin.test.assertEquals
 
 @RunWith(AndroidJUnit4::class)
@@ -47,6 +48,21 @@ class EventLineTest {
         allDay: Boolean = false,
         title: String = "Dentist",
     ) = CalendarEvent(7, 1, title, Instant.parse(begin), Instant.parse(end), allDay)
+
+    @Test
+    fun `a running event that ends on another day says which`() {
+        val conference = event("2026-11-27T08:00:00Z", "2026-11-29T16:00:00Z")
+        assertEquals(EventTime.Until("Sun 17:00"), EventTime.of(conference, now, berlin, true, Locale.US))
+        assertEquals(EventTime.Until("So. 17:00"), EventTime.of(conference, now, berlin, true, Locale.GERMANY))
+        // Into the coming night is still today's evening, the morning after isn't.
+        val party = event("2026-11-27T08:00:00Z", "2026-11-28T01:00:00Z")
+        assertEquals(EventTime.Until("02:00"), EventTime.of(party, now, berlin, true, Locale.US))
+        val shift = event("2026-11-27T08:00:00Z", "2026-11-28T05:00:00Z")
+        assertEquals(EventTime.Until("Sat 06:00"), EventTime.of(shift, now, berlin, true, Locale.US))
+        // A week ahead, the weekday alone would read as the coming one.
+        val course = event("2026-11-27T08:00:00Z", "2026-12-04T16:00:00Z")
+        assertEquals(EventTime.Until("04.12.26 17:00"), EventTime.of(course, now, berlin, true, Locale.GERMANY))
+    }
 
     @Test
     fun `later today shows the start time`() {

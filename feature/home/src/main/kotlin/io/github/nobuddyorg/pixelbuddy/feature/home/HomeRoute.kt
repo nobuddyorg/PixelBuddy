@@ -728,7 +728,7 @@ fun HomeRoute(
                         if (calendarSource != null && event != null) {
                             EventLine(
                                 event = event,
-                                time = EventTime.of(event, instant, zone(), is24Hour),
+                                time = EventTime.of(event, instant, zone(), is24Hour, locale),
                                 onClick = { context.openInCalendar(calendarSource.openIntent(event)) },
                                 align = appearance.clockPosition.alignment,
                                 onLongClick = { onOpenSettingsAt(HomeSettingsPage.NextEvent) },
