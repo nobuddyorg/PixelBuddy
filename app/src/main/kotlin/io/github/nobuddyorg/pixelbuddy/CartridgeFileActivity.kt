@@ -5,6 +5,7 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import io.github.nobuddyorg.pixelbuddy.core.designsystem.startFirstAvailable
 import io.github.nobuddyorg.pixelbuddy.feature.settings.SettingsPage
 
 /**
@@ -16,7 +17,12 @@ import io.github.nobuddyorg.pixelbuddy.feature.settings.SettingsPage
 class CartridgeFileActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        settingsFor(this, intent)?.let(::startActivity)
+        settingsFor(this, intent)?.let { settings ->
+            // Android refuses to pass on a permission the other app didn't give. Without it the settings still open and
+            // say that the file can't be read.
+            val withoutPermission = Intent(settings).apply { removeFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            startFirstAvailable(settings, withoutPermission)
+        }
         finish()
     }
 

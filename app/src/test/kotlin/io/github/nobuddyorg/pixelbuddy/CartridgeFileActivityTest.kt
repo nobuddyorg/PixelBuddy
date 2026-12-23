@@ -1,5 +1,6 @@
 package io.github.nobuddyorg.pixelbuddy
 
+import android.app.Activity
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
@@ -11,6 +12,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.annotation.RealObject
+import org.robolectric.shadows.ShadowActivity
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -60,6 +66,40 @@ class CartridgeFileActivityTest {
         assertEquals(SettingsPage.Cartridges.name, started.getStringExtra(SettingsActivity.EXTRA_PAGE))
         // Nothing else of what the other app sent.
         assertEquals(setOf(SettingsActivity.EXTRA_PAGE), started.extras?.keySet())
+        assertTrue(activity.isFinishing)
+    }
+
+    /** Android's check of a permission to pass on, for a sender that didn't give it itself. */
+    @Implements(Activity::class)
+    class NothingToGrant : ShadowActivity() {
+        @RealObject
+        private lateinit var activity: Activity
+
+        @Implementation
+        fun startActivity(intent: Intent) {
+            if (intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0) {
+                throw SecurityException("UID 10123 does not have permission to ${intent.data}")
+            }
+            activity.startActivityForResult(intent, -1)
+        }
+    }
+
+    @Test
+    @Config(shadows = [NothingToGrant::class])
+    fun `without the permission to pass on, the settings open anyway to say so`() {
+        val activity =
+            Robolectric
+                .buildActivity(
+                    CartridgeFileActivity::class.java,
+                    view(file, CartridgeArchive.MIME_TYPE),
+                ).create()
+                .get()
+
+        val started = shadowOf(activity).nextStartedActivity
+        assertEquals(SettingsActivity::class.java.name, started.component?.className)
+        assertEquals(file, started.data)
+        assertEquals(0, started.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        assertEquals(SettingsPage.Cartridges.name, started.getStringExtra(SettingsActivity.EXTRA_PAGE))
         assertTrue(activity.isFinishing)
     }
 
