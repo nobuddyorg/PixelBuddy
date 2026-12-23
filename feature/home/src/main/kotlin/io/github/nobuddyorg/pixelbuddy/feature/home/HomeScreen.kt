@@ -1419,6 +1419,8 @@ private fun FavoriteShortcutRow(
 ) {
     val app = shortcut.app
     val greyed = paused || app.state != AppState.Normal
+    // Why it is grey, like an app's row (#270): seen, it is only grey.
+    val stateLabel = app.state.label()
     val description = stringResource(R.string.home_shortcut_description, shortcut.label, app.label)
     val pausedLabel = stringResource(R.string.home_focus_paused)
     val optionsLabel = stringResource(R.string.home_app_options)
@@ -1435,7 +1437,8 @@ private fun FavoriteShortcutRow(
                     onLongClick = onLongClick,
                     onClick = onClick,
                 ).semantics(mergeDescendants = true) {
-                    contentDescription = listOfNotNull(description, pausedLabel.takeIf { paused }).joinToString(", ")
+                    contentDescription =
+                        listOfNotNull(description, pausedLabel.takeIf { paused }, stateLabel).joinToString(", ")
                 }.padding(vertical = layout.rowGap / 2),
     ) {
         Box(
@@ -1458,6 +1461,16 @@ private fun FavoriteShortcutRow(
         }
     }
 }
+
+/** The word for an app that isn't usable right now (#270); null for one that is. */
+@Composable
+private fun AppState.label(): String? =
+    when (this) {
+        AppState.Normal -> null
+        AppState.Archived -> stringResource(R.string.home_app_archived)
+        AppState.Suspended -> stringResource(R.string.home_app_suspended)
+        AppState.ProfilePaused -> stringResource(R.string.home_app_profile_paused)
+    }
 
 @Composable
 private fun AppRow(
@@ -1500,13 +1513,7 @@ private fun AppRow(
     val pausedLabel = stringResource(R.string.home_focus_paused)
     val optionsLabel = stringResource(R.string.home_app_options)
     // Not usable right now (#270): greyed like a paused one, with its own word, which TalkBack reads too.
-    val stateLabel =
-        when (app.state) {
-            AppState.Normal -> null
-            AppState.Archived -> stringResource(R.string.home_app_archived)
-            AppState.Suspended -> stringResource(R.string.home_app_suspended)
-            AppState.ProfilePaused -> stringResource(R.string.home_app_profile_paused)
-        }
+    val stateLabel = app.state.label()
     val newLabel = stringResource(R.string.home_app_new).takeIf { app.newUntil?.let { Instant.now() < it } == true }
     val greyed = paused || stateLabel != null
     val profileName =
