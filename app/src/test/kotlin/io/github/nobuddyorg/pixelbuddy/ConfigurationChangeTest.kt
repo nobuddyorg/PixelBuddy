@@ -68,7 +68,7 @@ class ConfigurationChangeTest {
         assertTrue(onlyLayoutChanged(ActivityInfo.CONFIG_KEYBOARD or ActivityInfo.CONFIG_KEYBOARD_HIDDEN))
         assertFalse(onlyLayoutChanged(0))
         // The last two: resource overlays such as icon themes, and a bit no Android has today.
-        listOf(ActivityInfo.CONFIG_DENSITY, ActivityInfo.CONFIG_UI_MODE, 1 shl 31, 1 shl 27).forEach {
+        listOf(ActivityInfo.CONFIG_DENSITY, ActivityInfo.CONFIG_UI_MODE, 1 shl 31, 1 shl 20).forEach {
             assertFalse(onlyLayoutChanged(it), "$it")
             assertFalse(onlyLayoutChanged(it or rotation), "$it")
         }

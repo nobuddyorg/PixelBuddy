@@ -17,7 +17,7 @@ open class PixelBuddyApp : Application() {
     lateinit var container: AppContainer
         private set
 
-    /** The configuration the icons were last checked for, to tell what a new one changes. */
+    /** The last configuration Android told, to tell what a new one changes. */
     private lateinit var lastConfig: Configuration
 
     override fun onCreate() {
