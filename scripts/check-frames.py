@@ -5,11 +5,12 @@ Each test in FrameBenchmark, MovingSkyBenchmark (#81) and WorldBenchmark (#303) 
 frameOverrunMs percentiles.
 The check uses the 90th percentile of the CPU time per frame, scaled by the runner's speed: divided by the Settings
 app's median cold start on the same emulator (in seconds), so a slow runner doesn't fail it.
-.github/frame-budget.json holds the limit per test, about twice the higher of the first two CI runs (emulator frame
-times are noisy: few frames, software rendering), so only a clear regression fails. Every test needs an entry there,
-null to only report it, and every entry a test (#172): a budget under a misspelt or renamed name would never apply.
+.github/frame-budget.json holds the limit per test, about 1.4 times the highest value CI had measured for it
+by December 2026 (emulator frame times are noisy: few frames, software rendering), so only a clear regression fails.
+Every test needs an entry there, null to only report it, and every entry a test (#172): a budget under a misspelt or
+renamed name would never apply.
 The tests named "ManyApps" (#261) run on a home with 300 synthetic apps, those named "World" with a world over the
-sky (#303); the ManyApps budgets stay null until two CI runs have measured them, like the others were set.
+sky (#303).
 
 Usage: scripts/check-frames.py <directory with *-benchmarkData.json> <file from scripts/reference-startup.sh>
 """
