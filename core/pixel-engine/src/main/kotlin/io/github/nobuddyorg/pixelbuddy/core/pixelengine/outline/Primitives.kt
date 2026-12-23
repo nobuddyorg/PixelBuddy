@@ -77,18 +77,19 @@ internal object Primitives {
         return k
     }
 
-    /** Separable Gaussian blur, edges clamped. */
+    /** Separable Gaussian blur, edges clamped. [scratch] is overwritten; several blurs can share it. */
     fun blur(
         plane: DoubleArray,
         size: Int,
         sigma: Double,
+        scratch: DoubleArray = DoubleArray(plane.size),
     ): DoubleArray {
         if (sigma <= 0) return plane.copyOf()
         val k = kernel(sigma)
         val r = k.size / 2
         val line = DoubleArray(size + 2 * r)
         // a whole row at a time, for the columns too: along the memory
-        val tmp = DoubleArray(plane.size)
+        scratch.fill(0.0)
         for (y in 0 until size) {
             val row = y * size
             line.fill(plane[row], 0, r)
@@ -96,7 +97,7 @@ internal object Primitives {
             line.fill(plane[row + size - 1], r + size)
             for (j in k.indices) {
                 val weight = k[j]
-                for (x in 0 until size) tmp[row + x] += weight * line[x + j]
+                for (x in 0 until size) scratch[row + x] += weight * line[x + j]
             }
         }
         val out = DoubleArray(plane.size)
@@ -105,7 +106,7 @@ internal object Primitives {
             for (j in k.indices) {
                 val weight = k[j]
                 val from = (y + j - r).coerceIn(0, size - 1) * size
-                for (x in 0 until size) out[row + x] += weight * tmp[from + x]
+                for (x in 0 until size) out[row + x] += weight * scratch[from + x]
             }
         }
         return out
@@ -468,10 +469,30 @@ internal object Primitives {
         return out
     }
 
-    /** Median of [values] (mean of the two middle ones for an even count). */
+    /** Median of [values] (mean of the two middle ones for an even count), which end up in another order. */
     fun median(values: DoubleArray): Double {
-        val sorted = values.sortedArray()
-        val mid = sorted.size / 2
-        return if (sorted.size % 2 == 1) sorted[mid] else (sorted[mid - 1] + sorted[mid]) / 2
+        // quickselect: narrows down to the part with the middle instead of sorting it all
+        val mid = values.size / 2
+        var from = 0
+        var to = values.size - 1
+        while (from < to) {
+            val pivot = values[mid]
+            var i = from
+            var j = to
+            while (i <= j) {
+                while (values[i] < pivot) i++
+                while (values[j] > pivot) j--
+                if (i > j) break
+                val swapped = values[i]
+                values[i++] = values[j]
+                values[j--] = swapped
+            }
+            if (j < mid) from = i
+            if (i > mid) to = j
+        }
+        if (values.size % 2 == 1) return values[mid]
+        var below = values[0]
+        for (i in 1 until mid) below = max(below, values[i])
+        return (below + values[mid]) / 2
     }
 }

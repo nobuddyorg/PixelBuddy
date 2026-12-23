@@ -3,6 +3,7 @@ package io.github.nobuddyorg.pixelbuddy.core.pixelengine.outline
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.PixelImage
 import org.junit.jupiter.api.Test
 import kotlin.math.abs
+import kotlin.random.Random
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -146,6 +147,13 @@ class PrimitivesTest {
     fun `median and indices`() {
         assertNear(2.0, Primitives.median(doubleArrayOf(3.0, 1.0, 2.0)))
         assertNear(2.5, Primitives.median(doubleArrayOf(4.0, 1.0, 2.0, 3.0)))
+        // the same as sorting, also with many equal values
+        val random = Random(1)
+        repeat(200) {
+            val values = DoubleArray(1 + random.nextInt(60)) { random.nextInt(1 + it) / 4.0 }
+            val sorted = values.sortedArray()
+            assertEquals((sorted[(sorted.size - 1) / 2] + sorted[sorted.size / 2]) / 2, Primitives.median(values))
+        }
         assertContentEquals(intArrayOf(1, 3), Primitives.indices(booleanArrayOf(false, true, false, true)))
     }
 

@@ -1,5 +1,6 @@
 package io.github.nobuddyorg.pixelbuddy.core.pixelengine.outline
 
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -11,18 +12,64 @@ import kotlin.math.sqrt
  * a neighbour. Region 0 is the background.
  */
 internal object Segmentation {
-    /** Alpha mask; fully opaque icons get their background estimated from the border instead. */
+    /**
+     * What is drawn: the [mask], and for a fully opaque picture the pixels of the background [behind] it, null for one
+     * with transparent surroundings.
+     */
+    class Foreground(
+        val mask: BooleanArray,
+        val behind: IntArray? = null,
+    )
+
+    /**
+     * Alpha mask; fully opaque icons get their background from the border instead. [faint] looks for less contrast,
+     * for a picture in which nothing is found otherwise.
+     */
     fun foreground(
         image: WorkImage,
         lab: Array<DoubleArray>,
-    ): BooleanArray {
+        faint: Boolean = false,
+    ): Foreground {
+        val alpha = image.alpha
         val border = borderIndices(image.size)
-        if (border.sumOf { image.alpha[it] } / border.size < 0.9) {
-            return BooleanArray(image.alpha.size) { image.alpha[it] > 0.5 }
+        if (border.sumOf { alpha[it] } / border.size < OPAQUE_BORDER) {
+            val threshold = alphaThreshold(alpha)
+            return Foreground(BooleanArray(alpha.size) { alpha[it] > threshold })
         }
-        val background = DoubleArray(3) { c -> Primitives.median(DoubleArray(border.size) { lab[c][border[it]] }) }
-        return BooleanArray(image.alpha.size) { distance(lab, it, background) > 12 }
+        val solid = BooleanArray(alpha.size) { alpha[it] > SOLID }
+        val edge = border.filter { solid[it] }.toIntArray()
+        val step = if (faint) Background.STEP / 3 else Background.STEP
+        val background = Background.find(lab, image.size, solid, edge, step)
+        return Foreground(
+            BooleanArray(solid.size) { !background[it] },
+            Primitives.indices(BooleanArray(solid.size) { background[it] && solid[it] }),
+        )
     }
+
+    /**
+     * Half opaque, which leaves shadows out. Art that is translucent as a whole would vanish with them, so there it
+     * is half of its own opacity.
+     */
+    private fun alphaThreshold(alpha: DoubleArray): Double {
+        var painted = 0
+        var opaque = 0
+        for (a in alpha) {
+            if (a > SOLID / 4) painted++
+            if (a >= 1) opaque++
+        }
+        // the opacity that a tenth of the painted pixels reach: mostly full
+        val top = painted * 9 / 10
+        if (opaque >= painted - top) return SOLID
+        val sorted = DoubleArray(painted)
+        var n = 0
+        for (a in alpha) if (a > SOLID / 4) sorted[n++] = a
+        sorted.sort()
+        return min(SOLID, sorted[top] / 2)
+    }
+
+    /** From this mean border opacity on a picture is a full square, without transparent surroundings. */
+    private const val OPAQUE_BORDER = 0.9
+    private const val SOLID = 0.5
 
     /** Top row, bottom row, left column, right column. */
     private fun borderIndices(size: Int): IntArray {
@@ -47,32 +94,116 @@ internal object Segmentation {
     fun plateGlyph(
         image: WorkImage,
         lab: Array<DoubleArray>,
-        mask: BooleanArray,
+        foreground: Foreground,
     ): Plate? {
-        // light, grey pixels: without enough of them there is no glyph, whatever the plate
-        val light = BooleanArray(mask.size) { mask[it] && lab[0][it] > 82 && hypot(lab[1][it], lab[2][it]) < 14 }
+        val mask = foreground.mask
+        // without enough light pixels there is no glyph, whatever the plate
+        val light = BooleanArray(mask.size) { mask[it] && isLight(lab, it) }
+        val lights = light.count { it }
+        if (lights == 0) return null
+        if (foreground.behind != null) {
+            val colour = medians(image.rgb, foreground.behind)
+            val plate = DoubleArray(3)
+            Primitives.lab(colour[0], colour[1], colour[2], plate)
+            if (hypot(plate[1], plate[2]) <= 10) return null
+            return withoutShade(image, mask, light, colour)?.let { Plate(it, colour) }
+        }
         val inside = Primitives.indices(mask)
-        if (inside.isEmpty() || light.count { it }.toDouble() / inside.size <= 0.03) return null
-        val plate = DoubleArray(3) { c -> Primitives.median(DoubleArray(inside.size) { lab[c][inside[it]] }) }
-        val nearPlate = BooleanArray(mask.size) { mask[it] && distance(lab, it, plate) < 12 }
+        if (lights.toDouble() / inside.size <= 0.03 || !plateShaped(mask, inside, image.size)) return null
+        val plate = medians(lab, inside)
+        val nearPlate = BooleanArray(mask.size) { mask[it] && Background.distance(lab, it, plate) < 12 }
         val glyph = BooleanArray(mask.size) { light[it] && !nearPlate[it] }
         val share = glyph.count { it }.toDouble() / inside.size
         val plateShare = nearPlate.count { it }.toDouble() / inside.size
         if (plateShare <= 0.5 || share <= 0.03 || share >= 0.45 || hypot(plate[1], plate[2]) <= 10) return null
-        val plated = Primitives.indices(nearPlate)
-        val colour = DoubleArray(3) { c -> Primitives.median(DoubleArray(plated.size) { image.rgb[c][plated[it]] }) }
-        return Plate(glyph, colour)
+        val colour = medians(image.rgb, Primitives.indices(nearPlate))
+        // a coloured detail next to the light glyph is part of the icon too: then it is no plate glyph
+        val depth = Primitives.distance(mask, image.size)
+        val rim = Primitives.indices(BooleanArray(mask.size) { depth[it] >= 3 && depth[it] < 4 })
+        if (rim.isEmpty()) return Plate(glyph, colour) // a tiny icon
+        val behind = Background.find(lab, image.size, mask, rim, Background.STEP)
+        val drawn = BooleanArray(mask.size) { depth[it] >= 3 && !behind[it] }
+        return if (withoutShade(image, drawn, light, colour) != null) Plate(glyph, colour) else null
     }
 
-    private fun distance(
+    /** The plate colour (RGB) of [image], if it is a light glyph on a plate. */
+    fun plateColour(image: WorkImage): DoubleArray? {
+        val lab = Primitives.lab(image.rgb)
+        // most of the work is finding the background, in vain without anything light
+        for (i in image.alpha.indices) {
+            if (isLight(lab, i)) return plateGlyph(image, lab, foreground(image, lab))?.colour
+        }
+        return null
+    }
+
+    /** A light grey, or white. */
+    private fun isLight(
         lab: Array<DoubleArray>,
         i: Int,
-        to: DoubleArray,
-    ): Double {
-        val l = lab[0][i] - to[0]
-        val a = lab[1][i] - to[1]
-        val b = lab[2][i] - to[2]
-        return sqrt(l * l + a * a + b * b)
+    ): Boolean = lab[0][i] > 82 && hypot(lab[1][i], lab[2][i]) < 14
+
+    /** The median of each of [planes] over [pixels]. */
+    private fun medians(
+        planes: Array<DoubleArray>,
+        pixels: IntArray,
+    ) = DoubleArray(3) { c -> Primitives.median(DoubleArray(pixels.size) { planes[c][pixels[it]] }) }
+
+    /**
+     * The [light] glyph [drawn] on [plate] (RGB) without its shadow, the plate's own colour but darker; null if
+     * something else is drawn there too.
+     */
+    private fun withoutShade(
+        image: WorkImage,
+        drawn: BooleanArray,
+        light: BooleanArray,
+        plate: DoubleArray,
+    ): BooleanArray? {
+        val (red, green, blue) = image.rgb
+        val square = plate[0] * plate[0] + plate[1] * plate[1] + plate[2] * plate[2]
+
+        fun shade(i: Int): Boolean {
+            val k = (red[i] * plate[0] + green[i] * plate[1] + blue[i] * plate[2]) / square
+            return k in 0.3..1.0 &&
+                abs(red[i] - k * plate[0]) < 0.08 &&
+                abs(green[i] - k * plate[1]) < 0.08 &&
+                abs(blue[i] - k * plate[2]) < 0.08
+        }
+        // soft edges mix the colours: only the inside of a shape counts
+        val depth = Primitives.distance(drawn, image.size)
+        var solid = 0
+        var lit = 0
+        for (i in depth.indices) {
+            if (depth[i] < 2 || shade(i)) continue
+            solid++
+            if (light[i]) lit++
+        }
+        if (lit == 0 || lit < 0.9 * solid) return null
+        return BooleanArray(drawn.size) { drawn[it] && !shade(it) }
+    }
+
+    /**
+     * A plate is about as wide as high, fills its box and is the same turned by 180 degrees (a circle, a squircle, a
+     * square). Anything else, a speech bubble or a folder with a light sign on it, is a shape to outline itself.
+     */
+    private fun plateShaped(
+        mask: BooleanArray,
+        inside: IntArray,
+        size: Int,
+    ): Boolean {
+        val top = inside.first() / size
+        val bottom = inside.last() / size
+        var left = size
+        var right = 0
+        for (i in inside) {
+            left = min(left, i % size)
+            right = max(right, i % size)
+        }
+        val width = right - left + 1.0
+        val height = bottom - top + 1.0
+        if (min(width, height) / max(width, height) <= 0.9 || inside.size / (width * height) <= 0.74) return false
+        // the last pixel of the box is the first one turned
+        val turned = (top + bottom) * size + left + right
+        return inside.count { mask[turned - it] } > 0.97 * inside.size
     }
 
     fun segment(
@@ -83,18 +214,36 @@ internal object Segmentation {
         val size = image.size
         val inside = Primitives.indices(mask)
         if (inside.isEmpty()) return IntArray(mask.size)
-        val lab = Primitives.lab(Array(3) { Primitives.blur(image.rgb[it], size, 0.8) })
+        val lab = Primitives.lab(blurred(image, 0.8))
         val points = Array(3) { c -> DoubleArray(inside.size) { lab[c][inside[it]] } }
         val assignment = Primitives.kmeans(points, p.clusters).assignment
         val clusters = IntArray(mask.size)
         inside.forEachIndexed { i, pixel -> clusters[pixel] = assignment[i] + 1 }
         val regions = Regions(size, lab, p)
         val minArea = max(4.0, p.minRegion * inside.size)
-        var labels = Primitives.components(clusters, size)
-        labels = regions.foldSpecks(labels, minArea)
-        labels = regions.mergeWeak(labels)
+        var labels = regions.foldSpecks(Primitives.components(clusters, size), minArea)
+        val weakBorder = regions.weakBorder(labels)
+        labels = regions.mergeWeak(labels, weakBorder)
         labels = regions.foldSmallAndThin(labels, minArea)
-        return regions.mergeWeak(labels)
+        return regions.mergeWeak(labels, weakBorder)
+    }
+
+    /** The colours blurred by [sigma], without what is transparent: that has no colour to mix into the icon's edge. */
+    private fun blurred(
+        image: WorkImage,
+        sigma: Double,
+    ): Array<DoubleArray> {
+        val size = image.size
+        val scratch = DoubleArray(size * size)
+        if (image.alpha.all { it == 1.0 }) return Array(3) { Primitives.blur(image.rgb[it], size, sigma, scratch) }
+        val alpha = Primitives.blur(image.alpha, size, sigma, scratch)
+        val premultiplied = DoubleArray(size * size)
+        return Array(3) { c ->
+            for (i in premultiplied.indices) premultiplied[i] = image.rgb[c][i] * image.alpha[i]
+            val plane = Primitives.blur(premultiplied, size, sigma, scratch)
+            for (i in plane.indices) plane[i] = if (alpha[i] > 1e-6) plane[i] / alpha[i] else 0.0
+            plane
+        }
     }
 }
 
@@ -104,8 +253,8 @@ internal class Regions(
     private val lab: Array<DoubleArray>,
     private val p: OutlineParams,
 ) {
-    /** Per pixel: the Lab gradient there is a strong edge; [UNKNOWN] until asked, few pixels ever are. */
-    private val strong = ByteArray(size * size)
+    /** The Lab gradient per pixel, 0 until asked for: few pixels ever are. */
+    private val gradients = DoubleArray(size * size)
 
     /**
      * Tiny regions (mostly anti-aliased edge pixels) join their most similar neighbour by colour. Done before
@@ -120,19 +269,7 @@ internal class Regions(
             val areas = areas(labels)
             val specks = smallestFirst(areas) { areas[it] < minArea }
             if (specks.isEmpty()) return labels
-            val sums = lab.map { sums(labels, it, areas.size) }
-
-            fun colourDistance(
-                a: Int,
-                b: Int,
-            ): Double {
-                var distance = 0.0
-                for (sum in sums) {
-                    val d = sum[a] / areas[a] - sum[b] / areas[b]
-                    distance += d * d
-                }
-                return distance
-            }
+            val colours = Colours(labels, areas)
             val borders = Borders()
             forEachPair(labels) { a, b, _, _ -> if (a != 0 && b != 0) borders.indexOf(pair(a, b)) }
             val neighbours = Neighbours(borders, areas.size)
@@ -143,7 +280,7 @@ internal class Regions(
                 var best = 0.0
                 neighbours.forEach(region) { other, _ ->
                     if (parent[other] == other && areas[other] >= areas[region]) {
-                        val d = colourDistance(other, region)
+                        val d = colours.distance(other, region)
                         if (target < 0 || d < best || (d == best && other < target)) {
                             target = other
                             best = d
@@ -162,10 +299,14 @@ internal class Regions(
 
     /**
      * Agglomerative: repeatedly merges the pair whose whole shared border has the smallest share of strong edge,
-     * while that share is below 30 %. Re-evaluating merged regions avoids chains through smooth gradients.
+     * while that share is below 30 %. An edge is strong from [weakBorder] on. Re-evaluating merged regions avoids
+     * chains through smooth gradients.
      */
-    fun mergeWeak(labels: IntArray): IntArray {
-        val borders = borders(labels)
+    fun mergeWeak(
+        labels: IntArray,
+        weakBorder: Double,
+    ): IntArray {
+        val borders = borders(labels, weakBorder)
         val parent = IntArray(labels.max() + 1) { it }
         // the border of the region being merged into, by the region on its other side
         val borderTo = IntArray(parent.size) { -1 }
@@ -202,7 +343,34 @@ internal class Regions(
         return if (merged) relabel(labels, parent) else labels
     }
 
-    /** Tiny regions and thin slivers join the neighbour they share the longest border with. */
+    /**
+     * The gradient from which an edge between two regions counts: [OutlineParams.weakBorder], less in an icon whose
+     * strongest inner edges are weak themselves (dark on dark, pastel on pastel, a tone on its plate): half of their
+     * strength, but never so little that shading and noise count.
+     */
+    fun weakBorder(labels: IntArray): Double {
+        // the strength that a stroke long enough to be kept has all along
+        val length = (4 * p.minContour * size).toInt()
+        var edges = DoubleArray(1024)
+        var n = 0
+        var strong = 0
+        forEachPair(labels) { a, b, i, j ->
+            if (a != 0 && b != 0) {
+                val edge = max(gradient(i), gradient(j))
+                if (edge >= 2 * p.weakBorder && ++strong > length) return p.weakBorder
+                if (n == edges.size) edges = edges.copyOf(2 * n)
+                edges[n++] = edge
+            }
+        }
+        if (n <= length) return p.weakBorder
+        edges.sort(0, n)
+        return (edges[n - 1 - length] / 2).coerceIn(min(MIN_BORDER, p.weakBorder), p.weakBorder)
+    }
+
+    /**
+     * Tiny regions and thin slivers join the neighbour they share the longest border with, of several about as long
+     * the most similar one: the soft pixels of an edge then go to the side they belong to, and the border stays on it.
+     */
     fun foldSmallAndThin(
         start: IntArray,
         minArea: Double,
@@ -224,19 +392,21 @@ internal class Regions(
             val neighbours = Neighbours(borders, areas.size)
             val parent = IntArray(areas.size) { it }
             var folded = false
+            val colours by lazy(LazyThreadSafetyMode.NONE) { Colours(labels, areas) }
             for (region in smallestFirst(areas) { areas[it] < minArea || 2 * thickness[it] + 1 < thin }) {
-                var target = -1
                 var longest = 0
                 neighbours.forEach(region) { other, border ->
-                    val length = borders.length[border]
-                    if (other != 0 && parent[other] == other &&
-                        (length > longest || (length == longest && other > target))
+                    if (other != 0 && parent[other] == other) longest = max(longest, borders.length[border])
+                }
+                if (longest == 0) continue
+                var target = -1
+                neighbours.forEach(region) { other, border ->
+                    if (other != 0 && parent[other] == other && borders.length[border] >= 0.8 * longest &&
+                        (target < 0 || colours.closer(other, target, region))
                     ) {
                         target = other
-                        longest = length
                     }
                 }
-                if (target < 0) continue
                 parent[region] = target
                 folded = true
             }
@@ -250,6 +420,37 @@ internal class Regions(
         val areas = IntArray(labels.max() + 1)
         for (l in labels) areas[l]++
         return areas
+    }
+
+    /** The mean colour of every region of [labels], which have these [areas]. */
+    private inner class Colours(
+        labels: IntArray,
+        private val areas: IntArray,
+    ) {
+        private val sums = lab.map { sums(labels, it, areas.size) }
+
+        /** The squared distance between the colours of [a] and [b]. */
+        fun distance(
+            a: Int,
+            b: Int,
+        ): Double {
+            var distance = 0.0
+            for (sum in sums) {
+                val d = sum[a] / areas[a] - sum[b] / areas[b]
+                distance += d * d
+            }
+            return distance
+        }
+
+        /** Whether [a] is more like [region] than [b] is; of equally similar ones the first. */
+        fun closer(
+            a: Int,
+            b: Int,
+            region: Int,
+        ): Boolean {
+            val difference = distance(a, region) - distance(b, region)
+            return difference < 0 || (difference == 0.0 && a < b)
+        }
     }
 
     /** The sum of [plane] over each region. */
@@ -291,7 +492,10 @@ internal class Regions(
      * The borders of neighbouring regions (background included) with their length, strong-edge length and judged
      * length. Border pixels near a junction with a third region are not judged: other edges meet there.
      */
-    private fun borders(labels: IntArray): Borders {
+    private fun borders(
+        labels: IntArray,
+        weakBorder: Double,
+    ): Borders {
         // only pixels on a border are ever asked
         val junction = ByteArray(labels.size)
 
@@ -304,22 +508,23 @@ internal class Regions(
             val border = borders.lengthen(pair(a, b))
             // a border with the background is never merged, so it needs no judging
             if (a != 0 && b != 0 && !nearJunction(i) && !nearJunction(j)) {
-                borders.judge(border, isStrong(i) || isStrong(j))
+                borders.judge(border, gradient(i) > weakBorder || gradient(j) > weakBorder)
             }
         }
         return borders
     }
 
-    private fun isStrong(i: Int): Boolean {
-        if (strong[i] == UNKNOWN) {
+    /** The strength of the Lab gradient at pixel [i]. */
+    private fun gradient(i: Int): Double {
+        if (gradients[i] == 0.0) {
             var sum = 0.0
             for (plane in lab) {
                 val s = Primitives.sobel(plane, size, i)
                 sum += s * s
             }
-            strong[i] = if (sqrt(sum) / 8 > p.weakBorder) YES else NO
+            gradients[i] = sqrt(sum) / 8
         }
-        return strong[i] == YES
+        return gradients[i]
     }
 
     /** At least three different labels (background included) within [radius] of pixel [i]. */
@@ -359,6 +564,7 @@ internal class Regions(
     }
 
     companion object {
+        private const val MIN_BORDER = 4.0
         private const val UNKNOWN: Byte = 0
         private const val NO: Byte = 1
         private const val YES: Byte = 2

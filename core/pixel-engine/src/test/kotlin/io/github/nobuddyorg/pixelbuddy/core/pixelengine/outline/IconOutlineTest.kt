@@ -10,6 +10,7 @@ import java.io.File
 import kotlin.random.Random
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -73,6 +74,93 @@ class IconOutlineTest {
     @Test
     fun `opaque icons use the border as the background`() {
         assertEquals(1, IconOutline.trace(Synth.opaqueIcon()).outer().size)
+    }
+
+    @Test
+    fun `a gradient behind an opaque icon is background, and gives its colour to a light glyph`() {
+        val light = IconOutline.trace(Synth.ringOnGradient())
+        val dark = IconOutline.trace(Synth.ringOnGradient(dark = true))
+        for (outline in listOf(light, dark)) {
+            // the ring and its hole, nothing along the gradient
+            assertEquals(2, outline.contours.size, "${outline.contours}")
+            assertTrue(outline.contours.all { it.outer && it.closed && it.length < 0.9 * 192 * 2 })
+        }
+        assertTrue(light.plateColour!!.let { it[2] > it[0] }, "blue plate")
+        assertFalse(dark.onPlate)
+    }
+
+    @Test
+    fun `little contrast or opacity leaves no icon blank`() {
+        val flat = IconOutline.trace(Synth.flat())
+        assertEquals(1, flat.contours.size)
+        assertTrue(flat.contours.single().length > 3.5 * 192, "the whole square")
+        val faint = IconOutline.trace(Synth.discOnPlate(0x1B1B26, 0x2C2C38, opaque = true))
+        assertTrue(faint.contours.single().length < 0.5 * 3.14 * 192, "the disc")
+        assertEquals(1, IconOutline.trace(Synth.translucent(Synth.gradientDisc(), 0.4)).contours.size)
+    }
+
+    @Test
+    fun `shapes of little contrast on a plate are found`() {
+        // dark on dark, a darker tone, a lighter tone
+        for ((plate, glyph) in listOf(0x15151F to 0x3A3A55, 0x1E88E5 to 0x135894, 0xE53935 to 0xF3A5A3)) {
+            val outline = IconOutline.trace(Synth.discOnPlate(plate, glyph))
+            assertEquals(1, outline.outer().size)
+            assertEquals(1, outline.inner().size, "%06x on %06x".format(glyph, plate))
+        }
+    }
+
+    @Test
+    fun `a white layer takes the colour of the plate in the full icon`() {
+        val icon = Synth.discOnPlate(0, 0xFFFFFF)
+        val white = IntArray(icon.pixels.size) { if (icon.pixels[it] == -1) -1 else 0 }
+        val layer = PixelImage(icon.width, icon.height, white)
+        val outline = IconOutline.trace(layer, colours = Synth.discOnPlate(0x43A047, 0xFFFFFF, opaque = true))
+        val plate = outline.plateColour!!
+        assertTrue(plate[1] > plate[0] && plate[1] > plate[2], "green plate")
+    }
+
+    @Test
+    fun `a card with a light sign on it keeps its silhouette`() {
+        val outline = IconOutline.trace(Synth.cardWithDisc())
+        assertFalse(outline.onPlate)
+        assertEquals(1, outline.outer().size)
+        assertEquals(1, outline.inner().size)
+    }
+
+    @Test
+    fun `beside a light glyph a coloured detail counts, its shadow does not`() {
+        val glyph = Synth.discOnPlate(0x43A047, 0xFFFFFF)
+
+        fun withBand(colour: Int) =
+            IconOutline.trace(
+                PixelImage(
+                    glyph.width,
+                    glyph.height,
+                    IntArray(glyph.pixels.size) {
+                        // a band under the disc, on the plate only
+                        if (it / glyph.width in 142..156 && it % glyph.width in 60..132) colour else glyph.pixels[it]
+                    },
+                ),
+            )
+        val shadow = withBand(0xFF2A652D.toInt())
+        assertTrue(shadow.onPlate)
+        assertEquals(1, shadow.contours.size)
+        val detail = withBand(0xFFFFD600.toInt())
+        assertFalse(detail.onPlate)
+        assertEquals(2, detail.inner().size, "the disc and the band")
+    }
+
+    @Test
+    fun `a dark shape across the whole picture has no hole where it hides the background`() {
+        // where the bars cross, there is no background in the same row or column to compare with
+        val cross =
+            IntArray(192 * 192) {
+                if (it % 192 in 72..119 || it / 192 in 72..119) 0xFF000000.toInt() else 0xFFFFD600.toInt()
+            }
+        val outline = IconOutline.trace(PixelImage(192, 192, cross))
+        assertEquals(1, outline.labels[96 * 192 + 96])
+        // the picture's edge cuts the outline into one stroke around the whole cross
+        assertEquals(1, outline.contours.size, "${outline.contours}")
     }
 
     @Test
@@ -210,17 +298,17 @@ class IconOutlineTest {
         }
     }
 
-    /** Patchworks of random colours (up to 242 strokes): far more regions and junctions than the golden images have. */
+    /** Patchworks of random colours (up to 220 strokes): far more regions and junctions than the golden images have. */
     @Test
     fun `busy pictures keep their output`() {
         val expected =
             listOf(
-                listOf(-61425881, 222661116, 1545603578, -435240778),
-                listOf(-1711831652, 1059400151, 1555679716, -230723979),
-                listOf(334757949, 562606058, 1838635402, 1419202225),
-                listOf(-566836004, 717733121, -1304585804, -104867367),
-                listOf(396896375, 358727433, -1666130412, -1572323800),
-                listOf(-869968959, 1574935692, -595156777, 2093467729),
+                listOf(2044880186, 1075406397, 982441150, 776462618),
+                listOf(-1814392500, 354509048, 39884952, -384956101),
+                listOf(1655907335, 372828625, 2046097522, 578259816),
+                listOf(45896352, 1454240236, 741596784, -2026717950),
+                listOf(-542362595, 1219311383, -102449058, -1164290804),
+                listOf(1758783749, 750241785, 1156102771, 1457389361),
             )
         val actual =
             expected.indices.map { seed ->

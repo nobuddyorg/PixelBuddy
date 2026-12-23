@@ -109,6 +109,66 @@ internal object Synth {
             }
         }
 
+    /** A flat square without any shape on it. */
+    fun flat(size: Int = 192): PixelImage = image(size) { _, _ -> argb(0.12, 0.53, 0.9) }
+
+    /** An opaque square with a diagonal blue gradient and a white ring, or a [dark] one. */
+    fun ringOnGradient(
+        size: Int = 192,
+        dark: Boolean = false,
+    ): PixelImage =
+        image(size) { x, y ->
+            val t = (x + y) / 2
+            when {
+                hypot(x - 0.5, y - 0.5) !in 0.14..0.26 -> argb(0.4 - 0.33 * t, 0.7 - 0.4 * t, 0.93 - 0.44 * t)
+                dark -> argb(0.08, 0.08, 0.12)
+                else -> argb(1.0, 1.0, 1.0)
+            }
+        }
+
+    /** A disc in [glyph] on a rounded plate in [plate] (RGB, 0..255 each), its corners transparent or not. */
+    fun discOnPlate(
+        plate: Int,
+        glyph: Int,
+        opaque: Boolean = false,
+        size: Int = 192,
+    ): PixelImage =
+        image(size) { x, y ->
+            val dx = max(abs(x - 0.5) - 0.3, 0.0)
+            val dy = max(abs(y - 0.5) - 0.3, 0.0)
+            when {
+                hypot(x - 0.5, y - 0.5) < 0.2 -> glyph or OPAQUE
+                opaque || dx * dx + dy * dy < 0.14 * 0.14 -> plate or OPAQUE
+                else -> null
+            }
+        }
+
+    /** A wide coloured card with a white disc on it: the card is the icon, not a plate. */
+    fun cardWithDisc(size: Int = 192): PixelImage =
+        image(size) { x, y ->
+            when {
+                hypot(x - 0.5, y - 0.5) < 0.13 -> argb(1.0, 1.0, 1.0)
+                abs(x - 0.5) < 0.42 && abs(y - 0.5) < 0.28 -> argb(0.96, 0.32, 0.12)
+                else -> null
+            }
+        }
+
+    /** [icon] at [share] of its opacity. */
+    fun translucent(
+        icon: PixelImage,
+        share: Double,
+    ): PixelImage =
+        PixelImage(
+            icon.width,
+            icon.height,
+            IntArray(icon.pixels.size) {
+                val c = icon.pixels[it]
+                (((c ushr 24) * share).roundToInt() shl 24) or (c and 0xFFFFFF)
+            },
+        )
+
+    private const val OPAQUE = 0xFF000000.toInt()
+
     fun transparent(size: Int = 128): PixelImage = PixelImage(size, size, IntArray(size * size))
 
     val all: Map<String, () -> PixelImage> =

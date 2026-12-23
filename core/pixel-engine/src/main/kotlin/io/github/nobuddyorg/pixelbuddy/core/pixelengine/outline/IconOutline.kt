@@ -14,12 +14,13 @@ import kotlin.math.sqrt
  * colour mode and size. Deterministic; ported from the Python prototype of #29 (removed in #263, in git history).
  *
  * The pipeline:
- * 1. **Source:** alpha mask; opaque icons get their background estimated from the border. "White glyph on a uniform
- *    plate" icons outline the glyph and take the colour from the plate.
+ * 1. **Source:** alpha mask; opaque icons get their background, also a gradient, from the border. "White glyph on a
+ *    plate" icons outline the glyph and take the colour from the plate. A picture in which nothing is found is
+ *    looked at again for less contrast, then taken whole, so an icon is practically never blank.
  * 2. **Segmentation:** fine colour clusters in Lab. Specks (anti-aliased edge pixels) join their most similar
  *    neighbour first; then neighbouring regions are merged agglomeratively while less than 30 % of their shared
- *    border is a strong edge (judged away from junctions). Thin slivers fold into a neighbour, so two nearby parallel
- *    edges become one stroke.
+ *    border is a strong edge (judged away from junctions, and by less in an icon of little contrast). Thin slivers
+ *    fold into a neighbour, so two nearby parallel edges become one stroke.
  * 3. **Contours:** every region border is traced once along the crack edges between pixels; one border, one stroke.
  * 4. **Smoothing and cleanup:** Gaussian smoothing along the arc length with pinned chain ends, so T-junctions stay
  *    joined; short internal contours and near-parallel duplicates are dropped.
@@ -46,38 +47,47 @@ public object IconOutline {
     ): Outline {
         val image = WorkImage.of(source, params.workSize)
         val lab = Primitives.lab(image.rgb)
-        var mask = Segmentation.foreground(image, lab)
-        val plate = Segmentation.plateGlyph(image, lab, mask)
-        val labels: IntArray
-        if (plate != null) {
-            // outline the glyph, colour from the plate
-            mask = plate.glyph
-            labels = IntArray(mask.size) { if (mask[it]) 1 else 0 }
-        } else {
-            labels = Segmentation.segment(image, mask, params)
-        }
-        val sigma = params.smooth * params.workSize
-        val contours =
-            Contours.cleanup(
-                Contours.trace(labels, image.size).map {
-                    Contours.smooth(it, sigma)
-                },
-                image.size,
-                params,
-            )
-        if (colours == null) return Outline(params, image, mask, labels, plate?.colour, contours)
+        val foreground = Segmentation.foreground(image, lab)
+        val plate = Segmentation.plateGlyph(image, lab, foreground)
+        val found =
+            find(image, plate?.glyph ?: foreground.mask, params, single = plate != null)
+                // rather than a blank icon: look for less contrast, then take the whole picture
+                ?: find(image, Segmentation.foreground(image, lab, faint = true).mask, params)
+                ?: find(image, BooleanArray(image.alpha.size) { image.alpha[it] > PAINTED }, params)
+                ?: Found(foreground.mask, IntArray(image.alpha.size), emptyList())
+        val mask = found.mask
+        if (colours == null) return Outline(params, image, mask, found.labels, plate?.colour, found.contours)
         val colourImage = WorkImage.of(colours, params.workSize)
-        val plateColour = plate?.colour ?: plateColour(colourImage)
+        val plateColour = plate?.colour ?: Segmentation.plateColour(colourImage)
         // sample only where the colour picture has paint, unless that leaves nothing
         val painted = BooleanArray(mask.size) { mask[it] && colourImage.alpha[it] > 0.5 }
         val colourMask = if (painted.any { it }) painted else mask
-        return Outline(params, colourImage, colourMask, labels, plateColour, contours)
+        return Outline(params, colourImage, colourMask, found.labels, plateColour, found.contours)
     }
 
-    private fun plateColour(image: WorkImage): DoubleArray? {
-        val lab = Primitives.lab(image.rgb)
-        return Segmentation.plateGlyph(image, lab, Segmentation.foreground(image, lab))?.colour
+    private class Found(
+        val mask: BooleanArray,
+        val labels: IntArray,
+        val contours: List<OutlineContour>,
+    )
+
+    /** The strokes of what [mask] covers, a [single] region or segmented; null if there are none. */
+    private fun find(
+        image: WorkImage,
+        mask: BooleanArray,
+        params: OutlineParams,
+        single: Boolean = false,
+    ): Found? {
+        val labels =
+            if (single) IntArray(mask.size) { if (mask[it]) 1 else 0 } else Segmentation.segment(image, mask, params)
+        val sigma = params.smooth * params.workSize
+        val traced = Contours.trace(labels, image.size).map { Contours.smooth(it, sigma) }
+        val contours = Contours.cleanup(traced, image.size, params)
+        return if (contours.isEmpty()) null else Found(mask, labels, contours)
     }
+
+    /** Opacity from which a pixel counts when nothing else is found. */
+    private const val PAINTED = 0.05
 
     /**
      * Renders [outline] as a transparent [size] px image: anti-aliased strokes with round joins and caps, a bright
