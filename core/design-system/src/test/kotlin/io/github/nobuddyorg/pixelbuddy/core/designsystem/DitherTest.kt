@@ -58,6 +58,28 @@ class DitherTest {
     }
 
     @Test
+    fun `a row's repeating pattern is each pixel's own threshold, also in an image narrower than it`() {
+        val stops = intArrayOf(0xFF141833.toInt(), 0xFFFF8A3D.toInt())
+        val height = 50
+        val bands = 5
+        val palette = IntArray(bands) { Dither.interpolate(stops, it / (bands - 1f)) }
+
+        for (matrixSize in listOf(1, 2, 4, 8)) {
+            val matrix = Dither.bayerMatrix(matrixSize)
+            for (width in listOf(1, 3, 4, 7, 8, 21)) {
+                val image = Dither.verticalGradient(width, height, stops, bands, matrixSize)
+                for (i in image.indices) {
+                    val y = i / width
+                    val cell = matrix[y % matrixSize][i % width % matrixSize]
+                    val threshold = (cell + 0.5f) / (matrixSize * matrixSize) - 0.5f
+                    val band = Dither.bandIndex(y / (height - 1f) * (bands - 1), threshold, bands)
+                    assertEquals(palette[band], image[i], "matrix $matrixSize, width $width, at ${i % width},$y")
+                }
+            }
+        }
+    }
+
+    @Test
     fun `rows between two bands mix both colours`() {
         val stops = intArrayOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt())
 
