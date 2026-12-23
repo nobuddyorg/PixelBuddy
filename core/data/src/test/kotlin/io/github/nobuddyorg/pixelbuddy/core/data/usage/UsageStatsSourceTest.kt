@@ -90,6 +90,23 @@ class UsageStatsSourceTest {
         }
 
     @Test
+    fun `an app that opens the same kind of screen again counts on, for the limits and the calm world`() =
+        runTest {
+            allow()
+            val eight = midnight.plus(Duration.ofHours(8))
+            event("pkg.maps", UsageEvents.Event.ACTIVITY_RESUMED, eight)
+            event("pkg.maps", UsageEvents.Event.ACTIVITY_PAUSED, eight.plusSeconds(60))
+            event("pkg.maps", UsageEvents.Event.ACTIVITY_RESUMED, eight.plusSeconds(60))
+            // The first screen's, a moment after the second one of the same class came to the front.
+            event("pkg.maps", UsageEvents.Event.ACTIVITY_STOPPED, eight.plusSeconds(61))
+            event("pkg.maps", UsageEvents.Event.ACTIVITY_PAUSED, eight.plusSeconds(31 * 60))
+
+            val minutes = Duration.ofMinutes(31)
+            assertEquals(mapOf("pkg.maps" to minutes), source().usageToday(setOf("pkg.maps"), now, berlin))
+            assertEquals(minutes, source().phoneUse(midnight, now)?.inApps(midnight))
+        }
+
+    @Test
     fun `before Android 15 all of the day's events are read`() =
         runTest {
             allow()

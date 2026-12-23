@@ -74,6 +74,18 @@ class PhoneUseTest {
     }
 
     @Test
+    fun `an app that opens the same kind of screen again counts on past the first one's late stop`() {
+        fun stopped(minutes: Long) = UsageEvent(at(minutes).plusSeconds(1).toEpochMilli(), "maps", "Main", Kind.Stopped)
+
+        assertEquals(listOf(span(0, 31)), use(resumed(0), paused(1), resumed(1), stopped(1), paused(31)).spans)
+        // And back again: this time the second one's stop is late.
+        assertEquals(
+            listOf(span(0, 9)),
+            use(resumed(0), paused(1), resumed(1), stopped(1), paused(2), resumed(2), stopped(2), paused(9)).spans,
+        )
+    }
+
+    @Test
     fun `an app open at the start counts from the start, but not after the screen went off`() {
         assertEquals(listOf(span(0, 12)), use(paused(12)).spans)
         // Its stop after the pause doesn't count it again.

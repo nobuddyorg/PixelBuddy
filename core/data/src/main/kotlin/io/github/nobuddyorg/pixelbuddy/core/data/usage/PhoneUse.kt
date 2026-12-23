@@ -89,22 +89,15 @@ data class PhoneUse(
                     UsageEvent.Kind.Resumed -> {
                         if (event.packageName !in ignore) {
                             val session = sessions.getOrPut(event.packageName) { Session() }
-                            if (session.screens.isEmpty()) session.since = event.time
-                            session.screens += event.className
+                            session.resumed(event)
                         }
                     }
 
-                    UsageEvent.Kind.Paused -> {
+                    UsageEvent.Kind.Paused, UsageEvent.Kind.Stopped -> {
                         if (event.packageName !in ignore) {
                             val session =
                                 sessions.getOrPut(event.packageName) { Session(since = openSince, opened = false) }
-                            // Open before the first event: this screen was at the front all along.
-                            if (!session.opened) session.screens += event.className
-                            session.opened = true
-                            if (session.screens.remove(event.className) && session.screens.isEmpty()) {
-                                session.since?.let { count(it, event.time) }
-                                session.since = null
-                            }
+                            session.left(event)?.let { count(it, event.time) }
                         }
                     }
                 }

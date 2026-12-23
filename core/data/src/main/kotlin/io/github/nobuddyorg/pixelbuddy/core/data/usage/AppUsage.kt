@@ -58,8 +58,11 @@ data class UsageEvent(
         /** A screen of the app came to the front. */
         Resumed,
 
-        /** One left the front, paused or stopped. */
+        /** One left the front. */
         Paused,
+
+        /** One is no longer seen: moments after its pause, or without one if its app died at the front. */
+        Stopped,
 
         /** The phone was shut down: whatever was open is closed now. */
         Shutdown,
@@ -148,21 +151,14 @@ fun foregroundTime(
             UsageEvent.Kind.Resumed -> {
                 if (event.packageName in packages) {
                     val session = sessions.getOrPut(event.packageName) { Session() }
-                    if (session.screens.isEmpty()) session.since = event.time
-                    session.screens += event.className
+                    session.resumed(event)
                 }
             }
 
-            UsageEvent.Kind.Paused -> {
+            UsageEvent.Kind.Paused, UsageEvent.Kind.Stopped -> {
                 if (event.packageName in packages) {
                     val session = sessions.getOrPut(event.packageName) { Session(since = openSince, opened = false) }
-                    // Open before the first event: this screen was at the front all along.
-                    if (!session.opened) session.screens += event.className
-                    session.opened = true
-                    if (session.screens.remove(event.className) && session.screens.isEmpty()) {
-                        session.since?.let { count(event.packageName, it, event.time) }
-                        session.since = null
-                    }
+                    session.left(event)?.let { count(event.packageName, it, event.time) }
                 }
             }
         }
@@ -171,18 +167,58 @@ fun foregroundTime(
     return total.mapValues { Duration.ofMillis(it.value) }
 }
 
-/** One app while [foregroundTime] or [PhoneUse.of] go through the events: its [screens] at the front, since when. */
+/**
+ * One app while [foregroundTime] or [PhoneUse.of] go through the events: its screens at the front, since when.
+ *
+ * Android names a screen by its class only, and an app may open the same one twice, e.g. a post from a post: the first
+ * one pauses, the second comes to the front, and only then the first one's stop follows, which says nothing about the
+ * second. So a stop that is due after a pause is skipped if the same class came to the front again up to
+ * [STOP_WITHIN] before it. Within that time a screen whose app dies at the front, right after it was paused and resumed
+ * without a stop, is taken for the first one and counts on until its next pause.
+ */
 internal class Session(
+    /** Since when the app is at the front, or null while it isn't. */
     var since: Long? = null,
     /** False until its first event is seen, which may be a pause of a screen opened before. */
-    var opened: Boolean = true,
+    private var opened: Boolean = true,
 ) {
-    val screens = HashSet<String?>()
+    private val screens = HashSet<String?>()
+
+    /** The screens that paused and have yet to stop, with the time their class came to the front again, if it did. */
+    private val stopsDue = HashMap<String?, Long?>()
+
+    /** A screen came to the front with [event]. */
+    fun resumed(event: UsageEvent) {
+        if (screens.isEmpty()) since = event.time
+        screens += event.className
+        if (event.className in stopsDue) stopsDue[event.className] = event.time
+    }
+
+    /** A screen left the front with [event], a pause or a stop: since when the app was there if it was its last one. */
+    fun left(event: UsageEvent): Long? {
+        if (event.kind == UsageEvent.Kind.Paused) {
+            stopsDue[event.className] = null
+        } else {
+            val again = stopsDue.remove(event.className)
+            if (again != null && event.time - again <= STOP_WITHIN) return null
+        }
+        // Open before the first event: this screen was at the front all along.
+        if (!opened) screens += event.className
+        opened = true
+        if (!screens.remove(event.className) || screens.isNotEmpty()) return null
+        return since.also { since = null }
+    }
 
     fun close() {
         screens.clear()
+        stopsDue.clear()
         since = null
         opened = true
+    }
+
+    private companion object {
+        /** Android waits up to 10 s for the next screen before it stops the last one, and then 11 s for the stop. */
+        const val STOP_WITHIN = 30_000L
     }
 }
 
