@@ -7,6 +7,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import java.io.File
+import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.random.Random
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -148,6 +150,21 @@ class IconOutlineTest {
         val detail = withBand(0xFFFFD600.toInt())
         assertFalse(detail.onPlate)
         assertEquals(2, detail.inner().size, "the disc and the band")
+    }
+
+    @Test
+    fun `dark details on a light glyph are outlined too, whether the plate has corners or not`() {
+        for (opaque in listOf(true, false)) {
+            val disc = Synth.discOnPlate(0x43A047, 0xFFFFFF, opaque)
+            val face =
+                IntArray(disc.pixels.size) {
+                    val eye = hypot(abs(it % 192 - 96.0) - 15, it / 192 - 88.0) < 6
+                    if (eye) 0xFF202020.toInt() else disc.pixels[it]
+                }
+            val outline = IconOutline.trace(PixelImage(192, 192, face))
+            assertTrue(outline.onPlate)
+            assertEquals(3, outline.contours.size, "the disc and two eyes, opaque: $opaque")
+        }
     }
 
     @Test

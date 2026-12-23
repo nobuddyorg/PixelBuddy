@@ -85,9 +85,11 @@ internal object Segmentation {
         }
     }
 
+    /** A light [glyph] on a plate of one [colour] (RGB). [isPlain] if nothing else, like a clock's hands, is on it. */
     class Plate(
         val glyph: BooleanArray,
         val colour: DoubleArray,
+        val isPlain: Boolean = true,
     )
 
     /** For "white glyph on a uniform plate" icons: the glyph mask and the plate colour (RGB), otherwise null. */
@@ -106,7 +108,7 @@ internal object Segmentation {
             val plate = DoubleArray(3)
             Primitives.lab(colour[0], colour[1], colour[2], plate)
             if (hypot(plate[1], plate[2]) <= 10) return null
-            return withoutShade(image, mask, light, colour)?.let { Plate(it, colour) }
+            return withoutShade(image, mask, light, colour)
         }
         val inside = Primitives.indices(mask)
         if (lights.toDouble() / inside.size <= 0.03 || !plateShaped(mask, inside, image.size)) return null
@@ -150,14 +152,14 @@ internal object Segmentation {
 
     /**
      * The [light] glyph [drawn] on [plate] (RGB) without its shadow, the plate's own colour but darker; null if
-     * something else is drawn there too.
+     * much else is drawn there too.
      */
     private fun withoutShade(
         image: WorkImage,
         drawn: BooleanArray,
         light: BooleanArray,
         plate: DoubleArray,
-    ): BooleanArray? {
+    ): Plate? {
         val (red, green, blue) = image.rgb
         val square = plate[0] * plate[0] + plate[1] * plate[1] + plate[2] * plate[2]
 
@@ -178,7 +180,12 @@ internal object Segmentation {
             if (light[i]) lit++
         }
         if (lit == 0 || lit < 0.9 * solid) return null
-        return BooleanArray(drawn.size) { drawn[it] && !shade(it) }
+        val glyph = BooleanArray(drawn.size) { drawn[it] && !shade(it) }
+        // a detail is thicker than the soft edges and the noise, which aren't light either
+        val isPlain =
+            lit == solid ||
+                Primitives.distance(BooleanArray(glyph.size) { glyph[it] && !light[it] }, image.size).none { it >= 3 }
+        return Plate(glyph, plate, isPlain)
     }
 
     /**
