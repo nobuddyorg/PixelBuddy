@@ -332,7 +332,7 @@
     <string name="cartridge_export">Export cartridge</string>
     <string name="cartridge_share">Share cartridge</string>
     <string name="cartridge_share_page">Share cartridge</string>
-    <string name="cartridge_share_text">%1$s goes as a file through the app you pick: a chat, mail or Nearby Share. Only what\'s ticked goes along. Its NFC tags, Wi-Fi and places never do.</string>
+    <string name="cartridge_share_text">%1$s goes as a file through the app you pick: a chat, mail or Quick Share. Only what\'s ticked goes along. Its NFC tags, Wi-Fi and places never do.</string>
     <string name="cartridge_share_look">How it looks and plays</string>
     <string name="cartridge_share_personal">Personal</string>
     <string name="cartridge_share_personal_text">Off unless you tick them.</string>

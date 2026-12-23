@@ -210,7 +210,7 @@ class CartridgeShareTest {
         tap("► Share cartridge")
 
         shown(
-            "Cozy goes as a file through the app you pick: a chat, mail or Nearby Share. " +
+            "Cozy goes as a file through the app you pick: a chat, mail or Quick Share. " +
                 "Only what's ticked goes along. Its NFC tags, Wi-Fi and places never do.",
         )
         shown("Look")

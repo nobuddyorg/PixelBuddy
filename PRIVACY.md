@@ -301,7 +301,7 @@ weather place saved where the phone was. Importing one adds its cartridges next 
 set those up again on the new phone.
 
 **Sharing a cartridge.** "Share cartridge" on a cartridge's page hands it as a file to the app you pick in Android's
-share sheet, such as a chat, mail or Nearby Share, and to nobody else: there is no PixelBuddy server, and the file is
+share sheet, such as a chat, mail or Quick Share, and to nobody else: there is no PixelBuddy server, and the file is
 readable only by the app you pick. Before that, a list shows what goes along: the look, icon style, gestures, pixel
 world, pet and what home shows are ticked; your favorites, hidden apps, groups, focus mode, time limits and your own
 pictures and app names are personal and left out unless you tick them. Never in it: the cartridge's NFC tags, Wi-Fi
