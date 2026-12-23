@@ -445,25 +445,41 @@ class IconRepository(
     /**
      * After a style change: renders every app in [styles] ahead, one at a time in the background, so icons further
      * down the list are ready too; icons on screen are requested by home itself and come first. Then removes cached
-     * icons of styles no longer in use.
+     * icons of styles no longer in use, but not of [keep]: styles a cartridge can bring back (#102), each with its icon
+     * size in dp. Those aren't rendered here. The cache holds an app's icons from one source only, so a kept style with
+     * another icon pack or picture for the app is still drawn again.
      */
     suspend fun prewarm(
         apps: List<LauncherApp>,
         styles: IconStyles,
         densityDpi: Int,
         iconDp: Int = ICON_DP,
+        keep: List<Pair<IconStyles, Int>> = emptyList(),
     ) {
         val sizePx = iconPx(densityDpi, iconDp)
+        val kept = keep.map { (keptStyles, dp) -> keptStyles to iconPx(densityDpi, dp) }
         val inUse = HashSet<String>()
         for (app in apps) {
-            val look = styles.lookFor(app.key).let { it.copy(pack = installed(it.pack)?.pack) }
-            inUse += styleKey(look, sizePx)
-            // The app's own icon stays too, in case the picture is gone.
-            if (look.image != null) inUse += styleKey(look.copy(image = null), sizePx)
+            val look = installedLook(styles, app)
+            inUse += styleKeys(look, sizePx)
+            kept.forEach { (keptStyles, px) -> inUse += styleKeys(installedLook(keptStyles, app), px) }
             withContext(background) { cachedIcon(app, look, densityDpi, sizePx) }
         }
         withContext(background) { cache.retainStyles(inUse) }
     }
+
+    /** [app]'s look in [styles], without an icon pack that isn't installed. */
+    private fun installedLook(
+        styles: IconStyles,
+        app: LauncherApp,
+    ): IconLook = styles.lookFor(app.key).let { it.copy(pack = installed(it.pack)?.pack) }
+
+    /** The cache keys [look] uses: with an imported picture also the app's own icon, in case the picture is gone. */
+    private fun styleKeys(
+        look: IconLook,
+        sizePx: Int,
+    ): List<String> =
+        listOfNotNull(styleKey(look, sizePx), look.image?.let { styleKey(look.copy(image = null), sizePx) })
 
     /**
      * The cache key of a look: style and either the layer or the imported picture (#14), and the icon pack (#267);

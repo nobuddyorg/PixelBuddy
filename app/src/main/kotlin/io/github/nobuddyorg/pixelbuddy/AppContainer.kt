@@ -34,6 +34,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.RestoredBackup
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.iconStyles
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.switchable
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.UsageStatsSource
 import io.github.nobuddyorg.pixelbuddy.core.data.widgets.HomeWidgets
 import io.github.nobuddyorg.pixelbuddy.core.data.world.PetFinds
@@ -225,25 +227,36 @@ class AppContainer(
     /** NFC for the cartridges' tags (#102), written in the settings; null on a phone without NFC. */
     val cartridgeTags: CartridgeTags? by lazy { PlatformCartridgeTags.of(context) }
 
+    /** The last [refreshIcons]. */
+    private var refreshingIcons: Job? = null
+
     /**
      * After an icon style change: renders all apps in the styles now in use, in the background, and removes cached
-     * icons of other styles. Home renders the icons on screen itself, first. At the size home draws with, the exact
-     * one where set (#110): smooth neon icons are cached per size, so any other size would drop the ones home shows.
+     * icons of other styles, except those a cartridge brings back (#102). Home renders the icons on screen itself,
+     * first. At the size home draws with, the exact one where set (#110): smooth neon icons are cached per size, so any
+     * other size would drop the ones home shows. One at a time, the newest: an older one would remove the newer style's
+     * icons when it ends.
      */
+    @Synchronized
     fun refreshIcons(densityDpi: Int) {
-        appScope.launch {
-            pictures.icons()
-            val apps =
-                appRepository.home
-                    .first()
-                    .apps
-                    .map { it.app }
-            val iconDp =
-                settings.appearance
-                    .first()
-                    .look.iconDp
-            iconRepository.prewarm(apps, settings.iconStyles.first(), densityDpi, iconDp)
-        }
+        refreshingIcons?.cancel()
+        refreshingIcons =
+            appScope.launch {
+                pictures.icons()
+                val apps =
+                    appRepository.home
+                        .first()
+                        .apps
+                        .map { it.app }
+                val stored = settings.settings.first()
+                iconRepository.prewarm(
+                    apps,
+                    stored.iconStyles,
+                    densityDpi,
+                    iconDp = stored.appearance.look.iconDp,
+                    keep = stored.switchable().map { it.iconStyles to it.appearance.look.iconDp },
+                )
+            }
     }
 
     init {

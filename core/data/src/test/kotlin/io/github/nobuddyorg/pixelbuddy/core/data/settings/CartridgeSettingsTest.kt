@@ -251,6 +251,41 @@ class CartridgeSettingsTest {
     }
 
     @Test
+    fun `the settings a cartridge can bring back are the usual ones and those with each cartridge`() {
+        assertEquals(listOf(Settings()), Settings().switchable())
+
+        val mono = IconStyleSetting.of(IconPreset.Mono)
+        val neon = IconStyleSetting.of(IconPreset.Neon)
+        val pocket = IconStyleSetting.of(IconPreset.Pocket)
+        val work = cartridge(1, content = CartridgeContent(iconStyle = mono))
+        val night = cartridge(2, content = CartridgeContent(look = CartridgeLook.of(busy)))
+        val play =
+            cartridge(
+                3,
+                content = CartridgeContent(rest = CartridgeRest(iconOverrides = listOf(IconOverride(chat, pocket)))),
+            )
+        // Work is in: its style shows, the usual one is put aside.
+        val settings =
+            Settings(
+                iconStyle = mono,
+                cartridges =
+                    CartridgeSettings(
+                        list = listOf(work, night, play),
+                        loaded = work.id,
+                        applied = setOf(CartridgePart.Icons.name),
+                        usual = CartridgeContent(iconStyle = neon),
+                    ),
+            )
+
+        val switchable = settings.switchable()
+
+        assertEquals(listOf(neon, mono, neon, neon), switchable.map { it.iconStyle })
+        assertEquals(busy.appearance.look.iconDp, switchable[2].appearance.look.iconDp)
+        assertEquals(IconPreset.Pocket.style, switchable[3].iconStyles.styleFor(chat))
+        assertEquals(IconPreset.Neon.style, switchable[3].iconStyles.styleFor(maps))
+    }
+
+    @Test
     fun `a gesture that locks in any cartridge or the usual setup keeps the lock service`() {
         val locks = CartridgeContent(gestures = Gestures(doubleTap = GestureAction.Lock))
 

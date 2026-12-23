@@ -351,6 +351,27 @@ class IconRepositoryTest {
         }
 
     @Test
+    fun `prewarming keeps the cached icons of styles a cartridge can bring back, and their sizes`() =
+        runTest {
+            val repository = repository()
+            val usual = IconStyles(IconPreset.Neon.style)
+            val other = IconPreset.Pocket.style
+            repository.prewarm(listOf(app), usual, 420, iconDp = 60)
+            repository.icon(app, other, 420)
+            assertEquals(2, repository.renderCount)
+
+            repository.prewarm(listOf(app), IconStyles(style), 420, keep = listOf(usual to 60))
+
+            // Kept, not drawn: only the new style was.
+            assertEquals(3, repository.renderCount)
+            repository.icon(app, usual.lookFor(app.key), 420, IconRepository.iconPx(420, 60))
+            assertEquals(3, repository.renderCount)
+            // Any other style is gone.
+            repository.icon(app, other, 420)
+            assertEquals(4, repository.renderCount)
+        }
+
+    @Test
     fun `an app's own picture is drawn instead of its icon, and the icon comes back without it`() =
         runTest {
             val images = CustomIconStore(folder.newFolder("images"))
