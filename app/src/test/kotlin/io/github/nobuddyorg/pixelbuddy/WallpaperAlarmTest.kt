@@ -20,6 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowAlarmManager.ScheduledAlarm
+import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -148,6 +149,23 @@ class WallpaperAlarmTest {
     }
 
     private fun update() = runBlocking { WallpaperAlarm.update(app, container.settings, container.weatherRepository) }
+
+    @Test
+    fun `syncing switched off and on again sets the same sky again`() {
+        // A sky that never changes by itself; the user may have set a photo in between.
+        val fixed = Appearance(wallpaperSync = WallpaperSync.Lock)
+        val marker = File(app.noBackupFilesDir, "wallpaper-synced")
+        store(fixed)
+        assertTrue(update().changed)
+        assertFalse(update().changed)
+        assertTrue(marker.isFile)
+
+        store(fixed.copy(wallpaperSync = WallpaperSync.Off))
+        waitFor("the wallpaper set last to be forgotten") { !marker.exists() }
+        store(fixed)
+
+        assertTrue(update().changed)
+    }
 
     @Test
     fun `the receiver sets the wallpaper when its alarm rings`() {

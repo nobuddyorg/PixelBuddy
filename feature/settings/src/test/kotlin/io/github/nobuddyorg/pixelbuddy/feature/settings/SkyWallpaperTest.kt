@@ -3,7 +3,11 @@ package io.github.nobuddyorg.pixelbuddy.feature.settings
 import android.app.Application
 import android.app.WallpaperManager
 import android.graphics.Bitmap
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WallpaperSync
@@ -12,6 +16,8 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropScene
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropWorld
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.Veil
+import io.github.nobuddyorg.pixelbuddy.core.testing.TestLifecycle
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
@@ -26,6 +32,9 @@ import kotlin.test.assertTrue
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SkyWallpaperTest {
+    @get:Rule
+    val compose = createComposeRule()
+
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val dusk = PixelBuddyStyle()
     private val night = PixelBuddyStyle(sky = listOf(Color(0xFF05061A), Color(0xFF141833)))
@@ -42,6 +51,37 @@ class SkyWallpaperTest {
         assertTrue(SkyWallpaper.syncIfChanged(app, night, WallpaperTarget.Both))
         assertTrue(SkyWallpaper.syncIfChanged(app, night.copy(scanlines = !night.scanlines), WallpaperTarget.Both))
         assertTrue(SkyWallpaper.syncIfChanged(app, night, WallpaperTarget.Home))
+    }
+
+    private fun lockScreen() = shadowOf(WallpaperManager.getInstance(app)).getBitmap(WallpaperManager.FLAG_LOCK)
+
+    @Test
+    fun `forgotten, or replaced by hand, the same sky is set again`() {
+        assertTrue(SkyWallpaper.syncIfChanged(app, dusk, WallpaperTarget.Lock))
+        SkyWallpaper.forget(app)
+        assertTrue(SkyWallpaper.syncIfChanged(app, dusk, WallpaperTarget.Lock))
+
+        // Home never saw the other sky, set with the button in the settings.
+        assertEquals(WallpaperStatus.Done, SkyWallpaper.set(app, night, WallpaperTarget.Lock))
+        assertTrue(SkyWallpaper.syncIfChanged(app, dusk, WallpaperTarget.Lock))
+        assertFalse(SkyWallpaper.syncIfChanged(app, dusk, WallpaperTarget.Lock))
+    }
+
+    @Test
+    fun `back on home the sky is set again if syncing was off meanwhile`() {
+        val home = TestLifecycle()
+        compose.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides home) { KeepWallpaperInSync(WallpaperSync.Lock) }
+        }
+        compose.waitUntil(5_000) { lockScreen() != null }
+        val set = lockScreen()
+
+        // Off and on again, and another wallpaper in between, all while home is out of sight.
+        compose.runOnUiThread { home.registry.currentState = Lifecycle.State.CREATED }
+        forgetSyncedWallpaper(app)
+        compose.runOnUiThread { home.registry.currentState = Lifecycle.State.RESUMED }
+
+        compose.waitUntil(5_000) { lockScreen() !== set }
     }
 
     @Test

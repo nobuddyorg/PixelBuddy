@@ -17,12 +17,14 @@ import io.github.nobuddyorg.pixelbuddy.core.data.sky.SkyPhase
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyStyle
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherReport
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherRepository
+import io.github.nobuddyorg.pixelbuddy.feature.settings.forgetSyncedWallpaper
 import io.github.nobuddyorg.pixelbuddy.feature.settings.nextMidnight
 import io.github.nobuddyorg.pixelbuddy.feature.settings.syncWallpaper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 import java.time.Instant
@@ -74,8 +76,9 @@ internal object WallpaperAlarm {
 
     /**
      * Sets the alarm while the wallpaper is kept in sync, and again whenever a setting that decides when it changes
-     * does; cancels it while syncing is off. For as long as the app's process lives, from its start: for a home app,
-     * right after the phone starts. Android forgets alarms on a restart, so nothing needs to listen for one.
+     * does; cancels it and forgets the wallpaper set last while syncing is off. For as long as the app's process lives,
+     * from its start: for a home app, right after the phone starts. Android forgets alarms on a restart, so nothing
+     * needs to listen for one.
      */
     suspend fun follow(
         context: Context,
@@ -84,7 +87,13 @@ internal object WallpaperAlarm {
     ) {
         settings.settings
             .distinctUntilChangedBy { it.changesBy }
-            .collect { schedule(context, it, weather) }
+            .collect {
+                // The user may set another wallpaper meanwhile: syncing switched on again must set the sky again.
+                if (it.wallpaperSync == WallpaperSync.Off) {
+                    withContext(Dispatchers.IO) { forgetSyncedWallpaper(context) }
+                }
+                schedule(context, it, weather)
+            }
     }
 
     /**
