@@ -374,7 +374,7 @@ class IconOutlineTest {
         val times = icons.map { icon -> Fixtures.fastestMs(RUNS) { IconOutline.render(IconOutline.trace(icon), 144) } }
         val perIconMs = times.average()
         println("Outline icons: %.1f ms per icon (trace + render at 144 px)".format(perIconMs))
-        assertTrue(perIconMs < 250, "took $perIconMs ms per icon")
+        assertTrue(perIconMs < 150, "took $perIconMs ms per icon")
     }
 
     private companion object {
