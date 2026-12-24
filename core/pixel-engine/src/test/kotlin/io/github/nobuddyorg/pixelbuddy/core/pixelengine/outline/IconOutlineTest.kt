@@ -122,6 +122,20 @@ class IconOutlineTest {
     }
 
     @Test
+    fun `a glyph cut out of a full layer is outlined, not the layer`() {
+        val ring = Synth.cutOutRing(plate = 0xFFFFFF)
+        val shown = Synth.cutOutRing(plate = 0x202020, hole = 0xE53935 or (0xFF shl 24))
+        for (layer in listOf(ring, Synth.cutOutRing(plate = 0x202020))) {
+            val outline = IconOutline.trace(layer, colours = shown)
+            assertEquals(2, outline.contours.size, "the ring's two edges: ${outline.contours}")
+            assertTrue(outline.contours.all { c -> c.xs.all { it in 20.0..172.0 } }, "no frame around the layer")
+            val image = IconOutline.render(outline, 144, glow = false)
+            val strokes = image.pixels.filter { it ushr 24 > 200 }
+            assertTrue(strokes.isNotEmpty() && strokes.all { (it shr 16 and 0xFF) > 2 * (it and 0xFF) }, "in red")
+        }
+    }
+
+    @Test
     fun `a card with a light sign on it keeps its silhouette`() {
         val outline = IconOutline.trace(Synth.cardWithDisc())
         assertFalse(outline.onPlate)

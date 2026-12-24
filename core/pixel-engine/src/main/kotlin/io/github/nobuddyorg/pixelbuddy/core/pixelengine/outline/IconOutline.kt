@@ -51,6 +51,10 @@ public object IconOutline {
         val plate = Segmentation.plateGlyph(image, lab, foreground)
         val found =
             find(image, plate?.glyph ?: foreground.mask, params, single = plate?.isPlain == true)
+                // a full plate with the glyph cut out of it: what shows through from the picture below is the drawing
+                ?: colours?.takeIf { foreground.behind != null }?.let {
+                    find(image, BooleanArray(image.alpha.size) { image.alpha[it] <= 0.5 }, params, single = true)
+                }
                 // rather than a blank icon: look for less contrast, then take the whole picture
                 ?: find(image, Segmentation.foreground(image, lab, faint = true).mask, params)
                 ?: find(image, BooleanArray(image.alpha.size) { image.alpha[it] > PAINTED }, params)

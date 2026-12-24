@@ -143,6 +143,13 @@ internal object Synth {
             }
         }
 
+    /** A full opaque [plate] (RGB) with a ring cut out of it; [hole] is the colour (ARGB) that shows there. */
+    fun cutOutRing(
+        plate: Int,
+        hole: Int = 0,
+        size: Int = 192,
+    ): PixelImage = image(size) { x, y -> if (hypot(x - 0.5, y - 0.5) in 0.16..0.28) hole else plate or OPAQUE }
+
     /** A wide coloured card with a white disc on it: the card is the icon, not a plate. */
     fun cardWithDisc(size: Int = 192): PixelImage =
         image(size) { x, y ->
