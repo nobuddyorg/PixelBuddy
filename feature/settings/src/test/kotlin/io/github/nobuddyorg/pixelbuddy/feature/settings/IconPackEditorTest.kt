@@ -5,6 +5,9 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.util.Xml
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -28,6 +31,7 @@ import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -51,7 +55,7 @@ class IconPackEditorTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    /** One installed pack with an icon for Maps and one more, as plain colours. */
+    /** One installed pack, or more, with an icon for Maps and one more, as plain colours; [OTHER_PACK] has its own. */
     private class FakePacks(
         var installed: List<IconPack> = listOf(IconPack(PACK, "Pixel pack")),
     ) : IconPackHost {
@@ -65,11 +69,12 @@ class IconPackEditorTest {
             read: (XmlPullParser) -> T,
         ): T? {
             if (name != "appfilter") return null
+            val prefix = if (pack == OTHER_PACK) "other_" else ""
             val xml =
                 """
                 <resources>
-                    <item component="ComponentInfo{pkg.maps/pkg.maps.Main}" drawable="maps_icon" />
-                    <item component="ComponentInfo{pkg.camera/pkg.camera.Main}" drawable="camera_icon" />
+                    <item component="ComponentInfo{pkg.maps/pkg.maps.Main}" drawable="${prefix}maps_icon" />
+                    <item component="ComponentInfo{pkg.camera/pkg.camera.Main}" drawable="${prefix}camera_icon" />
                 </resources>
                 """.trimIndent()
             return read(Xml.newPullParser().apply { setInput(StringReader(xml)) })
@@ -181,6 +186,40 @@ class IconPackEditorTest {
     }
 
     @Test
+    fun `another pack shows none of the icons of the one before while its own are read`() {
+        val slowIo = StandardTestDispatcher()
+        val packs = listOf(IconPack(PACK, "Pixel pack"), IconPack(OTHER_PACK, "Other pack"))
+        host.installed = packs
+        var pack by mutableStateOf(PACK)
+        val picked = mutableListOf<Pair<String, String>>()
+        val source = IconPackSource(host)
+        compose.setContent {
+            IconPackPicker(
+                appLabel = "Maps",
+                component = maps.component,
+                packs = packs,
+                pack = pack,
+                source = source,
+                onPack = { pack = it },
+                onPick = { from, icon -> picked += from to icon },
+                onBack = {},
+                ioDispatcher = slowIo,
+            )
+        }
+        compose.waitForIdle()
+        slowIo.scheduler.advanceUntilIdle()
+        compose.onNodeWithContentDescription("maps icon").assertIsDisplayed()
+
+        compose.onNodeWithText("Other pack").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("maps icon").assertDoesNotExist()
+
+        slowIo.scheduler.advanceUntilIdle()
+        compose.onNodeWithContentDescription("other maps icon").performClick()
+        assertEquals(listOf(OTHER_PACK to "other_maps_icon"), picked)
+    }
+
+    @Test
     fun `screenshot the icons of a pack to pick from`() {
         showSettings()
         compose.onNodeWithText("App icons").performScrollTo().performClick()
@@ -192,6 +231,7 @@ class IconPackEditorTest {
 
     private companion object {
         const val PACK = "org.example.pack"
+        const val OTHER_PACK = "org.example.other"
         const val PRESETS = "PRESETS"
     }
 }

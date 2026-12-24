@@ -433,6 +433,36 @@ class HomeFlowsTest(
     }
 
     @Test
+    fun `a pull towards the search ends as another finger shows the list of all apps on the rail`() {
+        show()
+        skipUnless(stored.gestures.swipeUp == GestureAction.Search, "a swipe up doesn't open the search")
+        val letter = letters().firstOrNull()?.key
+        skipUnless(letter != null, "no letter with apps")
+        val entries = railEntries()
+        val cells = rail().fetchSemanticsNode().boundsInRoot
+        val cell = cells.height / entries.size
+        val onLetter = Offset(cells.center.x, cells.top + (entries.indexOfFirst { it.key == letter } + 0.5f) * cell)
+        // A pull shows the search before it opens, but not to TalkBack yet.
+        val field = { compose.onAllNodes(hasSetTextAction(), useUnmergedTree = true).fetchSemanticsNodes().size }
+
+        compose.onRoot().performTouchInput {
+            down(0, Offset(centerX, height * 0.2f))
+            repeat(10) { moveBy(0, Offset(0f, -height * 0.015f)) }
+        }
+        compose.waitForIdle()
+        expect(field() == 1) { "the pull doesn't show the search" }
+        compose.onRoot().performTouchInput { down(1, onLetter) }
+        compose.waitForIdle()
+        compose.onRoot().performTouchInput {
+            up(1)
+            up(0)
+        }
+
+        expect(inAllApps() && field() == 0) { "home stays half under the search in the list of all apps" }
+        backToFavorites()
+    }
+
+    @Test
     fun `sideways swipes do what the settings say`() {
         show()
         val gestures = stored.gestures

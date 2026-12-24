@@ -257,6 +257,10 @@ data class IconLook(
     val pack: String? = null,
 )
 
+/** The icons these settings draw. */
+val Settings.iconStyles: IconStyles
+    get() = IconStyles(iconStyle.style, iconOverrides.associate { it.app to it.look }, iconStyle.iconPack)
+
 /** Icons to draw: the global style and icon [pack] (#267), and per-app overrides, which win. */
 data class IconStyles(
     val default: IconStyle = IconPreset.Default.style,

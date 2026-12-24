@@ -407,12 +407,13 @@ fun HomeRoute(
 
     /**
      * The app of home's list in the main profile with [packageName], to gate a search handed to it (#231); of several
-     * (an app with more than one icon), one the gate would hold, a paused one first. Null for none, or no package.
+     * (an app with more than one icon), one the gate would hold, a paused one first. Also one a focus hides (#95): it
+     * stays shut too, and home says until when. Null for none, or no package.
      */
     fun gatedApp(packageName: String?): LauncherApp? {
         if (packageName == null) return null
         val candidates =
-            (shown.apps + shown.hidden).map { it.app }.filter { it.isMainProfile && it.key.packageName == packageName }
+            (home.apps + home.hidden).map { it.app }.filter { it.isMainProfile && it.key.packageName == packageName }
         return candidates.firstOrNull { it.key in focusApps || it.key in launchPause.apps || it.key in limits.states }
             ?: candidates.firstOrNull()
     }
@@ -586,6 +587,9 @@ fun HomeRoute(
                 } else {
                     null
                 },
+            webSearchPaused = {
+                focus != null && gatedApp(context.webSearchPackage())?.key in focusApps
+            },
             // Read again when the apps change, so a maps app installed or removed shows at once. From the apps home
             // shows: a focus that hides an app hides its line too (#231).
             searchIn =
@@ -724,7 +728,7 @@ fun HomeRoute(
                         if (calendarSource != null && event != null) {
                             EventLine(
                                 event = event,
-                                time = EventTime.of(event, instant, zone(), is24Hour),
+                                time = EventTime.of(event, instant, zone(), is24Hour, locale),
                                 onClick = { context.openInCalendar(calendarSource.openIntent(event)) },
                                 align = appearance.clockPosition.alignment,
                                 onLongClick = { onOpenSettingsAt(HomeSettingsPage.NextEvent) },
@@ -802,7 +806,7 @@ fun HomeRoute(
             icon = { app -> AppIcon(app, icons, iconStyles.lookFor(app.key), size = iconSize) },
             widget =
                 if (homeWidgets != null && widgetId != null && widgetHeights != null) {
-                    { WidgetSlot(homeWidgets, widgetId, widgetSettings.heightDp ?: widgetHeights.default) }
+                    { WidgetSlot(homeWidgets, widgetId, widgetHeights.of(widgetSettings.heightDp)) }
                 } else {
                     null
                 },
@@ -881,6 +885,7 @@ fun HomeRoute(
                             dizziness = if (world?.let(pet::dizzyIn) == true) worldState?.dizziness ?: 0 else 0,
                             // Now and then it plays with a find from its shelf (#200).
                             finds = finds,
+                            resetKey = resetKey,
                         )
                     }
                 } else {

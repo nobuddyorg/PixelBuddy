@@ -75,8 +75,14 @@ tasks.register("ciCheck") {
     // Every module's build, as `./gradlew build` runs it: a plain "build" here would be the root project's alone, which
     // leaves out the modules' assemble (the release APK the size check measures) and their lint. The folders that only
     // group modules (:core, :feature) have no build task.
-    dependsOn(subprojects.map { module -> module.tasks.matching { it.name == "build" } })
+    // Not :app's: it also builds the baseline profile plugin's benchmarkRelease and nonMinifiedRelease apps of both
+    // flavours, two R8 runs and four APKs that nothing here reads. CI's startup job builds the ones it measures, so a
+    // break in packaging them shows there.
+    dependsOn(subprojects.filter { it.path != ":app" }.map { module -> module.tasks.matching { it.name == "build" } })
     dependsOn(
+        ":app:check",
+        ":app:assembleDebug",
+        ":app:assembleGithubRelease",
         ":app:lintPlayDebug",
         ":app:bundlePlayRelease",
         ":koverVerify",

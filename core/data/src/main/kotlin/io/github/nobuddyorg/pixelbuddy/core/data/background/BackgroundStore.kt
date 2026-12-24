@@ -9,6 +9,7 @@ import android.graphics.RectF
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.BackgroundPicture
+import io.github.nobuddyorg.pixelbuddy.core.data.store.writeOnceOrSkip
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.PictureRenderer
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.PixelImage
 import java.io.ByteArrayOutputStream
@@ -33,10 +34,10 @@ class BackgroundStore(
             val name: String,
         ) : ImportResult
 
-        /** Bigger than [MAX_BYTES] or [MAX_SIDE] pixels on a side. */
+        /** Bigger than [MAX_BYTES] or the pixels allowed on a side. */
         data object TooLarge : ImportResult
 
-        /** Not an image this phone can decode. */
+        /** Not an image this phone can decode, or it couldn't be kept, above all on full storage. */
         data object Unreadable : ImportResult
     }
 
@@ -49,15 +50,21 @@ class BackgroundStore(
         val bitmap: Bitmap,
     )
 
-    /** Imports the picture in [input]; blocking, call it off the main thread. The caller closes [input]. */
-    fun import(input: InputStream): ImportResult {
+    /**
+     * Imports the picture in [input] unless it has more than [maxSide] pixels on a side; blocking, call it off the main
+     * thread. The caller closes [input].
+     */
+    fun import(
+        input: InputStream,
+        maxSide: Int = MAX_SIDE,
+    ): ImportResult {
         val bytes = input.readAtMost(MAX_BYTES) ?: return ImportResult.TooLarge
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         val width = bounds.outWidth
         val height = bounds.outHeight
         if (width <= 0 || height <= 0) return ImportResult.Unreadable
-        if (width > MAX_SIDE || height > MAX_SIDE) return ImportResult.TooLarge
+        if (width > maxSide || height > maxSide) return ImportResult.TooLarge
         val decoded = decodeAtMost(MAX_PX, width, height) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, it) }
         decoded ?: return ImportResult.Unreadable
         val fitting = scaledToFit(decoded, MAX_PX)
@@ -69,14 +76,7 @@ class BackgroundStore(
         scaled.recycle()
         val data = jpeg.toByteArray()
         val name = sha256(data)
-        val file = file(name)
-        if (!file.isFile) {
-            directory.mkdirs()
-            val temp = File(directory, "$name.tmp")
-            temp.writeBytes(data)
-            temp.renameTo(file)
-        }
-        return ImportResult.Imported(name)
+        return if (file(name).writeOnceOrSkip(data)) ImportResult.Imported(name) else ImportResult.Unreadable
     }
 
     /**
@@ -186,6 +186,7 @@ class BackgroundStore(
 
         const val MAX_BYTES: Int = 40 * 1024 * 1024
 
+        /** The most pixels on a side of a picture the user picks, e.g. a photo. */
         const val MAX_SIDE: Int = 16_384
 
         private const val JPEG_QUALITY = 90

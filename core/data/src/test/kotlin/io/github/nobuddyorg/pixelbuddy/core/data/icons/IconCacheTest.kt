@@ -60,6 +60,43 @@ class IconCacheTest {
     }
 
     @Test
+    fun `a new base replaces the icon in memory too, but not other styles'`() {
+        val cache = IconCache(folder.root)
+        cache.put("app", "v1", "a", bitmap(Color.RED))
+        cache.put("app", "pack", "a|pack", bitmap(Color.GREEN))
+        cache.put("other", "v1", "a", bitmap(Color.RED))
+
+        cache.put("app", "v2", "a", bitmap(Color.BLUE))
+
+        assertNull(cache.peek("app", "v1", "a"))
+        assertEquals(Color.BLUE, cache.getAny("app", "a")!!.getPixel(0, 0))
+        assertNotNull(cache.peek("app", "pack", "a|pack"))
+        assertNotNull(cache.peek("other", "v1", "a"))
+    }
+
+    @Test
+    fun `an icon that can't be written, as on a full disk, stays in memory`() {
+        // A file in the folder's place: nothing can be written into it.
+        val cache = IconCache(folder.newFile("icons"))
+
+        cache.put("app", "v1", "style", bitmap(Color.RED))
+
+        assertNotNull(cache.get("app", "v1", "style"))
+        assertNull(IconCache(folder.root.resolve("icons")).get("app", "v1", "style"))
+    }
+
+    @Test
+    fun `writing an icon again leaves just its file`() {
+        val cache = IconCache(folder.root)
+
+        cache.put("app", "v1", "style", bitmap(Color.RED))
+        cache.put("app", "v1", "style", bitmap(Color.BLUE))
+
+        assertEquals(listOf(cache.file("app", "v1", "style")), files())
+        assertEquals(Color.BLUE, IconCache(folder.root).get("app", "v1", "style")!!.getPixel(0, 0))
+    }
+
+    @Test
     fun `invalidate drops an app from memory and disk`() {
         val cache = IconCache(folder.root)
         cache.put("app", "v1", "style", bitmap(Color.RED))

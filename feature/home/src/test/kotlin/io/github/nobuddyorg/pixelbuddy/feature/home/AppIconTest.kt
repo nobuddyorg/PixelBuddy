@@ -1,5 +1,6 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
+import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -28,6 +29,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
@@ -70,4 +72,28 @@ class AppIconTest {
             (0 until pixels.width).sumOf { x -> (0 until pixels.height).count { y -> pixels[x, y].alpha > 0f } }
         assertTrue(opaque > 0, "the cached icon is on screen")
     }
+
+    @Test
+    fun `an icon already in memory is composed once, not again when the loader brings the same one`() {
+        val icons = FakeIcons.repository(folder.root)
+        var show by mutableStateOf(false)
+        var densityDpi = 0
+        var sidePx = 0
+        compose.setContent {
+            densityDpi = LocalConfiguration.current.densityDpi
+            sidePx = iconSidePx(with(LocalDensity.current) { 48.dp.toPx() }, style)
+            if (show) AppIcon(app, icons, style)
+        }
+        compose.waitForIdle()
+        runBlocking { icons.icon(app, IconLook(style), densityDpi, sidePx) }
+
+        val before = recompositions()
+        show = true
+        compose.waitForIdle()
+
+        assertEquals(1, recompositions() - before)
+    }
+
+    /** How often anything was recomposed so far. */
+    private fun recompositions(): Long = Recomposer.runningRecomposers.value.sumOf { it.changeCount }
 }

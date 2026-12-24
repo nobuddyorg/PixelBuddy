@@ -16,6 +16,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.InputStream
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -121,6 +122,27 @@ class CustomIconStoreTest {
             }
         assertEquals(CustomIconStore.ImportResult.TooLarge, store.import(huge))
         assertEquals(CustomIconStore.ImportResult.TooLarge, store.import(png(CustomIconStore.MAX_SIDE + 1, 2)))
+    }
+
+    @Test
+    fun `a file's pictures may be smaller than picked ones`() {
+        assertEquals(CustomIconStore.ImportResult.TooLarge, store.import(png(101, 8), maxSide = 100))
+        assertEquals(CustomIconStore.ImportResult.TooLarge, store.import(png(8, 101), maxSide = 100))
+        assertIs<CustomIconStore.ImportResult.Imported>(store.import(png(100, 100), maxSide = 100))
+    }
+
+    @Test
+    fun `a picture that can't be written is refused, like on full storage (#227)`() {
+        // A file where the directory should be fails every write in it.
+        val blocked = CustomIconStore(folder.newFile("icons"))
+        assertEquals(CustomIconStore.ImportResult.Unreadable, blocked.import(png(50, 50)))
+
+        // A directory with the picture's name: the write works, the rename doesn't.
+        val name = imported(png(50, 50))
+        store.file(name).delete()
+        File(store.file(name), "x").mkdirs()
+        assertEquals(CustomIconStore.ImportResult.Unreadable, store.import(png(50, 50)))
+        assertEquals(setOf("icons", "$name.png"), folder.root.list()!!.toSet())
     }
 
     @Test

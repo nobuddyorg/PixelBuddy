@@ -14,12 +14,13 @@ import kotlin.math.sqrt
  * colour mode and size. Deterministic; ported from the Python prototype of #29 (removed in #263, in git history).
  *
  * The pipeline:
- * 1. **Source:** alpha mask; opaque icons get their background estimated from the border. "White glyph on a uniform
- *    plate" icons outline the glyph and take the colour from the plate.
+ * 1. **Source:** alpha mask; opaque icons get their background, also a gradient, from the border. "White glyph on a
+ *    plate" icons outline the glyph and take the colour from the plate. A picture in which nothing is found is
+ *    looked at again for less contrast, then taken whole, so an icon is practically never blank.
  * 2. **Segmentation:** fine colour clusters in Lab. Specks (anti-aliased edge pixels) join their most similar
  *    neighbour first; then neighbouring regions are merged agglomeratively while less than 30 % of their shared
- *    border is a strong edge (judged away from junctions). Thin slivers fold into a neighbour, so two nearby parallel
- *    edges become one stroke.
+ *    border is a strong edge (judged away from junctions, and by less in an icon of little contrast). Thin slivers
+ *    fold into a neighbour, so two nearby parallel edges become one stroke.
  * 3. **Contours:** every region border is traced once along the crack edges between pixels; one border, one stroke.
  * 4. **Smoothing and cleanup:** Gaussian smoothing along the arc length with pinned chain ends, so T-junctions stay
  *    joined; short internal contours and near-parallel duplicates are dropped.
@@ -46,39 +47,51 @@ public object IconOutline {
     ): Outline {
         val image = WorkImage.of(source, params.workSize)
         val lab = Primitives.lab(image.rgb)
-        var mask = Segmentation.foreground(image, lab)
-        val plate = Segmentation.plateGlyph(image, lab, mask)
-        val labels: IntArray
-        if (plate != null) {
-            // outline the glyph, colour from the plate
-            mask = plate.glyph
-            labels = IntArray(mask.size) { if (mask[it]) 1 else 0 }
-        } else {
-            labels = Segmentation.segment(image, mask, params)
-        }
-        val sigma = params.smooth * params.workSize
-        val contours =
-            Contours.cleanup(
-                Contours.trace(labels, image.size).map {
-                    Contours.smooth(it, sigma)
-                },
-                image.size,
-                params,
-            )
-        if (colours == null) return Outline(params, image, mask, labels, plate?.colour, contours)
+        val foreground = Segmentation.foreground(image, lab)
+        val plate = Segmentation.plateGlyph(image, lab, foreground)
+        val found =
+            find(image, plate?.glyph ?: foreground.mask, params, single = plate?.isPlain == true)
+                // a full plate with the glyph cut out of it: what shows through from the picture below is the drawing
+                ?: colours?.takeIf { foreground.behind != null }?.let {
+                    find(image, BooleanArray(image.alpha.size) { image.alpha[it] <= 0.5 }, params, single = true)
+                }
+                // rather than a blank icon: look for less contrast, then take the whole picture
+                ?: find(image, Segmentation.foreground(image, lab, faint = true).mask, params)
+                ?: find(image, BooleanArray(image.alpha.size) { image.alpha[it] > PAINTED }, params)
+                ?: Found(foreground.mask, IntArray(image.alpha.size), emptyList())
+        val mask = found.mask
+        if (colours == null) return Outline(params, image, mask, found.labels, plate?.colour, found.contours)
         val colourImage = WorkImage.of(colours, params.workSize)
-        val colourLab = Primitives.lab(colourImage.rgb)
-        val colourPlate =
-            Segmentation.plateGlyph(
-                colourImage,
-                colourLab,
-                Segmentation.foreground(colourImage, colourLab),
-            )
+        val plateColour = plate?.colour ?: Segmentation.plateColour(colourImage)
         // sample only where the colour picture has paint, unless that leaves nothing
         val painted = BooleanArray(mask.size) { mask[it] && colourImage.alpha[it] > 0.5 }
         val colourMask = if (painted.any { it }) painted else mask
-        return Outline(params, colourImage, colourMask, labels, plate?.colour ?: colourPlate?.colour, contours)
+        return Outline(params, colourImage, colourMask, found.labels, plateColour, found.contours)
     }
+
+    private class Found(
+        val mask: BooleanArray,
+        val labels: IntArray,
+        val contours: List<OutlineContour>,
+    )
+
+    /** The strokes of what [mask] covers, a [single] region or segmented; null if there are none. */
+    private fun find(
+        image: WorkImage,
+        mask: BooleanArray,
+        params: OutlineParams,
+        single: Boolean = false,
+    ): Found? {
+        val labels =
+            if (single) IntArray(mask.size) { if (mask[it]) 1 else 0 } else Segmentation.segment(image, mask, params)
+        val sigma = params.smooth * params.workSize
+        val traced = Contours.trace(labels, image.size).map { Contours.smooth(it, sigma) }
+        val contours = Contours.cleanup(traced, image.size, params)
+        return if (contours.isEmpty()) null else Found(mask, labels, contours)
+    }
+
+    /** Opacity from which a pixel counts when nothing else is found. */
+    private const val PAINTED = 0.05
 
     /**
      * Renders [outline] as a transparent [size] px image: anti-aliased strokes with round joins and caps, a bright
@@ -107,16 +120,22 @@ public object IconOutline {
         val out = Canvas(size)
         if (glow) {
             val premultiplied = Array(3) { ch -> DoubleArray(size * size) { stroke.coverage[it] * stroke.rgb[ch][it] } }
+            val scratch = DoubleArray(size * size)
             for (layer in p.glow) {
                 val sigma = p.outerWidth * size * layer.radius / 2
-                val alpha = Primitives.fastBlur(stroke.coverage, size, sigma)
-                val blurred = Array(3) { Primitives.fastBlur(premultiplied[it], size, sigma) }
-                val colour = DoubleArray(3)
+                val alpha = Primitives.fastBlur(stroke.coverage, size, sigma, scratch)
+                val (red, green, blue) = premultiplied.map { Primitives.fastBlur(it, size, sigma, scratch) }
                 for (i in alpha.indices) {
                     val a = alpha[i]
                     if (a <= 0) continue
-                    for (c in 0 until 3) colour[c] = (blurred[c][i] / max(a, 1e-6)).coerceIn(0.0, 1.0)
-                    out.over(i, (a * GLOW_GAIN).coerceAtMost(1.0) * layer.opacity, colour)
+                    val colourAlpha = max(a, 1e-6)
+                    out.over(
+                        i,
+                        (a * GLOW_GAIN).coerceAtMost(1.0) * layer.opacity,
+                        (red[i] / colourAlpha).coerceIn(0.0, 1.0),
+                        (green[i] / colourAlpha).coerceIn(0.0, 1.0),
+                        (blue[i] / colourAlpha).coerceIn(0.0, 1.0),
+                    )
                 }
             }
         }
@@ -192,21 +211,28 @@ private class Layer(
         val right = min(size - 1, ceil(max(x0, x1) + half + 1).toInt())
         val top = max(0, floor(min(y0, y1) - half - 1).toInt())
         val bottom = min(size - 1, ceil(max(y0, y1) + half + 1).toInt())
+        // a little more than where the coverage reaches 0, so rounding never decides
+        val reach2 = (half + 0.5) * (half + 0.5) + 1e-6
+        val (red, green, blue) = rgb
         for (py in top..bottom) {
             val cy = py + 0.5
             for (px in left..right) {
+                val index = py * size + px
+                // most pixels are covered by the capsule before already
+                val covered = coverage[index]
+                if (covered >= 1) continue
                 val cx = px + 0.5
                 val t = if (length2 > 0) (((cx - x0) * dx + (cy - y0) * dy) / length2).coerceIn(0.0, 1.0) else 0.0
                 val ex = cx - (x0 + t * dx)
                 val ey = cy - (y0 + t * dy)
-                val distance = sqrt(ex * ex + ey * ey)
-                val cover = (half - distance + 0.5).coerceIn(0.0, 1.0)
-                val index = py * size + px
-                if (cover <= coverage[index]) continue
+                val distance2 = ex * ex + ey * ey
+                if (distance2 > reach2) continue
+                val cover = (half - sqrt(distance2) + 0.5).coerceIn(0.0, 1.0)
+                if (cover <= covered) continue
                 coverage[index] = cover
-                rgb[0][index] = mix(colours.r[i], colours.r[j], t, whiten)
-                rgb[1][index] = mix(colours.g[i], colours.g[j], t, whiten)
-                rgb[2][index] = mix(colours.b[i], colours.b[j], t, whiten)
+                red[index] = mix(colours.r[i], colours.r[j], t, whiten)
+                green[index] = mix(colours.g[i], colours.g[j], t, whiten)
+                blue[index] = mix(colours.b[i], colours.b[j], t, whiten)
             }
         }
     }
@@ -224,24 +250,28 @@ private class Canvas(
     private val size: Int,
 ) {
     private val alpha = DoubleArray(size * size)
-    private val rgb = Array(3) { DoubleArray(size * size) }
+    private val red = DoubleArray(size * size)
+    private val green = DoubleArray(size * size)
+    private val blue = DoubleArray(size * size)
 
     fun over(
         i: Int,
         a: Double,
-        colour: DoubleArray,
+        r: Double,
+        g: Double,
+        b: Double,
     ) {
-        for (c in 0 until 3) rgb[c][i] = colour[c] * a + rgb[c][i] * (1 - a)
+        red[i] = r * a + red[i] * (1 - a)
+        green[i] = g * a + green[i] * (1 - a)
+        blue[i] = b * a + blue[i] * (1 - a)
         alpha[i] = a + alpha[i] * (1 - a)
     }
 
     fun over(layer: Layer) {
-        val colour = DoubleArray(3)
+        val (r, g, b) = layer.rgb
         for (i in alpha.indices) {
             val a = layer.coverage[i]
-            if (a <= 0) continue
-            for (c in 0 until 3) colour[c] = layer.rgb[c][i]
-            over(i, a, colour)
+            if (a > 0) over(i, a, r[i], g[i], b[i])
         }
     }
 
@@ -254,9 +284,13 @@ private class Canvas(
                 if (a == 0) {
                     0
                 } else {
-                    val channel = { c: Int -> (rgb[c][i] / alpha[i] * 255).roundToInt().coerceIn(0, 255) }
-                    (a shl 24) or (channel(0) shl 16) or (channel(1) shl 8) or channel(2)
+                    (a shl 24) or (channel(red, i) shl 16) or (channel(green, i) shl 8) or channel(blue, i)
                 }
             },
         )
+
+    private fun channel(
+        plane: DoubleArray,
+        i: Int,
+    ): Int = (plane[i] / alpha[i] * 255).roundToInt().coerceIn(0, 255)
 }

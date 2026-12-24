@@ -10,8 +10,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.SnapshotMutationPolicy
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -119,7 +121,7 @@ data class BackdropScene(
 /**
  * Where a [Backdrop] is: its [step], which counts only while the world moves, and the surprise it plays on demand
  * (#332). Hoisted, so home can ask for a surprise from a gesture with [surprise]; read while drawing only, so a new step
- * redraws the world's own layer and recomposes nothing.
+ * redraws at most the world's own layer and recomposes nothing.
  */
 @Stable
 class BackdropState(
@@ -176,9 +178,9 @@ fun rememberBackdropState(): BackdropState = remember { BackdropState() }
  *
  * It moves as [MovingSky] does: only while the screen is resumed, its window has the focus and nothing covers home
  * ([paused]), with Android's animations on and the battery saver off; else the last frame stays, or without motion
- * the still picture. A step redraws its own layer only. Decorative: TalkBack doesn't see it, and it takes no touches.
- * A surprise asked for through its [state] (#332) moves whatever the motion, also with the battery saver on, but not
- * while Android's animations are off.
+ * the still picture. A step redraws its own layer only, and only if it looks different. Decorative: TalkBack doesn't
+ * see it, and it takes no touches. A surprise asked for through its [state] (#332) moves whatever the motion, also
+ * with the battery saver on, but not while Android's animations are off.
  *
  * Its pictures are built off the main thread, as [LocalBackdropBuilds] has it: until they are ready only the sky
  * shows, then the world fades in. A new size builds it again from nothing; new colours keep the old pictures until
@@ -225,7 +227,8 @@ fun Backdrop(
                     val block = SkyImage.blockPx(pixelSize.toPx())
                     val key = BackdropKey.of(scene.world, size.width, size.height, block, colors, dithering, scanline)
                     val world = builds.build(key)
-                    onDrawBehind { world.draw(this, state, motion) }
+                    val frame by world.frames(state, motion, animationsOn)
+                    onDrawBehind { world.draw(this, state, frame) }
                 },
         )
         return
@@ -242,6 +245,7 @@ fun Backdrop(
     val built by rememberBuiltWorld(key, motion, builds) { state.step }
     // Pictures of another size don't fit: nothing until this size's are ready.
     val shown = built?.takeIf { key != null && it.key.fits(key) }
+    val frames = remember(shown, state, motion, animationsOn) { shown?.frames(state, motion, animationsOn) }
     val fade = remember { Animatable(0f) }
     val reducedMotion = !animationsOn
     LaunchedEffect(shown != null) {
@@ -259,7 +263,7 @@ fun Backdrop(
                     clip = true
                     alpha = fade.value
                 }.drawBehind {
-                    if (shown == null) state.art = null else shown.draw(this, state, motion)
+                    if (shown == null || frames == null) state.art = null else shown.draw(this, state, frames.value)
                 },
     )
 }
@@ -380,16 +384,41 @@ internal class BuiltWorld(
     val art: WorldArt,
     private val painter: BackdropPainter,
 ) {
-    /** Its frame at [state]'s step with [motion], and the surprise asked for while it plays; [state] then has it. */
+    /**
+     * Its frame at [state]'s step with [motion], and with [animationsOn] the surprise asked for while it plays. A step
+     * whose frame looks like the last one ([SameLook]) doesn't change it, so what draws it isn't drawn again.
+     */
+    fun frames(
+        state: BackdropState,
+        motion: BackdropMotion,
+        animationsOn: Boolean,
+    ): State<BackdropFrame> =
+        derivedStateOf(SameLook) { art.frame(state.step, motion, state.surprise.takeIf { animationsOn }) }
+
+    /** Draws [frame], one of its [frames]; [state] then has this world. */
     fun draw(
         scope: DrawScope,
         state: BackdropState,
-        motion: BackdropMotion,
+        frame: BackdropFrame,
     ) {
         state.art = art
-        val surprise = state.surprise.takeIf { state.animationsOn }
-        painter.draw(scope, art.frame(state.step, motion, surprise))
+        painter.draw(scope, frame)
     }
+}
+
+/** Two frames of a world that look the same: the same pictures in the same places, its layers drifted as far. */
+internal object SameLook : SnapshotMutationPolicy<BackdropFrame> {
+    override fun equivalent(
+        a: BackdropFrame,
+        b: BackdropFrame,
+    ): Boolean =
+        a.shifts.contentEquals(b.shifts) &&
+            a.pictures.size == b.pictures.size &&
+            a.pictures.indices.all { i ->
+                val one = a.pictures[i]
+                val other = b.pictures[i]
+                one.picture === other.picture && one.x == other.x && one.y == other.y && one.after == other.after
+            }
 }
 
 /**

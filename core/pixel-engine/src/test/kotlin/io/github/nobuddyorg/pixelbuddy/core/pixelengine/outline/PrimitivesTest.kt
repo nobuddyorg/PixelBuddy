@@ -3,6 +3,7 @@ package io.github.nobuddyorg.pixelbuddy.core.pixelengine.outline
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.PixelImage
 import org.junit.jupiter.api.Test
 import kotlin.math.abs
+import kotlin.random.Random
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -60,11 +61,18 @@ class PrimitivesTest {
     fun `sobel is zero on flat areas and strong on a step`() {
         val size = 8
         val step = DoubleArray(size * size) { if (it % size < 4) 0.0 else 1.0 }
-        val g = Primitives.sobel(step, size)
+        val g = DoubleArray(size * size) { Primitives.sobel(step, size, it) }
         assertNear(0.0, g[3 * size + 1])
         assertNear(4.0, g[3 * size + 3])
         assertNear(4.0, g[3 * size + 4])
         assertNear(0.0, g[3 * size + 7])
+        // the edges are clamped: the first and last row are like the others
+        assertNear(4.0, g[3])
+        assertNear(4.0, g[7 * size + 4])
+        val rows = DoubleArray(size * size) { if (it / size < 1) 0.0 else 1.0 }
+        assertNear(4.0, Primitives.sobel(rows, size, 0))
+        assertNear(4.0, Primitives.sobel(rows, size, size + 7))
+        assertNear(0.0, Primitives.sobel(rows, size, 7 * size))
     }
 
     @Test
@@ -128,6 +136,9 @@ class PrimitivesTest {
         // weights pull the centre
         val weighted = Primitives.kmeans(arrayOf(doubleArrayOf(0.0, 10.0)), 1, doubleArrayOf(3.0, 1.0))
         assertNear(2.5, weighted.centres[0][0])
+        // equally near centres: the first one
+        val between = Primitives.kmeans(arrayOf(doubleArrayOf(0.0, 2.0, 1.0)), 2, doubleArrayOf(1.0, 1.0, 0.0))
+        assertEquals(0, between.assignment[2])
         // sampling for large inputs still assigns every point
         assertEquals(10_000, Primitives.kmeans(arrayOf(DoubleArray(10_000) { it % 7.0 }), 3).assignment.size)
     }
@@ -136,6 +147,13 @@ class PrimitivesTest {
     fun `median and indices`() {
         assertNear(2.0, Primitives.median(doubleArrayOf(3.0, 1.0, 2.0)))
         assertNear(2.5, Primitives.median(doubleArrayOf(4.0, 1.0, 2.0, 3.0)))
+        // the same as sorting, also with many equal values
+        val random = Random(1)
+        repeat(200) {
+            val values = DoubleArray(1 + random.nextInt(60)) { random.nextInt(1 + it) / 4.0 }
+            val sorted = values.sortedArray()
+            assertEquals((sorted[(sorted.size - 1) / 2] + sorted[sorted.size / 2]) / 2, Primitives.median(values))
+        }
         assertContentEquals(intArrayOf(1, 3), Primitives.indices(booleanArrayOf(false, true, false, true)))
     }
 
@@ -150,6 +168,13 @@ class PrimitivesTest {
         assertNear(1.0, image.rgb[0][4 + 1])
         assertNear(0.0, image.rgb[1][4 + 1])
         assertNear(0.0, image.alpha[12])
+        // at the work size already, it's the same as resampled
+        val colours = intArrayOf(0, 0x01FF8000, 0x80123456.toInt(), 0xFF123456.toInt())
+        val same = WorkImage.of(PixelImage(2, 2, colours), 2)
+        colours.forEachIndexed { i, c ->
+            assertNear((c ushr 24) / 255.0, same.alpha[i], 1e-12)
+            for (ch in 0 until 3) assertNear((c shr (16 - 8 * ch) and 0xFF) / 255.0, same.rgb[ch][i], 1e-12)
+        }
         // upscaling interpolates
         val up = WorkImage.of(PixelImage(2, 2, intArrayOf(-1, -1, 0, 0)), 8)
         assertTrue(up.alpha[0] == 1.0 && up.alpha[63] == 0.0 && up.alpha[3 * 8] in 0.01..0.99)

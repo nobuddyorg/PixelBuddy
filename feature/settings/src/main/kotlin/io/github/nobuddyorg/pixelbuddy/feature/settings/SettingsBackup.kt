@@ -20,6 +20,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.icons.CustomIconStore
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsArchive
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -147,10 +148,13 @@ internal fun ImportConfirmDialog(
         onConfirm = {
             backup.pending = null
             scope.launch {
-                val restored = withContext(ioDispatcher) { SettingsArchive.restore(archive, current, customIcons) }
-                onUpdate { now -> restored.copy(setup = now.setup) }
-                onIconsChanged()
-                backup.message = R.string.backup_imported
+                // To the end, also when a rotation or Back takes the screen away meanwhile: the answer was yes.
+                withContext(NonCancellable) {
+                    val restored = withContext(ioDispatcher) { SettingsArchive.restore(archive, current, customIcons) }
+                    onUpdate { now -> restored.copy(setup = now.setup) }
+                    onIconsChanged()
+                    backup.message = R.string.backup_imported
+                }
             }
         },
         onCancel = { backup.pending = null },

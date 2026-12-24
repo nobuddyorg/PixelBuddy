@@ -232,6 +232,15 @@ data class CartridgeSettings(
     }
 }
 
+/**
+ * The settings as putting a cartridge in or out (#102) would make them: the usual setup's, and with each cartridge. The
+ * one in the slot is as it was saved, so without what changed since it went in.
+ */
+fun Settings.switchable(): List<Settings> {
+    val usual = cartridges.usual.applyTo(this)
+    return listOf(usual) + cartridges.cartridges.map { it.content.applyTo(usual) }
+}
+
 /** One saved setup (#102): its [name], what it puts in, and what puts it in by itself. */
 @Serializable
 data class Cartridge(

@@ -309,6 +309,8 @@ class GroupsTest {
         open("App groups")
 
         compose.onNodeWithText("At the top").assertIsSelected()
+        // The row says that it is selected; the pointer is only shown, not said (#157).
+        compose.onNodeWithText("►").assertDoesNotExist()
         compose.onNodeWithText("A–Z with the apps").performScrollTo().performClick()
         compose
             .onNodeWithText("Grouped apps in the list too")

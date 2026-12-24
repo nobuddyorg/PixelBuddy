@@ -33,7 +33,7 @@ enum class IconLayer {
     /** Foreground only. */
     Foreground,
 
-    /** The themed-icon monochrome layer (Android 13+), drawn in [MONOCHROME_TINT]; falls back to the foreground. */
+    /** The usable monochrome layer (Android 13+) in [IconSourceRenderer.MONOCHROME_TINT], else the foreground. */
     Monochrome,
 }
 
@@ -65,13 +65,18 @@ object IconSourceRenderer {
         layer: IconLayer = IconLayer.Full,
         shape: IconShape = IconShape.Masked,
     ): PixelImage {
+        if (drawable !is AdaptiveIconDrawable) return paint(size) { draw(it, drawable, 0, size) }
+        if (layer == IconLayer.Monochrome && hasMonochrome(drawable)) return renderMonochrome(drawable, size)
+        return paint(size) { drawAdaptive(it, drawable, size, layer, shape) }
+    }
+
+    /** What [draw] paints on a transparent square of [size]. */
+    private inline fun paint(
+        size: Int,
+        draw: (Canvas) -> Unit,
+    ): PixelImage {
         val bitmap = createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        if (drawable is AdaptiveIconDrawable) {
-            drawAdaptive(canvas, drawable, size, layer, shape)
-        } else {
-            draw(canvas, drawable, 0, size)
-        }
+        draw(Canvas(bitmap))
         val pixels = IntArray(size * size)
         bitmap.getPixels(pixels, 0, size, 0, 0, size, size)
         bitmap.recycle()
@@ -182,24 +187,22 @@ object IconSourceRenderer {
     ) {
         val full = (size * ADAPTIVE_SCALE).toInt()
         val offset = (size - full) / 2
-        val monochrome = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) icon.monochrome else null
-        when {
-            layer == IconLayer.Monochrome && monochrome != null -> {
-                drawMonochrome(canvas, icon, MONOCHROME_TINT, offset, full)
-            }
-
-            layer == IconLayer.Full && shape == IconShape.Masked -> {
-                icon.background?.let { draw(canvas, it, offset, full) }
-                icon.foreground?.let { draw(canvas, it, offset, full) }
-            }
-
-            else -> {
-                icon.foreground?.let { draw(canvas, it, offset, full) }
-            }
+        if (layer == IconLayer.Full && shape == IconShape.Masked) {
+            icon.background?.let { draw(canvas, it, offset, full) }
         }
+        icon.foreground?.let { draw(canvas, it, offset, full) }
     }
 
-    /** [icon]'s monochrome layer in [tint]; it must have one ([hasMonochrome]). Leaves the layer as it was. */
+    /** The visible part of [icon]'s monochrome layer in [MONOCHROME_TINT]; it must have one. */
+    private fun renderMonochrome(
+        icon: AdaptiveIconDrawable,
+        size: Int,
+    ): PixelImage {
+        val full = (size * ADAPTIVE_SCALE).toInt()
+        return paint(size) { drawMonochrome(it, icon, MONOCHROME_TINT, (size - full) / 2, full) }
+    }
+
+    /** [icon]'s monochrome layer in [tint]; it must have one. Leaves the layer as it was. */
     private fun drawMonochrome(
         canvas: Canvas,
         icon: AdaptiveIconDrawable,
@@ -227,26 +230,46 @@ object IconSourceRenderer {
         drawable.bounds = old
     }
 
-    /** The icon has a themed-icon monochrome layer (Android 13+). */
-    fun hasMonochrome(drawable: Drawable): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && (drawable as? AdaptiveIconDrawable)?.monochrome != null
+    /**
+     * The icon has a usable themed-icon monochrome layer (Android 13+). Some apps ship an empty one, or an opaque
+     * picture that is one solid square in a single colour; their icons go without it. Draws the layer once, small.
+     */
+    fun hasMonochrome(drawable: Drawable): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        val icon = drawable as? AdaptiveIconDrawable ?: return false
+        if (icon.monochrome == null) return false
+        val pixels = renderMonochrome(icon, MONOCHROME_PROBE).pixels
+        // Thin or translucent lines are a shape too, so little opacity is enough for not being empty.
+        return pixels.count { (it ushr 24) >= VISIBLE } >= pixels.size / MIN_FOREGROUND_SHARE &&
+            pixels.count { (it ushr 24) >= OPAQUE_ENOUGH } <= pixels.size * MAX_MONOCHROME_SHARE
+    }
+
+    /** The side the monochrome layer is drawn at to look at it: hairlines still show. */
+    private const val MONOCHROME_PROBE = 96
+
+    /** A monochrome layer covering more of the icon than this has no shape left. */
+    private const val MAX_MONOCHROME_SHARE = 0.95f
+
+    /** The least alpha that counts as painted at all. */
+    private const val VISIBLE = 16
 
     /**
      * For neon outlines (#29): the picture to trace and, if different, the one to take the colours from. An adaptive
-     * icon is traced from its monochrome layer (clean shapes, made for one colour) unless [layer] asks for the
-     * foreground, else from its foreground: the background layer is the plate, so it is left out exactly instead of
-     * being guessed. The colours come from the full icon, plate included, so a light glyph on a plate is outlined in
-     * the plate colour. Only an icon with an empty foreground is traced whole.
+     * icon is traced from its monochrome layer (clean shapes, made for one colour) if it has a usable one
+     * ([hasMonochrome]), unless [layer] asks for the foreground, else from its foreground: the background layer is the
+     * plate, so it is left out exactly instead of being guessed. The colours come from the full icon, plate included,
+     * so a light glyph on a plate is outlined in the plate colour. Only an icon with an empty foreground is traced
+     * whole.
      */
     fun neonSources(
         drawable: Drawable,
         size: Int,
         layer: IconLayer,
     ): Pair<PixelImage, PixelImage?> {
-        if (!isAdaptive(drawable)) return render(drawable, size) to null
+        if (drawable !is AdaptiveIconDrawable) return render(drawable, size) to null
         val full = render(drawable, size, IconLayer.Full, IconShape.Masked)
         if (layer != IconLayer.Foreground && hasMonochrome(drawable)) {
-            return render(drawable, size, IconLayer.Monochrome, IconShape.FreeStanding) to full
+            return renderMonochrome(drawable, size) to full
         }
         val foreground = render(drawable, size, IconLayer.Foreground, IconShape.FreeStanding)
         val painted = foreground.pixels.count { (it ushr 24) >= OPAQUE_ENOUGH }

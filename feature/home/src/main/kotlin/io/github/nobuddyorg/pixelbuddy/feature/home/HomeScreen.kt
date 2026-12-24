@@ -260,6 +260,8 @@ fun HomeScreen(
     widgetBelow: Boolean = false,
     /** Searches the web for a query typed in the search; null leaves that out. */
     onWebSearch: ((String) -> Unit)? = null,
+    /** Whether a focus pauses the app that takes the web search (#231): the search then stays, as for app rows. */
+    webSearchPaused: () -> Boolean = { false },
     /** Apps whose own search the search offers below the web search, e.g. YouTube. */
     searchIn: List<SearchIn> = emptyList(),
     onSearchIn: (SearchIn, String) -> Unit = { _, _ -> },
@@ -496,6 +498,14 @@ fun HomeScreen(
         }
     }
     val pullsSearch = view == HomeView.Favorites && gestures.swipeUp == GestureAction.Search
+    // The rail, under another finger, opens the list of all apps in the middle of a pull: the favorites' list is gone
+    // then and never says how the pull ended, and home would stay half faded under the search.
+    LaunchedEffect(view == HomeView.AllApps) {
+        if (view == HomeView.AllApps && pull.value != 0f) {
+            pullClick.rearm()
+            scope.springBack(pull)
+        }
+    }
     val swipes by rememberUpdatedState(
         VerticalSwipes(
             // Only on the favorites: in the search and the list of all apps, swipes move the list.
@@ -811,8 +821,11 @@ fun HomeScreen(
                 hidden = if (gestures.searchHidden) home.hidden else emptyList(),
                 mostUsed = mostUsed,
                 moreResults = { query -> groupHits(query) + moreResults(query) },
-                // A group opens in the list of all apps instead (#91).
-                onHitOpened = { hit -> if (hit.kind != HitKind.Group) view = HomeView.Favorites },
+                // A group opens in the list of all apps instead (#91). A shortcut of an app a focus pauses asks or says
+                // so first: the search stays, as for app rows (#95).
+                onHitOpened = { hit ->
+                    if (hit.kind != HitKind.Group && hit.app !in paused) view = HomeView.Favorites
+                },
                 onLaunch = { app ->
                     // Enter in the search: no icon was tapped.
                     onAppClick(app, null)
@@ -840,8 +853,9 @@ fun HomeScreen(
                 onWebSearch =
                     onWebSearch?.let { search ->
                         { query ->
+                            val stays = webSearchPaused()
                             search(query)
-                            view = HomeView.Favorites
+                            if (!stays) view = HomeView.Favorites
                         }
                     },
                 searchIn = searchIn,
@@ -1405,6 +1419,8 @@ private fun FavoriteShortcutRow(
 ) {
     val app = shortcut.app
     val greyed = paused || app.state != AppState.Normal
+    // Why it is grey, like an app's row (#270): seen, it is only grey.
+    val stateLabel = app.state.label()
     val description = stringResource(R.string.home_shortcut_description, shortcut.label, app.label)
     val pausedLabel = stringResource(R.string.home_focus_paused)
     val optionsLabel = stringResource(R.string.home_app_options)
@@ -1421,7 +1437,8 @@ private fun FavoriteShortcutRow(
                     onLongClick = onLongClick,
                     onClick = onClick,
                 ).semantics(mergeDescendants = true) {
-                    contentDescription = listOfNotNull(description, pausedLabel.takeIf { paused }).joinToString(", ")
+                    contentDescription =
+                        listOfNotNull(description, pausedLabel.takeIf { paused }, stateLabel).joinToString(", ")
                 }.padding(vertical = layout.rowGap / 2),
     ) {
         Box(
@@ -1444,6 +1461,16 @@ private fun FavoriteShortcutRow(
         }
     }
 }
+
+/** The word for an app that isn't usable right now (#270); null for one that is. */
+@Composable
+private fun AppState.label(): String? =
+    when (this) {
+        AppState.Normal -> null
+        AppState.Archived -> stringResource(R.string.home_app_archived)
+        AppState.Suspended -> stringResource(R.string.home_app_suspended)
+        AppState.ProfilePaused -> stringResource(R.string.home_app_profile_paused)
+    }
 
 @Composable
 private fun AppRow(
@@ -1486,13 +1513,7 @@ private fun AppRow(
     val pausedLabel = stringResource(R.string.home_focus_paused)
     val optionsLabel = stringResource(R.string.home_app_options)
     // Not usable right now (#270): greyed like a paused one, with its own word, which TalkBack reads too.
-    val stateLabel =
-        when (app.state) {
-            AppState.Normal -> null
-            AppState.Archived -> stringResource(R.string.home_app_archived)
-            AppState.Suspended -> stringResource(R.string.home_app_suspended)
-            AppState.ProfilePaused -> stringResource(R.string.home_app_profile_paused)
-        }
+    val stateLabel = app.state.label()
     val newLabel = stringResource(R.string.home_app_new).takeIf { app.newUntil?.let { Instant.now() < it } == true }
     val greyed = paused || stateLabel != null
     val profileName =

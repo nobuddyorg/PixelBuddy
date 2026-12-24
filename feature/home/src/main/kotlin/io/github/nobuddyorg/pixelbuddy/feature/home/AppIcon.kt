@@ -101,9 +101,11 @@ fun AppIcon(
     val generation by repository.generation.collectAsStateWithLifecycle()
     val sidePx = iconSidePx(with(density) { size.toPx() }, style)
     // An icon already in memory is there in the first frame (#260), so lists and pages don't flash empty icons.
-    val first = remember { repository.peek(app, look, densityDpi, sidePx)?.asImageBitmap() }
+    val first = remember { repository.peek(app, look, densityDpi, sidePx) }
+    // The Bitmap, not an ImageBitmap: each one made of it is another value, and the same icon would be drawn again.
     val bitmap by produceState(first, app.key, look, densityDpi, generation, sidePx) {
-        value = repository.icon(app, look, densityDpi, sidePx)?.asImageBitmap()
+        value = repository.icon(app, look, densityDpi, sidePx)
     }
-    PixelBitmap(bitmap, with(density) { sidePx.toDp() }, style.smooth, modifier)
+    val image = remember(bitmap) { bitmap?.asImageBitmap() }
+    PixelBitmap(image, with(density) { sidePx.toDp() }, style.smooth, modifier)
 }

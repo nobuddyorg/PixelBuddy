@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.CalendarContract
 import androidx.core.content.ContextCompat
+import io.github.nobuddyorg.pixelbuddy.core.data.store.readOrEmpty
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -37,31 +38,33 @@ class CalendarProviderSource(
     override suspend fun calendars(): List<CalendarInfo> =
         withContext(dispatcher) {
             if (!hasAccess()) return@withContext emptyList()
-            val calendars = mutableListOf<CalendarInfo>()
-            resolver
-                .query(
-                    CalendarContract.Calendars.CONTENT_URI,
-                    arrayOf(
-                        CalendarContract.Calendars._ID,
-                        CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
-                        CalendarContract.Calendars.ACCOUNT_NAME,
-                        CalendarContract.Calendars.CALENDAR_COLOR,
-                    ),
-                    "${CalendarContract.Calendars.VISIBLE} = 1",
-                    null,
-                    null,
-                )?.use { cursor ->
-                    while (cursor.moveToNext()) {
-                        calendars +=
-                            CalendarInfo(
-                                id = cursor.getLong(0),
-                                name = cursor.getString(1).orEmpty(),
-                                account = cursor.getString(2).orEmpty(),
-                                color = cursor.getInt(3),
-                            )
+            readOrEmpty {
+                val calendars = mutableListOf<CalendarInfo>()
+                resolver
+                    .query(
+                        CalendarContract.Calendars.CONTENT_URI,
+                        arrayOf(
+                            CalendarContract.Calendars._ID,
+                            CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
+                            CalendarContract.Calendars.ACCOUNT_NAME,
+                            CalendarContract.Calendars.CALENDAR_COLOR,
+                        ),
+                        "${CalendarContract.Calendars.VISIBLE} = 1",
+                        null,
+                        null,
+                    )?.use { cursor ->
+                        while (cursor.moveToNext()) {
+                            calendars +=
+                                CalendarInfo(
+                                    id = cursor.getLong(0),
+                                    name = cursor.getString(1).orEmpty(),
+                                    account = cursor.getString(2).orEmpty(),
+                                    color = cursor.getInt(3),
+                                )
+                        }
                     }
-                }
-            calendars.sortedWith(compareBy({ it.name.lowercase() }, { it.account }))
+                calendars.sortedWith(compareBy({ it.name.lowercase() }, { it.account }))
+            }
         }
 
     override suspend fun events(from: Instant): List<CalendarEvent> =
@@ -78,36 +81,38 @@ class CalendarProviderSource(
                             from.plus(CalendarSource.LOOK_AHEAD).plusSeconds(DAY).toEpochMilli(),
                         )
                     }.build()
-            val events = mutableListOf<CalendarEvent>()
-            resolver
-                .query(
-                    uri,
-                    arrayOf(
-                        CalendarContract.Instances.EVENT_ID,
-                        CalendarContract.Instances.CALENDAR_ID,
-                        CalendarContract.Instances.TITLE,
-                        CalendarContract.Instances.BEGIN,
-                        CalendarContract.Instances.END,
-                        CalendarContract.Instances.ALL_DAY,
-                    ),
-                    SELECTION,
-                    null,
-                    "${CalendarContract.Instances.BEGIN} ASC",
-                )?.use { cursor ->
-                    while (cursor.moveToNext()) {
-                        val allDay = cursor.getInt(5) != 0
-                        events +=
-                            CalendarEvent(
-                                eventId = cursor.getLong(0),
-                                calendarId = cursor.getLong(1),
-                                title = cursor.getString(2).orEmpty().trim(),
-                                begin = localInstant(cursor.getLong(3), allDay),
-                                end = localInstant(cursor.getLong(4), allDay),
-                                allDay = allDay,
-                            )
+            readOrEmpty {
+                val events = mutableListOf<CalendarEvent>()
+                resolver
+                    .query(
+                        uri,
+                        arrayOf(
+                            CalendarContract.Instances.EVENT_ID,
+                            CalendarContract.Instances.CALENDAR_ID,
+                            CalendarContract.Instances.TITLE,
+                            CalendarContract.Instances.BEGIN,
+                            CalendarContract.Instances.END,
+                            CalendarContract.Instances.ALL_DAY,
+                        ),
+                        SELECTION,
+                        null,
+                        "${CalendarContract.Instances.BEGIN} ASC",
+                    )?.use { cursor ->
+                        while (cursor.moveToNext()) {
+                            val allDay = cursor.getInt(5) != 0
+                            events +=
+                                CalendarEvent(
+                                    eventId = cursor.getLong(0),
+                                    calendarId = cursor.getLong(1),
+                                    title = cursor.getString(2).orEmpty().trim(),
+                                    begin = localInstant(cursor.getLong(3), allDay),
+                                    end = localInstant(cursor.getLong(4), allDay),
+                                    allDay = allDay,
+                                )
+                        }
                     }
-                }
-            events
+                events
+            }
         }
 
     /** All-day events are stored at UTC midnight of their date; they belong to the local date. */

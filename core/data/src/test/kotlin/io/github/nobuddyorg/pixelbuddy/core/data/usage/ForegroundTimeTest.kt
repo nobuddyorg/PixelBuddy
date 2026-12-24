@@ -25,6 +25,13 @@ class ForegroundTimeTest {
         screen: String = "Main",
     ) = UsageEvent(at(minutes), app, screen, Kind.Paused)
 
+    /** A screen's stop, which Android reports [seconds] after the full minute. */
+    private fun stopped(
+        minutes: Long,
+        seconds: Long = 1,
+        screen: String = "Main",
+    ) = UsageEvent(at(minutes) + seconds * 1000, "maps", screen, Kind.Stopped)
+
     private fun time(
         vararg events: UsageEvent,
         packages: Set<String> = setOf("maps", "chat"),
@@ -53,6 +60,7 @@ class ForegroundTimeTest {
         assertEquals(minutes("maps" to 20), time(paused(20)))
         // Its stop after the pause doesn't count it twice.
         assertEquals(minutes("maps" to 20), time(paused(20), UsageEvent(at(21), "maps", "Main", Kind.Paused)))
+        assertEquals(minutes("maps" to 20), time(paused(20), stopped(20)))
     }
 
     @Test
@@ -77,6 +85,35 @@ class ForegroundTimeTest {
             minutes("maps" to 20),
             time(resumed(10), paused(15), resumed(15, screen = "Route"), paused(30, screen = "Route")),
         )
+    }
+
+    @Test
+    fun `an app that opens the same kind of screen again counts on past the first one's late stop`() {
+        // A post opened from a post: Android names both by the same class.
+        assertEquals(minutes("maps" to 31), time(resumed(0), paused(1), resumed(1), stopped(1), paused(31)))
+        // And back again: this time the second one's stop is late.
+        assertEquals(
+            minutes("maps" to 9),
+            time(resumed(0), paused(1), resumed(1), stopped(1), paused(2), resumed(2), stopped(2), paused(9)),
+        )
+        // Other screens stop late too, and end nothing.
+        assertEquals(
+            minutes("maps" to 9),
+            time(resumed(0), paused(1), resumed(1, screen = "Route"), stopped(1), paused(9, screen = "Route")),
+        )
+    }
+
+    @Test
+    fun `an app that died at the front counts until its stop`() {
+        assertEquals(minutes("maps" to 5), time(resumed(0), stopped(5, seconds = 0)))
+        // Paused by a dialog before, without a stop, then resumed: the stop later is its own.
+        assertEquals(minutes("maps" to 8), time(resumed(0), paused(2), resumed(2), stopped(8, seconds = 0)))
+        // Up to half a minute after it was resumed the stop could be another screen's.
+        assertEquals(
+            Duration.ofMinutes(2).plusSeconds(31),
+            time(resumed(0), paused(2), resumed(2), stopped(2, seconds = 31))["maps"],
+        )
+        assertEquals(minutes("maps" to 9), time(resumed(0), paused(2), resumed(2), stopped(2, seconds = 30), paused(9)))
     }
 
     @Test

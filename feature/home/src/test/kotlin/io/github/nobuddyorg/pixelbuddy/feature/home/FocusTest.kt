@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Process
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -625,6 +627,45 @@ class FocusTest {
         compose.assertWhenIdle {
             compose.onAllNodesWithText("► Search YouTube for “lofi”").fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    /** The phone's web search goes to YouTube here, standing in for a browser. */
+    private fun webSearchStaysShut(behavior: FocusBehavior) {
+        val filter = IntentFilter(Intent.ACTION_WEB_SEARCH).apply { addCategory(Intent.CATEGORY_DEFAULT) }
+        shadowOf(context.packageManager).run {
+            addActivityIfNotPresent(youTube.component)
+            addIntentFilterForActivity(youTube.component, filter)
+        }
+        showRoute(pausingYouTube(behavior), focusApps(youTube))
+        openSearch()
+        compose.onNode(hasSetTextAction()).performTextInput("lofi")
+
+        compose.onNodeWithText("► Search the web for “lofi”").performClick()
+
+        compose.assertWhenIdle { ShadowToast.getTextOfLatestToast() == "YouTube is paused until 11:00" }
+        assertNull(shadowOf(context as Application).nextStartedActivity)
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
+    }
+
+    @Test
+    fun `greyed out, the web search's app stays shut and the search stays (#231)`() =
+        webSearchStaysShut(FocusBehavior.GreyOut)
+
+    @Test
+    fun `hidden by a focus, the web search's app stays shut too (#231)`() = webSearchStaysShut(FocusBehavior.Hide)
+
+    @Test
+    fun `a paused app's shortcut found by the search stays shut and the search stays (#95)`() {
+        showRoute(focusing(FocusBehavior.GreyOut))
+        openSearch()
+        compose.onNode(hasSetTextAction()).performTextInput("new mess")
+        val hit = hasContentDescription("New message, Signal")
+        compose.assertWhenIdle { compose.onAllNodes(hit).fetchSemanticsNodes().isNotEmpty() }
+
+        compose.onNode(hit).performClick()
+
+        compose.assertWhenIdle { ShadowToast.getTextOfLatestToast() == "Signal is paused until 11:00" }
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
     }
 
     @Test

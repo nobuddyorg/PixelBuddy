@@ -21,7 +21,7 @@ import org.junit.runner.RunWith
  * Frame timing with the moving sky on (#81): home left alone while the sky moves, and dragging the rail over it. The
  * sky stands still without Android's animations, as CI's emulators run, so these tests turn them on and back to how
  * they were. The app runs in a process of its own, so the sky is turned on in its settings, like a person would.
- * CI reports both tests next to [FrameBenchmark]'s; their budgets come after the first runs.
+ * CI reports both tests next to [FrameBenchmark]'s; `.github/frame-budget.json` has their budgets.
  */
 @RunWith(AndroidJUnit4::class)
 class MovingSkyBenchmark {

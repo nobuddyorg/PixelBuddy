@@ -32,6 +32,8 @@ pitest {
     jvmArgs = listOf("-Dpixelengine.record=false")
     // Timing tests can't pass under PIT's instrumentation; they run with the unit tests (@Tag("performance")).
     excludedGroups = setOf("performance")
+    // Kotlin copies inline functions into their callers, where they are mutated and tested: the originals never run.
+    excludedMethods = setOf("forEachPair", "forEachNeighbour", "smallestFirst", "forEach")
     // A drop fails the nightly run (#174): a little below the scores in November 2026 (89 % of mutations killed,
     // 98 % of lines covered).
     mutationThreshold = 86

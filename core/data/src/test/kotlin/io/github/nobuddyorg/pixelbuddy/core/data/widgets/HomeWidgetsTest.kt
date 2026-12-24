@@ -162,6 +162,18 @@ class HomeWidgetsTest {
     }
 
     @Test
+    fun `a chosen height stays within what the widget may have, whatever a file says`() {
+        val heights = WidgetHeights(default = 100, min = 60, max = 300)
+
+        assertEquals(100, heights.of(null))
+        assertEquals(200, heights.of(200))
+        assertEquals(60, heights.of(-5))
+        assertEquals(300, heights.of(1_000_000))
+        // A widget taller than any may be made keeps its own height until one is chosen.
+        assertEquals(600, WidgetHeights(default = 600, min = 60, max = 480).of(null))
+    }
+
+    @Test
     fun `a widget whose app is gone has no name, height or view`() {
         assertNull(widgets.label(99))
         assertNull(widgets.heights(99))

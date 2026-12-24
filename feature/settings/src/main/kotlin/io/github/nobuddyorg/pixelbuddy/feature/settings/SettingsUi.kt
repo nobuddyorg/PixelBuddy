@@ -260,10 +260,11 @@ internal fun OptionRow(
                 .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
                 .padding(vertical = 8.dp),
     ) {
+        // Shown only: TalkBack says that the row is selected, and might read the pointer out (#157).
         BasicText(
             if (selected) "►" else " ",
             style = BodyStyle.copy(color = PixelBuddyTheme.style.accent),
-            modifier = Modifier.padding(end = 12.dp),
+            modifier = Modifier.padding(end = 12.dp).clearAndSetSemantics {},
         )
         Column {
             BasicText(title, style = if (selected) BodyStyle.copy(color = PixelBuddyTheme.style.accent) else BodyStyle)
@@ -391,10 +392,17 @@ internal fun PixelSliderBar(
                     }
                     detectTapGestures { set(it.x) }
                 }.pointerInput(range) {
-                    fun set(x: Float) {
-                        change(range.first + (x / size.width * steps).roundToInt().coerceIn(0, steps))
+                    // Each step once, not again with every move within it: a change reads the settings file. Compared
+                    // with this drag's last step, not the value: an automatic value becomes exact on its own step.
+                    var last: Int? = null
+                    detectHorizontalDragGestures(onDragStart = { last = null }) { pointer, _ ->
+                        val step =
+                            range.first + (pointer.position.x / size.width * steps).roundToInt().coerceIn(0, steps)
+                        if (step != last) {
+                            last = step
+                            change(step)
+                        }
                     }
-                    detectHorizontalDragGestures { pointer, _ -> set(pointer.position.x) }
                 }.semantics {
                     contentDescription = label
                     stateDescription = valueText

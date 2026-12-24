@@ -60,13 +60,13 @@ class CheckTest(unittest.TestCase):
 
 class StartupTest(CheckTest):
     def test_within_the_ratio_passes(self):
-        r = self.results([startup(336)])
+        r = self.results([startup(336), startup(400, "coldStartupWorld")])
         ok, lines = check_startup.check(r.results, r.reference, 0.53)
         self.assertTrue(ok)
         self.assertIn("ratio 0.42 of a 0.53 budget", lines[-1])
 
     def test_a_slow_runner_slows_both_and_still_passes(self):
-        r = self.results([startup(600)], reference=(1400, 1500, 1450))
+        r = self.results([startup(600), startup(400, "coldStartupWorld")], reference=(1400, 1500, 1450))
         self.assertTrue(check_startup.check(r.results, r.reference, 0.53)[0])
 
     def test_over_the_ratio_fails(self):
@@ -92,15 +92,25 @@ class StartupTest(CheckTest):
         self.assertFalse(ok)
         self.assertTrue(lines[-1].startswith("::error::PixelBuddy with a world starts 1.00×"))
 
+    def test_without_a_result_for_the_start_with_a_world_it_fails(self):
+        r = self.results([startup(336)])
+        ok, lines = check_startup.check(r.results, r.reference, 0.53)
+        self.assertFalse(ok)
+        self.assertTrue(any(line.startswith("::error::No coldStartupWorld result") for line in lines))
+
     def test_the_start_without_a_profile_is_only_reported(self):
-        r = self.results([startup(336), startup(900, "coldStartupNoProfile")])
+        r = self.results([startup(336), startup(900, "coldStartupNoProfile"), startup(400, "coldStartupWorld")])
         ok, lines = check_startup.check(r.results, r.reference, 0.53)
         self.assertTrue(ok)
         self.assertIn("PixelBuddy cold startup without a profile: median 900 ms, ratio 1.12 (reported only)", lines)
         self.assertIn("ratio 0.42 of a 0.53 budget", lines[-1])
 
     def test_the_time_to_full_display_is_only_reported(self):
-        r = self.results([startup(336, full=700), startup(900, "coldStartupNoProfile", full=1500)])
+        r = self.results([
+            startup(336, full=700),
+            startup(900, "coldStartupNoProfile", full=1500),
+            startup(400, "coldStartupWorld"),
+        ])
         ok, lines = check_startup.check(r.results, r.reference, 0.53)
         self.assertTrue(ok)
         self.assertIn(

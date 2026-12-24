@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -73,9 +75,25 @@ internal fun ReorderFavorites(
     // old one (#232).
     var order by remember { mutableStateOf(favorites) }
     var dragged by remember { mutableStateOf<String?>(null) }
+    val list = rememberLazyListState()
+
+    /**
+     * Shows [new] without scrolling: a lazy list keeps its first visible row, found by its key, at the top, so a list
+     * longer than the screen would follow a row that moves from or to there, away from the finger. It only scrolls as
+     * far as the row that moved to [to] needs to be in sight: out of it, the row and its drag would end.
+     */
+    fun show(
+        new: List<HomeFavorite>,
+        to: Int? = null,
+    ) {
+        if (new == order) return
+        val scroll = if (to == null) 0 else list.scrollToShow(to)
+        list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset + scroll)
+        order = new
+    }
     // A new stored order (after a drop, or from elsewhere) shows unless a row is lifted; after a drop it is the one
     // already shown.
-    LaunchedEffect(favorites) { if (dragged == null) order = favorites }
+    LaunchedEffect(favorites) { if (dragged == null) show(favorites) }
     var start by remember { mutableIntStateOf(0) }
     val offset = remember { mutableFloatStateOf(0f) }
     val move by rememberUpdatedState(onMove)
@@ -92,6 +110,7 @@ internal fun ReorderFavorites(
     val upLabel = stringResource(R.string.home_menu_move_up)
     val downLabel = stringResource(R.string.home_menu_move_down)
     LazyColumn(
+        state = list,
         contentPadding = PaddingValues(start = layout.sideMargin, end = 8.dp, top = ListTop, bottom = 8.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -137,10 +156,12 @@ internal fun ReorderFavorites(
                             customActions =
                                 listOfNotNull(
                                     CustomAccessibilityAction(upLabel) {
+                                        show(order.moved(index, -1), to = index - 1)
                                         move(app, -1)
                                         true
                                     }.takeIf { index > 0 },
                                     CustomAccessibilityAction(downLabel) {
+                                        show(order.moved(index, 1), to = index + 1)
                                         move(app, 1)
                                         true
                                     }.takeIf { index < order.lastIndex },
@@ -164,10 +185,10 @@ internal fun ReorderFavorites(
                                     val half = rowHeight / 2f
                                     // Past half a row the app swaps places with its neighbour.
                                     if (offset.floatValue > half && at < order.lastIndex) {
-                                        order = order.moved(at, 1)
+                                        show(order.moved(at, 1), to = at + 1)
                                         offset.floatValue -= rowHeight
                                     } else if (offset.floatValue < -half && at > 0) {
-                                        order = order.moved(at, -1)
+                                        show(order.moved(at, -1), to = at - 1)
                                         offset.floatValue += rowHeight
                                     }
                                 },
@@ -177,6 +198,14 @@ internal fun ReorderFavorites(
             }
         }
     }
+}
+
+/** How far the list has to scroll, px, to show all of the row at [index]; every row is as high, with its one line. */
+private fun LazyListState.scrollToShow(index: Int): Int {
+    val height = layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: return 0
+    val above = (index - firstVisibleItemIndex) * height - firstVisibleItemScrollOffset
+    val below = above + height - (layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding)
+    return if (above < 0) above else below.coerceAtLeast(0)
 }
 
 /** Three pixel bars to grab, in a 48 dp touch target. */

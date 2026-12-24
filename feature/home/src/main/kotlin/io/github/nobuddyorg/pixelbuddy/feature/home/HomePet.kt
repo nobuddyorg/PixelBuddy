@@ -114,6 +114,8 @@ internal fun LivePixelPet(
     finds: Finds? = null,
     /** About one idle moment in this many is a play with a find from its shelf ([PetPlays]); tests play at once. */
     playChance: Int = PetPlays.CHANCE,
+    /** Changes whenever Home is pressed: that closes its menu, like any other view. */
+    resetKey: Int = 0,
 ) {
     val time by now
     val battery by rememberBatteryState()
@@ -133,6 +135,7 @@ internal fun LivePixelPet(
         paused = paused,
         shakes = shakes,
         dizziness = dizziness,
+        resetKey = resetKey,
         // Only with finds on: turned off, the shelf only hides, and so do its plays.
         shelf = if (pet.finds) finds?.shelf.orEmpty().map { it.look } else emptyList(),
         findWaiting = finds?.waitingKind != null,
@@ -209,6 +212,8 @@ internal fun HomePet(
     playChance: Int = PetPlays.CHANCE,
     onFrame: (PetFrame) -> Unit = {},
     onPause: () -> Unit = {},
+    /** Changes whenever Home is pressed: that closes the menu, like any other view. */
+    resetKey: Int = 0,
 ) {
     // Read while drawing only: a new frame redraws the pet's own layer, nothing recomposes.
     var frame by remember { mutableStateOf(PetAnimation.rest(mood)) }
@@ -234,8 +239,8 @@ internal fun HomePet(
     var cares by remember { mutableIntStateOf(0) }
     var chosen by remember { mutableStateOf<PetCare?>(null) }
     val cared = remember { mutableIntStateOf(0) }
-    var menu by remember { mutableStateOf(false) }
-    // Like any other view on home, the menu closes as home goes out of sight.
+    // Like any other view on home, the menu closes with Home and as home goes out of sight.
+    var menu by remember(resetKey) { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { menu = false }
     // The bubble grows towards the row's start: the pet stands past its middle.
     var bubbleBack by remember { mutableStateOf(false) }

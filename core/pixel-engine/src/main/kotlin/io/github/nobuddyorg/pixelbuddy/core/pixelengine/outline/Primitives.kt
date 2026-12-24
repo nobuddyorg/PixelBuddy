@@ -32,18 +32,22 @@ internal object Primitives {
         out[2] = 200 * (fy - fz)
     }
 
-    /** Lab planes of three RGB planes. */
+    /** Lab planes of three RGB planes. A pixel like the one before it (flat areas) keeps that one's values. */
     fun lab(rgb: Array<DoubleArray>): Array<DoubleArray> {
-        val n = rgb[0].size
-        val out = Array(3) { DoubleArray(n) }
+        val (red, green, blue) = rgb
+        val lightness = DoubleArray(red.size)
+        val a = DoubleArray(red.size)
+        val b = DoubleArray(red.size)
         val tmp = DoubleArray(3)
-        for (i in 0 until n) {
-            lab(rgb[0][i], rgb[1][i], rgb[2][i], tmp)
-            out[0][i] = tmp[0]
-            out[1][i] = tmp[1]
-            out[2][i] = tmp[2]
+        for (i in red.indices) {
+            if (i == 0 || red[i] != red[i - 1] || green[i] != green[i - 1] || blue[i] != blue[i - 1]) {
+                lab(red[i], green[i], blue[i], tmp)
+            }
+            lightness[i] = tmp[0]
+            a[i] = tmp[1]
+            b[i] = tmp[2]
         }
-        return out
+        return arrayOf(lightness, a, b)
     }
 
     /** sRGB to linear, from a table with linear interpolation (`pow` per pixel is slow on phones). */
@@ -73,37 +77,51 @@ internal object Primitives {
         return k
     }
 
-    /** Separable Gaussian blur, edges clamped. */
+    /** Separable Gaussian blur, edges clamped. [scratch] is overwritten; several blurs can share it. */
     fun blur(
         plane: DoubleArray,
         size: Int,
         sigma: Double,
+        scratch: DoubleArray = DoubleArray(plane.size),
     ): DoubleArray {
         if (sigma <= 0) return plane.copyOf()
         val k = kernel(sigma)
         val r = k.size / 2
         val line = DoubleArray(size + 2 * r)
-        val tmp = DoubleArray(plane.size)
+        // a whole row at a time, for the columns too: along the memory
+        scratch.fill(0.0)
         for (y in 0 until size) {
-            for (i in line.indices) line[i] = plane[y * size + (i - r).coerceIn(0, size - 1)]
-            convolve(line, k, tmp, y * size, 1, size)
+            val row = y * size
+            line.fill(plane[row], 0, r)
+            plane.copyInto(line, r, row, row + size)
+            line.fill(plane[row + size - 1], r + size)
+            for (j in k.indices) {
+                val weight = k[j]
+                for (x in 0 until size) scratch[row + x] += weight * line[x + j]
+            }
         }
         val out = DoubleArray(plane.size)
-        for (x in 0 until size) {
-            for (i in line.indices) line[i] = tmp[(i - r).coerceIn(0, size - 1) * size + x]
-            convolve(line, k, out, x, size, size)
+        for (y in 0 until size) {
+            val row = y * size
+            for (j in k.indices) {
+                val weight = k[j]
+                val from = (y + j - r).coerceIn(0, size - 1) * size
+                for (x in 0 until size) out[row + x] += weight * scratch[from + x]
+            }
         }
         return out
     }
 
     /**
      * Gaussian approximated by three box blurs (running sums, so the cost doesn't grow with [sigma]); edges clamped.
-     * Used for the wide glow, where the exact kernel would be slow and the difference is invisible.
+     * Used for the wide glow, where the exact kernel would be slow and the difference is invisible. [scratch] is
+     * overwritten; several blurs can share it.
      */
     fun fastBlur(
         plane: DoubleArray,
         size: Int,
         sigma: Double,
+        scratch: DoubleArray = DoubleArray(plane.size),
     ): DoubleArray {
         if (sigma <= 0) return plane.copyOf()
         // box widths for three passes (Kovesi): the variances add up to sigma^2
@@ -114,80 +132,94 @@ internal object Primitives {
         val m =
             ((12 * sigma * sigma - BOXES * lower * lower - 4 * BOXES * lower - 3 * BOXES) / (-4 * lower - 4))
                 .roundToInt()
+        val out = DoubleArray(plane.size)
         var current = plane
         for (pass in 0 until BOXES) {
             val radius = ((if (pass < m) lower else upper) - 1) / 2
-            current = box(box(current, size, radius, horizontal = true), size, radius, horizontal = false)
+            if (radius <= 0) continue
+            boxRows(current, scratch, size, radius)
+            boxColumns(scratch, out, size, radius)
+            current = out
         }
         return current
     }
 
     private const val BOXES = 3
 
-    private fun box(
+    /** Box blur of [radius] along the rows of [plane], into [out]. */
+    private fun boxRows(
         plane: DoubleArray,
+        out: DoubleArray,
         size: Int,
         radius: Int,
-        horizontal: Boolean,
-    ): DoubleArray {
-        if (radius <= 0) return plane
-        val out = DoubleArray(plane.size)
-        val step = if (horizontal) 1 else size
-        val lineStep = if (horizontal) size else 1
+    ) {
         val scale = 1.0 / (2 * radius + 1)
-        for (line in 0 until size) {
-            val base = line * lineStep
-
-            fun at(i: Int) = plane[base + i.coerceIn(0, size - 1) * step]
+        for (row in plane.indices step size) {
+            val last = row + size - 1
             var sum = 0.0
-            for (i in -radius..radius) sum += at(i)
-            for (i in 0 until size) {
-                out[base + i * step] = sum * scale
-                sum += at(i + radius + 1) - at(i - radius)
+            for (i in row - radius..row + radius) sum += plane[min(max(i, row), last)]
+            // the middle, where neither end is clamped, on its own
+            val left = min(row + radius, last)
+            val right = max(left, last - radius)
+            for (i in row until left) {
+                out[i] = sum * scale
+                sum += plane[min(i + radius + 1, last)] - plane[row]
+            }
+            for (i in left until right) {
+                out[i] = sum * scale
+                sum += plane[i + radius + 1] - plane[i - radius]
+            }
+            for (i in right..last) {
+                out[i] = sum * scale
+                sum += plane[last] - plane[max(i - radius, row)]
             }
         }
-        return out
     }
 
-    /** `out[start + i * step] = sum(k[j] * line[i + j])` for `i < count`. */
-    private fun convolve(
-        line: DoubleArray,
-        k: DoubleArray,
+    /** Box blur of [radius] along the columns of [plane], into [out]: a running sum per column, row after row. */
+    private fun boxColumns(
+        plane: DoubleArray,
         out: DoubleArray,
-        start: Int,
-        step: Int,
-        count: Int,
+        size: Int,
+        radius: Int,
     ) {
-        for (i in 0 until count) {
-            var acc = 0.0
-            for (j in k.indices) acc += k[j] * line[i + j]
-            out[start + i * step] = acc
+        val scale = 1.0 / (2 * radius + 1)
+        val sums = DoubleArray(size)
+        for (i in -radius..radius) {
+            val row = i.coerceIn(0, size - 1) * size
+            for (x in 0 until size) sums[x] += plane[row + x]
+        }
+        for (y in 0 until size) {
+            val row = y * size
+            val entering = min(y + radius + 1, size - 1) * size
+            val leaving = max(y - radius, 0) * size
+            for (x in 0 until size) {
+                val sum = sums[x]
+                out[row + x] = sum * scale
+                sums[x] = sum + (plane[entering + x] - plane[leaving + x])
+            }
         }
     }
 
-    /** Sobel gradient magnitude, edges clamped. */
+    /** Sobel gradient magnitude of [plane] at pixel [i], edges clamped. */
     fun sobel(
         plane: DoubleArray,
         size: Int,
-    ): DoubleArray {
-        val w = size + 2
-        val p =
-            DoubleArray(w * w) { i ->
-                plane[
-                    (i / w - 1).coerceIn(0, size - 1) * size +
-                        (i % w - 1).coerceIn(0, size - 1),
-                ]
-            }
-        val out = DoubleArray(plane.size)
-        for (y in 0 until size) {
-            for (x in 0 until size) {
-                val c = (y + 1) * w + x + 1
-                val gx = p[c - w + 1] + 2 * p[c + 1] + p[c + w + 1] - (p[c - w - 1] + 2 * p[c - 1] + p[c + w - 1])
-                val gy = p[c + w - 1] + 2 * p[c + w] + p[c + w + 1] - (p[c - w - 1] + 2 * p[c - w] + p[c - w + 1])
-                out[y * size + x] = sqrt(gx * gx + gy * gy)
-            }
-        }
-        return out
+        i: Int,
+    ): Double {
+        val x = i % size
+        val row = i - x
+        val above = if (row > 0) row - size else row
+        val below = if (row < plane.size - size) row + size else row
+        val left = if (x > 0) x - 1 else x
+        val right = if (x < size - 1) x + 1 else x
+        val gx =
+            plane[above + right] + 2 * plane[row + right] + plane[below + right] -
+                (plane[above + left] + 2 * plane[row + left] + plane[below + left])
+        val gy =
+            plane[below + left] + 2 * plane[below + x] + plane[below + right] -
+                (plane[above + left] + 2 * plane[above + x] + plane[above + right])
+        return sqrt(gx * gx + gy * gy)
     }
 
     /** 4-connected components of equal values; 0 stays 0 (background), components are numbered from 1. */
@@ -233,27 +265,29 @@ internal object Primitives {
         mask: BooleanArray,
         size: Int,
     ): DoubleArray {
-        val d = IntArray(mask.size) { if (mask[it]) FAR else 0 }
-
-        fun at(
-            x: Int,
-            y: Int,
-        ): Int = if (x < 0 || y < 0 || x >= size || y >= size) 0 else d[y * size + x]
+        // a border of zeros around the image, so no pixel has to check for the edge
+        val w = size + 2
+        val d = IntArray(w * w)
         for (y in 0 until size) {
-            for (x in 0 until size) {
-                val i = y * size + x
+            for (x in 0 until size) if (mask[y * size + x]) d[(y + 1) * w + x + 1] = FAR
+        }
+        for (y in 1..size) {
+            for (i in y * w + 1..y * w + size) {
                 if (d[i] == 0) continue
-                d[i] = minOf(d[i], at(x, y - 1) + 3, at(x - 1, y) + 3, min(at(x - 1, y - 1), at(x + 1, y - 1)) + 4)
+                d[i] = min(d[i], min(min(d[i - w], d[i - 1]) + 3, min(d[i - w - 1], d[i - w + 1]) + 4))
             }
         }
-        for (y in size - 1 downTo 0) {
-            for (x in size - 1 downTo 0) {
-                val i = y * size + x
+        for (y in size downTo 1) {
+            for (i in y * w + size downTo y * w + 1) {
                 if (d[i] == 0) continue
-                d[i] = minOf(d[i], at(x, y + 1) + 3, at(x + 1, y) + 3, min(at(x + 1, y + 1), at(x - 1, y + 1)) + 4)
+                d[i] = min(d[i], min(min(d[i + w], d[i + 1]) + 3, min(d[i + w + 1], d[i + w - 1]) + 4))
             }
         }
-        return DoubleArray(d.size) { d[it] / 3.0 }
+        val out = DoubleArray(mask.size)
+        for (y in 0 until size) {
+            for (x in 0 until size) out[y * size + x] = d[(y + 1) * w + x + 1] / 3.0
+        }
+        return out
     }
 
     private const val FAR = 1_000_000_000
@@ -265,7 +299,8 @@ internal object Primitives {
 
     /**
      * Deterministic weighted k-means with k-means++ initialisation and a fixed seed. [points] holds one array per
-     * dimension. Centres are fitted on at most [sample] evenly spaced points, then every point is assigned.
+     * dimension, at most three. Centres are fitted on at most [sample] evenly spaced points, then every point is
+     * assigned. Stops before [iterations] once no point changes its cluster.
      */
     fun kmeans(
         points: Array<DoubleArray>,
@@ -278,31 +313,23 @@ internal object Primitives {
         val all = points[0].size
         val stride = max(1, all / sample)
         val n = (all + stride - 1) / stride
-        val dims = points.size
-        val fit = Array(dims) { d -> DoubleArray(n) { points[d][it * stride] } }
+        val planes = Array(3) { d -> points.getOrNull(d) ?: DoubleArray(all) }
+        val fit = Array(3) { d -> DoubleArray(n) { planes[d][it * stride] } }
+        val (x, y, z) = fit
         val w = DoubleArray(n) { weights?.get(it * stride) ?: 1.0 }
-
-        fun distance(
-            data: Array<DoubleArray>,
-            i: Int,
-            c: DoubleArray,
-        ): Double {
-            var d = 0.0
-            for (j in 0 until dims) {
-                val v = data[j][i] - c[j]
-                d += v * v
-            }
-            return d
-        }
         val random = Random(seed)
-        val centres = mutableListOf(DoubleArray(dims) { fit[it][w.indices.maxBy { i -> w[i] }] })
-        val nearest = DoubleArray(n) { distance(fit, it, centres[0]) }
-        while (centres.size < min(k, n)) {
+        val centres = Centres(min(k, n))
+        var chosen = 0
+        for (i in 1 until n) if (w[i] > w[chosen]) chosen = i
+        val nearest = DoubleArray(n) { Double.MAX_VALUE }
+        while (true) {
+            centres.add(x[chosen], y[chosen], z[chosen])
+            for (i in 0 until n) nearest[i] = min(nearest[i], centres.distance(centres.count - 1, x[i], y[i], z[i]))
+            if (centres.count >= min(k, n)) break
             var total = 0.0
             for (i in 0 until n) total += nearest[i] * w[i]
             if (total == 0.0) break
             var target = random.nextDouble() * total
-            var chosen = -1
             for (i in 0 until n) {
                 val p = nearest[i] * w[i]
                 if (p <= 0) continue
@@ -310,38 +337,128 @@ internal object Primitives {
                 target -= p
                 if (target < 0) break
             }
-            val centre = DoubleArray(dims) { fit[it][chosen] }
-            centres += centre
-            for (i in 0 until n) nearest[i] = min(nearest[i], distance(fit, i, centre))
+        }
+        val assignment = IntArray(n)
+        val sums = Array(3) { DoubleArray(centres.count) }
+        val totals = DoubleArray(centres.count)
+        for (iteration in 0 until iterations) {
+            // the same clusters give the same centres again
+            if (!centres.assign(fit, assignment) && iteration > 0) break
+            totals.fill(0.0)
+            for (i in 0 until n) totals[assignment[i]] += w[i]
+            for (d in 0 until 3) {
+                val sum = sums[d]
+                val values = fit[d]
+                sum.fill(0.0)
+                for (i in 0 until n) sum[assignment[i]] += values[i] * w[i]
+            }
+            for (c in 0 until centres.count) {
+                val total = totals[c]
+                if (total > 0) centres.set(c, sums[0][c] / total, sums[1][c] / total, sums[2][c] / total)
+            }
+        }
+        val result = IntArray(all)
+        centres.assign(planes, result)
+        return Clusters(Array(centres.count) { centres.get(it, points.size) }, result)
+    }
+
+    /** The cluster centres of [kmeans], one array per dimension. */
+    private class Centres(
+        capacity: Int,
+    ) {
+        private val xs = DoubleArray(capacity)
+        private val ys = DoubleArray(capacity)
+        private val zs = DoubleArray(capacity)
+        var count = 0
+            private set
+
+        fun add(
+            x: Double,
+            y: Double,
+            z: Double,
+        ) = set(count++, x, y, z)
+
+        fun set(
+            c: Int,
+            x: Double,
+            y: Double,
+            z: Double,
+        ) {
+            xs[c] = x
+            ys[c] = y
+            zs[c] = z
         }
 
-        fun assign(data: Array<DoubleArray>): IntArray =
-            IntArray(data[0].size) { i ->
-                var best = 0
-                var bestDistance = Double.MAX_VALUE
-                for (c in centres.indices) {
-                    val d = distance(data, i, centres[c])
-                    if (d < bestDistance) {
-                        bestDistance = d
-                        best = c
-                    }
-                }
-                best
-            }
-        repeat(iterations) {
-            val assignment = assign(fit)
-            val sums = Array(centres.size) { DoubleArray(dims) }
-            val totals = DoubleArray(centres.size)
-            for (i in 0 until n) {
-                val c = assignment[i]
-                totals[c] += w[i]
-                for (j in 0 until dims) sums[c][j] += fit[j][i] * w[i]
-            }
-            for (c in centres.indices) {
-                if (totals[c] > 0) centres[c] = DoubleArray(dims) { sums[c][it] / totals[c] }
-            }
+        fun get(
+            c: Int,
+            dimensions: Int,
+        ): DoubleArray = doubleArrayOf(xs[c], ys[c], zs[c]).copyOf(dimensions)
+
+        /** Squared distance of a point to centre [c]. */
+        fun distance(
+            c: Int,
+            x: Double,
+            y: Double,
+            z: Double,
+        ): Double {
+            val dx = x - xs[c]
+            val dy = y - ys[c]
+            val dz = z - zs[c]
+            return dx * dx + dy * dy + dz * dz
         }
-        return Clusters(centres.toTypedArray(), assign(points))
+
+        /**
+         * Writes the nearest centre of every point into [out], the first of equally near ones; true if one changed.
+         * It starts from the centre [out] has, so most others are ruled out by their first coordinate.
+         */
+        fun assign(
+            points: Array<DoubleArray>,
+            out: IntArray,
+        ): Boolean {
+            val (px, py, pz) = points
+            var changed = false
+            for (i in out.indices) {
+                val x = px[i]
+                val y = py[i]
+                val z = pz[i]
+                val best =
+                    if (i > 0 && x == px[i - 1] && y == py[i - 1] && z == pz[i - 1]) {
+                        out[i - 1]
+                    } else {
+                        nearest(x, y, z, out[i])
+                    }
+                if (best != out[i]) {
+                    out[i] = best
+                    changed = true
+                }
+            }
+            return changed
+        }
+
+        private fun nearest(
+            x: Double,
+            y: Double,
+            z: Double,
+            start: Int,
+        ): Int {
+            var best = start
+            var bestDistance = distance(start, x, y, z)
+            for (c in 0 until count) {
+                val dx = x - xs[c]
+                var d = dx * dx
+                if (d > bestDistance) continue
+                val dy = y - ys[c]
+                d += dy * dy
+                if (d > bestDistance) continue
+                val dz = z - zs[c]
+                d += dz * dz
+                if (d < bestDistance || (d == bestDistance && c < best)) {
+                    best = c
+                    bestDistance = d
+                }
+            }
+            return best
+        }
     }
 
     /** Indices of the `true` entries. */
@@ -352,10 +469,30 @@ internal object Primitives {
         return out
     }
 
-    /** Median of [values] (mean of the two middle ones for an even count). */
+    /** Median of [values] (mean of the two middle ones for an even count), which end up in another order. */
     fun median(values: DoubleArray): Double {
-        val sorted = values.sortedArray()
-        val mid = sorted.size / 2
-        return if (sorted.size % 2 == 1) sorted[mid] else (sorted[mid - 1] + sorted[mid]) / 2
+        // quickselect: narrows down to the part with the middle instead of sorting it all
+        val mid = values.size / 2
+        var from = 0
+        var to = values.size - 1
+        while (from < to) {
+            val pivot = values[mid]
+            var i = from
+            var j = to
+            while (i <= j) {
+                while (values[i] < pivot) i++
+                while (values[j] > pivot) j--
+                if (i > j) break
+                val swapped = values[i]
+                values[i++] = values[j]
+                values[j--] = swapped
+            }
+            if (j < mid) from = i
+            if (i > mid) to = j
+        }
+        if (values.size % 2 == 1) return values[mid]
+        var below = values[0]
+        for (i in 1 until mid) below = max(below, values[i])
+        return (below + values[mid]) / 2
     }
 }

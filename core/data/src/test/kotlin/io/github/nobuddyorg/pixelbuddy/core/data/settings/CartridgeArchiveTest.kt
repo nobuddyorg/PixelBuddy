@@ -52,10 +52,14 @@ class CartridgeArchiveTest {
 
     private fun backgrounds() = BackgroundStore(folder.newFolder())
 
-    private fun png(color: Int): ByteArray =
-        ByteArrayOutputStream()
-            .also { createBitmap(80, 80).apply { eraseColor(color) }.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            .toByteArray()
+    private fun png(
+        color: Int,
+        width: Int = 80,
+        height: Int = 80,
+    ): ByteArray {
+        val bitmap = createBitmap(width, height).apply { eraseColor(color) }
+        return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    }
 
     private fun CustomIconStore.add(color: Int) =
         (import(ByteArrayInputStream(png(color))) as CustomIconStore.ImportResult.Imported).name
@@ -397,10 +401,46 @@ class CartridgeArchiveTest {
         }
 
     @Test
+    fun `pictures far larger than stored ones aren't decoded, as if they were missing`() =
+        runTest {
+            val icon = "a".repeat(64)
+            val background = "b".repeat(64)
+            val cartridge = gaming(icon = icon, background = background)
+            val file = entries(write(Settings(cartridges = CartridgeSettings(list = listOf(cartridge)))))
+
+            suspend fun imported(
+                iconSide: Int,
+                backgroundSide: Int,
+            ): CartridgeRest? {
+                val pictures =
+                    mapOf(
+                        "icon-images/$icon.png" to png(Color.RED, width = iconSide, height = 8),
+                        "background-images/$background.jpg" to png(Color.BLUE, width = 8, height = backgroundSide),
+                    )
+                val read = archive(zip(*(file + pictures).toList().toTypedArray()))
+                val shared = CartridgeArchive.withPictures(read, icons(), backgrounds())
+                return shared.single().content.rest
+            }
+
+            val most = imported(CartridgeArchive.MAX_ICON_SIDE, CartridgeArchive.MAX_BACKGROUND_SIDE)
+            assertEquals(1, most?.iconImages?.size)
+            assertNotNull(most?.background?.image)
+            val more = imported(CartridgeArchive.MAX_ICON_SIDE + 1, CartridgeArchive.MAX_BACKGROUND_SIDE + 1)
+            assertEquals(emptySet(), more?.iconImages?.toSet())
+            assertNull(more?.background?.image)
+        }
+
+    @Test
     fun `files that aren't cartridges are refused`() =
         runTest {
             assertEquals(CartridgeArchive.Problem.NotAnArchive, refusal("not a zip".encodeToByteArray()))
             assertEquals(CartridgeArchive.Problem.NotAnArchive, refusal(ByteArray(0)))
+            // An entry name that isn't UTF-8, as old Windows tools write them.
+            val legacy =
+                ByteArrayOutputStream().also { out ->
+                    ZipOutputStream(out, Charsets.ISO_8859_1).use { it.putNextEntry(ZipEntry("Grüße.txt")) }
+                }
+            assertEquals(CartridgeArchive.Problem.NotAnArchive, refusal(legacy.toByteArray()))
             assertEquals(CartridgeArchive.Problem.NotCartridges, refusal(zip("photo.png" to png(Color.RED))))
             assertEquals(
                 CartridgeArchive.Problem.SettingsFile,

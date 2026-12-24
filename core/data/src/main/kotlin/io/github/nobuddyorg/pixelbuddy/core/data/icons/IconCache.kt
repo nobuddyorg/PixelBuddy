@@ -4,12 +4,13 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
 
 /**
  * Two-level cache for rendered icons: memory (bounded by bytes) and PNG files in the cache directory, which Android
- * may clear at any time. Files live in one folder per app and are named after the app's [base] (update time,
- * icon fingerprint, density) and the style, so a changed base replaces all old files of that app.
+ * may clear at any time. Files live in one folder per app and are named after the app's base (the renderer's version,
+ * the app's update time, icon fingerprint, density) and the style, so a changed base replaces all old files of that app.
  */
 class IconCache(
     private val directory: File,
@@ -43,20 +44,44 @@ class IconCache(
         style: String,
         bitmap: Bitmap,
     ) {
-        memory.put(memoryKey(app, base, style), bitmap)
-        val file = file(app, base, style)
+        // An older base's icon (app updated, icon theme changed) must not be found by [getAny] any more. Only in this
+        // style: another icon pack's icon has its own style and base, and stays (#267).
+        val key = memoryKey(app, base, style)
+        memory
+            .snapshot()
+            .keys
+            .filter { it != key && it.startsWith("$app|") && it.endsWith("|$style") }
+            .forEach(memory::remove)
+        memory.put(key, bitmap)
+        try {
+            write(file(app, base, style), hash(base) + "_", bitmap)
+        } catch (_: IOException) {
+            // Storage full, or Android cleared the cache meanwhile: the icon stays in memory and is drawn again later.
+        }
+    }
+
+    /** Writes [bitmap] to [file] and deletes the files next to it whose names don't start with [current]. */
+    private fun write(
+        file: File,
+        current: String,
+        bitmap: Bitmap,
+    ) {
         val folder = file.parentFile ?: return
         folder.mkdirs()
-        // Files of an older base (app updated, icon theme changed) are no longer needed.
-        val current = hash(base) + "_"
         folder
             .listFiles()
             .orEmpty()
             .filterNot { it.name.startsWith(current) }
             .forEach { it.delete() }
-        val temp = File(file.path + ".tmp")
-        temp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        temp.renameTo(file)
+        // A name of its own: home and the background may draw the same icon at once.
+        val temp = File.createTempFile(file.name, ".tmp", folder)
+        var written = false
+        try {
+            // On a full disk, compress answers false instead of throwing.
+            written = temp.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        } finally {
+            if (!written || !temp.renameTo(file)) temp.delete()
+        }
     }
 
     /** The icon of [app] in [style] in memory only, for a first frame that can't wait (#260). */
@@ -67,8 +92,9 @@ class IconCache(
     ): Bitmap? = memory.get(memoryKey(app, base, style))
 
     /**
-     * The icon of [app] in [style] for whatever base is cached (#260): [put] keeps one base per app, so there is at
-     * most one. For showing at once while the app's icon is checked again; null if there is none.
+     * The icon of [app] in [style] for whatever base is cached (#260): [put] keeps one base per app on disk, and per
+     * app and style in memory, so there is at most one. For showing at once while the app's icon is checked again;
+     * null if there is none.
      */
     fun getAny(
         app: String,

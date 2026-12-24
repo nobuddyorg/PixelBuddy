@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,11 +55,15 @@ internal fun IconPackPicker(
     modifier: Modifier = Modifier,
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    val names by produceState<List<String>?>(null, source, pack, component) {
-        value =
-            withContext(ioDispatcher) {
-                source.version(pack)?.let { version -> source.drawables(pack, version, component) }.orEmpty()
-            }
+    // Per pack, as produceState keeps its last value: until another pack's icons are read, the one before would show
+    // its own, and a tap would look for them in the new pack.
+    val names by key(pack) {
+        produceState<List<String>?>(null, source, pack, component) {
+            value =
+                withContext(ioDispatcher) {
+                    source.version(pack)?.let { version -> source.drawables(pack, version, component) }.orEmpty()
+                }
+        }
     }
     SettingsFrame(modifier) {
         LazyVerticalGrid(
@@ -91,7 +96,8 @@ internal fun IconPackPicker(
                     BasicText(stringResource(hint), style = MutedStyle, modifier = Modifier.padding(bottom = 8.dp))
                 }
             }
-            items(names.orEmpty(), key = { it }) { name ->
+            // With the pack: an icon of the same name in another one is another picture.
+            items(names.orEmpty(), key = { "$pack/$it" }) { name ->
                 PackIcon(source, pack, name, ioDispatcher, onClick = { onPick(pack, name) })
             }
         }

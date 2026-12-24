@@ -34,9 +34,16 @@ internal object SkyWallpaper {
     /**
      * Renders the sky in [style] at the exact screen size (portrait), at the background's strength like home (#346),
      * and sets it for [target]. Blocking: call it off the main thread. [context] should be an activity, which knows the
-     * screen it is on.
+     * screen it is on. It may replace the wallpaper [syncIfChanged] set, so that one is forgotten.
      */
+    @Synchronized
     fun set(
+        context: Context,
+        style: PixelBuddyStyle,
+        target: WallpaperTarget,
+    ): WallpaperStatus = put(context, style, target).also { if (it == WallpaperStatus.Done) forget(context) }
+
+    private fun put(
         context: Context,
         style: PixelBuddyStyle,
         target: WallpaperTarget,
@@ -96,9 +103,9 @@ internal object SkyWallpaper {
 
     /**
      * Sets the sky for [target] unless exactly this wallpaper was set last, which a small file in the app's
-     * no-backup storage remembers, so restarts and recompositions don't set it again. True if it was set now. One at a
-     * time: home and the alarm that keeps the lock screen in sync can meet at midnight, and the second then finds
-     * this wallpaper set.
+     * no-backup storage remembers until [forget], so restarts and recompositions don't set it again. True if it was set
+     * now. One at a time: home and the alarm that keeps the lock screen in sync can meet at midnight, and the second
+     * then finds this wallpaper set.
      */
     @Synchronized
     fun syncIfChanged(
@@ -107,7 +114,7 @@ internal object SkyWallpaper {
         target: WallpaperTarget,
     ): Boolean {
         val key = key(context, style, target)
-        val last = File(context.noBackupFilesDir, LAST_SYNCED)
+        val last = marker(context)
         // A marker that can't be read counts as not synced, one that can't be written is tried again next time: full
         // storage must not end home (#227).
         val synced =
@@ -117,7 +124,7 @@ internal object SkyWallpaper {
                 false
             }
         if (synced) return false
-        val status = set(context, style, target)
+        val status = put(context, style, target)
         if (status == WallpaperStatus.Done) {
             try {
                 last.writeText(key)
@@ -127,6 +134,14 @@ internal object SkyWallpaper {
         }
         return status == WallpaperStatus.Done
     }
+
+    /** Forgets the wallpaper [syncIfChanged] set last, once it may be another one, so the same sky is set again. */
+    @Synchronized
+    fun forget(context: Context) {
+        marker(context).delete()
+    }
+
+    private fun marker(context: Context) = File(context.noBackupFilesDir, LAST_SYNCED)
 
     /**
      * What the wallpaper for [style] on [target] depends on, as [syncIfChanged] remembers it. Only a world (#303) and a

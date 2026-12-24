@@ -158,6 +158,7 @@ class PetTest {
     private var covered by mutableStateOf(false)
     private var shakes by mutableIntStateOf(0)
     private var dizziness by mutableIntStateOf(1)
+    private var homePresses by mutableIntStateOf(0)
 
     private fun show(
         mood: PetMood = PetMood.Happy,
@@ -180,6 +181,7 @@ class PetTest {
                         frameTimes += compose.mainClock.currentTime
                     },
                     onPause = { pauses += compose.mainClock.currentTime },
+                    resetKey = homePresses,
                 )
             }
         }
@@ -1034,6 +1036,20 @@ class PetTest {
         assertTrue(frames.none { it == PetFrame.Walk || it == PetFrame.LookAbove }, "$frames")
         assertEquals(0, spot.intValue)
         assertTrue(bubbleShows())
+    }
+
+    @Test
+    fun `Home closes its menu, like any other on home`() {
+        compose.mainClock.autoAdvance = false
+        show()
+        pet.performTouchInput { longClick() }
+        compose.mainClock.advanceTimeBy(500)
+        assertTrue(menuShows())
+
+        homePresses++
+        compose.mainClock.advanceTimeBy(100)
+
+        assertFalse(menuShows())
     }
 
     @Test

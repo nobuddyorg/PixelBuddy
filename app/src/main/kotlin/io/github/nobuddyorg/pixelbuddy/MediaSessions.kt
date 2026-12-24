@@ -123,7 +123,8 @@ class MediaSessions internal constructor(
                 update()
             }
             val sessionsChanged = MediaSessionManager.OnActiveSessionsChangedListener(::watch)
-            refresh = ::update
+            val ownRefresh: () -> Unit = { update() }
+            refresh = ownRefresh
             try {
                 watch(manager.getActiveSessions(listener))
                 manager.addOnActiveSessionsChangedListener(sessionsChanged, listener, main)
@@ -137,8 +138,12 @@ class MediaSessions internal constructor(
                 manager.removeOnActiveSessionsChangedListener(sessionsChanged)
                 watched.forEach { (controller, callback) -> controller.unregisterCallback(callback) }
                 main.removeCallbacksAndMessages(pauseTimer)
-                shown = null
-                refresh = {}
+                // Unless a second home already took over: Android starts it before it stops this one, as in
+                // HomeWidgets.startListening.
+                if (refresh === ownRefresh) {
+                    shown = null
+                    refresh = {}
+                }
             }
         }.conflate().distinctUntilChanged()
 

@@ -11,8 +11,11 @@ public data class OutlineParams(
     val clusters: Int = 10,
     /** Regions smaller than this share of the foreground are folded into a neighbour. */
     val minRegion: Double = 0.004,
-    /** Mean Lab gradient along a border below which two regions are merged. */
-    val weakBorder: Double = 22.0,
+    /**
+     * Lab gradient from which a border between two regions is strong; without enough of it they are merged. An icon
+     * with little contrast needs less (half of its own strongest edges).
+     */
+    val weakBorder: Double = 16.0,
     /** Regions thinner than this (of the size) are folded into a neighbour. */
     val thin: Double = 0.016,
     /** Internal contours shorter than this (of the size) are dropped; outer ones below half of it. */

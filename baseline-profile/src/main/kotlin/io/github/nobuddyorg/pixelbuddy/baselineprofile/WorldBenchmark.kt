@@ -25,7 +25,7 @@ import org.junit.runner.RunWith
  * sky alone, so the two compare. The world's pictures are built off the main thread, so these should be close to
  * [StartupBenchmark]'s and [MovingSkyBenchmark]'s. As there, the world and the moving sky are
  * chosen in the settings like a person would, once per test, with Android's animations on, and put back afterwards.
- * CI reports both tests; their budgets come after the first runs.
+ * CI reports both tests; `.github/frame-budget.json` has their budgets.
  */
 @RunWith(AndroidJUnit4::class)
 class WorldBenchmark {

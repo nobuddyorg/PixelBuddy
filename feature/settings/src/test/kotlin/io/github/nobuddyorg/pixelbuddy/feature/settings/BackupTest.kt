@@ -171,8 +171,8 @@ class BackupTest {
         assertEquals(1, iconChanges)
     }
 
-    @Test
-    fun `an import with icon pictures that takes longer than a frame still replaces the settings (#223)`() {
+    /** [oldPhone] with a picture of its own as the icon of [maps], exported. */
+    private fun exportWithPicture(): File {
         val pictures = CustomIconStore(folder.newFolder())
         val png =
             ByteArrayOutputStream().also {
@@ -182,6 +182,12 @@ class BackupTest {
         val file = File(folder.root, "with-pictures.zip")
         val withPicture = oldPhone.withIconOverride(maps, IconChoice(image = picture))
         file.outputStream().use { SettingsArchive.write(withPicture, pictures, it) }
+        return file
+    }
+
+    @Test
+    fun `an import with icon pictures that takes longer than a frame still replaces the settings (#223)`() {
+        val file = exportWithPicture()
         val slowIo = StandardTestDispatcher()
         io = slowIo
         phone = 1
@@ -199,6 +205,30 @@ class BackupTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("Settings imported").assertIsDisplayed()
+        assertEquals(oldPhone.favorites, phones[1].value.favorites)
+        assertTrue(phones[1].value.iconOverrideFor(maps)?.image != null)
+        assertEquals(1, iconChanges)
+    }
+
+    @Test
+    fun `an import goes on when the screen is gone before its pictures are stored`() {
+        val file = exportWithPicture()
+        val slowIo = StandardTestDispatcher()
+        io = slowIo
+        phone = 1
+        show()
+        compose.onNodeWithText("► Import settings").performClick()
+        answerPicker(file)
+        slowIo.scheduler.advanceUntilIdle()
+        compose.onNodeWithText("► Replace").performClick()
+        compose.waitForIdle()
+
+        // Like a rotation or Back: what was shown, and its scope, are gone.
+        phone = 0
+        compose.waitForIdle()
+        slowIo.scheduler.advanceUntilIdle()
+        compose.waitForIdle()
+
         assertEquals(oldPhone.favorites, phones[1].value.favorites)
         assertTrue(phones[1].value.iconOverrideFor(maps)?.image != null)
         assertEquals(1, iconChanges)

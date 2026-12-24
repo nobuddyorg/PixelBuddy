@@ -31,6 +31,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -46,12 +47,17 @@ class SettingsArchiveTest {
 
     private fun pictureStore(): Pair<CustomIconStore, String> {
         val store = CustomIconStore(folder.newFolder())
-        val png =
-            ByteArrayOutputStream().also {
-                createBitmap(80, 80).apply { eraseColor(Color.MAGENTA) }.compress(Bitmap.CompressFormat.PNG, 100, it)
-            }
-        val name = (store.import(ByteArrayInputStream(png.toByteArray())) as CustomIconStore.ImportResult.Imported).name
+        val png = ByteArrayInputStream(png(80, 80))
+        val name = (store.import(png) as CustomIconStore.ImportResult.Imported).name
         return store to name
+    }
+
+    private fun png(
+        width: Int,
+        height: Int,
+    ): ByteArray {
+        val bitmap = createBitmap(width, height).apply { eraseColor(Color.MAGENTA) }
+        return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
     }
 
     private fun zip(vararg entries: Pair<String, ByteArray>): ByteArray =
@@ -252,6 +258,12 @@ class SettingsArchiveTest {
             assertEquals(SettingsArchive.Problem.NotAnArchive, refusal(ByteArray(0)))
             val truncated = zip(SettingsArchive.SETTINGS_ENTRY to ByteArray(5000) { 'x'.code.toByte() }).copyOf(60)
             assertEquals(SettingsArchive.Problem.NotAnArchive, refusal(truncated))
+            // An entry name that isn't UTF-8, as old Windows tools write them.
+            val legacy =
+                ByteArrayOutputStream().also { out ->
+                    ZipOutputStream(out, Charsets.ISO_8859_1).use { it.putNextEntry(ZipEntry("Grüße.txt")) }
+                }
+            assertEquals(SettingsArchive.Problem.NotAnArchive, refusal(legacy.toByteArray()))
             assertEquals(SettingsArchive.Problem.NoSettings, refusal(zip("other.txt" to byteArrayOf(1))))
             assertEquals(
                 SettingsArchive.Problem.Unreadable,
@@ -314,6 +326,43 @@ class SettingsArchiveTest {
             assertEquals(picture, restored.iconOverrideFor(maps)!!.image)
             // A picture that doesn't decode falls back to the app's icon.
             assertNull(restored.iconOverrideFor(bahn)!!.image)
+        }
+
+    /** The settings an import of a file with [png] as the maps app's icon gives, with the pictures kept in [store]. */
+    private suspend fun restoredWithIcon(
+        png: ByteArray,
+        store: CustomIconStore,
+    ): Settings {
+        val name = "a".repeat(64)
+        val settings = Settings().withIconOverride(maps, IconChoice(image = name))
+        val file =
+            zip(
+                SettingsArchive.SETTINGS_ENTRY to
+                    SettingsSerializer.json.encodeToString(Settings.serializer(), settings).encodeToByteArray(),
+                "icon-images/$name.png" to png,
+            )
+        val archive = assertIs<SettingsArchive.ReadResult.Read>(read(file)).archive
+        assertEquals(setOf(name), archive.images.keys)
+        return SettingsArchive.restore(archive, Settings(), store)
+    }
+
+    @Test
+    fun `a picture far larger than a stored icon isn't decoded, the app's icon shows`() =
+        runTest {
+            val store = CustomIconStore(folder.newFolder())
+            val side = SettingsArchive.MAX_IMAGE_SIDE
+
+            assertNotNull(restoredWithIcon(png(side, 8), store).iconOverrideFor(maps)!!.image)
+            assertNull(restoredWithIcon(png(side + 1, 8), store).iconOverrideFor(maps)!!.image)
+        }
+
+    @Test
+    fun `an import on full storage goes through without the pictures (#227)`() =
+        runTest {
+            // A file where the directory should be: every write in it fails.
+            val blocked = CustomIconStore(folder.newFile())
+
+            assertNull(restoredWithIcon(png(80, 80), blocked).iconOverrideFor(maps)!!.image)
         }
 
     @Test

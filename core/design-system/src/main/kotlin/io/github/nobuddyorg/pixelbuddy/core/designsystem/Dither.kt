@@ -1,5 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.core.designsystem
 
+import kotlin.math.min
+
 /**
  * Ordered (Bayer) dithering for the retro sky gradient. Pure functions on ARGB ints, so they're fast to test
  * and run off the main thread.
@@ -54,12 +56,16 @@ object Dither {
         val matrix = bayerMatrix(matrixSize)
         val cells = (matrixSize * matrixSize).toFloat()
         val out = IntArray(width * height)
+        // A row repeats every [matrixSize] pixels: only its first few are worked out, the rest copied.
+        val period = min(matrixSize, width)
         for (y in 0 until height) {
             val position = if (height == 1) 0f else y.toFloat() / (height - 1) * (bands - 1)
-            for (x in 0 until width) {
-                val threshold = (matrix[y % matrixSize][x % matrixSize] + 0.5f) / cells - 0.5f
-                out[y * width + x] = palette[bandIndex(position, threshold, bands)]
+            val row = y * width
+            for (x in 0 until period) {
+                val threshold = (matrix[y % matrixSize][x] + 0.5f) / cells - 0.5f
+                out[row + x] = palette[bandIndex(position, threshold, bands)]
             }
+            for (i in row + period until row + width) out[i] = out[i - period]
         }
         return out
     }

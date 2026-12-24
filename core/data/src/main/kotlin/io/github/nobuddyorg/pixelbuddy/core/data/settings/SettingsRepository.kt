@@ -50,11 +50,7 @@ class SettingsRepository(
             .map { s -> s.labels.mapNotNull { entry -> AppLabel.clean(entry.label)?.let { entry.app to it } }.toMap() }
             .distinctUntilChanged()
 
-    val iconStyles: Flow<IconStyles> =
-        settings
-            .map { s ->
-                IconStyles(s.iconStyle.style, s.iconOverrides.associate { it.app to it.look }, s.iconStyle.iconPack)
-            }.distinctUntilChanged()
+    val iconStyles: Flow<IconStyles> = settings.map { it.iconStyles }.distinctUntilChanged()
 
     val weather: Flow<WeatherSettings> = settings.map { it.weather }.distinctUntilChanged()
 

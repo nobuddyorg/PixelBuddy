@@ -18,6 +18,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
@@ -44,6 +45,8 @@ data class SearchHit(
     val detail: String? = null,
     val highlight: List<IntRange> = emptyList(),
     val icon: @Composable () -> Unit = {},
+    /** The app it opens in, for a shortcut: while a focus pauses it, the search stays (#95). */
+    val app: AppKey? = null,
     val open: () -> Unit,
 )
 

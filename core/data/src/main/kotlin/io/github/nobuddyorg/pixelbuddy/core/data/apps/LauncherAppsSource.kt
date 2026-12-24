@@ -58,7 +58,7 @@ interface AppSource {
 
     /**
      * True only if [key]'s app is certainly gone: its profile was removed, or its package is uninstalled and not
-     * waiting to be (re)installed. Unknown states (locked or paused profile) give false.
+     * waiting to be (re)installed. Unknown states (locked or paused profile, another user's) give false.
      */
     fun isRemoved(key: AppKey): Boolean
 
@@ -300,8 +300,8 @@ class LauncherAppsSource(
                         trySend(Unit)
                     }
                 }
-            // Work profile added, removed, paused or resumed; or the phone's language changed, and with it the apps'
-            // names (#238).
+            // Work profile added, removed, paused or resumed, from Android 14 on any other profile too, e.g. a clone;
+            // or the phone's language changed, and with it the apps' names (#238).
             val profileReceiver =
                 object : BroadcastReceiver() {
                     override fun onReceive(
@@ -318,6 +318,10 @@ class LauncherAppsSource(
                     addAction(Intent.ACTION_MANAGED_PROFILE_AVAILABLE)
                     addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE)
                     addAction(Intent.ACTION_LOCALE_CHANGED)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        addAction(Intent.ACTION_PROFILE_ADDED)
+                        addAction(Intent.ACTION_PROFILE_REMOVED)
+                    }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                         addAction(Intent.ACTION_PROFILE_AVAILABLE)
                         addAction(Intent.ACTION_PROFILE_UNAVAILABLE)
@@ -474,9 +478,9 @@ class LauncherAppsSource(
 
     override fun isRemoved(key: AppKey): Boolean {
         val user = userManager.getUserForSerialNumber(key.userSerial) ?: return true
-        if (!userManager.isUserUnlocked(user) || userManager.isQuietModeEnabled(user)) return false
         val installed =
             try {
+                if (!userManager.isUserUnlocked(user) || userManager.isQuietModeEnabled(user)) return false
                 val info =
                     launcherApps.getApplicationInfo(
                         key.packageName,
@@ -487,6 +491,7 @@ class LauncherAppsSource(
             } catch (_: PackageManager.NameNotFoundException) {
                 false
             } catch (_: SecurityException) {
+                // Not one of this user's profiles, or it is being removed right now.
                 return false
             }
         return !installed && !isBeingInstalled(key.packageName, user)

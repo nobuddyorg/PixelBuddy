@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import androidx.core.graphics.createBitmap
 import io.github.nobuddyorg.pixelbuddy.core.data.background.upright
+import io.github.nobuddyorg.pixelbuddy.core.data.store.writeOnceOrSkip
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.PixelImage
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -28,25 +29,31 @@ class CustomIconStore(
             val name: String,
         ) : ImportResult
 
-        /** Bigger than [MAX_BYTES] or [MAX_SIDE] pixels on a side. */
+        /** Bigger than [MAX_BYTES] or the pixels allowed on a side. */
         data object TooLarge : ImportResult
 
-        /** Not an image this phone can decode. */
+        /** Not an image this phone can decode, or it couldn't be kept, above all on full storage. */
         data object Unreadable : ImportResult
 
         /** Nothing visible: every pixel is transparent. */
         data object Empty : ImportResult
     }
 
-    /** Imports the picture in [input]; blocking, call it off the main thread. The caller closes [input]. */
-    fun import(input: InputStream): ImportResult {
+    /**
+     * Imports the picture in [input] unless it has more than [maxSide] pixels on a side; blocking, call it off the main
+     * thread. The caller closes [input].
+     */
+    fun import(
+        input: InputStream,
+        maxSide: Int = MAX_SIDE,
+    ): ImportResult {
         val bytes = input.readAtMost(MAX_BYTES) ?: return ImportResult.TooLarge
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         val width = bounds.outWidth
         val height = bounds.outHeight
         if (width <= 0 || height <= 0) return ImportResult.Unreadable
-        if (width > MAX_SIDE || height > MAX_SIDE) return ImportResult.TooLarge
+        if (width > maxSide || height > maxSide) return ImportResult.TooLarge
         // Decode at no less than twice the target size: enough for a sharp downscale, little memory.
         var sample = 1
         while (max(width, height) / (sample * 2) >= SIZE * 2) sample *= 2
@@ -70,14 +77,7 @@ class CustomIconStore(
         val png = ByteArrayOutputStream().also { icon.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
         icon.recycle()
         val name = sha256(png)
-        val file = file(name)
-        if (!file.isFile) {
-            directory.mkdirs()
-            val temp = File(directory, "$name.tmp")
-            temp.writeBytes(png)
-            temp.renameTo(file)
-        }
-        return ImportResult.Imported(name)
+        return if (file(name).writeOnceOrSkip(png)) ImportResult.Imported(name) else ImportResult.Unreadable
     }
 
     /**
@@ -126,6 +126,7 @@ class CustomIconStore(
 
         const val MAX_BYTES: Int = 20 * 1024 * 1024
 
+        /** The most pixels on a side of a picture the user picks, e.g. a photo. */
         const val MAX_SIDE: Int = 16_384
 
         private val NAME = Regex("[0-9a-f]{64}")

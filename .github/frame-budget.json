@@ -1,12 +1,12 @@
 {
-  "scrollAllApps": 300,
-  "dragRail": 160,
-  "typeSearch": 245,
+  "scrollAllApps": 210,
+  "dragRail": 135,
+  "typeSearch": 215,
   "openAppMenu": 305,
-  "idleMovingSky": 40,
-  "dragRailMovingSky": 175,
+  "idleMovingSky": 35,
+  "dragRailMovingSky": 130,
   "scrollAllAppsManyApps": 195,
   "dragRailManyApps": 195,
-  "typeSearchManyApps": 215,
-  "idleWorld": 100
+  "typeSearchManyApps": 370,
+  "idleWorld": 70
 }

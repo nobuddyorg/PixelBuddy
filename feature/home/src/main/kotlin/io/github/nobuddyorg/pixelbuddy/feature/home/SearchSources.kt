@@ -62,10 +62,15 @@ internal fun moreSearchResults(
         value = source.search(query)
     }
     val pages = rememberSettingsPages(sources)
+    // Their labels are prepared once, not per keystroke, and ranked once per query, not again as the contacts arrive.
+    val shortcutIndex = remember(shortcuts) { AppSearch.index(shortcuts) { it.label } }
+    val pageIndex = remember(pages) { AppSearch.index(pages, { it.keywords }) { it.label } }
     if (query.isBlank()) return emptyList()
 
+    val rankedShortcuts = remember(shortcutIndex, query) { rankShortcuts(shortcutIndex, query) }
+    val rankedContacts = remember(contacts, query) { rankContacts(contacts, query) }
     val hits = mutableListOf<SearchHit>()
-    rankShortcuts(shortcuts, query).forEach { (shortcut, highlight) ->
+    rankedShortcuts.forEach { (shortcut, highlight) ->
         hits +=
             SearchHit(
                 key = "shortcut/" + shortcut.key,
@@ -74,10 +79,11 @@ internal fun moreSearchResults(
                 detail = shortcut.app.label,
                 highlight = highlight,
                 icon = { sources.shortcutIcon(shortcut) },
+                app = shortcut.app.key,
                 open = { sources.openShortcut(shortcut) },
             )
     }
-    rankContacts(contacts, query).forEach { (contact, highlight) ->
+    rankedContacts.forEach { (contact, highlight) ->
         hits +=
             SearchHit(
                 key = "contact/" + contact.id,
@@ -89,19 +95,18 @@ internal fun moreSearchResults(
             )
     }
     if (gestures.searchSettings) {
-        searchWithAliases(pages, query, { it.label }, { it.keywords })
-            .take(MAX_PAGES)
-            .forEach { (page, highlight) ->
-                hits +=
-                    SearchHit(
-                        key = "setting/" + page.id,
-                        kind = HitKind.Setting,
-                        label = page.label,
-                        highlight = highlight,
-                        icon = page.icon,
-                        open = page.open,
-                    )
-            }
+        val rankedPages = remember(pageIndex, query) { searchWithAliases(pageIndex, query).take(MAX_PAGES) }
+        rankedPages.forEach { (page, highlight) ->
+            hits +=
+                SearchHit(
+                    key = "setting/" + page.id,
+                    kind = HitKind.Setting,
+                    label = page.label,
+                    highlight = highlight,
+                    icon = page.icon,
+                    open = page.open,
+                )
+        }
     }
     return hits
 }
@@ -147,16 +152,16 @@ private fun rememberSettingsPages(sources: SearchSources): List<SearchablePage> 
     }
 }
 
-/** Shortcuts matching [query] by their label, best first, at most [MAX_SHORTCUTS]. */
+/** The [shortcuts] matching [query] by their label, best first, at most [MAX_SHORTCUTS]. */
 internal fun rankShortcuts(
-    shortcuts: List<AppShortcut>,
+    shortcuts: AppSearch.Index<AppShortcut>,
     query: String,
 ): List<Pair<AppShortcut, List<IntRange>>> =
-    AppSearch.search(shortcuts, query) { it.label }.take(MAX_SHORTCUTS).map { it.item to it.match.ranges }
+    shortcuts.search(query).take(MAX_SHORTCUTS).map { it.item to it.match.ranges }
 
 /**
- * The contacts the provider found for [query]: those whose name matches the way apps do first (highlighted), then
- * the rest (e.g. a nickname matched) in the provider's order.
+ * The contacts to show of those the provider found for [query], at most [MAX_CONTACTS]: those whose name matches the
+ * way apps do first (highlighted), then the rest (e.g. a nickname matched) in the provider's order.
  */
 internal fun rankContacts(
     contacts: List<Contact>,
@@ -164,10 +169,12 @@ internal fun rankContacts(
 ): List<Pair<Contact, List<IntRange>>> {
     val matched = AppSearch.search(contacts, query) { it.name }
     val keys = matched.mapTo(HashSet()) { it.item.id }
-    return matched.map { it.item to it.match.ranges } + contacts.filter { it.id !in keys }.map { it to emptyList() }
+    val others = contacts.filter { it.id !in keys }
+    return (matched.map { it.item to it.match.ranges } + others.map { it to emptyList() }).take(MAX_CONTACTS)
 }
 
 private const val SETTINGS_PACKAGE = "com.android.settings"
 private const val CONTACT_DELAY_MS = 150L
 private const val MAX_SHORTCUTS = 5
+private const val MAX_CONTACTS = 5
 private const val MAX_PAGES = 4

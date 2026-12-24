@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -309,9 +310,11 @@ private fun FavoriteChoice(
                 .toggleable(value = picked, role = Role.Checkbox, onValueChange = { onToggle() })
                 .semantics { if (picked) stateDescription = state },
     ) {
+        // Shown only: TalkBack says the state, with the place, itself (#157).
         BasicText(
             if (picked) "[${position + 1}]" else "[ ]",
             style = BodyStyle.copy(color = if (picked) accent() else MutedTextColor),
+            modifier = Modifier.clearAndSetSemantics {},
         )
         Spacer(Modifier.width(12.dp))
         BasicText(

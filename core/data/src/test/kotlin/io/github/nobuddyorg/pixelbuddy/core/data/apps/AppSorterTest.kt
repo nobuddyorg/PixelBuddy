@@ -62,6 +62,39 @@ class AppSorterTest {
     }
 
     @Test
+    fun `letters in another form are under their plain letter`() {
+        assertEquals("L", german.sectionOf("ＬＩＮＥ"))
+        // Mathematical bold, outside the BMP.
+        assertEquals("M", german.sectionOf("\uD835\uDC0Caps"))
+        assertEquals(AppSorter.OTHER_SECTION, german.sectionOf("カメラ"))
+    }
+
+    @Test
+    fun `sections run from A to Z also where the language orders its letters differently`() {
+        // Czech sorts Ch after H, Lithuanian Y with I.
+        val czech = AppSorter(Locale.forLanguageTag("cs-CZ"))
+        assertEquals(
+            listOf("Chrome", "Discord", "Hodiny", "1Password"),
+            czech.labels("1Password", "Hodiny", "Chrome", "Discord"),
+        )
+        // Inside a section the language's order stays.
+        assertEquals(listOf("Clash", "Chrome", "Discord"), czech.labels("Chrome", "Discord", "Clash"))
+        assertEquals(
+            listOf("Instagram", "Kalendar", "YouTube"),
+            AppSorter(Locale.forLanguageTag("lt-LT")).labels("YouTube", "Instagram", "Kalendar"),
+        )
+    }
+
+    @Test
+    fun `names are ordered like the apps`() {
+        val names = listOf("Discord", "Chat", "1st", "Hry", "Cesty")
+        val czech = AppSorter(Locale.forLanguageTag("cs-CZ"))
+
+        assertEquals(names.sortedWith(czech.labelOrder), czech.labels(*names.toTypedArray()))
+        assertEquals(listOf("Cesty", "Chat", "Discord", "Hry", "1st"), names.sortedWith(czech.labelOrder))
+    }
+
+    @Test
     fun `leading spaces are ignored for the section`() {
         assertEquals("M", german.sectionOf("  Maps"))
     }

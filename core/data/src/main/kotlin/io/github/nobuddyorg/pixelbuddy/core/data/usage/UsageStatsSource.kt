@@ -144,12 +144,14 @@ private fun UsageEvents.read(packages: Set<String>): Sequence<UsageEvent> =
             val kind =
                 when (event.eventType) {
                     UsageEvents.Event.ACTIVITY_RESUMED -> UsageEvent.Kind.Resumed
-                    UsageEvents.Event.ACTIVITY_PAUSED, UsageEvents.Event.ACTIVITY_STOPPED -> UsageEvent.Kind.Paused
+                    UsageEvents.Event.ACTIVITY_PAUSED -> UsageEvent.Kind.Paused
+                    UsageEvents.Event.ACTIVITY_STOPPED -> UsageEvent.Kind.Stopped
                     UsageEvents.Event.DEVICE_SHUTDOWN -> UsageEvent.Kind.Shutdown
                     UsageEvents.Event.DEVICE_STARTUP -> UsageEvent.Kind.Startup
                     else -> null
                 }
-            val ofApp = kind == UsageEvent.Kind.Resumed || kind == UsageEvent.Kind.Paused
+            val ofApp =
+                kind == UsageEvent.Kind.Resumed || kind == UsageEvent.Kind.Paused || kind == UsageEvent.Kind.Stopped
             if (kind != null && (!ofApp || event.packageName in packages)) {
                 yield(UsageEvent(event.timeStamp, event.packageName, event.className, kind))
             }
@@ -167,7 +169,8 @@ private fun UsageEvents.readAll(): Sequence<UsageEvent> =
             val kind =
                 when (event.eventType) {
                     UsageEvents.Event.ACTIVITY_RESUMED -> UsageEvent.Kind.Resumed
-                    UsageEvents.Event.ACTIVITY_PAUSED, UsageEvents.Event.ACTIVITY_STOPPED -> UsageEvent.Kind.Paused
+                    UsageEvents.Event.ACTIVITY_PAUSED -> UsageEvent.Kind.Paused
+                    UsageEvents.Event.ACTIVITY_STOPPED -> UsageEvent.Kind.Stopped
                     UsageEvents.Event.DEVICE_SHUTDOWN -> UsageEvent.Kind.Shutdown
                     UsageEvents.Event.DEVICE_STARTUP -> UsageEvent.Kind.Startup
                     UsageEvents.Event.SCREEN_NON_INTERACTIVE -> UsageEvent.Kind.ScreenOff

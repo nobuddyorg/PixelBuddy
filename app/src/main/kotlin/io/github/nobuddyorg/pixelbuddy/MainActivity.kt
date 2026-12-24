@@ -65,7 +65,9 @@ class MainActivity : ComponentActivity() {
 
                     SetupStep.Done -> {
                         // Never onto the home screen while home shows the phone's wallpaper (#266).
-                        KeepWallpaperInSync(appearance.allowedWallpaperSync)
+                        KeepWallpaperInSync(appearance.allowedWallpaperSync) {
+                            WallpaperAlarm.update(this, container.settings, container.weatherRepository)
+                        }
                         HomeRoute(
                             repository = container.appRepository,
                             settings = container.settings,

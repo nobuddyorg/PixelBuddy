@@ -87,6 +87,29 @@ APP_LEAK = leak_canary(
     "├─ android.animation.AnimationHandler instance",
 )
 
+# The nightly monkey's failures of December 2026: Compose's cached differ keeps a closed popup.
+COMPOSE_DIFFER_TRACE = (
+    "┬───",
+    "│ GC Root: System class",
+    "├─ androidx.compose.ui.node.NodeChain instance",
+    "│    ↓ NodeChain.cachedDiffer",
+    "├─ androidx.compose.ui.node.NodeChain$Differ instance",
+    "│    ↓ NodeChain$Differ.before",
+    "│                       ~~~~~~",
+    "╰→ androidx.compose.ui.window.PopupLayout instance",
+    "\u200b     Leaking: YES (ObjectWatcher was watching this because PopupLayout received onDetachedFromWindow())",
+)
+OUR_TRACE = (
+    "┬───",
+    "│ GC Root: System class",
+    *(f"├─ android.view.Outer{i} instance" for i in range(20)),
+    "├─ io.github.nobuddyorg.pixelbuddy.Keeper instance",
+    "│    ↓ Keeper.activity",
+    "╰→ io.github.nobuddyorg.pixelbuddy.MainActivity instance",
+    "\u200b     Leaking: YES (ObjectWatcher was watching this because MainActivity received onDestroy)",
+)
+END = "===================================="
+
 LIBRARY_LEAK_ONLY = leak_canary(
     "HEAP ANALYSIS RESULT",
     "====================================",
@@ -166,13 +189,47 @@ class CheckMonkeyTest(unittest.TestCase):
         ok, lines = check(logcat=APP_LEAK)
         self.assertFalse(ok)
         self.assertIn("LeakCanary found 1 application leak(s)", lines[1])
-        self.assertIn("WallpaperSetCompletion", lines[1])
+        self.assertIn("SettingsActivity instance", lines[1])
         trace = "\n".join(lines)
+        self.assertIn("WallpaperSetCompletion", trace)
         self.assertIn("WallpaperManager.mContext", trace)
         self.assertIn("SettingsActivity instance", trace)
         self.assertIn("Leaking: YES", trace)
         # The library leak after it is not part of the trace.
         self.assertNotIn("AnimationHandler", trace)
+
+    def test_a_popup_kept_by_composes_differ_is_only_reported(self):
+        ok, lines = check(logcat=leak_canary("HEAP ANALYSIS RESULT", "1 APPLICATION LEAKS", *COMPOSE_DIFFER_TRACE, END))
+        self.assertTrue(ok, lines)
+        self.assertIn("LeakCanary dumped the heap", lines[-1])
+
+    def test_lines_of_other_processes_inside_the_report_do_not_cut_a_trace(self):
+        report = leak_canary("1 APPLICATION LEAKS", *COMPOSE_DIFFER_TRACE, END).splitlines(keepends=True)
+        for i in range(1, len(report)):
+            touch = "12-11 10:00:01.000  2500  2500 I Monkey  : :Sending Touch (ACTION_DOWN): 0:(200.0,2022.0)\n"
+            ok, lines = check(logcat="".join([*report[:i], touch, *report[i:]]))
+            self.assertTrue(ok, lines)
+
+    def test_our_leak_next_to_a_known_one_fails_and_shows_its_end(self):
+        ok, lines = check(logcat=leak_canary("2 APPLICATION LEAKS", *COMPOSE_DIFFER_TRACE, *OUR_TRACE, END))
+        self.assertFalse(ok)
+        self.assertIn("1 application leak(s): ╰→ io.github.nobuddyorg.pixelbuddy.MainActivity instance", lines[1])
+        self.assertIn("    ↓ Keeper.activity", lines)
+        self.assertNotIn("PopupLayout", "\n".join(lines))
+
+    def test_a_leak_without_its_trace_fails(self):
+        self.assertFalse(check(logcat=leak_canary("1 APPLICATION LEAKS"))[0])
+
+    def test_a_known_leak_does_not_hide_one_whose_trace_the_logcat_lost(self):
+        ok, lines = check(logcat=leak_canary("2 APPLICATION LEAKS", *COMPOSE_DIFFER_TRACE, END))
+        self.assertFalse(ok)
+        self.assertIn("LeakCanary found 1 application leak(s) (the logcat lost 1 of 2 traces)", lines[1])
+
+    def test_each_of_several_leaks_is_shown(self):
+        other = [line.replace("MainActivity", "SettingsActivity") for line in OUR_TRACE]
+        _, lines = check(logcat=leak_canary("2 APPLICATION LEAKS", *OUR_TRACE, *other, END))
+        self.assertIn("2 application leak(s): ╰→ io.github.nobuddyorg.pixelbuddy.MainActivity instance", lines[1])
+        self.assertIn("    ╰→ io.github.nobuddyorg.pixelbuddy.SettingsActivity instance", lines)
 
     def test_library_leaks_alone_are_only_reported(self):
         ok, lines = check(logcat=LIBRARY_LEAK_ONLY)

@@ -19,6 +19,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcuts
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppState
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteRef
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
@@ -114,6 +115,21 @@ class FavoriteShortcutsTest {
                     .boundsInRoot.top
             }
         assertEquals(tops.sorted(), tops)
+    }
+
+    @Test
+    fun `a shortcut of an app that isn't usable says why, like the app's own row (#270)`() {
+        val states =
+            mapOf(
+                AppState.ProfilePaused to "Work apps off",
+                AppState.Suspended to "Paused by the phone",
+                AppState.Archived to "Archived",
+            )
+        show(states.keys.map { HomeFavorite.Shortcut(AppShortcut(signal.copy(state = it), it.name, it.name)) })
+
+        states.forEach { (state, reason) ->
+            compose.onNodeWithContentDescription("${state.name}, shortcut of Signal, $reason").assertIsDisplayed()
+        }
     }
 
     @Test

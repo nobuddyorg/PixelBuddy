@@ -143,40 +143,87 @@ object SkyLocation {
     ): GeoPoint {
         if (weatherPlace != null) return weatherPlace
         val offsetHours = zone.rules.getStandardOffset(now).totalSeconds / 3600.0
-        val southern = SOUTHERN_ZONES.any { zone.id.startsWith(it) }
+        val southern = SOUTHERN_ZONES.any { if (it.endsWith('/')) zone.id.startsWith(it) else zone.id == it }
         return GeoPoint(latitude = if (southern) -SOUTH_LATITUDE else NORTH_LATITUDE, longitude = offsetHours * 15)
     }
 
     private const val NORTH_LATITUDE = 48.0
     private const val SOUTH_LATITUDE = 33.0
 
-    /** Time zones south of the equator (most of them): southern summer is in December. */
+    /**
+     * Time zones south of the equator: southern summer is in December. A name ending in a slash stands for every zone
+     * below it. Those within about 5° of the equator are left out: neither guess is good there.
+     */
     private val SOUTHERN_ZONES =
-        listOf(
-            "Australia/",
+        setOf(
             "Antarctica/",
-            "Pacific/Auckland",
-            "Pacific/Chatham",
-            "Pacific/Fiji",
-            "Pacific/Tongatapu",
-            "Pacific/Noumea",
-            "America/Argentina",
-            "America/Buenos_Aires",
-            "America/Santiago",
-            "America/Sao_Paulo",
-            "America/Montevideo",
+            "Australia/",
+            "Africa/Blantyre",
+            "Africa/Dar_es_Salaam",
+            "Africa/Gaborone",
+            "Africa/Harare",
+            "Africa/Johannesburg",
+            "Africa/Luanda",
+            "Africa/Lubumbashi",
+            "Africa/Lusaka",
+            "Africa/Maputo",
+            "Africa/Maseru",
+            "Africa/Mbabane",
+            "Africa/Windhoek",
+            "America/Araguaina",
+            "America/Argentina/",
             "America/Asuncion",
+            "America/Bahia",
+            "America/Buenos_Aires",
+            "America/Campo_Grande",
+            "America/Coyhaique",
+            "America/Cuiaba",
+            "America/Eirunepe",
             "America/La_Paz",
             "America/Lima",
+            "America/Maceio",
+            "America/Montevideo",
+            "America/Porto_Velho",
+            "America/Punta_Arenas",
+            "America/Recife",
+            "America/Rio_Branco",
+            "America/Santiago",
+            "America/Sao_Paulo",
+            "Asia/Dili",
+            "Asia/Jakarta",
+            "Atlantic/South_Georgia",
+            "Atlantic/St_Helena",
             "Atlantic/Stanley",
-            "Africa/Johannesburg",
-            "Africa/Maputo",
-            "Africa/Harare",
-            "Africa/Windhoek",
-            "Africa/Gaborone",
-            "Africa/Lusaka",
             "Indian/Antananarivo",
+            "Indian/Chagos",
+            "Indian/Christmas",
+            "Indian/Cocos",
+            "Indian/Comoro",
+            "Indian/Kerguelen",
             "Indian/Mauritius",
+            "Indian/Mayotte",
             "Indian/Reunion",
+            "Pacific/Apia",
+            "Pacific/Auckland",
+            "Pacific/Bougainville",
+            "Pacific/Chatham",
+            "Pacific/Easter",
+            "Pacific/Efate",
+            "Pacific/Fakaofo",
+            "Pacific/Fiji",
+            "Pacific/Funafuti",
+            "Pacific/Gambier",
+            "Pacific/Guadalcanal",
+            "Pacific/Marquesas",
+            "Pacific/Niue",
+            "Pacific/Norfolk",
+            "Pacific/Noumea",
+            "Pacific/Pago_Pago",
+            "Pacific/Pitcairn",
+            "Pacific/Port_Moresby",
+            "Pacific/Rarotonga",
+            "Pacific/Tahiti",
+            "Pacific/Tongatapu",
+            "Pacific/Wallis",
         )
 }

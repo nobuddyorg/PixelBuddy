@@ -13,6 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,7 +52,7 @@ import kotlin.math.min
 
 /**
  * Where the moving sky is (#81): its [step], which counts only while the sky moves, so nothing jumps when it goes on
- * after a pause. Read while drawing only: a new step redraws the sky's own layer and recomposes nothing.
+ * after a pause. Read while drawing only: a new step redraws at most the sky's own layer and recomposes nothing.
  */
 @Stable
 class MovingSkyState(
@@ -100,7 +102,24 @@ class MovingSkyState(
         )
     }
 
-    /** The rainbow's fade for [scene] at [step]: it turns where it is when its weather comes or goes. */
+    /**
+     * The sky's frame at its step for [scene] in [area], [still] or not. A step whose frame equals the last one doesn't
+     * change it, so what draws it isn't drawn again.
+     */
+    internal fun frames(
+        scene: SkyScene,
+        area: SkyArea,
+        still: Boolean,
+    ): State<SkyFrame> =
+        derivedStateOf {
+            val step = step
+            SkyMotion.frame(scene, step, area, still, ufoZip = ufoZip, rainbowSince = rainbowSince(scene, step))
+        }
+
+    /**
+     * The rainbow's fade for [scene] at [step]: it turns where it is when its weather comes or goes. Asked again for
+     * the same, it answers the same, as [frames] needs.
+     */
     internal fun rainbowSince(
         scene: SkyScene,
         step: Long,
@@ -134,11 +153,12 @@ fun rememberMovingSkyState(): MovingSkyState = remember { MovingSkyState() }
  * and stars that don't twinkle. The day on the sky (#101, [SkyScene.habit]) decides its clouds, its stars and a storm
  * cloud, and stays in a still sky too; a [SkyScene.still] scene is only that, one picture without a frame loop.
  *
- * Drawn in a layer of its own while drawing only: a step redraws this layer, nothing recomposes. Nothing is drawn
- * above [topInset] (the status bar), and the moon, the one bright sprite, stays in the [moonBand] below it, where
- * home has no text. With [scanlines] the sprites get the sky's lines too, so they are in the sky, not on the glass;
- * the balloon wears the [accent]. Decorative: TalkBack doesn't see it, and it takes no touches of its own; the screen
- * it is on may pass a tap to [MovingSkyState.tap], which only the saucer answers.
+ * Drawn in a layer of its own while drawing only: a step redraws this layer, nothing recomposes, and a step that looks
+ * like the last one, as about every other by day, redraws nothing either. Nothing is drawn above [topInset] (the
+ * status bar), and the moon, the one bright sprite, stays in the [moonBand] below it, where home has no text. With
+ * [scanlines] the sprites get the sky's lines too, so they are in the sky, not on the glass; the balloon wears the
+ * [accent]. Decorative: TalkBack doesn't see it, and it takes no touches of its own; the screen it is on may pass a tap
+ * to [MovingSkyState.tap], which only the saucer answers.
  */
 @Composable
 fun MovingSky(
@@ -179,19 +199,8 @@ fun MovingSky(
                     )
                 val painter = SkyPainter(scene, colors, scanlines, accent, area, block)
                 state.drawn = DrawnSky(scene, area, block, UfoSlop.toPx())
-                onDrawBehind {
-                    val step = state.step
-                    val frame =
-                        SkyMotion.frame(
-                            scene,
-                            step,
-                            area,
-                            still = !moving || scene.still,
-                            ufoZip = state.ufoZip,
-                            rainbowSince = state.rainbowSince(scene, step),
-                        )
-                    painter.draw(this, frame)
-                }
+                val frame by state.frames(scene, area, still = !moving || scene.still)
+                onDrawBehind { painter.draw(this, frame) }
             },
     )
 }

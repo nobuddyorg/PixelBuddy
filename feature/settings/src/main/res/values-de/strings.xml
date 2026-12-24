@@ -313,7 +313,7 @@
     <string name="cartridge_export">Kassette exportieren</string>
     <string name="cartridge_share">Kassette teilen</string>
     <string name="cartridge_share_page">Kassette teilen</string>
-    <string name="cartridge_share_text">%1$s geht als Datei über die App, die du wählst: einen Chat, eine Mail oder Nearby Share. Nur was angehakt ist, kommt mit. Ihre NFC-Tags, WLANs und Orte nie.</string>
+    <string name="cartridge_share_text">%1$s geht als Datei über die App, die du wählst: einen Chat, eine Mail oder Quick Share. Nur was angehakt ist, kommt mit. Ihre NFC-Tags, WLANs und Orte nie.</string>
     <string name="cartridge_share_look">Wie sie aussieht und spielt</string>
     <string name="cartridge_share_personal">Persönlich</string>
     <string name="cartridge_share_personal_text">Aus, außer du hakst sie an.</string>
@@ -850,7 +850,7 @@
     <string name="dithering">Dithering</string>
     <string name="backdrop_title">Kulisse</string>
     <string name="backdrop_explain">Eine Retro-Welt über dem Himmel, inspiriert von den Levels der Spieleklassiker. Sie bewegt sich wie der bewegte Himmel der Pixelwelt: still, solange er aus ist, sonst ruhig oder lebhaft, in seinem Tempo. Auch auf dem Hintergrundbild.</string>
-    <string name="backdrop_with_picture">Home zeigt stattdessen deinen Hintergrund; die Welt kommt mit dem Himmel aufs Hintergrundbild.</string>
+    <string name="backdrop_with_picture">Der Startbildschirm zeigt stattdessen deinen Hintergrund; die Welt kommt mit dem Himmel aufs Hintergrundbild.</string>
     <string name="backdrop_none">Keine</string>
     <string name="backdrop_pirate_island">Pirateninsel</string>
     <string name="backdrop_tentacle_cartoon">Tentakel-Cartoon</string>
@@ -1095,7 +1095,7 @@
     <string name="setup_look_keep_text">Schriften, Farben und Effekte bleiben, wie sie sind</string>
     <string name="setup_how_title">So funktioniert der Startbildschirm</string>
     <string name="setup_how_search">%1$s: Apps, Verknüpfungen und Einstellungen suchen</string>
-    <string name="setup_how_search_button">▲ Suche unten: Apps, Verknüpfungen und Einstellungen suchen</string>
+    <string name="setup_how_search_button">▲ Suchen unten: Apps, Verknüpfungen und Einstellungen suchen</string>
     <string name="setup_how_letters">Die Buchstaben am Rand: alle Apps von A bis Z</string>
     <string name="setup_how_menu">Lange auf eine App drücken: ihr Menü, etwa um sie zu den Favoriten zu legen</string>
     <string name="setup_how_settings">%1$s: diese Einstellungen</string>
