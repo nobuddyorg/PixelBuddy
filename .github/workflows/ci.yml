@@ -58,6 +58,11 @@ jobs:
       - name: APK size budget
         run: scripts/check-apk-size.sh app/build/outputs/apk/github/release/app-github-release-unsigned.apk
 
+      - name: No native code
+        run: |
+          scripts/check-native-code.sh app/build/outputs/apk/github/release/app-github-release-unsigned.apk app/build/outputs/mapping/githubRelease/mapping.txt
+          scripts/check-native-code.sh app/build/outputs/bundle/playRelease/app-play-release.aab app/build/outputs/mapping/playRelease/mapping.txt
+
       - name: Upload reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
