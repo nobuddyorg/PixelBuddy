@@ -53,8 +53,6 @@ class DeclarationVideo {
     private val automation: UiAutomation by lazy { instrumentation.getUiAutomation(KEEP_SERVICES) }
     private val device: UiDevice by lazy {
         Configurator.getInstance().uiAutomationFlags = KEEP_SERVICES
-        // Home never stands quite still: without this, every look at the screen first waits 10 s for that.
-        Configurator.getInstance().waitForIdleTimeout = IDLE_MS
         UiDevice.getInstance(instrumentation)
     }
     private val context = instrumentation.targetContext
@@ -133,8 +131,27 @@ class DeclarationVideo {
         }
         device.wakeUp()
         shell("wm dismiss-keyguard")
-        device.becomeHome(pkg)
+        keepingFailure("home") { device.becomeHome(pkg) }
+        // Home never stands quite still: without this, every look at the screen first waits 10 s for that. Not sooner:
+        // a freshly started emulator needs that time to bring PixelBuddy up.
+        Configurator.getInstance().waitForIdleTimeout = IDLE_MS
         pause(SHORT_MS)
+    }
+
+    /** Runs [step]; what went wrong leaves a picture and the screen's contents as [name]. */
+    private fun keepingFailure(
+        name: String,
+        step: () -> Unit,
+    ) {
+        try {
+            step()
+        } catch (failure: Throwable) {
+            shell("mkdir -p $OUTPUT_DIR")
+            shell("screencap -p $OUTPUT_DIR/$name-failed.png")
+            val contents = ByteArrayOutputStream().also { device.dumpWindowHierarchy(it) }
+            write("$OUTPUT_DIR/$name-failed.xml", contents.toString())
+            throw failure
+        }
     }
 
     /** A few well-known apps of the system image, so home looks like a home screen. */
@@ -147,7 +164,7 @@ class DeclarationVideo {
         }
     }
 
-    /** Records the screen while [scene] runs; what went wrong leaves a picture and the screen's contents, too. */
+    /** Records the screen while [scene] runs. */
     private fun record(
         name: String,
         scene: () -> Unit,
@@ -155,15 +172,10 @@ class DeclarationVideo {
         val recorder = automation.executeShellCommand("screenrecord --bit-rate 12000000 $OUTPUT_DIR/$name.mp4")
         startedAt = SystemClock.uptimeMillis()
         try {
-            scene()
+            keepingFailure(name, scene)
             mark("end")
             val length = SystemClock.uptimeMillis() - startedAt
             assertTrue(length < MAX_MS, "$length ms: the recording stops at 3 minutes, and Google Play takes no more")
-        } catch (failure: Throwable) {
-            shell("screencap -p $OUTPUT_DIR/$name-failed.png")
-            val contents = ByteArrayOutputStream().also { device.dumpWindowHierarchy(it) }
-            write("$OUTPUT_DIR/$name-failed.xml", contents.toString())
-            throw failure
         } finally {
             // Interrupted, it finishes the file; its output ends once it has.
             shell("pkill -INT screenrecord")

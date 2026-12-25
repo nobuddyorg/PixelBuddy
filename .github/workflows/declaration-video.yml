@@ -62,7 +62,7 @@ jobs:
 
       - name: Show the test log
         if: ${{ !cancelled() }}
-        run: grep -rh "DeclarationVideo" app/build/outputs/androidTest-results --include="*.txt" || echo "nothing logged"
+        run: grep -rhE "TestRunner|DeclarationVideo" app/build/outputs/androidTest-results --include="*.txt" || echo "nothing logged"
 
       - name: Upload the plain recording
         if: ${{ !cancelled() }}
