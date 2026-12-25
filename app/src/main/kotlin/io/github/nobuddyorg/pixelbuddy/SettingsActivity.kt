@@ -83,7 +83,7 @@ class SettingsActivity : ComponentActivity() {
                     startPage = startPage(intent),
                     // Only CartridgeFileActivity sets one (#336): the settings aren't open to other apps.
                     cartridgeFile = intent.data,
-                    screenLock = LockService,
+                    screenLock = flavorScreenLock(),
                     appNotifications = NotificationService,
                     restrictedSettings = hasRestrictedSettings(),
                     mediaPlayback = container.mediaPlayback,

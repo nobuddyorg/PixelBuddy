@@ -187,6 +187,16 @@ class GesturesTest {
     }
 
     @Test
+    fun `without locking, a gesture that locks does nothing, and the others stay`() {
+        val locks = Gesture.entries.fold(Gestures()) { all, gesture -> all.with(gesture, GestureAction.Lock) }
+        val nothing = Gesture.entries.fold(Gestures()) { all, gesture -> all.with(gesture, GestureAction.Nothing) }
+        assertEquals(nothing, locks.withoutLock())
+
+        val others = Gestures(swipeLeft = GestureAction.Settings).with(Gesture.DoubleTap, GestureAction.App, clock)
+        assertEquals(others, others.withoutLock())
+    }
+
+    @Test
     fun `the settings refer to the apps the gestures open`() {
         val settings = Settings(gestures = Gestures().with(Gesture.DoubleTap, GestureAction.App, clock))
 

@@ -117,6 +117,8 @@ leads to Android's question.
 
 ### Lock service (optional accessibility service)
 
+Not in the Google Play version: it has no accessibility service and can't lock the screen.
+
 Android lets an app lock the screen only through an accessibility service (Device Admin would turn off fingerprint
 and face unlock). If you set a gesture to "Lock screen", PixelBuddy explains this and you can turn on its
 **PixelBuddy lock** service in Android's accessibility settings. It is off unless you turn it on.

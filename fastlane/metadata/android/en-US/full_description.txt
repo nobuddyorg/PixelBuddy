@@ -31,7 +31,7 @@ A CALM PIXEL WORLD, OFF UNTIL YOU TURN IT ON
 EXTRAS, ALL OFF UNTIL YOU TURN THEM ON
 • Notification dots on the icons, the newest notification in the app's menu
 • Music controls, your next calendar event and a widget on home
-• Gestures: double tap to lock the screen, swipe sideways to open an app you choose
+• Gestures: double tap or swipe sideways to open an app you choose
 • A short wait to breathe before chosen apps open
 • Daily time limits for the apps you choose
 • Focus mode: pause distracting apps for a while or on a schedule, with a pixel countdown
@@ -44,7 +44,6 @@ PRIVATE AND LIGHT ON THE BATTERY
 
 ACCESS YOU ALLOW IN ANDROID'S SETTINGS
 Some extras need an access that Android gives only in its own settings. PixelBuddy explains each one and asks first; if you say no, nothing opens and nothing is read.
-• Locking the screen: Android allows this only through an accessibility service. "PixelBuddy lock" does nothing else: no accessibility events, no look at the screen or what you type, no data.
 • Notification dots and music controls: notification access, only to show them.
 • Time limits and the sky that reacts to your day: usage access, only to read when and how long apps were used and when it was unlocked.
 

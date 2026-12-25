@@ -1380,6 +1380,17 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `without locking, a gesture that was set to lock does nothing and can be changed`() {
+        settings.value = Settings(gestures = Gestures(doubleTap = GestureAction.Lock))
+        showRoute(screenLock = null, startPage = SettingsPage.Gestures)
+        compose.onNodeWithText("Lock screen").assertDoesNotExist()
+        compose.onNodeWithText("Lock service".uppercase()).assertDoesNotExist()
+
+        compose.onNodeWithText("Double tap on empty space").performClick()
+        assertEquals(GestureAction.Search, settings.value.gestures.doubleTap)
+    }
+
+    @Test
     fun `the lock service's question can be declined in every way, and asked again`() {
         settings.value = Settings(gestures = Gestures(doubleTap = GestureAction.Lock))
         showRoute(FakeScreenLock(on = false), startPage = SettingsPage.Gestures)

@@ -132,8 +132,8 @@ the architecture and the constraints.
   drops them and keeps this phone's own, and they are dropped once Android no longer has them pinned.
 - Google Play (#75): an access Android gives only in its own settings (lock service, notification access, usage
   access) is explained in the app and agreed to before those settings open, one question each (`Disclosure`), and so
-  is precise location for a cartridge's Wi-Fi or place before Android's question; the lock service also needs Play's
-  accessibility declaration and video ([docs/PLAY.md](PLAY.md)).
+  is precise location for a cartridge's Wi-Fi or place before Android's question. The Play build leaves the lock service
+  out: an accessibility service needs a declaration and a video there ([docs/PLAY.md](PLAY.md)).
 - Cartridges (#102) are copies of parts of the settings (favorites and hidden apps, look, icon style, gestures, focus
   mode, time limits and pauses), like a game save: putting one in writes them into the settings, so everything else
   reads the settings as before (`CartridgeSwitch`); what they replaced comes back on eject, and what changed while one

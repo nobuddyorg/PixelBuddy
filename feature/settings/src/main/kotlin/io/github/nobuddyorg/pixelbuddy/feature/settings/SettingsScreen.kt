@@ -752,7 +752,9 @@ private fun PageContent(
         }
 
         SettingsPage.Gestures -> {
-            GesturesPage(state.settings.gestures, state.lockServiceOn, state.apps + state.hiddenApps, update, onAction)
+            val stored = state.settings.gestures
+            val gestures = if (state.lockServiceOn != null) stored else stored.withoutLock()
+            GesturesPage(gestures, state.lockServiceOn, state.apps + state.hiddenApps, update, onAction)
         }
 
         SettingsPage.Search -> {

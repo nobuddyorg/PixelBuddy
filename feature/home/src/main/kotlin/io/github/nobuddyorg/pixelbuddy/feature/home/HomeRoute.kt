@@ -145,7 +145,7 @@ fun HomeRoute(
     onEditGroup: (String) -> Unit = {},
     /** Opens the editor of a new group that holds [LauncherApp] (#91), from its menu: there it gets its name. */
     onNewGroup: (LauncherApp) -> Unit = {},
-    /** Locks the screen for the lock gesture (#16); without it, the gesture only explains. */
+    /** Locks the screen for the lock gesture (#16); without it, that gesture does nothing. */
     screenLock: ScreenLock? = null,
     /**
      * Notifications for the dots (#24), only read while they are turned on; also whether the access is there, for
@@ -204,7 +204,8 @@ fun HomeRoute(
     val scope = rememberCoroutineScope()
     val home by repository.home.collectAsStateWithLifecycle(initialValue = HomeApps())
     val iconStyles by settings.iconStyles.collectAsStateWithLifecycle(initialValue = IconStyles())
-    val gestures by settings.gestures.collectAsStateWithLifecycle(initialValue = Gestures())
+    val storedGestures by settings.gestures.collectAsStateWithLifecycle(initialValue = Gestures())
+    val gestures = if (screenLock != null) storedGestures else storedGestures.withoutLock()
     val notificationSettings by settings.notifications.collectAsStateWithLifecycle(
         initialValue = NotificationSettings(),
     )
