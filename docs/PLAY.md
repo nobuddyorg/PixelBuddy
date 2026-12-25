@@ -74,7 +74,12 @@ Play also wants a prominent disclosure with explicit consent in the app, and a v
 question "Turn on PixelBuddy lock?": it shows before Android's accessibility settings open, only "Agree and open
 settings" opens them, and "No, thanks", Back or a tap outside open nothing.
 
-**Video** (a real phone, screen recording):
+In the form, *usage* is only "App functionality", and *collects or shares personal or sensitive data* is "No". Until it
+is filled in, Play Console refuses every release, test releases too ("permissions that have not been declared").
+
+**Video,** at most 3 minutes: run Actions → *Declaration video* and download the artifact `declaration-video`. It has
+the steps below on the emulator, explained in English next to the picture. Watch it, upload it to YouTube as *Unlisted*
+and paste the link. The steps, to record them on a phone instead:
 
 1. Open PixelBuddy (home).
 2. Long-press empty space to open the settings, then Gestures.
@@ -98,7 +103,8 @@ while it shows, where the phone is once as it comes on screen); `ACCESS_BACKGROU
 - **Declaration:** needed. Google asks it of
   [every app with `ACCESS_FINE_LOCATION`](https://support.google.com/googleplay/android-developer/answer/17033915):
   the form opens in December 2026 and is mandatory from January 27, 2027. Play Console → Policy → App content →
-  Sensitive app permissions. PixelBuddy's answers:
+  Sensitive app permissions; on December 25, 2026 it didn't ask yet, neither for this nor for the contacts.
+  PixelBuddy's answers:
   - *Which features:* "Area specific actions" for places and "Other" for the Wi-Fi. "PixelBuddy is a home screen app.
     Users can save setups of their home screen (cartridges) and optionally give each a place or a Wi-Fi network. When
     the home screen comes on screen at that place or on that Wi-Fi, the matching setup is put in. Off by default. Used

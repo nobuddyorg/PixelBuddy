@@ -1,9 +1,12 @@
 package io.github.nobuddyorg.pixelbuddy
 
 import android.app.UiAutomation
+import android.content.pm.LauncherApps
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.Process
 import android.os.SystemClock
+import android.os.UserManager
 import android.util.Log
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -17,6 +20,7 @@ import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SetupStep
@@ -122,11 +126,23 @@ class DeclarationVideo {
 
     /** PixelBuddy as home with [change] made to its settings, past the setup. */
     private fun start(change: (Settings) -> Settings) {
-        runBlocking { context.appContainer.settings.update { change(it.copy(setup = SetupStep.Done)) } }
+        runBlocking {
+            context.appContainer.settings.update { change(it.copy(setup = SetupStep.Done, favorites = favorites())) }
+        }
         device.wakeUp()
         shell("wm dismiss-keyguard")
         device.becomeHome(pkg)
         pause(SHORT_MS)
+    }
+
+    /** A few well-known apps of the system image, so home looks like a home screen. */
+    private fun favorites(): List<AppKey> {
+        val user = Process.myUserHandle()
+        val serial = context.getSystemService(UserManager::class.java).getSerialNumberForUser(user)
+        val launcher = context.getSystemService(LauncherApps::class.java)
+        return FAVORITES.mapNotNull { launcher.getActivityList(it, user).firstOrNull()?.componentName }.map {
+            AppKey(it.packageName, it.className, serial)
+        }
     }
 
     /** Records the screen while [scene] runs; what went wrong leaves a picture and the screen's contents, too. */
@@ -278,6 +294,14 @@ class DeclarationVideo {
         const val OUTPUT_DIR = "/data/local/tmp/declaration-video"
         const val KEEP_SERVICES = UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES
         const val DENSITY = 450
+        val FAVORITES =
+            listOf(
+                "com.android.chrome",
+                "com.google.android.apps.maps",
+                "com.google.android.youtube",
+                "com.google.android.dialer",
+                "com.google.android.apps.messaging",
+            )
 
         const val LOCK_TURN_ON = "Turn on in accessibility settings"
         const val DECLINE = "No, thanks"
