@@ -53,6 +53,8 @@ class DeclarationVideo {
     private val automation: UiAutomation by lazy { instrumentation.getUiAutomation(KEEP_SERVICES) }
     private val device: UiDevice by lazy {
         Configurator.getInstance().uiAutomationFlags = KEEP_SERVICES
+        // Home never stands quite still: without this, every look at the screen first waits 10 s for that.
+        Configurator.getInstance().waitForIdleTimeout = IDLE_MS
         UiDevice.getInstance(instrumentation)
     }
     private val context = instrumentation.targetContext
@@ -155,6 +157,8 @@ class DeclarationVideo {
         try {
             scene()
             mark("end")
+            val length = SystemClock.uptimeMillis() - startedAt
+            assertTrue(length < MAX_MS, "$length ms: the recording stops at 3 minutes, and Google Play takes no more")
         } catch (failure: Throwable) {
             shell("screencap -p $OUTPUT_DIR/$name-failed.png")
             val contents = ByteArrayOutputStream().also { device.dumpWindowHierarchy(it) }
@@ -200,7 +204,7 @@ class DeclarationVideo {
     private fun scrollTo(selector: BySelector): UiObject2 {
         repeat(MAX_SCROLLS) {
             val found = device.findObject(selector)
-            if (found != null && found.visibleCenter.y in device.displayHeight / 10..device.displayHeight * 17 / 20) {
+            if (found != null && found.visibleCenter.y in device.displayHeight / 10..device.displayHeight * 19 / 20) {
                 return found
             }
             drag(from = device.displayHeight * 7 / 10, to = device.displayHeight * 4 / 10)
@@ -308,6 +312,7 @@ class DeclarationVideo {
         val ALLOW: BySelector = By.text(Pattern.compile("Allow", Pattern.CASE_INSENSITIVE)).clickable(true)
 
         const val TAP_MS = 50L
+        const val IDLE_MS = 500L
         const val SETTLE_MS = 700L
         const val SHORT_MS = 1_200L
         const val SAY_MS = 2_000L
@@ -315,6 +320,8 @@ class DeclarationVideo {
 
         /** For the longest question at a calm reading speed. */
         const val QUESTION_MS = 12_000L
+
+        const val MAX_MS = 170_000L
 
         /** Steps of about 5 ms: a drag of about half a second, and a long press. */
         const val DRAG_STEPS = 100
