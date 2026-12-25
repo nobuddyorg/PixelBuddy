@@ -12,6 +12,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Backdrop
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyleSetting
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkyMode
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.MovingSkySettings
@@ -130,6 +131,10 @@ class ReadmeScreenshots {
         shell("appops set $pkg $USAGE_STATS allow")
         showWorld(on = true)
         snap("home-world")
+        // The same evening with a retro world over the sky (#303).
+        showBackdrop(Backdrop.PirateIsland)
+        snap("home-retro-world")
+        showBackdrop(Backdrop.None)
         showWorld(on = false)
         shell("appops set $pkg $USAGE_STATS default")
 
@@ -137,7 +142,9 @@ class ReadmeScreenshots {
             context.appContainer.settings.update { it.copy(iconStyle = IconStyleSetting(IconPreset.NeonLines.name)) }
         }
         renderIcons()
+        showBackdrop(Backdrop.SynthwaveHighway)
         snap("home-neon")
+        showBackdrop(Backdrop.None)
 
         longPressEmptySpace()
         assertNotNull(device.wait(Until.findObject(By.text("App icons")), TIMEOUT_MS), "settings didn't open")
@@ -289,6 +296,12 @@ class ReadmeScreenshots {
     private fun moveSky(sky: MovingSkySettings) =
         runBlocking {
             context.appContainer.settings.update { it.copy(appearance = it.appearance.copy(movingSky = sky)) }
+        }
+
+    /** A retro world over home's sky, or none. */
+    private fun showBackdrop(backdrop: Backdrop) =
+        runBlocking {
+            context.appContainer.settings.update { it.copy(appearance = it.appearance.copy(backdrop = backdrop)) }
         }
 
     /** The pixel world with its calm moving sky, the pet and the sky reacting to the day; or all of it off again. */
