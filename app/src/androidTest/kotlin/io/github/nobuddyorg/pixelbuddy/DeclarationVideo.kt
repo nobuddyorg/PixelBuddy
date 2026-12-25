@@ -1,5 +1,6 @@
 package io.github.nobuddyorg.pixelbuddy
 
+import android.app.KeyguardManager
 import android.app.UiAutomation
 import android.content.pm.LauncherApps
 import android.os.Build
@@ -10,7 +11,6 @@ import android.os.UserManager
 import android.util.Log
 import android.view.InputDevice
 import android.view.MotionEvent
-import androidx.annotation.RequiresApi
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
@@ -45,7 +45,6 @@ import kotlin.test.assertTrue
  */
 @RunWith(AndroidJUnit4::class)
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 class DeclarationVideo {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
@@ -68,6 +67,8 @@ class DeclarationVideo {
         shell("wm size 1080x2340")
         shell("wm density $DENSITY")
         shell("settings put global heads_up_notifications_enabled 0")
+        // An emulator has no screen lock of its own: it would come back to home, as if nothing had been locked.
+        shell("locksettings set-pin $PIN")
     }
 
     @After
@@ -75,6 +76,7 @@ class DeclarationVideo {
         if (!asked()) return
         shell("settings delete secure enabled_accessibility_services")
         shell("settings put global heads_up_notifications_enabled 1")
+        shell("locksettings clear --old $PIN")
         shell("wm density reset")
         shell("wm size reset")
     }
@@ -120,6 +122,9 @@ class DeclarationVideo {
             waitFor("the screen to lock") { !device.isScreenOn }
             pause(SHORT_MS)
             device.wakeUp()
+            val keyguard = context.getSystemService(KeyguardManager::class.java)
+            waitFor("the lock screen") { keyguard.isDeviceLocked }
+            pause(SHORT_MS)
             say("The phone is locked. The service gets no accessibility events and can't read the screen.", READ_MS)
         }
     }
@@ -327,6 +332,7 @@ class DeclarationVideo {
         const val IDLE_MS = 500L
         const val SETTLE_MS = 700L
         const val SHORT_MS = 1_200L
+        const val PIN = "1234"
         const val SAY_MS = 2_000L
         const val READ_MS = 3_000L
 
