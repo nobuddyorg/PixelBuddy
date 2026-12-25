@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
                             onEditIcon = { app -> openSettings(editIconOf = app.key.id) },
                             onEditGroup = { id -> openSettings(editIconOf = null, editGroupOf = id) },
                             onNewGroup = { app -> openSettings(editIconOf = null, newGroupWith = app.key.id) },
-                            screenLock = LockService,
+                            screenLock = flavorScreenLock(),
                             appNotifications = NotificationService,
                             onOpenSettingsAt = { at -> openSettings(editIconOf = null, page = at.page) },
                             mediaPlayback = container.mediaPlayback,

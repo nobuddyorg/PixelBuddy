@@ -127,8 +127,8 @@ keytool -list -v -keystore pixelbuddy-release.keystore -alias pixelbuddy | grep 
 7. Install the APK on the test device over the previous release to confirm the update path.
 8. For Google Play: download `play-bundle-v1.2.3` from the run's artifacts and upload the `.aab` in Play Console.
    The release key is the Play *upload key*; Google holds the app signing key (Play App Signing), so Play and GitHub
-   installs have different signatures and can't update each other. The store listing, Play Console's forms and the
-   accessibility video: [PLAY.md](PLAY.md).
+   installs have different signatures and can't update each other. The store listing, Play Console's forms:
+   [PLAY.md](PLAY.md).
 
 ## Build flavors
 
@@ -136,8 +136,8 @@ The app has two flavors in the `store` dimension (`build-logic/.../AndroidApplic
 
 | Flavor | Built as | Differences |
 |---|---|---|
-| `github` (default) | the APK on GitHub Releases | "Buy me a coffee" opens buymeacoffee.com/nobuddy in the browser; no Google Play code |
-| `play` | the App Bundle for Google Play | Coffees through Google Play Billing (#77): adds the library and `com.android.vending.BILLING` |
+| `github` (default) | the APK on GitHub Releases | "Buy me a coffee" opens buymeacoffee.com/nobuddy in the browser; no Google Play code. Has the lock service, so a gesture can lock the screen (#16) |
+| `play` | the App Bundle for Google Play | Coffees through Google Play Billing (#77): adds the library and `com.android.vending.BILLING`. No lock service ([PLAY.md](PLAY.md#accessibility-api-declaration)) |
 
 Both share the package name and version code. CI, the emulator tests and the benchmarks use `github`; `play` is
 built, unit-tested and linted too.

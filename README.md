@@ -118,8 +118,8 @@ as they are. It only replaces the look of the home screen and the app list, and 
   a preview of its look on a small home first, and is added only if your friend wants it; apps they don't have are
   skipped.
 - **Extras (all off until you turn them on):** notification dots on the app icons, with the newest in the app's menu,
-  music controls, your next calendar event, one widget, double tap to lock the screen, swipe sideways to open an app
-  you choose, a short wait to breathe before chosen apps open, daily time limits for apps you choose, a focus mode
+  music controls, your next calendar event, one widget, double tap to lock the screen (not in the Google Play version), swipe
+  sideways to open an app you choose, a short wait to breathe before chosen apps open, daily time limits for apps you choose, a focus mode
   that pauses distracting apps for a while or on a schedule, with a pixel countdown.
 - **Private by design:** no tracking, no ads, no accounts. PixelBuddy's only network access is the optional weather.
   Extras that need an access Android gives in its own settings (the lock service, notification access, usage access)
@@ -268,7 +268,7 @@ the web) are under Settings → Search on home. The most used apps only count ap
 from a notification in Android's shade or another home app. Sideways swipes work on the favorites, not from the screen
 edges (that's Android's Back). Locking the screen needs PixelBuddy's lock service, an accessibility service that does
 nothing else: the settings explain it and ask before Android's accessibility settings open (see
-[PRIVACY.md](PRIVACY.md)). Focus mode, like the wait before opening, only works where PixelBuddy opens apps (home, the
+[PRIVACY.md](PRIVACY.md)). The Google Play version has neither the service nor the gesture. Focus mode, like the wait before opening, only works where PixelBuddy opens apps (home, the
 list, the search with its "Search YouTube for …" lines and the web search, gestures, shortcuts): notifications,
 widgets, recent apps and other home apps still open them. Taps on the clock, the date, the next event and the battery,
 the map search and contacts open whatever app takes them, so they aren't held.

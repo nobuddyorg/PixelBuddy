@@ -158,6 +158,20 @@ data class Gestures(
         }
     }
 
+    /** With nothing where a gesture locks: for a build that can't, with settings from one that can. */
+    fun withoutLock(): Gestures {
+        fun GestureAction.kept() = if (this == GestureAction.Lock) GestureAction.Nothing else this
+        return copy(
+            swipeUp = swipeUp.kept(),
+            swipeDown = swipeDown.kept(),
+            swipeLeft = swipeLeft.kept(),
+            swipeRight = swipeRight.kept(),
+            doubleTap = doubleTap.kept(),
+            tripleTap = tripleTap.kept(),
+            longPress = longPress.kept(),
+        )
+    }
+
     /** Every app a gesture opens, e.g. to clean up after uninstalls. */
     val appKeys: Set<AppKey>
         get() =

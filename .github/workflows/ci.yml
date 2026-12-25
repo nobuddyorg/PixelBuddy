@@ -37,6 +37,10 @@ jobs:
       - name: Test the CI check scripts
         run: python3 -m unittest discover -s scripts
 
+      # Functions, properties and classes nothing uses; unused libraries are found by ciCheck's buildHealth.
+      - name: No unused code
+        run: scripts/check-dead-code.py
+
       # Every aapt2 version with its Linux, macOS and Windows jar, so builds verify on all three (#168).
       - name: aapt2 checksums for every platform
         run: scripts/aapt2-checksums.py --check gradle/verification-metadata.xml
@@ -57,6 +61,11 @@ jobs:
 
       - name: APK size budget
         run: scripts/check-apk-size.sh app/build/outputs/apk/github/release/app-github-release-unsigned.apk
+
+      - name: No native code
+        run: |
+          scripts/check-native-code.sh app/build/outputs/apk/github/release/app-github-release-unsigned.apk app/build/outputs/mapping/githubRelease/mapping.txt
+          scripts/check-native-code.sh app/build/outputs/bundle/playRelease/app-play-release.aab app/build/outputs/mapping/playRelease/mapping.txt
 
       - name: Upload reports
         if: ${{ !cancelled() }}

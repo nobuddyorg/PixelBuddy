@@ -104,6 +104,12 @@ androidComponents {
         // and nothing ever loads the library: leaving out its three copies saves about 24 KB.
         variant.packaging.jniLibs.excludes
             .add("**/libdatastore_shared_counter.so")
+        // graphics-path's native library reads a path's segments before Android 14. Nothing in PixelBuddy asks for them:
+        // R8 drops PathIterator, and the library's own keep rule leaves only the bare native methods, which nothing
+        // calls. Without its three copies no native code is left, so Google Play asks for no debug symbols, which the
+        // library doesn't come with. scripts/check-native-code.sh fails once something uses it after all.
+        variant.packaging.jniLibs.excludes
+            .add("**/libandroidx.graphics.path.so")
         // Each AndroidX library brings a META-INF/*.version file with its version number. Only the tools that connect
         // to a debuggable app read them, such as Android Studio's Layout Inspector, and no code in the APK does;
         // release APKs leave out the 51 files (about 10 KB). Debug builds keep them for the tools.
@@ -127,7 +133,10 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
     baselineProfile(projects.baselineProfile)
     // Coffees through Google Play (#77); the GitHub build has no Google Play code.
-    "playImplementation"(libs.billing.ktx)
+    "playImplementation"(libs.billing.ktx) {
+        // The library asks for Google's location library, and that one for its places library, but calls neither.
+        exclude(group = "com.google.android.gms", module = "play-services-location")
+    }
 
     testImplementation(projects.core.testing)
     testImplementation(libs.androidx.test.core)

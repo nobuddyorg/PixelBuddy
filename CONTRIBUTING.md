@@ -25,7 +25,7 @@ change is one focused pull request with green CI, following [docs/PLAN.md](docs/
 
 | What | Command |
 |---|---|
-| Everything CI runs | `./gradlew spotlessCheck ciCheck -Proborazzi.test.compare=true && scripts/check-screenshots.sh` (build, lint of both flavours, unit and screenshot tests, coverage, the Play bundle; the release workflow runs the same, #171), plus `python3 -m unittest discover -s scripts` and `scripts/check-listing.py fastlane/metadata/android` |
+| Everything CI runs | `./gradlew spotlessCheck ciCheck -Proborazzi.test.compare=true && scripts/check-screenshots.sh` (build, lint of both flavours, unit and screenshot tests, coverage, unused libraries, the Play bundle; the release workflow runs the same, #171), plus `python3 -m unittest discover -s scripts`, `scripts/check-dead-code.py` and `scripts/check-listing.py fastlane/metadata/android` |
 | Debug APK | `./gradlew :app:assembleGithubDebug` (installs next to a release build as `…pixelbuddy.debug`); `assemblePlayDebug` for the Google Play build (#77) |
 | Unit tests | `./gradlew testDebugUnitTest :core:pixel-engine:test :core:search:test` |
 | Lint | `./gradlew :app:lintGithubDebug :app:lintPlayDebug` (covers all modules) |
@@ -40,6 +40,8 @@ change is one focused pull request with green CI, following [docs/PLAN.md](docs/
 | Memory (#56: heap and anonymous RSS while home starts and shows every app; #261: the same with 300 synthetic apps, `homeMemoryManyApps`; CI limits in kB per test in `.github/memory-budget.json`, null to only report) | Runs with the startup benchmark; `scripts/check-memory.py baseline-profile/build/outputs/connected_android_test_additional_output` |
 | Monkey test (#295: random taps, swipes and keys as the home app, once with nearly everything on and once from a fresh install; nightly and by hand in CI's *Monkey* workflow, with a seed and an event count) | Emulator like CI's (API 33, Pixel 6 profile, animations off), `./gradlew :app:assembleGithubDebug :app:assembleGithubDebugAndroidTest`, then `scripts/monkey.sh -s <seed> -n <events> -p seeded\|fresh\|both`; outputs in `build/monkey` |
 | Memory leaks | Debug builds include LeakCanary (a "Leaks" app appears next to the debug build) and the emulator tests fail on a leak; release builds don't include it |
+| Unused code | `scripts/check-dead-code.py`, about a second: Kotlin declarations whose name stands nowhere else. `git config core.hooksPath .githooks`, once per clone, runs it before each commit |
+| Unused libraries | `./gradlew buildHealth` (part of `ciCheck`) → `build/reports/dependency-analysis/build-health-report.txt` |
 | CI check scripts (benchmarks, store listing, aapt2 checksums) | `python3 -m unittest discover -s scripts` |
 | Store listing limits (#75: Google Play's title, short and full description) | `scripts/check-listing.py fastlane/metadata/android` |
 | Mutation tests (nightly in CI; it fails below the mutation score and line coverage in each module's `pitest {}`, #174) | `./gradlew :core:pixel-engine:pitest :core:search:pitest` → `core/<module>/build/reports/pitest/index.html` |
@@ -110,7 +112,8 @@ The same thing has one name in each language (#279), in the app, the README and 
 ## Dependencies
 
 - Versions live in `gradle/libs.versions.toml`. Add new libraries only when needed, and prefer AndroidX and
-  platform APIs.
+  platform APIs. A library or a declaration that nothing uses fails CI: remove it. If one is needed all the same, exclude
+  it in the root `build.gradle.kts` or in `scripts/check-dead-code.py`, with the reason.
 - Gradle verifies every dependency against `gradle/verification-metadata.xml`. After adding or updating one:
 
   ```sh
