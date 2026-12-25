@@ -39,8 +39,6 @@ class AndroidComposeConventionPlugin : Plugin<Project> {
                 add("testImplementation", bom)
                 add("implementation", libs.findLibrary("compose-ui").get())
                 add("implementation", libs.findLibrary("compose-foundation").get())
-                add("implementation", libs.findLibrary("compose-ui-tooling-preview").get())
-                add("debugImplementation", libs.findLibrary("compose-ui-tooling").get())
                 add("debugImplementation", libs.findLibrary("compose-ui-test-manifest").get())
                 add("lintChecks", libs.findLibrary("compose-lint-checks").get())
 
@@ -48,8 +46,6 @@ class AndroidComposeConventionPlugin : Plugin<Project> {
                 add("testImplementation", libs.findLibrary("robolectric").get())
                 add("testImplementation", libs.findLibrary("compose-ui-test-junit4").get())
                 add("testImplementation", libs.findLibrary("roborazzi").get())
-                add("testImplementation", libs.findLibrary("roborazzi-compose").get())
-                add("testImplementation", libs.findLibrary("roborazzi-junit-rule").get())
             }
         }
     }

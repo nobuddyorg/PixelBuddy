@@ -77,14 +77,13 @@ internal class Mine(
         val mason: Int,
         val strip: Int,
         val band: Int,
-        val bandSpread: Int,
     )
 
     private val sizes =
         when {
-            big -> Sizes(17, 23, 3, 3, 2, 4, 4, 9, 6)
-            tiny -> Sizes(3, min(5, max(3, room - 4)), 1, 1, 0, 0, 1, 4, 2)
-            else -> Sizes(11, min(13, max(9, room - 10)), 2, 2, 1, 2, 2, 5, 3)
+            big -> Sizes(17, 23, 3, 3, 2, 4, 4, 9)
+            tiny -> Sizes(3, min(5, max(3, room - 4)), 1, 1, 0, 0, 1, 4)
+            else -> Sizes(11, min(13, max(9, room - 10)), 2, 2, 1, 2, 2, 5)
         }
 
     /** The ground's back edge, where the rock face stands: a strip of gravel lies in front of it. */

@@ -133,7 +133,10 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
     baselineProfile(projects.baselineProfile)
     // Coffees through Google Play (#77); the GitHub build has no Google Play code.
-    "playImplementation"(libs.billing.ktx)
+    "playImplementation"(libs.billing.ktx) {
+        // The library asks for Google's location library, and that one for its places library, but calls neither.
+        exclude(group = "com.google.android.gms", module = "play-services-location")
+    }
 
     testImplementation(projects.core.testing)
     testImplementation(libs.androidx.test.core)

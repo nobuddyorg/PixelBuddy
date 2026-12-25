@@ -10,6 +10,7 @@ plugins {
     alias(libs.plugins.pitest) apply false
     alias(libs.plugins.kover)
     alias(libs.plugins.spotless)
+    alias(libs.plugins.dependency.analysis)
 }
 
 val ktlintVersion: String = libs.versions.ktlint.get()
@@ -66,12 +67,45 @@ kover {
     }
 }
 
+// Libraries nothing uses fail the build: ./gradlew buildHealth. Its other advice, such as declaring what comes along
+// with a library, is left out: the modules declare the libraries they mean, not each of their parts.
+subprojects {
+    // Not the folders that only group modules (:core, :feature).
+    if (buildFile.exists()) apply(plugin = "com.autonomousapps.dependency-analysis")
+}
+
+dependencyAnalysis {
+    structure {
+        // A "-ktx" library counts as used with the one it extends. core-ktx has to stay: its code moved into core, and
+        // without it another library brings an older one that has the same classes again.
+        ignoreKtx(true)
+    }
+    issues {
+        all {
+            // One by one: ignoring "any" would ignore the unused ones, too.
+            onUsedTransitiveDependencies { severity("ignore") }
+            onIncorrectConfiguration { severity("ignore") }
+            onCompileOnly { severity("ignore") }
+            onRuntimeOnly { severity("ignore") }
+            onUnusedDependencies {
+                severity("fail")
+                // The API that tests use and the engine that runs them, in one library.
+                exclude("org.junit.jupiter:junit-jupiter")
+            }
+        }
+        // All of it is test code, but it has no tests of its own for the libraries every module gets for them.
+        project(":core:testing") {
+            onUnusedDependencies { exclude("junit:junit", "org.jetbrains.kotlin:kotlin-test") }
+        }
+    }
+}
+
 // Everything CI and the release check with Gradle, in one place (#171):
 //   ./gradlew ciCheck -Proborazzi.test.verify=true
-// The format (spotlessCheck) and the Python checks run as steps of their own.
+// The format (spotlessCheck) and the Python checks, unused code among them, run as steps of their own.
 tasks.register("ciCheck") {
     group = "verification"
-    description = "Build, lint (both flavours), unit and screenshot tests, coverage and the Play bundle, as in CI."
+    description = "Build, lint (both flavours), tests, coverage, unused libraries and the Play bundle, as in CI."
     // Every module's build, as `./gradlew build` runs it: a plain "build" here would be the root project's alone, which
     // leaves out the modules' assemble (the release APK the size check measures) and their lint. The folders that only
     // group modules (:core, :feature) have no build task.
@@ -85,6 +119,7 @@ tasks.register("ciCheck") {
         ":app:assembleGithubRelease",
         ":app:lintPlayDebug",
         ":app:bundlePlayRelease",
+        ":buildHealth",
         ":koverVerify",
         ":koverVerifyUnit",
         ":core:pixel-engine:koverVerify",

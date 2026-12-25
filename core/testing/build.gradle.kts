@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.pixelbuddy.android.library)
-    alias(libs.plugins.pixelbuddy.android.compose)
 }
 
 // Test code the modules share (#252), consumed with testImplementation(projects.core.testing). It is left out of the
@@ -15,10 +14,10 @@ android {
 
 dependencies {
     api(projects.core.data)
-    // Gives the Compose test libraries their versions also in modules without Compose (core:data's tests).
+    // Gives the Compose test library its version also in modules without Compose (core:data's tests).
     api(platform(libs.compose.bom))
-    api(libs.compose.ui.test.junit4)
-    api(libs.androidx.lifecycle.runtime.compose)
+    api(libs.compose.ui.test)
+    api(libs.androidx.lifecycle.runtime)
     // The fakes' flows (MutableStateFlow, MutableSharedFlow) are part of what they offer.
     api(libs.kotlinx.coroutines.android)
     implementation(libs.kotlin.test)

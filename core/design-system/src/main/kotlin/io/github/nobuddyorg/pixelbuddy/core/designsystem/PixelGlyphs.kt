@@ -23,8 +23,6 @@ object PixelGlyphs {
             ' ' to listOf("..", "..", "..", "..", "..", "..", ".."),
         )
 
-    val supported: Set<Char> get() = table.keys
-
     /** Glyph rows; each row is a string of `#` (on) and `.` (off). */
     fun glyph(char: Char): List<String> = table[char] ?: error("No pixel glyph for '$char'")
 
