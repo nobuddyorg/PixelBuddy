@@ -17,7 +17,8 @@ reads stays on your phone.
 
 <p>
   <img src="docs/screenshots/home.png" width="200" alt="Home: pixel clock, date, battery HP bar, weather, pixelated favorites on the dithered sky, alphabet rail">
-  <img src="docs/screenshots/home-neon.png" width="200" alt="The same home with the icons drawn as neon lines">
+  <img src="docs/screenshots/home-retro-world.png" width="200" alt="Home with a retro world over the sky, a pirate island with a ship, and the pixel pet asleep next to the search">
+  <img src="docs/screenshots/home-neon.png" width="200" alt="Home with the icons drawn as neon lines over a synthwave highway">
   <img src="docs/screenshots/rail.png" width="200" alt="Dragging along the alphabet rail shows the apps of a letter">
   <img src="docs/screenshots/search.png" width="200" alt="Search with highlighted matches">
   <img src="docs/screenshots/icon-editor.png" width="200" alt="Icon style editor with live preview and presets">
@@ -131,7 +132,15 @@ as they are. It only replaces the look of the home screen and the app list, and 
 
 <img src="core/design-system/src/test/screenshots/MovingSky_habits.png" width="400" alt="Four pixel skies: calm and clear, busy and cloudy, a storm cloud when a time limit is near, a starry night after a calm evening">
 
-<sub>Rendered by the app's own sky code in the screenshot tests.</sub>
+<p>
+  <img src="core/design-system/src/test/screenshots/Backdrop_haunted_mansion.png" width="150" alt="Retro world: a haunted mansion on a hill at dusk">
+  <img src="core/design-system/src/test/screenshots/Backdrop_mushroom_land_day.png" width="150" alt="Retro world: a mushroom land by day">
+  <img src="core/design-system/src/test/screenshots/Backdrop_lava_castle_dragon.png" width="150" alt="Retro world: a lava castle at night, a dragon on its tower">
+  <img src="core/design-system/src/test/screenshots/Backdrop_space_astronaut.png" width="150" alt="Retro world: a ringed planet in deep space, an astronaut tumbling round it">
+  <img src="core/design-system/src/test/screenshots/Backdrop_arabian_nights_day_genie.png" width="150" alt="Retro world: Arabian nights by day, a genie out of the lamp">
+</p>
+
+<sub>Rendered by the app's own sky and world code in the screenshot tests.</sub>
 
 ## Install
 
