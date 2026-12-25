@@ -26,6 +26,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.ByteArrayOutputStream
 import java.util.regex.Pattern
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -140,7 +141,8 @@ class DeclarationVideo {
             mark("end")
         } catch (failure: Throwable) {
             shell("screencap -p $OUTPUT_DIR/$name-failed.png")
-            shell("uiautomator dump $OUTPUT_DIR/$name-failed.xml")
+            val contents = ByteArrayOutputStream().also { device.dumpWindowHierarchy(it) }
+            write("$OUTPUT_DIR/$name-failed.xml", contents.toString())
             throw failure
         } finally {
             // Interrupted, it finishes the file; its output ends once it has.
@@ -212,7 +214,7 @@ class DeclarationVideo {
         val y = device.displayHeight * 4 / 5
         mark("tap", x, y)
         device.swipe(x, y, x, y, LONG_PRESS_STEPS)
-        shown(By.textContains("Back"))
+        shown(By.text("Settings"))
         pause(SHORT_MS)
         tap(scrollTo(By.text(page)))
         pause(SHORT_MS)
