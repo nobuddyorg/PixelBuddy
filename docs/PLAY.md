@@ -95,10 +95,19 @@ location can be kilometers off, too rough for a place. It is used only then and 
 while it shows, where the phone is once as it comes on screen); `ACCESS_BACKGROUND_LOCATION` is never requested
 (`MainActivityTest` pins that).
 
-- **Declaration:** Play Console's location permissions declaration (Policy → App content → Sensitive app permissions)
-  is for background location, so none is needed: places are checked as home comes on screen, with no geofencing.
-  *Assumption*: check whether the form asks anyway when it is filled in; if it does, answer "foreground only: reads the
-  connected Wi-Fi's name and, as the home screen opens, where the phone is, for an optional feature the user sets up".
+- **Declaration:** needed. Google asks it of
+  [every app with `ACCESS_FINE_LOCATION`](https://support.google.com/googleplay/android-developer/answer/17033915):
+  the form opens in December 2026 and is mandatory from January 27, 2027. Play Console → Policy → App content →
+  Sensitive app permissions. PixelBuddy's answers:
+  - *Which features:* "Area specific actions" for places and "Other" for the Wi-Fi. "PixelBuddy is a home screen app.
+    Users can save setups of their home screen (cartridges) and optionally give each a place or a Wi-Fi network. When
+    the home screen comes on screen at that place or on that Wi-Fi, the matching setup is put in. Off by default. Used
+    only while the home screen is visible, never in the background. The location is compared on the device and
+    dropped; it is never sent."
+  - *Why coarse location or the location button isn't enough:* "Approximate location can be off by kilometers, so it
+    can't tell home from work. Android gives an app the name of the connected Wi-Fi only with precise location. The
+    location button gives access for one tap, but the setup has to change by itself each time the home screen opens,
+    without a tap."
 - **Prominent disclosure:** before Android's permission question, PixelBuddy asks "Allow precise location?": why a
   cartridge's Wi-Fi and place need it, that only the Wi-Fi's name and, for a place, where the phone is are read (when
   one is added, and while home is on screen), never in the background, that only the Wi-Fi names and places the user
@@ -110,6 +119,26 @@ while it shows, where the phone is once as it comes on screen); `ACCESS_BACKGROU
   question, tap "► No, thanks" (nothing is asked), tap the button again, "► Agree and continue", choose "Precise" in
   Android's question; "Within 250 m of the place you saved" appears. Back on home, the cartridge goes in. The same
   works with "► Add the Wi-Fi you're on".
+
+## Contacts (#69)
+
+Google asks a declaration of
+[every app that targets Android 17 and has `READ_CONTACTS`](https://support.google.com/googleplay/android-developer/answer/16935362):
+Play Console asks for it since September 2026, and it is mandatory from January 27, 2027. Same page as for the location.
+PixelBuddy's answers:
+
+- *Use case:* "Other"; Google's list has none for a search. "PixelBuddy is a home screen app with a search for apps,
+  shortcuts and settings. If the user turns on 'Contacts in the search' (off by default), contacts whose name matches
+  the typed text show among the results, and a tap opens the contact in the contacts app. Only names are read, only
+  while the search is in use. Nothing is stored or sent."
+- *Why the Contact Picker isn't enough:* "The picker is a separate system screen for choosing contacts to hand to an
+  app. Here nothing is handed over: the contacts have to show up while the user types, in the same list as the apps.
+  The picker also exists only on Android 17 and newer, and PixelBuddy supports Android 10 and newer."
+- **Risk:** *assumption*: Google may refuse it, as searching contacts isn't among its use cases. Then leave the contacts
+  search out of the Play build: `app/src/play/AndroidManifest.xml` removes the permission, the settings stop offering
+  "Contacts in the search" there, and PRIVACY.md and the listing say so.
+- **Video,** if the form asks for one: Settings → Search on home → turn on "Contacts in the search" → Android's question
+  → allow; back on home, swipe up, type a name, tap the contact: it opens in the contacts app.
 
 ## Notification access and usage access
 
