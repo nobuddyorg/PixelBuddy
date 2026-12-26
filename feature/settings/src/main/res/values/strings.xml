@@ -484,7 +484,7 @@
     <string name="keywords_focus">focus, concentrate, distraction, block, do not disturb, work, study, schedule, timer, countdown</string>
     <string name="keywords_cartridges">profile, slot, mode, setup, preset, game save, switch, swap, work, night, travel, NFC, tag, sticker, Wi-Fi, wifi, WLAN, place, location, GPS</string>
     <string name="keywords_backup">export, import, backup, restore, file, Google Drive, new phone, transfer</string>
-    <string name="keywords_about">version, help, setup, licences, licenses, privacy, donate, support, coffee, GitHub, source</string>
+    <string name="keywords_about">version, help, setup, licences, licenses, privacy, imprint, donate, support, coffee, GitHub, source</string>
     <string name="keywords_home_app">home app, home screen, default launcher, launcher, default app, Home button</string>
 
     <string name="accent_title">Accent color</string>
@@ -944,6 +944,8 @@
     <string name="source_code_link" translatable="false">github.com/nobuddyorg/PixelBuddy</string>
     <string name="privacy">Privacy policy</string>
     <string name="privacy_summary">What PixelBuddy uses and why</string>
+    <string name="legal_notice">Legal notice</string>
+    <string name="legal_notice_link" translatable="false">nobuddy.org/about</string>
     <string name="coffee_title">Buy me a coffee ☕</string>
     <string name="coffee_through_play">Through Google Play</string>
     <string name="coffee_text">A coffee is a small thank-you to the developer. It unlocks nothing: every feature stays free.</string>

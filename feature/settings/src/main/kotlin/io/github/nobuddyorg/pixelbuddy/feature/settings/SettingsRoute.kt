@@ -840,6 +840,10 @@ fun SettingsRoute(
                         context.openWebPage(PRIVACY_URL)
                     }
 
+                    SettingsAction.OpenLegalNotice -> {
+                        context.openWebPage(LEGAL_NOTICE_URL)
+                    }
+
                     SettingsAction.OpenCoffee -> {
                         coffee.open(context::openWebPage) { page = SettingsPage.Coffee }
                     }
@@ -1232,6 +1236,7 @@ private const val GROUP_NAME_DELAY_MILLIS = 400L
 private const val OPEN_METEO_URL = "https://open-meteo.com/"
 private const val SOURCE_URL = "https://github.com/nobuddyorg/PixelBuddy"
 private const val PRIVACY_URL = "$SOURCE_URL/blob/main/PRIVACY.md"
+private const val LEGAL_NOTICE_URL = "https://nobuddy.org/about"
 
 /** Bundled by the design system together with the font. */
 private const val FONT_LICENSE_ASSET = "licenses/departure_mono_OFL.txt"

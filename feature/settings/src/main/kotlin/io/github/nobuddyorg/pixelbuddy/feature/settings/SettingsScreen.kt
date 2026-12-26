@@ -315,6 +315,9 @@ sealed interface SettingsAction {
     /** The privacy policy, PRIVACY.md, in the browser (#105; #75: Google Play wants it linked in the app). */
     data object OpenPrivacy : SettingsAction
 
+    /** Who is behind PixelBuddy: nobuddy.org's legal notice, in the browser. */
+    data object OpenLegalNotice : SettingsAction
+
     /** "Buy me a coffee": the browser page, or the coffee page with Google Play's coffees (#77). */
     data object OpenCoffee : SettingsAction
 

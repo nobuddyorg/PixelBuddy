@@ -152,9 +152,9 @@ nothing digital is given for it
 ([Payments policy FAQ](https://support.google.com/googleplay/android-developer/answer/10281818)). Buy Me a Coffee and
 its payment processor keep fees, so a link isn't safe. That is why the Play version has no Buy Me a Coffee link, and
 the store listing must not have one either. Nor may the pages the Play app opens: PRIVACY.md (Settings → About →
-*Privacy policy*) names the page without linking to it. *Assumption*: the repository page that *Source code* and the
-listing's website open is a project page, not a way to pay, though its README and Sponsor button link to Buy Me a
-Coffee; if review objects, point both to a page without the link.
+*Privacy policy*) names the page without linking to it, and nobuddy.org's About page (*Legal notice*) has no such link.
+*Assumption*: the repository page that *Source code* and the listing's website open is a project page, not a way to pay,
+though its README and Sponsor button link to Buy Me a Coffee; if review objects, point both to a page without the link.
 
 ## Closed test, then production
 

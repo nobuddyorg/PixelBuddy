@@ -413,3 +413,6 @@ Settings → About → *Buy me a coffee* is a small donation to the developer. I
 PixelBuddy doesn't take outside issues (see [Contributing](README.md#contributing)). Questions or problems about
 privacy can be sent privately as described in [SECURITY.md](SECURITY.md), or to the developer email on PixelBuddy's
 Google Play page.
+
+Who is behind PixelBuddy is in the [legal notice](https://nobuddy.org/about) on nobuddy.org; in the app, Settings →
+About → *Legal notice* opens it.

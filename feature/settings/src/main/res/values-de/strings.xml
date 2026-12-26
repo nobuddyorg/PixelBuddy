@@ -903,6 +903,7 @@
     <string name="source_code">Quellcode</string>
     <string name="privacy">Datenschutzerklärung</string>
     <string name="privacy_summary">Was PixelBuddy nutzt und warum</string>
+    <string name="legal_notice">Impressum</string>
     <string name="coffee_title">Spendier mir einen Kaffee ☕</string>
     <string name="coffee_through_play">Über Google Play</string>
     <string name="coffee_text">Ein Kaffee ist ein kleines Dankeschön an den Entwickler. Er schaltet nichts frei: Alle Funktionen bleiben kostenlos.</string>
