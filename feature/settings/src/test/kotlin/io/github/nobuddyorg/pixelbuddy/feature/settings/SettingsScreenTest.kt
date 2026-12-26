@@ -3458,6 +3458,18 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `the legal notice opens nobuddy_org's`() {
+        showRoute()
+        open("About")
+
+        compose.onNodeWithText("Legal notice").performScrollTo().performClick()
+
+        val intent = shadowOf(app).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals("https://nobuddy.org/about", intent.dataString)
+    }
+
+    @Test
     fun `buy me a coffee opens the Buy Me a Coffee page in the GitHub build`() {
         showRoute(donations = Donations.buyMeACoffee("nobuddy"))
         open("About")

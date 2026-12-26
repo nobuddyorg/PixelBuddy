@@ -96,6 +96,15 @@ class SettingsMenuTest {
     }
 
     @Test
+    fun `the legal notice is found on About`() {
+        val notice = find("legal notice").first()
+
+        assertEquals("Legal notice", notice.label)
+        assertEquals(SettingsPage.About, notice.page)
+        assertEquals(SettingsPage.About, find("imprint").first().page)
+    }
+
+    @Test
     fun `nothing is found for nothing or for words no setting has`() {
         assertEquals(emptyList(), find(""))
         assertEquals(emptyList(), find("   "))
@@ -192,6 +201,7 @@ class SettingsMenuTest {
         assertEquals(SettingsPage.Clock, find("textgrosse").first().page)
         assertEquals(SettingsPage.About, find("Datenschutz").first().page)
         assertEquals("Datenschutzerklärung", find("Datenschutzerklarung").first().label)
+        assertEquals("Impressum", find("Impressum").first().label)
         assertEquals(SettingsPage.TimeLimits, find("Bildschirmzeit").first().page)
     }
 }

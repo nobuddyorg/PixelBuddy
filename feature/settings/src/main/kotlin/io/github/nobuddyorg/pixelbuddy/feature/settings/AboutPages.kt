@@ -87,6 +87,7 @@ internal val aboutEntry: SettingsEntry =
             listOf(
                 R.string.source_code,
                 R.string.privacy,
+                R.string.legal_notice,
                 R.string.coffee_title,
                 R.string.weather_attribution,
                 R.string.settings_run_setup,
@@ -112,6 +113,11 @@ internal fun AboutPage(
             title = stringResource(R.string.privacy),
             subtitle = stringResource(R.string.privacy_summary),
             onClick = { onAction(SettingsAction.OpenPrivacy) },
+        )
+        ListRow(
+            title = stringResource(R.string.legal_notice),
+            subtitle = stringResource(R.string.legal_notice_link),
+            onClick = { onAction(SettingsAction.OpenLegalNotice) },
         )
         state.coffee?.let { coffee ->
             ListRow(
