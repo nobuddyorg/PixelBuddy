@@ -449,3 +449,7 @@ Appearance.backgroundStrength: Int
 GroupOpening.InList
 GroupOpening.PopUp
 GroupSettings.opening: GroupOpening
+CartridgeApps.groups: List<FavoriteGroup>
+FavoriteGroup.id: String?
+FavoriteGroup.position: Int
+Settings.favoriteGroups: List<FavoriteGroup>

@@ -1,6 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.settings
 
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteRef
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
@@ -428,7 +429,13 @@ data class CartridgeContent(
     ): Settings {
         var s = settings
         if (CartridgePart.Apps in parts && apps != null) {
-            s = s.copy(favorites = apps.favorites, favoriteShortcuts = apps.shortcuts, hidden = apps.hidden)
+            s =
+                s.copy(
+                    favorites = apps.favorites,
+                    favoriteShortcuts = apps.shortcuts,
+                    favoriteGroups = apps.groups,
+                    hidden = apps.hidden,
+                )
         }
         if (CartridgePart.Look in parts && look != null) s = look.applyTo(s)
         if (CartridgePart.Icons in parts && iconStyle != null) s = s.copy(iconStyle = iconStyle)
@@ -460,8 +467,8 @@ data class CartridgeContent(
     /** Without the shortcuts [refs] among the favorites (#265), null for all. */
     fun withoutFavoriteShortcuts(refs: Set<FavoriteRef.Shortcut>? = null): CartridgeContent {
         val apps = apps ?: return this
-        val left = StoredFavorites(apps.favorites, apps.shortcuts).withoutShortcuts(refs)
-        return copy(apps = apps.copy(favorites = left.apps, shortcuts = left.shortcuts))
+        val left = StoredFavorites(apps.favorites, apps.shortcuts, apps.groups).withoutShortcuts(refs)
+        return copy(apps = apps.copy(favorites = left.apps, shortcuts = left.shortcuts, groups = left.groups))
     }
 
     /** With the icon pictures named anew by [rename]. */
@@ -480,8 +487,12 @@ data class CartridgeContent(
         ): CartridgeContent =
             CartridgeContent(
                 apps =
-                    CartridgeApps(settings.favorites, settings.hidden, settings.favoriteShortcuts)
-                        .takeIf { CartridgePart.Apps in parts },
+                    CartridgeApps(
+                        settings.favorites,
+                        settings.hidden,
+                        settings.favoriteShortcuts,
+                        settings.favoriteGroups,
+                    ).takeIf { CartridgePart.Apps in parts },
                 look = CartridgeLook.of(settings).takeIf { CartridgePart.Look in parts },
                 iconStyle = settings.iconStyle.takeIf { CartridgePart.Icons in parts },
                 gestures = settings.gestures.takeIf { CartridgePart.Gestures in parts },
@@ -503,11 +514,16 @@ data class CartridgeApps(
     val hidden: Set<AppKey> = emptySet(),
     /** The shortcuts among the favorites (#265), as in [Settings.favoriteShortcuts]; none in older cartridges. */
     val shortcuts: List<FavoriteShortcut> = emptyList(),
+    /**
+     * The groups among the favorites (#91), as in [Settings.favoriteGroups]; none in older cartridges. The groups
+     * themselves are in [CartridgeRest]: with others on home, one that isn't there doesn't show.
+     */
+    val groups: List<FavoriteGroup> = emptyList(),
 ) {
     /** Without [apps] (they were uninstalled), also their shortcuts; the others keep their order. */
     fun withoutApps(apps: Set<AppKey>): CartridgeApps {
-        val favorites = StoredFavorites(favorites, shortcuts).withoutApps(apps)
-        return CartridgeApps(favorites.apps, hidden - apps, favorites.shortcuts)
+        val favorites = StoredFavorites(favorites, shortcuts, groups).withoutApps(apps)
+        return CartridgeApps(favorites.apps, hidden - apps, favorites.shortcuts, favorites.groups)
     }
 }
 

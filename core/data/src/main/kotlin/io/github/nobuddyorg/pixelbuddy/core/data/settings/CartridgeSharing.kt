@@ -85,7 +85,7 @@ object CartridgeSharing {
                 ShareItem.Icons -> content.iconStyle != null
                 ShareItem.Gestures -> content.gestures != null
                 ShareItem.World, ShareItem.Pet, ShareItem.Home -> rest != null
-                ShareItem.Favorites -> !apps?.favorites.isNullOrEmpty()
+                ShareItem.Favorites -> apps != null && (apps.favorites.isNotEmpty() || apps.groups.isNotEmpty())
                 ShareItem.Hidden -> !apps?.hidden.isNullOrEmpty()
                 ShareItem.Groups -> !rest?.groups?.groups.isNullOrEmpty()
                 ShareItem.Focus -> content.focus != null
@@ -113,6 +113,16 @@ object CartridgeSharing {
                 CartridgeApps(
                     favorites = if (ShareItem.Favorites in chosen) apps.favorites else emptyList(),
                     hidden = if (ShareItem.Hidden in chosen) apps.hidden else emptySet(),
+                    // Only with the groups themselves: alone, they would name none over there.
+                    groups =
+                        if (chosen.containsAll(
+                                setOf(ShareItem.Favorites, ShareItem.Groups),
+                            )
+                        ) {
+                            apps.groups
+                        } else {
+                            emptyList()
+                        },
                 )
             }
         val rest =
@@ -233,6 +243,7 @@ object CartridgeSharing {
                     hidden = if (ShareItem.Hidden in leftOut) ownApps.hidden else apps.hidden,
                     // This phone's shortcuts stay among its own favorites; someone else's are never in a file.
                     shortcuts = if (ShareItem.Favorites in leftOut) ownApps.shortcuts else emptyList(),
+                    groups = if (ShareItem.Favorites in leftOut) ownApps.groups else apps.groups,
                 )
             }
         val rest =

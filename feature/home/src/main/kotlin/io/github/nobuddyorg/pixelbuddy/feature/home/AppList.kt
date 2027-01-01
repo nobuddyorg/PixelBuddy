@@ -136,32 +136,38 @@ internal fun LazyListScope.appList(
 }
 
 /** How far an open group's apps sit in from its header (#91). */
-private val GroupIndent = 24.dp
+internal val GroupIndent = 24.dp
 
-/** The groups open in the list (#91), by id, through a rotation or the process being recreated; never stored. */
+/**
+ * The groups open in the list (#91), by id, or among the favorites, by row, through a rotation or the process being
+ * recreated; never stored.
+ */
 internal val OpenGroupsSaver: Saver<Set<String>, Any> = listSaver({ it.toList() }, { it.toSet() })
 
 /**
- * A group's header in the list of all apps (#91), lined up with the app rows: its [icon], name and how many apps it
- * shows, then ► while it is closed or ▼ while [open]. A tap opens or closes it ([onToggle]; one that pops up over the
- * list is never [open] here), a long press edits it ([onEdit]). TalkBack reads its name, that it is a group and its
- * count, e.g. "Games, group, 4 apps", and whether it is open. With [notifications] its icon has a dot like an app's
- * (#92), which TalkBack reads as the count after the rest.
+ * A group's header in the list of all apps (#91) and among the favorites, lined up with the app rows: its [icon], [name]
+ * and [count], how many apps it shows, then ► while it is closed or ▼ while [open]; only the icon without [showLabel],
+ * like the favorites' names. A tap opens or closes it ([onToggle]; one that pops up over home is never [open] here), a
+ * long press does what [longClickLabel] says ([onLongClick]). TalkBack reads [summary], e.g. "Games, group, 4 apps", and
+ * whether it is open. With [notifications] its icon has a dot like an app's (#92), which TalkBack reads as the count
+ * after the rest. The entry with all groups is one too: it counts groups.
  */
 @Composable
 internal fun GroupRow(
-    group: HomeGroup,
+    name: String,
+    count: Int,
+    summary: String,
     open: Boolean,
     icon: @Composable () -> Unit,
     onToggle: () -> Unit,
-    onEdit: () -> Unit,
+    longClickLabel: String,
+    onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     layout: HomeLayout = HomeLayout(),
+    showLabel: Boolean = true,
     /** How many notifications its apps have; 0 while the dots are off or it is open, where the apps show theirs. */
     notifications: Int = 0,
 ) {
-    val count = group.apps.size
-    val summary = pluralStringResource(R.plurals.home_group_description, count, group.name, count)
     val description =
         if (notifications > 0) {
             pluralStringResource(R.plurals.home_app_notifications, notifications, summary, notifications)
@@ -169,7 +175,6 @@ internal fun GroupRow(
             summary
         }
     val state = stringResource(if (open) R.string.home_group_open else R.string.home_group_closed)
-    val editLabel = stringResource(R.string.home_group_edit)
     val accent = PixelBuddyTheme.style.accent
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -180,8 +185,8 @@ internal fun GroupRow(
                 .heightIn(min = 48.dp)
                 .combinedClickable(
                     role = Role.Button,
-                    onLongClickLabel = editLabel,
-                    onLongClick = onEdit,
+                    onLongClickLabel = longClickLabel,
+                    onLongClick = onLongClick,
                     onClick = onToggle,
                 ).semantics(mergeDescendants = true) {
                     contentDescription = description
@@ -193,9 +198,10 @@ internal fun GroupRow(
             icon()
             if (notifications > 0) NotificationDot(Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp))
         }
+        if (!showLabel) return@Row
         // Like an app's marks: the count and the arrow always show, a long name ends in "…" before them.
         NameWithBadges(
-            name = AnnotatedString(group.name),
+            name = AnnotatedString(name),
             badges =
                 buildAnnotatedString {
                     withStyle(SpanStyle(color = accent, fontSize = PixelText.small.fontSize)) { append("  $count") }

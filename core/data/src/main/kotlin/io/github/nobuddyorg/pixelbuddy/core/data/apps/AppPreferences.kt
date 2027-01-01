@@ -16,7 +16,7 @@ interface PerAppData {
 }
 
 /**
- * The stored choices [AppRepository] needs: favorites (also shortcuts, #265), hidden apps, names, groups and the
+ * The stored choices [AppRepository] needs: favorites (also shortcuts, #265, and groups), hidden apps, names, groups and the
  * cleanup after uninstalls.
  */
 interface AppPreferences : PerAppData {
@@ -25,6 +25,9 @@ interface AppPreferences : PerAppData {
 
     /** Shortcuts pinned to home among the favorites (#265), each with its place among them. */
     val favoriteShortcuts: Flow<List<FavoriteShortcut>> get() = flowOf(emptyList())
+
+    /** The groups among the favorites (#91), each with its place among them. */
+    val favoriteGroups: Flow<List<FavoriteGroup>> get() = flowOf(emptyList())
 
     val hidden: Flow<Set<AppKey>>
 

@@ -97,6 +97,11 @@
         <item quantity="one">%1$s, group, %2$d app</item>
         <item quantity="other">%1$s, group, %2$d apps</item>
     </plurals>
+    <!-- The favorite that holds every group, for TalkBack: "Groups, 3 groups". -->
+    <plurals name="home_groups_description">
+        <item quantity="one">%1$s, %2$d group</item>
+        <item quantity="other">%1$s, %2$d groups</item>
+    </plurals>
     <!-- A group the search found by its name (#91): how many apps it holds. -->
     <plurals name="home_group_apps">
         <item quantity="one">%1$d app</item>
@@ -106,6 +111,9 @@
     <string name="home_group_closed">Closed</string>
     <!-- Label of the long-press action on a group, announced by TalkBack. -->
     <string name="home_group_edit">Edit group</string>
+    <!-- A group among the favorites: the label of its long press, which opens a menu, and that menu's way to the settings of all groups. -->
+    <string name="home_group_options">Group options</string>
+    <string name="home_groups_edit">Edit groups</string>
     <!-- The dialog that gives an app a name of its own (#99). -->
     <string name="home_rename_title">Rename %1$s</string>
     <string name="home_rename_field">New name</string>

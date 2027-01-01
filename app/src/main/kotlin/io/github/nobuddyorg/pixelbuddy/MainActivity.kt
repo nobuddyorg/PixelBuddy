@@ -189,6 +189,7 @@ class MainActivity : ComponentActivity() {
                     HomeSettingsPage.Focus -> SettingsPage.Focus
                     HomeSettingsPage.Cartridges -> SettingsPage.Cartridges
                     HomeSettingsPage.World -> SettingsPage.World
+                    HomeSettingsPage.Groups -> SettingsPage.Groups
                 }
     }
 }

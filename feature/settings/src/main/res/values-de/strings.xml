@@ -122,6 +122,10 @@
     <string name="groups_opening_pop_up">Als Pop-up</string>
     <string name="groups_apps_in_list">Gruppierte Apps auch in der Liste</string>
     <string name="groups_apps_in_list_summary">Aus: Sie stehen nur in ihrer Gruppe</string>
+    <string name="groups_all_favorite">Alle Gruppen als Favorit</string>
+    <string name="groups_all_favorite_summary">Ein Eintrag auf dem Startbildschirm, der jede Gruppe enthält</string>
+    <string name="group_favorite">In den Favoriten</string>
+    <string name="group_favorite_summary">Öffnet sich direkt auf dem Startbildschirm, wie in der Liste</string>
     <string name="group_edit_title">Gruppe bearbeiten</string>
     <string name="group_name">Name</string>
     <string name="group_name_hint">Name der Gruppe</string>

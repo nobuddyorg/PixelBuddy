@@ -2,6 +2,7 @@ package io.github.nobuddyorg.pixelbuddy.core.data.settings
 
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeSwitch
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconLayer
@@ -61,6 +62,7 @@ class CartridgeRestTest {
             focus = FocusSettings(apps = setOf(chat), behavior = FocusBehavior.Hide),
             world = WorldSettings(enabled = false, details = true),
             pet = PetSettings(enabled = true, skin = PetSkin.Plum, name = "Pip"),
+            favoriteGroups = listOf(FavoriteGroup(null, 0)),
         )
 
     @Test
@@ -80,6 +82,8 @@ class CartridgeRestTest {
                 "favorites",
                 // With the favorites, in the apps part (#265).
                 "favoriteShortcuts",
+                // Likewise the groups among them (#91).
+                "favoriteGroups",
                 "hidden",
                 "groups",
                 "appearance",

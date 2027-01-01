@@ -97,6 +97,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcuts
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppState
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteRef
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupOpening
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeFavorite
@@ -145,9 +146,6 @@ internal enum class HomeView {
     /** The search field; without a query it shows the most used apps, or every app while they are off. */
     Search,
 }
-
-/** Row ids of the favorites start with this. */
-private const val FAVORITE_ROW = "favorite/"
 
 /** The row id of the last started app on home. */
 private const val LAST_ROW = "last/"
@@ -221,7 +219,8 @@ data class RailOptions(
  * menu puts it into a group or starts a new one with it ([AppAction.SetGroup], [AppAction.NewGroup]). While the groups
  * sit above or below the letters, the rail has ■ for them. A typed search finds them by name, before the shortcuts,
  * and opens one in the list of all apps, or over the search if groups pop up; the apps it finds say which group they
- * are in.
+ * are in. A group can be a favorite too, and so can one entry with all groups: they open right there, in place until
+ * Home or as a pop-up, and a long press opens their menu ([onMoveFavorite], [onRemoveFavorite], [onEditGroups]).
  * The day on the sky ([skyHabit], #101) decides the clouds, the stars and a storm cloud of the theme's moving sky,
  * or of its still layer when only the day is on the sky. With [onSkyTap], a tap on empty sky on the favorites opens
  * "Your day" (not while they are reordered or something lies over home; the saucer still takes its tap first), and
@@ -295,6 +294,14 @@ fun HomeScreen(
     groupIcon: @Composable (HomeGroup) -> Unit = { PixelSymbol(it.icon.pixels, 48.dp) },
     /** A long press on a group in the list (#91): its editor in the settings. */
     onEditGroup: (HomeGroup) -> Unit = {},
+    /** The symbol of the favorite with all groups, as large as [groupIcon]. */
+    allGroupsIcon: @Composable () -> Unit = { PixelSymbol(AllGroupsPixels, 48.dp) },
+    /** The settings of all groups, from that favorite's menu. */
+    onEditGroups: () -> Unit = {},
+    /** Moves a favorite that is a group, or all groups, by some places among the favorites; negative is up. */
+    onMoveFavorite: (FavoriteRef, Int) -> Unit = { _, _ -> },
+    /** Takes such a favorite off the favorites. */
+    onRemoveFavorite: (FavoriteRef) -> Unit = {},
     /** The day on the sky (#101); null leaves the sky as the moving sky draws it. */
     skyHabit: SkyHabit? = null,
     /**
@@ -427,16 +434,30 @@ fun HomeScreen(
     val groupsPopUp = home.groupOpening == GroupOpening.PopUp
     val unfolded = if (groupsPopUp) emptySet() else openGroups
     val rows = remember(home.sections, unfolded) { listRows(home.sections, unfolded) }
-    // The group open over the list or the search instead, by id; Home closes it.
-    var poppedUp by rememberSaveable(resetKey) { mutableStateOf<String?>(null) }
-    val popUp =
-        home.groups.firstOrNull {
-            groupsPopUp && view != HomeView.Favorites && it.id == poppedUp && it.apps.isNotEmpty()
+    // Those open among the favorites, by their row; Home closes them, so the favorites are as they were.
+    var openFavorites by rememberSaveable(resetKey, stateSaver = OpenGroupsSaver) { mutableStateOf(emptySet<String>()) }
+    val favoriteRows =
+        remember(home.favoriteItems, openFavorites, groupsPopUp) {
+            favoriteRows(home.favoriteItems, if (groupsPopUp) emptySet() else openFavorites)
         }
-    // Gone with its last app, the setting or the view: it doesn't come back with them. Not before the apps are loaded,
-    // after the process was recreated.
-    LaunchedEffect(popUp == null, home.apps.isEmpty()) {
-        if (popUp == null && home.apps.isNotEmpty()) poppedUp = null
+    // The group open over home instead, by id, and whether all groups are, under it; Home closes both.
+    var poppedUp by rememberSaveable(resetKey) { mutableStateOf<String?>(null) }
+    var allPoppedUp by rememberSaveable(resetKey) { mutableStateOf(false) }
+    val popUp = home.groups.firstOrNull { groupsPopUp && it.id == poppedUp && it.apps.isNotEmpty() }
+    val allGroups = remember(home.groups) { HomeFavorite.AllGroups.of(home.groups) }
+    val allPopUp = allGroups?.takeIf { groupsPopUp && allPoppedUp }
+    val poppingUp = popUp != null || allPopUp != null
+    val closePopUps = {
+        poppedUp = null
+        allPoppedUp = false
+    }
+    // Gone with its last app or the setting: it doesn't come back with them. Not before the apps are loaded, after the
+    // process was recreated.
+    LaunchedEffect(popUp == null, allPopUp == null, home.apps.isEmpty()) {
+        if (home.apps.isNotEmpty()) {
+            if (popUp == null) poppedUp = null
+            if (allPopUp == null) allPoppedUp = false
+        }
     }
     // Where each section starts in the list of all apps: its label, then its apps and groups.
     val sectionStarts = remember(rows) { sectionStarts(rows) }
@@ -463,7 +484,7 @@ fun HomeScreen(
     LaunchedEffect(closeSearch) {
         if (closeSearch != searchClosed) {
             searchClosed = closeSearch
-            poppedUp = null
+            closePopUps()
             if (view == HomeView.Search) view = HomeView.Favorites
         }
     }
@@ -590,6 +611,11 @@ fun HomeScreen(
             home.favoriteItems.mapNotNullTo(HashSet()) { (it as? HomeFavorite.Shortcut)?.shortcut?.key }
         }
     val isFavorite: (AppShortcut) -> Boolean = { it.key in favoriteShortcuts }
+    val reorder = {
+        closePopUps()
+        view = HomeView.Favorites
+        reordering = true
+    }
     val entry: SearchEntry = { rowId, app, highlight, top ->
         val lastRow = rowId.startsWith(LAST_ROW)
         val isPaused = app.key in paused
@@ -608,21 +634,21 @@ fun HomeScreen(
                     lastRow || (rowId.startsWith(FAVORITE_ROW) && app.key == lastApp?.key)
                 },
             roundOutline = lastAppOutlineShape == LastAppOutlineShape.Rounded,
-            showLabel = favoriteLabels || !rowId.startsWith(FAVORITE_ROW),
+            showLabel =
+                favoriteLabels || !(rowId.startsWith(FAVORITE_ROW) || rowId.startsWith(FAVORITE_GROUP_ROW)),
             menuOpen = rowId == menuRow,
             icon = icon,
             onAppClick = { app, from ->
                 onAppClick(app, from)
                 // A search is done once an app starts, and so is the group open over it or over the list; a paused one
                 // doesn't (#95), so what was typed stays.
-                if (!isPaused) poppedUp = null
+                if (!isPaused) closePopUps()
                 if (view == HomeView.Search && !isPaused) view = HomeView.Favorites
             },
             onAppAction = { action ->
                 when (action) {
                     is AppAction.ReorderFavorites -> {
-                        view = HomeView.Favorites
-                        reordering = true
+                        reorder()
                     }
 
                     is AppAction.Rename -> {
@@ -633,7 +659,7 @@ fun HomeScreen(
                     // focus keeps its app shut (#95).
                     is AppAction.OpenShortcut -> {
                         onAppAction(action)
-                        if (!isPaused) poppedUp = null
+                        if (!isPaused) closePopUps()
                         if (view == HomeView.Search && !isPaused) view = HomeView.Favorites
                     }
 
@@ -677,45 +703,116 @@ fun HomeScreen(
                 shortcut = shortcut,
                 favorite = FavoritePosition(index, home.favoriteItems.size),
                 onAction = { action ->
-                    if (action is AppAction.ReorderFavorites) {
-                        view = HomeView.Favorites
-                        reordering = true
-                    } else {
-                        onAppAction(action)
-                    }
+                    if (action is AppAction.ReorderFavorites) reorder() else onAppAction(action)
                 },
                 onDismiss = { menuRow = null },
             )
         }
     }
-    // A group's header in the list of all apps and in the search's list of every app (#91). Closed, its dot counts
-    // its apps' notifications, not those of apps a focus pauses (#95): open, the apps show their own.
+    // What a closed group's dot counts: its apps' notifications, not those of apps a focus pauses (#95).
+    val notificationsIn: (List<LauncherApp>) -> Int = { apps ->
+        if (notifications.isEmpty()) {
+            0
+        } else {
+            // Each one once: a notification is a package's, and two of its activities can be in one group.
+            val shown = apps.filterNot { it.key in paused }
+            notifications.count { n -> shown.any { it.component.packageName == n.packageName && it.user == n.user } }
+        }
+    }
+    val editLabel = stringResource(R.string.home_group_edit)
+    val groupMenuLabel = stringResource(R.string.home_group_options)
+    // A group's header: a long press edits it, or opens its menu as a favorite, with the row id of that.
+    val groupHeader: @Composable (HomeGroup, Boolean, String?, Boolean, () -> Unit) -> Unit =
+        { group, open, favoriteRow, showLabel, toggle ->
+            val count = group.apps.size
+            GroupRow(
+                name = group.name,
+                count = count,
+                summary = pluralStringResource(R.plurals.home_group_description, count, group.name, count),
+                open = open,
+                icon = { groupIcon(group) },
+                onToggle = { if (groupsPopUp) poppedUp = group.id else toggle() },
+                longClickLabel = if (favoriteRow == null) editLabel else groupMenuLabel,
+                onLongClick = { if (favoriteRow == null) onEditGroup(group) else menuRow = favoriteRow },
+                layout = layout,
+                showLabel = showLabel,
+                // Open, the apps show their own.
+                notifications = if (open) 0 else notificationsIn(group.apps),
+            )
+        }
+    // In the list of all apps and in the search's list of every app (#91).
     val groupRow: @Composable (ListRow.Group) -> Unit = { row ->
         val id = row.group.id
-        GroupRow(
-            group = row.group,
-            open = row.open,
-            icon = { groupIcon(row.group) },
-            onToggle = {
-                when {
-                    groupsPopUp -> poppedUp = id
-                    row.open -> openGroups -= id
-                    else -> openGroups += id
+        groupHeader(row.group, row.open, null, true) { openGroups = if (row.open) openGroups - id else openGroups + id }
+    }
+    // The menu of a group among the favorites, or of the one with all groups, while it is open.
+    val favoriteGroupMenu: @Composable (String, HomeFavorite, String, () -> Unit) -> Unit =
+        { rowId, favorite, edit, onEdit ->
+            val index = home.favoriteItems.indexOfFirst { it.id == favorite.id }
+            if (rowId == menuRow && index >= 0) {
+                FavoriteGroupMenu(
+                    title = favorite.shownLabel(),
+                    favorite = FavoritePosition(index, home.favoriteItems.size),
+                    editLabel = edit,
+                    onMove = { offset -> onMoveFavorite(favorite.ref, offset) },
+                    onReorder = reorder,
+                    onRemove = { onRemoveFavorite(favorite.ref) },
+                    onEdit = onEdit,
+                    onDismiss = { menuRow = null },
+                )
+            }
+        }
+    // One row of the favorites. What an open group holds sits in from it, without names where the favorites have none.
+    val favoriteRow: @Composable (FavoriteRow) -> Unit = { row ->
+        val toggle = {
+            openFavorites =
+                if (row.key in openFavorites) openFavorites - row.key else openFavorites + row.key
+        }
+        // Always a box of its own: a menu opens at what it is composed in, which would be the whole list otherwise.
+        Box(Modifier.padding(start = GroupIndent * row.depth)) {
+            when (row) {
+                is FavoriteRow.App -> {
+                    entry(row.key, row.app, emptyList(), false)
                 }
-            },
-            onEdit = { onEditGroup(row.group) },
-            layout = layout,
-            notifications =
-                if (row.open || notifications.isEmpty()) {
-                    0
-                } else {
-                    // Each one once: a notification is a package's, and two of its activities can be in one group.
-                    val shown = row.group.apps.filterNot { it.key in paused }
-                    notifications.count { n ->
-                        shown.any { it.component.packageName == n.packageName && it.user == n.user }
+
+                is FavoriteRow.Shortcut -> {
+                    shortcutEntry(row.key, row.favorite.shortcut)
+                }
+
+                is FavoriteRow.Group -> {
+                    val favorite = row.favorite
+                    groupHeader(row.group, row.open, row.key.takeIf { favorite != null }, favoriteLabels, toggle)
+                    if (favorite != null) {
+                        favoriteGroupMenu(row.key, favorite, editLabel) { onEditGroup(row.group) }
                     }
-                },
-        )
+                }
+
+                is FavoriteRow.AllGroups -> {
+                    val groups = row.favorite.groups
+                    val name = row.favorite.shownLabel()
+                    GroupRow(
+                        name = name,
+                        count = groups.size,
+                        summary =
+                            pluralStringResource(
+                                R.plurals.home_groups_description,
+                                groups.size,
+                                name,
+                                groups.size,
+                            ),
+                        open = row.open,
+                        icon = allGroupsIcon,
+                        onToggle = { if (groupsPopUp) allPoppedUp = true else toggle() },
+                        longClickLabel = groupMenuLabel,
+                        onLongClick = { menuRow = row.key },
+                        layout = layout,
+                        showLabel = favoriteLabels,
+                        notifications = if (row.open) 0 else notificationsIn(groups.flatMap { it.apps }),
+                    )
+                    favoriteGroupMenu(row.key, row.favorite, stringResource(R.string.home_groups_edit), onEditGroups)
+                }
+            }
+        }
     }
     // Groups found by their name (#91), above the shortcuts, contacts and settings: closest to the apps. Only those
     // home shows, i.e. with apps. Enter opens the best one while no app matches.
@@ -814,8 +911,9 @@ fun HomeScreen(
     ) {
         HomeBackground(Modifier.fillMaxSize())
         // Still while something covers the sky: the search (also while a pull shows it), the list of all apps, a
-        // menu, the rename dialog, the pause before an app opens.
-        val skyPaused = view != HomeView.Favorites || pulling || menuRow != null || renaming != null || covered
+        // menu, the rename dialog, an open group (#91), the pause before an app opens.
+        val skyPaused =
+            view != HomeView.Favorites || pulling || menuRow != null || renaming != null || covered || poppingUp
         PixelBuddyTheme.style.movingSky?.let { theme ->
             // Changes every few minutes at most, so the sky's input stays the same in between.
             val scene = remember(theme, skyHabit) { if (skyHabit != null) theme.copy(habit = skyHabit) else theme }
@@ -875,7 +973,7 @@ fun HomeScreen(
                             }
                         }
                         // Only shown by a pull: not there for TalkBack until it opens, nor under an open group (#91).
-                        .then(if (searching && popUp == null) Modifier else Modifier.clearAndSetSemantics {}),
+                        .then(if (searching && !poppingUp) Modifier else Modifier.clearAndSetSemantics {}),
                 onWebSearch =
                     onWebSearch?.let { search ->
                         { query ->
@@ -936,7 +1034,7 @@ fun HomeScreen(
                         alpha = SearchTransition.homeAlpha(covered)
                     }
                     // Fading out under the search, or under an open group (#91): only those are there for TalkBack.
-                    .then(if (searching || popUp != null) Modifier.clearAndSetSemantics {} else Modifier),
+                    .then(if (searching || poppingUp) Modifier.clearAndSetSemantics {} else Modifier),
             ) {
                 // Full width, so the header can sit left, centred or right.
                 Box(
@@ -965,26 +1063,32 @@ fun HomeScreen(
                             ReorderFavorites(
                                 favorites = home.favoriteItems,
                                 icon = { favorite ->
-                                    Box(Modifier.profileMark(favorite.app.profile, PixelBuddyTheme.style.accent)) {
+                                    val profile = favorite.app?.profile
+                                    val accent = PixelBuddyTheme.style.accent
+                                    Box(if (profile == null) Modifier else Modifier.profileMark(profile, accent)) {
                                         when (favorite) {
                                             is HomeFavorite.App -> icon(favorite.app)
                                             is HomeFavorite.Shortcut -> favoriteShortcutIcon(favorite.shortcut)
+                                            is HomeFavorite.Group -> groupIcon(favorite.group)
+                                            is HomeFavorite.AllGroups -> allGroupsIcon()
                                         }
                                     }
                                 },
                                 layout = layout,
                                 onMove = { favorite, offset ->
-                                    val move =
-                                        when (favorite) {
-                                            is HomeFavorite.App -> {
-                                                AppAction.MoveFavorite(favorite.app, offset)
-                                            }
-
-                                            is HomeFavorite.Shortcut -> {
-                                                AppAction.MoveFavoriteShortcut(favorite.shortcut, offset)
-                                            }
+                                    when (favorite) {
+                                        is HomeFavorite.App -> {
+                                            onAppAction(AppAction.MoveFavorite(favorite.app, offset))
                                         }
-                                    onAppAction(move)
+
+                                        is HomeFavorite.Shortcut -> {
+                                            onAppAction(AppAction.MoveFavoriteShortcut(favorite.shortcut, offset))
+                                        }
+
+                                        is HomeFavorite.Group, is HomeFavorite.AllGroups -> {
+                                            onMoveFavorite(favorite.ref, offset)
+                                        }
+                                    }
                                 },
                                 modifier = Modifier.weight(1f),
                             )
@@ -996,7 +1100,8 @@ fun HomeScreen(
                                 lastAppOnTop = lastAppOnTop,
                                 swipes = { swipes },
                                 entry = { rowId, app -> entry(rowId, app, emptyList(), false) },
-                                shortcutEntry = shortcutEntry,
+                                rows = favoriteRows,
+                                row = favoriteRow,
                                 modifier = Modifier.weight(1f),
                                 widget = widget,
                                 widgetBelow = widgetBelow,
@@ -1019,7 +1124,7 @@ fun HomeScreen(
                                 sideMargin = layout.sideMargin,
                                 pet = pet,
                                 // Still while something covers home, like the sky (#166).
-                                petPaused = pulling || menuRow != null || renaming != null || covered,
+                                petPaused = pulling || menuRow != null || renaming != null || covered || poppingUp,
                                 petPlace = petPlace,
                             )
                         }
@@ -1037,12 +1142,20 @@ fun HomeScreen(
                 }
             }
         }
-        popUp?.let { group ->
+        if (popUp != null) {
             GroupPopUp(
-                group = group,
-                entry = { rowId, app -> entry(rowId, app, emptyList(), false) },
-                onDismiss = { poppedUp = null },
-            )
+                title = popUp.name,
+                onDismiss = closePopUps,
+                onBack = { poppedUp = null },
+            ) {
+                items(popUp.apps, key = { it.key.id }) { app ->
+                    entry(ListRow.GroupApp(popUp, app).key, app, emptyList(), false)
+                }
+            }
+        } else if (allPopUp != null) {
+            GroupPopUp(title = allPopUp.shownLabel(), onDismiss = closePopUps) {
+                items(allPopUp.groups, key = { it.id }) { group -> groupHeader(group, false, null, true) {} }
+            }
         }
     }
 }
@@ -1123,7 +1236,8 @@ private fun Favorites(
     sideMargin: Dp,
     swipes: () -> VerticalSwipes,
     entry: @Composable (rowId: String, app: LauncherApp) -> Unit,
-    shortcutEntry: @Composable (rowId: String, shortcut: AppShortcut) -> Unit,
+    rows: List<FavoriteRow>,
+    row: @Composable (FavoriteRow) -> Unit,
     modifier: Modifier = Modifier,
     widget: (@Composable () -> Unit)? = null,
     widgetBelow: Boolean = false,
@@ -1138,13 +1252,8 @@ private fun Favorites(
     ) {
         if (widget != null && !widgetBelow) item(key = "widget") { widget() }
         if (lastApp != null && lastAppOnTop) item(key = LAST_ROW) { entry(LAST_ROW + lastApp.key.id, lastApp) }
-        // Apps and shortcuts pinned to home (#265), in the user's order.
-        items(home.favoriteItems, key = { FAVORITE_ROW + it.id }) { favorite ->
-            when (favorite) {
-                is HomeFavorite.App -> entry(FAVORITE_ROW + favorite.id, favorite.app)
-                is HomeFavorite.Shortcut -> shortcutEntry(FAVORITE_ROW + favorite.id, favorite.shortcut)
-            }
-        }
+        // Apps, shortcuts pinned to home (#265) and groups (#91), in the user's order.
+        items(rows, key = { it.key }) { row(it) }
         if (lastApp != null && !lastAppOnTop) item(key = LAST_ROW) { entry(LAST_ROW + lastApp.key.id, lastApp) }
         // No apps yet means they are still loading; the hint would only flash.
         if (home.favoriteItems.isEmpty() && home.apps.isNotEmpty()) {
