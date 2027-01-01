@@ -532,19 +532,8 @@ internal fun AppsPage(
         val label = app.displayLabel()
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 56.dp)) {
             BasicText(label, style = BodyStyle, maxLines = 1, modifier = Modifier.weight(1f))
-            if (index > 0) {
-                IconButton("▲", stringResource(R.string.favorite_up, label)) {
-                    update { it.withFavoriteMoved(app.key, -1, shownKeys) }
-                }
-            } else {
-                Spacer(Modifier.size(48.dp))
-            }
-            if (index < favorites.lastIndex) {
-                IconButton("▼", stringResource(R.string.favorite_down, label)) {
-                    update { it.withFavoriteMoved(app.key, 1, shownKeys) }
-                }
-            } else {
-                Spacer(Modifier.size(48.dp))
+            MoveButtons(label, index, favorites.size) { offset ->
+                update { it.withFavoriteMoved(app.key, offset, shownKeys) }
             }
             IconButton("✕", stringResource(R.string.favorite_remove, label)) { update { it.withoutFavorite(app.key) } }
         }
@@ -581,6 +570,26 @@ internal fun LauncherApp.displayLabel(): String =
         Profile.Clone -> stringResource(R.string.settings_clone_app, label)
         Profile.Other -> stringResource(R.string.settings_other_profile_app, label)
     }
+
+/** ▲ and ▼ for the row [index] of [count], called [label]: each moves it by one place, and is left out at its end. */
+@Composable
+internal fun MoveButtons(
+    label: String,
+    index: Int,
+    count: Int,
+    onMove: (offset: Int) -> Unit,
+) {
+    if (index > 0) {
+        IconButton("▲", stringResource(R.string.favorite_up, label)) { onMove(-1) }
+    } else {
+        Spacer(Modifier.size(48.dp))
+    }
+    if (index < count - 1) {
+        IconButton("▼", stringResource(R.string.favorite_down, label)) { onMove(1) }
+    } else {
+        Spacer(Modifier.size(48.dp))
+    }
+}
 
 /** A 48 dp button showing a single [symbol]; [description] is what TalkBack reads. */
 @Composable

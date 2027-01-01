@@ -69,6 +69,7 @@ as they are. It only replaces the look of the home screen and the app list, and 
   bottom or A to Z in the list of all apps and open in place or as a pop-up; their apps show only there, or in the
   list too. The alphabet has a ■ for them, the search finds them by name, and apps that name their category get groups
   suggested, added only with a tap. A group can sit among your favorites too, and so can one entry with all groups.
+  Groups and the apps in them are sorted A to Z or in your own order, which each group can choose for itself.
 - **Pixel icons:** every app icon pixelated in one of five presets or drawn as glowing neon lines, or your own style
   made in the live editor, or the apps' original icons for less retro: in the phone's shape, a circle, squircle,
   rounded or plain square, also themed in one color. Single apps can get their own style, a picture of your choice or a name of your own; the

@@ -47,6 +47,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupOpening
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupOrder
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSuggestion
@@ -83,18 +84,22 @@ internal val groupsEntry: SettingsEntry =
         keywords = R.string.keywords_groups,
         settings =
             listOf(
+                R.string.groups_order,
+                R.string.groups_app_order,
                 R.string.groups_placement,
                 R.string.groups_opening,
                 R.string.groups_apps_in_list,
                 R.string.groups_all_favorite,
                 // In each group's editor, which opens from this page.
                 R.string.group_favorite,
+                R.string.group_app_order,
             ),
     ) { state -> groupsSummary(state.settings.groups) }
 
 /**
- * App groups (#91): what they are, every group by name with how many of [apps] it holds (a tap opens its editor), a
- * new one and the [suggestions] from the apps' categories, each added with a tap, never on their own. Then where the
+ * App groups (#91): what they are, every group with how many of [apps] it holds (a tap opens its editor), with ▲ and ▼
+ * in the user's own order, a new one and the [suggestions] from the apps' categories, each added with a tap, never on
+ * their own. Then how the groups are sorted, and the apps in those that don't choose for themselves. Then where the
  * groups show in the list of all apps, how a tap opens them and whether their apps stay among the letters too. Those
  * are the same for every group, so there is one place to look. Last, one entry with all groups among the favorites
  * ([allFavorite]). They show without groups too: the search finds them here.
@@ -116,18 +121,23 @@ internal fun GroupsPage(
         if (groups.groups.isEmpty()) BasicText(stringResource(R.string.groups_empty), style = BodyStyle)
         val installed = remember(apps) { apps.mapTo(HashSet()) { it.key } }
         val locale = LocalConfiguration.current.locales[0]
-        // By name, like the apps and like home lists them.
-        val sorted =
-            remember(groups.groups, locale) {
-                groups.groups.sortedWith(compareBy(AppSorter(locale).labelOrder) { it.shownName })
-            }
-        sorted.forEach { group ->
+        // As home lists them.
+        val sorted = remember(groups.groups, groups.order, locale) { groups.sortedGroups(AppSorter(locale)) }
+        sorted.forEachIndexed { index, group ->
             val count = group.apps.count { it in installed }
-            GroupListRow(
-                group = group,
-                subtitle = pluralStringResource(R.plurals.groups_app_count, count, count),
-                onClick = { onAction(SettingsAction.OpenGroup(group.id)) },
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                GroupListRow(
+                    group = group,
+                    subtitle = pluralStringResource(R.plurals.groups_app_count, count, count),
+                    onClick = { onAction(SettingsAction.OpenGroup(group.id)) },
+                    modifier = Modifier.weight(1f),
+                )
+                if (groups.order == GroupOrder.Custom) {
+                    MoveButtons(group.shownName, index, sorted.size) { offset ->
+                        update { it.withGroupMoved(group.id, offset, sorted.map { shown -> shown.id }) }
+                    }
+                }
+            }
         }
         TextButton(stringResource(R.string.groups_new), { onAction(SettingsAction.NewGroup) })
         if (suggestions.isNotEmpty()) {
@@ -150,6 +160,19 @@ internal fun GroupsPage(
                 )
             }
         }
+        SectionHeader(stringResource(R.string.groups_order_title))
+        OrderChoice(
+            title = stringResource(R.string.groups_order),
+            selected = groups.order,
+            onSelect = { order -> update { it.copy(order = order) } },
+            customHint = stringResource(R.string.groups_order_custom_hint),
+        )
+        OrderChoice(
+            title = stringResource(R.string.groups_app_order),
+            selected = groups.appOrder,
+            onSelect = { order -> update { it.copy(appOrder = order) } },
+            customHint = stringResource(R.string.groups_app_order_custom_hint),
+        )
         SectionHeader(stringResource(R.string.groups_in_list))
         // One per row: "A–Z with the apps" doesn't fit next to the others, in German even less.
         BasicText(stringResource(R.string.groups_placement), style = BodyStyle)
@@ -188,18 +211,40 @@ internal fun GroupsPage(
     }
 }
 
+/** [GroupOrder] as a choice under its [title]; [customHint] says where the user's own order is made. */
+@Composable
+private fun OrderChoice(
+    title: String,
+    selected: GroupOrder,
+    onSelect: (GroupOrder) -> Unit,
+    customHint: String,
+) {
+    BasicText(title, style = BodyStyle)
+    Column(Modifier.selectableGroup()) {
+        GroupOrder.entries.forEach { order ->
+            OptionRow(
+                title = stringResource(order.label),
+                selected = selected == order,
+                onClick = { onSelect(order) },
+                subtitle = if (order == GroupOrder.Custom) customHint else "",
+            )
+        }
+    }
+}
+
 /** A group in the list of groups: its symbol, name and [subtitle]. */
 @Composable
 private fun GroupListRow(
     group: AppGroup,
     subtitle: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
                 .clickable(onClick = onClick)
@@ -257,14 +302,16 @@ private fun SuggestionRow(
 }
 
 /**
- * One group's editor (#91): its name, its symbol, whether it is a [favorite] on home and its apps among [apps], each
- * with ✕ to take it out, the page to add or remove more, and deleting it, which asks first. The name goes to the settings as it is typed
+ * One group's editor (#91): its name, its symbol, whether it is a [favorite] on home and its apps among [apps], sorted
+ * as it chooses for itself or as all [groups] are, each with ✕ to take it out and, in the user's own order, ▲ and ▼ to
+ * move it, the page to add or remove more, and deleting it, which asks first. The name goes to the settings as it is typed
  * ([SettingsAction.GroupName]), which store it once typing pauses; a blank one keeps the name it has. A new group's
  * name ([focusName]) takes the keyboard at once, selected, so typing replaces it.
  */
 @Composable
 internal fun GroupEditorPage(
     group: AppGroup,
+    groups: GroupSettings,
     focusName: Boolean,
     apps: List<LauncherApp>,
     update: GroupsUpdate,
@@ -295,15 +342,35 @@ internal fun GroupEditorPage(
         SectionHeader(stringResource(R.string.group_apps))
         val locale = LocalConfiguration.current.locales[0]
         val members =
-            remember(group.apps, apps, locale) {
+            remember(group, groups.appOrder, apps, locale) {
                 val inGroup = group.apps.toSet()
-                AppSorter(locale).sort(apps.filter { it.key in inGroup }).map { it.app }
+                groups.sortedApps(group, AppSorter(locale).sort(apps.filter { it.key in inGroup }).map { it.app })
             }
+        BasicText(stringResource(R.string.group_app_order), style = BodyStyle)
+        Column(Modifier.selectableGroup()) {
+            (listOf(null) + GroupOrder.entries).forEach { order ->
+                OptionRow(
+                    title =
+                        if (order == null) {
+                            stringResource(R.string.group_app_order_default, stringResource(groups.appOrder.label))
+                        } else {
+                            stringResource(order.label)
+                        },
+                    selected = group.appOrder == order,
+                    onClick = { update { it.withAppOrder(group.id, order) } },
+                )
+            }
+        }
         if (members.isEmpty()) BasicText(stringResource(R.string.group_apps_empty), style = BodyStyle)
-        members.forEach { app ->
+        members.forEachIndexed { index, app ->
             val label = app.displayLabel()
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 56.dp)) {
                 BasicText(label, style = BodyStyle, maxLines = 1, modifier = Modifier.weight(1f))
+                if (groups.appOrderOf(group) == GroupOrder.Custom) {
+                    MoveButtons(label, index, members.size) { offset ->
+                        update { it.withAppMoved(group.id, app.key, offset, members.map { shown -> shown.key }) }
+                    }
+                }
                 IconButton("✕", stringResource(R.string.group_app_remove, label)) {
                     update { it.withApp(app.key, null) }
                 }
@@ -400,6 +467,13 @@ private val GroupPlacement.label: Int
             GroupPlacement.Top -> R.string.groups_placement_top
             GroupPlacement.Bottom -> R.string.groups_placement_bottom
             GroupPlacement.Sorted -> R.string.groups_placement_sorted
+        }
+
+private val GroupOrder.label: Int
+    get() =
+        when (this) {
+            GroupOrder.Name -> R.string.groups_order_name
+            GroupOrder.Custom -> R.string.groups_order_custom
         }
 
 private val GroupOpening.label: Int

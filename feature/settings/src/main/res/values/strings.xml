@@ -121,6 +121,17 @@
     <string name="group_category_news">News</string>
     <string name="group_category_maps">Maps &amp; travel</string>
     <string name="group_category_productivity">Productivity</string>
+    <!-- How the groups are sorted, and the apps in them: one default for every group, which each can override. -->
+    <string name="groups_order_title">Order</string>
+    <string name="groups_order">Order of the groups</string>
+    <string name="groups_app_order">Order of the apps in a group</string>
+    <string name="groups_order_name">A–Z</string>
+    <string name="groups_order_custom">Your own order</string>
+    <string name="groups_order_custom_hint">Move them with ▲ and ▼ at the top. Placed A–Z with the apps, they stay A–Z.</string>
+    <string name="groups_app_order_custom_hint">Move them in each group, which can also choose for itself.</string>
+    <string name="group_app_order">Order of its apps</string>
+    <!-- The group's apps are sorted as chosen for all groups: "As for all groups: A–Z". -->
+    <string name="group_app_order_default">As for all groups: %1$s</string>
     <string name="groups_in_list">In the list</string>
     <string name="groups_placement">Where groups show</string>
     <string name="groups_placement_top">At the top</string>
@@ -480,7 +491,7 @@
     <string name="keywords_clock">time, 12 h, 24 h, AM, PM, analog, digital, slim, font, battery, weather, symbols, size, alphabet, letters, last used</string>
     <string name="keywords_icons">pixel, neon, 8-bit, 16-bit, style, editor, picture, photo, palette, original, own icons, icon pack, theme</string>
     <string name="keywords_apps">favorites, favourites, hide, show, order, sort, rename, name, work</string>
-    <string name="keywords_groups">folders, categories, organise, organize, together, games, chats, popup, window</string>
+    <string name="keywords_groups">folders, categories, organise, organize, sort, order, together, games, chats, popup, window</string>
     <string name="keywords_widget">app widget, height, below, above</string>
     <string name="keywords_weather">temperature, Celsius, Fahrenheit, place, city, location, GPS, fixed, dynamic, Open-Meteo, forecast</string>
     <string name="keywords_calendar">calendar, appointment, meeting, event, agenda, birthday</string>

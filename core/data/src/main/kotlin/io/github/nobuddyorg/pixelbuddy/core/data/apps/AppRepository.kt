@@ -114,7 +114,7 @@ sealed interface HomeFavorite {
             group.without(keys).takeIf { it.apps.isNotEmpty() }?.let(::Group)
     }
 
-    /** Every one of the [groups] that has apps, by name. */
+    /** Every one of the [groups] that has apps, in their order. */
     data class AllGroups(
         val groups: List<HomeGroup>,
     ) : HomeFavorite {

@@ -453,3 +453,8 @@ CartridgeApps.groups: List<FavoriteGroup>
 FavoriteGroup.id: String?
 FavoriteGroup.position: Int
 Settings.favoriteGroups: List<FavoriteGroup>
+AppGroup.appOrder: GroupOrder?
+GroupOrder.Custom
+GroupOrder.Name
+GroupSettings.appOrder: GroupOrder
+GroupSettings.order: GroupOrder

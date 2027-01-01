@@ -164,4 +164,36 @@ class HomeListTest {
         // A group without any of them stays as it was.
         assertTrue(home.without(setOf(maps.key)).groups[1] === groups[1])
     }
+
+    @Test
+    fun `in the user's own order groups and their apps come as stored, each group's choice first`() {
+        val settings =
+            GroupSettings(listOf(games, chats, empty), order = GroupOrder.Custom, appOrder = GroupOrder.Custom)
+
+        val groups = HomeList.groups(visible, settings, sorter)
+
+        assertEquals(listOf("Spiele", "Chats", "Ärzte"), groups.map { it.name })
+        assertEquals(listOf(threema, signal), groups[1].apps)
+        assertEquals(
+            "[Spiele]" to "[Chats]",
+            arrange(settings)
+                .shown()
+                .first()
+                .second
+                .let { it[0] to it[1] },
+        )
+        val byName = settings.withAppOrder("chats", GroupOrder.Name)
+        assertEquals(listOf(signal, threema), HomeList.groups(visible, byName, sorter)[1].apps)
+        // Only the apps in them in their own order, the groups A–Z.
+        val appsOnly = settings.copy(order = GroupOrder.Name)
+        assertEquals(listOf("Ärzte", "Chats", "Spiele"), HomeList.groups(visible, appsOnly, sorter).map { it.name })
+        assertEquals(listOf(threema, signal), HomeList.groups(visible, appsOnly, sorter)[1].apps)
+    }
+
+    @Test
+    fun `among the apps, groups in the user's own order stay under their letters`() {
+        val byName = GroupSettings(listOf(games, chats), GroupPlacement.Sorted)
+
+        assertEquals(arrange(byName).shown(), arrange(byName.copy(order = GroupOrder.Custom)).shown())
+    }
 }

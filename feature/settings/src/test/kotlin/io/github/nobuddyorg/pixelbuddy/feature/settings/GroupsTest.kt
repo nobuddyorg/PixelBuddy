@@ -19,6 +19,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -37,6 +38,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteRef
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupOpening
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupOrder
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
@@ -551,5 +553,89 @@ class GroupsTest {
         )
         compose.onNodeWithText("Among the favorites").performClick().assertIsOff()
         assertEquals(listOf<FavoriteRef>(FavoriteRef.Group(null)), settings.value.favoriteOrder)
+    }
+
+    /** The buttons that move a row, as TalkBack names them. */
+    private fun move(
+        label: String,
+        up: Boolean,
+    ) = compose.onNodeWithContentDescription("Move $label ${if (up) "up" else "down"}")
+
+    @Test
+    fun `in the user's own order the groups are moved with their buttons, by name there are none`() {
+        groups(games, chats)
+        showRoute()
+        open("App groups")
+
+        fun top(label: String) =
+            compose
+                .onNodeWithText(label)
+                .fetchSemanticsNode()
+                .positionInRoot.y
+        assertTrue(top("Chats") < top("Spiele"))
+        move("Chats", up = false).assertDoesNotExist()
+
+        compose.onAllNodesWithText("Your own order")[0].performScrollTo().performClick()
+
+        assertEquals(GroupOrder.Custom, groups.order)
+        assertEquals(GroupOrder.Name, groups.appOrder)
+        assertTrue(top("Spiele") < top("Chats"))
+        move("Spiele", up = true).assertDoesNotExist()
+        move("Chats", up = false).assertDoesNotExist()
+        move("Chats", up = true).performScrollTo().performClick()
+        assertEquals(listOf("chats", "games"), groups.groups.map { it.id })
+        assertTrue(top("Chats") < top("Spiele"))
+    }
+
+    @Test
+    fun `a group's apps go by the order for all groups until it has its own, and are moved in the user's own`() {
+        groups(chats)
+        showRoute()
+        open("App groups")
+        open("Chats")
+        // By name: Maps, Signal; stored the other way around.
+        compose.onNodeWithText("As for all groups: A–Z").assertIsSelected()
+        move("Maps", up = false).assertDoesNotExist()
+
+        open("Your own order")
+
+        assertEquals(GroupOrder.Custom, groups.group("chats")?.appOrder)
+        move("Signal", up = false).performScrollTo().performClick()
+        assertEquals(listOf(maps.key, signal.key), groups.group("chats")?.apps)
+        move("Signal", up = true).assertExists()
+
+        Espresso.pressBack()
+        compose.onAllNodesWithText("Your own order")[1].performScrollTo().performClick()
+        assertEquals(GroupOrder.Custom, groups.appOrder)
+        open("Chats")
+        open("As for all groups: Your own order")
+        assertEquals(null, groups.group("chats")?.appOrder)
+        move("Signal", up = true).assertExists()
+        open("A–Z")
+        assertEquals(GroupOrder.Name, groups.group("chats")?.appOrder)
+        move("Signal", up = true).assertDoesNotExist()
+    }
+
+    private fun showOwnOrder() {
+        groups(games, chats, AppGroup("empty", "Arbeit", GroupIcon.Work))
+        settings.value = settings.value.withGroups { it.copy(order = GroupOrder.Custom, appOrder = GroupOrder.Custom) }
+        showRoute()
+        open("App groups")
+    }
+
+    @Test
+    fun `screenshot the groups in the user's own order`() {
+        showOwnOrder()
+        compose.assertAccessible(48 * compose.density.density)
+        compose.onRoot().captureRoboImage("SettingsScreen_groups_own_order.png")
+    }
+
+    @Test
+    fun `screenshot a group's editor with its apps in the user's own order`() {
+        showOwnOrder()
+        open("Chats")
+        compose.onNodeWithText("► Delete group").performScrollTo()
+        compose.assertAccessible(48 * compose.density.density)
+        compose.onRoot().captureRoboImage("SettingsScreen_group_editor_own_order.png")
     }
 }
