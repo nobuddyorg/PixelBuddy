@@ -435,6 +435,45 @@ class HomeGroupsTest {
         compose.onRoot().captureRoboImage("HomeScreen_groups_sorted.png")
     }
 
+    /** The menu [title] opens right under the row [description], not over it. */
+    private fun assertMenuUnder(
+        description: String,
+        title: String = description,
+    ) {
+        val row = compose.onNodeWithContentDescription(description)
+        val bottom = row.fetchSemanticsNode().let { it.positionOnScreen.y + it.size.height }
+        row.performTouchInput { longClick() }
+        // Only an entry of the menu is sure to be laid out with it.
+        compose.onNodeWithText("► Hide").assertIsDisplayed()
+        compose.waitForIdle()
+        assertEquals(
+            bottom,
+            compose
+                .onNode(hasPaneTitle(title))
+                .fetchSemanticsNode()
+                .positionOnScreen.y,
+            absoluteTolerance = 2f * compose.density.density,
+        )
+        Espresso.pressBack()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `an app's menu opens under its row among the favorites, in the list, in a group and in the search`() {
+        show()
+        assertMenuUnder("Firefox")
+
+        openList()
+        group("Chats").performClick()
+        assertMenuUnder("Signal")
+        assertMenuUnder("Firefox")
+
+        compose.onNodeWithText("▲ SEARCH").performClick()
+        compose.waitForIdle()
+        compose.onNode(hasSetTextAction()).performTextInput("fire")
+        assertMenuUnder("Firefox")
+    }
+
     @Test
     fun `screenshot the menu's group choice`() {
         show()

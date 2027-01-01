@@ -768,7 +768,7 @@ fun HomeScreen(
             openFavorites =
                 if (row.key in openFavorites) openFavorites - row.key else openFavorites + row.key
         }
-        // Always a box of its own: a menu opens at what it is composed in, which would be the whole list otherwise.
+        // Always a box of its own, also without an indent: a menu opens at it, as at an app's row.
         Box(Modifier.padding(start = GroupIndent * row.depth)) {
             when (row) {
                 is FavoriteRow.App -> {
@@ -1470,7 +1470,10 @@ private val PixelGrid = 4.dp
 /** The search's backdrop, which the wall rises in (#86, #352). */
 private val SearchScrim = PixelBuddyColors.Navy.copy(alpha = 0.82f)
 
-/** An app row with its menu while [menuOpen]; [onMenu] gets the app to open the menu, null to close it. */
+/**
+ * An app row with its menu while [menuOpen]; [onMenu] gets the app to open the menu, null to close it. Both in a box of
+ * their own: the menu opens at what it is composed in, which would be the whole list otherwise.
+ */
 @Composable
 private fun AppEntry(
     app: LauncherApp,
@@ -1500,41 +1503,43 @@ private fun AppEntry(
     group: HomeGroup? = null,
     isFavorite: (AppShortcut) -> Boolean = { false },
 ) {
-    AppRow(
-        app = app,
-        layout = layout,
-        showLabel = showLabel,
-        hidden = hidden,
-        note = note,
-        noteIsName = noteIsName,
-        outline = outline,
-        roundOutline = roundOutline,
-        limit = limit,
-        icon = { icon(app) },
-        onClick = { from -> onAppClick(app, from) },
-        onLongClick = { onMenu(app) },
-        highlight = highlight,
-        top = top,
-        notifications = notifications.size,
-        paused = paused,
-    )
-    if (menuOpen) {
-        val appShortcuts by produceState<AppShortcuts?>(null, app) { value = shortcuts(app) }
-        AppMenu(
+    Box {
+        AppRow(
             app = app,
-            favorite = home.favoritePosition(app),
-            onAction = onAppAction,
-            onDismiss = { onMenu(null) },
-            shortcuts = appShortcuts,
-            shortcutIcon = shortcutIcon,
+            layout = layout,
+            showLabel = showLabel,
             hidden = hidden,
-            pause = pause,
-            notifications = notifications,
-            onNotification = onNotification,
-            groups = groups,
-            group = group,
-            isFavorite = isFavorite,
+            note = note,
+            noteIsName = noteIsName,
+            outline = outline,
+            roundOutline = roundOutline,
+            limit = limit,
+            icon = { icon(app) },
+            onClick = { from -> onAppClick(app, from) },
+            onLongClick = { onMenu(app) },
+            highlight = highlight,
+            top = top,
+            notifications = notifications.size,
+            paused = paused,
         )
+        if (menuOpen) {
+            val appShortcuts by produceState<AppShortcuts?>(null, app) { value = shortcuts(app) }
+            AppMenu(
+                app = app,
+                favorite = home.favoritePosition(app),
+                onAction = onAppAction,
+                onDismiss = { onMenu(null) },
+                shortcuts = appShortcuts,
+                shortcutIcon = shortcutIcon,
+                hidden = hidden,
+                pause = pause,
+                notifications = notifications,
+                onNotification = onNotification,
+                groups = groups,
+                group = group,
+                isFavorite = isFavorite,
+            )
+        }
     }
 }
 
