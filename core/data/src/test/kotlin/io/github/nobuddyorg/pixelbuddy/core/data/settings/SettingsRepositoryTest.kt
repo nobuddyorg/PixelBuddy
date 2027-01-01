@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteRef
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
@@ -733,6 +734,46 @@ class SettingsRepositoryTest {
             assertFalse(settings.replacedUnreadable)
             assertFalse(icon.exists() || background.exists())
             backgrounds.cancel()
+            job.cancel()
+        }
+
+    @Test
+    fun `a group is a favorite until it is taken off or deleted, and so is the one with all groups (#91)`() =
+        runTest {
+            val job = Job()
+            val settings = open(job)
+            val games = AppGroup("games", "Spiele", apps = listOf(zug))
+            settings.addFavorite(maps)
+            settings.update { s ->
+                s
+                    .withGroups { it.withGroup(games).withGroup(AppGroup("chats", "Chats")) }
+                    .withFavoriteGroup("games")
+                    .withFavoriteGroup("chats")
+                    .withFavoriteGroup(null)
+                    // Already one: it keeps its place.
+                    .withFavoriteGroup("games")
+            }
+            val (game, chat, all) = listOf("games", "chats", null).map(FavoriteRef::Group)
+            assertEquals(
+                listOf(FavoriteRef.App(maps), game, chat, all),
+                settings.settings.first().favoriteOrder,
+            )
+
+            settings.moveFavorite(all, -3, settings.settings.first().favoriteOrder)
+            settings.removeFavorite(chat)
+            assertEquals(listOf(all, FavoriteRef.App(maps), game), settings.settings.first().favoriteOrder)
+            assertEquals(
+                listOf(FavoriteGroup(null, 0), FavoriteGroup("games", 2)),
+                settings.favoriteGroups.first(),
+            )
+
+            // Its apps uninstalled it stays, deleted it goes; the one with all groups doesn't.
+            settings.forget(setOf(zug))
+            assertEquals(true, settings.settings.first().isFavoriteGroup("games"))
+            settings.update { s -> s.withGroups { it.without("games") } }
+            assertEquals(listOf(all, FavoriteRef.App(maps)), settings.settings.first().favoriteOrder)
+            settings.update { it.withFavoriteGroup(null, on = false) }
+            assertEquals(listOf<FavoriteRef>(FavoriteRef.App(maps)), settings.settings.first().favoriteOrder)
             job.cancel()
         }
 }

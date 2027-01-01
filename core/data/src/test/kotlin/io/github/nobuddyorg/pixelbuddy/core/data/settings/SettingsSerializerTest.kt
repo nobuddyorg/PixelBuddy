@@ -3,6 +3,7 @@ package io.github.nobuddyorg.pixelbuddy.core.data.settings
 import androidx.datastore.core.CorruptionException
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupOpening
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupPlacement
@@ -750,5 +751,32 @@ class SettingsSerializerTest {
             listOf("", "{", "[]", "null", """{"version":"one"}""", """{"favorites":"Maps"}""").forEach { broken ->
                 assertFailsWith<CorruptionException>(broken) { SettingsSerializer().read(broken) }
             }
+        }
+
+    @Test
+    fun `groups among the favorites survive a round trip, also in a cartridge, each once (#91)`() =
+        runTest {
+            val serializer = SettingsSerializer()
+            val all = FavoriteGroup(null, 0)
+            val games = FavoriteGroup("g1", 1)
+            val content = CartridgeContent(apps = CartridgeApps(listOf(maps), groups = listOf(all, games, games)))
+            val settings =
+                Settings(
+                    favorites = listOf(maps),
+                    favoriteGroups = listOf(all, games, all.copy(position = 7)),
+                    cartridges = CartridgeSettings(list = listOf(Cartridge("c1", "Work", content))),
+                )
+
+            val read = serializer.read(serializer.write(settings))
+
+            assertEquals(listOf(all, games), read.favoriteGroups)
+            assertEquals(
+                listOf(all, games),
+                read.cartridges.list
+                    .single()
+                    .content.apps
+                    ?.groups,
+            )
+            assertEquals(emptyList(), serializer.read("""{"version":1,"favorites":[]}""").favoriteGroups)
         }
 }

@@ -59,4 +59,30 @@ class StoredFavoritesTest {
         assertEquals(emptyList(), stored.withoutShortcuts().shortcuts)
         assertEquals(setOf(maps, bahn, chat), stored.appKeys)
     }
+
+    @Test
+    fun `groups and the one with all of them have their places too, and keep them as an app goes (#91)`() {
+        val order =
+            listOf(
+                FavoriteRef.Group(null),
+                FavoriteRef.App(maps),
+                shortcut("anna", 0).ref,
+                FavoriteRef.Group("games"),
+                FavoriteRef.App(bahn),
+            )
+
+        val stored = StoredFavorites(emptyList(), emptyList()).withOrder(order, added = listOf(shortcut("anna", 0)))
+
+        assertEquals(listOf(FavoriteGroup(null, 0), FavoriteGroup("games", 3)), stored.groups)
+        assertEquals(listOf(shortcut("anna", 2)), stored.shortcuts)
+        assertEquals(order, stored.order)
+        // Twice in a damaged file, each shows once.
+        assertEquals(
+            order,
+            stored.copy(groups = stored.groups + FavoriteGroup("games", 0)).order.sortedBy(order::indexOf),
+        )
+        val left = stored.withoutApps(setOf(maps))
+        assertEquals(order - FavoriteRef.App(maps), left.order)
+        assertEquals(setOf(maps, bahn, chat), stored.appKeys)
+    }
 }

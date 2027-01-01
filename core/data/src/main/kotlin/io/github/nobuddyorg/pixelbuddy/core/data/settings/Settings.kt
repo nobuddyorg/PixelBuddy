@@ -1,6 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.settings
 
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteRef
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
@@ -78,6 +79,8 @@ data class Settings(
      * [FavoriteShortcut]. Valid only on this phone, like the widget's id.
      */
     val favoriteShortcuts: List<FavoriteShortcut> = emptyList(),
+    /** Groups among the favorites (#91), and the entry with all of them, each with its place; see [FavoriteGroup]. */
+    val favoriteGroups: List<FavoriteGroup> = emptyList(),
 ) {
     /** Every app this file refers to, e.g. to clean up after uninstalls. */
     val appKeys: Set<AppKey>
@@ -96,10 +99,10 @@ data class Settings(
     fun withCartridges(change: (CartridgeSettings) -> CartridgeSettings): Settings =
         copy(cartridges = change(cartridges))
 
-    /** The favorites with the shortcuts among them (#265), as stored. */
-    val storedFavorites: StoredFavorites get() = StoredFavorites(favorites, favoriteShortcuts)
+    /** The favorites with the shortcuts (#265) and groups among them, as stored. */
+    val storedFavorites: StoredFavorites get() = StoredFavorites(favorites, favoriteShortcuts, favoriteGroups)
 
-    /** All favorites, apps and shortcuts (#265), in the user's order. */
+    /** All favorites, apps, shortcuts (#265) and groups, in the user's order. */
     val favoriteOrder: List<FavoriteRef> get() = storedFavorites.order
 
     /** The favorites in [order] (#265); [added] are shortcuts it names that aren't favorites yet. */
@@ -108,7 +111,7 @@ data class Settings(
         added: List<FavoriteShortcut> = emptyList(),
     ): Settings {
         val stored = storedFavorites.withOrder(order, added)
-        return copy(favorites = stored.apps, favoriteShortcuts = stored.shortcuts)
+        return copy(favorites = stored.apps, favoriteShortcuts = stored.shortcuts, favoriteGroups = stored.groups)
     }
 
     /** Adds [app] at the end of the favorites; unchanged if it is one already. */
@@ -131,6 +134,20 @@ data class Settings(
         return withFavoriteOrder(order + ref, listOf(shortcut))
     }
 
+    /** Whether the group [id] is a favorite (#91), or for null the entry with all groups. */
+    fun isFavoriteGroup(id: String?): Boolean = favoriteGroups.any { it.id == id }
+
+    /** Adds the group [id] (#91), null for all groups, at the end of the favorites, or takes it off if not [on]. */
+    fun withFavoriteGroup(
+        id: String?,
+        on: Boolean = true,
+    ): Settings =
+        when {
+            !on -> without(FavoriteRef.Group(id))
+            isFavoriteGroup(id) -> this
+            else -> withFavoriteOrder(favoriteOrder + FavoriteRef.Group(id))
+        }
+
     /** Without the favorite [ref] (#265); unchanged if it is none. */
     fun without(ref: FavoriteRef): Settings {
         val order = favoriteOrder
@@ -146,6 +163,7 @@ data class Settings(
         return copy(
             favorites = left.apps,
             favoriteShortcuts = left.shortcuts,
+            favoriteGroups = left.groups,
             cartridges = cartridges.withoutFavoriteShortcuts(refs),
         )
     }
@@ -161,7 +179,7 @@ data class Settings(
         shown: List<AppKey> = favorites,
     ): Settings = withFavoriteMoved(FavoriteRef.App(app), offset, shown.map(FavoriteRef::App))
 
-    /** Moves favorite [ref], an app or a shortcut (#265), like an app above, counted in the favorites [shown]. */
+    /** Moves favorite [ref], an app, a shortcut (#265) or a group, like an app above, counted in the favorites [shown]. */
     fun withFavoriteMoved(
         ref: FavoriteRef,
         offset: Int,
@@ -184,8 +202,12 @@ data class Settings(
 
     fun withShown(app: AppKey): Settings = copy(hidden = hidden - app)
 
-    /** The groups changed by [change] (#91). */
-    fun withGroups(change: (GroupSettings) -> GroupSettings): Settings = copy(groups = change(groups))
+    /** The groups changed by [change] (#91); one deleted by it is no favorite any more. */
+    fun withGroups(change: (GroupSettings) -> GroupSettings): Settings {
+        val changed = change(groups)
+        val gone = groups.groups.map { it.id } - changed.groups.mapTo(HashSet()) { it.id }
+        return gone.fold(copy(groups = changed)) { settings, id -> settings.without(FavoriteRef.Group(id)) }
+    }
 
     fun iconOverrideFor(app: AppKey): IconOverride? = iconOverrides.firstOrNull { it.app == app }
 

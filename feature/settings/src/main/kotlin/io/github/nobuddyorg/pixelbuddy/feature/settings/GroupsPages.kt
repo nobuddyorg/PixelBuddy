@@ -81,14 +81,21 @@ internal val groupsEntry: SettingsEntry =
         page = SettingsPage.Groups,
         section = SettingsSection.Home,
         keywords = R.string.keywords_groups,
-        settings = listOf(R.string.groups_placement, R.string.groups_opening, R.string.groups_apps_in_list),
+        settings =
+            listOf(
+                R.string.groups_placement,
+                R.string.groups_opening,
+                R.string.groups_apps_in_list,
+                R.string.groups_all_favorite,
+            ),
     ) { state -> groupsSummary(state.settings.groups) }
 
 /**
  * App groups (#91): what they are, every group by name with how many of [apps] it holds (a tap opens its editor), a
  * new one and the [suggestions] from the apps' categories, each added with a tap, never on their own. Then where the
  * groups show in the list of all apps, how a tap opens them and whether their apps stay among the letters too. Those
- * are the same for every group, so there is one place to look. They show without groups too: the search finds them here.
+ * are the same for every group, so there is one place to look. Last, one entry with all groups among the favorites
+ * ([allFavorite]). They show without groups too: the search finds them here.
  */
 @Composable
 internal fun GroupsPage(
@@ -97,6 +104,8 @@ internal fun GroupsPage(
     update: GroupsUpdate,
     onAction: (SettingsAction) -> Unit,
     suggestions: List<GroupSuggestion> = emptyList(),
+    allFavorite: Boolean = false,
+    onAllFavorite: (Boolean) -> Unit = {},
 ) {
     Column {
         Spacer(Modifier.height(16.dp))
@@ -166,6 +175,13 @@ internal fun GroupsPage(
             checked = groups.appsInList,
             onChange = { on -> update { it.copy(appsInList = on) } },
             subtitle = stringResource(R.string.groups_apps_in_list_summary),
+        )
+        SectionHeader(stringResource(R.string.favorites_title))
+        ToggleRow(
+            title = stringResource(R.string.groups_all_favorite),
+            checked = allFavorite,
+            onChange = onAllFavorite,
+            subtitle = stringResource(R.string.groups_all_favorite_summary),
         )
     }
 }
@@ -239,7 +255,7 @@ private fun SuggestionRow(
 }
 
 /**
- * One group's editor (#91): its name, its symbol and its apps among [apps], each with ✕ to take it out, the page to
+ * One group's editor (#91): its name, its symbol, whether it is a [favorite] on home and its apps among [apps], each with ✕ to take it out, the page to
  * add or remove more, and deleting it, which asks first. The name goes to the settings as it is typed
  * ([SettingsAction.GroupName]), which store it once typing pauses; a blank one keeps the name it has. A new group's
  * name ([focusName]) takes the keyboard at once, selected, so typing replaces it.
@@ -251,6 +267,8 @@ internal fun GroupEditorPage(
     apps: List<LauncherApp>,
     update: GroupsUpdate,
     onAction: (SettingsAction) -> Unit,
+    favorite: Boolean = false,
+    onFavorite: (Boolean) -> Unit = {},
 ) {
     Column {
         SectionHeader(stringResource(R.string.group_name))
@@ -265,6 +283,12 @@ internal fun GroupEditorPage(
             label = { stringResource(it.label) },
             onSelect = { icon -> update { it.withIcon(group.id, icon) } },
             swatch = { PixelSymbol(it.pixels, SymbolSize) },
+        )
+        ToggleRow(
+            title = stringResource(R.string.group_favorite),
+            checked = favorite,
+            onChange = onFavorite,
+            subtitle = stringResource(R.string.group_favorite_summary),
         )
         SectionHeader(stringResource(R.string.group_apps))
         val locale = LocalConfiguration.current.locales[0]

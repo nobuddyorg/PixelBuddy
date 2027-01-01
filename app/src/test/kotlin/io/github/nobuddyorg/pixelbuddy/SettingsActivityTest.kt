@@ -40,6 +40,7 @@ class SettingsActivityTest {
                 SettingsPage.Focus,
                 SettingsPage.Cartridges,
                 SettingsPage.World,
+                SettingsPage.Groups,
             ),
             pages,
         )

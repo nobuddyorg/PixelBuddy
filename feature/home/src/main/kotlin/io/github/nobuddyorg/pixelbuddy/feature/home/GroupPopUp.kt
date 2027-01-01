@@ -2,6 +2,7 @@ package io.github.nobuddyorg.pixelbuddy.feature.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,27 +29,27 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeGroup
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelText
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.pixelPanel
 
 /**
- * A [group] open over the list of all apps or the search (#91), in the look of a dialog: its name, then its apps by
- * [entry] with their row id, as in the list. It scrolls where they don't fit. Back and a tap beside it call
- * [onDismiss]. Drawn on home itself, not in a window of its own: its apps' menus open at their rows and the apps out
- * of their icons, as everywhere on home.
+ * A group open over home (#91), or all groups, in the look of a dialog: its [title], then its rows, [content], as in the
+ * list. It scrolls where they don't fit. A tap beside it calls [onDismiss], Back calls [onBack]: from a group opened
+ * from all groups it goes back to those. Drawn on home itself, not in a window of its own: its apps' menus open at their
+ * rows and the apps out of their icons, as everywhere on home.
  */
 @Composable
 internal fun GroupPopUp(
-    group: HomeGroup,
-    entry: @Composable (rowId: String, app: LauncherApp) -> Unit,
+    title: String,
     onDismiss: () -> Unit,
+    onBack: () -> Unit = onDismiss,
+    content: LazyListScope.() -> Unit,
 ) {
     val dismiss by rememberUpdatedState(onDismiss)
-    BackHandler { dismiss() }
+    val back by rememberUpdatedState(onBack)
+    BackHandler { back() }
     // Over the search: its keyboard would take half the room.
     val focus = LocalFocusManager.current
     LaunchedEffect(focus) { focus.clearFocus() }
@@ -58,6 +59,8 @@ internal fun GroupPopUp(
             Modifier
                 .fillMaxSize()
                 .background(PopUpScrim)
+                // Home below takes no swipes either: over the favorites, one would open the search.
+                .pointerInput(Unit) { detectDragGestures { change, _ -> change.consume() } }
                 .pointerInput(Unit) { detectTapGestures { dismiss() } }
                 .safeDrawingPadding()
                 .padding(horizontal = 32.dp, vertical = 16.dp),
@@ -70,7 +73,7 @@ internal fun GroupPopUp(
                 // A tap on the panel, between its apps, isn't one beside it.
                 .pointerInput(Unit) { detectTapGestures {} }
                 .semantics {
-                    paneTitle = group.name
+                    paneTitle = title
                     dismiss {
                         dismiss()
                         true
@@ -78,7 +81,7 @@ internal fun GroupPopUp(
                 }.padding(vertical = 8.dp),
         ) {
             BasicText(
-                group.name,
+                title,
                 style = PixelText.body,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -87,9 +90,8 @@ internal fun GroupPopUp(
             LazyColumn(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 modifier = Modifier.weight(1f, fill = false).fillMaxWidth(),
-            ) {
-                items(group.apps, key = { it.key.id }) { app -> entry(ListRow.GroupApp(group, app).key, app) }
-            }
+                content = content,
+            )
         }
     }
 }

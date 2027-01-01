@@ -39,8 +39,8 @@ data class HomeApps(
     /** The list of all apps (#91): its sections in order, with their apps and groups. */
     val sections: List<ListSection> = ListSection.of(apps),
     /**
-     * What home shows as favorites, in the user's order: the [favorites] and the shortcuts pinned to home among them
-     * (#265). Only shortcuts of apps home shows.
+     * What home shows as favorites, in the user's order: the [favorites], and the shortcuts pinned to home (#265) and
+     * the groups among them. Only shortcuts of apps home shows, and groups with such apps.
      */
     val favoriteItems: List<HomeFavorite> = favorites.map(HomeFavorite::App),
     /** How a tap opens a group (#91). */
@@ -59,15 +59,19 @@ data class HomeApps(
             last = last?.takeUnless { it.key in apps },
             groups = groups.map { it.without(apps) },
             sections = sections.mapNotNull { it.without(apps) },
-            favoriteItems = favoriteItems.filterNot { it.app.key in apps },
+            favoriteItems = favoriteItems.mapNotNull { it.without(apps) },
             groupOpening = groupOpening,
         )
     }
 }
 
-/** One of home's favorites (#265): an app, or a shortcut pinned to home, which belongs to its [app]. */
+/**
+ * One of home's favorites (#265): an app, a shortcut pinned to home, which belongs to its [app], a group, or the one
+ * entry that holds every group.
+ */
 sealed interface HomeFavorite {
-    val app: LauncherApp
+    /** Null for a group. */
+    val app: LauncherApp?
 
     /** What the settings know it by. */
     val ref: FavoriteRef
@@ -75,8 +79,11 @@ sealed interface HomeFavorite {
     /** Unique among the favorites, e.g. for list keys. */
     val id: String
 
-    /** The name home shows. */
+    /** The name home shows; for all groups only their mark, [ListSection.GROUPS], as home names them in its language. */
     val label: String
+
+    /** Without the apps [keys], e.g. those a focus hides (#95); null if nothing is left of it. */
+    fun without(keys: Set<AppKey>): HomeFavorite? = takeUnless { app?.key in keys }
 
     data class App(
         override val app: LauncherApp,
@@ -93,6 +100,36 @@ sealed interface HomeFavorite {
         override val ref: FavoriteRef get() = FavoriteRef.Shortcut(app.key, shortcut.id)
         override val id: String get() = shortcut.key
         override val label: String get() = shortcut.label
+    }
+
+    data class Group(
+        val group: HomeGroup,
+    ) : HomeFavorite {
+        override val app: LauncherApp? get() = null
+        override val ref: FavoriteRef get() = FavoriteRef.Group(group.id)
+        override val id: String get() = "group/" + group.id
+        override val label: String get() = group.name
+
+        override fun without(keys: Set<AppKey>): HomeFavorite? =
+            group.without(keys).takeIf { it.apps.isNotEmpty() }?.let(::Group)
+    }
+
+    /** Every one of the [groups] that has apps, by name. */
+    data class AllGroups(
+        val groups: List<HomeGroup>,
+    ) : HomeFavorite {
+        override val app: LauncherApp? get() = null
+        override val ref: FavoriteRef get() = FavoriteRef.Group(null)
+        override val id: String get() = "groups"
+        override val label: String get() = ListSection.GROUPS
+
+        override fun without(keys: Set<AppKey>): HomeFavorite? = of(groups.map { it.without(keys) })
+
+        companion object {
+            /** All of [groups] that have apps; null if none has. */
+            fun of(groups: List<HomeGroup>): AllGroups? =
+                groups.filter { it.apps.isNotEmpty() }.takeIf { it.isNotEmpty() }?.let(::AllGroups)
+        }
     }
 }
 
@@ -209,7 +246,12 @@ class AppRepository(
     val home: Flow<HomeApps> =
         combine(
             installed,
-            preferences.favorites.combine(preferences.favoriteShortcuts, ::StoredFavorites),
+            combine(
+                preferences.favorites,
+                preferences.favoriteShortcuts,
+                preferences.favoriteGroups,
+                ::StoredFavorites,
+            ),
             preferences.hidden,
             history.last,
             preferences.groups,
@@ -222,13 +264,21 @@ class AppRepository(
             // Each once, whatever the preferences hold: home keys its rows by app (#226), and by shortcut (#265).
             val favoriteItems =
                 stored.order.mapNotNull { ref ->
-                    val app = byKey[ref.app]?.app ?: return@mapNotNull null
                     when (ref) {
                         is FavoriteRef.App -> {
-                            HomeFavorite.App(app)
+                            byKey[ref.app]?.app?.let(HomeFavorite::App)
+                        }
+
+                        is FavoriteRef.Group -> {
+                            if (ref.id == null) {
+                                HomeFavorite.AllGroups.of(groups)
+                            } else {
+                                groups.firstOrNull { it.id == ref.id && it.apps.isNotEmpty() }?.let(HomeFavorite::Group)
+                            }
                         }
 
                         is FavoriteRef.Shortcut -> {
+                            val app = byKey[ref.app]?.app ?: return@mapNotNull null
                             stored.shortcut(ref)?.let { shortcut ->
                                 val label = shortcut.label.ifBlank { app.label }
                                 HomeFavorite.Shortcut(AppShortcut(app, shortcut.id, label, pinned = true))

@@ -22,9 +22,28 @@ data class FavoriteShortcut(
     val ref: FavoriteRef.Shortcut get() = FavoriteRef.Shortcut(app, id)
 }
 
-/** One favorite (#265), as home orders, moves and removes them: an app, or a shortcut pinned to home. Never stored. */
+/**
+ * An app group (#91) that is one of the favorites, or, without an [id], the one entry that holds every group. Stored
+ * like a [FavoriteShortcut], in a list of its own with its place among all favorites, so a version that doesn't know it
+ * still shows the others in their order. A group that is gone, or not in the cartridge's groups, just doesn't show.
+ * The property names are part of the settings file format: don't rename.
+ */
+@Serializable
+data class FavoriteGroup(
+    /** The group's id; null for all groups. */
+    val id: String? = null,
+    val position: Int = Int.MAX_VALUE,
+) {
+    val ref: FavoriteRef.Group get() = FavoriteRef.Group(id)
+}
+
+/**
+ * One favorite (#265), as home orders, moves and removes them: an app, a shortcut pinned to home, or a group. Never
+ * stored.
+ */
 sealed interface FavoriteRef {
-    val app: AppKey
+    /** The app it is or belongs to; null for a group. */
+    val app: AppKey?
 
     data class App(
         override val app: AppKey,
@@ -34,27 +53,36 @@ sealed interface FavoriteRef {
         override val app: AppKey,
         val id: String,
     ) : FavoriteRef
+
+    /** The group [id], or all groups for null. */
+    data class Group(
+        val id: String?,
+    ) : FavoriteRef {
+        override val app: AppKey? get() = null
+    }
 }
 
 /**
- * The favorites as the settings store them (#265): [apps] in their order, as always, and [shortcuts], each with its
- * place among all of them. Every change goes through [order] and [withOrder], so the places stay right.
+ * The favorites as the settings store them (#265): [apps] in their order, as always, and [shortcuts] and [groups], each
+ * with its place among all of them. Every change goes through [order] and [withOrder], so the places stay right.
  */
 data class StoredFavorites(
     val apps: List<AppKey>,
     val shortcuts: List<FavoriteShortcut>,
+    val groups: List<FavoriteGroup> = emptyList(),
 ) {
     /**
-     * All favorites in the user's order: the apps, each once, and every shortcut put in at its place, from the first
-     * place on. A place past the end (a version without shortcuts removed apps meanwhile) is the end.
+     * All favorites in the user's order: the apps, each once, and every shortcut and group put in at its place, from
+     * the first place on. A place past the end (a version without shortcuts removed apps meanwhile) is the end.
      */
     val order: List<FavoriteRef>
         get() {
             val all: MutableList<FavoriteRef> = apps.distinct().mapTo(ArrayList(), FavoriteRef::App)
-            shortcuts
-                .distinctBy { it.ref }
-                .sortedBy { it.position }
-                .forEach { all.add(it.position.coerceIn(0, all.size), it.ref) }
+            val placed = shortcuts.map { it.ref to it.position } + groups.map { it.ref to it.position }
+            placed
+                .distinctBy { (ref, _) -> ref }
+                .sortedBy { (_, position) -> position }
+                .forEach { (ref, position) -> all.add(position.coerceIn(0, all.size), ref) }
             return all
         }
 
@@ -63,7 +91,7 @@ data class StoredFavorites(
 
     /**
      * The favorites in [order], which holds some of [order]'s own and new ones: the apps in that order, and each
-     * shortcut with its place in it. [added] are shortcuts [order] may name that aren't stored yet.
+     * shortcut and group with its place in it. [added] are shortcuts [order] may name that aren't stored yet.
      */
     fun withOrder(
         order: List<FavoriteRef>,
@@ -76,6 +104,10 @@ data class StoredFavorites(
             shortcuts =
                 unique.mapIndexedNotNull { index, ref ->
                     (ref as? FavoriteRef.Shortcut)?.let(known::get)?.copy(position = index)
+                },
+            groups =
+                unique.mapIndexedNotNull { index, ref ->
+                    (ref as? FavoriteRef.Group)?.let { FavoriteGroup(it.id, index) }
                 },
         )
     }

@@ -57,8 +57,8 @@ internal fun <T> List<T>.moved(
 }
 
 /**
- * The favorites while they are being reordered (#69): each row has a grip; dragging it moves the app, or the shortcut
- * (#265), the others make room. [onMove] gets the favorite and how many places it moved when the finger lifts. TalkBack
+ * The favorites while they are being reordered (#69): each row has a grip; dragging it moves the app, the shortcut
+ * (#265) or the group, the others make room. [onMove] gets the favorite and how many places it moved when the finger lifts. TalkBack
  * moves one with the grip's actions instead.
  */
 @Composable
@@ -139,16 +139,17 @@ internal fun ReorderFavorites(
                         ).padding(vertical = layout.rowGap / 2),
             ) {
                 icon(app)
+                val label = app.shownLabel()
                 // On one line, ending in "…" if it is too long, as in the other rows (#114).
                 BasicText(
-                    app.label,
+                    label,
                     style = PixelText.body,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                val grip = stringResource(R.string.home_reorder_grip, app.label)
+                val grip = stringResource(R.string.home_reorder_grip, label)
                 Grip(
                     Modifier
                         .clearAndSetSemantics {

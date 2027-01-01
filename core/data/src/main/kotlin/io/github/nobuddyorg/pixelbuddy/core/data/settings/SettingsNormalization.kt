@@ -5,7 +5,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
 /**
  * These settings with what a hand-edited or damaged file could break made whole (#226): each favorite once, one own
  * icon, name and time limit per app (the first one, as [Settings.iconOverrideFor] and [Settings.timeLimitFor] read
- * them), each shortcut among the favorites once (#265), and a focus started by hand no longer than
+ * them), each shortcut (#265) and group among the favorites once, and a focus started by hand no longer than
  * [FocusMode.MAX_MINUTES]. While home shows the phone's wallpaper, the sky is never synced onto the home screen
  * ([Appearance.allowedWallpaperSync], #266). The cartridges' contents get the same.
  *
@@ -16,6 +16,7 @@ fun Settings.normalized(): Settings =
     copy(
         favorites = favorites.distinct(),
         favoriteShortcuts = favoriteShortcuts.distinctBy { it.ref },
+        favoriteGroups = favoriteGroups.distinctBy { it.ref },
         iconOverrides = iconOverrides.distinctBy { it.app },
         labels = labels.distinctBy { it.app },
         timeLimits = timeLimits.normalized(),
@@ -41,7 +42,11 @@ private fun CartridgeContent.normalized(): CartridgeContent =
     copy(
         apps =
             apps?.let { apps ->
-                apps.copy(favorites = apps.favorites.distinct(), shortcuts = apps.shortcuts.distinctBy { it.ref })
+                apps.copy(
+                    favorites = apps.favorites.distinct(),
+                    shortcuts = apps.shortcuts.distinctBy { it.ref },
+                    groups = apps.groups.distinctBy { it.ref },
+                )
             },
         focus = focus?.normalized(),
         limits = limits?.let { it.copy(timeLimits = it.timeLimits.normalized()) },

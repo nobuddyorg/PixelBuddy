@@ -698,6 +698,8 @@ private fun PageContent(
                 update = update.groups(),
                 onAction = onAction,
                 suggestions = state.groupSuggestions,
+                allFavorite = state.settings.isFavoriteGroup(null),
+                onAllFavorite = { on -> update { it.withFavoriteGroup(null, on) } },
             )
         }
 
@@ -709,6 +711,8 @@ private fun PageContent(
                     apps = (state.apps + state.hiddenApps).distinctBy { it.key },
                     update = update.groups(),
                     onAction = onAction,
+                    favorite = state.settings.isFavoriteGroup(group.id),
+                    onFavorite = { on -> update { it.withFavoriteGroup(group.id, on) } },
                 )
             }
         }

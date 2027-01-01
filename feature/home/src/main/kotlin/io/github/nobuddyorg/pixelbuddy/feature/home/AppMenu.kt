@@ -467,48 +467,66 @@ internal fun FavoriteShortcutMenu(
     onAction: (AppAction) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    FavoriteMenu(
+        title = shortcut.label,
+        favorite = favorite,
+        onMove = { offset -> onAction(AppAction.MoveFavoriteShortcut(shortcut, offset)) },
+        onReorder = { onAction(AppAction.ReorderFavorites(shortcut.app)) },
+        onDismiss = onDismiss,
+    ) { pick ->
+        MenuItem(stringResource(R.string.home_menu_remove_favorite)) {
+            pick { onAction(AppAction.RemoveFavoriteShortcut(shortcut)) }
+        }
+        MenuItem(stringResource(R.string.home_menu_remove_from_home)) {
+            pick { onAction(AppAction.RemoveShortcut(shortcut)) }
+        }
+    }
+}
+
+/**
+ * The long-press menu of a favorite that is no app, called [title]: moving it among the favorites ([favorite] is its
+ * place), then its own entries, [more], each of which closes the menu and acts through the function it is given.
+ */
+@Composable
+internal fun FavoriteMenu(
+    title: String,
+    favorite: FavoritePosition,
+    onMove: (Int) -> Unit,
+    onReorder: () -> Unit,
+    onDismiss: () -> Unit,
+    more: @Composable (pick: (() -> Unit) -> Unit) -> Unit,
+) {
     Popup(
         popupPositionProvider = BelowOrAboveAnchor,
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true),
     ) {
-        val pick: (AppAction) -> Unit = { action ->
+        val pick: (() -> Unit) -> Unit = { act ->
             onDismiss()
-            onAction(action)
+            act()
         }
         Column(
             modifier =
                 Modifier
                     .pixelPanel(PixelShapes.large)
-                    .semantics { paneTitle = shortcut.label }
+                    .semantics { paneTitle = title }
                     .widthIn(min = 220.dp)
                     .width(IntrinsicSize.Max)
                     .verticalScroll(rememberScrollState())
                     .padding(vertical = 8.dp),
         ) {
             BasicText(
-                text = shortcut.label,
+                text = title,
                 style = PixelText.small,
                 maxLines = 1,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
-            if (!favorite.isFirst) {
-                MenuItem(stringResource(R.string.home_menu_move_up)) {
-                    pick(AppAction.MoveFavoriteShortcut(shortcut, -1))
-                }
-            }
-            if (!favorite.isLast) {
-                MenuItem(stringResource(R.string.home_menu_move_down)) {
-                    pick(AppAction.MoveFavoriteShortcut(shortcut, 1))
-                }
-            }
+            if (!favorite.isFirst) MenuItem(stringResource(R.string.home_menu_move_up)) { pick { onMove(-1) } }
+            if (!favorite.isLast) MenuItem(stringResource(R.string.home_menu_move_down)) { pick { onMove(1) } }
             if (!(favorite.isFirst && favorite.isLast)) {
-                MenuItem(stringResource(R.string.home_menu_reorder)) { pick(AppAction.ReorderFavorites(shortcut.app)) }
+                MenuItem(stringResource(R.string.home_menu_reorder)) { pick(onReorder) }
             }
-            MenuItem(stringResource(R.string.home_menu_remove_favorite)) {
-                pick(AppAction.RemoveFavoriteShortcut(shortcut))
-            }
-            MenuItem(stringResource(R.string.home_menu_remove_from_home)) { pick(AppAction.RemoveShortcut(shortcut)) }
+            more(pick)
         }
     }
 }

@@ -88,6 +88,10 @@
         <item quantity="one">%1$s, Gruppe, %2$d App</item>
         <item quantity="other">%1$s, Gruppe, %2$d Apps</item>
     </plurals>
+    <plurals name="home_groups_description">
+        <item quantity="one">%1$s, %2$d Gruppe</item>
+        <item quantity="other">%1$s, %2$d Gruppen</item>
+    </plurals>
     <plurals name="home_group_apps">
         <item quantity="one">%1$d App</item>
         <item quantity="other">%1$d Apps</item>
@@ -95,6 +99,8 @@
     <string name="home_group_open">Geöffnet</string>
     <string name="home_group_closed">Geschlossen</string>
     <string name="home_group_edit">Gruppe bearbeiten</string>
+    <string name="home_group_options">Gruppen-Optionen</string>
+    <string name="home_groups_edit">Gruppen bearbeiten</string>
     <string name="home_rename_title">%1$s umbenennen</string>
     <string name="home_rename_field">Neuer Name</string>
     <string name="home_rename_save">Speichern</string>

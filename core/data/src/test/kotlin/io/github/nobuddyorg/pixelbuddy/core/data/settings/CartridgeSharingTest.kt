@@ -8,6 +8,7 @@ import androidx.core.graphics.createBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
@@ -364,4 +365,17 @@ class CartridgeSharingTest {
 
             assertEquals(Accent.Pink, content.look?.appearance?.accent)
         }
+
+    @Test
+    fun `groups among the favorites go along only with the favorites and the groups (#91)`() {
+        val cartridge = everything().content
+        val favorites = listOf(FavoriteGroup("g1", 0), FavoriteGroup(null, 3))
+        val content = cartridge.copy(apps = cartridge.apps?.copy(groups = favorites))
+
+        fun shared(vararg items: ShareItem) = CartridgeSharing.only(content, items.toSet()).apps?.groups
+
+        assertEquals(favorites, shared(ShareItem.Favorites, ShareItem.Groups))
+        assertEquals(emptyList(), shared(ShareItem.Favorites))
+        assertEquals(emptyList(), shared(ShareItem.Groups, ShareItem.Hidden))
+    }
 }

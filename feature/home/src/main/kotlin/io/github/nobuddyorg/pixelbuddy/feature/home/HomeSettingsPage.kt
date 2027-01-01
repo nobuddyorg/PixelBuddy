@@ -28,4 +28,7 @@ enum class HomeSettingsPage {
 
     /** The pixel world (#101), from "Your day". */
     World,
+
+    /** App groups (#91), from the menu of the favorite with all groups. */
+    Groups,
 }

@@ -655,4 +655,47 @@ class AppRepositoryTest {
             // As loaded: sorting comes after, with the names the user gave apps (#99).
             assertEquals(setOf("Bank", "Maps"), loaded.last().toSet())
         }
+
+    @Test
+    fun `groups show among the favorites at their place, only with apps home shows (#91)`() =
+        runTest {
+            val (bahn, maps, chat) = listOf(launcherApp("Bahn"), launcherApp("Maps"), launcherApp("Chat"))
+            source.apps = listOf(bahn, maps, chat)
+            preferences.favorites.value = listOf(bahn.key)
+            preferences.groups.value =
+                GroupSettings(
+                    listOf(
+                        AppGroup("travel", "Travel", apps = listOf(maps.key)),
+                        AppGroup("chats", "Chats", apps = listOf(chat.key)),
+                        AppGroup("empty", "Empty"),
+                    ),
+                )
+            preferences.favoriteGroups.value =
+                listOf(
+                    FavoriteGroup("chats", position = 0),
+                    FavoriteGroup(null, position = 2),
+                    FavoriteGroup("empty", position = 3),
+                    FavoriteGroup("gone", position = 4),
+                )
+
+            repository(StandardTestDispatcher(testScheduler)).home.test {
+                val home = awaitItem()
+                assertEquals(listOf("group/chats", bahn.key.id, "groups"), home.favoriteItems.map { it.id })
+                assertEquals(listOf("Bahn"), home.favorites.map { it.label })
+                val all = home.favoriteItems[2] as HomeFavorite.AllGroups
+                assertEquals(listOf("Chats", "Travel"), all.groups.map { it.name })
+
+                // Without its last app a group leaves; the one with all groups keeps the rest.
+                val focused = home.without(setOf(chat.key))
+                assertEquals(listOf(bahn.key.id, "groups"), focused.favoriteItems.map { it.id })
+                assertEquals(
+                    listOf("Travel"),
+                    (focused.favoriteItems[1] as HomeFavorite.AllGroups).groups.map { it.name },
+                )
+                assertEquals(
+                    listOf(bahn.key.id),
+                    home.without(setOf(chat.key, maps.key)).favoriteItems.map { it.id },
+                )
+            }
+        }
 }

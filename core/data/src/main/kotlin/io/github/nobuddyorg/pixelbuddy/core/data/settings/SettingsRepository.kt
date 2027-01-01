@@ -5,6 +5,7 @@ import androidx.datastore.core.FileStorage
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppPreferences
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteRef
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
@@ -39,6 +40,9 @@ class SettingsRepository(
     /** Each once, like the favorite apps (#265). */
     override val favoriteShortcuts: Flow<List<FavoriteShortcut>> =
         settings.map { s -> s.favoriteShortcuts.distinctBy { it.ref } }.distinctUntilChanged()
+
+    override val favoriteGroups: Flow<List<FavoriteGroup>> =
+        settings.map { s -> s.favoriteGroups.distinctBy { it.ref } }.distinctUntilChanged()
 
     override val hidden: Flow<Set<AppKey>> = settings.map { it.hidden }.distinctUntilChanged()
 
@@ -123,7 +127,7 @@ class SettingsRepository(
         update { it.withFavoriteMoved(app, offset, shown ?: it.favorites) }
     }
 
-    /** Moves the favorite [ref], an app or a shortcut (#265), by [offset] among the favorites home [shows]. */
+    /** Moves the favorite [ref], an app, a shortcut (#265) or a group, by [offset] among the favorites home [shows]. */
     suspend fun moveFavorite(
         ref: FavoriteRef,
         offset: Int,
@@ -193,6 +197,7 @@ class SettingsRepository(
             s.copy(
                 favorites = favorites.apps,
                 favoriteShortcuts = favorites.shortcuts,
+                favoriteGroups = favorites.groups,
                 hidden = s.hidden - apps,
                 groups = s.groups.withoutApps(apps),
                 iconOverrides = s.iconOverrides.filterNot { it.app in apps },

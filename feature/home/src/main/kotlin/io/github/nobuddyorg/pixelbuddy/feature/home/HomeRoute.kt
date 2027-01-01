@@ -860,6 +860,13 @@ fun HomeRoute(
             mostUsed = usedApps,
             groupIcon = { group -> PixelSymbol(group.icon.pixels, iconSize) },
             onEditGroup = { group -> onEditGroup(group.id) },
+            allGroupsIcon = { PixelSymbol(AllGroupsPixels, iconSize) },
+            onEditGroups = { onOpenSettingsAt(HomeSettingsPage.Groups) },
+            onMoveFavorite = { ref, offset ->
+                val refs = shown.favoriteItems.map { it.ref }
+                scope.launch { settings.moveFavorite(ref, offset, refs) }
+            },
+            onRemoveFavorite = { ref -> scope.launch { settings.removeFavorite(ref) } },
             skyHabit = worldState?.skyHabit(phoneUse),
             // Hidden until the world is read, so a pet the world's switch hides never shows for a moment (#101).
             pet =

@@ -9,6 +9,7 @@ internal class FakeAppPreferences : AppPreferences {
     override val labels = MutableStateFlow(emptyMap<AppKey, String>())
     override val groups = MutableStateFlow(GroupSettings())
     override val favoriteShortcuts = MutableStateFlow(emptyList<FavoriteShortcut>())
+    override val favoriteGroups = MutableStateFlow(emptyList<FavoriteGroup>())
     val forgotten = mutableListOf<Set<AppKey>>()
 
     override suspend fun forgetShortcuts(shortcuts: Set<FavoriteRef.Shortcut>) {

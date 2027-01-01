@@ -34,6 +34,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppCategory
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteRef
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupOpening
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupPlacement
@@ -523,5 +524,32 @@ class GroupsTest {
         open("Chats")
         open("► Delete group")
         compose.onRoot().captureRoboImage("SettingsScreen_group_delete.png")
+    }
+
+    @Test
+    fun `a group and the entry with all groups join the favorites by their switch, and leave by it`() {
+        groups(chats, games)
+        showRoute()
+        open("App groups")
+        compose
+            .onNodeWithText("All groups as a favorite")
+            .performScrollTo()
+            .assertIsOff()
+            .performClick()
+        compose.onNodeWithText("All groups as a favorite").assertIsOn()
+        compose.onNodeWithText("Spiele").performScrollTo().performClick()
+        compose
+            .onNodeWithText("Among the favorites")
+            .performScrollTo()
+            .assertIsOff()
+            .performClick()
+            .assertIsOn()
+
+        assertEquals(
+            listOf(FavoriteRef.Group(null), FavoriteRef.Group("games")),
+            settings.value.favoriteOrder,
+        )
+        compose.onNodeWithText("Among the favorites").performClick().assertIsOff()
+        assertEquals(listOf<FavoriteRef>(FavoriteRef.Group(null)), settings.value.favoriteOrder)
     }
 }

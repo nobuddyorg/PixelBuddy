@@ -131,6 +131,11 @@
     <string name="groups_opening_pop_up">As a pop-up</string>
     <string name="groups_apps_in_list">Grouped apps in the list too</string>
     <string name="groups_apps_in_list_summary">Off: they show only inside their group</string>
+    <!-- Groups among the favorites on home: one entry for all of them, and each on its own in its editor. -->
+    <string name="groups_all_favorite">All groups as a favorite</string>
+    <string name="groups_all_favorite_summary">One entry on home that holds every group</string>
+    <string name="group_favorite">Among the favorites</string>
+    <string name="group_favorite_summary">Opens right on home, like in the list</string>
     <string name="group_edit_title">Edit group</string>
     <string name="group_name">Name</string>
     <string name="group_name_hint">Group name</string>
