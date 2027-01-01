@@ -185,10 +185,14 @@ internal val GestureAction.label: Int
             GestureAction.Search -> R.string.gesture_search
             GestureAction.AllApps -> R.string.gesture_all_apps
             GestureAction.Notifications -> R.string.gesture_notifications
+            GestureAction.QuickSettings -> R.string.gesture_quick_settings
             GestureAction.Settings -> R.string.gesture_settings
             GestureAction.Lock -> R.string.gesture_lock
+            GestureAction.PowerMenu -> R.string.gesture_power_menu
+            GestureAction.Screenshot -> R.string.gesture_screenshot
             GestureAction.Cartridges -> R.string.gesture_cartridges
             GestureAction.Surprise -> R.string.gesture_surprise
+            GestureAction.Group -> R.string.gesture_group
             GestureAction.App -> R.string.gesture_app
         }
 
@@ -202,6 +206,9 @@ internal val Gesture.title: Int
             Gesture.DoubleTap -> R.string.gesture_double_tap
             Gesture.TripleTap -> R.string.gesture_triple_tap
             Gesture.LongPress -> R.string.gesture_long_press
+            Gesture.ButtonTap -> R.string.gesture_button_tap
+            Gesture.ButtonSwipeUp -> R.string.gesture_button_swipe_up
+            Gesture.ButtonLongPress -> R.string.gesture_button_long_press
         }
 
 internal val WallpaperSync.label: Int

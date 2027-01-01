@@ -64,10 +64,11 @@ About → *Privacy policy* opens it. The developer named there (NoBuddy) must ma
 
 ## Accessibility API declaration
 
-Not needed: the Play build has no accessibility service. The lock service, which locks the screen from a gesture on
-home, is only in the GitHub build (`app/src/github`), because Play wants a declaration with a video for it and may refuse
-it. `flavorScreenLock()` gives the Play build none: its settings don't offer "Lock screen", and a gesture set to it, say
-in settings from the GitHub version, does nothing. `NoLockServiceTest` pins that.
+Not needed: the Play build has no accessibility service. The lock service, which locks the screen, opens the power menu
+or takes a screenshot from a gesture on home (#382), is only in the GitHub build (`app/src/github`), because Play wants
+a declaration with a video for it and may refuse it. `flavorScreenLock()` gives the Play build none: its settings don't
+offer these three, and a gesture set to one, say in settings from the GitHub version, does nothing. `NoLockServiceTest`
+pins that.
 
 Play Console asks for the declaration as long as an active release has the service, test tracks included, and refuses
 every release until then ("permissions that have not been declared"). Versions up to 1.25.0 have it.

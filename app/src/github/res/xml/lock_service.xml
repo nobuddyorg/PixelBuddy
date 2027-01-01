@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The lock service (#16) only locks the screen. No accessibilityEventTypes: it gets no events.
-    canRetrieveWindowContent is false: it can't read the screen. Not an accessibility tool (the default), so Android may remind
-    the user that it is on.
+    The lock service (#16) only locks the screen, opens the power menu or has Android take a screenshot (#382).
+    No accessibilityEventTypes: it gets no events. canRetrieveWindowContent is false: it can't read the screen.
+    Not an accessibility tool (the default), so Android may remind the user that it is on.
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityFeedbackType="feedbackGeneric"

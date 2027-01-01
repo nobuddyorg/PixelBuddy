@@ -8,10 +8,13 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
 import io.github.nobuddyorg.pixelbuddy.core.data.media.NowPlaying
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AppLabel
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.ButtonSide
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusBehavior
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureTarget
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.HomeButton
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LimitAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
@@ -94,7 +97,7 @@ internal object FlowProfiles {
     /**
      * Every gesture does something; the rail shows only letters with apps and only while touched; the pet, the
      * music controls, a focus that greys out a favorite, a time limit, a group, an app's own name, a favorite
-     * shortcut and the last used app's row are on.
+     * shortcut, the last used app's row and the floating button (#382) are on.
      */
     private fun everything() =
         FlowProfile(
@@ -120,6 +123,13 @@ internal object FlowProfiles {
                             searchButton = false,
                             doubleTapApp = flowKey(12),
                             swipeLeftApp = flowKey(11),
+                            button =
+                                HomeButton(
+                                    enabled = true,
+                                    tap = GestureTarget(GestureAction.Group, group = "chats"),
+                                    swipeUp = GestureTarget(GestureAction.QuickSettings),
+                                    longPress = GestureTarget(GestureAction.PowerMenu),
+                                ),
                         ),
                     notifications = NotificationSettings(media = true),
                     focus =
@@ -148,7 +158,7 @@ internal object FlowProfiles {
 
     /**
      * Right to left at a large font: sideways swipes (left opens an app, right the list of all apps) and the rail's
-     * letters only while touched, as on the phone the rail broke on (#295).
+     * letters only while touched, as on the phone the rail broke on (#295); the floating button (#382) on the other side.
      */
     private fun rtlLarge() =
         FlowProfile(
@@ -162,6 +172,14 @@ internal object FlowProfiles {
                             swipeLeft = GestureAction.App,
                             swipeRight = GestureAction.AllApps,
                             swipeLeftApp = flowKey(11),
+                            button =
+                                HomeButton(
+                                    enabled = true,
+                                    tap = GestureTarget(GestureAction.App, app = flowKey(11)),
+                                    swipeUp = GestureTarget(GestureAction.AllApps),
+                                    longPress = GestureTarget(GestureAction.Screenshot),
+                                    side = ButtonSide.Start,
+                                ),
                         ),
                 ).let { s -> s.copy(appearance = s.appearance.copy(railOnlyWhileTouched = true)) },
             rtl = true,

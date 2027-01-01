@@ -180,7 +180,7 @@ internal fun changeLabel(): String = stringResource(R.string.settings_row_change
 
 /**
  * Choosing one of [apps] on a page of its own, below the rows [first] adds (e.g. one for no app): the app a tap on the
- * weather or a gesture (#96) opens. A list that loads lazily, so the settings route draws it outside the scrolling
+ * weather or a gesture (#96) opens. With [chosen], the one it is now is marked, like the options above it. A list that loads lazily, so the settings route draws it outside the scrolling
  * page.
  */
 @Composable
@@ -189,6 +189,7 @@ internal fun AppPickerContent(
     apps: List<LauncherApp>,
     onPick: (LauncherApp) -> Unit,
     onBack: () -> Unit,
+    chosen: ((LauncherApp) -> Boolean)? = null,
     first: LazyListScope.() -> Unit = {},
 ) {
     BackHandler(onBack = onBack)
@@ -198,11 +199,11 @@ internal fun AppPickerContent(
         LazyColumn(Modifier.fillMaxWidth()) {
             first()
             items(apps, key = { it.key.id }) { app ->
-                ListRow(
-                    title = app.displayLabel(),
-                    subtitle = "",
-                    onClick = { onPick(app) },
-                )
+                if (chosen != null) {
+                    OptionRow(title = app.displayLabel(), selected = chosen(app), onClick = { onPick(app) })
+                } else {
+                    ListRow(title = app.displayLabel(), subtitle = "", onClick = { onPick(app) })
+                }
             }
         }
     }

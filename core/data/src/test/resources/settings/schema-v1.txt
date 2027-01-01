@@ -458,3 +458,43 @@ GroupOrder.Custom
 GroupOrder.Name
 GroupSettings.appOrder: GroupOrder
 GroupSettings.order: GroupOrder
+ButtonIcon.Bell
+ButtonIcon.Camera
+ButtonIcon.Cartridge
+ButtonIcon.Dot
+ButtonIcon.Gear
+ButtonIcon.Heart
+ButtonIcon.Lines
+ButtonIcon.Lock
+ButtonIcon.Paw
+ButtonIcon.Power
+ButtonIcon.Search
+ButtonIcon.Sliders
+ButtonIcon.Sparkle
+ButtonIcon.Tiles
+ButtonIcon.Window
+ButtonSide.End
+ButtonSide.Start
+GestureAction.Group
+GestureAction.PowerMenu
+GestureAction.QuickSettings
+GestureAction.Screenshot
+GestureTarget.action: GestureAction
+GestureTarget.app: AppKey?
+GestureTarget.group: String?
+Gestures.button: HomeButton
+Gestures.doubleTapGroup: String?
+Gestures.longPressGroup: String?
+Gestures.swipeDownGroup: String?
+Gestures.swipeLeftGroup: String?
+Gestures.swipeRightGroup: String?
+Gestures.swipeUpGroup: String?
+Gestures.tripleTapGroup: String?
+HomeButton.bottomDp: Int
+HomeButton.enabled: Boolean
+HomeButton.icon: ButtonIcon?
+HomeButton.longPress: GestureTarget
+HomeButton.side: ButtonSide
+HomeButton.sideDp: Int
+HomeButton.swipeUp: GestureTarget
+HomeButton.tap: GestureTarget

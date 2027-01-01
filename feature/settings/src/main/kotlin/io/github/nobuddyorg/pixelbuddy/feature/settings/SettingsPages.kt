@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.BasicText
@@ -38,7 +39,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.Profile
 import io.github.nobuddyorg.pixelbuddy.core.data.calendar.CalendarInfo
@@ -627,43 +630,38 @@ internal val gesturesEntry: SettingsEntry =
                 R.string.gesture_long_press,
                 R.string.search_vibration,
                 R.string.lock_service_title,
+                R.string.button_enabled,
+                R.string.gesture_button_tap,
+                R.string.gesture_button_swipe_up,
+                R.string.gesture_button_long_press,
+                R.string.button_icon,
+                R.string.button_side,
+                R.string.button_from_letters,
+                R.string.button_from_edge,
+                R.string.button_from_bottom,
             ),
+        subPages = listOf(SettingsPage.FloatingButton),
     ) { stringResource(R.string.settings_gestures_summary) }
 
 /**
- * What the gestures do. "Lock" is offered only if [lockServiceOn] isn't null (locking is available at all); while a
- * gesture locks, the page explains the lock service and, while it is off, offers turning it on. Cycling a row onto
- * "Open an app" opens the app picker (#96); the row then names the app, one of [apps]. Tapping a row that opens an
- * app opens the picker again, so the app can be changed, also once it is gone; its "Nothing" goes on in the cycle.
- * Below them, the click as a swipe up gets far enough to open the search, the one gesture that pulls something in.
- * While the swipe up does something else, the row stays, so the settings search finds it, and says why it does nothing.
+ * What the gestures do. A tap on one opens the page with everything it can do ([GestureChoiceContent]); its row names
+ * the app, one of [apps] (#96), or the group, one of [groups] (#382), it opens. While a gesture needs the lock service
+ * and [lockServiceOn] isn't null (this build has one), the page explains it and, while it is off, offers turning it on.
+ * Below them, the floating button (#382), and the click as a swipe up gets far enough to open the search, the one
+ * gesture that pulls something in. While the swipe up does something else, the row stays, so the settings search finds
+ * it, and says why it does nothing.
  */
 @Composable
 internal fun GesturesPage(
     gestures: Gestures,
     lockServiceOn: Boolean?,
     apps: List<LauncherApp>,
+    groups: GroupSettings,
     update: Update,
     onAction: (SettingsAction) -> Unit,
 ) {
     @Composable
-    fun GestureRow(gesture: Gesture) =
-        ListRow(
-            onClickLabel = changeLabel(),
-            title = stringResource(gesture.title),
-            subtitle = gestures.label(gesture, apps),
-            onClick = {
-                val action = gestures.action(gesture)
-                val next = action.nextGesture(canLock = lockServiceOn != null)
-                // An app is chosen first; until then the gesture stays as it was. With an app already, another can
-                // be chosen without going round the whole cycle.
-                if (action == GestureAction.App || next == GestureAction.App) {
-                    onAction(SettingsAction.ChooseGestureApp(gesture))
-                } else {
-                    update.gestures { it.with(gesture, next) }
-                }
-            },
-        )
+    fun GestureRow(gesture: Gesture) = GestureRow(gesture, gestures, apps, groups, onAction)
 
     Spacer(Modifier.height(16.dp))
     GestureRow(Gesture.SwipeUp)
@@ -691,6 +689,16 @@ internal fun GesturesPage(
             )
         }
     }
+    ListRow(
+        title = stringResource(SettingsPage.FloatingButton.title),
+        subtitle =
+            if (gestures.button.enabled) {
+                gestures.label(Gesture.ButtonTap, apps, groups)
+            } else {
+                stringResource(R.string.button_off)
+            },
+        onClick = { onAction(SettingsAction.Navigate(SettingsPage.FloatingButton)) },
+    )
     ToggleRow(
         title = stringResource(R.string.search_vibration),
         subtitle =
@@ -705,7 +713,7 @@ internal fun GesturesPage(
         checked = gestures.searchVibration,
         onChange = { on -> update.gestures { it.copy(searchVibration = on) } },
     )
-    if (gestures.usesLock && lockServiceOn != null) {
+    if (gestures.needsLockService && lockServiceOn != null) {
         LockServiceInfo(on = lockServiceOn, onTurnOn = { onAction(SettingsAction.TurnOnLockService) })
     }
 }
@@ -1139,7 +1147,7 @@ internal fun CalendarPage(
 
 /** What the lock service is and does (#16), and while it is off how to turn it on. */
 @Composable
-private fun LockServiceInfo(
+internal fun LockServiceInfo(
     on: Boolean,
     onTurnOn: () -> Unit,
 ) {
@@ -1160,44 +1168,101 @@ private fun LockServiceInfo(
     }
 }
 
+/** A gesture's row: what it does; a tap opens the page to choose something else. */
+@Composable
+internal fun GestureRow(
+    gesture: Gesture,
+    gestures: Gestures,
+    apps: List<LauncherApp>,
+    groups: GroupSettings,
+    onAction: (SettingsAction) -> Unit,
+) = ListRow(
+    onClickLabel = changeLabel(),
+    title = stringResource(gesture.title),
+    subtitle = gestures.label(gesture, apps, groups),
+    onClick = { onAction(SettingsAction.ChooseGesture(gesture)) },
+)
+
 /**
- * Choosing the app [gesture] opens (#96) from [apps], or nothing: the way on in the cycle without an app. Back
+ * Everything [gesture] can do (#382): the actions, those of the lock service only if this build has one ([canLock]),
+ * then, if there are any, all groups or one of them as a pop-up, then the [apps] (#96). Each is one tap away; Back
  * leaves the gesture as it was.
  */
 @Composable
-internal fun GestureAppContent(
+internal fun GestureChoiceContent(
     gesture: Gesture,
+    gestures: Gestures,
+    canLock: Boolean,
+    groups: GroupSettings,
     apps: List<LauncherApp>,
-    onPick: (LauncherApp?) -> Unit,
+    onPick: (GestureAction, AppKey?, String?) -> Unit,
     onBack: () -> Unit,
 ) {
-    AppPickerContent(stringResource(gesture.title), apps, onPick, onBack) {
-        item { ListRow(title = stringResource(R.string.gesture_nothing), subtitle = "", onClick = { onPick(null) }) }
+    val current = gestures.action(gesture)
+    val actions =
+        GestureAction.entries.filter {
+            it != GestureAction.Group && it != GestureAction.App && (canLock || !it.needsLockService)
+        }
+    AppPickerContent(
+        title = stringResource(gesture.title),
+        apps = apps,
+        onPick = { app -> onPick(GestureAction.App, app.key, null) },
+        onBack = onBack,
+        chosen = { app -> app.key == gestures.app(gesture) },
+    ) {
+        items(actions) { action ->
+            OptionRow(
+                title = stringResource(action.label),
+                selected = action == current,
+                onClick = { onPick(action, null, null) },
+            )
+        }
+        if (groups.groups.isNotEmpty()) {
+            item { SectionHeader(stringResource(R.string.gesture_group)) }
+            val group = gestures.group(gesture)
+            items(listOf(null) + groups.groups) { offered ->
+                OptionRow(
+                    title = offered?.name ?: stringResource(R.string.gesture_group_all),
+                    selected = current == GestureAction.Group && group == offered?.id,
+                    onClick = { onPick(GestureAction.Group, null, offered?.id) },
+                )
+            }
+        }
         item { SectionHeader(stringResource(R.string.gesture_app)) }
     }
 }
 
-/** What [gesture] does, as its row says: an app by its name (#96), or that its app is missing. */
+/** What [gesture] does, with the name of the app, one of [apps], or the group, one of [groups], it opens. */
 @Composable
-private fun Gestures.label(
+internal fun Gestures.label(
     gesture: Gesture,
     apps: List<LauncherApp>,
-): String {
-    val action = action(gesture)
-    if (action != GestureAction.App) return stringResource(action.label)
-    val app = app(gesture)?.let { key -> apps.firstOrNull { it.key == key } }
-    return if (app != null) {
-        stringResource(R.string.gesture_app_named, app.displayLabel())
-    } else {
-        stringResource(R.string.gesture_app_missing)
-    }
-}
+    groups: GroupSettings,
+): String =
+    when (val action = action(gesture)) {
+        GestureAction.App -> {
+            val app = app(gesture)?.let { key -> apps.firstOrNull { it.key == key } }
+            if (app != null) {
+                stringResource(R.string.gesture_app_named, app.displayLabel())
+            } else {
+                stringResource(R.string.gesture_app_missing)
+            }
+        }
 
-/** The next gesture action to cycle to; [GestureAction.Lock] only if locking is available. */
-private fun GestureAction.nextGesture(canLock: Boolean): GestureAction {
-    val next = next()
-    return if (next == GestureAction.Lock && !canLock) next.next() else next
-}
+        GestureAction.Group -> {
+            val id = group(gesture)
+            val group = groups.groups.firstOrNull { it.id == id }
+            when {
+                group != null -> stringResource(R.string.gesture_app_named, group.name)
+                id == null -> stringResource(R.string.gesture_group_all)
+                else -> stringResource(R.string.gesture_group_missing)
+            }
+        }
+
+        else -> {
+            stringResource(action.label)
+        }
+    }
 
 /** The main page's row for this page, and what the settings search finds on it (#105, #257). */
 internal val wallpaperEntry: SettingsEntry =

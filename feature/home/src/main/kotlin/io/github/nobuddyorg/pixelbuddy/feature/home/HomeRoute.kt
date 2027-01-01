@@ -205,7 +205,7 @@ fun HomeRoute(
     val home by repository.home.collectAsStateWithLifecycle(initialValue = HomeApps())
     val iconStyles by settings.iconStyles.collectAsStateWithLifecycle(initialValue = IconStyles())
     val storedGestures by settings.gestures.collectAsStateWithLifecycle(initialValue = Gestures())
-    val gestures = if (screenLock != null) storedGestures else storedGestures.withoutLock()
+    val gestures = if (screenLock != null) storedGestures else storedGestures.withoutLockService()
     val notificationSettings by settings.notifications.collectAsStateWithLifecycle(
         initialValue = NotificationSettings(),
     )
@@ -628,6 +628,7 @@ fun HomeRoute(
                     favoritesPaused = hides && shown.favoriteItems.isEmpty() && home.favoriteItems.isNotEmpty(),
                 ),
             onOpenNotifications = context::expandNotificationShade,
+            onOpenQuickSettings = context::expandQuickSettings,
             onCartridges = {
                 when {
                     cartridgeSlot == null -> Unit
@@ -642,6 +643,19 @@ fun HomeRoute(
                 if (screenLock?.lock() != true) {
                     Toast.makeText(context, R.string.home_lock_needs_service, Toast.LENGTH_LONG).show()
                 }
+            },
+            onPowerMenu = {
+                if (screenLock?.openPowerMenu() != true) {
+                    Toast.makeText(context, R.string.home_power_needs_service, Toast.LENGTH_LONG).show()
+                }
+            },
+            onScreenshot = {
+                if (screenLock?.takeScreenshot() != true) {
+                    Toast.makeText(context, R.string.home_screenshot_needs_service, Toast.LENGTH_LONG).show()
+                }
+            },
+            onMissingGroup = {
+                Toast.makeText(context, R.string.home_gesture_group_gone, Toast.LENGTH_LONG).show()
             },
             onMissingApp = { key ->
                 // Hidden by a focus (#95) isn't missing: it says until when, like a tap on it.
@@ -805,6 +819,7 @@ fun HomeRoute(
                 }
             },
             icon = { app -> AppIcon(app, icons, iconStyles.lookFor(app.key), size = iconSize) },
+            buttonIcon = { app -> AppIcon(app, icons, iconStyles.lookFor(app.key), size = ButtonIconSize) },
             widget =
                 if (homeWidgets != null && widgetId != null && widgetHeights != null) {
                     { WidgetSlot(homeWidgets, widgetId, widgetHeights.of(widgetSettings.heightDp)) }

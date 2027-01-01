@@ -109,7 +109,7 @@ class GesturesTest {
     fun `every gesture can open its own app`() {
         fun key(gesture: Gesture) = AppKey("pkg.${gesture.name}", "Main", 0)
         // The swipe up keeps the settings reachable, so the long press is free.
-        var gestures = Gestures(swipeUp = GestureAction.Settings)
+        var gestures = Gestures(swipeUp = GestureAction.Settings, button = HomeButton(enabled = true))
         val others = Gesture.entries - Gesture.SwipeUp
         others.forEach { gestures = gestures.with(it, GestureAction.App, key(it)) }
 
@@ -162,7 +162,7 @@ class GesturesTest {
                 GestureAction.Cartridges,
                 GestureAction.Nothing,
             ),
-            Gesture.entries.map(gestures::action),
+            Gesture.entries.filterNot { it.onButton }.map(gestures::action),
         )
     }
 
@@ -190,10 +190,10 @@ class GesturesTest {
     fun `without locking, a gesture that locks does nothing, and the others stay`() {
         val locks = Gesture.entries.fold(Gestures()) { all, gesture -> all.with(gesture, GestureAction.Lock) }
         val nothing = Gesture.entries.fold(Gestures()) { all, gesture -> all.with(gesture, GestureAction.Nothing) }
-        assertEquals(nothing, locks.withoutLock())
+        assertEquals(nothing, locks.withoutLockService())
 
         val others = Gestures(swipeLeft = GestureAction.Settings).with(Gesture.DoubleTap, GestureAction.App, clock)
-        assertEquals(others, others.withoutLock())
+        assertEquals(others, others.withoutLockService())
     }
 
     @Test
@@ -201,5 +201,83 @@ class GesturesTest {
         val settings = Settings(gestures = Gestures().with(Gesture.DoubleTap, GestureAction.App, clock))
 
         assertEquals(setOf(clock), settings.appKeys)
+    }
+
+    private val lockActions = setOf(GestureAction.Lock, GestureAction.PowerMenu, GestureAction.Screenshot)
+
+    @Test
+    fun `locking, the power menu and screenshots need the lock service, nothing else does (#382)`() {
+        GestureAction.entries.forEach { action ->
+            val gestures = Gestures(doubleTap = action)
+            assertEquals(action in lockActions, gestures.needsLockService, "$action")
+            assertEquals(action in lockActions, Settings(gestures = gestures).needsLockService, "$action")
+            // Where there is no service, just these do nothing.
+            val left = if (action in lockActions) GestureAction.Nothing else action
+            assertEquals(left, gestures.withoutLockService().doubleTap, "$action")
+        }
+        assertFalse(Gestures(doubleTap = GestureAction.PowerMenu).usesLock)
+    }
+
+    @Test
+    fun `the floating button is off at first and its gestures count only while it is on (#382)`() {
+        val off =
+            Gestures()
+                .with(
+                    Gesture.ButtonTap,
+                    GestureAction.Lock,
+                ).with(Gesture.ButtonSwipeUp, GestureAction.Search)
+        assertFalse(Gestures().button.enabled)
+        assertEquals(GestureAction.Nothing, off.action(Gesture.ButtonTap))
+        assertFalse(off.needsLockService || off.usesLock)
+        assertTrue(off.copy(swipeUp = GestureAction.Nothing, searchButton = false).showsSearchButton)
+
+        val on = off.copy(button = off.button.copy(enabled = true))
+        assertEquals(GestureAction.Lock, on.action(Gesture.ButtonTap))
+        assertTrue(on.needsLockService && on.usesLock)
+        assertFalse(on.copy(swipeUp = GestureAction.Nothing, searchButton = false).showsSearchButton)
+        // Its settings aren't the way to the settings: it can be turned off at any time.
+        assertEquals(
+            GestureAction.Settings,
+            on.with(Gesture.ButtonTap, GestureAction.Settings).action(Gesture.LongPress),
+        )
+    }
+
+    @Test
+    fun `switched on as it is, the floating button needs no lock service (#382)`() {
+        assertFalse(Gestures(button = HomeButton(enabled = true)).needsLockService)
+    }
+
+    @Test
+    fun `the button shows the icon of what a tap does until another is picked (#382)`() {
+        val button = Gestures().with(Gesture.ButtonTap, GestureAction.PowerMenu).button
+        assertEquals(ButtonIcon.Power, button.shownIcon)
+        assertEquals(ButtonIcon.Heart, button.copy(icon = ButtonIcon.Heart).shownIcon)
+        // Each action has its own.
+        assertEquals(
+            GestureAction.entries.size,
+            GestureAction.entries
+                .map(ButtonIcon::of)
+                .toSet()
+                .size,
+        )
+        ButtonIcon.entries.forEach { icon ->
+            assertEquals(8, icon.pixels.size, icon.name)
+            assertTrue(icon.pixels.all { it.length == 8 }, icon.name)
+        }
+    }
+
+    @Test
+    fun `a group is kept only while the gesture opens one (#382)`() {
+        Gesture.entries.forEach { gesture ->
+            val start = Gestures(swipeUp = GestureAction.Settings, button = HomeButton(enabled = true))
+            // Keeps the long press free to choose: the settings are on a swipe whichever gesture this is.
+            val free = start.with(Gesture.SwipeDown, GestureAction.Settings)
+            val one = free.with(gesture, GestureAction.Group, group = "g1", app = clock)
+            assertEquals("g1", one.group(gesture), "$gesture")
+            assertEquals(emptySet(), one.appKeys)
+            assertNull(free.with(gesture, GestureAction.Group).group(gesture))
+            assertNull(one.with(gesture, GestureAction.Lock, group = "g1").group(gesture))
+            assertEquals(free.with(gesture, GestureAction.Lock), one.with(gesture, GestureAction.Lock))
+        }
     }
 }

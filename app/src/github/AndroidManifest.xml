@@ -3,8 +3,9 @@
 
     <application>
         <!--
-            Opt-in lock service for the lock gesture (#16): runs only while the user turns it on in the
-            accessibility settings, gets no events, can't read the screen. See LockService and PRIVACY.md.
+            Opt-in lock service for gestures that lock, open the power menu or take a screenshot (#16, #382): runs only
+            while the user turns it on in the accessibility settings, gets no events, can't read the screen. See
+            LockService and PRIVACY.md.
             Not in the Google Play build: Play wants an accessibility declaration with a video for it (docs/PLAY.md).
         -->
         <service

@@ -51,8 +51,10 @@ internal fun HomeBottomBar(
     pet: (@Composable (lane: (Int) -> PetLane.Span, paused: Boolean) -> Unit)? = null,
     petPaused: Boolean = false,
     petPlace: PetPlace = PetPlace(),
+    /** Where the floating button is (#382), null without one: the pet keeps off it. */
+    button: ButtonSpot? = null,
 ) {
-    val petLane = rememberPetLane(showsSearchButton, sideMargin, petPlace)
+    val petLane = rememberPetLane(showsSearchButton, sideMargin, petPlace, button)
     Box(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth()) {
             if (reordering && view == HomeView.Favorites) {
@@ -108,16 +110,18 @@ private fun rememberPetLane(
     showsSearchButton: Boolean,
     sideMargin: Dp,
     petPlace: PetPlace,
+    button: ButtonSpot?,
 ): (Int) -> PetLane.Span {
     val density = LocalDensity.current
-    val petLabel = petLabelWidth(showsSearchButton)
+    val petLabel = searchLabelWidth(showsSearchButton)
     val petMargin = with(density) { sideMargin.roundToPx() }
     val petGap = with(density) { PetLane.GAP.roundToPx() }
     val petStartEdge = petPlace.startEdge?.let { with(density) { it.roundToPx() } }
     val petEndEdge = petPlace.endEdge?.let { with(density) { it.roundToPx() } }
-    return remember(petLabel, petMargin, petGap, petPlace.fromEnd, petStartEdge, petEndEdge) {
+    return remember(petLabel, petMargin, petGap, petPlace.fromEnd, petStartEdge, petEndEdge, button) {
         { row ->
-            PetLane.span(row, petMargin, petLabel, petGap, petPlace.fromEnd, petStartEdge, petEndEdge)
+            val lane = PetLane.span(row, petMargin, petLabel, petGap, petPlace.fromEnd, petStartEdge, petEndEdge)
+            button?.beside(lane) ?: lane
         }
     }
 }
@@ -148,7 +152,7 @@ private fun BottomButton(
 
 /** How wide "▲ Search" is at its widest, also while it says to let go; null without the button. */
 @Composable
-private fun petLabelWidth(shown: Boolean): Int? {
+internal fun searchLabelWidth(shown: Boolean): Int? {
     if (!shown) return null
     val measurer = rememberTextMeasurer()
     val labels =

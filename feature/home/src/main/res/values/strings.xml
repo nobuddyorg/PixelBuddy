@@ -40,6 +40,21 @@
     <string name="home_media_hide">Hide</string>
     <string name="home_lock_needs_service">To lock the screen, turn on PixelBuddy\'s lock service: Settings → Gestures</string>
     <string name="home_gesture_app_gone">The app for this gesture is missing. Choose one: Settings → Gestures</string>
+    <string name="home_gesture_group_gone">The group for this gesture is missing or empty. Choose one: Settings → Gestures</string>
+    <string name="home_power_needs_service">To open the power menu, turn on PixelBuddy\'s lock service: Settings → Gestures</string>
+    <string name="home_screenshot_needs_service">To take screenshots, turn on PixelBuddy\'s lock service: Settings → Gestures</string>
+    <!-- TalkBack: the round floating button on home while a tap on it does nothing; otherwise it reads what a tap does (#382). -->
+    <string name="home_button">Floating button</string>
+    <string name="home_action_all_apps">All apps</string>
+    <string name="home_action_notifications">Notifications</string>
+    <string name="home_action_quick_settings">Quick settings</string>
+    <string name="home_action_power_menu">Power menu</string>
+    <string name="home_action_screenshot">Take a screenshot</string>
+    <string name="home_action_surprise">Show a surprise</string>
+    <string name="home_action_group">Open a group</string>
+    <string name="home_action_app">Open an app</string>
+    <!-- %1$s is an app or a group. -->
+    <string name="home_action_open">Open %1$s</string>
     <string name="home_launch_failed">Couldn\'t open %1$s</string>
     <!-- Marker after apps from the work profile. -->
     <string name="home_work_app">Work</string>

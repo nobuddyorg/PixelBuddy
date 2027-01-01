@@ -147,11 +147,11 @@ data class CartridgeSettings(
         )
 
     /**
-     * Whether a gesture of a cartridge or of the usual setup locks the screen: the lock service (#16) stays on for it,
+     * Whether a gesture of a cartridge or of the usual setup needs the lock service (#16): it stays on for it,
      * so switching doesn't turn it off.
      */
-    val usesLock: Boolean
-        get() = (list.map { it.content } + usual).any { it.gestures?.usesLock == true }
+    val needsLockService: Boolean
+        get() = (list.map { it.content } + usual).any { it.gestures?.needsLockService == true }
 
     /** The cartridge [id] with [name], cleaned up by [Cartridge.clean]; unchanged for a blank one. */
     fun renamed(

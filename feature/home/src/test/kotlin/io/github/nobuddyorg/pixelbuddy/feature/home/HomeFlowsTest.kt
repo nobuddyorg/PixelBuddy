@@ -21,6 +21,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -253,6 +254,9 @@ class HomeFlowsTest(
     /** Empty sky above the clock: only home's own taps and presses are there. */
     private fun TouchInjectionScope.sky() = Offset(centerX, 12 * density)
 
+    /** The floating button (#382): the one button that has a swipe up or a long press of its own there. */
+    private fun button() = compose.onNodeWithTag(FLOATING_BUTTON_TAG)
+
     // A gesture and what it did.
 
     private fun perform(gesture: Gesture) {
@@ -294,6 +298,18 @@ class HomeFlowsTest(
                     click(sky())
                 }
             }
+
+            Gesture.ButtonTap -> {
+                button().performTouchInput { click() }
+            }
+
+            Gesture.ButtonSwipeUp -> {
+                button().performTouchInput { swipeUp(startY = centerY, endY = centerY - 2 * height) }
+            }
+
+            Gesture.ButtonLongPress -> {
+                button().performTouchInput { longClick() }
+            }
         }
         compose.waitForIdle()
     }
@@ -305,6 +321,8 @@ class HomeFlowsTest(
         val started = source.started.size
         val opened = settingsOpened.size
         val locks = screenLock.locks
+        val powerMenus = screenLock.powerMenus
+        val screenshots = screenLock.screenshots
         perform(gesture)
         val what = "$gesture set to $action"
         when (action) {
@@ -329,12 +347,27 @@ class HomeFlowsTest(
                 }
             }
 
+            // Likewise the quick settings (#382).
+            GestureAction.QuickSettings -> {
+                expect(onFavorites() && !searchOpen() && source.started.size == started) {
+                    "$what didn't leave home to the quick settings"
+                }
+            }
+
             GestureAction.Settings -> {
                 expect(settingsOpened.size == opened + 1) { "$what didn't open the settings" }
             }
 
             GestureAction.Lock -> {
                 expect(screenLock.locks == locks + 1) { "$what didn't lock the screen" }
+            }
+
+            GestureAction.PowerMenu -> {
+                expect(screenLock.powerMenus == powerMenus + 1) { "$what didn't open the power menu" }
+            }
+
+            GestureAction.Screenshot -> {
+                expect(screenLock.screenshots == screenshots + 1) { "$what didn't take a screenshot" }
             }
 
             GestureAction.Cartridges -> {
@@ -352,6 +385,13 @@ class HomeFlowsTest(
                 expect(onFavorites() && source.started.size == started && settingsOpened.size == opened) {
                     "$what changed something without a world"
                 }
+            }
+
+            GestureAction.Group -> {
+                val name = gestures.group(gesture)?.let { id -> stored.groups.group(id)?.name } ?: "Groups"
+                expect(paneShows(name)) { "$what didn't open $name" }
+                Espresso.pressBack()
+                expect(!paneShows(name)) { "$name stayed open after Back" }
             }
 
             GestureAction.App -> {
@@ -484,6 +524,15 @@ class HomeFlowsTest(
     }
 
     @Test
+    fun `a tap, a swipe up and a long press on the floating button do what the settings say (#382)`() {
+        show()
+        skipUnless(stored.gestures.button.enabled, "no floating button")
+        performAndCheck(Gesture.ButtonTap)
+        performAndCheck(Gesture.ButtonSwipeUp)
+        performAndCheck(Gesture.ButtonLongPress)
+    }
+
+    @Test
     fun `a long press on a favorite opens its menu, and its grip moves it in the reordered favorites`() {
         show()
         val favorites = home.favoriteItems
@@ -597,13 +646,25 @@ class HomeFlowsTest(
         expect(!searchOpen() && onFavorites()) { "the search stayed open after the app started" }
     }
 
-    /** A lock service that is on and counts its locks. */
+    /** A lock service that is on and counts what it did. */
     private class FakeScreenLock : ScreenLock {
         var locks = 0
+        var powerMenus = 0
+        var screenshots = 0
         override val available = MutableStateFlow(true)
 
         override fun lock(): Boolean {
             locks++
+            return true
+        }
+
+        override fun openPowerMenu(): Boolean {
+            powerMenus++
+            return true
+        }
+
+        override fun takeScreenshot(): Boolean {
+            screenshots++
             return true
         }
 

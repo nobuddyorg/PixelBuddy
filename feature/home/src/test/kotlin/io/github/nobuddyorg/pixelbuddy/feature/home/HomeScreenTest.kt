@@ -3465,6 +3465,21 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `the quick settings are pulled the same way, or else the shade (#382)`() {
+        val both = FakeQuickSettings()
+        assertTrue(expandQuickSettings(both))
+        assertEquals(listOf("settings"), both.pulled)
+
+        val failing = FakeQuickSettings(fails = true)
+        assertTrue(expandQuickSettings(failing))
+        assertEquals(listOf("shade"), failing.pulled)
+
+        assertTrue(expandQuickSettings(FakeStatusBar()))
+        assertFalse(expandQuickSettings(FailingStatusBar()))
+        assertFalse(expandQuickSettings(null))
+    }
+
+    @Test
     fun `menu opens below its row or above it near the bottom`() {
         val window = IntSize(1000, 2000)
         val menu = IntSize(400, 600)
@@ -5341,6 +5356,22 @@ class HomeScreenTest {
     @Suppress("unused")
     class FailingStatusBar {
         fun expandNotificationsPanel(): Unit = throw SecurityException("no EXPAND_STATUS_BAR")
+    }
+
+    @Suppress("unused")
+    class FakeQuickSettings(
+        private val fails: Boolean = false,
+    ) {
+        val pulled = mutableListOf<String>()
+
+        fun expandNotificationsPanel() {
+            pulled += "shade"
+        }
+
+        fun expandSettingsPanel() {
+            if (fails) throw SecurityException("no EXPAND_STATUS_BAR")
+            pulled += "settings"
+        }
     }
 
     /** Maps, which can't be opened: removed while home showed it. */

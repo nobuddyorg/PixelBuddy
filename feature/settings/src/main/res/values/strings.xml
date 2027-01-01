@@ -187,7 +187,8 @@
     <string name="group_icon_system">System</string>
     <string name="group_icon_star">Star</string>
     <string name="settings_gestures">Gestures</string>
-    <string name="settings_gestures_summary">Swipes, double tap, long press</string>
+    <string name="settings_gestures_summary">Swipes, double tap, long press, floating button</string>
+    <string name="settings_button">Floating button</string>
     <!-- A short pause before chosen apps open from home (#98). -->
     <string name="settings_launch_pause">Wait before opening</string>
     <string name="launch_pause_summary_off">Off</string>
@@ -331,7 +332,7 @@
     <string name="cartridge_part_icons">Icon style</string>
     <string name="cartridge_part_icons_summary">The style of all icons; apps with their own icon keep it</string>
     <string name="cartridge_part_gestures">Gestures and search</string>
-    <string name="cartridge_part_gestures_summary">Swipes, double tap, long press and what the search finds</string>
+    <string name="cartridge_part_gestures_summary">Swipes, double tap, long press, the floating button and what the search finds</string>
     <string name="cartridge_part_focus">Focus mode</string>
     <string name="cartridge_part_focus_summary">Which apps pause, how and when; focus mode that is already on stays as it is</string>
     <string name="cartridge_part_limits">Time limits and waits</string>
@@ -367,7 +368,7 @@
     <string name="share_item_icons">Icon style</string>
     <string name="share_item_icons_summary">The style of all icons and the icon pack</string>
     <string name="share_item_gestures">Gestures and search</string>
-    <string name="share_item_gestures_summary">Swipes, taps and what the search finds</string>
+    <string name="share_item_gestures_summary">Swipes, taps, the floating button and what the search finds</string>
     <string name="share_item_world">Pixel world</string>
     <string name="share_item_world_summary">Whether the sky reacts to the day</string>
     <string name="share_item_pet">Pet</string>
@@ -496,7 +497,7 @@
     <string name="keywords_weather">temperature, Celsius, Fahrenheit, place, city, location, GPS, fixed, dynamic, Open-Meteo, forecast</string>
     <string name="keywords_calendar">calendar, appointment, meeting, event, agenda, birthday</string>
     <string name="keywords_notifications">music, podcast, player, play, pause, dots, badges, album art, cover, size, spacing, gap</string>
-    <string name="keywords_gestures">swipe, double tap, long press, lock screen, lock, open an app, vibration, haptic, click</string>
+    <string name="keywords_gestures">swipe, double tap, long press, lock screen, lock, open an app, open a group, power menu, restart, turn off, quick settings, screenshot, Niagara button, vibration, haptic, click</string>
     <string name="keywords_search">find, shortcuts, contacts, web, Google, maps, places, Play Store, YouTube, Spotify, apps, most used, frequent, recent</string>
     <string name="keywords_launch_pause">pause, delay, breathe, wait, mindful, distraction</string>
     <string name="keywords_time_limits">screen time, usage, daily, Digital Wellbeing, minutes, hours, limit, too much</string>
@@ -753,6 +754,32 @@
     <string name="gesture_notifications">Notifications</string>
     <string name="gesture_settings">Settings</string>
     <string name="gesture_lock">Lock screen</string>
+    <string name="gesture_quick_settings">Quick settings</string>
+    <string name="gesture_power_menu">Power menu</string>
+    <string name="gesture_screenshot">Screenshot</string>
+    <string name="gesture_group">Open a group</string>
+    <string name="gesture_group_all">All groups</string>
+    <string name="gesture_group_missing">Open a group · group missing</string>
+    <!-- What the floating button on home (#382) does. -->
+    <string name="gesture_button_tap">Tap the button</string>
+    <string name="gesture_button_swipe_up">Swipe up on the button</string>
+    <string name="gesture_button_long_press">Long press on the button</string>
+    <string name="button_off">Off</string>
+    <string name="button_enabled">Show on home</string>
+    <string name="button_enabled_summary">A round button beside the favorites, with three actions you choose</string>
+    <string name="button_icon">Icon</string>
+    <string name="button_icon_auto">Goes with what a tap does</string>
+    <string name="button_icon_own">Your own pick; the icon of what a tap does brings the automatic one back</string>
+    <string name="button_icon_dot">Dot</string>
+    <string name="button_icon_heart">Heart</string>
+    <string name="button_icon_paw">Paw</string>
+    <string name="button_side">Side</string>
+    <string name="button_side_left">Left</string>
+    <string name="button_side_right">Right</string>
+    <string name="button_from_letters">Distance from the alphabet</string>
+    <string name="button_from_edge">Distance from the edge</string>
+    <string name="button_from_bottom">Distance from the bottom</string>
+    <string name="button_from_bottom_summary">Where it would cover ▲ Search or the pet, it moves above them.</string>
     <string name="gesture_cartridges">Switch cartridge</string>
     <string name="gesture_surprise">Show a surprise</string>
     <string name="gesture_app">Open an app</string>
@@ -860,13 +887,13 @@
     <string name="search_spotify">Search on Spotify</string>
     <string name="search_in_app_summary">The search offers searching this app for what you typed, only while the app is installed. It goes to the app only when you tap that.</string>
     <string name="lock_service_title">Lock service</string>
-    <string name="lock_service_on">On: the gesture locks the screen.</string>
-    <string name="lock_service_off">Off: turn it on so the gesture can lock the screen.</string>
-    <string name="lock_service_explanation">Android lets apps lock the screen only through an accessibility service. PixelBuddy\'s lock service does nothing else: it gets no accessibility events and can\'t see the screen, what you type or other apps. Fingerprint and face unlock keep working. It turns itself off when no gesture locks the screen any more.</string>
+    <string name="lock_service_on">On: your gestures can lock the screen, open the power menu and take screenshots.</string>
+    <string name="lock_service_off">Off: turn it on so your gestures can lock the screen, open the power menu and take screenshots.</string>
+    <string name="lock_service_explanation">Android lets apps lock the screen, open the power menu and take a screenshot only through an accessibility service. PixelBuddy\'s lock service does nothing else: Android keeps the screenshots, and the service gets no accessibility events and can\'t see the screen, what you type or other apps. Fingerprint and face unlock keep working. It turns itself off when no gesture needs it any more.</string>
     <string name="lock_service_turn_on">Turn on in accessibility settings</string>
     <string name="lock_service_restricted">There, open Installed apps (or Downloaded apps) → PixelBuddy lock. If Android says the setting is restricted: Settings → Apps → PixelBuddy → ⋮ → Allow restricted settings, then try again.</string>
     <string name="lock_service_dialog_title">Turn on PixelBuddy lock?</string>
-    <string name="lock_service_dialog_text">Android lets an app lock the screen only through an accessibility service. PixelBuddy lock is one that does nothing else: it locks the screen when you use the lock gesture on home.\n\nIt gets no accessibility events and can\'t read the screen, what you type or other apps, so it has no data to store, log, send or share. Fingerprint and face unlock keep working.\n\nIf you agree, Android\'s accessibility settings open: turn on PixelBuddy lock there. It turns itself off when no gesture locks the screen.</string>
+    <string name="lock_service_dialog_text">Android lets an app lock the screen, open the power menu and take a screenshot only through an accessibility service. PixelBuddy lock is one that does nothing else, and only when you use a gesture or the floating button on home that you set to it. Android keeps the screenshot; PixelBuddy doesn\'t get it.\n\nIt gets no accessibility events and can\'t read the screen, what you type or other apps, so it has no data to store, log, send or share. Fingerprint and face unlock keep working.\n\nIf you agree, Android\'s accessibility settings open: turn on PixelBuddy lock there. It turns itself off when no gesture needs it.</string>
 
     <string name="sky_title">Sky colors</string>
     <!-- A picture of your own as home\'s background, instead of the sky. -->
