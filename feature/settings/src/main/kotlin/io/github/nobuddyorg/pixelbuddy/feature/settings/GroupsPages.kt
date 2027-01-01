@@ -87,6 +87,8 @@ internal val groupsEntry: SettingsEntry =
                 R.string.groups_opening,
                 R.string.groups_apps_in_list,
                 R.string.groups_all_favorite,
+                // In each group's editor, which opens from this page.
+                R.string.group_favorite,
             ),
     ) { state -> groupsSummary(state.settings.groups) }
 
@@ -255,8 +257,8 @@ private fun SuggestionRow(
 }
 
 /**
- * One group's editor (#91): its name, its symbol, whether it is a [favorite] on home and its apps among [apps], each with ✕ to take it out, the page to
- * add or remove more, and deleting it, which asks first. The name goes to the settings as it is typed
+ * One group's editor (#91): its name, its symbol, whether it is a [favorite] on home and its apps among [apps], each
+ * with ✕ to take it out, the page to add or remove more, and deleting it, which asks first. The name goes to the settings as it is typed
  * ([SettingsAction.GroupName]), which store it once typing pauses; a blank one keeps the name it has. A new group's
  * name ([focusName]) takes the keyboard at once, selected, so typing replaces it.
  */

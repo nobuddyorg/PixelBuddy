@@ -768,6 +768,7 @@ fun HomeScreen(
             openFavorites =
                 if (row.key in openFavorites) openFavorites - row.key else openFavorites + row.key
         }
+        // Always a box of its own: a menu opens at what it is composed in, which would be the whole list otherwise.
         Box(Modifier.padding(start = GroupIndent * row.depth)) {
             when (row) {
                 is FavoriteRow.App -> {

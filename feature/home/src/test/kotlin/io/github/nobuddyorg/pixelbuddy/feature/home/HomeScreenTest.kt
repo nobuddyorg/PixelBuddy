@@ -3744,7 +3744,7 @@ class HomeScreenTest {
         compose.onRoot().captureRoboImage("HomeScreen_notification_last_app.png")
     }
 
-    // Robolectric draws popup windows at the screen's corner, so only the menu itself is captured.
+    // The picture shows the menu where it opens: below its row, or from the top if it is too tall for that.
     @Test
     fun `screenshot app menu with a notification`() {
         show(
@@ -3851,7 +3851,7 @@ class HomeScreenTest {
         compose.onNode(hasPaneTitle("Firefox")).captureRoboImage("AppMenu_shortcuts.png")
     }
 
-    // Robolectric draws popup windows at the screen's corner, so only the menu itself is captured.
+    // The picture shows the menu where it opens: below its row, or from the top if it is too tall for that.
     @Test
     fun `screenshot app menu`() {
         show(favorites = favorites)
