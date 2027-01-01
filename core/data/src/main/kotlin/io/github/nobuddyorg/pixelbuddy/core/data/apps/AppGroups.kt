@@ -16,6 +16,16 @@ enum class GroupPlacement {
     Sorted,
 }
 
+/** How a tap opens a group in the list of all apps (#91). Stored in the settings: don't rename. */
+@Serializable
+enum class GroupOpening {
+    /** Its apps unfold under it, until another tap. */
+    InList,
+
+    /** Its apps pop up over the list, until one starts, Back or a tap beside them. */
+    PopUp,
+}
+
 /**
  * A group of apps (#91), like Games or Chats: [apps] in the order they were added. An app is in one group at most, so
  * the list of all apps never shows it twice in groups and its menu can say "Change group".
@@ -48,7 +58,7 @@ data class AppGroup(
 
 /**
  * The user's app groups (#91) and how they show in the list of all apps: no groups until the user makes one.
- * Placement and visibility are the same for every group, so there is one place to look for them.
+ * Placement, visibility and how they open are the same for every group, so there is one place to look for them.
  */
 @Serializable
 data class GroupSettings(
@@ -56,6 +66,7 @@ data class GroupSettings(
     val placement: GroupPlacement = GroupPlacement.Top,
     /** Grouped apps also keep their place among the letters; off: they show only inside their group. */
     val appsInList: Boolean = false,
+    val opening: GroupOpening = GroupOpening.InList,
 ) {
     /** Every app in a group, e.g. to clean up after uninstalls. */
     val apps: Set<AppKey> get() = groups.flatMapTo(HashSet()) { it.apps }

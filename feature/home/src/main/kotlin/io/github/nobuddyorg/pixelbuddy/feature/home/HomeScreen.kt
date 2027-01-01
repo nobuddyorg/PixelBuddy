@@ -97,6 +97,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppShortcuts
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppState
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupOpening
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeFavorite
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeGroup
@@ -214,11 +215,13 @@ data class RailOptions(
  * opened anyway. While a focus hides every favorite, [favoritesPaused] says so in their place.
  * The list of all apps has the user's groups (#91) where [HomeApps.sections] puts them, each with its [groupIcon]; so
  * does the search while it lists every app. A tap opens or closes a group in place, and it stays open while
- * PixelBuddy runs, also after Home; a long press edits it ([onEditGroup]). Its apps show in it like anywhere else,
- * with their marks, limits and focus looks; closed, it has a dot for their notifications. An app's menu puts it into a
- * group or starts a new one with it ([AppAction.SetGroup], [AppAction.NewGroup]). While the groups sit above or below
- * the letters, the rail has ■ for them. A typed search finds them by name, before the shortcuts, and opens one in the
- * list of all apps; the apps it finds say which group they are in.
+ * PixelBuddy runs, also after Home; or, as [HomeApps.groupOpening] says, it opens over the list ([GroupPopUp]) until
+ * one of its apps starts, Back, a tap beside it or Home. A long press edits it ([onEditGroup]). Its apps show in it
+ * like anywhere else, with their marks, limits and focus looks; closed, it has a dot for their notifications. An app's
+ * menu puts it into a group or starts a new one with it ([AppAction.SetGroup], [AppAction.NewGroup]). While the groups
+ * sit above or below the letters, the rail has ■ for them. A typed search finds them by name, before the shortcuts,
+ * and opens one in the list of all apps, or over the search if groups pop up; the apps it finds say which group they
+ * are in.
  * The day on the sky ([skyHabit], #101) decides the clouds, the stars and a storm cloud of the theme's moving sky,
  * or of its still layer when only the day is on the sky. With [onSkyTap], a tap on empty sky on the favorites opens
  * "Your day" (not while they are reordered or something lies over home; the saucer still takes its tap first), and
@@ -421,7 +424,20 @@ fun HomeScreen(
         }
     // The groups open in the list of all apps (#91): while PixelBuddy runs, not reset by Home, never stored.
     var openGroups by rememberSaveable(stateSaver = OpenGroupsSaver) { mutableStateOf(emptySet<String>()) }
-    val rows = remember(home.sections, openGroups) { listRows(home.sections, openGroups) }
+    val groupsPopUp = home.groupOpening == GroupOpening.PopUp
+    val unfolded = if (groupsPopUp) emptySet() else openGroups
+    val rows = remember(home.sections, unfolded) { listRows(home.sections, unfolded) }
+    // The group open over the list or the search instead, by id; Home closes it.
+    var poppedUp by rememberSaveable(resetKey) { mutableStateOf<String?>(null) }
+    val popUp =
+        home.groups.firstOrNull {
+            groupsPopUp && view != HomeView.Favorites && it.id == poppedUp && it.apps.isNotEmpty()
+        }
+    // Gone with its last app, the setting or the view: it doesn't come back with them. Not before the apps are loaded,
+    // after the process was recreated.
+    LaunchedEffect(popUp == null, home.apps.isEmpty()) {
+        if (popUp == null && home.apps.isNotEmpty()) poppedUp = null
+    }
     // Where each section starts in the list of all apps: its label, then its apps and groups.
     val sectionStarts = remember(rows) { sectionStarts(rows) }
     // The letter picked on the rail; it stays marked while its section is on screen.
@@ -441,12 +457,13 @@ fun HomeScreen(
     BackHandler(enabled = view != HomeView.Favorites || reordering) {
         if (view != HomeView.Favorites) view = HomeView.Favorites else reordering = false
     }
-    // A paused app opened anyway ends the search (#95). Only a new value does: the first one, also after a rotation,
-    // leaves the search as it is.
+    // A paused app opened anyway ends the search (#95) and closes the group it was in. Only a new value does: the first
+    // one, also after a rotation, leaves them as they are.
     var searchClosed by remember { mutableIntStateOf(closeSearch) }
     LaunchedEffect(closeSearch) {
         if (closeSearch != searchClosed) {
             searchClosed = closeSearch
+            poppedUp = null
             if (view == HomeView.Search) view = HomeView.Favorites
         }
     }
@@ -460,7 +477,7 @@ fun HomeScreen(
         }
     }
     // A group found by the search (#91): open in the list of all apps, at its header, under its section on the rail.
-    val openGroup: (HomeGroup) -> Unit = { group ->
+    val unfoldGroup: (HomeGroup) -> Unit = { group ->
         val open = openGroups + group.id
         openGroups = open
         home.sections
@@ -596,7 +613,9 @@ fun HomeScreen(
             icon = icon,
             onAppClick = { app, from ->
                 onAppClick(app, from)
-                // A search is done once an app starts; a paused one doesn't (#95), so what was typed stays.
+                // A search is done once an app starts, and so is the group open over it or over the list; a paused one
+                // doesn't (#95), so what was typed stays.
+                if (!isPaused) poppedUp = null
                 if (view == HomeView.Search && !isPaused) view = HomeView.Favorites
             },
             onAppAction = { action ->
@@ -614,6 +633,7 @@ fun HomeScreen(
                     // focus keeps its app shut (#95).
                     is AppAction.OpenShortcut -> {
                         onAppAction(action)
+                        if (!isPaused) poppedUp = null
                         if (view == HomeView.Search && !isPaused) view = HomeView.Favorites
                     }
 
@@ -676,7 +696,13 @@ fun HomeScreen(
             group = row.group,
             open = row.open,
             icon = { groupIcon(row.group) },
-            onToggle = { openGroups = if (row.open) openGroups - id else openGroups + id },
+            onToggle = {
+                when {
+                    groupsPopUp -> poppedUp = id
+                    row.open -> openGroups -= id
+                    else -> openGroups += id
+                }
+            },
             onEdit = { onEditGroup(row.group) },
             layout = layout,
             notifications =
@@ -704,7 +730,7 @@ fun HomeScreen(
                 detail = resources.getQuantityString(R.plurals.home_group_apps, group.apps.size, group.apps.size),
                 highlight = result.match.ranges,
                 icon = { groupIcon(group) },
-                open = { openGroup(group) },
+                open = { if (groupsPopUp) poppedUp = group.id else unfoldGroup(group) },
             )
         }
     }
@@ -821,8 +847,8 @@ fun HomeScreen(
                 hidden = if (gestures.searchHidden) home.hidden else emptyList(),
                 mostUsed = mostUsed,
                 moreResults = { query -> groupHits(query) + moreResults(query) },
-                // A group opens in the list of all apps instead (#91). A shortcut of an app a focus pauses asks or says
-                // so first: the search stays, as for app rows (#95).
+                // A group opens in the list of all apps or over the search instead (#91). A shortcut of an app a focus
+                // pauses asks or says so first: the search stays, as for app rows (#95).
                 onHitOpened = { hit ->
                     if (hit.kind != HitKind.Group && hit.app !in paused) view = HomeView.Favorites
                 },
@@ -848,8 +874,8 @@ fun HomeScreen(
                                     SearchTransition.panelOffset(covered, threshold * SearchTransition.PULL_SPAN)
                             }
                         }
-                        // Only shown by a pull: not there for TalkBack until it opens.
-                        .then(if (searching) Modifier else Modifier.clearAndSetSemantics {}),
+                        // Only shown by a pull: not there for TalkBack until it opens, nor under an open group (#91).
+                        .then(if (searching && popUp == null) Modifier else Modifier.clearAndSetSemantics {}),
                 onWebSearch =
                     onWebSearch?.let { search ->
                         { query ->
@@ -909,8 +935,8 @@ fun HomeScreen(
                         scaleY = scale
                         alpha = SearchTransition.homeAlpha(covered)
                     }
-                    // Fading out under the search: only the search is there for TalkBack.
-                    .then(if (searching) Modifier.clearAndSetSemantics {} else Modifier),
+                    // Fading out under the search, or under an open group (#91): only those are there for TalkBack.
+                    .then(if (searching || popUp != null) Modifier.clearAndSetSemantics {} else Modifier),
             ) {
                 // Full width, so the header can sit left, centred or right.
                 Box(
@@ -1010,6 +1036,13 @@ fun HomeScreen(
                     )
                 }
             }
+        }
+        popUp?.let { group ->
+            GroupPopUp(
+                group = group,
+                entry = { rowId, app -> entry(rowId, app, emptyList(), false) },
+                onDismiss = { poppedUp = null },
+            )
         }
     }
 }

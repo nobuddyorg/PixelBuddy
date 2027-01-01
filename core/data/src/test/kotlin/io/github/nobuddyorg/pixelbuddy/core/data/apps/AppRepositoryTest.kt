@@ -416,6 +416,13 @@ class AppRepositoryTest {
 
                 preferences.groups.value = preferences.groups.value.copy(placement = GroupPlacement.Sorted)
                 assertEquals(listOf("C", "U"), awaitItem().sections.map { it.key })
+
+                assertEquals(GroupOpening.InList, home.groupOpening)
+                preferences.groups.value = preferences.groups.value.copy(opening = GroupOpening.PopUp)
+                val poppingUp = awaitItem()
+                assertEquals(GroupOpening.PopUp, poppingUp.groupOpening)
+                // Also while a focus hides apps.
+                assertEquals(GroupOpening.PopUp, poppingUp.without(setOf(zug.key)).groupOpening)
             }
         }
 

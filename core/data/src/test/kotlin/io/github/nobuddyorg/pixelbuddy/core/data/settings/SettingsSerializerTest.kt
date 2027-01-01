@@ -4,6 +4,7 @@ import androidx.datastore.core.CorruptionException
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupOpening
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
@@ -300,6 +301,7 @@ class SettingsSerializerTest {
                     listOf(AppGroup("g1", "Spiele", GroupIcon.Games, listOf(maps, teams)), AppGroup("g2", "Leer")),
                     placement = GroupPlacement.Bottom,
                     appsInList = true,
+                    opening = GroupOpening.PopUp,
                 )
 
             val json = serializer.write(Settings(groups = groups))
@@ -307,6 +309,7 @@ class SettingsSerializerTest {
             assertEquals(groups, serializer.read(json).groups)
             assertTrue(""""icon":"Games"""" in json, json)
             assertTrue(""""placement":"Bottom"""" in json, json)
+            assertTrue(""""opening":"PopUp"""" in json, json)
             // Nothing worked out is stored.
             assertTrue("shownName" !in json && "groupOf" !in json, json)
         }
@@ -316,12 +319,13 @@ class SettingsSerializerTest {
         runTest {
             val settings =
                 SettingsSerializer().read(
-                    """{"version":1,"groups":{"placement":"Spiral","groups":[{"icon":"Rocket","color":"red"},""" +
-                        """{"id":"g","name":"Chats",""" +
+                    """{"version":1,"groups":{"placement":"Spiral","opening":"Warp",""" +
+                        """"groups":[{"icon":"Rocket","color":"red"},{"id":"g","name":"Chats",""" +
                         """"apps":[{"packageName":"a","activityName":"a.Main","userSerial":0}]}]}}""",
                 )
 
             assertEquals(GroupPlacement.Top, settings.groups.placement)
+            assertEquals(GroupOpening.InList, settings.groups.opening)
             assertEquals(AppGroup(), settings.groups.groups[0])
             assertEquals(listOf(AppKey("a", "a.Main", 0)), settings.groups.group("g")?.apps)
             // The one without an id is left out.

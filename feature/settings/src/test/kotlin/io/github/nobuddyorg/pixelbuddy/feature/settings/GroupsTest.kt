@@ -35,6 +35,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppCategory
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupOpening
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
@@ -303,7 +304,7 @@ class GroupsTest {
     }
 
     @Test
-    fun `where the groups show and whether their apps stay in the list are set for all`() {
+    fun `where the groups show, how they open and whether their apps stay in the list are set for all`() {
         groups(chats)
         showRoute()
         open("App groups")
@@ -312,6 +313,9 @@ class GroupsTest {
         // The row says that it is selected; the pointer is only shown, not said (#157).
         compose.onNodeWithText("►").assertDoesNotExist()
         compose.onNodeWithText("A–Z with the apps").performScrollTo().performClick()
+        compose.onNodeWithText("Unfold in the list").assertIsSelected()
+        compose.onNodeWithText("As a pop-up").performScrollTo().performClick()
+        compose.onNodeWithText("As a pop-up").assertIsSelected()
         compose
             .onNodeWithText("Grouped apps in the list too")
             .performScrollTo()
@@ -319,6 +323,7 @@ class GroupsTest {
             .performClick()
 
         assertEquals(GroupPlacement.Sorted, groups.placement)
+        assertEquals(GroupOpening.PopUp, groups.opening)
         assertEquals(true, groups.appsInList)
         compose.onNodeWithText("Grouped apps in the list too").assertIsOn()
     }

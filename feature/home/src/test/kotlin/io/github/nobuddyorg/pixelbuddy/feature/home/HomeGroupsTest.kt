@@ -20,6 +20,7 @@ import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -33,6 +34,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -45,6 +48,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupOpening
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.HomeApps
@@ -109,6 +113,7 @@ class HomeGroupsTest {
     private val launched = mutableListOf<LauncherApp>()
     private val edited = mutableListOf<String>()
     private var resetKey by mutableIntStateOf(0)
+    private var closeSearch by mutableIntStateOf(0)
 
     /** Home as the repository makes it: the groups in [settings] with the apps that show. */
     private fun home(
@@ -124,6 +129,7 @@ class HomeGroupsTest {
             hidden = sorter.sort(hidden),
             groups = groups,
             sections = HomeList.arrange(visible, groups, settings, sorter),
+            groupOpening = settings.opening,
         )
     }
 
@@ -154,6 +160,7 @@ class HomeGroupsTest {
                 mostUsed = mostUsed,
                 notifications = notifications,
                 marks = AppMarks(limits = limits, paused = paused),
+                closeSearch = closeSearch,
             )
         }
     }
@@ -462,6 +469,161 @@ class HomeGroupsTest {
         compose.onNodeWithText("► Gruppe ändern").performClick()
         compose.onNodeWithText("► Aus Chats entfernen").assertIsDisplayed()
         compose.onNodeWithText("► Neue Gruppe").assertIsDisplayed()
+    }
+
+    // Groups that open as a pop-up
+
+    private val popUps = GroupSettings(listOf(chats, games, work), opening = GroupOpening.PopUp)
+
+    private fun popUp(name: String) = compose.onNode(hasPaneTitle(name))
+
+    /** A tap on home beside the pop-up, above it. */
+    private fun tapBeside() {
+        compose.onRoot().performTouchInput { click(Offset(width / 2f, height * 0.1f)) }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `as a pop-up, a group opens over the list, which stays as it was, and an app started from it closes it`() {
+        show(home(popUps))
+        openList()
+
+        group("Chats").assert(hasState("Closed")).performClick()
+
+        popUp("Chats").assertIsDisplayed()
+        compose.onNode(hasText("Chats") and isHeading()).assertIsDisplayed()
+        // Only its apps are there for TalkBack, in list order.
+        assertTrue(appAt("Signal") < appAt("Threema"))
+        assertEquals(0, rows("Firefox"))
+        compose.onNodeWithContentDescription("Signal").performClick()
+
+        assertEquals(listOf(signal), launched)
+        popUp("Chats").assertDoesNotExist()
+        group("Chats").assert(hasState("Closed"))
+        assertEquals(0, rows("Signal"))
+    }
+
+    @Test
+    fun `Back, a tap beside it and Home close the pop-up, a tap on its name doesn't`() {
+        show(home(popUps))
+        openList()
+
+        group("Chats").performClick()
+        compose.onNode(hasText("Chats") and isHeading()).performTouchInput { click() }
+        popUp("Chats").assertIsDisplayed()
+        Espresso.pressBack()
+        popUp("Chats").assertDoesNotExist()
+        // Back closed only the pop-up.
+        group("Chats").performClick()
+        tapBeside()
+        popUp("Chats").assertDoesNotExist()
+        group("Chats").performClick()
+        resetKey++
+        compose.waitForIdle()
+        popUp("Chats").assertDoesNotExist()
+        openList()
+        popUp("Chats").assertDoesNotExist()
+        assertEquals(emptyList(), launched)
+    }
+
+    @Test
+    fun `an app's menu opens in the pop-up, which goes with its last app and stays away`() {
+        show(home(popUps))
+        openList()
+        group("Spiele").performClick()
+
+        compose.onNodeWithContentDescription("Chess").performTouchInput { longClick() }
+        compose.onNodeWithText("► Hide").performClick()
+        assertEquals(listOf<AppAction>(AppAction.Hide(chess)), actions)
+        popUp("Spiele").assertIsDisplayed()
+        shown = home(popUps, hidden = listOf(chess))
+        compose.waitForIdle()
+        popUp("Spiele").assertDoesNotExist()
+
+        shown = home(popUps)
+        compose.waitForIdle()
+        popUp("Spiele").assertDoesNotExist()
+        group("Spiele").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the pop-up stays open across a rotation`() {
+        val restoration = StateRestorationTester(compose)
+        show(home(popUps), setContent = restoration::setContent)
+        openList()
+        group("Chats").performClick()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        popUp("Chats").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a paused app keeps the pop-up open until it is opened anyway`() {
+        show(home(popUps), paused = setOf(threema.key))
+        openList()
+        group("Chats").performClick()
+
+        compose.onNodeWithContentDescription("Threema, paused for focus").performClick()
+        popUp("Chats").assertIsDisplayed()
+        closeSearch++
+        compose.waitForIdle()
+
+        popUp("Chats").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a group the search finds pops up over the search, which ends with an app started from it`() {
+        show(home(popUps))
+        compose.onNodeWithText("▲ SEARCH").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("chats")
+
+        compose.onNode(hasText("Chats") and !hasSetTextAction()).performClick()
+        popUp("Chats").assertIsDisplayed()
+        Espresso.pressBack()
+        popUp("Chats").assertDoesNotExist()
+        // The search and what was typed are still there.
+        compose.onNode(hasSetTextAction()).assert(hasText("chats"))
+        compose.onNode(hasText("Chats") and !hasSetTextAction()).performClick()
+        compose.onNodeWithContentDescription("Signal").performClick()
+
+        assertEquals(listOf(signal), launched)
+        popUp("Chats").assertDoesNotExist()
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the pop-up is accessible`() {
+        show(home(popUps))
+        openList()
+        group("Chats").performClick()
+
+        compose.assertAccessible(48 * compose.density.density)
+        popUp("Chats").performSemanticsAction(SemanticsActions.Dismiss)
+        popUp("Chats").assertDoesNotExist()
+    }
+
+    @Test
+    fun `screenshot a group as a pop-up`() {
+        show(home(popUps))
+        openList()
+        group("Chats").performClick()
+
+        compose.onRoot().captureRoboImage("HomeScreen_group_pop_up.png")
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-420dpi", fontScale = 2f)
+    fun `screenshot a large group as a pop-up in landscape with the largest font, it scrolls`() {
+        val many = (1..20).map { launcherApp("Chat $it") }
+        val large = AppGroup("large", "Everybody I ever talk to", GroupIcon.Chat, many.map { it.key })
+        show(home(GroupSettings(listOf(large), opening = GroupOpening.PopUp), all = apps + many))
+        openList()
+        group("Everybody").performClick()
+
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription("Chat 20"))
+        compose.onNodeWithContentDescription("Chat 20").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("HomeScreen_group_pop_up_large.png")
     }
 
     // The rail (#91)
