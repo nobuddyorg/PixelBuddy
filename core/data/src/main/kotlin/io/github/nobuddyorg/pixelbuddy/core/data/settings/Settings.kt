@@ -7,6 +7,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteShortcut
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.StoredFavorites
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.cleanName
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.moved
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.CustomIconStore
 import io.github.nobuddyorg.pixelbuddy.core.data.icons.IconLayer
@@ -170,8 +171,7 @@ data class Settings(
 
     /**
      * Moves favorite [app] by [offset] places (negative: up), clamped to the list, counted in the favorites [shown]
-     * (#148): the stored list can hold apps home doesn't show (not installed yet, disabled, hidden by a focus), so
-     * [app] goes right before (up) or after (down) the shown favorite it moves past.
+     * (#148), as the stored list can hold apps home doesn't show; see [moved].
      */
     fun withFavoriteMoved(
         app: AppKey,
@@ -186,15 +186,8 @@ data class Settings(
         shown: List<FavoriteRef>,
     ): Settings {
         val order = favoriteOrder
-        if (ref !in order) return this
-        val from = shown.indexOf(ref)
-        if (from < 0) return this
-        val to = (from + offset).coerceIn(0, shown.lastIndex)
-        val neighbour = shown[to]
-        if (to == from || neighbour !in order) return this
-        val moved = order - ref
-        val at = moved.indexOf(neighbour) + if (to > from) 1 else 0
-        return withFavoriteOrder(moved.toMutableList().apply { add(at, ref) })
+        val moved = order.moved(ref, offset, shown)
+        return if (moved == order) this else withFavoriteOrder(moved)
     }
 
     /** Hides [app] from home; a hidden app is no favorite, but keeps its group (#91), for when it shows again. */

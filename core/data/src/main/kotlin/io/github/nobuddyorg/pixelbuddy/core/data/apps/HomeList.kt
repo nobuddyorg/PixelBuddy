@@ -1,7 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.core.data.apps
 
 /**
- * A group as home shows it (#91): its [apps] in list order, without hidden ones. [name] is ready to show: cleaned up
+ * A group as home shows it (#91): its [apps] in their order, without hidden ones. [name] is ready to show: cleaned up
  * like a stored one, or [ListSection.GROUPS] where a damaged file left none.
  */
 data class HomeGroup(
@@ -64,8 +64,8 @@ data class ListSection(
 /** How the list of all apps shows the groups (#91), worked out whenever the apps or the groups change. */
 object HomeList {
     /**
-     * Every group with an id, by name like the apps, each with its apps among [visible] in list order. Groups without
-     * apps are there too, for the long-press menu's group picker.
+     * Every group with an id, in their order, each with its apps among [visible] in its own ([GroupOrder]). Groups
+     * without apps are there too, for the long-press menu's group picker.
      */
     fun groups(
         visible: List<AppListEntry>,
@@ -74,11 +74,11 @@ object HomeList {
     ): List<HomeGroup> {
         val groupOf = settings.groupOf
         val members = visible.groupBy({ groupOf[it.app.key]?.id }, { it.app })
-        return settings.groups
+        return settings
+            .sortedGroups(sorter)
             .filter { it.id.isNotBlank() }
             .distinctBy { it.id }
-            .map { HomeGroup(it.id, it.shownName, it.icon, members[it.id].orEmpty()) }
-            .sortedWith(compareBy(sorter.labelOrder) { it.name })
+            .map { HomeGroup(it.id, it.shownName, it.icon, settings.sortedApps(it, members[it.id].orEmpty())) }
     }
 
     /**
@@ -99,12 +99,15 @@ object HomeList {
         val together = listOf(ListSection(ListSection.GROUPS, shown.map(ListItem::Group))).filter { it.items.any() }
         return when (settings.placement) {
             GroupPlacement.Top -> together + ListSection.of(apps)
+
             GroupPlacement.Bottom -> ListSection.of(apps) + together
-            GroupPlacement.Sorted -> amongApps(apps, shown, sorter)
+
+            // By name there, whatever their order: each is under its letter.
+            GroupPlacement.Sorted -> amongApps(apps, shown.sortedWith(compareBy(sorter.labelOrder) { it.name }), sorter)
         }
     }
 
-    /** [groups] merged into [apps], both in list order, each under its name's section. */
+    /** [groups] merged into [apps], both by name, each under its name's section. */
     private fun amongApps(
         apps: List<AppListEntry>,
         groups: List<HomeGroup>,

@@ -707,6 +707,7 @@ private fun PageContent(
             state.openGroup?.let { group ->
                 GroupEditorPage(
                     group = group,
+                    groups = state.settings.groups,
                     focusName = state.focusGroupName,
                     apps = (state.apps + state.hiddenApps).distinctBy { it.key },
                     update = update.groups(),

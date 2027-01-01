@@ -112,6 +112,15 @@
     <string name="group_category_news">Nachrichten</string>
     <string name="group_category_maps">Karten &amp; Reisen</string>
     <string name="group_category_productivity">Produktivität</string>
+    <string name="groups_order_title">Reihenfolge</string>
+    <string name="groups_order">Reihenfolge der Gruppen</string>
+    <string name="groups_app_order">Reihenfolge der Apps in einer Gruppe</string>
+    <string name="groups_order_name">A–Z</string>
+    <string name="groups_order_custom">Eigene Reihenfolge</string>
+    <string name="groups_order_custom_hint">Verschiebe sie oben mit ▲ und ▼. Stehen sie A–Z bei den Apps, bleiben sie A–Z.</string>
+    <string name="groups_app_order_custom_hint">Verschiebe sie in jeder Gruppe; jede kann auch selbst wählen.</string>
+    <string name="group_app_order">Reihenfolge ihrer Apps</string>
+    <string name="group_app_order_default">Wie bei allen Gruppen: %1$s</string>
     <string name="groups_in_list">In der Liste</string>
     <string name="groups_placement">Wo Gruppen stehen</string>
     <string name="groups_placement_top">Oben</string>
@@ -447,7 +456,7 @@
     <string name="keywords_clock">Zeit, Uhrzeit, 12 h, 24 h, analog, digital, schlank, Schrift, Akku, Wetter, Symbole, Größe, Alphabet, Buchstaben, zuletzt</string>
     <string name="keywords_icons">Pixel, Neon, 8-Bit, 16-Bit, Stil, Editor, Bild, Foto, Palette, Icons, Original, eigene Symbole, Symbolpaket, Icon-Pack</string>
     <string name="keywords_apps">ausblenden, einblenden, Reihenfolge, sortieren, umbenennen, Name, Arbeit</string>
-    <string name="keywords_groups">Ordner, Kategorien, ordnen, zusammenfassen, Spiele, Chats, Popup, Fenster</string>
+    <string name="keywords_groups">Ordner, Kategorien, ordnen, sortieren, Reihenfolge, zusammenfassen, Spiele, Chats, Popup, Fenster</string>
     <string name="keywords_widget">App-Widget, Höhe, unter, über</string>
     <string name="keywords_weather">Temperatur, Celsius, Fahrenheit, Ort, Stadt, Standort, GPS, fest, dynamisch, Open-Meteo, Vorhersage</string>
     <string name="keywords_calendar">Kalender, Termin, Besprechung, Ereignis, Geburtstag</string>

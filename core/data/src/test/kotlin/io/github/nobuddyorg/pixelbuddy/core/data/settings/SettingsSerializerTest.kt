@@ -6,6 +6,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.FavoriteGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupOpening
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupOrder
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
@@ -299,10 +300,15 @@ class SettingsSerializerTest {
             assertEquals(GroupSettings(), serializer.read("""{"version":1,"favorites":[]}""").groups)
             val groups =
                 GroupSettings(
-                    listOf(AppGroup("g1", "Spiele", GroupIcon.Games, listOf(maps, teams)), AppGroup("g2", "Leer")),
+                    listOf(
+                        AppGroup("g1", "Spiele", GroupIcon.Games, listOf(maps, teams), GroupOrder.Custom),
+                        AppGroup("g2", "Leer"),
+                    ),
                     placement = GroupPlacement.Bottom,
                     appsInList = true,
                     opening = GroupOpening.PopUp,
+                    order = GroupOrder.Custom,
+                    appOrder = GroupOrder.Custom,
                 )
 
             val json = serializer.write(Settings(groups = groups))
@@ -320,13 +326,15 @@ class SettingsSerializerTest {
         runTest {
             val settings =
                 SettingsSerializer().read(
-                    """{"version":1,"groups":{"placement":"Spiral","opening":"Warp",""" +
-                        """"groups":[{"icon":"Rocket","color":"red"},{"id":"g","name":"Chats",""" +
+                    """{"version":1,"groups":{"placement":"Spiral","opening":"Warp","order":"Size",""" +
+                        """"groups":[{"icon":"Rocket","color":"red"},{"id":"g","name":"Chats","appOrder":"Size",""" +
                         """"apps":[{"packageName":"a","activityName":"a.Main","userSerial":0}]}]}}""",
                 )
 
             assertEquals(GroupPlacement.Top, settings.groups.placement)
             assertEquals(GroupOpening.InList, settings.groups.opening)
+            assertEquals(GroupOrder.Name, settings.groups.order)
+            assertEquals(null, settings.groups.group("g")?.appOrder)
             assertEquals(AppGroup(), settings.groups.groups[0])
             assertEquals(listOf(AppKey("a", "a.Main", 0)), settings.groups.group("g")?.apps)
             // The one without an id is left out.

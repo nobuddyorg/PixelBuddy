@@ -145,4 +145,42 @@ class AppGroupsTest {
                 .size,
         )
     }
+
+    @Test
+    fun `a group chooses the order of its apps for itself, or goes by the one for all`() {
+        assertEquals(GroupOrder.Name, GroupSettings().order)
+        assertEquals(GroupOrder.Name, GroupSettings().appOrder)
+        val custom = settings.copy(appOrder = GroupOrder.Custom)
+
+        fun GroupSettings.orderOf(id: String) = appOrderOf(checkNotNull(group(id)))
+
+        assertEquals(GroupOrder.Name, settings.orderOf("chats"))
+        assertEquals(GroupOrder.Custom, custom.orderOf("chats"))
+        val own = custom.withAppOrder("chats", GroupOrder.Name)
+        assertEquals(GroupOrder.Name, own.orderOf("chats"))
+        assertEquals(GroupOrder.Custom, own.orderOf("games"))
+        assertEquals(custom, own.withAppOrder("chats", null))
+    }
+
+    @Test
+    fun `groups and their apps move in the user's own order, past what shows`() {
+        val three = settings.withGroup(AppGroup("work", "Work"))
+        val ids = listOf("chats", "games", "work")
+
+        fun GroupSettings.ids() = groups.map { it.id }
+
+        assertEquals(listOf("games", "chats", "work"), three.withGroupMoved("chats", 1, ids).ids())
+        assertEquals(listOf("work", "chats", "games"), three.withGroupMoved("work", -5, ids).ids())
+        assertEquals(three, three.withGroupMoved("chats", -1, ids))
+        assertEquals(three, three.withGroupMoved("gone", 1, ids))
+
+        // Signal isn't shown: the others move past it, and it keeps its place between them.
+        val chats = settings.withApp(maps, "chats").withApp(signal, null).withApp(signal, "chats")
+        val before = chats.group("chats")?.apps.orEmpty()
+        assertEquals(listOf(threema, maps, signal), before)
+        val moved = chats.withAppMoved("chats", signal, -1, listOf(threema, signal))
+        assertEquals(listOf(signal, threema, maps), moved.group("chats")?.apps)
+        assertEquals(chats.group("games"), moved.group("games"))
+        assertEquals(chats, chats.withAppMoved("chats", chess, 1, before))
+    }
 }
