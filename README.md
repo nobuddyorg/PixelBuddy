@@ -66,9 +66,9 @@ as they are. It only replaces the look of the home screen and the app list, and 
   the map, the Play Store, YouTube or Spotify, whichever of them are installed. Prefer scrolling? Any gesture
   can open the list of all apps, A to Z, instead.
 - **App groups:** put apps together, like games, chats or work, under a pixel symbol. Groups sit at the top, at the
-  bottom or A to Z in the list of all apps and open in place; their apps show only there, or in the list too. The
-  alphabet has a ■ for them, the search finds them by name, and apps that name their category get groups suggested,
-  added only with a tap.
+  bottom or A to Z in the list of all apps and open in place or as a pop-up; their apps show only there, or in the
+  list too. The alphabet has a ■ for them, the search finds them by name, and apps that name their category get groups
+  suggested, added only with a tap.
 - **Pixel icons:** every app icon pixelated in one of five presets or drawn as glowing neon lines, or your own style
   made in the live editor, or the apps' original icons for less retro: in the phone's shape, a circle, squircle,
   rounded or plain square, also themed in one color. Single apps can get their own style, a picture of your choice or a name of your own; the
@@ -229,7 +229,7 @@ The most important gestures:
 
 | On home | Does |
 |---|---|
-| Tap / long-press a group in the list of all apps | Opens or closes it in place / edits it: name, symbol, apps (Settings → App groups); a closed one shows its apps' notification dot (opt-in) |
+| Tap / long-press a group in the list of all apps | Opens or closes it in place, or opens it as a pop-up if chosen / edits it: name, symbol, apps (Settings → App groups); a closed one shows its apps' notification dot (opt-in) |
 | Double-tap empty space | Nothing, or e.g. lock the screen (opt-in) |
 | Swipe left / right | Nothing, or e.g. open an app you choose (opt-in) |
 | A dot on an app's icon | It has notifications; long-press it to read, open or dismiss the newest (opt-in) |

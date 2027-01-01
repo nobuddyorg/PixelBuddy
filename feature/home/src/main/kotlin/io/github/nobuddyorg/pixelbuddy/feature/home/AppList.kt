@@ -143,10 +143,10 @@ internal val OpenGroupsSaver: Saver<Set<String>, Any> = listSaver({ it.toList() 
 
 /**
  * A group's header in the list of all apps (#91), lined up with the app rows: its [icon], name and how many apps it
- * shows, then ► while it is closed or ▼ while [open]. A tap opens or closes it in place ([onToggle]), a long press
- * edits it ([onEdit]). TalkBack reads its name, that it is a group and its count, e.g. "Games, group, 4 apps", and
- * whether it is open. With [notifications] its icon has a dot like an app's (#92), which TalkBack reads as the count
- * after the rest.
+ * shows, then ► while it is closed or ▼ while [open]. A tap opens or closes it ([onToggle]; one that pops up over the
+ * list is never [open] here), a long press edits it ([onEdit]). TalkBack reads its name, that it is a group and its
+ * count, e.g. "Games, group, 4 apps", and whether it is open. With [notifications] its icon has a dot like an app's
+ * (#92), which TalkBack reads as the count after the rest.
  */
 @Composable
 internal fun GroupRow(

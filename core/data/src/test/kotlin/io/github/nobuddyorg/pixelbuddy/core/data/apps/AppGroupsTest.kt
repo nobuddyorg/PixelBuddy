@@ -18,12 +18,13 @@ class AppGroupsTest {
     private val settings = GroupSettings(listOf(chats, games))
 
     @Test
-    fun `no groups, at the top, grouped apps only in their group until the user chooses otherwise`() {
+    fun `no groups, at the top, in the list, grouped apps only in their group until the user chooses otherwise`() {
         val defaults = GroupSettings()
 
         assertEquals(emptyList(), defaults.groups)
         assertEquals(GroupPlacement.Top, defaults.placement)
         assertEquals(false, defaults.appsInList)
+        assertEquals(GroupOpening.InList, defaults.opening)
         assertEquals(GroupIcon.Folder, AppGroup("x").icon)
         assertEquals(setOf(signal, threema, chess), settings.apps)
     }

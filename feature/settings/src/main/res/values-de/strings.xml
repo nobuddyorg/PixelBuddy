@@ -117,6 +117,9 @@
     <string name="groups_placement_top">Oben</string>
     <string name="groups_placement_bottom">Unten</string>
     <string name="groups_placement_sorted">A–Z bei den Apps</string>
+    <string name="groups_opening">Wie sich Gruppen öffnen</string>
+    <string name="groups_opening_in_list">In der Liste aufklappen</string>
+    <string name="groups_opening_pop_up">Als Pop-up</string>
     <string name="groups_apps_in_list">Gruppierte Apps auch in der Liste</string>
     <string name="groups_apps_in_list_summary">Aus: Sie stehen nur in ihrer Gruppe</string>
     <string name="group_edit_title">Gruppe bearbeiten</string>
@@ -440,7 +443,7 @@
     <string name="keywords_clock">Zeit, Uhrzeit, 12 h, 24 h, analog, digital, schlank, Schrift, Akku, Wetter, Symbole, Größe, Alphabet, Buchstaben, zuletzt</string>
     <string name="keywords_icons">Pixel, Neon, 8-Bit, 16-Bit, Stil, Editor, Bild, Foto, Palette, Icons, Original, eigene Symbole, Symbolpaket, Icon-Pack</string>
     <string name="keywords_apps">ausblenden, einblenden, Reihenfolge, sortieren, umbenennen, Name, Arbeit</string>
-    <string name="keywords_groups">Ordner, Kategorien, ordnen, zusammenfassen, Spiele, Chats</string>
+    <string name="keywords_groups">Ordner, Kategorien, ordnen, zusammenfassen, Spiele, Chats, Popup, Fenster</string>
     <string name="keywords_widget">App-Widget, Höhe, unter, über</string>
     <string name="keywords_weather">Temperatur, Celsius, Fahrenheit, Ort, Stadt, Standort, GPS, fest, dynamisch, Open-Meteo, Vorhersage</string>
     <string name="keywords_calendar">Kalender, Termin, Besprechung, Ereignis, Geburtstag</string>

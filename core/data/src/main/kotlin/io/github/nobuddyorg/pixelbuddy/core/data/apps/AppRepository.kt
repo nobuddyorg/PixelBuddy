@@ -43,6 +43,8 @@ data class HomeApps(
      * (#265). Only shortcuts of apps home shows.
      */
     val favoriteItems: List<HomeFavorite> = favorites.map(HomeFavorite::App),
+    /** How a tap opens a group (#91). */
+    val groupOpening: GroupOpening = GroupOpening.InList,
 ) {
     /**
      * Home without [apps]: not among the favorites, the list, the hidden ones, in a group or as the last app (#95). A
@@ -58,6 +60,7 @@ data class HomeApps(
             groups = groups.map { it.without(apps) },
             sections = sections.mapNotNull { it.without(apps) },
             favoriteItems = favoriteItems.filterNot { it.app.key in apps },
+            groupOpening = groupOpening,
         )
     }
 }
@@ -241,6 +244,7 @@ class AppRepository(
                 groups = groups,
                 sections = HomeList.arrange(visible, groups, groupSettings, sorter),
                 favoriteItems = favoriteItems,
+                groupOpening = groupSettings.opening,
             )
         }.distinctUntilChanged()
             // Grouping, arranging and comparing every app is no work for the main thread, which collects this: at a

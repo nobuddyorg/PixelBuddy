@@ -446,3 +446,6 @@ Appearance.backdropOfTheDay: Boolean
 Appearance.backdropsLeftOut: List<String>
 GestureAction.Surprise
 Appearance.backgroundStrength: Int
+GroupOpening.InList
+GroupOpening.PopUp
+GroupSettings.opening: GroupOpening

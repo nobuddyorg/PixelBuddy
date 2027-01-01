@@ -46,6 +46,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppCategory
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppGroup
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupIcon
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupOpening
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSuggestion
@@ -80,14 +81,14 @@ internal val groupsEntry: SettingsEntry =
         page = SettingsPage.Groups,
         section = SettingsSection.Home,
         keywords = R.string.keywords_groups,
-        settings = listOf(R.string.groups_placement, R.string.groups_apps_in_list),
+        settings = listOf(R.string.groups_placement, R.string.groups_opening, R.string.groups_apps_in_list),
     ) { state -> groupsSummary(state.settings.groups) }
 
 /**
  * App groups (#91): what they are, every group by name with how many of [apps] it holds (a tap opens its editor), a
  * new one and the [suggestions] from the apps' categories, each added with a tap, never on their own. Then where the
- * groups show in the list of all apps and whether their apps stay among the letters too. Those two are the same for
- * every group, so there is one place to look. They show without groups too: the search finds them here.
+ * groups show in the list of all apps, how a tap opens them and whether their apps stay among the letters too. Those
+ * are the same for every group, so there is one place to look. They show without groups too: the search finds them here.
  */
 @Composable
 internal fun GroupsPage(
@@ -147,6 +148,16 @@ internal fun GroupsPage(
                     title = stringResource(placement.label),
                     selected = groups.placement == placement,
                     onClick = { update { it.copy(placement = placement) } },
+                )
+            }
+        }
+        BasicText(stringResource(R.string.groups_opening), style = BodyStyle)
+        Column(Modifier.selectableGroup()) {
+            GroupOpening.entries.forEach { opening ->
+                OptionRow(
+                    title = stringResource(opening.label),
+                    selected = groups.opening == opening,
+                    onClick = { update { it.copy(opening = opening) } },
                 )
             }
         }
@@ -363,6 +374,13 @@ private val GroupPlacement.label: Int
             GroupPlacement.Top -> R.string.groups_placement_top
             GroupPlacement.Bottom -> R.string.groups_placement_bottom
             GroupPlacement.Sorted -> R.string.groups_placement_sorted
+        }
+
+private val GroupOpening.label: Int
+    get() =
+        when (this) {
+            GroupOpening.InList -> R.string.groups_opening_in_list
+            GroupOpening.PopUp -> R.string.groups_opening_pop_up
         }
 
 /** The name TalkBack reads for a group's symbol (#91). */

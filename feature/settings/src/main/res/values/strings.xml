@@ -126,6 +126,9 @@
     <string name="groups_placement_top">At the top</string>
     <string name="groups_placement_bottom">At the bottom</string>
     <string name="groups_placement_sorted">A–Z with the apps</string>
+    <string name="groups_opening">How groups open</string>
+    <string name="groups_opening_in_list">Unfold in the list</string>
+    <string name="groups_opening_pop_up">As a pop-up</string>
     <string name="groups_apps_in_list">Grouped apps in the list too</string>
     <string name="groups_apps_in_list_summary">Off: they show only inside their group</string>
     <string name="group_edit_title">Edit group</string>
@@ -472,7 +475,7 @@
     <string name="keywords_clock">time, 12 h, 24 h, AM, PM, analog, digital, slim, font, battery, weather, symbols, size, alphabet, letters, last used</string>
     <string name="keywords_icons">pixel, neon, 8-bit, 16-bit, style, editor, picture, photo, palette, original, own icons, icon pack, theme</string>
     <string name="keywords_apps">favorites, favourites, hide, show, order, sort, rename, name, work</string>
-    <string name="keywords_groups">folders, categories, organise, organize, together, games, chats</string>
+    <string name="keywords_groups">folders, categories, organise, organize, together, games, chats, popup, window</string>
     <string name="keywords_widget">app widget, height, below, above</string>
     <string name="keywords_weather">temperature, Celsius, Fahrenheit, place, city, location, GPS, fixed, dynamic, Open-Meteo, forecast</string>
     <string name="keywords_calendar">calendar, appointment, meeting, event, agenda, birthday</string>
