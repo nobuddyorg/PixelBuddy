@@ -133,8 +133,8 @@ the architecture and the constraints.
   drops them and keeps this phone's own, and they are dropped once Android no longer has them pinned.
 - Google Play (#75): an access Android gives only in its own settings (lock service, notification access, usage
   access) is explained in the app and agreed to before those settings open, one question each (`Disclosure`), and so
-  is precise location for a cartridge's Wi-Fi or place before Android's question. The Play build leaves the lock service
-  out: an accessibility service needs a declaration and a video there ([docs/PLAY.md](PLAY.md)).
+  is precise location for a cartridge's Wi-Fi or place before Android's question. The lock service
+  also needs Play's accessibility declaration and a video ([docs/PLAY.md](PLAY.md)).
 - The floating button (#382) is three more gestures (`Gesture.onButton`) with the same actions as home's own; its
   settings are `Gestures.button`, so they travel in a cartridge's gestures. It is off at first. `ButtonSpot` keeps it
   off ▲ Search and the pet, and gives the last favorite room to scroll clear of it.

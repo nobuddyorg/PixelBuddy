@@ -117,9 +117,6 @@ leads to Android's question.
 
 ### Lock service (optional accessibility service)
 
-Not in the Google Play version: it has no accessibility service and can't lock the screen, open the
-power menu or take a screenshot.
-
 Android lets an app lock the screen only through an accessibility service (Device Admin would turn off fingerprint
 and face unlock), and so it does with opening the power menu and taking a screenshot. If you set a gesture or the
 floating button to "Lock screen", "Power menu" or "Screenshot", PixelBuddy explains this and you can turn on its

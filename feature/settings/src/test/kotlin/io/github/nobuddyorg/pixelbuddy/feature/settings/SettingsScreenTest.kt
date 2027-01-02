@@ -1194,8 +1194,23 @@ class SettingsScreenTest {
 
         chooseGesture("Long press on the button", "Power menu")
 
+        // Asked as soon as it is chosen; the choice stays, and the page still offers the service.
+        compose.onNodeWithText("Turn on PixelBuddy lock?").assertIsDisplayed()
+        compose.onNodeWithText("► No, thanks").performClick()
+        compose.onNodeWithText("Turn on PixelBuddy lock?").assertDoesNotExist()
+        assertEquals(GestureAction.PowerMenu, settings.value.gestures.button.longPress.action)
         compose.onNodeWithText("► Turn on in accessibility settings").performScrollTo().performClick()
         compose.onNodeWithText("Turn on PixelBuddy lock?").assertIsDisplayed()
+    }
+
+    @Test
+    fun `with the lock service on, an action of it is chosen without a question`() {
+        showRoute(FakeScreenLock(on = true), startPage = SettingsPage.Gestures)
+
+        chooseGesture("Double tap on empty space", "Lock screen")
+
+        assertEquals(GestureAction.Lock, settings.value.gestures.doubleTap)
+        compose.onNodeWithText("Turn on PixelBuddy lock?").assertDoesNotExist()
     }
 
     @Test
@@ -1494,6 +1509,7 @@ class SettingsScreenTest {
 
         chooseGesture("Double tap on empty space", "Lock screen")
         assertEquals(GestureAction.Lock, settings.value.gestures.doubleTap)
+        compose.onNodeWithText("► No, thanks").performScrollTo().performClick()
         compose
             .onNodeWithText(
                 "Off: turn it on so your gestures can lock the screen, open the power menu and take screenshots.",
