@@ -40,7 +40,7 @@
     <string name="home_gesture_group_gone">Die Gruppe für diese Geste fehlt oder ist leer. Gruppe wählen: Einstellungen → Gesten</string>
     <string name="home_power_needs_service">Für das Ein/Aus-Menü den Sperrdienst von PixelBuddy einschalten: Einstellungen → Gesten</string>
     <string name="home_screenshot_needs_service">Für Screenshots den Sperrdienst von PixelBuddy einschalten: Einstellungen → Gesten</string>
-    <string name="home_button">Schwebender Knopf</string>
+    <string name="home_button">Schwebender Button</string>
     <string name="home_action_all_apps">Alle Apps</string>
     <string name="home_action_notifications">Benachrichtigungen</string>
     <string name="home_action_quick_settings">Schnelleinstellungen</string>

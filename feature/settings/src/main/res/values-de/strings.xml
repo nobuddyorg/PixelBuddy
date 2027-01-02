@@ -173,8 +173,8 @@
     <string name="group_icon_system">System</string>
     <string name="group_icon_star">Stern</string>
     <string name="settings_gestures">Gesten</string>
-    <string name="settings_gestures_summary">Wischen, doppelt tippen, lange drücken, schwebender Knopf</string>
-    <string name="settings_button">Schwebender Knopf</string>
+    <string name="settings_gestures_summary">Wischen, doppelt tippen, lange drücken, schwebender Button</string>
+    <string name="settings_button">Schwebender Button</string>
     <string name="settings_launch_pause">Wartezeit vor dem Öffnen</string>
     <string name="launch_pause_summary_off">Aus</string>
     <plurals name="launch_pause_summary">
@@ -311,7 +311,7 @@
     <string name="cartridge_part_icons">Symbolstil</string>
     <string name="cartridge_part_icons_summary">Der Stil aller Symbole; Apps mit eigenem Symbol behalten es</string>
     <string name="cartridge_part_gestures">Gesten und Suche</string>
-    <string name="cartridge_part_gestures_summary">Wischen, doppelt tippen, lange drücken, der schwebende Knopf und was die Suche findet</string>
+    <string name="cartridge_part_gestures_summary">Wischen, doppelt tippen, lange drücken, der schwebende Button und was die Suche findet</string>
     <string name="cartridge_part_focus">Fokusmodus</string>
     <string name="cartridge_part_focus_summary">Welche Apps pausieren, wie und wann; ein schon laufender Fokusmodus bleibt, wie er ist</string>
     <string name="cartridge_part_limits">Zeitlimits und Wartezeiten</string>
@@ -346,7 +346,7 @@
     <string name="share_item_icons">Symbolstil</string>
     <string name="share_item_icons_summary">Der Stil aller Symbole und das Symbolpaket</string>
     <string name="share_item_gestures">Gesten und Suche</string>
-    <string name="share_item_gestures_summary">Wischen, Tippen, der schwebende Knopf und was die Suche findet</string>
+    <string name="share_item_gestures_summary">Wischen, Tippen, der schwebende Button und was die Suche findet</string>
     <string name="share_item_world">Pixelwelt</string>
     <string name="share_item_world_summary">Ob der Himmel auf den Tag reagiert</string>
     <string name="share_item_pet">Haustier</string>
@@ -462,7 +462,7 @@
     <string name="keywords_weather">Temperatur, Celsius, Fahrenheit, Ort, Stadt, Standort, GPS, fest, dynamisch, Open-Meteo, Vorhersage</string>
     <string name="keywords_calendar">Kalender, Termin, Besprechung, Ereignis, Geburtstag</string>
     <string name="keywords_notifications">Musik, Podcast, Player, Wiedergabe, Pause, Punkte, Badges, Cover, Größe, Abstand</string>
-    <string name="keywords_gestures">wischen, doppelt tippen, lange drücken, Bildschirm sperren, sperren, App öffnen, Gruppe öffnen, Ein/Aus-Menü, neu starten, ausschalten, Schnelleinstellungen, Screenshot, Bildschirmfoto, Niagara-Knopf, Vibration, vibrieren, Haptik, Klick</string>
+    <string name="keywords_gestures">wischen, doppelt tippen, lange drücken, Bildschirm sperren, sperren, App öffnen, Gruppe öffnen, Ein/Aus-Menü, neu starten, ausschalten, Schnelleinstellungen, Screenshot, Bildschirmfoto, Niagara-Button, Knopf, Vibration, vibrieren, Haptik, Klick</string>
     <string name="keywords_search">finden, Verknüpfungen, Kontakte, Web, Google, Karte, Orte, Play Store, YouTube, Spotify, Apps, meist genutzt, häufig, oft</string>
     <string name="keywords_launch_pause">Pause, Verzögerung, atmen, warten, achtsam, Ablenkung</string>
     <string name="keywords_time_limits">Bildschirmzeit, Nutzung, täglich, Digital Wellbeing, Digitales Wohlbefinden, Minuten, Stunden, Limit, zu viel</string>
@@ -732,12 +732,12 @@
     <string name="gesture_group">Gruppe öffnen</string>
     <string name="gesture_group_all">Alle Gruppen</string>
     <string name="gesture_group_missing">Gruppe öffnen · Gruppe fehlt</string>
-    <string name="gesture_button_tap">Auf den Knopf tippen</string>
-    <string name="gesture_button_swipe_up">Auf dem Knopf nach oben wischen</string>
-    <string name="gesture_button_long_press">Lange auf den Knopf drücken</string>
+    <string name="gesture_button_tap">Auf den Button tippen</string>
+    <string name="gesture_button_swipe_up">Auf dem Button nach oben wischen</string>
+    <string name="gesture_button_long_press">Lange auf den Button drücken</string>
     <string name="button_off">Aus</string>
     <string name="button_enabled">Auf dem Startbildschirm zeigen</string>
-    <string name="button_enabled_summary">Ein runder Knopf bei den Favoriten, mit drei Aktionen, die du wählst</string>
+    <string name="button_enabled_summary">Ein runder Button bei den Favoriten, mit drei Aktionen, die du wählst</string>
     <string name="button_icon">Symbol</string>
     <string name="button_icon_auto">Passt zu dem, was ein Tippen macht</string>
     <string name="button_icon_own">Selbst gewählt; das Symbol von dem, was ein Tippen macht, stellt wieder auf automatisch</string>
@@ -857,7 +857,7 @@
     <string name="lock_service_turn_on">In den Bedienungshilfen einschalten</string>
     <string name="lock_service_restricted">Öffne dort Installierte Apps (oder Heruntergeladene Apps) → PixelBuddy-Sperre. Meldet Android eine eingeschränkte Einstellung: Einstellungen → Apps → PixelBuddy → ⋮ → Eingeschränkte Einstellungen zulassen, dann versuch es erneut.</string>
     <string name="lock_service_dialog_title">PixelBuddy-Sperre einschalten?</string>
-    <string name="lock_service_dialog_text">Android lässt eine App nur über einen Bedienungshilfen-Dienst den Bildschirm sperren, das Ein/Aus-Menü öffnen und einen Screenshot machen. Die PixelBuddy-Sperre ist so ein Dienst und macht nichts anderes, und das nur, wenn du auf dem Startbildschirm eine Geste oder den schwebenden Knopf dafür nutzt. Den Screenshot behält Android, PixelBuddy bekommt ihn nicht.\n\nSie bekommt keine Bedienungshilfen-Ereignisse und kann weder den Bildschirm noch deine Eingaben oder andere Apps lesen. Sie hat also keine Daten, die sie speichern, protokollieren, senden oder teilen könnte. Entsperren per Fingerabdruck und Gesicht funktioniert weiter.\n\nWenn du zustimmst, öffnen sich die Bedienungshilfen von Android: Schalte dort die PixelBuddy-Sperre ein. Sie schaltet sich selbst aus, sobald keine Geste sie mehr braucht.</string>
+    <string name="lock_service_dialog_text">Android lässt eine App nur über einen Bedienungshilfen-Dienst den Bildschirm sperren, das Ein/Aus-Menü öffnen und einen Screenshot machen. Die PixelBuddy-Sperre ist so ein Dienst und macht nichts anderes, und das nur, wenn du auf dem Startbildschirm eine Geste oder den schwebenden Button dafür nutzt. Den Screenshot behält Android, PixelBuddy bekommt ihn nicht.\n\nSie bekommt keine Bedienungshilfen-Ereignisse und kann weder den Bildschirm noch deine Eingaben oder andere Apps lesen. Sie hat also keine Daten, die sie speichern, protokollieren, senden oder teilen könnte. Entsperren per Fingerabdruck und Gesicht funktioniert weiter.\n\nWenn du zustimmst, öffnen sich die Bedienungshilfen von Android: Schalte dort die PixelBuddy-Sperre ein. Sie schaltet sich selbst aus, sobald keine Geste sie mehr braucht.</string>
 
     <string name="sky_title">Himmelsfarben</string>
     <string name="background_title">Hintergrund</string>
