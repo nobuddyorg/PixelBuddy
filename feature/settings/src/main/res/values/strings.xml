@@ -497,7 +497,7 @@
     <string name="keywords_weather">temperature, Celsius, Fahrenheit, place, city, location, GPS, fixed, dynamic, Open-Meteo, forecast</string>
     <string name="keywords_calendar">calendar, appointment, meeting, event, agenda, birthday</string>
     <string name="keywords_notifications">music, podcast, player, play, pause, dots, badges, album art, cover, size, spacing, gap</string>
-    <string name="keywords_gestures">swipe, double tap, long press, lock screen, lock, open an app, open a group, power menu, restart, turn off, quick settings, screenshot, Niagara button, vibration, haptic, click</string>
+    <string name="keywords_gestures">swipe, double tap, long press, lock screen, lock, open an app, open a group, power menu, restart, turn off, quick settings, screenshot, recent apps, flashlight, torch, music, play, pause, next track, volume, Wi-Fi, mobile data, camera, alarm, timer, assistant, focus mode, cartridge, Niagara button, vibration, haptic, click</string>
     <string name="keywords_search">find, shortcuts, contacts, web, Google, maps, places, Play Store, YouTube, Spotify, apps, most used, frequent, recent</string>
     <string name="keywords_launch_pause">pause, delay, breathe, wait, mindful, distraction</string>
     <string name="keywords_time_limits">screen time, usage, daily, Digital Wellbeing, minutes, hours, limit, too much</string>
@@ -764,6 +764,22 @@
     <string name="gesture_quick_settings">Quick settings</string>
     <string name="gesture_power_menu">Power menu</string>
     <string name="gesture_screenshot">Screenshot</string>
+    <string name="gesture_recents">Recent apps</string>
+    <string name="gesture_flashlight">Flashlight</string>
+    <string name="gesture_play_pause">Play or pause music</string>
+    <string name="gesture_next_track">Next track</string>
+    <string name="gesture_volume">Volume</string>
+    <string name="gesture_internet">Internet (Wi-Fi, mobile data)</string>
+    <string name="gesture_camera">Camera</string>
+    <string name="gesture_alarms">Alarms</string>
+    <string name="gesture_timers">Timer</string>
+    <string name="gesture_assistant">Voice assistant</string>
+    <string name="gesture_focus">Focus mode</string>
+    <string name="gesture_next_cartridge">Next cartridge</string>
+    <!-- Headings of what a gesture can do (#382): home's own, the phone's, and what opens an app. -->
+    <string name="gesture_section_home" translatable="false">PixelBuddy</string>
+    <string name="gesture_section_phone">Phone</string>
+    <string name="gesture_section_apps">Open</string>
     <string name="gesture_group">Open a group</string>
     <string name="gesture_group_all">All groups</string>
     <string name="gesture_group_missing">Open a group · group missing</string>
@@ -894,13 +910,13 @@
     <string name="search_spotify">Search on Spotify</string>
     <string name="search_in_app_summary">The search offers searching this app for what you typed, only while the app is installed. It goes to the app only when you tap that.</string>
     <string name="lock_service_title">Lock service</string>
-    <string name="lock_service_on">On: your gestures can lock the screen, open the power menu and take screenshots.</string>
-    <string name="lock_service_off">Off: turn it on so your gestures can lock the screen, open the power menu and take screenshots.</string>
-    <string name="lock_service_explanation">Android lets apps lock the screen, open the power menu and take a screenshot only through an accessibility service. PixelBuddy\'s lock service does nothing else: Android keeps the screenshots, and the service gets no accessibility events and can\'t see the screen, what you type or other apps. Fingerprint and face unlock keep working. It turns itself off when no gesture needs it any more.</string>
+    <string name="lock_service_on">On: your gestures can lock the screen, open the power menu or the recent apps and take screenshots.</string>
+    <string name="lock_service_off">Off: turn it on so your gestures can lock the screen, open the power menu or the recent apps and take screenshots.</string>
+    <string name="lock_service_explanation">Android lets apps lock the screen, open the power menu or the recent apps and take a screenshot only through an accessibility service. PixelBuddy\'s lock service does nothing else: Android keeps the screenshots, and the service gets no accessibility events and can\'t see the screen, what you type or other apps. Fingerprint and face unlock keep working. It turns itself off when no gesture needs it any more.</string>
     <string name="lock_service_turn_on">Turn on in accessibility settings</string>
     <string name="lock_service_restricted">There, open Installed apps (or Downloaded apps) → PixelBuddy lock. If Android says the setting is restricted: Settings → Apps → PixelBuddy → ⋮ → Allow restricted settings, then try again.</string>
     <string name="lock_service_dialog_title">Turn on PixelBuddy lock?</string>
-    <string name="lock_service_dialog_text">Android lets an app lock the screen, open the power menu and take a screenshot only through an accessibility service. PixelBuddy lock is one that does nothing else, and only when you use a gesture or the floating button on home that you set to it. Android keeps the screenshot; PixelBuddy doesn\'t get it.\n\nIt gets no accessibility events and can\'t read the screen, what you type or other apps, so it has no data to store, log, send or share. Fingerprint and face unlock keep working.\n\nIf you agree, Android\'s accessibility settings open: turn on PixelBuddy lock there. It turns itself off when no gesture needs it.</string>
+    <string name="lock_service_dialog_text">Android lets an app lock the screen, open the power menu or the recent apps and take a screenshot only through an accessibility service. PixelBuddy lock is one that does nothing else, and only when you use a gesture or the floating button on home that you set to it. Android keeps the screenshot; PixelBuddy doesn\'t get it.\n\nIt gets no accessibility events and can\'t read the screen, what you type or other apps, so it has no data to store, log, send or share. Fingerprint and face unlock keep working.\n\nIf you agree, Android\'s accessibility settings open: turn on PixelBuddy lock there. It turns itself off when no gesture needs it.</string>
 
     <string name="sky_title">Sky colors</string>
     <!-- A picture of your own as home\'s background, instead of the sky. -->

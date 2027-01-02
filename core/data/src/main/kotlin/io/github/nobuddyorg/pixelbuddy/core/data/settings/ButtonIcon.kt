@@ -167,6 +167,150 @@ enum class ButtonIcon(
             "........",
         ),
     ),
+    Frame(
+        listOf(
+            "XXX..XXX",
+            "X......X",
+            "X......X",
+            "........",
+            "........",
+            "X......X",
+            "X......X",
+            "XXX..XXX",
+        ),
+    ),
+    Stack(
+        listOf(
+            "..XXXXXX",
+            "..X....X",
+            "XXXXXX.X",
+            "X....X.X",
+            "X....X.X",
+            "X....XXX",
+            "X....X..",
+            "XXXXXX..",
+        ),
+    ),
+    Torch(
+        listOf(
+            ".XXXXXX.",
+            ".X....X.",
+            ".XXXXXX.",
+            "..XXXX..",
+            "..X..X..",
+            "..X..X..",
+            "..XXXX..",
+            "..XXXX..",
+        ),
+    ),
+    Play(
+        listOf(
+            ".XX.....",
+            ".XXXX...",
+            ".XXXXXX.",
+            ".XXXXXXX",
+            ".XXXXXXX",
+            ".XXXXXX.",
+            ".XXXX...",
+            ".XX.....",
+        ),
+    ),
+    Skip(
+        listOf(
+            "X...X.X.",
+            "XX..XXX.",
+            "XXX.XXXX",
+            "XXXXXXXX",
+            "XXXXXXXX",
+            "XXX.XXXX",
+            "XX..XXX.",
+            "X...X.X.",
+        ),
+    ),
+    Speaker(
+        listOf(
+            "...X..X.",
+            "..XX...X",
+            "XXXX.X.X",
+            "XXXX.X.X",
+            "XXXX.X.X",
+            "XXXX.X.X",
+            "..XX...X",
+            "...X..X.",
+        ),
+    ),
+    Waves(
+        listOf(
+            ".XXXXXX.",
+            "X......X",
+            "..XXXX..",
+            ".X....X.",
+            "...XX...",
+            "........",
+            "...XX...",
+            "...XX...",
+        ),
+    ),
+    Clock(
+        listOf(
+            "..XXXX..",
+            ".X....X.",
+            "X..X...X",
+            "X..X...X",
+            "X..XXX.X",
+            "X......X",
+            ".X....X.",
+            "..XXXX..",
+        ),
+    ),
+    Hourglass(
+        listOf(
+            "XXXXXXXX",
+            ".X....X.",
+            "..XXXX..",
+            "...XX...",
+            "...XX...",
+            "..X..X..",
+            ".X.XX.X.",
+            "XXXXXXXX",
+        ),
+    ),
+    Microphone(
+        listOf(
+            "...XX...",
+            "..XXXX..",
+            "..XXXX..",
+            "X.XXXX.X",
+            "X..XX..X",
+            ".X....X.",
+            "..XXXX..",
+            "...XX...",
+        ),
+    ),
+    Moon(
+        listOf(
+            "..XXX...",
+            ".XXX....",
+            "XXX.....",
+            "XXX.....",
+            "XXX....X",
+            "XXXX..XX",
+            ".XXXXXX.",
+            "..XXXX..",
+        ),
+    ),
+    Swap(
+        listOf(
+            ".....X..",
+            "XXXXXXX.",
+            "XXXXXXXX",
+            ".....X..",
+            "..X.....",
+            "XXXXXXXX",
+            ".XXXXXXX",
+            "..X.....",
+        ),
+    ),
     Heart(
         listOf(
             ".XX..XX.",
@@ -205,7 +349,19 @@ enum class ButtonIcon(
                 GestureAction.Settings -> Gear
                 GestureAction.Lock -> Lock
                 GestureAction.PowerMenu -> Power
-                GestureAction.Screenshot -> Camera
+                GestureAction.Screenshot -> Frame
+                GestureAction.Recents -> Stack
+                GestureAction.Flashlight -> Torch
+                GestureAction.PlayPause -> Play
+                GestureAction.NextTrack -> Skip
+                GestureAction.Volume -> Speaker
+                GestureAction.Internet -> Waves
+                GestureAction.Camera -> Camera
+                GestureAction.Alarms -> Clock
+                GestureAction.Timers -> Hourglass
+                GestureAction.Assistant -> Microphone
+                GestureAction.Focus -> Moon
+                GestureAction.NextCartridge -> Swap
                 GestureAction.Cartridges -> Cartridge
                 GestureAction.Surprise -> Sparkle
                 GestureAction.Group -> Tiles

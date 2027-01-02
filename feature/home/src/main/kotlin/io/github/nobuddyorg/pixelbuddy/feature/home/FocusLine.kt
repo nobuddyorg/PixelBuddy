@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -156,6 +157,8 @@ internal fun FocusPanel(
     pausedApps: Int,
     onEnd: () -> Unit,
     onDismiss: () -> Unit,
+    /** Where it opens; by its countdown, or in the middle when a gesture asks (#382). */
+    position: PopupPositionProvider = BelowOrAboveAnchor,
 ) {
     val seconds = FocusMode.END_DELAY.seconds.toInt()
     var ending by remember { mutableStateOf(false) }
@@ -174,7 +177,7 @@ internal fun FocusPanel(
     // Leaving home (screen off, another app) closes it: nothing ends while nobody looks.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { dismiss() }
     Popup(
-        popupPositionProvider = BelowOrAboveAnchor,
+        popupPositionProvider = position,
         onDismissRequest = onDismiss,
         properties = PopupProperties(focusable = true),
     ) {

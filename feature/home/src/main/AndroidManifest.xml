@@ -6,6 +6,16 @@
         <intent>
             <action android:name="android.intent.action.SHOW_ALARMS" />
         </intent>
+        <!-- Its timers, the camera and the assistant, for the gestures that open them (#382). -->
+        <intent>
+            <action android:name="android.intent.action.SHOW_TIMERS" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.STILL_IMAGE_CAMERA" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VOICE_COMMAND" />
+        </intent>
         <!-- The calendar app behind the date and the next event, to know whether it understands those links (#88). -->
         <intent>
             <action android:name="android.intent.action.VIEW" />

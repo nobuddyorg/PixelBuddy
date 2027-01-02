@@ -74,6 +74,20 @@ object CartridgeSwitch {
     }
 
     /**
+     * The cartridge after the one in the slot, in the user's order; after the last one the usual setup, and from there
+     * the first again (#382). With one cartridge it goes in and out.
+     */
+    fun next(
+        settings: Settings,
+        now: Instant,
+        zone: ZoneId,
+    ): Settings {
+        val slot = settings.cartridges
+        val following = slot.cartridges.getOrNull(slot.cartridges.indexOfFirst { it.id == slot.current?.id } + 1)
+        return if (following == null) eject(settings, now, zone) else insert(settings, following.id, now, zone)
+    }
+
+    /**
      * Once no focus is on: the focus part of the cartridge in the slot goes in, if a focus held it back, and a usual
      * focus that waited comes back if nothing covers it. Unchanged while a focus is on, or with nothing waiting.
      */

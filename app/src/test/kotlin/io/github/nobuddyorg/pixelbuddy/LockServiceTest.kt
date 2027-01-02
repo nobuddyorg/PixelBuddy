@@ -77,10 +77,10 @@ class LockServiceTest {
     }
 
     @Test
-    fun `the floating button's power menu and screenshots go through the service too (#382)`() {
+    fun `the floating button's power menu, screenshots and recent apps go through the service too (#382)`() {
         val button = HomeButton(enabled = true)
         useGestures(Gestures(button = button).with(Gesture.ButtonTap, GestureAction.PowerMenu))
-        assertFalse(LockService.openPowerMenu() || LockService.takeScreenshot())
+        assertFalse(LockService.openPowerMenu() || LockService.takeScreenshot() || LockService.openRecents())
 
         val service = controller.create().get()
         service.onServiceConnected()
@@ -89,8 +89,13 @@ class LockServiceTest {
 
         assertTrue(LockService.openPowerMenu())
         assertTrue(LockService.takeScreenshot())
+        assertTrue(LockService.openRecents())
         assertEquals(
-            listOf(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG, AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT),
+            listOf(
+                AccessibilityService.GLOBAL_ACTION_POWER_DIALOG,
+                AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT,
+                AccessibilityService.GLOBAL_ACTION_RECENTS,
+            ),
             shadowOf(service).globalActionsPerformed,
         )
 

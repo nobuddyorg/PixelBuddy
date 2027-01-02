@@ -462,7 +462,7 @@
     <string name="keywords_weather">Temperatur, Celsius, Fahrenheit, Ort, Stadt, Standort, GPS, fest, dynamisch, Open-Meteo, Vorhersage</string>
     <string name="keywords_calendar">Kalender, Termin, Besprechung, Ereignis, Geburtstag</string>
     <string name="keywords_notifications">Musik, Podcast, Player, Wiedergabe, Pause, Punkte, Badges, Cover, Größe, Abstand</string>
-    <string name="keywords_gestures">wischen, doppelt tippen, lange drücken, Bildschirm sperren, sperren, App öffnen, Gruppe öffnen, Ein/Aus-Menü, neu starten, ausschalten, Schnelleinstellungen, Screenshot, Bildschirmfoto, Niagara-Button, Knopf, Vibration, vibrieren, Haptik, Klick</string>
+    <string name="keywords_gestures">wischen, doppelt tippen, lange drücken, Bildschirm sperren, sperren, App öffnen, Gruppe öffnen, Ein/Aus-Menü, neu starten, ausschalten, Schnelleinstellungen, Screenshot, Bildschirmfoto, zuletzt verwendete Apps, Taschenlampe, Musik, Play, Pause, nächster Titel, Lautstärke, WLAN, mobile Daten, Kamera, Wecker, Timer, Assistent, Fokusmodus, Kassette, Niagara-Button, Knopf, Vibration, vibrieren, Haptik, Klick</string>
     <string name="keywords_search">finden, Verknüpfungen, Kontakte, Web, Google, Karte, Orte, Play Store, YouTube, Spotify, Apps, meist genutzt, häufig, oft</string>
     <string name="keywords_launch_pause">Pause, Verzögerung, atmen, warten, achtsam, Ablenkung</string>
     <string name="keywords_time_limits">Bildschirmzeit, Nutzung, täglich, Digital Wellbeing, Digitales Wohlbefinden, Minuten, Stunden, Limit, zu viel</string>
@@ -729,6 +729,20 @@
     <string name="gesture_quick_settings">Schnelleinstellungen</string>
     <string name="gesture_power_menu">Ein/Aus-Menü</string>
     <string name="gesture_screenshot">Screenshot</string>
+    <string name="gesture_recents">Zuletzt verwendete Apps</string>
+    <string name="gesture_flashlight">Taschenlampe</string>
+    <string name="gesture_play_pause">Musik abspielen oder anhalten</string>
+    <string name="gesture_next_track">Nächster Titel</string>
+    <string name="gesture_volume">Lautstärke</string>
+    <string name="gesture_internet">Internet (WLAN, mobile Daten)</string>
+    <string name="gesture_camera">Kamera</string>
+    <string name="gesture_alarms">Wecker</string>
+    <string name="gesture_timers">Timer</string>
+    <string name="gesture_assistant">Sprachassistent</string>
+    <string name="gesture_focus">Fokusmodus</string>
+    <string name="gesture_next_cartridge">Nächste Kassette</string>
+    <string name="gesture_section_phone">Telefon</string>
+    <string name="gesture_section_apps">Öffnen</string>
     <string name="gesture_group">Gruppe öffnen</string>
     <string name="gesture_group_all">Alle Gruppen</string>
     <string name="gesture_group_missing">Gruppe öffnen · Gruppe fehlt</string>
@@ -851,13 +865,13 @@
     <string name="search_spotify">Auf Spotify suchen</string>
     <string name="search_in_app_summary">Die Suche bietet an, in dieser App nach dem Getippten zu suchen, nur solange die App installiert ist. Es geht erst an die App, wenn du darauf tippst.</string>
     <string name="lock_service_title">Sperrdienst</string>
-    <string name="lock_service_on">An: Deine Gesten können den Bildschirm sperren, das Ein/Aus-Menü öffnen und Screenshots machen.</string>
-    <string name="lock_service_off">Aus: einschalten, damit deine Gesten den Bildschirm sperren, das Ein/Aus-Menü öffnen und Screenshots machen können.</string>
-    <string name="lock_service_explanation">Android lässt Apps nur über einen Bedienungshilfen-Dienst den Bildschirm sperren, das Ein/Aus-Menü öffnen und einen Screenshot machen. Der Sperrdienst von PixelBuddy macht nichts anderes: Die Screenshots behält Android, und der Dienst bekommt keine Bedienungshilfen-Ereignisse und sieht weder den Bildschirm noch deine Eingaben oder andere Apps. Entsperren per Fingerabdruck und Gesicht funktioniert weiter. Er schaltet sich selbst aus, sobald keine Geste ihn mehr braucht.</string>
+    <string name="lock_service_on">An: Deine Gesten können den Bildschirm sperren, das Ein/Aus-Menü oder die zuletzt verwendeten Apps öffnen und Screenshots machen.</string>
+    <string name="lock_service_off">Aus: einschalten, damit deine Gesten den Bildschirm sperren, das Ein/Aus-Menü oder die zuletzt verwendeten Apps öffnen und Screenshots machen können.</string>
+    <string name="lock_service_explanation">Android lässt Apps nur über einen Bedienungshilfen-Dienst den Bildschirm sperren, das Ein/Aus-Menü oder die zuletzt verwendeten Apps öffnen und einen Screenshot machen. Der Sperrdienst von PixelBuddy macht nichts anderes: Die Screenshots behält Android, und der Dienst bekommt keine Bedienungshilfen-Ereignisse und sieht weder den Bildschirm noch deine Eingaben oder andere Apps. Entsperren per Fingerabdruck und Gesicht funktioniert weiter. Er schaltet sich selbst aus, sobald keine Geste ihn mehr braucht.</string>
     <string name="lock_service_turn_on">In den Bedienungshilfen einschalten</string>
     <string name="lock_service_restricted">Öffne dort Installierte Apps (oder Heruntergeladene Apps) → PixelBuddy-Sperre. Meldet Android eine eingeschränkte Einstellung: Einstellungen → Apps → PixelBuddy → ⋮ → Eingeschränkte Einstellungen zulassen, dann versuch es erneut.</string>
     <string name="lock_service_dialog_title">PixelBuddy-Sperre einschalten?</string>
-    <string name="lock_service_dialog_text">Android lässt eine App nur über einen Bedienungshilfen-Dienst den Bildschirm sperren, das Ein/Aus-Menü öffnen und einen Screenshot machen. Die PixelBuddy-Sperre ist so ein Dienst und macht nichts anderes, und das nur, wenn du auf dem Startbildschirm eine Geste oder den schwebenden Button dafür nutzt. Den Screenshot behält Android, PixelBuddy bekommt ihn nicht.\n\nSie bekommt keine Bedienungshilfen-Ereignisse und kann weder den Bildschirm noch deine Eingaben oder andere Apps lesen. Sie hat also keine Daten, die sie speichern, protokollieren, senden oder teilen könnte. Entsperren per Fingerabdruck und Gesicht funktioniert weiter.\n\nWenn du zustimmst, öffnen sich die Bedienungshilfen von Android: Schalte dort die PixelBuddy-Sperre ein. Sie schaltet sich selbst aus, sobald keine Geste sie mehr braucht.</string>
+    <string name="lock_service_dialog_text">Android lässt eine App nur über einen Bedienungshilfen-Dienst den Bildschirm sperren, das Ein/Aus-Menü oder die zuletzt verwendeten Apps öffnen und einen Screenshot machen. Die PixelBuddy-Sperre ist so ein Dienst und macht nichts anderes, und das nur, wenn du auf dem Startbildschirm eine Geste oder den schwebenden Button dafür nutzt. Den Screenshot behält Android, PixelBuddy bekommt ihn nicht.\n\nSie bekommt keine Bedienungshilfen-Ereignisse und kann weder den Bildschirm noch deine Eingaben oder andere Apps lesen. Sie hat also keine Daten, die sie speichern, protokollieren, senden oder teilen könnte. Entsperren per Fingerabdruck und Gesicht funktioniert weiter.\n\nWenn du zustimmst, öffnen sich die Bedienungshilfen von Android: Schalte dort die PixelBuddy-Sperre ein. Sie schaltet sich selbst aus, sobald keine Geste sie mehr braucht.</string>
 
     <string name="sky_title">Himmelsfarben</string>
     <string name="background_title">Hintergrund</string>

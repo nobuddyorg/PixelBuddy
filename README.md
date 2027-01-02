@@ -236,7 +236,7 @@ The most important gestures:
 | Tap / long-press a group among the favorites | Opens it there, in place or as a pop-up / its menu: move, remove from the favorites, edit. Turn it on in the group's editor, or for one entry with all groups in Settings → App groups |
 | Double-tap empty space | Nothing, or e.g. lock the screen (opt-in) |
 | Swipe left / right | Nothing, or e.g. open an app you choose (opt-in) |
-| Tap / swipe up on / long-press the round floating button | All apps / Android's quick settings / the settings, or what you choose for each, like for any gesture: e.g. lock the screen, open the power menu or open a group. It sits at the bottom right, beside the alphabet, and never covers ▲ Search, the letters or the pet; choose its icon, its side and how far it is from the edges (opt-in, Settings → Gestures → Floating button) |
+| Tap / swipe up on / long-press the round floating button | All apps / Android's quick settings / the settings, or what you choose for each, like for any gesture: e.g. lock the screen, open the power menu, switch the flashlight or open a group. It sits at the bottom right, beside the alphabet, and never covers ▲ Search, the letters or the pet; choose its icon, its side and how far it is from the edges (opt-in, Settings → Gestures → Floating button) |
 | A dot on an app's icon | It has notifications; long-press it to read, open or dismiss the newest (opt-in) |
 | "Notification access missing" below the date | Dots or music controls are on without Android's notification access: tap to allow it |
 | Play/pause, skip below the date | Controls the playing music or podcast (opt-in); paused, they go after 5 minutes |
@@ -265,20 +265,22 @@ The most important gestures:
 
 Each swipe (up, down, left, right), the double tap, the triple tap, the long press and the floating button can open the
 search, the list of all apps, the notifications, Android's quick settings, the settings, a group or all groups (as a
-pop-up) or an app you choose, switch cartridges, lock the screen, open Android's power menu (to restart or turn off the
-phone), take a screenshot, or show a surprise (one of the world's rare surprises plays at once, whatever its motion; not
-with Android's animations off): Settings → Gestures, which also turns off the click as the search opens. The ▲ Search
-button (it stays while no gesture opens the search; hidden, the list of all apps has no ◄ Back either, so Android's Back
-or ★ on the alphabet returns), the most used apps (off: the search starts with every app, and what was counted is
-deleted) and what the search finds besides apps (shortcuts, settings pages, contacts, the web) are under Settings →
-Search on home. The most used apps only count apps opened from PixelBuddy, not ones opened from a notification in
-Android's shade or another home app. Sideways swipes work on the favorites, not from the screen edges (that's Android's
-Back). Locking the screen, the power menu and screenshots need PixelBuddy's lock service, an accessibility service that
-does nothing else: the settings explain it and ask before Android's accessibility settings open (see
-[PRIVACY.md](PRIVACY.md)). Focus mode, like the wait before opening, only works where PixelBuddy opens apps (home, the
-list, the search with its "Search YouTube for …" lines and the web search, gestures, shortcuts): notifications, widgets,
-recent apps and other home apps still open them. Taps on the clock, the date, the next event and the battery, the map
-search and contacts open whatever app takes them, so they aren't held.
+pop-up) or an app you choose, list the cartridges or put the next one in, start a focus, lock the screen, open Android's
+power menu (to restart or turn off the phone), its recent apps, its volume slider or its switches for Wi-Fi and mobile
+data, take a screenshot, switch the flashlight, play or pause music or skip to the next track, open the camera, the
+alarms, the timers or the voice assistant, or show a surprise (one of the world's rare surprises plays at once, whatever
+its motion; not with Android's animations off): Settings → Gestures, which also turns off the click as the search opens.
+The ▲ Search button (it stays while no gesture opens the search; hidden, the list of all apps has no ◄ Back either, so
+Android's Back or ★ on the alphabet returns), the most used apps (off: the search starts with every app, and what was
+counted is deleted) and what the search finds besides apps (shortcuts, settings pages, contacts, the web) are under
+Settings → Search on home. The most used apps only count apps opened from PixelBuddy, not ones opened from a
+notification in Android's shade or another home app. Sideways swipes work on the favorites, not from the screen edges
+(that's Android's Back). Locking the screen, the power menu, the recent apps and screenshots need PixelBuddy's lock
+service, an accessibility service that does nothing else: the settings explain it and ask before Android's accessibility
+settings open (see [PRIVACY.md](PRIVACY.md)). Focus mode, like the wait before opening, only works where PixelBuddy
+opens apps (home, the list, the search with its "Search YouTube for …" lines and the web search, gestures, shortcuts):
+notifications, widgets, recent apps and other home apps still open them. Taps on the clock, the date, the next event and
+the battery, the map search and contacts open whatever app takes them, so they aren't held.
 
 </details>
 

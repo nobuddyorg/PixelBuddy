@@ -201,9 +201,60 @@ internal val GestureAction.label: Int
             GestureAction.PowerMenu -> R.string.gesture_power_menu
             GestureAction.Screenshot -> R.string.gesture_screenshot
             GestureAction.Cartridges -> R.string.gesture_cartridges
+            GestureAction.Recents -> R.string.gesture_recents
+            GestureAction.Flashlight -> R.string.gesture_flashlight
+            GestureAction.PlayPause -> R.string.gesture_play_pause
+            GestureAction.NextTrack -> R.string.gesture_next_track
+            GestureAction.Volume -> R.string.gesture_volume
+            GestureAction.Internet -> R.string.gesture_internet
+            GestureAction.Camera -> R.string.gesture_camera
+            GestureAction.Alarms -> R.string.gesture_alarms
+            GestureAction.Timers -> R.string.gesture_timers
+            GestureAction.Assistant -> R.string.gesture_assistant
+            GestureAction.Focus -> R.string.gesture_focus
+            GestureAction.NextCartridge -> R.string.gesture_next_cartridge
             GestureAction.Surprise -> R.string.gesture_surprise
             GestureAction.Group -> R.string.gesture_group
             GestureAction.App -> R.string.gesture_app
+        }
+
+/** The heading [GestureChoiceContent] lists it under (#382); null for the first ones, and a group or an app, listed below. */
+internal val GestureAction.section: Int?
+    get() =
+        when (this) {
+            GestureAction.Nothing, GestureAction.Group, GestureAction.App -> {
+                null
+            }
+
+            GestureAction.Search,
+            GestureAction.AllApps,
+            GestureAction.Settings,
+            GestureAction.Focus,
+            GestureAction.Cartridges,
+            GestureAction.NextCartridge,
+            GestureAction.Surprise,
+            -> {
+                R.string.gesture_section_home
+            }
+
+            GestureAction.Notifications,
+            GestureAction.QuickSettings,
+            GestureAction.Lock,
+            GestureAction.PowerMenu,
+            GestureAction.Screenshot,
+            GestureAction.Recents,
+            GestureAction.Flashlight,
+            GestureAction.PlayPause,
+            GestureAction.NextTrack,
+            GestureAction.Volume,
+            GestureAction.Internet,
+            -> {
+                R.string.gesture_section_phone
+            }
+
+            GestureAction.Camera, GestureAction.Alarms, GestureAction.Timers, GestureAction.Assistant -> {
+                R.string.gesture_section_apps
+            }
         }
 
 internal val Gesture.title: Int

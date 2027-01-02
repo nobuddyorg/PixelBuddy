@@ -65,7 +65,7 @@ About → *Privacy policy* opens it. The developer named there (NoBuddy) must ma
 ## Accessibility API declaration
 
 Policy → App content → Accessibility API. PixelBuddy isn't an accessibility tool. Its lock service is for app
-functionality: it locks the screen, opens Android's power menu or has Android take a screenshot, each with
+functionality: it locks the screen, opens Android's power menu or recent apps, or has Android take a screenshot, each with
 `performGlobalAction` and only when the user uses a gesture or the floating button on home that they set to it (#16,
 #382). Android lets an app do that no other way without turning off fingerprint and face unlock. It gets no
 accessibility events and can't read window content (`app/src/main/res/xml/lock_service.xml`: no
@@ -96,8 +96,9 @@ menu":
 8. Home → tap the round button: Android's power menu opens. Back.
 9. Double tap empty space: the screen locks.
 
-**If the declaration is refused:** revert the commit "Bring the lock service back to the Google Play build (#382)". The
-service is then only in the GitHub build again, and the Play build's settings don't offer its actions.
+**If the declaration is refused:** the service goes into the `github` flavor again and the Play build passes no
+`screenLock`, so its settings don't offer these actions. The commit "Bring the lock service back to the Google Play build
+(#382)" shows what moves.
 
 ## Precise location (cartridges, #102)
 

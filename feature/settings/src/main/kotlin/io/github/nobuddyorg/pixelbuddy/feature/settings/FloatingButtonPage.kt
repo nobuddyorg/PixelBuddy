@@ -143,7 +143,19 @@ private val ButtonIcon.label: Int
             ButtonIcon.Gear -> R.string.gesture_settings
             ButtonIcon.Lock -> R.string.gesture_lock
             ButtonIcon.Power -> R.string.gesture_power_menu
-            ButtonIcon.Camera -> R.string.gesture_screenshot
+            ButtonIcon.Camera -> R.string.gesture_camera
+            ButtonIcon.Frame -> R.string.gesture_screenshot
+            ButtonIcon.Stack -> R.string.gesture_recents
+            ButtonIcon.Torch -> R.string.gesture_flashlight
+            ButtonIcon.Play -> R.string.gesture_play_pause
+            ButtonIcon.Skip -> R.string.gesture_next_track
+            ButtonIcon.Speaker -> R.string.gesture_volume
+            ButtonIcon.Waves -> R.string.gesture_internet
+            ButtonIcon.Clock -> R.string.gesture_alarms
+            ButtonIcon.Hourglass -> R.string.gesture_timers
+            ButtonIcon.Microphone -> R.string.gesture_assistant
+            ButtonIcon.Moon -> R.string.gesture_focus
+            ButtonIcon.Swap -> R.string.gesture_next_cartridge
             ButtonIcon.Cartridge -> R.string.gesture_cartridges
             ButtonIcon.Sparkle -> R.string.gesture_surprise
             ButtonIcon.Tiles -> R.string.gesture_group

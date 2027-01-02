@@ -1204,7 +1204,7 @@ internal fun GestureRow(
 )
 
 /**
- * Everything [gesture] can do (#382): the actions, those of the lock service only if this build has one ([canLock]),
+ * Everything [gesture] can do (#382): the actions in sections, those of the lock service only if this build has one ([canLock]),
  * then, if there are any, all groups or one of them as a pop-up, then the [apps] (#96). Each is one tap away; Back
  * leaves the gesture as it was.
  */
@@ -1232,12 +1232,15 @@ internal fun GestureChoiceContent(
         onBack = onBack,
         chosen = { app -> app.key == gestures.app(gesture) },
     ) {
-        items(actions) { action ->
-            OptionRow(
-                title = stringResource(action.label),
-                selected = action == current,
-                onClick = { onPick(action, null, null) },
-            )
+        actions.groupBy { it.section }.forEach { (section, inSection) ->
+            if (section != null) item { SectionHeader(stringResource(section)) }
+            items(inSection) { action ->
+                OptionRow(
+                    title = stringResource(action.label),
+                    selected = action == current,
+                    onClick = { onPick(action, null, null) },
+                )
+            }
         }
         if (groups.groups.isNotEmpty()) {
             item { SectionHeader(stringResource(R.string.gesture_group)) }

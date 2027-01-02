@@ -9,6 +9,7 @@ import android.net.Uri
 import android.provider.AlarmClock
 import android.provider.CalendarContract
 import android.provider.Settings
+import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.layout.Box
@@ -73,6 +74,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.CalendarSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ClockPosition
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.FocusBehavior
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyles
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
@@ -426,6 +428,96 @@ fun HomeRoute(
         vararg more: Any,
     ) = Toast.makeText(context, resources.getString(message, app.label, *more), Toast.LENGTH_SHORT).show()
 
+    val endFocus: () -> Unit = {
+        scope.launch {
+            val ended = clock?.instant() ?: Instant.now()
+            settings.updateFocus { FocusMode.endEarly(it, ended, zone()) }
+        }
+    }
+    // A gesture's focus (#382) asks before it ends one, like the countdown; Home closes that.
+    var endingFocus by remember(resetKey) { mutableStateOf(false) }
+
+    fun tell(
+        message: Int,
+        vararg args: Any,
+    ) = Toast.makeText(context, resources.getString(message, *args), Toast.LENGTH_LONG).show()
+    val act: (GestureAction) -> Unit = { action ->
+        when (action) {
+            GestureAction.Recents -> {
+                if (screenLock?.openRecents() != true) tell(R.string.home_recents_needs_service)
+            }
+
+            GestureAction.Flashlight -> {
+                context.toggleFlashlight { tell(R.string.home_flashlight_unavailable) }
+            }
+
+            GestureAction.PlayPause -> {
+                context.pressMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            }
+
+            GestureAction.NextTrack -> {
+                context.pressMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+            }
+
+            GestureAction.Volume -> {
+                context.showVolume()
+            }
+
+            GestureAction.Internet -> {
+                context.openInternetPanel()
+            }
+
+            GestureAction.Focus -> {
+                when {
+                    focus != null -> {
+                        endingFocus = true
+                    }
+
+                    // Nothing to pause yet: where the apps are chosen.
+                    focusApps.isEmpty() -> {
+                        onOpenSettingsAt(HomeSettingsPage.Focus)
+                    }
+
+                    else -> {
+                        scope.launch {
+                            val start = clock?.instant() ?: Instant.now()
+                            settings.updateFocus { FocusMode.start(it, start, it.minutes) }
+                        }
+                    }
+                }
+            }
+
+            GestureAction.NextCartridge -> {
+                if (cartridges.cartridges.isEmpty()) {
+                    onOpenSettingsAt(HomeSettingsPage.Cartridges)
+                } else if (cartridgeSlot != null) {
+                    scope.launch {
+                        val loaded = cartridgeSlot.next()
+                        when {
+                            // The slot says it itself where it shows.
+                            cartridges.showsSlot -> Unit
+
+                            loaded != null -> tell(R.string.home_cartridge_now, loaded.label)
+
+                            else -> tell(R.string.home_cartridge_now_none)
+                        }
+                    }
+                }
+            }
+
+            // An app: through its gate, like one a gesture was set to (#231).
+            else -> {
+                val intents = context.appIntents(action).toTypedArray()
+                val open = {
+                    context.startFirstThatWorks(*intents, newTask = true).also { opened ->
+                        if (!opened) tell(R.string.home_action_no_app)
+                    }
+                }
+                val app = gatedApp(intents.firstOrNull()?.resolveActivity(context.packageManager)?.packageName)
+                if (app == null) open() else launcher.open(app) { open() }
+            }
+        }
+    }
     val pausing = launcher.pending
     // The exact sizes and gaps where set (#110), else the steps.
     val look = appearance.look
@@ -626,6 +718,7 @@ fun HomeRoute(
                 ),
             onOpenNotifications = context::expandNotificationShade,
             onOpenQuickSettings = context::expandQuickSettings,
+            onAction = act,
             onCartridges = {
                 when {
                     cartridgeSlot == null -> Unit
@@ -718,12 +811,7 @@ fun HomeRoute(
                                 now = instant,
                                 until = FocusText.until(running.end, instant, zone(), is24Hour, locale),
                                 pausedApps = (home.apps + home.hidden).count { it.app.key in focusApps },
-                                onEnd = {
-                                    scope.launch {
-                                        val ended = clock?.instant() ?: Instant.now()
-                                        settings.updateFocus { FocusMode.endEarly(it, ended, zone()) }
-                                    }
-                                },
+                                onEnd = endFocus,
                                 align = appearance.clockPosition.alignment,
                                 onLongClick = { onOpenSettingsAt(HomeSettingsPage.Focus) },
                                 resetKey = resetKey,
@@ -914,6 +1002,15 @@ fun HomeRoute(
             petPlace = PetPlace.of(pet),
             onSkyTap = if (details != null) ({ dayOpen = true }) else null,
         )
+        focus?.takeIf { endingFocus }?.let { running ->
+            FocusPanel(
+                until = FocusText.until(running.end, now.value.toInstant(), zone(), is24Hour, locale),
+                pausedApps = (home.apps + home.hidden).count { it.app.key in focusApps },
+                onEnd = endFocus,
+                onDismiss = { endingFocus = false },
+                position = CentredInWindow,
+            )
+        }
         if (cartridgeList && cartridgeSlot != null) {
             CartridgePicker(
                 choices = cartridgeChoices,
@@ -1052,13 +1149,8 @@ private val CALENDAR_REFRESH = Duration.ofMinutes(30)
 /** The search shows this many most used apps at most: one look, no scrolling. */
 private const val MOST_USED = 8
 
-internal fun Context.openAlarms() {
-    val alarms = Intent(AlarmClock.ACTION_SHOW_ALARMS)
-    // Some clock apps guard the alarms page (Samsung's may need a permission PixelBuddy doesn't have): then the
-    // clock app itself opens.
-    val clockApp = alarms.resolveActivity(packageManager)?.packageName?.let(packageManager::getLaunchIntentForPackage)
-    startFirstAvailable(*listOfNotNull(alarms, clockApp).toTypedArray())
-}
+/** The clock app at its alarms; where it guards that page, the clock app itself. */
+internal fun Context.openAlarms() = startFirstAvailable(*clockIntents(AlarmClock.ACTION_SHOW_ALARMS).toTypedArray())
 
 /** The calendar at today, see [openInCalendar]. */
 internal fun Context.openCalendar() {

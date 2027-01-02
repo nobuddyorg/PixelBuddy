@@ -96,6 +96,7 @@ map links (`geo:`), which Android lets PixelBuddy ask without a permission. That
 | `SET_WALLPAPER` | Lets you set the launcher gradient as wallpaper |
 | `SET_WALLPAPER_HINTS` | Tells Android the wallpaper is exactly the screen's size, so it isn't scaled and blurred |
 | `EXPAND_STATUS_BAR` | Swipe down on home opens the notification shade |
+| `com.android.alarm.permission.SET_ALARM` | Opens the clock app at its alarms or its timers, when you tap the clock on home or use a gesture set to it: many clock apps guard these pages with it. PixelBuddy never sets an alarm or a timer. Android grants it without asking |
 | `READ_CALENDAR` | Only if you turn on the next calendar event; asked when you turn it on |
 | `READ_CONTACTS` | Only if you turn on contacts in the search; asked when you turn it on |
 | `PACKAGE_USAGE_STATS` | Only if you turn on time limits or let the pixel world react to your day; you allow "usage access" for PixelBuddy yourself in Android's settings |
@@ -118,14 +119,15 @@ leads to Android's question.
 ### Lock service (optional accessibility service)
 
 Android lets an app lock the screen only through an accessibility service (Device Admin would turn off fingerprint
-and face unlock), and so it does with opening the power menu and taking a screenshot. If you set a gesture or the
-floating button to "Lock screen", "Power menu" or "Screenshot", PixelBuddy explains this and you can turn on its
+and face unlock), and so it does with opening the power menu or the recent apps and taking a screenshot. If you set a gesture or the
+floating button to "Lock screen", "Power menu", "Screenshot" or "Recent apps", PixelBuddy explains this and you can turn on its
 **PixelBuddy lock** service in Android's accessibility settings. It is off unless you turn it on.
 
 - Before Android's accessibility settings open, PixelBuddy shows what the service does and asks you to agree. If you
   don't, nothing is opened and the service stays off.
-- It does three things, each only when you use the gesture or the button you set to it on home: lock the screen, open
-  Android's power menu, and have Android take a screenshot.
+- It does four things, each only when you use the gesture or the button you set to it on home: lock the screen, open
+  Android's power menu, show Android's recent apps, and have Android take a screenshot. PixelBuddy doesn't learn which
+  apps the recent apps show.
 - Android takes and keeps the screenshot, as if you had pressed the phone's buttons. PixelBuddy doesn't get it.
 - It subscribes to no accessibility events and can't retrieve window content, so it can't see the screen, what
   you type or other apps.
