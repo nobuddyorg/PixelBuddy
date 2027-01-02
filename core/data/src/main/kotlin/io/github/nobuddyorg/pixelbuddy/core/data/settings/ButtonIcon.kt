@@ -217,14 +217,14 @@ enum class ButtonIcon(
     ),
     Skip(
         listOf(
-            "X...X.X.",
-            "XX..XXX.",
-            "XXX.XXXX",
-            "XXXXXXXX",
-            "XXXXXXXX",
-            "XXX.XXXX",
-            "XX..XXX.",
-            "X...X.X.",
+            "XX....XX",
+            "XXX...XX",
+            "XXXX..XX",
+            "XXXXX.XX",
+            "XXXXX.XX",
+            "XXXX..XX",
+            "XXX...XX",
+            "XX....XX",
         ),
     ),
     Speaker(

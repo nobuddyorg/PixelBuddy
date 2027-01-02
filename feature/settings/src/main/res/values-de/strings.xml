@@ -462,7 +462,7 @@
     <string name="keywords_weather">Temperatur, Celsius, Fahrenheit, Ort, Stadt, Standort, GPS, fest, dynamisch, Open-Meteo, Vorhersage</string>
     <string name="keywords_calendar">Kalender, Termin, Besprechung, Ereignis, Geburtstag</string>
     <string name="keywords_notifications">Musik, Podcast, Player, Wiedergabe, Pause, Punkte, Badges, Cover, Größe, Abstand</string>
-    <string name="keywords_gestures">wischen, doppelt tippen, lange drücken, Bildschirm sperren, sperren, App öffnen, Gruppe öffnen, Ein/Aus-Menü, neu starten, ausschalten, Schnelleinstellungen, Screenshot, Bildschirmfoto, zuletzt verwendete Apps, Taschenlampe, Musik, Play, Pause, nächster Titel, Lautstärke, WLAN, mobile Daten, Kamera, Wecker, Timer, Assistent, Fokusmodus, Kassette, Niagara-Button, Knopf, Vibration, vibrieren, Haptik, Klick</string>
+    <string name="keywords_gestures">wischen, doppelt tippen, lange drücken, Bildschirm sperren, sperren, App öffnen, Gruppe öffnen, Ein/Aus-Menü, neu starten, ausschalten, Schnelleinstellungen, Screenshot, Bildschirmfoto, zuletzt verwendete Apps, Taschenlampe, Play, Pause, nächster Titel, Lautstärke, WLAN, mobile Daten, Kamera, Wecker, Timer, Assistent, Fokusmodus, Kassette, Niagara-Button, Knopf, Vibration, vibrieren, Haptik, Klick</string>
     <string name="keywords_search">finden, Verknüpfungen, Kontakte, Web, Google, Karte, Orte, Play Store, YouTube, Spotify, Apps, meist genutzt, häufig, oft</string>
     <string name="keywords_launch_pause">Pause, Verzögerung, atmen, warten, achtsam, Ablenkung</string>
     <string name="keywords_time_limits">Bildschirmzeit, Nutzung, täglich, Digital Wellbeing, Digitales Wohlbefinden, Minuten, Stunden, Limit, zu viel</string>

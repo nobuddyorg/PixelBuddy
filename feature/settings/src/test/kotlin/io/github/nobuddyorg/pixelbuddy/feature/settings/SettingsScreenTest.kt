@@ -1132,6 +1132,7 @@ class SettingsScreenTest {
         compose.onNodeWithText("Open Chats").assertIsDisplayed()
 
         compose.onNodeWithText("Swipe left").performClick()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Chats") and isSelectable())
         compose.onNode(hasText("Chats") and isSelectable()).assertIsSelected()
         compose.onNodeWithText("All groups").performClick()
         assertNull(settings.value.gestures.group(Gesture.SwipeLeft))
@@ -1141,7 +1142,8 @@ class SettingsScreenTest {
         settings.value =
             Settings(gestures = Gestures().with(Gesture.SwipeLeft, GestureAction.Group, group = "gone"))
         compose.onNodeWithText("Open a group · group missing").performClick()
-        // Without groups there is none to choose.
+        // Without groups there is none to choose: the apps follow the last action.
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Open an app".uppercase()))
         compose.onNodeWithText("Open a group".uppercase()).assertDoesNotExist()
     }
 
@@ -1159,8 +1161,7 @@ class SettingsScreenTest {
         chooseGesture("Tap the button", "Notifications")
         // Back on its own page, not on the other gestures'.
         compose.onNodeWithText("Show on home").assertExists()
-        compose.onNodeWithText("Swipe up on the button").performScrollTo().performClick()
-        compose.onNodeWithText("Clock").performScrollTo().performClick()
+        chooseGesture("Swipe up on the button", "Clock")
         compose.onNodeWithText("Long press on the button").performScrollTo().performClick()
         Espresso.pressBack()
 
