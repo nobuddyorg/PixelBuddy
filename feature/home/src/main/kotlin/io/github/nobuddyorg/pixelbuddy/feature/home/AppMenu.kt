@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +33,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -218,11 +223,7 @@ internal fun AppMenu(
 ) {
     // Choosing the app's group (#91), in place of the menu's entries.
     var choosingGroup by remember { mutableStateOf(false) }
-    Popup(
-        popupPositionProvider = BelowOrAboveAnchor,
-        onDismissRequest = onDismiss,
-        properties = PopupProperties(focusable = true),
-    ) {
+    MenuPopup(onDismiss) {
         val pick: (AppAction) -> Unit = { action ->
             onDismiss()
             onAction(action)
@@ -496,11 +497,7 @@ internal fun FavoriteMenu(
     onDismiss: () -> Unit,
     more: @Composable (pick: (() -> Unit) -> Unit) -> Unit,
 ) {
-    Popup(
-        popupPositionProvider = BelowOrAboveAnchor,
-        onDismissRequest = onDismiss,
-        properties = PopupProperties(focusable = true),
-    ) {
+    MenuPopup(onDismiss) {
         val pick: (() -> Unit) -> Unit = { act ->
             onDismiss()
             act()
@@ -548,6 +545,28 @@ internal fun MenuDivider() {
                 }
             },
     )
+}
+
+/**
+ * A menu at its anchor, with all the height there is: Compose measures a popup once, against what the keyboard leaves
+ * free. As a menu over the search takes the focus, the keyboard goes, so the menu is measured again then; otherwise it
+ * would stay as low and scroll with half the screen empty below it.
+ */
+@Composable
+private fun MenuPopup(
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+    Popup(
+        popupPositionProvider = BelowOrAboveAnchor,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true),
+    ) {
+        val popup = LocalView.current
+        LaunchedEffect(popup, keyboard) { popup.requestLayout() }
+        content()
+    }
 }
 
 /** Below the anchor if it fits, otherwise above it; always inside the window. */
