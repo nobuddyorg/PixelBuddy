@@ -168,8 +168,8 @@ class SettingsToHomeFlowsTest {
 
         flow.openSettings()
         flow.tap("Gestures")
-        repeat(9) { if (!flow.showsText("OPEN AN APP")) flow.tap("Swipe left") }
-        flow.waitFor("the app picker") { flow.showsText("OPEN AN APP") }
+        flow.tap("Swipe left")
+        flow.waitFor("the list of what it can do") { flow.showsText("Quick settings") }
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(flowLabel(20)))
         flow.tap(flowLabel(20))
         flow.closeSettings()
