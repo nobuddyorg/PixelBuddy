@@ -29,6 +29,8 @@ class CartridgeSettingsTest {
             railSize = RailSize.Large,
             railOnlyWhileTouched = true,
             railOnlyLettersWithApps = true,
+            railCurve = RailCurve.Strong,
+            railDistanceDp = 48,
             accent = Accent.Cyan,
             scanlines = true,
             sky = Sky.Forest,

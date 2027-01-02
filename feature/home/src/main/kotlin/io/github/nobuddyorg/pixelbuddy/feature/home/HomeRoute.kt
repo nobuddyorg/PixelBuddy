@@ -613,6 +613,8 @@ fun HomeRoute(
                     letterSp = look.railSp,
                     onlyWhileTouched = appearance.railOnlyWhileTouched,
                     onlyLettersWithApps = appearance.railOnlyLettersWithApps,
+                    curve = appearance.railCurve,
+                    distanceDp = look.railDistanceDp,
                 ),
             layout = look.layout(),
             favoriteLabels = appearance.favoriteLabels,

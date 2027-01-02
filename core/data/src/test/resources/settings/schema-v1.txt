@@ -498,3 +498,9 @@ HomeButton.side: ButtonSide
 HomeButton.sideDp: Int
 HomeButton.swipeUp: GestureTarget
 HomeButton.tap: GestureTarget
+Appearance.railCurve: RailCurve
+Appearance.railDistanceDp: Int
+RailCurve.Gentle
+RailCurve.Medium
+RailCurve.Off
+RailCurve.Strong

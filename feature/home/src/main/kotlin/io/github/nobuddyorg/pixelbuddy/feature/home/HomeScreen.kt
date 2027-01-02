@@ -114,7 +114,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.HomeButton
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.HomeLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutlineShape
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailCurve
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.LimitState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.Backdrop
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.BackdropState
@@ -175,14 +177,16 @@ data class AppMarks(
 
 /**
  * The alphabet rail's options (#179): its [letterSp], whether its letters show only while it is touched
- * ([onlyWhileTouched]), and whether it leaves out letters without apps instead of fading them
- * ([onlyLettersWithApps]).
+ * ([onlyWhileTouched]), whether it leaves out letters without apps instead of fading them ([onlyLettersWithApps]), how
+ * the letters bow out around the finger ([curve]) and how far they keep from it ([distanceDp], #386).
  */
 @Immutable
 data class RailOptions(
     val letterSp: Float = DEFAULT_LETTER_SP,
     val onlyWhileTouched: Boolean = false,
     val onlyLettersWithApps: Boolean = false,
+    val curve: RailCurve = RailCurve.Medium,
+    val distanceDp: Int = HomeLook.RAIL_DISTANCE_DP,
 )
 
 /**

@@ -4,6 +4,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.ListSection
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailCurve
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PIXEL_FONT_GRID_PX
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.snapToPixelGrid
 import kotlin.math.PI
@@ -251,21 +252,19 @@ internal object Rail {
     /** The letters keep at least this far from home's edge: their centres 30 dp in, like Niagara's. */
     val MIN_INSET: Dp = 10.dp
 
-    /** How many cells above and below the finger the rail bends. */
-    const val BEND_CELLS = 6f
-
     /**
      * How far (px, to the left) an entry [distance] cells from the finger moves while the finger is [pull] px left
-     * of the rail: the whole [pull] at the finger, less further away, nothing from [BEND_CELLS] on (a smooth
-     * curve), in whole [step]s like pixels.
+     * of the rail: the whole [pull] at the finger, less further away, nothing from [cells] on ([RailCurve.cells], a
+     * smooth curve), in whole [step]s like pixels.
      */
     fun bend(
         distance: Float,
         pull: Float,
         step: Float,
+        cells: Float = RailCurve.Medium.cells,
     ): Float {
-        if (pull <= 0f || abs(distance) >= BEND_CELLS) return 0f
-        val curve = (1f + cos(PI.toFloat() * distance / BEND_CELLS)) / 2f
+        if (pull <= 0f || abs(distance) >= cells) return 0f
+        val curve = (1f + cos(PI.toFloat() * distance / cells)) / 2f
         val px = pull * curve
         return if (step > 0f) (px / step).roundToInt() * step else px
     }

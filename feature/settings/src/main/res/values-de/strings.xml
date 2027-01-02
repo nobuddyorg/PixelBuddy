@@ -454,7 +454,7 @@
     <string name="settings_search_summary">Verknüpfungen, Kontakte, Web</string>
     <string name="keywords_appearance">Akzent, Farbe, Thema, Röhre, CRT</string>
     <string name="keywords_wallpaper">Hintergrund, Wallpaper, Hintergrundbild des Telefons, animiertes Hintergrundbild, Sperrbildschirm, Verlauf, Sonnenaufgang, Sonnenuntergang, Nacht, Dämmerung, Bild, Foto, retro, verpixeln, Welt, Kulisse, Szene, Spiel, Pirat, Insel, Schiff, Tentakel, Cartoon, Noir, Detektiv, Stadt, Regen, Neon, Spuk, Villa, Geist, gruselig, Wald, Bäume, Elfen, Mond, Glühwürmchen, Mine, Höhle, Zwerg, Schienen, Lore, Schmiede, Burg, Ruine, Lava, Vulkan, Glut, Drache, Feuer, Unterwasser, versunken, Stadt, Meer, Ruinen, Seetang, Fische, Blasen, Wüste, Dünen, Sand, Pyramide, Lager, Wurm, Sonne, Hitze, Synthwave, Retrowave, Highway, Straße, Gitter, Neon, Palme, Sonnenuntergang, Auto, Weltraum, Sterne, Planet, Ringe, Asteroiden, Nebel, Untertasse, Raumschiff, Sternschnuppe, Galaxie, Tausendundeine Nacht, Orient, Palast, Minarett, Kuppel, Laterne, fliegender Teppich, Basar, Markt, Dschinn, Flaschengeist, Öllampe, Pilz, Pilze, Fliegenpilz, Jump-and-Run, Hügel, Steine, Block, Münze, Held, Häuschen, Blumen, täglich, jeden Tag, abwechselnd, Wechsel, Zufall, Mitternacht, Stärke, verblassen, blass, Transparenz, transparent, Deckkraft, abdunkeln, Schleier, Kontrast</string>
-    <string name="keywords_clock">Zeit, Uhrzeit, 12 h, 24 h, analog, digital, schlank, Schrift, Akku, Wetter, Symbole, Größe, Alphabet, Buchstaben, zuletzt</string>
+    <string name="keywords_clock">Zeit, Uhrzeit, 12 h, 24 h, analog, digital, schlank, Schrift, Akku, Wetter, Symbole, Größe, Alphabet, Buchstaben, Kurve, Biegung, zuletzt</string>
     <string name="keywords_icons">Pixel, Neon, 8-Bit, 16-Bit, Stil, Editor, Bild, Foto, Palette, Icons, Original, eigene Symbole, Symbolpaket, Icon-Pack</string>
     <string name="keywords_apps">ausblenden, einblenden, Reihenfolge, sortieren, umbenennen, Name, Arbeit</string>
     <string name="keywords_groups">Ordner, Kategorien, ordnen, sortieren, Reihenfolge, zusammenfassen, Spiele, Chats, Popup, Fenster</string>
@@ -682,6 +682,13 @@
     <string name="last_app_outline_rounded">Abgerundet</string>
     <string name="last_app_outline_square">Eckig</string>
     <string name="rail_size">Buchstaben am Rand</string>
+    <string name="rail_curve">Krümmung des Alphabets</string>
+    <string name="rail_curve_off">Keine</string>
+    <string name="rail_curve_gentle">Sanft</string>
+    <string name="rail_curve_medium">Mittel</string>
+    <string name="rail_curve_strong">Stark</string>
+    <string name="rail_distance">Abstand des Alphabets zum Finger</string>
+    <string name="rail_distance_summary">Wenn du über die Buchstaben gleitest, biegen sie sich um deinen Finger und halten diesen Abstand.</string>
     <string name="rail_only_while_touched">Alphabet nur bei Berührung</string>
     <string name="rail_only_while_touched_summary">Auf dem Startbildschirm bleiben die Buchstaben verborgen, bis du sie berührst, unten am rechten Rand; die Liste aller Apps zeigt sie immer</string>
     <string name="rail_only_letters_with_apps">Nur Buchstaben mit Apps</string>

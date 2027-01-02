@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /**
  * The rail's selected entry in [this] view (#254): ★ on the favorites, the [section] the list of all apps shows there,
@@ -41,5 +42,7 @@ internal fun RailHost(
         onlyWhileTouched = options.onlyWhileTouched && view != HomeView.AllApps,
         edgeTouch = edgeTouch,
         backStrip = backStrip,
+        curve = options.curve,
+        distance = options.distanceDp.dp,
     )
 }

@@ -1,6 +1,7 @@
 package io.github.nobuddyorg.pixelbuddy.feature.home
 
 import androidx.compose.ui.unit.dp
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailCurve
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.testing.S24
 import org.junit.Test
@@ -272,15 +273,26 @@ class RailTest {
     @Test
     fun `the rail bends towards the finger in a smooth curve of whole steps`() {
         assertEquals(60f, Rail.bend(0f, pull = 60f, step = 2f))
-        // Less further away, the same above and below, nothing from BEND_CELLS on.
+        // Less further away, the same above and below, nothing from 6 letters on.
         val curve = (0..6).map { Rail.bend(it.toFloat(), pull = 60f, step = 2f) }
         assertEquals(curve.sortedDescending(), curve)
         assertEquals(curve, (0..6).map { Rail.bend(-it.toFloat(), pull = 60f, step = 2f) })
-        assertEquals(0f, Rail.bend(Rail.BEND_CELLS, pull = 60f, step = 2f))
+        assertEquals(0f, Rail.bend(6f, pull = 60f, step = 2f))
         assertTrue(curve.all { it % 2f == 0f })
         // No pull, no bend; without a step it isn't rounded.
         assertEquals(0f, Rail.bend(0f, pull = 0f, step = 2f))
         assertEquals(45f, Rail.bend(2f, pull = 60f, step = 0f), 0.01f)
+    }
+
+    @Test
+    fun `a stronger curve takes fewer letters along, and none bends without one (#386)`() {
+        fun bends(curve: RailCurve) = (0..12).map { Rail.bend(it.toFloat(), pull = 60f, step = 2f, curve.cells) }
+
+        assertEquals((0..12).map { Rail.bend(it.toFloat(), pull = 60f, step = 2f) }, bends(RailCurve.Medium))
+        // As far at the finger, whatever the curve.
+        assertEquals(listOf(60f, 60f, 60f), (RailCurve.entries - RailCurve.Off).map { bends(it)[0] })
+        assertEquals(listOf(9, 6, 4), (RailCurve.entries - RailCurve.Off).map { c -> bends(c).count { it > 0f } })
+        assertTrue(bends(RailCurve.Off).all { it == 0f })
     }
 
     @Test
