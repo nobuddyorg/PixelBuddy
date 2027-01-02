@@ -60,6 +60,8 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.LimitState
 import io.github.nobuddyorg.pixelbuddy.core.pixelengine.IconPreset
+import io.github.nobuddyorg.pixelbuddy.core.rail.GroupsOnRail
+import io.github.nobuddyorg.pixelbuddy.core.rail.Rail
 import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppSource
 import io.github.nobuddyorg.pixelbuddy.core.testing.assertAccessible
 import io.github.nobuddyorg.pixelbuddy.core.testing.launcherApp

@@ -92,6 +92,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.world.PetFinds
 import io.github.nobuddyorg.pixelbuddy.core.data.world.SkyWeek
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelSymbol
+import io.github.nobuddyorg.pixelbuddy.core.rail.railOptions
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherCondition
 import io.github.nobuddyorg.pixelbuddy.core.weather.WeatherRepository
 import io.github.nobuddyorg.pixelbuddy.core.weather.isFahrenheit
@@ -609,13 +610,7 @@ fun HomeRoute(
                 }
             },
             rail =
-                RailOptions(
-                    letterSp = look.railSp,
-                    onlyWhileTouched = appearance.railOnlyWhileTouched,
-                    onlyLettersWithApps = appearance.railOnlyLettersWithApps,
-                    curve = appearance.railCurve,
-                    distanceDp = look.railDistanceDp,
-                ),
+                appearance.railOptions,
             layout = look.layout(),
             favoriteLabels = appearance.favoriteLabels,
             marks =

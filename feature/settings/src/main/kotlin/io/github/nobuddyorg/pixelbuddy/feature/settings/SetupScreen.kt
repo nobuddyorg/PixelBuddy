@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicText
@@ -36,6 +35,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.home.HomeAppAccess
 import io.github.nobuddyorg.pixelbuddy.core.data.home.nextRequests
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
@@ -137,6 +137,7 @@ fun SetupRoute(
         favorites = current.favorites,
         locationDenied = locationDenied,
         gestures = current.gestures,
+        appearance = current.appearance,
         onAction = { action ->
             when (action) {
                 SetupAction.Skip -> {
@@ -221,6 +222,7 @@ fun SetupScreen(
     onAction: (SetupAction) -> Unit,
     modifier: Modifier = Modifier,
     gestures: Gestures = Gestures(),
+    appearance: Appearance = Appearance(),
 ) {
     BackHandler(enabled = step != steps.first()) { onAction(SetupAction.Back) }
     SettingsFrame(modifier) {
@@ -233,7 +235,7 @@ fun SetupScreen(
         }
         when (step) {
             SetupStep.HomeApp -> HomeAppStep(isDefaultHome, homeNotYet, onAction)
-            SetupStep.Favorites -> FavoritesStep(apps, favorites, onAction, Modifier.weight(1f))
+            SetupStep.Favorites -> FavoritesStep(apps, favorites, appearance, onAction, Modifier.weight(1f))
             SetupStep.Look -> LookStep(onAction)
             SetupStep.Weather -> WeatherStep(locationDenied, onAction)
             SetupStep.HowItWorks -> HowItWorksStep(gestures, onAction)
@@ -268,6 +270,7 @@ private fun HomeAppStep(
 private fun FavoritesStep(
     apps: List<LauncherApp>,
     favorites: List<AppKey>,
+    appearance: Appearance,
     onAction: (SetupAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -275,7 +278,7 @@ private fun FavoritesStep(
         Title(stringResource(R.string.setup_favorites_title))
         Spacer(Modifier.height(8.dp))
         BasicText(stringResource(R.string.setup_favorites_text), style = MutedStyle)
-        LazyColumn(Modifier.weight(1f).padding(vertical = 8.dp)) {
+        IndexedAppList(apps, appearance, Modifier.weight(1f).padding(vertical = 8.dp)) {
             items(apps, key = { it.key.id }) { app ->
                 val position = favorites.indexOf(app.key)
                 FavoriteChoice(app, position, onToggle = { onAction(SetupAction.ToggleFavorite(app.key)) })

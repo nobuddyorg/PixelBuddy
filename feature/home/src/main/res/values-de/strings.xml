@@ -179,9 +179,6 @@
     <string name="home_app_hidden_unsearched">%1$s ausgeblendet. In den Einstellungen wieder einblenden.</string>
     <string name="home_app_hidden">%1$s ausgeblendet. Die Suche findet es weiterhin; dort oder in den Einstellungen wieder einblenden.</string>
     <string name="home_action_failed">Für %1$s nicht möglich</string>
-    <string name="home_rail">Alphabet</string>
-    <string name="home_rail_favorites">Favoriten</string>
-    <string name="home_rail_letter">Apps mit %1$s</string>
     <string name="home_weather_celsius">%1$s, %2$d °C</string>
     <string name="home_weather_fahrenheit">%1$s, %2$d °F</string>
     <string name="home_weather_refresh">Wetter aktualisieren</string>

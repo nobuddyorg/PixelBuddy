@@ -23,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -428,6 +427,7 @@ internal fun GroupAppsPage(
     group: AppGroup,
     groups: GroupSettings,
     apps: List<LauncherApp>,
+    index: AppIndex,
     update: GroupsUpdate,
 ) {
     Column {
@@ -435,25 +435,15 @@ internal fun GroupAppsPage(
         BasicText(group.shownName, style = BodyStyle)
         BasicText(stringResource(R.string.group_apps_text), style = MutedStyle)
         Spacer(Modifier.height(8.dp))
-        // Fixed once per visit, also across a rotation: chosen apps only move up the next time.
-        val chosenFirst = rememberSaveable { ArrayList(group.apps.map { it.id }) }
-        val locale = LocalConfiguration.current.locales[0]
-        val sorted =
-            remember(apps, locale, chosenFirst) {
-                val first = chosenFirst.toSet()
-                AppSorter(locale).sort(apps).map { it.app }.sortedBy { it.key.id !in first }
-            }
         val groupOf = remember(groups) { groups.groupOf }
-        sorted.forEach { app ->
-            key(app.key) {
-                val other = groupOf[app.key]?.takeIf { it.id != group.id }
-                ToggleRow(
-                    title = app.displayLabel(),
-                    checked = groupOf[app.key]?.id == group.id,
-                    onChange = { on -> update { it.withApp(app.key, if (on) group.id else null) } },
-                    subtitle = other?.let { stringResource(R.string.group_app_in_other, it.shownName) }.orEmpty(),
-                )
-            }
+        ChosenFirstApps(apps, group.apps, index) { app ->
+            val other = groupOf[app.key]?.takeIf { it.id != group.id }
+            ToggleRow(
+                title = app.displayLabel(),
+                checked = groupOf[app.key]?.id == group.id,
+                onChange = { on -> update { it.withApp(app.key, if (on) group.id else null) } },
+                subtitle = other?.let { stringResource(R.string.group_app_in_other, it.shownName) }.orEmpty(),
+            )
         }
     }
 }

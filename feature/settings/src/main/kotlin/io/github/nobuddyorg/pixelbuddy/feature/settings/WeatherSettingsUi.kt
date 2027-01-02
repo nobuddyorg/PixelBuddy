@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TemperatureUnit
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherPlace
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.WeatherSettings
@@ -420,10 +421,11 @@ private const val SEARCH_DELAY_MILLIS = 400L
 @Composable
 internal fun WeatherTapAppContent(
     apps: List<LauncherApp>,
+    appearance: Appearance,
     onPick: (LauncherApp?) -> Unit,
     onBack: () -> Unit,
 ) {
-    AppPickerContent(stringResource(R.string.weather_tap), apps, onPick, onBack) {
+    AppPickerContent(stringResource(R.string.weather_tap), apps, appearance, onPick, onBack) {
         item {
             ListRow(
                 title = stringResource(R.string.weather_tap_refresh),

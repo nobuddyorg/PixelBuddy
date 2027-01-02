@@ -23,7 +23,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -40,6 +39,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppKey
+import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppListEntry
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.GroupSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
@@ -499,6 +499,7 @@ internal val iconsEntry: SettingsEntry =
 @Composable
 internal fun IconsPage(
     apps: List<LauncherApp>,
+    index: AppIndex,
     settings: Settings,
     onAction: (SettingsAction) -> Unit,
 ) {
@@ -513,8 +514,15 @@ internal fun IconsPage(
         SectionHeader(stringResource(R.string.icons_single_apps))
         BasicText(stringResource(R.string.icons_single_apps_text), style = MutedStyle)
         Spacer(Modifier.height(8.dp))
-        val (own, others) = apps.partition { settings.iconOverrideFor(it.key) != null }
-        (own + others).forEach { app ->
+        val locale = LocalConfiguration.current.locales[0]
+        val (own, others) =
+            remember(apps, locale, settings) {
+                val sorter = AppSorter(locale)
+                apps
+                    .map { AppListEntry(it, sorter.sectionOf(it.label)) }
+                    .partition { settings.iconOverrideFor(it.app.key) != null }
+            }
+        IndexedApps(own, others, index) { app ->
             val override = settings.iconOverrideFor(app.key)
             ListRow(
                 title = app.displayLabel(),
@@ -901,6 +909,7 @@ internal val launchPauseEntry: SettingsEntry =
 internal fun LaunchPausePage(
     pause: LaunchPauseSettings,
     apps: List<LauncherApp>,
+    index: AppIndex,
     update: Update,
 ) {
     Column {
@@ -916,23 +925,12 @@ internal fun LaunchPausePage(
             onSelect = { length -> update { it.copy(launchPause = it.launchPause.copy(length = length)) } },
         )
         SectionHeader(stringResource(R.string.launch_pause_apps))
-        // Fixed once per visit, also across a rotation: chosen apps only move up the next time.
-        val chosenFirst = rememberSaveable { ArrayList(pause.apps.map { it.id }) }
-        val locale = LocalConfiguration.current.locales[0]
-        val sorted =
-            remember(apps, locale, chosenFirst) {
-                val first = chosenFirst.toSet()
-                // As in the app list: hidden ones sort among the others.
-                AppSorter(locale).sort(apps).map { it.app }.sortedBy { it.key.id !in first }
-            }
-        sorted.forEach { app ->
-            key(app.key) {
-                ToggleRow(
-                    title = app.displayLabel(),
-                    checked = app.key in pause.apps,
-                    onChange = { on -> update { it.withLaunchPause(app.key, on) } },
-                )
-            }
+        ChosenFirstApps(apps, pause.apps, index) { app ->
+            ToggleRow(
+                title = app.displayLabel(),
+                checked = app.key in pause.apps,
+                onChange = { on -> update { it.withLaunchPause(app.key, on) } },
+            )
         }
     }
 }
@@ -1217,6 +1215,7 @@ internal fun GestureChoiceContent(
     canLock: Boolean,
     groups: GroupSettings,
     apps: List<LauncherApp>,
+    appearance: Appearance,
     onPick: (GestureAction, AppKey?, String?) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -1228,6 +1227,7 @@ internal fun GestureChoiceContent(
     AppPickerContent(
         title = stringResource(gesture.title),
         apps = apps,
+        appearance = appearance,
         onPick = { app -> onPick(GestureAction.App, app.key, null) },
         onBack = onBack,
         chosen = { app -> app.key == gestures.app(gesture) },

@@ -134,6 +134,10 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.endAt
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberBackdropState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberMovingSkyState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberReducedMotion
+import io.github.nobuddyorg.pixelbuddy.core.rail.GroupsOnRail
+import io.github.nobuddyorg.pixelbuddy.core.rail.Rail
+import io.github.nobuddyorg.pixelbuddy.core.rail.RailOptions
+import io.github.nobuddyorg.pixelbuddy.core.rail.SectionPlate
 import io.github.nobuddyorg.pixelbuddy.core.search.AppSearch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -173,20 +177,6 @@ data class AppMarks(
     val limits: Map<AppKey, LimitState> = emptyMap(),
     val paused: Set<AppKey> = emptySet(),
     val favoritesPaused: Boolean = false,
-)
-
-/**
- * The alphabet rail's options (#179): its [letterSp], whether its letters show only while it is touched
- * ([onlyWhileTouched]), whether it leaves out letters without apps instead of fading them ([onlyLettersWithApps]), how
- * the letters bow out around the finger ([curve]) and how far they keep from it ([distanceDp], #386).
- */
-@Immutable
-data class RailOptions(
-    val letterSp: Float = DEFAULT_LETTER_SP,
-    val onlyWhileTouched: Boolean = false,
-    val onlyLettersWithApps: Boolean = false,
-    val curve: RailCurve = RailCurve.Medium,
-    val distanceDp: Int = HomeLook.RAIL_DISTANCE_DP,
 )
 
 /**
@@ -1548,9 +1538,6 @@ internal fun SectionLabel(section: String) {
         )
     }
 }
-
-/** The dark plate behind section labels and the rail's selected letter, readable on any sky (#153). */
-internal val SectionPlate = PixelBuddyColors.Shadow.copy(alpha = 0.85f)
 
 private val SwipeDistance = 64.dp
 

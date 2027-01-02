@@ -15,7 +15,7 @@ is the source of truth for progress; each sub-issue is one small, independently 
 | Toolchain | AGP 9.5 with built-in Kotlin, Gradle 9.9, Kotlin 2.4, Compose BOM 2026.11, Java/Kotlin target 17 (exact versions in `gradle/libs.versions.toml`) |
 | Languages | English (default) and German |
 | Font | Departure Mono (OFL), mixed case; big clock drawn from custom pixel digit glyphs |
-| Alphabet rail | Niagara-style (★, A–Z, #) with stepped wave/magnification; a compact block low by the edge, in thumb reach, letters as big as Niagara's; optionally only the letters with apps |
+| Alphabet rail | Niagara-style (★, A–Z, #) with stepped wave/magnification; a compact block low by the edge, in thumb reach, letters as big as Niagara's; optionally only the letters with apps; also beside the settings' long lists of apps |
 | Default icon preset | 16-bit, pixel-rounded mask, 1 px outline (outline icons from #29 are presets too; the default is revisited after testing them on the S24) |
 | Lock screen | Wallpaper only (no clock/lock-screen replacement) |
 | Weather | Open-Meteo, no key, no account; city search or approximate location; no background work |
@@ -36,7 +36,7 @@ accent color (orange default). Icons: pixel presets (#6) and automatic neon outl
 ```
 :app                  HOME, app-list entry and settings activities, manual wiring (AppContainer), the two opt-in
                       services (LockService, NotificationService), the backup agent
-:feature:home         clock header, favorites/app list, alphabet rail, search, long-press menu, the pixel world on home
+:feature:home         clock header, favorites/app list, search, long-press menu, the pixel world on home
 :feature:settings     settings screens (each page's row and search ids next to the page, listed in order in
                       SettingsMenu), icon style editor, first-start setup
 :core:data            LauncherApps discovery/launch, package events, the DataStore files, icon loading + cache,
@@ -46,6 +46,7 @@ accent color (orange default). Icons: pixel presets (#6) and automatic neon outl
 :core:weather         Open-Meteo client, location, refresh policy (only module that uses the network)
 :core:design-system   theme, colors, font, pixel clock glyphs, dithered gradient, moving sky and pixel pet sprites,
                       shared modifiers and intents
+:core:rail            the alphabet rail beside home's lists and the settings' long lists of apps
 :core:pixel-engine    pure Kotlin/JVM: downscale, alpha threshold, outline, palettes, quantization, dithering, outline-icon geometry
 :core:search          pure Kotlin/JVM: app search matching and ranking (accents, prefix, word starts, initials)
 :baseline-profile     startup macrobenchmark and baseline profile generator for :app (runs on a device or emulator)

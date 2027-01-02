@@ -38,6 +38,7 @@ include(
     ":core:data",
     ":core:weather",
     ":core:design-system",
+    ":core:rail",
     ":core:pixel-engine",
     ":core:search",
     ":core:testing",

@@ -603,7 +603,11 @@ fun SettingsScreen(
             last[0] = page
         }
         pages.SaveableStateProvider(page.name) {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            IndexedPage(
+                state.appsOn(page) >= MIN_INDEXED_APPS,
+                state.settings.appearance,
+                rememberScrollState(),
+            ) { index ->
                 if (page != SettingsPage.Main) {
                     TextButton(
                         stringResource(R.string.action_back),
@@ -613,15 +617,28 @@ fun SettingsScreen(
                     )
                 }
                 Title(stringResource(page.title))
-                PageContent(page, state, onAction, zone)
+                PageContent(page, state, index, onAction, zone)
             }
         }
     }
 }
 
+/** How many apps the list on [page] has (#385); 0 for a page without one, or that doesn't show it now. */
+private fun SettingsState.appsOn(page: SettingsPage): Int =
+    when (page) {
+        SettingsPage.Icons -> apps.size
+        SettingsPage.GroupApps, SettingsPage.LaunchPause -> apps.size + hiddenApps.size
+        SettingsPage.FocusApps -> if (focusUntil == null) apps.size + hiddenApps.size else 0
+        SettingsPage.TimeLimits -> if (settings.timeLimits.enabled) apps.count { it.isMainProfile } else 0
+        else -> 0
+    }
+
 /** Whether [ancestor] is on this page's way back to the main page. */
 private fun SettingsPage.isBelow(ancestor: SettingsPage): Boolean =
     generateSequence(this) { page -> page.parent.takeIf { it != page } }.drop(1).any { it == ancestor }
+
+/** Between the settings and the screen's sides. */
+internal val FramePadding = 24.dp
 
 /** The frame of every settings page: background and system bar insets. */
 @Composable
@@ -635,7 +652,7 @@ internal fun SettingsFrame(
                 .fillMaxSize()
                 .background(PixelBuddyColors.Navy)
                 .safeDrawingPadding()
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+                .padding(horizontal = FramePadding, vertical = 16.dp),
     ) { content() }
 }
 
@@ -643,6 +660,7 @@ internal fun SettingsFrame(
 private fun PageContent(
     page: SettingsPage,
     state: SettingsState,
+    index: AppIndex,
     onAction: (SettingsAction) -> Unit,
     zone: ZoneId,
 ) {
@@ -674,7 +692,7 @@ private fun PageContent(
         }
 
         SettingsPage.Icons -> {
-            IconsPage(state.apps, state.settings, onAction)
+            IconsPage(state.apps, index, state.settings, onAction)
         }
 
         SettingsPage.Advanced -> {
@@ -727,6 +745,7 @@ private fun PageContent(
                     group = group,
                     groups = state.settings.groups,
                     apps = (state.apps + state.hiddenApps).distinctBy { it.key },
+                    index = index,
                     update = update.groups(),
                 )
             }
@@ -792,7 +811,12 @@ private fun PageContent(
         }
 
         SettingsPage.LaunchPause -> {
-            LaunchPausePage(state.settings.launchPause, (state.apps + state.hiddenApps).distinctBy { it.key }, update)
+            LaunchPausePage(
+                state.settings.launchPause,
+                (state.apps + state.hiddenApps).distinctBy { it.key },
+                index,
+                update,
+            )
         }
 
         SettingsPage.Focus -> {
@@ -811,6 +835,7 @@ private fun PageContent(
                 state.settings.focus,
                 state.focusUntil,
                 state.gatedApps(ownPackage),
+                index,
                 update.focus(),
             )
         }
@@ -829,6 +854,7 @@ private fun PageContent(
             TimeLimitsPage(
                 limits = state.settings.timeLimits,
                 apps = state.gatedApps(ownPackage),
+                index = index,
                 access = state.usageAccess,
                 usageToday = state.usageToday,
                 restrictedSettings = state.restrictedSettings,

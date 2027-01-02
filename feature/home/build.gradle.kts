@@ -15,6 +15,7 @@ android {
 dependencies {
     testImplementation(projects.core.testing)
     implementation(projects.core.designSystem)
+    implementation(projects.core.rail)
     implementation(projects.core.data)
     implementation(projects.core.search)
     implementation(projects.core.weather)
