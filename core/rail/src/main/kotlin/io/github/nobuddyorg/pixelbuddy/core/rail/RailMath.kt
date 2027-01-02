@@ -1,4 +1,4 @@
-package io.github.nobuddyorg.pixelbuddy.feature.home
+package io.github.nobuddyorg.pixelbuddy.core.rail
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -14,7 +14,7 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** One rail entry: [Rail.FAVORITES], [Rail.GROUPS], `A`–`Z` or [AppSorter.OTHER_SECTION]. */
-internal data class RailEntry(
+data class RailEntry(
     val key: String,
     val active: Boolean,
 )
@@ -36,7 +36,7 @@ internal data class RailBlock(
  * Where the rail has an entry for the groups (#91): above the letters or below them, where the list of all apps has
  * them. None while there are none to show, or they sit A–Z among the apps: their letters lead there.
  */
-internal enum class GroupsOnRail {
+enum class GroupsOnRail {
     None,
     Top,
     Bottom,
@@ -62,7 +62,7 @@ internal enum class EdgeMove {
     Sideways,
 }
 
-internal object Rail {
+object Rail {
     /** The rail's first entry: back to the favorites. */
     const val FAVORITES: String = "★"
 
@@ -85,14 +85,17 @@ internal object Rail {
     /**
      * The entries for apps in [sections]: letters without apps are inactive, or left out [onlyWithApps], like
      * Niagara's; # too while every app starts with a letter. ★ always stays, and so does the groups' entry while
-     * [groups] give them one (#91): it is only there while they show.
+     * [groups] give them one (#91): it is only there while they show. Without [favorites], beside the settings' lists
+     * (#385), it is the letters alone.
      */
     fun entries(
         sections: Set<String>,
         onlyWithApps: Boolean = false,
         groups: GroupsOnRail = GroupsOnRail.None,
+        favorites: Boolean = true,
     ): List<RailEntry> =
         keys(groups)
+            .filter { favorites || it != FAVORITES }
             .map { RailEntry(it, it == FAVORITES || it == GROUPS || it in sections) }
             .filter { it.active || !onlyWithApps }
 
@@ -117,7 +120,7 @@ internal object Rail {
      * The entry under [y] in a block [height] px tall of [count] equal cells, clamped to it: a drag that leaves the
      * block above or below stays on its first or last entry.
      */
-    fun indexAt(
+    internal fun indexAt(
         y: Float,
         height: Float,
         count: Int,
@@ -127,7 +130,7 @@ internal object Rail {
     }
 
     /** The active entry nearest to [index]; on a tie the one above. Null if none is active. */
-    fun nearestActive(
+    internal fun nearestActive(
         index: Int,
         entries: List<RailEntry>,
     ): Int? {
@@ -147,7 +150,7 @@ internal object Rail {
      * the largest size: measured from the finger, the letter under it and its neighbour on the finger's side were
      * both less than a cell away, and both at ×2 (#113).
      */
-    fun waveScale(
+    internal fun waveScale(
         cells: Int,
         reducedMotion: Boolean = false,
     ): Float =
@@ -173,7 +176,7 @@ internal object Rail {
      * smaller: from there, as on a phone held sideways, the entries move closer still and the letters overlap a
      * little, like on the old rail spread over the height. Crowded, but readable.
      */
-    fun block(
+    internal fun block(
         height: Int,
         count: Int,
         letterPx: Int,
@@ -208,21 +211,21 @@ internal object Rail {
     ): Int = size / grid * (CAP_PIXELS + 1)
 
     /** The letters' size on screen in px for [sp]: on the pixel font's grid, like all pixel text ([snapToPixelGrid]). */
-    fun letterPx(
+    internal fun letterPx(
         sp: Float,
         density: Float,
         fontScale: Float,
     ): Int = (snapToPixelGrid(sp, density, fontScale) * density * fontScale).roundToInt()
 
     /** Between the rail's top and its block at least: a little room under the header. */
-    val TOP_GAP: Dp = 8.dp
+    internal val TOP_GAP: Dp = 8.dp
 
     /**
      * Between the block's last entry and home's bottom: above ▲ Search (48 dp) and still where the thumb reaches.
      * Niagara's letters end about 9 % of the screen above its bottom edge; this and the navigation bar come close.
      * A block that needs the room takes it, down to [TOP_GAP] ([block]).
      */
-    val BOTTOM_GAP: Dp = 64.dp
+    internal val BOTTOM_GAP: Dp = 64.dp
 
     /** How tall the pixel font's capitals are, in its pixels (Departure Mono: 400 of 550 units, 11 pixels). */
     private const val CAP_PIXELS = 8
@@ -232,7 +235,7 @@ internal object Rail {
      * letters. At the block's tight pitch the grown letters reach into each other's height, so each sits that much
      * further left than the smaller one next to it, clear of it and its shadow.
      */
-    fun waveShift(letterPx: Int): Float = letterPx * WAVE_SHIFT
+    internal fun waveShift(letterPx: Int): Float = letterPx * WAVE_SHIFT
 
     private const val WAVE_SHIFT = 1.5f
 
@@ -257,7 +260,7 @@ internal object Rail {
      * of the rail: the whole [pull] at the finger, less further away, nothing from [cells] on ([RailCurve.cells], a
      * smooth curve), in whole [step]s like pixels.
      */
-    fun bend(
+    internal fun bend(
         distance: Float,
         pull: Float,
         step: Float,
@@ -274,7 +277,7 @@ internal object Rail {
      * than [slop], and at least as far as sideways; sideways once it went further sideways than [slop] and than up or
      * down; null while it hasn't decided.
      */
-    fun edgeMove(
+    internal fun edgeMove(
         dx: Float,
         dy: Float,
         slop: Float,

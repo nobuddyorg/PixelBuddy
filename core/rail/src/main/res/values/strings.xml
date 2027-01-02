@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rail">Alphabet</string>
+    <string name="rail_favorites">Favorites</string>
+    <string name="rail_groups">Groups</string>
+    <string name="rail_letter">Apps with %1$s</string>
+</resources>

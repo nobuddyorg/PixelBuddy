@@ -5,6 +5,10 @@ import androidx.compose.runtime.State
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.nobuddyorg.pixelbuddy.core.rail.AlphabetRail
+import io.github.nobuddyorg.pixelbuddy.core.rail.Rail
+import io.github.nobuddyorg.pixelbuddy.core.rail.RailEntry
+import io.github.nobuddyorg.pixelbuddy.core.rail.RailOptions
 
 /**
  * The rail's selected entry in [this] view (#254): ★ on the favorites, the [section] the list of all apps shows there,

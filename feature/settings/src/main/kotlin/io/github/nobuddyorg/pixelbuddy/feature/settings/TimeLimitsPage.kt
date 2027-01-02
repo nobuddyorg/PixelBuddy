@@ -8,18 +8,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.AppLimit
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LimitAction
@@ -72,6 +69,7 @@ internal val timeLimitsEntry: SettingsEntry =
 internal fun TimeLimitsPage(
     limits: TimeLimitSettings,
     apps: List<LauncherApp>,
+    index: AppIndex,
     access: Boolean?,
     usageToday: Map<String, Duration>?,
     restrictedSettings: Boolean,
@@ -125,7 +123,7 @@ internal fun TimeLimitsPage(
         SectionHeader(stringResource(R.string.time_limits_apps))
         BasicText(stringResource(R.string.time_limits_apps_text), style = MutedStyle)
         Spacer(Modifier.height(8.dp))
-        LimitedApps(limits, apps, usageToday, update)
+        LimitedApps(limits, apps, index, usageToday, update)
         if (apps.any { !it.isMainProfile }) {
             Spacer(Modifier.height(8.dp))
             BasicText(stringResource(R.string.time_limits_work_apps), style = MutedStyle)
@@ -138,46 +136,35 @@ internal fun TimeLimitsPage(
 private fun LimitedApps(
     limits: TimeLimitSettings,
     apps: List<LauncherApp>,
+    index: AppIndex,
     usageToday: Map<String, Duration>?,
     update: ((Settings) -> Settings) -> Unit,
 ) {
-    // Fixed once per visit, also across a rotation: apps given a limit only move up the next time.
-    val limitedFirst = rememberSaveable { ArrayList(limits.apps.map { it.id }) }
-    val locale = LocalConfiguration.current.locales[0]
-    val sorted =
-        remember(apps, locale, limitedFirst) {
-            val first = limitedFirst.toSet()
-            AppSorter(locale)
-                .sort(apps.filter { it.isMainProfile })
-                .map { it.app }
-                .sortedBy { it.key.id !in first }
-        }
     // The app (key id) whose slider shows.
     var open by rememberSaveable { mutableStateOf<String?>(null) }
-    sorted.forEach { app ->
-        key(app.key) {
-            val limit = limits.limits.firstOrNull { it.app == app.key }
-            // Read, an app missing from it wasn't used today.
-            val today = usageToday?.let { it[app.key.packageName] ?: Duration.ZERO }
-            ListRow(
-                title = app.label,
-                subtitle = appLimitSummary(limit, today),
-                onClick = { open = if (open == app.key.id) null else app.key.id },
+    // An app given a limit only moves up the next time.
+    ChosenFirstApps(apps.filter { it.isMainProfile }, limits.apps, index) { app ->
+        val limit = limits.limits.firstOrNull { it.app == app.key }
+        // Read, an app missing from it wasn't used today.
+        val today = usageToday?.let { it[app.key.packageName] ?: Duration.ZERO }
+        ListRow(
+            title = app.label,
+            subtitle = appLimitSummary(limit, today),
+            onClick = { open = if (open == app.key.id) null else app.key.id },
+        )
+        if (open == app.key.id) {
+            val step = limit?.let { stepOf(it.minutes.coerceAtLeast(1)) } ?: 0
+            PixelSlider(
+                label = stringResource(R.string.time_limits_daily, app.label),
+                value = step,
+                range = 0..LIMIT_STEPS.lastIndex,
+                // As stored, also a length from a file that isn't one of the steps.
+                valueText =
+                    limit?.let { shortDuration(it.limit) } ?: stringResource(R.string.time_limits_none),
+                onChange = { chosen ->
+                    update { it.withTimeLimit(app.key, LIMIT_STEPS[chosen].takeIf { minutes -> minutes > 0 }) }
+                },
             )
-            if (open == app.key.id) {
-                val step = limit?.let { stepOf(it.minutes.coerceAtLeast(1)) } ?: 0
-                PixelSlider(
-                    label = stringResource(R.string.time_limits_daily, app.label),
-                    value = step,
-                    range = 0..LIMIT_STEPS.lastIndex,
-                    // As stored, also a length from a file that isn't one of the steps.
-                    valueText =
-                        limit?.let { shortDuration(it.limit) } ?: stringResource(R.string.time_limits_none),
-                    onChange = { index ->
-                        update { it.withTimeLimit(app.key, LIMIT_STEPS[index].takeIf { minutes -> minutes > 0 }) }
-                    },
-                )
-            }
         }
     }
 }

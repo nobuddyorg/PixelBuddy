@@ -1,4 +1,4 @@
-package io.github.nobuddyorg.pixelbuddy.feature.home
+package io.github.nobuddyorg.pixelbuddy.core.rail
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
@@ -63,11 +64,11 @@ import io.github.nobuddyorg.pixelbuddy.core.designsystem.rememberReducedMotion
 import kotlin.math.roundToInt
 
 /**
- * The alphabet rail: ★ (favorites), A–Z and #, and ■ for the groups while the list has them above or below the
- * letters (#91). Touching or dragging selects the entry under the finger (skipping letters without apps) through
- * [onSelect]; while dragging, the selected entry and its neighbours grow in a stepped wave, a pixel speech bubble shows
- * the letter and every change ticks. Lifting keeps the selection. Its touch area can reach past the letters to the
- * screen edge ([edgeTouch]).
+ * The alphabet rail on home and beside the settings' long lists of apps (#385): ★ (favorites), A–Z and #, and ■ for
+ * the groups while the list has them above or below the letters (#91). Touching or dragging selects the entry under
+ * the finger (skipping letters without apps) through [onSelect]; while dragging, the selected entry and its neighbours
+ * grow in a stepped wave, a pixel speech bubble shows the letter and every change ticks. Lifting keeps the selection.
+ * Its touch area can reach past the letters to the screen edge ([edgeTouch]).
  *
  * Like Niagara's, the entries don't spread over the rail's height: they sit close together in a block low on it, in
  * the thumb's reach ([Rail.block]). A touch above or below the block is home's; a drag that started on it goes on
@@ -77,7 +78,7 @@ import kotlin.math.roundToInt
  * only a letter change recomposes.
  */
 @Composable
-internal fun AlphabetRail(
+fun AlphabetRail(
     entries: List<RailEntry>,
     selected: String,
     onSelect: (String) -> Unit,
@@ -161,17 +162,17 @@ private fun LetterBlock(
     // Where the selected entry is: the top of the wave (#113). Read while drawing only.
     val dragIndex = remember { mutableIntStateOf(-1) }
 
-    val railLabel = stringResource(R.string.home_rail)
+    val railLabel = stringResource(R.string.rail)
     // TalkBack says what ★ and ■ stand for, not the symbols (#91).
-    val favoritesLabel = stringResource(R.string.home_rail_favorites)
-    val groupsLabel = stringResource(R.string.home_groups)
+    val favoritesLabel = stringResource(R.string.rail_favorites)
+    val groupsLabel = stringResource(R.string.rail_groups)
     val actions =
         entries.filter { it.active }.map { entry ->
             val label =
                 when (entry.key) {
                     Rail.FAVORITES -> favoritesLabel
                     Rail.GROUPS -> groupsLabel
-                    else -> stringResource(R.string.home_rail_letter, entry.key)
+                    else -> stringResource(R.string.rail_letter, entry.key)
                 }
             CustomAccessibilityAction(label) {
                 onSelect(entry.key)
@@ -421,13 +422,13 @@ private fun SpeechBubble(
 }
 
 /** The letters' size without a setting: Medium, like in the settings. */
-internal val DEFAULT_LETTER_SP: Float = RailSize.Medium.sp
+val DEFAULT_LETTER_SP: Float = RailSize.Medium.sp
 
 /**
  * As small as the letters get where the block doesn't fit, as on a phone held sideways: Small, the size the old rail
  * had, crowded there but readable. Smaller only if asked for.
  */
-internal val MIN_LETTER_SP: Float = RailSize.Small.sp
+val MIN_LETTER_SP: Float = RailSize.Small.sp
 
 private val BubbleSize = 64.dp
 private const val BUBBLE_LETTER_SP = 36f
@@ -436,6 +437,9 @@ private val BubbleGap = 12.dp
 /** The bend at the finger at most, as it moves left of the rail; on the rail it is the chosen distance (#386). */
 private val MaxBend = HomeLook.RAIL_DISTANCE.last.dp
 private val BendStep = 2.dp
+
+/** The dark plate behind section labels and the rail's selected letter, readable on any sky (#153). */
+val SectionPlate: Color = PixelBuddyColors.Shadow.copy(alpha = 0.85f)
 
 /** A square plate as tall as the letter's cell, a little wider, in its middle; for the selected letter (#153). */
 private fun DrawScope.drawPlate() {

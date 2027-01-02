@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -58,6 +57,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Appearance
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelShapes
@@ -180,13 +180,14 @@ internal fun changeLabel(): String = stringResource(R.string.settings_row_change
 
 /**
  * Choosing one of [apps] on a page of its own, below the rows [first] adds (e.g. one for no app): the app a tap on the
- * weather or a gesture (#96) opens. With [chosen], the one it is now is marked, like the options above it. A list that loads lazily, so the settings route draws it outside the scrolling
- * page.
+ * weather or a gesture (#96) opens. With [chosen], the one it is now is marked, like the options above it. A list that
+ * loads lazily, so the settings route draws it outside the scrolling page.
  */
 @Composable
 internal fun AppPickerContent(
     title: String,
     apps: List<LauncherApp>,
+    appearance: Appearance,
     onPick: (LauncherApp) -> Unit,
     onBack: () -> Unit,
     chosen: ((LauncherApp) -> Boolean)? = null,
@@ -196,8 +197,7 @@ internal fun AppPickerContent(
     Column {
         Title(title)
         TextButton(stringResource(R.string.action_back), onBack, color = TextColor, pointer = "◄")
-        LazyColumn(Modifier.fillMaxWidth()) {
-            first()
+        IndexedAppList(apps, appearance, first = first) {
             items(apps, key = { it.key.id }) { app ->
                 if (chosen != null) {
                     OptionRow(title = app.displayLabel(), selected = chosen(app), onClick = { onPick(app) })

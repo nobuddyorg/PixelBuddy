@@ -46,6 +46,9 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
+import io.github.nobuddyorg.pixelbuddy.core.rail.GroupsOnRail
+import io.github.nobuddyorg.pixelbuddy.core.rail.Rail
+import io.github.nobuddyorg.pixelbuddy.core.rail.RailEntry
 import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppSource
 import io.github.nobuddyorg.pixelbuddy.core.testing.FakeAppUsage
 import io.github.nobuddyorg.pixelbuddy.core.testing.S24

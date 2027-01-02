@@ -15,8 +15,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -28,7 +26,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import io.github.nobuddyorg.pixelbuddy.core.data.apps.AppSorter
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.LauncherApp
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusMode
 import io.github.nobuddyorg.pixelbuddy.core.data.focus.FocusText
@@ -160,6 +157,7 @@ internal fun FocusAppsPage(
     focus: FocusSettings,
     until: String?,
     apps: List<LauncherApp>,
+    index: AppIndex,
     update: FocusUpdate,
 ) {
     Column {
@@ -170,22 +168,12 @@ internal fun FocusAppsPage(
         }
         BasicText(stringResource(R.string.focus_apps_text), style = MutedStyle)
         Spacer(Modifier.height(8.dp))
-        // Fixed once per visit, also across a rotation: chosen apps only move up the next time.
-        val chosenFirst = rememberSaveable { ArrayList(focus.apps.map { it.id }) }
-        val locale = LocalConfiguration.current.locales[0]
-        val sorted =
-            remember(apps, locale, chosenFirst) {
-                val first = chosenFirst.toSet()
-                AppSorter(locale).sort(apps).map { it.app }.sortedBy { it.key.id !in first }
-            }
-        sorted.forEach { app ->
-            key(app.key) {
-                ToggleRow(
-                    title = app.displayLabel(),
-                    checked = app.key in focus.apps,
-                    onChange = { on -> update { it.withApp(app.key, on) } },
-                )
-            }
+        ChosenFirstApps(apps, focus.apps, index) { app ->
+            ToggleRow(
+                title = app.displayLabel(),
+                checked = app.key in focus.apps,
+                onChange = { on -> update { it.withApp(app.key, on) } },
+            )
         }
     }
 }

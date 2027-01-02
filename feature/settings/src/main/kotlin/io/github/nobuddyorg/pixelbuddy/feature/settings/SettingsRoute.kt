@@ -585,6 +585,7 @@ fun SettingsRoute(
                         canLock = screenLock != null,
                         groups = current.groups,
                         apps = allApps,
+                        appearance = current.appearance,
                         onPick = { action, app, group ->
                             onUpdate { it.copy(gestures = it.gestures.with(gesture, action, app, group)) }
                             page = from
@@ -600,6 +601,7 @@ fun SettingsRoute(
             SettingsFrame(modifier) {
                 WeatherTapAppContent(
                     apps = allApps,
+                    appearance = current.appearance,
                     onPick = { app ->
                         weatherEditing.pickTapApp(app?.key)
                         page = SettingsPage.Weather
