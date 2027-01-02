@@ -2194,6 +2194,30 @@ class HomeScreenTest {
         searchField().assertIsFocused()
     }
 
+    /** Compose measures a popup against the visible part of the display, which Robolectric takes from its size. */
+    @Test
+    fun `a menu opened over the keyboard gets the whole height once the keyboard is gone`() {
+        show(favorites = favorites)
+        openSearch()
+        val display = shadowOf(checkNotNull(composeView).display)
+        val height = checkNotNull(composeView).height
+        val keyboard = height * 3 / 5
+
+        fun appInfo() = compose.onNodeWithText("App info", substring = true).fetchSemanticsNode()
+
+        fun inFull() = appInfo().boundsInRoot.height == appInfo().size.height.toFloat()
+
+        display.setHeight(height - keyboard)
+        dispatchInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, keyboard))
+        openMenu(appRowLabels().first())
+        assertFalse(inFull(), "the keyboard leaves room for the whole menu, so this shows nothing")
+
+        // The menu has the focus now, so the keyboard goes.
+        display.setHeight(height)
+        dispatchInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
+        assertTrue(inFull(), "the menu still scrolls, as low as above the keyboard")
+    }
+
     @Test
     fun `a held pull fades the search in under the finger, without the keyboard`() {
         show(favorites = favorites)
