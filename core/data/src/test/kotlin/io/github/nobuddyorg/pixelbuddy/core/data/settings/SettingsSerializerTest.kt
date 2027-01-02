@@ -480,6 +480,23 @@ class SettingsSerializerTest {
         }
 
     @Test
+    fun `the rail bends as before until told otherwise, and its distance stays in range (#386)`() =
+        runTest {
+            val serializer = SettingsSerializer()
+            val old = serializer.read("""{"version":1,"appearance":{"railSize":"Medium"}}""").appearance
+            assertEquals(RailCurve.Medium, old.railCurve)
+            assertEquals(12, old.look.railDistanceDp)
+
+            val settings = Settings(appearance = Appearance(railCurve = RailCurve.Strong, railDistanceDp = 48))
+            assertEquals(settings, serializer.read(serializer.write(settings)))
+
+            // Damaged or edited by hand: still on the screen.
+            fun distance(dp: Int) = Appearance(railDistanceDp = dp).look.railDistanceDp
+            assertEquals(0, distance(-20))
+            assertEquals(72, distance(5000))
+        }
+
+    @Test
     fun `rail sizes are stored by name, so a new size per step reaches old files`() =
         runTest {
             val serializer = SettingsSerializer()

@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.HomeLook
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailCurve
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyColors
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.PixelBuddyTheme
@@ -99,6 +101,9 @@ internal fun AlphabetRail(
      * Back.
      */
     backStrip: Dp = 0.dp,
+    /** How the letters bow out around the finger, and how far they keep from it (#386). */
+    curve: RailCurve = RailCurve.Medium,
+    distance: Dp = HomeLook.RAIL_DISTANCE_DP.dp,
 ) {
     BoxWithConstraints(modifier.width(Rail.WIDTH + edgeTouch).fillMaxHeight()) {
         val density = LocalDensity.current
@@ -122,6 +127,8 @@ internal fun AlphabetRail(
             onlyWhileTouched = onlyWhileTouched,
             edgeTouch = edgeTouch,
             backStrip = backStrip,
+            curve = curve,
+            distance = distance,
             modifier = Modifier.offset { IntOffset(0, block.top) },
         )
     }
@@ -137,6 +144,8 @@ private fun LetterBlock(
     onlyWhileTouched: Boolean,
     edgeTouch: Dp,
     backStrip: Dp,
+    curve: RailCurve,
+    distance: Dp,
     modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -182,19 +191,27 @@ private fun LetterBlock(
     // The letters' size, maybe smaller than asked so the block fits: in sp, as PixelText takes it.
     val letterSp = block.letterPx / (density.density * density.fontScale)
     val waveShift = Rail.waveShift(block.letterPx)
-    val baseBend = with(density) { BaseBend.toPx() }
+    val baseBend = with(density) { distance.toPx() }
     val maxBend = with(density) { MaxBend.toPx() }
     val bendStep = with(density) { BendStep.toPx() }
 
-    // A little bend always; more, up to MaxBend, as the finger moves left of the rail.
+    // As far as the letters keep from the finger always; more, up to MaxBend, as it moves left of the rail.
     fun pull() = (baseBend - fingerX.floatValue).coerceIn(0f, maxBend)
 
     // Left of the grown letter, whatever its size: half a letter covers its half width at twice the size. Without
     // motion the letters neither grow nor bend, so the bubble stays by their column.
     val bubbleGap = with(density) { BubbleGap.toPx() } + block.letterPx / 2f + if (reducedMotion) 0f else waveShift
 
-    // How far the selected letter bends towards the finger.
-    fun selectedBend() = if (reducedMotion) 0f else Rail.bend(0f, pull(), bendStep)
+    // How far the selected letter bends towards the finger. Where the letters stay in line, only the bubble keeps the
+    // distance (#386): what is asked for beyond the usual one, which its gap covers.
+    val usual = with(density) { HomeLook.RAIL_DISTANCE_DP.dp.toPx() }
+
+    fun selectedBend() =
+        if (reducedMotion || curve == RailCurve.Off) {
+            (baseBend - maxOf(usual, fingerX.floatValue)).coerceAtLeast(0f)
+        } else {
+            Rail.bend(0f, pull(), bendStep, curve.cells)
+        }
 
     // The centres of the first and last entries.
     val firstCentre = block.pitch / 2f
@@ -305,7 +322,7 @@ private fun LetterBlock(
                                 .graphicsLayer {
                                     alpha = if (onlyWhileTouched && !dragging) 0f else 1f
                                     if (!dragging || reducedMotion) return@graphicsLayer
-                                    val distance = (fingerY.floatValue / block.pitch) - (index + 0.5f)
+                                    val cells = (fingerY.floatValue / block.pitch) - (index + 0.5f)
                                     // Stepped from the selected entry, the only one at the largest size (#113); the
                                     // bend follows the finger smoothly.
                                     val scale = Rail.waveScale(index - dragIndex.intValue)
@@ -314,7 +331,8 @@ private fun LetterBlock(
                                     // Growing and bending into the list, away from the screen's edge: right to left
                                     // that is the other way (#156); the layer's numbers aren't mirrored.
                                     transformOrigin = TransformOrigin(if (rtl) 0f else 1f, 0.5f)
-                                    val shift = (scale - 1f) * waveShift + Rail.bend(distance, pull(), bendStep)
+                                    val bend = Rail.bend(cells, pull(), bendStep, curve.cells)
+                                    val shift = (scale - 1f) * waveShift + bend
                                     translationX = if (rtl) shift else -shift
                                 }.then(if (plated) Modifier.drawBehind { drawPlate() } else Modifier),
                     ) {
@@ -415,9 +433,8 @@ private val BubbleSize = 64.dp
 private const val BUBBLE_LETTER_SP = 36f
 private val BubbleGap = 12.dp
 
-/** The bend at the finger while it is on the rail, and at most as it moves left of it. */
-private val BaseBend = 12.dp
-private val MaxBend = 72.dp
+/** The bend at the finger at most, as it moves left of the rail; on the rail it is the chosen distance (#386). */
+private val MaxBend = HomeLook.RAIL_DISTANCE.last.dp
 private val BendStep = 2.dp
 
 /** A square plate as tall as the letter's cell, a little wider, in its middle; for the selected letter (#153). */

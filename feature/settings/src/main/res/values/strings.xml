@@ -489,7 +489,7 @@
     <!-- More words the settings search finds a page by, comma-separated; the settings on it are found by their titles. -->
     <string name="keywords_appearance">color, colour, colours, theme, CRT</string>
     <string name="keywords_wallpaper">background, phone wallpaper, live wallpaper, lock screen, gradient, sunrise, sunset, night, dawn, dusk, picture, photo, image, retro, pixelate, world, backdrop, scenery, game, pirate, island, ship, tentacle, cartoon, noir, detective, city, rain, neon, haunted, mansion, ghost, spooky, forest, trees, woods, elves, moon, fireflies, mine, cave, dwarf, rails, cart, forge, castle, ruin, lava, volcano, ember, dragon, fire, underwater, sunken, city, sea, ruins, seaweed, fish, bubbles, desert, dunes, sand, pyramid, camp, worm, sun, heat, synthwave, retrowave, highway, road, grid, neon, palm, sunset, car, space, stars, planet, rings, asteroids, nebula, saucer, spaceship, shooting star, galaxy, arabian nights, thousand and one nights, palace, minaret, dome, lantern, flying carpet, bazaar, market, genie, oil lamp, mushroom, mushrooms, toadstool, platformer, hills, stones, block, coin, hero, cottage, flowers, daily, every day, rotate, rotation, shuffle, midnight, strength, fade, faint, transparency, transparent, opacity, dim, darken, veil, contrast</string>
-    <string name="keywords_clock">time, 12 h, 24 h, AM, PM, analog, digital, slim, font, battery, weather, symbols, size, alphabet, letters, last used</string>
+    <string name="keywords_clock">time, 12 h, 24 h, AM, PM, analog, digital, slim, font, battery, weather, symbols, size, alphabet, letters, curvature, bend, last used</string>
     <string name="keywords_icons">pixel, neon, 8-bit, 16-bit, style, editor, picture, photo, palette, original, own icons, icon pack, theme</string>
     <string name="keywords_apps">favorites, favourites, hide, show, order, sort, rename, name, work</string>
     <string name="keywords_groups">folders, categories, organise, organize, sort, order, together, games, chats, popup, window</string>
@@ -717,6 +717,13 @@
     <string name="last_app_outline_rounded">Rounded</string>
     <string name="last_app_outline_square">Square</string>
     <string name="rail_size">Alphabet letters on the side</string>
+    <string name="rail_curve">Alphabet curve</string>
+    <string name="rail_curve_off">None</string>
+    <string name="rail_curve_gentle">Gentle</string>
+    <string name="rail_curve_medium">Medium</string>
+    <string name="rail_curve_strong">Strong</string>
+    <string name="rail_distance">Alphabet distance from your finger</string>
+    <string name="rail_distance_summary">As you slide over the letters, they bend around your finger and keep this far from it.</string>
     <string name="rail_only_while_touched">Alphabet only while touched</string>
     <string name="rail_only_while_touched_summary">On home the letters stay hidden until you touch them, low on the right edge; the list of all apps always shows them</string>
     <string name="rail_only_letters_with_apps">Only letters with apps</string>

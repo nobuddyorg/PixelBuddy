@@ -58,6 +58,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LaunchPauseSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PauseLength
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailCurve
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SizeStep
@@ -150,6 +151,15 @@ internal val LastAppPlacement.label: Int
             LastAppPlacement.Off -> R.string.last_app_off
             LastAppPlacement.Top -> R.string.last_app_top
             LastAppPlacement.Bottom -> R.string.last_app_bottom
+        }
+
+internal val RailCurve.label: Int
+    get() =
+        when (this) {
+            RailCurve.Off -> R.string.rail_curve_off
+            RailCurve.Gentle -> R.string.rail_curve_gentle
+            RailCurve.Medium -> R.string.rail_curve_medium
+            RailCurve.Strong -> R.string.rail_curve_strong
         }
 
 internal val RailSize.label: Int

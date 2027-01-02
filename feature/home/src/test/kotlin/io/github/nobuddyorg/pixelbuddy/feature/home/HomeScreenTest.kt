@@ -120,6 +120,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutlineShape
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSkin
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailCurve
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.SettingsRepository
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.TemperatureUnit
@@ -265,6 +266,8 @@ class HomeScreenTest {
 
     /** Replaces the rail's letter size while home shows, like a new size in the settings. */
     private var railSp by mutableStateOf<Float?>(null)
+    private var railCurve by mutableStateOf(RailCurve.Medium)
+    private var railDistanceDp by mutableStateOf(12)
 
     private fun show(
         apps: List<AppListEntry> = sampleApps,
@@ -378,6 +381,8 @@ class HomeScreenTest {
                         RailOptions(
                             letterSp = railSp ?: railLetterSp,
                             onlyLettersWithApps = railOnlyLettersWithApps,
+                            curve = railCurve,
+                            distanceDp = railDistanceDp,
                         ),
                 )
             }
@@ -3951,6 +3956,46 @@ class HomeScreenTest {
 
         openMenu("Maps")
         compose.onNodeWithContentDescription("App info").assertHasClickAction()
+    }
+
+    @Test
+    fun `the letters and their bubble keep as far from the finger as the settings say (#386)`() {
+        show(favorites = favorites)
+        val density = compose.density.density
+        val rail = compose.onNodeWithContentDescription("Alphabet")
+
+        fun bubbleAt(
+            curve: RailCurve,
+            dp: Int,
+        ): Float {
+            railCurve = curve
+            railDistanceDp = dp
+            compose.waitForIdle()
+            rail.performTouchInput { down(Offset(centerX, railY("M"))) }
+            return bubble("M").center.x.also { rail.performTouchInput { up() } }
+        }
+        val usual = bubbleAt(RailCurve.Medium, 12)
+        // Measured from the finger, which is 20 dp in on the letters: 28 dp further into the list, with any curve and
+        // also without one.
+        assertEquals(usual - 28 * density, bubbleAt(RailCurve.Medium, 48), 3f)
+        assertEquals(usual - 28 * density, bubbleAt(RailCurve.Strong, 48), 3f)
+        assertEquals(28 * density, bubbleAt(RailCurve.Off, 12) - bubbleAt(RailCurve.Off, 48), 3f)
+        // At its farthest, with the largest letters, it is still on the screen.
+        railSp = RailSize.ExtraLarge.sp
+        assertTrue(bubbleAt(RailCurve.Strong, 72) - 32 * density >= 0f)
+    }
+
+    @Test
+    fun `screenshot the rail's curves, farther from the finger (#386)`() {
+        show(favorites = favorites)
+        railDistanceDp = 56
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput { down(Offset(centerX, railY("M"))) }
+        listOf(RailCurve.Off, RailCurve.Gentle, RailCurve.Strong).forEach { curve ->
+            railCurve = curve
+            compose.waitForIdle()
+            compose.onRoot().captureRoboImage("HomeScreen_rail_curve_${curve.name.lowercase()}.png")
+        }
+        compose.onNodeWithContentDescription("Alphabet").performTouchInput { up() }
     }
 
     @Test

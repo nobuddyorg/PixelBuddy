@@ -123,6 +123,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.PauseLength
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetKind
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PetSkin
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailCurve
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Settings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.ShareItem
@@ -802,6 +803,23 @@ class SettingsScreenTest {
             ).performScrollTo()
             .performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(LastAppPlacement.Top, settings.value.appearance.lastApp)
+    }
+
+    @Test
+    fun `the alphabet's curve and its distance from the finger can be set (#386)`() {
+        showRoute()
+        searchField.performTextInput("curvature")
+        compose.onNodeWithText("Clock & typography").performClick()
+
+        compose.onNodeWithText("Alphabet curve").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Gentle").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(RailCurve.Gentle, settings.value.appearance.railCurve)
+        compose
+            .onNodeWithContentDescription("Alphabet distance from your finger")
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(10f) }
+        assertEquals(40, settings.value.appearance.railDistanceDp)
+        compose.onNodeWithText("40 dp").assertExists()
     }
 
     @Test

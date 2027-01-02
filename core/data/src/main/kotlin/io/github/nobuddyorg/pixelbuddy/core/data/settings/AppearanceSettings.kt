@@ -55,6 +55,10 @@ data class Appearance(
     val railOnlyWhileTouched: Boolean = false,
     /** The alphabet rail leaves out letters without apps, like Niagara's; off: they show faded, as before. */
     val railOnlyLettersWithApps: Boolean = false,
+    /** How the alphabet rail's letters bow out around the finger (#386). */
+    val railCurve: RailCurve = RailCurve.Medium,
+    /** How far the letters keep from the finger on the rail, in dp (#386); read it through [look]. */
+    val railDistanceDp: Int = HomeLook.RAIL_DISTANCE_DP,
     val accent: Accent = Accent.Orange,
     /** Faint CRT scanlines over the sky. */
     val scanlines: Boolean = false,
@@ -173,6 +177,7 @@ data class Appearance(
                     advanced.infoSp.within(AdvancedLook.INFO_SP)?.let { it / HomeLook.SMALL_SP } ?: infoSize.scale,
                 iconDp = advanced.iconDp.within(AdvancedLook.ICON_DP) ?: iconSize.dp,
                 railSp = advanced.railSp.within(AdvancedLook.RAIL_SP)?.toFloat() ?: railSize.sp,
+                railDistanceDp = railDistanceDp.coerceIn(HomeLook.RAIL_DISTANCE),
                 sideMarginDp = advanced.sideMarginDp.within(AdvancedLook.SIDE_MARGIN_DP) ?: HomeLook.SIDE_MARGIN_DP,
                 rowGapDp = advanced.rowGapDp.within(AdvancedLook.ROW_GAP_DP) ?: HomeLook.ROW_GAP_DP,
                 iconGapDp = advanced.iconGapDp.within(AdvancedLook.ICON_GAP_DP) ?: HomeLook.ICON_GAP_DP,
@@ -335,6 +340,7 @@ data class HomeLook(
     val infoScale: Float = SizeStep.Medium.scale,
     val iconDp: Int = IconSize.Medium.dp,
     val railSp: Float = RailSize.Medium.sp,
+    val railDistanceDp: Int = RAIL_DISTANCE_DP,
     val sideMarginDp: Int = SIDE_MARGIN_DP,
     val rowGapDp: Int = ROW_GAP_DP,
     val iconGapDp: Int = ICON_GAP_DP,
@@ -357,6 +363,12 @@ data class HomeLook(
     val infoSp: Int get() = (infoScale * SMALL_SP).roundToInt()
 
     companion object {
+        /** How far the rail's letters keep from the finger (#386), as before there was a choice. */
+        const val RAIL_DISTANCE_DP: Int = 12
+
+        /** Up to as far as the letters go anyway when the finger moves into the list: there the bubble still fits. */
+        val RAIL_DISTANCE: IntRange = 0..72
+
         /** The size of the app names and of the lines under the clock at 100 %, as in the design system's PixelText. */
         const val BODY_SP: Float = 20f
         const val SMALL_SP: Float = 14f
@@ -621,6 +633,21 @@ enum class RailSize(
     Medium(20f),
     Large(25f),
     ExtraLarge(30f),
+}
+
+/**
+ * How the alphabet rail's letters bow out around the finger (#386): up to [cells] letters above and below it make room,
+ * so with fewer the bow is tighter. [Medium] is what it was before there was a choice; with [Off] the letters only
+ * grow. Stored in the settings by name: don't rename, the values may change.
+ */
+@Serializable
+enum class RailCurve(
+    val cells: Float,
+) {
+    Off(0f),
+    Gentle(9f),
+    Medium(6f),
+    Strong(3.5f),
 }
 
 /** Accent colours: section letters, highlights, buttons. All readable on the dark sky. */

@@ -64,6 +64,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.Corners
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.HomeLook
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.IconStyleSetting
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutline
@@ -72,6 +73,7 @@ import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppPlacement
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LaunchPauseSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.NotificationSettings
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.PauseLength
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailCurve
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RailSize
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RetroLevel
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.RetroPalette
@@ -259,6 +261,8 @@ internal val clockEntry: SettingsEntry =
                 R.string.last_app_outline_shape,
                 R.string.symbols,
                 R.string.rail_size,
+                R.string.rail_curve,
+                R.string.rail_distance,
                 R.string.rail_only_while_touched,
                 R.string.rail_only_letters_with_apps,
             ),
@@ -428,6 +432,21 @@ internal fun ClockPage(
                 update.appearance { it.copy(railSize = it.railSize.next()) }
             },
     )
+    ChoiceRow(
+        label = stringResource(R.string.rail_curve),
+        options = RailCurve.entries,
+        selected = appearance.railCurve,
+        text = { stringResource(it.label) },
+        onSelect = { curve -> update.appearance { it.copy(railCurve = curve) } },
+    )
+    PixelSlider(
+        label = stringResource(R.string.rail_distance),
+        value = look.railDistanceDp / RAIL_DISTANCE_STEP,
+        range = 0..HomeLook.RAIL_DISTANCE.last / RAIL_DISTANCE_STEP,
+        valueText = "${look.railDistanceDp} dp",
+        onChange = { steps -> update.appearance { it.copy(railDistanceDp = steps * RAIL_DISTANCE_STEP) } },
+    )
+    BasicText(stringResource(R.string.rail_distance_summary), style = MutedStyle)
     ToggleRow(
         title = stringResource(R.string.rail_only_while_touched),
         subtitle = stringResource(R.string.rail_only_while_touched_summary),
@@ -441,6 +460,9 @@ internal fun ClockPage(
         onChange = { on -> update.appearance { it.copy(railOnlyLettersWithApps = on) } },
     )
 }
+
+/** The steps of the rail's distance from the finger, in dp: small ones, but seen. */
+private const val RAIL_DISTANCE_STEP = 4
 
 /** What a tap on a step's row does: [openAdvanced] while an [exact] value replaces the step (#110), else [next]. */
 private fun stepOr(
