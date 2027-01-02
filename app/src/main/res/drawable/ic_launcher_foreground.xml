@@ -4,6 +4,10 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- The dark coin under the face: its edge, eyes and mouth. -->
+    <path
+        android:fillColor="@color/launcher_outline"
+        android:pathData="M42,24h24v6h-24zM36,30h36v6h-36zM30,36h48v6h-48zM24,42h60v6h-60zM24,48h60v6h-60zM24,54h60v6h-60zM24,60h60v6h-60zM30,66h48v6h-48zM36,72h36v6h-36zM42,78h24v6h-24z" />
     <path
         android:fillColor="@color/launcher_face"
         android:pathData="M42,30h6v6h-6zM48,30h6v6h-6zM54,30h6v6h-6zM60,30h6v6h-6zM36,36h6v6h-6zM42,36h6v6h-6zM48,36h6v6h-6zM54,36h6v6h-6zM60,36h6v6h-6zM66,36h6v6h-6zM30,42h6v6h-6zM36,42h6v6h-6zM48,42h6v6h-6zM54,42h6v6h-6zM66,42h6v6h-6zM72,42h6v6h-6zM30,48h6v6h-6zM36,48h6v6h-6zM42,48h6v6h-6zM48,48h6v6h-6zM54,48h6v6h-6zM60,48h6v6h-6zM66,48h6v6h-6zM72,48h6v6h-6zM30,54h6v6h-6zM42,54h6v6h-6zM48,54h6v6h-6zM54,54h6v6h-6zM60,54h6v6h-6zM72,54h6v6h-6zM30,60h6v6h-6zM36,60h6v6h-6zM66,60h6v6h-6zM72,60h6v6h-6zM36,66h6v6h-6zM42,66h6v6h-6zM48,66h6v6h-6zM54,66h6v6h-6zM60,66h6v6h-6zM66,66h6v6h-6zM42,72h6v6h-6zM48,72h6v6h-6zM54,72h6v6h-6zM60,72h6v6h-6z" />

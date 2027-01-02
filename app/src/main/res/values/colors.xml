@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="navy">#FF141833</color>
-    <!-- Launcher icon, in the colours of the other nobuddy.org logos -->
-    <color name="launcher_background">#FF2D2410</color>
+    <!-- Launcher icon, in the colours of the other nobuddy.org logos on PixelBuddy's own there -->
+    <color name="launcher_background">#FFB18CFF</color>
+    <color name="launcher_outline">#FF2D2410</color>
     <color name="launcher_face">#FFF9B62B</color>
     <color name="launcher_highlight">#FFF9D269</color>
 </resources>
