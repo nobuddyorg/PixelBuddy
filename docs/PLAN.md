@@ -76,8 +76,8 @@ The rules the code follows:
 - **Only while visible.** Home reads usage, notifications' counts, the calendar, the Wi-Fi and the place only while it
   is on screen; nothing is scheduled but one inexact alarm at the next change of a wallpaper kept in sync with the sky
   (midnight, the sun's next phase). Otherwise background work happens only in the two services, each opt-in through
-  Android's own settings: the lock service (locks the screen, opens the power menu, takes a screenshot; reads nothing)
-  and the notification listener (dots and media controls). The backup agent only notes that Android finished a restore.
+  Android's own settings: the lock service (locks the screen, opens the power menu or the recent apps, takes a
+  screenshot; reads nothing) and the notification listener (dots and media controls). The backup agent only notes that Android finished a restore.
 
 Shared build configuration lives in `build-logic` as convention plugins:
 
@@ -91,14 +91,14 @@ Shared build configuration lives in `build-logic` as convention plugins:
 ## Permissions
 
 `INTERNET` (weather only), `ACCESS_COARSE_LOCATION` (if chosen for weather, or with `ACCESS_FINE_LOCATION` for a
-cartridge's Wi-Fi or place), `REQUEST_DELETE_PACKAGES`, `SET_WALLPAPER`, `SET_WALLPAPER_HINTS`, `EXPAND_STATUS_BAR`;
-`READ_CALENDAR` only for the next event under the date, `READ_CONTACTS` only for contacts in the search, each asked
-when turned on; `PACKAGE_USAGE_STATS` only for time limits and the pixel world's sky that reacts to the day, allowed by
-the user as usage access in Android's settings; `NFC` for cartridge tags, with `android.hardware.nfc` not required;
-`ACCESS_FINE_LOCATION` only for a cartridge's Wi-Fi or place, asked when one is added, with `ACCESS_NETWORK_STATE` and,
-on Android 10 and 11, `ACCESS_WIFI_STATE` to read the Wi-Fi's name while home is on screen. Never
-`ACCESS_BACKGROUND_LOCATION`. The lock service and the notification listener are bound by Android only after the user
-allows them in its settings. [PRIVACY.md](../PRIVACY.md) has the details.
+cartridge's Wi-Fi or place), `REQUEST_DELETE_PACKAGES`, `SET_WALLPAPER`, `SET_WALLPAPER_HINTS`, `EXPAND_STATUS_BAR`,
+`SET_ALARM` (only to open the clock app's alarms and timers); `READ_CALENDAR` only for the next event under the date,
+`READ_CONTACTS` only for contacts in the search, each asked when turned on; `PACKAGE_USAGE_STATS` only for time limits
+and the pixel world's sky that reacts to the day, allowed by the user as usage access in Android's settings; `NFC` for
+cartridge tags, with `android.hardware.nfc` not required; `ACCESS_FINE_LOCATION` only for a cartridge's Wi-Fi or place,
+asked when one is added, with `ACCESS_NETWORK_STATE` and, on Android 10 and 11, `ACCESS_WIFI_STATE` to read the Wi-Fi's
+name while home is on screen. Never `ACCESS_BACKGROUND_LOCATION`. The lock service and the notification listener are
+bound by Android only after the user allows them in its settings. [PRIVACY.md](../PRIVACY.md) has the details.
 
 ## Quality
 
@@ -133,8 +133,8 @@ the architecture and the constraints.
   drops them and keeps this phone's own, and they are dropped once Android no longer has them pinned.
 - Google Play (#75): an access Android gives only in its own settings (lock service, notification access, usage
   access) is explained in the app and agreed to before those settings open, one question each (`Disclosure`), and so
-  is precise location for a cartridge's Wi-Fi or place before Android's question. The Play build leaves the lock service
-  out: an accessibility service needs a declaration and a video there ([docs/PLAY.md](PLAY.md)).
+  is precise location for a cartridge's Wi-Fi or place before Android's question. The lock service
+  also needs Play's accessibility declaration and a video ([docs/PLAY.md](PLAY.md)).
 - The floating button (#382) is three more gestures (`Gesture.onButton`) with the same actions as home's own; its
   settings are `Gestures.button`, so they travel in a cartridge's gestures. It is off at first. `ButtonSpot` keeps it
   off ▲ Search and the pet, and gives the last favorite room to scroll clear of it.

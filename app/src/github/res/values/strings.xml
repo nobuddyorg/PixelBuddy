@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="lock_service_label">PixelBuddy lock</string>
-    <string name="lock_service_summary">Lets gestures on PixelBuddy\'s home lock the screen, open the power menu or take a screenshot</string>
-    <string name="lock_service_description">PixelBuddy uses this service only to lock the screen, to open Android\'s power menu and to have Android take a screenshot, each when you use a gesture or the floating button on home that you set to it (PixelBuddy\'s settings → Gestures). Android keeps the screenshot; PixelBuddy doesn\'t get it. It receives no accessibility events and cannot see the screen, what you type or other apps. Fingerprint and face unlock keep working. It turns itself off when no gesture needs it.</string>
-</resources>

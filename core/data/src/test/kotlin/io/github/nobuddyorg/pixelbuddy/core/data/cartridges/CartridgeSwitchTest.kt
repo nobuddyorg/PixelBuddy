@@ -131,6 +131,22 @@ class CartridgeSwitchTest {
     }
 
     @Test
+    fun `the next cartridge goes round, the usual setup between the last and the first (#382)`() {
+        fun Settings.next() = CartridgeSwitch.next(this, now, zone)
+        val first = usual.next()
+        assertEquals(usual.insert(workId), first)
+        val second = first.next()
+        assertEquals(nightId, second.cartridges.loaded)
+        val none = second.next()
+        assertNull(none.cartridges.current)
+        assertEquals(usual.live(), none.live())
+        assertEquals(workId, none.next().cartridges.loaded)
+
+        val without = Settings()
+        assertEquals(without, without.next())
+    }
+
+    @Test
     fun `ejecting brings the usual setup back exactly`() {
         val out = usual.insert(workId).eject()
 

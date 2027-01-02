@@ -49,6 +49,9 @@ class CartridgeSlot(
         change(CartridgeSwitch::eject)
     }
 
+    /** The next cartridge ([CartridgeSwitch.next]); it is returned, or null for the usual setup. */
+    suspend fun next(): Cartridge? = change(CartridgeSwitch::next).cartridges.current
+
     /** What a focus held back goes in or comes back once it has ended (#95); nothing is written otherwise. */
     suspend fun settle() {
         change(CartridgeSwitch::settle)

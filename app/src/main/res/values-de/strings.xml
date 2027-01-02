@@ -4,4 +4,7 @@
     <string name="notification_service_label">PixelBuddy-Benachrichtigungspunkte und Medien</string>
     <string name="cartridge_nfc_in">%1$s steckt</string>
     <string name="cartridge_nfc_unknown">Die Kassette dieses Tags gibt es auf diesem Telefon nicht</string>
+    <string name="lock_service_label">PixelBuddy-Sperre</string>
+    <string name="lock_service_summary">Damit Gesten auf dem PixelBuddy-Startbildschirm den Bildschirm sperren, das Ein/Aus-Menü öffnen oder einen Screenshot machen</string>
+    <string name="lock_service_description">PixelBuddy nutzt diesen Dienst nur, um den Bildschirm zu sperren, das Ein/Aus-Menü oder die zuletzt verwendeten Apps von Android zu öffnen und Android einen Screenshot machen zu lassen, jeweils wenn du auf dem Startbildschirm eine Geste oder den schwebenden Button dafür nutzt (PixelBuddy-Einstellungen → Gesten). Den Screenshot behält Android, PixelBuddy bekommt ihn nicht. Er bekommt keine Bedienungshilfen-Ereignisse und sieht weder den Bildschirm noch deine Eingaben oder andere Apps. Entsperren per Fingerabdruck und Gesicht funktioniert weiter. Er schaltet sich selbst aus, sobald keine Geste ihn mehr braucht.</string>
 </resources>

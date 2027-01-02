@@ -589,6 +589,8 @@ fun SettingsRoute(
                         onPick = { action, app, group ->
                             onUpdate { it.copy(gestures = it.gestures.with(gesture, action, app, group)) }
                             page = from
+                            // Asked right away what it needs, not only once its button on the page is found.
+                            if (action.needsLockService && !lockServiceOn) access.ask(Disclosure.LockService)
                         },
                         onBack = { page = from },
                     )

@@ -197,7 +197,7 @@ data class AppMarks(
  * [onOpenNotifications] opens the notification shade and returns false if it can't, then the search opens
  * instead. A double tap does nothing unless [gestures] give it an action, so single
  * taps aren't delayed. [onLock] locks the screen (#16), [onPowerMenu] and [onScreenshot] are the lock service's too
- * (#382). The round floating button ([Gestures.button]), on the favorites while they aren't reordered, has gestures of
+ * (#382); [onAction] does what else isn't home's own view. The round floating button ([Gestures.button]), on the favorites while they aren't reordered, has gestures of
  * its own; it keeps off the letters, "▲ Search" and the pet, and the favorites scroll out from under it ([ButtonSpot]).
  * A gesture that opens a group shows it as a pop-up, or calls [onMissingGroup] if it isn't there. One that opens an app (#96) starts it like a tap
  * ([onAppClick], so also after its pause, #98), or calls [onMissingApp] if it isn't there. Tapping an app starts it,
@@ -244,6 +244,8 @@ fun HomeScreen(
     onLock: () -> Unit = {},
     onPowerMenu: () -> Unit = {},
     onScreenshot: () -> Unit = {},
+    /** A gesture with an action that isn't home's own view (#382), e.g. the flashlight or the next cartridge. */
+    onAction: (GestureAction) -> Unit = {},
     /** A gesture that lists the cartridges (#102). */
     onCartridges: () -> Unit = {},
     /**
@@ -537,7 +539,7 @@ fun HomeScreen(
         }
     }
     val perform: (Gesture) -> Unit = { gesture ->
-        when (gestures.action(gesture)) {
+        when (val action = gestures.action(gesture)) {
             GestureAction.Nothing -> Unit
 
             GestureAction.Search -> view = HomeView.Search
@@ -557,6 +559,20 @@ fun HomeScreen(
             GestureAction.Screenshot -> onScreenshot()
 
             GestureAction.Cartridges -> onCartridges()
+
+            GestureAction.Focus,
+            GestureAction.NextCartridge,
+            GestureAction.Recents,
+            GestureAction.Flashlight,
+            GestureAction.PlayPause,
+            GestureAction.NextTrack,
+            GestureAction.Volume,
+            GestureAction.Internet,
+            GestureAction.Camera,
+            GestureAction.Alarms,
+            GestureAction.Timers,
+            GestureAction.Assistant,
+            -> onAction(action)
 
             // One of the world's surprises at once (#332); nothing without a world or with Android's animations off.
             GestureAction.Surprise -> backdropState.surprise()

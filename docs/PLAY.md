@@ -64,14 +64,41 @@ About → *Privacy policy* opens it. The developer named there (NoBuddy) must ma
 
 ## Accessibility API declaration
 
-Not needed: the Play build has no accessibility service. The lock service, which locks the screen, opens the power menu
-or takes a screenshot from a gesture on home (#382), is only in the GitHub build (`app/src/github`), because Play wants
-a declaration with a video for it and may refuse it. `flavorScreenLock()` gives the Play build none: its settings don't
-offer these three, and a gesture set to one, say in settings from the GitHub version, does nothing. `NoLockServiceTest`
-pins that.
+Policy → App content → Accessibility API. PixelBuddy isn't an accessibility tool. Its lock service is for app
+functionality: it locks the screen, opens Android's power menu or recent apps, or has Android take a screenshot, each with
+`performGlobalAction` and only when the user uses a gesture or the floating button on home that they set to it (#16,
+#382). Android lets an app do that no other way without turning off fingerprint and face unlock. It gets no
+accessibility events and can't read window content (`app/src/main/res/xml/lock_service.xml`: no
+`accessibilityEventTypes`, `canRetrieveWindowContent="false"`), collects and shares no data, and turns itself off when no
+gesture needs it. It starts nothing by itself: one gesture, one action, as the user chose.
 
-Play Console asks for the declaration as long as an active release has the service, test tracks included, and refuses
-every release until then ("permissions that have not been declared"). Versions up to 1.25.0 have it.
+Play also wants a prominent disclosure with explicit consent in the app, and a video of it
+([Google's rules](https://support.google.com/googleplay/android-developer/answer/10964491)). The disclosure is the
+question "Turn on PixelBuddy lock?": it shows as soon as such an action is chosen, before Android's accessibility settings
+open. Only "Agree and open settings" opens them; "No, thanks", Back or a tap outside open nothing.
+
+In the form, *usage* is only "App functionality", and *collects or shares personal or sensitive data* is "No". Until it
+is filled in, Play Console refuses every release, test releases too ("permissions that have not been declared").
+
+**Video,** at most 3 minutes: run Actions → *Declaration video* and download the artifact `declaration-video`. It has
+the steps below on the emulator, explained in English next to the picture. Watch it, upload it to YouTube as *Unlisted*
+and paste the link. The steps, to record them on a phone instead, with the floating button on and its tap set to "Power
+menu":
+
+1. Open PixelBuddy (home).
+2. Long-press empty space to open the settings, then Gestures.
+3. Tap "Double tap on empty space", then "Lock screen". The question shows; scroll slowly through all of it.
+4. Tap "► No, thanks": nothing opens, and the page still offers to turn the service on.
+5. Tap "► Turn on in accessibility settings": the question shows again.
+6. Tap "► Agree and open settings". Android's accessibility settings open: Installed apps → PixelBuddy lock → on →
+   allow.
+7. Back in PixelBuddy, the page says "On".
+8. Home → tap the round button: Android's power menu opens. Back.
+9. Double tap empty space: the screen locks.
+
+**If the declaration is refused:** the service goes into the `github` flavor again and the Play build passes no
+`screenLock`, so its settings don't offer these actions. The commit "Bring the lock service back to the Google Play build
+(#382)" shows what moves.
 
 ## Precise location (cartridges, #102)
 

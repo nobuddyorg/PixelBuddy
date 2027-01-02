@@ -203,10 +203,11 @@ class GesturesTest {
         assertEquals(setOf(clock), settings.appKeys)
     }
 
-    private val lockActions = setOf(GestureAction.Lock, GestureAction.PowerMenu, GestureAction.Screenshot)
+    private val lockActions =
+        setOf(GestureAction.Lock, GestureAction.PowerMenu, GestureAction.Screenshot, GestureAction.Recents)
 
     @Test
-    fun `locking, the power menu and screenshots need the lock service, nothing else does (#382)`() {
+    fun `locking, the power menu, screenshots and the recent apps need the lock service, nothing else does (#382)`() {
         GestureAction.entries.forEach { action ->
             val gestures = Gestures(doubleTap = action)
             assertEquals(action in lockActions, gestures.needsLockService, "$action")

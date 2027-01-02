@@ -326,6 +326,7 @@ class HomeFlowsTest(
         val locks = screenLock.locks
         val powerMenus = screenLock.powerMenus
         val screenshots = screenLock.screenshots
+        val recents = screenLock.recents
         perform(gesture)
         val what = "$gesture set to $action"
         when (action) {
@@ -371,6 +372,26 @@ class HomeFlowsTest(
 
             GestureAction.Screenshot -> {
                 expect(screenLock.screenshots == screenshots + 1) { "$what didn't take a screenshot" }
+            }
+
+            GestureAction.Recents -> {
+                expect(screenLock.recents == recents + 1) { "$what didn't show the recent apps" }
+            }
+
+            // No profile has one of these; PhoneActionsTest shows what each does.
+            GestureAction.Focus,
+            GestureAction.NextCartridge,
+            GestureAction.Flashlight,
+            GestureAction.PlayPause,
+            GestureAction.NextTrack,
+            GestureAction.Volume,
+            GestureAction.Internet,
+            GestureAction.Camera,
+            GestureAction.Alarms,
+            GestureAction.Timers,
+            GestureAction.Assistant,
+            -> {
+                fail("$what isn't checked here")
             }
 
             GestureAction.Cartridges -> {
@@ -654,6 +675,7 @@ class HomeFlowsTest(
         var locks = 0
         var powerMenus = 0
         var screenshots = 0
+        var recents = 0
         override val available = MutableStateFlow(true)
 
         override fun lock(): Boolean {
@@ -668,6 +690,11 @@ class HomeFlowsTest(
 
         override fun takeScreenshot(): Boolean {
             screenshots++
+            return true
+        }
+
+        override fun openRecents(): Boolean {
+            recents++
             return true
         }
 

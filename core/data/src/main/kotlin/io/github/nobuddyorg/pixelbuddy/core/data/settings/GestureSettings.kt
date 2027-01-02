@@ -260,7 +260,10 @@ enum class Gesture {
     val onButton: Boolean get() = this == ButtonTap || this == ButtonSwipeUp || this == ButtonLongPress
 }
 
-/** What a gesture does, in the order Settings → Gestures lists them. Stored in the settings: don't rename. */
+/**
+ * What a gesture does, in the order Settings → Gestures lists them: home's own, then the phone's, then what opens an app.
+ * Stored in the settings: don't rename.
+ */
 @Serializable
 enum class GestureAction {
     Nothing,
@@ -271,11 +274,29 @@ enum class GestureAction {
      * Search button stays while no gesture opens that.
      */
     AllApps,
+    Settings,
+
+    /**
+     * Starts a focus (#95) as long as the last one; while one is on, asks whether to end it early, like a tap on its
+     * countdown. Without apps to pause: its settings.
+     */
+    Focus,
+
+    /** Lists the cartridges to put one in or eject it, like a tap on the slot (#102); none yet: their settings. */
+    Cartridges,
+
+    /** Puts the next cartridge in without the list (#382), after the last one the usual setup; none yet: their settings. */
+    NextCartridge,
+
+    /**
+     * Plays one of the world's rare surprises at once (#332), whatever the motion, unless Android's animations are off;
+     * nothing without a world.
+     */
+    Surprise,
     Notifications,
 
     /** Pulls down the quick settings (#382), as a swipe with two fingers does. */
     QuickSettings,
-    Settings,
 
     /** Locks the screen through the opt-in lock service (#16). */
     Lock,
@@ -286,14 +307,35 @@ enum class GestureAction {
     /** Takes a screenshot of home (#382), as Android's own buttons do: PixelBuddy never gets it. */
     Screenshot,
 
-    /** Lists the cartridges to put one in or eject it, like a tap on the slot (#102); none yet: their settings. */
-    Cartridges,
+    /** Shows Android's recent apps (#382), as the system's own button or swipe does. */
+    Recents,
 
-    /**
-     * Plays one of the world's rare surprises at once (#332), whatever the motion, unless Android's animations are off;
-     * nothing without a world.
-     */
-    Surprise,
+    /** Switches the flashlight on or off (#382). */
+    Flashlight,
+
+    /** Presses a headset's play button (#382): pauses what plays, or plays on. */
+    PlayPause,
+
+    /** Presses a headset's button for the next track (#382). */
+    NextTrack,
+
+    /** Shows Android's volume slider (#382). */
+    Volume,
+
+    /** Opens Android's panel for Wi-Fi and mobile data (#382); an app can't switch them itself. */
+    Internet,
+
+    /** Opens the camera (#382). */
+    Camera,
+
+    /** Opens the clock app at its alarms (#382). */
+    Alarms,
+
+    /** Opens the clock app at its timers (#382). */
+    Timers,
+
+    /** Opens the phone's assistant, listening (#382). */
+    Assistant,
 
     /** Opens a group over home (#382), or all groups, see [Gestures.group]; always as a pop-up. */
     Group,
@@ -303,5 +345,6 @@ enum class GestureAction {
     ;
 
     /** Whether only the lock service can do it: Android lets no other part of an app (#16, #382). */
-    val needsLockService: Boolean get() = this == Lock || this == PowerMenu || this == Screenshot
+    val needsLockService: Boolean
+        get() = this == Lock || this == PowerMenu || this == Screenshot || this == Recents
 }

@@ -54,6 +54,54 @@ internal fun Gestures.actionLabel(
             stringResource(R.string.home_cartridge_switch)
         }
 
+        GestureAction.Recents -> {
+            stringResource(R.string.home_action_recents)
+        }
+
+        GestureAction.Flashlight -> {
+            stringResource(R.string.home_action_flashlight)
+        }
+
+        GestureAction.PlayPause -> {
+            stringResource(R.string.home_action_play_pause)
+        }
+
+        GestureAction.NextTrack -> {
+            stringResource(R.string.home_action_next_track)
+        }
+
+        GestureAction.Volume -> {
+            stringResource(R.string.home_action_volume)
+        }
+
+        GestureAction.Internet -> {
+            stringResource(R.string.home_action_internet)
+        }
+
+        GestureAction.Camera -> {
+            stringResource(R.string.home_action_camera)
+        }
+
+        GestureAction.Alarms -> {
+            stringResource(R.string.home_action_alarms)
+        }
+
+        GestureAction.Timers -> {
+            stringResource(R.string.home_action_timers)
+        }
+
+        GestureAction.Assistant -> {
+            stringResource(R.string.home_action_assistant)
+        }
+
+        GestureAction.Focus -> {
+            stringResource(R.string.home_action_focus)
+        }
+
+        GestureAction.NextCartridge -> {
+            stringResource(R.string.home_action_next_cartridge)
+        }
+
         GestureAction.Surprise -> {
             stringResource(R.string.home_action_surprise)
         }

@@ -27,6 +27,12 @@
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
 
     <!--
+        The clock app at its alarms, from the clock on home, or its timers, from a gesture (#382): many clock apps guard
+        these pages with it. PixelBuddy only opens them and never sets an alarm. Not asked: Android grants it with the app.
+    -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+
+    <!--
         Cartridge tags (#102): Android hands PixelBuddy only its own tags, and a tag is written only on the cartridge's
         "Write NFC tag" page. Not asked: Android grants it with the app. Phones without NFC just don't offer tags.
     -->
@@ -199,5 +205,24 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <!--
+            Opt-in lock service for gestures that lock, open the power menu or the recent apps, or take a screenshot (#16,
+            #382): runs only while the user turns it on in the accessibility settings, gets no events, can't read the screen. See
+            LockService and PRIVACY.md. Google Play wants an accessibility declaration with a video for it
+            (docs/PLAY.md).
+        -->
+        <service
+            android:name=".LockService"
+            android:exported="true"
+            android:label="@string/lock_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/lock_service" />
+        </service>
     </application>
 </manifest>

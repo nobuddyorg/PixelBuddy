@@ -334,6 +334,8 @@ class SettingsScreenTest {
 
         override fun takeScreenshot() = available.value
 
+        override fun openRecents() = available.value
+
         override fun settingsIntent() = Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
     }
 
@@ -343,6 +345,7 @@ class SettingsScreenTest {
         action: String,
     ) {
         compose.onNodeWithText(gesture).performScrollTo().performClick()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(action) and isSelectable())
         compose.onNode(hasText(action) and isSelectable()).performClick()
     }
 
@@ -1097,6 +1100,27 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun `what a gesture can do is in sections, home's own first (#382)`() {
+        // In the order they are listed, each section in one piece.
+        val sections = GestureAction.entries.map { it.section }
+        assertEquals(
+            listOf(
+                null,
+                R.string.gesture_section_home,
+                R.string.gesture_section_phone,
+                R.string.gesture_section_apps,
+                null,
+            ),
+            sections.filterIndexed { i, section -> i == 0 || section != sections[i - 1] },
+        )
+
+        showRoute(FakeScreenLock(on = true), startPage = SettingsPage.Gestures)
+        chooseGesture("Double tap on empty space", "Flashlight")
+        assertEquals(GestureAction.Flashlight, settings.value.gestures.doubleTap)
+        compose.onNodeWithText("Flashlight").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun `a gesture can open a group or all groups, named in its row (#382)`() {
         settings.value = Settings(groups = GroupSettings(listOf(AppGroup("g1", "Games"), AppGroup("g2", "Chats"))))
         showRoute()
@@ -1108,6 +1132,7 @@ class SettingsScreenTest {
         compose.onNodeWithText("Open Chats").assertIsDisplayed()
 
         compose.onNodeWithText("Swipe left").performClick()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Chats") and isSelectable())
         compose.onNode(hasText("Chats") and isSelectable()).assertIsSelected()
         compose.onNodeWithText("All groups").performClick()
         assertNull(settings.value.gestures.group(Gesture.SwipeLeft))
@@ -1117,7 +1142,8 @@ class SettingsScreenTest {
         settings.value =
             Settings(gestures = Gestures().with(Gesture.SwipeLeft, GestureAction.Group, group = "gone"))
         compose.onNodeWithText("Open a group · group missing").performClick()
-        // Without groups there is none to choose.
+        // Without groups there is none to choose: the apps follow the last action.
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Open an app".uppercase()))
         compose.onNodeWithText("Open a group".uppercase()).assertDoesNotExist()
     }
 
@@ -1135,8 +1161,7 @@ class SettingsScreenTest {
         chooseGesture("Tap the button", "Notifications")
         // Back on its own page, not on the other gestures'.
         compose.onNodeWithText("Show on home").assertExists()
-        compose.onNodeWithText("Swipe up on the button").performScrollTo().performClick()
-        compose.onNodeWithText("Clock").performScrollTo().performClick()
+        chooseGesture("Swipe up on the button", "Clock")
         compose.onNodeWithText("Long press on the button").performScrollTo().performClick()
         Espresso.pressBack()
 
@@ -1194,8 +1219,23 @@ class SettingsScreenTest {
 
         chooseGesture("Long press on the button", "Power menu")
 
+        // Asked as soon as it is chosen; the choice stays, and the page still offers the service.
+        compose.onNodeWithText("Turn on PixelBuddy lock?").assertIsDisplayed()
+        compose.onNodeWithText("► No, thanks").performClick()
+        compose.onNodeWithText("Turn on PixelBuddy lock?").assertDoesNotExist()
+        assertEquals(GestureAction.PowerMenu, settings.value.gestures.button.longPress.action)
         compose.onNodeWithText("► Turn on in accessibility settings").performScrollTo().performClick()
         compose.onNodeWithText("Turn on PixelBuddy lock?").assertIsDisplayed()
+    }
+
+    @Test
+    fun `with the lock service on, an action of it is chosen without a question`() {
+        showRoute(FakeScreenLock(on = true), startPage = SettingsPage.Gestures)
+
+        chooseGesture("Double tap on empty space", "Lock screen")
+
+        assertEquals(GestureAction.Lock, settings.value.gestures.doubleTap)
+        compose.onNodeWithText("Turn on PixelBuddy lock?").assertDoesNotExist()
     }
 
     @Test
@@ -1494,9 +1534,10 @@ class SettingsScreenTest {
 
         chooseGesture("Double tap on empty space", "Lock screen")
         assertEquals(GestureAction.Lock, settings.value.gestures.doubleTap)
+        compose.onNodeWithText("► No, thanks").performScrollTo().performClick()
         compose
             .onNodeWithText(
-                "Off: turn it on so your gestures can lock the screen, open the power menu and take screenshots.",
+                "Off: turn it on so your gestures can lock the screen, open the power menu or the recent apps and take screenshots.",
             ).performScrollTo()
             .assertIsDisplayed()
         compose.onNodeWithText("► Turn on in accessibility settings").performScrollTo().performClick()
@@ -1510,7 +1551,7 @@ class SettingsScreenTest {
         lock.available.value = true
         compose
             .onNodeWithText(
-                "On: your gestures can lock the screen, open the power menu and take screenshots.",
+                "On: your gestures can lock the screen, open the power menu or the recent apps and take screenshots.",
             ).assertIsDisplayed()
         compose.onNodeWithText("► Turn on in accessibility settings").assertDoesNotExist()
 
@@ -1581,7 +1622,7 @@ class SettingsScreenTest {
         compose.onNodeWithText("Turn on PixelBuddy lock?").assertDoesNotExist()
         compose
             .onNodeWithText(
-                "On: your gestures can lock the screen, open the power menu and take screenshots.",
+                "On: your gestures can lock the screen, open the power menu or the recent apps and take screenshots.",
             ).assertIsDisplayed()
         assertNull(nextStartedActivity())
     }
