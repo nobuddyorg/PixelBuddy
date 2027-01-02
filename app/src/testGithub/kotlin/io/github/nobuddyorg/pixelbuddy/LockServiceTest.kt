@@ -12,8 +12,10 @@ import io.github.nobuddyorg.pixelbuddy.core.data.cartridges.CartridgeSwitch
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Cartridge
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeContent
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.CartridgeSettings
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.HomeButton
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Test
@@ -72,6 +74,30 @@ class LockServiceTest {
         assertTrue(LockService.available.value)
         assertTrue(LockService.lock())
         assertEquals(listOf(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN), shadowOf(service).globalActionsPerformed)
+    }
+
+    @Test
+    fun `the floating button's power menu and screenshots go through the service too (#382)`() {
+        val button = HomeButton(enabled = true)
+        useGestures(Gestures(button = button).with(Gesture.ButtonTap, GestureAction.PowerMenu))
+        assertFalse(LockService.openPowerMenu() || LockService.takeScreenshot())
+
+        val service = controller.create().get()
+        service.onServiceConnected()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(LockService.available.value)
+
+        assertTrue(LockService.openPowerMenu())
+        assertTrue(LockService.takeScreenshot())
+        assertEquals(
+            listOf(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG, AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT),
+            shadowOf(service).globalActionsPerformed,
+        )
+
+        // Turned off, the button asks for nothing any more.
+        useGestures(Gestures(button = button.copy(enabled = false)))
+        idleUntil { !LockService.available.value }
+        assertFalse(LockService.available.value)
     }
 
     @Test

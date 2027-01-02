@@ -93,8 +93,11 @@ enum class SettingsPage {
     Notifications,
     Gestures,
 
-    /** The app a gesture opens (#96), for the gesture in the settings' state. */
-    GestureApp,
+    /** What a gesture does, all there is to choose from, for the gesture in the settings' state (#96, #382). */
+    GestureChoice,
+
+    /** The round floating button on home (#382): its gestures, icon and place. */
+    FloatingButton,
 
     /** What the search on home finds, and its ▲ Search button (#105: out of the gestures). */
     Search,
@@ -134,7 +137,7 @@ enum class SettingsPage {
                 IconStyle, AppIconEditor -> Icons
                 WidgetPicker -> Widget
                 WeatherPlace, WeatherTap -> Weather
-                GestureApp -> Gestures
+                GestureChoice, FloatingButton -> Gestures
                 FocusApps, FocusSchedules -> Focus
                 GroupEditor -> Groups
                 GroupApps -> GroupEditor
@@ -462,8 +465,8 @@ sealed interface SettingsAction {
     /** Asks first ([Disclosure], #75), then opens the system screen to turn the lock service on (#16). */
     data object TurnOnLockService : SettingsAction
 
-    /** Opens the app picker for [gesture]: its row cycled onto "Open an app", or opens one already (#96). */
-    data class ChooseGestureApp(
+    /** Opens the page with everything [gesture] can do (#96, #382). */
+    data class ChooseGesture(
         val gesture: Gesture,
     ) : SettingsAction
 
@@ -761,8 +764,27 @@ private fun PageContent(
 
         SettingsPage.Gestures -> {
             val stored = state.settings.gestures
-            val gestures = if (state.lockServiceOn != null) stored else stored.withoutLock()
-            GesturesPage(gestures, state.lockServiceOn, state.apps + state.hiddenApps, update, onAction)
+            val gestures = if (state.lockServiceOn != null) stored else stored.withoutLockService()
+            GesturesPage(
+                gestures,
+                state.lockServiceOn,
+                state.apps + state.hiddenApps,
+                state.settings.groups,
+                update,
+                onAction,
+            )
+        }
+
+        SettingsPage.FloatingButton -> {
+            val stored = state.settings.gestures
+            FloatingButtonPage(
+                if (state.lockServiceOn != null) stored else stored.withoutLockService(),
+                state.lockServiceOn,
+                state.apps + state.hiddenApps,
+                state.settings.groups,
+                update,
+                onAction,
+            )
         }
 
         SettingsPage.Search -> {
@@ -894,7 +916,7 @@ private fun PageContent(
         SettingsPage.AppIconEditor,
         SettingsPage.WeatherPlace,
         SettingsPage.WeatherTap,
-        SettingsPage.GestureApp,
+        SettingsPage.GestureChoice,
         -> {}
     }
 }
@@ -928,7 +950,8 @@ internal val SettingsPage.title: Int
             SettingsPage.Weather, SettingsPage.WeatherPlace, SettingsPage.WeatherTap -> R.string.weather_title
             SettingsPage.Calendar -> R.string.settings_calendar
             SettingsPage.Notifications -> R.string.settings_notifications
-            SettingsPage.Gestures, SettingsPage.GestureApp -> R.string.settings_gestures
+            SettingsPage.Gestures, SettingsPage.GestureChoice -> R.string.settings_gestures
+            SettingsPage.FloatingButton -> R.string.settings_button
             SettingsPage.Search -> R.string.settings_home_search
             SettingsPage.LaunchPause -> R.string.settings_launch_pause
             SettingsPage.Focus -> R.string.settings_focus

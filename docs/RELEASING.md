@@ -136,7 +136,7 @@ The app has two flavors in the `store` dimension (`build-logic/.../AndroidApplic
 
 | Flavor | Built as | Differences |
 |---|---|---|
-| `github` (default) | the APK on GitHub Releases | "Buy me a coffee" opens buymeacoffee.com/nobuddy in the browser; no Google Play code. Has the lock service, so a gesture can lock the screen (#16) |
+| `github` (default) | the APK on GitHub Releases | "Buy me a coffee" opens buymeacoffee.com/nobuddy in the browser; no Google Play code. Has the lock service, so a gesture can lock the screen (#16), open the power menu or take a screenshot (#382) |
 | `play` | the App Bundle for Google Play | Coffees through Google Play Billing (#77): adds the library and `com.android.vending.BILLING`. No lock service ([PLAY.md](PLAY.md#accessibility-api-declaration)) |
 
 Both share the package name and version code. CI, the emulator tests and the benchmarks use `github`; `play` is

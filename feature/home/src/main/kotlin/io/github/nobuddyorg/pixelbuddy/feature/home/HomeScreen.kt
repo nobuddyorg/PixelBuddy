@@ -66,6 +66,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -90,6 +91,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.roundToIntRect
@@ -107,9 +109,11 @@ import io.github.nobuddyorg.pixelbuddy.core.data.apps.ListItem
 import io.github.nobuddyorg.pixelbuddy.core.data.apps.Profile
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.AppNotification
 import io.github.nobuddyorg.pixelbuddy.core.data.notifications.of
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.ButtonSide
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gesture
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.GestureAction
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.Gestures
+import io.github.nobuddyorg.pixelbuddy.core.data.settings.HomeButton
 import io.github.nobuddyorg.pixelbuddy.core.data.settings.LastAppOutlineShape
 import io.github.nobuddyorg.pixelbuddy.core.data.usage.LimitState
 import io.github.nobuddyorg.pixelbuddy.core.designsystem.Backdrop
@@ -198,7 +202,10 @@ data class RailOptions(
  * controls (which swipe aside themselves, #103).
  * [onOpenNotifications] opens the notification shade and returns false if it can't, then the search opens
  * instead. A double tap does nothing unless [gestures] give it an action, so single
- * taps aren't delayed. [onLock] locks the screen (#16). A gesture that opens an app (#96) starts it like a tap
+ * taps aren't delayed. [onLock] locks the screen (#16), [onPowerMenu] and [onScreenshot] are the lock service's too
+ * (#382). The round floating button ([Gestures.button]), on the favorites while they aren't reordered, has gestures of
+ * its own; it keeps off the letters, "▲ Search" and the pet, and the favorites scroll out from under it ([ButtonSpot]).
+ * A gesture that opens a group shows it as a pop-up, or calls [onMissingGroup] if it isn't there. One that opens an app (#96) starts it like a tap
  * ([onAppClick], so also after its pause, #98), or calls [onMissingApp] if it isn't there. Tapping an app starts it,
  * a long press opens its menu ([AppMenu]) with its newest notification at the top (#92); its "Rename" asks for the
  * new name here ([RenameDialog], #99), which goes to [onAppAction] as [AppAction.SetLabel]. The menu of an app in
@@ -238,7 +245,11 @@ fun HomeScreen(
     resetKey: Int = 0,
     gestures: Gestures = Gestures(),
     onOpenNotifications: () -> Boolean = { false },
+    /** Pulls down the quick settings (#382); false if it can't, then the search opens, as for the notifications. */
+    onOpenQuickSettings: () -> Boolean = { false },
     onLock: () -> Unit = {},
+    onPowerMenu: () -> Unit = {},
+    onScreenshot: () -> Unit = {},
     /** A gesture that lists the cartridges (#102). */
     onCartridges: () -> Unit = {},
     /**
@@ -246,8 +257,12 @@ fun HomeScreen(
      * by a focus (#95). Its key, if the gesture has one.
      */
     onMissingApp: (AppKey?) -> Unit = {},
+    /** The group a gesture opens (#382) was deleted or has no apps to show. */
+    onMissingGroup: () -> Unit = {},
     header: @Composable () -> Unit = {},
     icon: @Composable (LauncherApp) -> Unit = {},
+    /** An app's icon on the floating button (#382), which opens it. */
+    buttonIcon: @Composable (LauncherApp) -> Unit = icon,
     /** An app's shortcuts for its menu (#17), read when the menu opens. */
     shortcuts: suspend (LauncherApp) -> AppShortcuts = { AppShortcuts.None },
     shortcutIcon: @Composable (AppShortcut) -> Unit = {},
@@ -443,13 +458,16 @@ fun HomeScreen(
     // The group open over home instead, by id, and whether all groups are, under it; Home closes both.
     var poppedUp by rememberSaveable(resetKey) { mutableStateOf<String?>(null) }
     var allPoppedUp by rememberSaveable(resetKey) { mutableStateOf(false) }
-    val popUp = home.groups.firstOrNull { groupsPopUp && it.id == poppedUp && it.apps.isNotEmpty() }
+    // Opened by a gesture (#382), a group is always over home, wherever a tap on it opens it.
+    var gesturePopUp by rememberSaveable(resetKey) { mutableStateOf(false) }
+    val popUp = home.groups.firstOrNull { (groupsPopUp || gesturePopUp) && it.id == poppedUp && it.apps.isNotEmpty() }
     val allGroups = remember(home.groups) { HomeFavorite.AllGroups.of(home.groups) }
-    val allPopUp = allGroups?.takeIf { groupsPopUp && allPoppedUp }
+    val allPopUp = allGroups?.takeIf { (groupsPopUp || gesturePopUp) && allPoppedUp }
     val poppingUp = popUp != null || allPopUp != null
     val closePopUps = {
         poppedUp = null
         allPoppedUp = false
+        gesturePopUp = false
     }
     // Gone with its last app or the setting: it doesn't come back with them. Not before the apps are loaded, after the
     // process was recreated.
@@ -513,6 +531,17 @@ fun HomeScreen(
         val app = key?.let { wanted -> (home.apps + home.hidden).firstOrNull { it.app.key == wanted }?.app }
         if (app == null) onMissingApp(key) else onAppClick(app, null)
     }
+    val openGroup: (String?) -> Unit = { id ->
+        if (id == null && allGroups != null) {
+            allPoppedUp = true
+            gesturePopUp = true
+        } else if (id != null && home.groups.any { it.id == id && it.apps.isNotEmpty() }) {
+            poppedUp = id
+            gesturePopUp = true
+        } else {
+            onMissingGroup()
+        }
+    }
     val perform: (Gesture) -> Unit = { gesture ->
         when (gestures.action(gesture)) {
             GestureAction.Nothing -> Unit
@@ -523,14 +552,22 @@ fun HomeScreen(
 
             GestureAction.Notifications -> if (!onOpenNotifications()) view = HomeView.Search
 
+            GestureAction.QuickSettings -> if (!onOpenQuickSettings()) view = HomeView.Search
+
             GestureAction.Settings -> openSettings()
 
             GestureAction.Lock -> onLock()
+
+            GestureAction.PowerMenu -> onPowerMenu()
+
+            GestureAction.Screenshot -> onScreenshot()
 
             GestureAction.Cartridges -> onCartridges()
 
             // One of the world's surprises at once (#332); nothing without a world or with Android's animations off.
             GestureAction.Surprise -> backdropState.surprise()
+
+            GestureAction.Group -> openGroup(gestures.group(gesture))
 
             GestureAction.App -> openApp(gestures.app(gesture))
         }
@@ -731,7 +768,7 @@ fun HomeScreen(
                 summary = pluralStringResource(R.plurals.home_group_description, count, group.name, count),
                 open = open,
                 icon = { groupIcon(group) },
-                onToggle = { if (groupsPopUp) poppedUp = group.id else toggle() },
+                onToggle = { if (groupsPopUp || poppingUp) poppedUp = group.id else toggle() },
                 longClickLabel = if (favoriteRow == null) editLabel else groupMenuLabel,
                 onLongClick = { if (favoriteRow == null) onEditGroup(group) else menuRow = favoriteRow },
                 layout = layout,
@@ -838,6 +875,37 @@ fun HomeScreen(
         val free = view == HomeView.Favorites && !reordering && !covered && menuRow == null && renaming == null
         if (day != null && free) day() else view = HomeView.Favorites
     }
+
+    // The floating button (#382) on the favorites. Where it is depends on the row below them, known once that is laid
+    // out: until then it isn't there, so it never jumps.
+    val button = gestures.button
+    var barSize by remember { mutableStateOf(IntSize.Zero) }
+    val searchLabelWidth = searchLabelWidth(button.enabled && gestures.showsSearchButton)
+    val atEnd = button.side == ButtonSide.End
+    val buttonSpot =
+        if (!button.enabled || barSize.width == 0 || view == HomeView.AllApps || reordering) {
+            null
+        } else {
+            with(density) {
+                ButtonSpot.of(
+                    row = barSize.width,
+                    bar = barSize.height,
+                    label = searchLabelWidth,
+                    petAtEnd = pet?.let { petPlace.fromEnd },
+                    size = ButtonSize.roundToPx(),
+                    atEnd = atEnd,
+                    // The row reaches a little under the letters' touch area, the button doesn't.
+                    side = (button.sideDp.dp + if (atEnd) RailOverlap else 0.dp).roundToPx(),
+                    bottom =
+                        button.bottomDp
+                            .coerceIn(0, HomeButton.MAX_BOTTOM_DP)
+                            .dp
+                            .roundToPx(),
+                    gap = PetLane.GAP.roundToPx(),
+                    rowHeight = ButtonRowRoom.roundToPx(),
+                )
+            }
+        }
 
     Box(
         modifier =
@@ -1049,7 +1117,7 @@ fun HomeScreen(
                 ) { header() }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     // Up to the letters; the rows' own end padding keeps them off the letters.
-                    Column(Modifier.fillMaxSize().padding(end = railInset + Rail.WIDTH - 4.dp)) {
+                    Column(Modifier.fillMaxSize().padding(end = railInset + Rail.WIDTH - RailOverlap)) {
                         if (view == HomeView.AllApps) {
                             AllApps(
                                 rows = rows,
@@ -1106,6 +1174,7 @@ fun HomeScreen(
                                 widget = widget,
                                 widgetBelow = widgetBelow,
                                 favoritesPaused = favoritesPaused,
+                                clear = with(density) { (buttonSpot?.clear ?: 0).toDp() },
                             )
                         }
                         if (home.apps.isNotEmpty()) {
@@ -1126,6 +1195,8 @@ fun HomeScreen(
                                 // Still while something covers home, like the sky (#166).
                                 petPaused = pulling || menuRow != null || renaming != null || covered || poppingUp,
                                 petPlace = petPlace,
+                                button = buttonSpot,
+                                modifier = Modifier.onSizeChanged { barSize = it },
                             )
                         }
                     }
@@ -1139,6 +1210,31 @@ fun HomeScreen(
                         backStrip = gestureEdge,
                         modifier = Modifier.align(Alignment.CenterEnd),
                     )
+                    if (buttonSpot != null) {
+                        val tapApp =
+                            gestures.app(Gesture.ButtonTap)?.takeIf { button.icon == null }?.let { key ->
+                                (home.apps + home.hidden).firstOrNull { it.app.key == key }?.app
+                            }
+                        val tapGroup =
+                            gestures.group(Gesture.ButtonTap)?.takeIf { button.icon == null }?.let { id ->
+                                home.groups.firstOrNull { it.id == id }
+                            }
+                        val action: @Composable (Gesture) -> ButtonAction? = { gesture ->
+                            gestures.actionLabel(gesture, home)?.let { label ->
+                                ButtonAction(label) { perform(gesture) }
+                            }
+                        }
+                        FloatingButton(
+                            spot = buttonSpot,
+                            name = stringResource(R.string.home_button),
+                            pixels = tapGroup?.icon?.pixels ?: button.shownIcon.pixels,
+                            tap = action(Gesture.ButtonTap),
+                            swipeUp = action(Gesture.ButtonSwipeUp),
+                            longPress = action(Gesture.ButtonLongPress),
+                            appIcon = tapApp?.let { app -> ({ buttonIcon(app) }) },
+                            modifier = Modifier.padding(end = railInset + Rail.WIDTH - RailOverlap),
+                        )
+                    }
                 }
             }
         }
@@ -1244,10 +1340,12 @@ private fun Favorites(
     lastApp: LauncherApp? = null,
     lastAppOnTop: Boolean = true,
     favoritesPaused: Boolean = false,
+    /** Kept free below the last one (#382), so it scrolls out from under the floating button. */
+    clear: Dp = 0.dp,
 ) {
     val overscroll = rememberOverscrollSwipes(swipes)
     LazyColumn(
-        contentPadding = PaddingValues(start = sideMargin, end = 8.dp, top = ListTop, bottom = 8.dp),
+        contentPadding = PaddingValues(start = sideMargin, end = 8.dp, top = ListTop, bottom = 8.dp + clear),
         modifier = modifier.fillMaxWidth().nestedScroll(overscroll),
     ) {
         if (widget != null && !widgetBelow) item(key = "widget") { widget() }
@@ -1451,6 +1549,12 @@ internal fun SectionLabel(section: String) {
 internal val SectionPlate = PixelBuddyColors.Shadow.copy(alpha = 0.85f)
 
 private val SwipeDistance = 64.dp
+
+/** How far the lists reach into the letters' touch area: their rows' own end padding keeps them off the letters. */
+private val RailOverlap = 4.dp
+
+/** With about an app's row of room below the floating button (#382), the last favorite shows there. */
+private val ButtonRowRoom = 64.dp
 
 /**
  * A swipe let go quicker than this per second acts like a long one: on home (#87) and on the media row (#103). In dp,

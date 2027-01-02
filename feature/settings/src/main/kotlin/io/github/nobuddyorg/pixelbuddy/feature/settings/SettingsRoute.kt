@@ -332,8 +332,8 @@ fun SettingsRoute(
         rememberSaveable(saver = GroupEditing.saver(update)) { GroupEditing(update, groupId = editGroupOf) }
     // What was typed in the main page's search (#105), kept while a page it found is open.
     var query by rememberSaveable { mutableStateOf("") }
-    // The gesture whose app is being picked (#96), by name.
-    var gestureApp by rememberSaveable { mutableStateOf<String?>(null) }
+    // The gesture whose action is being chosen (#96, #382), by name.
+    var chosenGesture by rememberSaveable { mutableStateOf<String?>(null) }
     // The world shown full size from its card (#337), by name.
     var worldPreview by rememberSaveable { mutableStateOf<String?>(null) }
     // The cartridge whose editor is open (#102), whether its name takes the keyboard (a new one), the one to delete,
@@ -573,22 +573,23 @@ fun SettingsRoute(
             return
         }
 
-        SettingsPage.GestureApp -> {
-            val gesture = Gesture.entries.firstOrNull { it.name == gestureApp }
-            if (gesture == null) LaunchedEffect(Unit) { page = SettingsPage.Gestures }
+        SettingsPage.GestureChoice -> {
+            val gesture = Gesture.entries.firstOrNull { it.name == chosenGesture }
+            val from = if (gesture?.onButton == true) SettingsPage.FloatingButton else SettingsPage.Gestures
+            if (gesture == null) LaunchedEffect(Unit) { page = from }
             SettingsFrame(modifier) {
                 if (gesture != null) {
-                    GestureAppContent(
+                    GestureChoiceContent(
                         gesture = gesture,
+                        gestures = current.gestures.let { if (screenLock != null) it else it.withoutLockService() },
+                        canLock = screenLock != null,
+                        groups = current.groups,
                         apps = allApps,
-                        onPick = { app ->
-                            onUpdate {
-                                val action = if (app == null) GestureAction.Nothing else GestureAction.App
-                                it.copy(gestures = it.gestures.with(gesture, action, app?.key))
-                            }
-                            page = SettingsPage.Gestures
+                        onPick = { action, app, group ->
+                            onUpdate { it.copy(gestures = it.gestures.with(gesture, action, app, group)) }
+                            page = from
                         },
-                        onBack = { page = SettingsPage.Gestures },
+                        onBack = { page = from },
                     )
                 }
             }
@@ -808,9 +809,9 @@ fun SettingsRoute(
                         page = SettingsPage.AppIconEditor
                     }
 
-                    is SettingsAction.ChooseGestureApp -> {
-                        gestureApp = action.gesture.name
-                        page = SettingsPage.GestureApp
+                    is SettingsAction.ChooseGesture -> {
+                        chosenGesture = action.gesture.name
+                        page = SettingsPage.GestureChoice
                     }
 
                     is SettingsAction.Update -> {

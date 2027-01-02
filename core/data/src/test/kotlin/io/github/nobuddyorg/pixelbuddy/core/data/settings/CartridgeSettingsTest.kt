@@ -289,12 +289,16 @@ class CartridgeSettingsTest {
     fun `a gesture that locks in any cartridge or the usual setup keeps the lock service`() {
         val locks = CartridgeContent(gestures = Gestures(doubleTap = GestureAction.Lock))
 
-        assertFalse(Settings().mayLock)
-        assertTrue(Settings(gestures = Gestures(swipeDown = GestureAction.Lock)).mayLock)
-        assertTrue(Settings(cartridges = CartridgeSettings(list = listOf(cartridge(1, content = locks)))).mayLock)
-        assertTrue(Settings(cartridges = CartridgeSettings(usual = locks)).mayLock)
+        assertFalse(Settings().needsLockService)
+        assertTrue(Settings(gestures = Gestures(swipeDown = GestureAction.Lock)).needsLockService)
+        assertTrue(
+            Settings(cartridges = CartridgeSettings(list = listOf(cartridge(1, content = locks)))).needsLockService,
+        )
+        assertTrue(Settings(cartridges = CartridgeSettings(usual = locks)).needsLockService)
         assertFalse(
-            Settings(cartridges = CartridgeSettings(list = listOf(cartridge(1, content = CartridgeContent())))).mayLock,
+            Settings(
+                cartridges = CartridgeSettings(list = listOf(cartridge(1, content = CartridgeContent()))),
+            ).needsLockService,
         )
     }
 

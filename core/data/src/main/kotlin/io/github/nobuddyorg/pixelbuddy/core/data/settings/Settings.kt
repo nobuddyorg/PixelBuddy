@@ -91,10 +91,10 @@ data class Settings(
                 timeLimits.apps + focus.apps + cartridges.appKeys
 
     /**
-     * Whether a gesture locks the screen now, or will once a cartridge goes in or out (#102): the lock service (#16)
-     * stays on while one does.
+     * Whether a gesture needs the lock service (#16) now, or will once a cartridge goes in or out (#102): it stays on
+     * while one does.
      */
-    val mayLock: Boolean get() = gestures.usesLock || cartridges.usesLock
+    val needsLockService: Boolean get() = gestures.needsLockService || cartridges.needsLockService
 
     /** The cartridges changed by [change] (#102). */
     fun withCartridges(change: (CartridgeSettings) -> CartridgeSettings): Settings =

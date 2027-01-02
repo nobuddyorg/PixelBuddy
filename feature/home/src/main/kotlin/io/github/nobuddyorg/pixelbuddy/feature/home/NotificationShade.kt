@@ -8,17 +8,27 @@ import android.content.Context
  * non-public `StatusBarManager.expandNotificationsPanel()` (needs `EXPAND_STATUS_BAR`). Returns false where that
  * isn't possible, so home can fall back to search.
  */
-internal fun Context.expandNotificationShade(): Boolean {
-    // "statusbar" is the hidden Context.STATUS_BAR_SERVICE constant.
-    @SuppressLint("WrongConstant")
-    val service = getSystemService("statusbar")
-    return expandNotificationShade(service)
-}
+internal fun Context.expandNotificationShade(): Boolean = expandNotificationShade(statusBar())
 
-internal fun expandNotificationShade(service: Any?): Boolean {
+/** Pulls down the quick settings (#382) the same way, with `expandSettingsPanel()`; where that fails, the shade. */
+internal fun Context.expandQuickSettings(): Boolean = expandQuickSettings(statusBar())
+
+// "statusbar" is the hidden Context.STATUS_BAR_SERVICE constant.
+@SuppressLint("WrongConstant")
+private fun Context.statusBar(): Any? = getSystemService("statusbar")
+
+internal fun expandNotificationShade(service: Any?): Boolean = expand(service, "expandNotificationsPanel")
+
+internal fun expandQuickSettings(service: Any?): Boolean =
+    expand(service, "expandSettingsPanel") || expandNotificationShade(service)
+
+private fun expand(
+    service: Any?,
+    method: String,
+): Boolean {
     if (service == null) return false
     return try {
-        service.javaClass.getMethod("expandNotificationsPanel").invoke(service)
+        service.javaClass.getMethod(method).invoke(service)
         true
     } catch (_: ReflectiveOperationException) {
         // Missing, blocked by the hidden-API policy, or failed inside.

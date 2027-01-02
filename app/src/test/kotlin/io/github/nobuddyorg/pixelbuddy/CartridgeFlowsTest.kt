@@ -93,10 +93,9 @@ class CartridgeFlowsTest {
         gesture: String,
         app: String,
     ) {
-        // Nothing, the search, the list of all apps, ...: the gesture's row goes round until the app picker opens.
-        repeat(9) { if (!flow.showsText("OPEN AN APP")) flow.tap(gesture) }
-        flow.waitFor("the app picker") { flow.showsText("OPEN AN APP") }
-        // A long list: scrolled to the app first.
+        flow.tap(gesture)
+        flow.waitFor("the list of what it can do") { flow.showsText("Quick settings") }
+        // The apps come after the actions, in a long list: scrolled to the app first.
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(app))
         flow.tap(app)
     }

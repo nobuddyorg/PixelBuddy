@@ -83,16 +83,28 @@ data class Gestures(
     val doubleTapApp: AppKey? = null,
     val longPressApp: AppKey? = null,
     val tripleTapApp: AppKey? = null,
+    /** The group each gesture opens as a pop-up with [GestureAction.Group] (#382), by id; null for all groups. */
+    val swipeUpGroup: String? = null,
+    val swipeDownGroup: String? = null,
+    val swipeLeftGroup: String? = null,
+    val swipeRightGroup: String? = null,
+    val doubleTapGroup: String? = null,
+    val longPressGroup: String? = null,
+    val tripleTapGroup: String? = null,
+    /** The round floating button (#382), whose tap, swipe up and long press are gestures too. */
+    val button: HomeButton = HomeButton(),
 ) {
     /** What the four swipes do. */
     private val swipes: List<GestureAction> get() = listOf(swipeUp, swipeDown, swipeLeft, swipeRight)
 
     /** What every gesture does, as used. */
-    private val used: List<GestureAction> get() = swipes + effectiveLongPress + doubleTap + tripleTap
+    private val used: List<GestureAction> get() = Gesture.entries.map(::action)
 
-    /** Whether a gesture locks the screen, which needs the lock service. */
-    val usesLock: Boolean
-        get() = GestureAction.Lock in used
+    /** Whether a gesture locks the screen. */
+    val usesLock: Boolean get() = GestureAction.Lock in used
+
+    /** Whether a gesture needs the lock service, to lock or for what else only that can do (#382). */
+    val needsLockService: Boolean get() = used.any { it.needsLockService }
 
     /**
      * Whether a gesture on the favorites opens the search. A swipe down that falls back to it (no notification
@@ -114,98 +126,141 @@ data class Gestures(
     val effectiveLongPress: GestureAction
         get() = if (GestureAction.Settings !in swipes) GestureAction.Settings else longPress
 
-    /** What [gesture] does, as used: the long press opens the settings while no swipe does. */
-    fun action(gesture: Gesture): GestureAction =
+    /** What [gesture] is set to, as stored. */
+    private fun stored(gesture: Gesture): GestureTarget =
         when (gesture) {
-            Gesture.SwipeUp -> swipeUp
-            Gesture.SwipeDown -> swipeDown
-            Gesture.SwipeLeft -> swipeLeft
-            Gesture.SwipeRight -> swipeRight
-            Gesture.DoubleTap -> doubleTap
-            Gesture.TripleTap -> tripleTap
-            Gesture.LongPress -> effectiveLongPress
+            Gesture.SwipeUp -> GestureTarget(swipeUp, swipeUpApp, swipeUpGroup)
+            Gesture.SwipeDown -> GestureTarget(swipeDown, swipeDownApp, swipeDownGroup)
+            Gesture.SwipeLeft -> GestureTarget(swipeLeft, swipeLeftApp, swipeLeftGroup)
+            Gesture.SwipeRight -> GestureTarget(swipeRight, swipeRightApp, swipeRightGroup)
+            Gesture.DoubleTap -> GestureTarget(doubleTap, doubleTapApp, doubleTapGroup)
+            Gesture.TripleTap -> GestureTarget(tripleTap, tripleTapApp, tripleTapGroup)
+            Gesture.LongPress -> GestureTarget(longPress, longPressApp, longPressGroup)
+            Gesture.ButtonTap -> button.tap
+            Gesture.ButtonSwipeUp -> button.swipeUp
+            Gesture.ButtonLongPress -> button.longPress
+        }
+
+    /**
+     * What [gesture] does, as used: the long press opens the settings while no swipe does, and the floating button's do
+     * nothing while it is off.
+     */
+    fun action(gesture: Gesture): GestureAction =
+        when {
+            gesture == Gesture.LongPress -> effectiveLongPress
+            gesture.onButton && !button.enabled -> GestureAction.Nothing
+            else -> stored(gesture).action
         }
 
     /** The app [gesture] opens (#96); null if it opens none or its app is gone. */
-    fun app(gesture: Gesture): AppKey? {
-        if (action(gesture) != GestureAction.App) return null
-        return when (gesture) {
-            Gesture.SwipeUp -> swipeUpApp
-            Gesture.SwipeDown -> swipeDownApp
-            Gesture.SwipeLeft -> swipeLeftApp
-            Gesture.SwipeRight -> swipeRightApp
-            Gesture.DoubleTap -> doubleTapApp
-            Gesture.TripleTap -> tripleTapApp
-            Gesture.LongPress -> longPressApp
-        }
-    }
+    fun app(gesture: Gesture): AppKey? = stored(gesture).app.takeIf { action(gesture) == GestureAction.App }
 
-    /** [gesture] does [action]; [app] is kept only with [GestureAction.App], so no other action holds on to an app. */
+    /** The id of the group [gesture] opens with [GestureAction.Group] (#382); null for all groups. */
+    fun group(gesture: Gesture): String? = stored(gesture).group.takeIf { action(gesture) == GestureAction.Group }
+
+    /**
+     * [gesture] does [action]; [app] is kept only with [GestureAction.App] and [group] with [GestureAction.Group], so no
+     * other action holds on to one.
+     */
     fun with(
         gesture: Gesture,
         action: GestureAction,
         app: AppKey? = null,
+        group: String? = null,
     ): Gestures {
         val key = app.takeIf { action == GestureAction.App }
+        val id = group.takeIf { action == GestureAction.Group }
+        val target = GestureTarget(action, key, id)
         return when (gesture) {
-            Gesture.SwipeUp -> copy(swipeUp = action, swipeUpApp = key)
-            Gesture.SwipeDown -> copy(swipeDown = action, swipeDownApp = key)
-            Gesture.SwipeLeft -> copy(swipeLeft = action, swipeLeftApp = key)
-            Gesture.SwipeRight -> copy(swipeRight = action, swipeRightApp = key)
-            Gesture.DoubleTap -> copy(doubleTap = action, doubleTapApp = key)
-            Gesture.TripleTap -> copy(tripleTap = action, tripleTapApp = key)
-            Gesture.LongPress -> copy(longPress = action, longPressApp = key)
+            Gesture.SwipeUp -> copy(swipeUp = action, swipeUpApp = key, swipeUpGroup = id)
+            Gesture.SwipeDown -> copy(swipeDown = action, swipeDownApp = key, swipeDownGroup = id)
+            Gesture.SwipeLeft -> copy(swipeLeft = action, swipeLeftApp = key, swipeLeftGroup = id)
+            Gesture.SwipeRight -> copy(swipeRight = action, swipeRightApp = key, swipeRightGroup = id)
+            Gesture.DoubleTap -> copy(doubleTap = action, doubleTapApp = key, doubleTapGroup = id)
+            Gesture.TripleTap -> copy(tripleTap = action, tripleTapApp = key, tripleTapGroup = id)
+            Gesture.LongPress -> copy(longPress = action, longPressApp = key, longPressGroup = id)
+            Gesture.ButtonTap -> copy(button = button.copy(tap = target))
+            Gesture.ButtonSwipeUp -> copy(button = button.copy(swipeUp = target))
+            Gesture.ButtonLongPress -> copy(button = button.copy(longPress = target))
         }
     }
 
-    /** With nothing where a gesture locks: for a build that can't, with settings from one that can. */
-    fun withoutLock(): Gestures {
-        fun GestureAction.kept() = if (this == GestureAction.Lock) GestureAction.Nothing else this
-        return copy(
-            swipeUp = swipeUp.kept(),
-            swipeDown = swipeDown.kept(),
-            swipeLeft = swipeLeft.kept(),
-            swipeRight = swipeRight.kept(),
-            doubleTap = doubleTap.kept(),
-            tripleTap = tripleTap.kept(),
-            longPress = longPress.kept(),
-        )
-    }
+    /** With nothing where a gesture needs the lock service: for a build without it, with settings from one with it. */
+    fun withoutLockService(): Gestures =
+        Gesture.entries
+            .filter { stored(it).action.needsLockService }
+            .fold(this) { gestures, gesture -> gestures.with(gesture, GestureAction.Nothing) }
 
     /** Every app a gesture opens, e.g. to clean up after uninstalls. */
-    val appKeys: Set<AppKey>
-        get() =
-            setOfNotNull(
-                swipeUpApp,
-                swipeDownApp,
-                swipeLeftApp,
-                swipeRightApp,
-                doubleTapApp,
-                tripleTapApp,
-                longPressApp,
-            )
+    val appKeys: Set<AppKey> get() = Gesture.entries.mapNotNullTo(HashSet()) { stored(it).app }
 
     /** Without [apps] (they were uninstalled): those gestures still open an app, but none, which home says. */
-    fun without(apps: Set<AppKey>): Gestures {
-        if (appKeys.none { it in apps }) return this
+    fun without(apps: Set<AppKey>): Gestures =
+        Gesture.entries
+            .filter { stored(it).app in apps }
+            .fold(this) { gestures, gesture -> gestures.with(gesture, stored(gesture).action) }
+}
 
-        fun AppKey?.kept() = this?.takeUnless { it in apps }
-        return copy(
-            swipeUpApp = swipeUpApp.kept(),
-            swipeDownApp = swipeDownApp.kept(),
-            swipeLeftApp = swipeLeftApp.kept(),
-            swipeRightApp = swipeRightApp.kept(),
-            doubleTapApp = doubleTapApp.kept(),
-            tripleTapApp = tripleTapApp.kept(),
-            longPressApp = longPressApp.kept(),
-        )
+/** What one of the floating button's gestures does (#382), with the app or the group it opens, if it does that. */
+@Serializable
+data class GestureTarget(
+    val action: GestureAction = GestureAction.Nothing,
+    val app: AppKey? = null,
+    /** The group's id; null for all groups. */
+    val group: String? = null,
+)
+
+/**
+ * The floating button on home (#382), the one round thing there: what its gestures do, its [icon] and where it is. Off
+ * until chosen. What it does then needs no lock service, so switching it on asks for nothing.
+ */
+@Serializable
+data class HomeButton(
+    val enabled: Boolean = false,
+    val tap: GestureTarget = GestureTarget(GestureAction.AllApps),
+    val swipeUp: GestureTarget = GestureTarget(GestureAction.QuickSettings),
+    val longPress: GestureTarget = GestureTarget(GestureAction.Settings),
+    /** Null for the one of what a tap does. */
+    val icon: ButtonIcon? = null,
+    val side: ButtonSide = ButtonSide.End,
+    /** From that side: from the letters at the end, from the screen's edge at the start. */
+    val sideDp: Int = SIDE_DP,
+    /** From the bottom of home, above the navigation bar: 0 is beside "▲ Search". */
+    val bottomDp: Int = 0,
+) {
+    /** The icon it shows. */
+    val shownIcon: ButtonIcon get() = icon ?: ButtonIcon.of(tap.action)
+
+    companion object {
+        const val SIDE_DP: Int = 8
+        const val MAX_SIDE_DP: Int = 200
+        const val MAX_BOTTOM_DP: Int = 400
     }
 }
 
-/** The gestures on home, to read and change what each does. Not stored: [Gestures] has a property for each. */
-enum class Gesture { SwipeUp, SwipeDown, SwipeLeft, SwipeRight, DoubleTap, TripleTap, LongPress }
+/** The side of home the floating button is on (#382); the letters are at the end. Stored: don't rename. */
+@Serializable
+enum class ButtonSide { Start, End }
 
-/** What a gesture does, in the order Settings → Gestures goes through them. Stored in the settings: don't rename. */
+/** The gestures on home, to read and change what each does. Not stored: [Gestures] has a property for each. */
+enum class Gesture {
+    SwipeUp,
+    SwipeDown,
+    SwipeLeft,
+    SwipeRight,
+    DoubleTap,
+    TripleTap,
+    LongPress,
+    ButtonTap,
+    ButtonSwipeUp,
+    ButtonLongPress,
+    ;
+
+    /** Whether it is one on the floating button (#382), not on home itself. */
+    val onButton: Boolean get() = this == ButtonTap || this == ButtonSwipeUp || this == ButtonLongPress
+}
+
+/** What a gesture does, in the order Settings → Gestures lists them. Stored in the settings: don't rename. */
 @Serializable
 enum class GestureAction {
     Nothing,
@@ -217,20 +272,36 @@ enum class GestureAction {
      */
     AllApps,
     Notifications,
+
+    /** Pulls down the quick settings (#382), as a swipe with two fingers does. */
+    QuickSettings,
     Settings,
 
     /** Locks the screen through the opt-in lock service (#16). */
     Lock,
+
+    /** Opens Android's own power menu (#382), to restart or turn off: an app can't do that itself. */
+    PowerMenu,
+
+    /** Takes a screenshot of home (#382), as Android's own buttons do: PixelBuddy never gets it. */
+    Screenshot,
 
     /** Lists the cartridges to put one in or eject it, like a tap on the slot (#102); none yet: their settings. */
     Cartridges,
 
     /**
      * Plays one of the world's rare surprises at once (#332), whatever the motion, unless Android's animations are off;
-     * nothing without a world. Before [App], so cycling through the actions in the settings reaches it.
+     * nothing without a world.
      */
     Surprise,
 
+    /** Opens a group over home (#382), or all groups, see [Gestures.group]; always as a pop-up. */
+    Group,
+
     /** Opens the app chosen for the gesture (#96), see [Gestures.app]. */
     App,
+    ;
+
+    /** Whether only the lock service can do it: Android lets no other part of an app (#16, #382). */
+    val needsLockService: Boolean get() = this == Lock || this == PowerMenu || this == Screenshot
 }

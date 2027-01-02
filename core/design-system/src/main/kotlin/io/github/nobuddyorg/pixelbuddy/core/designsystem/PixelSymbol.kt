@@ -9,8 +9,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 /**
  * A small pixel picture of [rows] (`X` for a pixel, e.g. 8 × 8) in the accent colour on a dark plate with an accent
@@ -39,5 +41,27 @@ fun PixelSymbol(
                     }
                 }
             },
+    )
+}
+
+/** Only the pixels of such a picture, in [color] on whatever is below, [size] wide and high (#382). */
+@Composable
+fun PixelPicture(
+    rows: List<String>,
+    size: Dp,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier.size(size).drawBehind {
+            // On whole screen pixels, so no seams show between them.
+            fun edge(cell: Int) = (cell * this.size.width / rows.size).roundToInt().toFloat()
+            rows.forEachIndexed { y, row ->
+                row.forEachIndexed { x, c ->
+                    val at = Offset(edge(x), edge(y))
+                    if (c == 'X') drawRect(color, at, Size(edge(x + 1) - at.x, edge(y + 1) - at.y))
+                }
+            }
+        },
     )
 }

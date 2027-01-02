@@ -75,8 +75,8 @@ The rules the code follows:
 - **Only while visible.** Home reads usage, notifications' counts, the calendar, the Wi-Fi and the place only while it
   is on screen; nothing is scheduled but one inexact alarm at the next change of a wallpaper kept in sync with the sky
   (midnight, the sun's next phase). Otherwise background work happens only in the two services, each opt-in through
-  Android's own settings: the lock service (locks the screen, reads nothing) and the notification listener (dots and
-  media controls). The backup agent only notes that Android finished a restore.
+  Android's own settings: the lock service (locks the screen, opens the power menu, takes a screenshot; reads nothing)
+  and the notification listener (dots and media controls). The backup agent only notes that Android finished a restore.
 
 Shared build configuration lives in `build-logic` as convention plugins:
 
@@ -134,6 +134,9 @@ the architecture and the constraints.
   access) is explained in the app and agreed to before those settings open, one question each (`Disclosure`), and so
   is precise location for a cartridge's Wi-Fi or place before Android's question. The Play build leaves the lock service
   out: an accessibility service needs a declaration and a video there ([docs/PLAY.md](PLAY.md)).
+- The floating button (#382) is three more gestures (`Gesture.onButton`) with the same actions as home's own; its
+  settings are `Gestures.button`, so they travel in a cartridge's gestures. It is off at first. `ButtonSpot` keeps it
+  off ▲ Search and the pet, and gives the last favorite room to scroll clear of it.
 - Cartridges (#102) are copies of parts of the settings (favorites and hidden apps, look, icon style, gestures, focus
   mode, time limits and pauses), like a game save: putting one in writes them into the settings, so everything else
   reads the settings as before (`CartridgeSwitch`); what they replaced comes back on eject, and what changed while one

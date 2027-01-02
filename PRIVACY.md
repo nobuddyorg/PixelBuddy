@@ -117,19 +117,23 @@ leads to Android's question.
 
 ### Lock service (optional accessibility service)
 
-Not in the Google Play version: it has no accessibility service and can't lock the screen.
+Not in the Google Play version: it has no accessibility service and can't lock the screen, open the
+power menu or take a screenshot.
 
 Android lets an app lock the screen only through an accessibility service (Device Admin would turn off fingerprint
-and face unlock). If you set a gesture to "Lock screen", PixelBuddy explains this and you can turn on its
+and face unlock), and so it does with opening the power menu and taking a screenshot. If you set a gesture or the
+floating button to "Lock screen", "Power menu" or "Screenshot", PixelBuddy explains this and you can turn on its
 **PixelBuddy lock** service in Android's accessibility settings. It is off unless you turn it on.
 
 - Before Android's accessibility settings open, PixelBuddy shows what the service does and asks you to agree. If you
   don't, nothing is opened and the service stays off.
-- It does one thing: lock the screen when you use the lock gesture on home.
+- It does three things, each only when you use the gesture or the button you set to it on home: lock the screen, open
+  Android's power menu, and have Android take a screenshot.
+- Android takes and keeps the screenshot, as if you had pressed the phone's buttons. PixelBuddy doesn't get it.
 - It subscribes to no accessibility events and can't retrieve window content, so it can't see the screen, what
   you type or other apps.
 - It sends nothing anywhere and stores nothing.
-- It turns itself off as soon as no gesture locks the screen any more, in none of your cartridges either. You can
+- It turns itself off as soon as no gesture needs it any more, in none of your cartridges either. You can
   also turn it off in the accessibility settings at any time.
 
 ### Notification access (optional)
